@@ -152,7 +152,7 @@ func (f *Feed) Run(ctx context.Context) {
 			if r.err != nil {
 				fault = r.err.Error()
 			} else {
-				projects, fault = r.overview.Projects, ""
+				projects, fault = append([]project.Detail{}, r.overview.Projects...), "" // in JSON a list is never null
 			}
 			if again {
 				again = false

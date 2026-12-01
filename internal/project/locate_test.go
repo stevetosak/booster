@@ -11,6 +11,8 @@ func TestLocate(t *testing.T) {
 		{Project: Project{Name: "app"}, Worktrees: []Worktree{{Dir: "/p/app"}, {Dir: "/p/app/nested"}}},
 		{Project: Project{Name: "other"}, Worktrees: []Worktree{{Dir: "/p/app-2"}}},
 		{Project: Project{Name: "broken"}},
+		{Project: Project{Name: "inside"}, Worktrees: []Worktree{{Dir: "/q/outer/inner"}}},
+		{Project: Project{Name: "around"}, Worktrees: []Worktree{{Dir: "/q/outer"}}},
 	}
 	for dir, want := range map[string][2]int{
 		"/p/app":            {0, 0},
@@ -19,6 +21,8 @@ func TestLocate(t *testing.T) {
 		"/p/app-2":          {1, 0},
 		"/p/app-22":         {-1, -1},
 		"/p":                {-1, -1},
+		"/q/outer/inner/x":  {3, 0},
+		"/q/outer":          {4, 0},
 		"/":                 {-1, -1},
 	} {
 		if i, j := Locate(dir, projects); [2]int{i, j} != want {

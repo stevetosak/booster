@@ -39,7 +39,7 @@ func startCoreFocus(t *testing.T, focus func(window any, session string)) (Paths
 	p := PathsIn(dir)
 	var changed func()
 	host := ptyhost.New(ptyhost.Options{
-		Programs: map[session.Kind]ptyhost.Program{"agent": {Argv: []string{"bash", "-c", "cat", "agent"}, Start: []string{"{id}"}}, "echo": {Argv: []string{"bash", "-c", `printf 'ready\n'; while read -r l; do printf 'echo:%s\n' "$l"; done`}}},
+		Programs: map[session.Kind]ptyhost.Program{"agent": {Argv: []string{"bash", "-c", "cat", "agent"}, Start: []string{"{id}"}}, "slow": {Argv: []string{"bash", "-c", `trap "sleep 0.5; exit" HUP; while :; do sleep 0.05; done`}}, "echo": {Argv: []string{"bash", "-c", `printf 'ready\n'; while read -r l; do printf 'echo:%s\n' "$l"; done`}}},
 		Env:      os.Environ(),
 		OnChange: func() { changed() },
 	})

@@ -197,8 +197,8 @@ func TestEventsNeedTheToken(t *testing.T) {
 func TestStopLetsTheWindowsGoFirst(t *testing.T) {
 	p, srv, info := startCore(t)
 	c := NewClient(p)
-	for range 3 {
-		if _, err := c.Create(session.Spec{Kind: "echo", Dir: t.TempDir()}); err != nil {
+	for _, kind := range []session.Kind{"echo", "echo", "slow"} { // some end long before the core does
+		if _, err := c.Create(session.Spec{Kind: kind, Dir: t.TempDir()}); err != nil {
 			t.Fatal(err)
 		}
 	}

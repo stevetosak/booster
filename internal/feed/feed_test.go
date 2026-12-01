@@ -192,6 +192,7 @@ func TestAStartingAgentIsLookedAt(t *testing.T) {
 	w := &world{sessions: []session.Info{agentIn("a", "/tmp", agentstate.Starting)}}
 	_, views := w.start(t)
 	until(t, views, "the agent", func(v View) bool { return len(v.Sessions) == 1 })
+	time.Sleep(2 * settle) // the reads of the start are done
 	w.set(func() { w.sessions = []session.Info{agentIn("a", "/tmp", agentstate.Waiting)} })
 	until(t, views, "the state that the time changed", func(v View) bool { return v.Sessions[0].Status.State == agentstate.Waiting })
 	time.Sleep(2 * settle)
@@ -200,6 +201,19 @@ func TestAStartingAgentIsLookedAt(t *testing.T) {
 	if after, _ := w.count(); after != before {
 		t.Errorf("%d looks with no agent that starts", after-before)
 	}
+}
+
+// TestListsAreNeverNull: the page reads them as lists.
+func TestListsAreNeverNull(t *testing.T) {
+	f, views := (&world{}).start(t)
+	for range 2 {
+		f.Refresh()
+		time.Sleep(2 * settle)
+	}
+	if v := <-views; v.Projects == nil || v.Sessions == nil {
+		t.Errorf("%+v", v)
+	}
+	none(t, views, "nothing that changed")
 }
 
 func TestSubscribers(t *testing.T) {

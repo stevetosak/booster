@@ -72,6 +72,7 @@ describe("moving", () => {
     expect(at(board)).toBe("q/-");
     expect(currentSession(board)?.id).toBe("c");
     expect(at(run(board, { type: "nextWaiting" }))).toBe("p/b");
+    expect(at(run(start("a@p:waiting"), { type: "board" }, { type: "nextWaiting" }))).toBe("p/a");
   });
 });
 

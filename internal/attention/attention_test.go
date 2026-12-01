@@ -74,7 +74,16 @@ func TestRules(t *testing.T) {
 			"focus w b => ", "view a:working b:idle => ", "view a:waiting b:idle => ", "wait 1s => +a!",
 		},
 		"the Operator comes to it": {
-			"view a:working => ", "view a:waiting => ", "wait 1s => +a!", "focus w a => -a", "blur w => ", "wait 5s => ",
+			"view a:working => ", "view a:waiting => ", "wait 1s => +a!", "focus w a => -a", "blur w => ", "wait 5s => ", "view a:working => ",
+		},
+		"a session that comes back": {
+			"view a:waiting => ", "wait 1s => +a!", "view => -a", "view a:waiting => ", "wait 1s => +a!",
+		},
+		"one agent after the other": {
+			"view a:waiting => ", "wait 100ms => ", "view a:waiting b:waiting => ", "wait 100ms => ",
+			"view a:waiting b:waiting c:waiting => ", "wait 100ms => ", "view a:waiting b:waiting c:waiting d:waiting => ", "wait 100ms => ",
+			"view a:waiting b:waiting c:waiting d:waiting e:waiting => ", "wait 500ms => ", "wait 99ms => ",
+			"wait 1ms => +a!", "wait 100ms => +b!", "wait 100ms => +c!", "wait 100ms => +d!", "wait 100ms => +e!",
 		},
 		"the Operator comes before it is told": {
 			"view a:working => ", "view a:waiting => ", "focus w a => ", "blur w => ", "wait 5s => ",
@@ -113,8 +122,12 @@ func TestRules(t *testing.T) {
 					now = now.Add(d)
 				}
 				wait, more := w.tell()
-				if more != (len(w.pending) > 0) || more && (wait <= 0 || wait > Settle) {
-					t.Errorf("step %d, %s: the next look in %v, %v with %d pending", i+1, do, wait, more, len(w.pending))
+				next := 2 * Settle
+				for _, p := range w.pending {
+					next = min(next, p.due.Sub(now))
+				}
+				if more != (len(w.pending) > 0) || more && wait != next {
+					t.Errorf("step %d, %s: the next look in %v, %v, want %v", i+1, do, wait, more, next)
 				}
 				if got := strings.Join(d.log, " "); got != strings.TrimSpace(want) {
 					t.Fatalf("step %d, %s: told %q, want %q", i+1, do, got, strings.TrimSpace(want))
