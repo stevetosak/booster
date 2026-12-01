@@ -111,6 +111,8 @@ func runCore(e env, args []string) error {
 	if err != nil {
 		return err
 	}
+	// Before Restore starts the first program.
+	outliveTerminal()
 	// Restore after Listen: the core's lock makes this core the only one
 	// that starts the saved sessions again.
 	started, errs := host.Restore()
@@ -127,12 +129,18 @@ func runCore(e env, args []string) error {
 	go notifications.Run(ctx)
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
-	signal.Ignore(syscall.SIGHUP) // the core outlives the terminal that started it
 	go func() { <-sig; srv.Stop() }()
 	log.Printf("core %d (instance %s) listening: %s", os.Getpid(), e.inst.Name, srv)
 	srv.Serve()
 	log.Printf("core %d stopped", os.Getpid())
 	return nil
+}
+
+// outliveTerminal keeps the core running when the terminal that started it
+// closes. It catches SIGHUP and does not ignore it: a child inherits an
+// ignored signal, so a session's programs would outlive their tab.
+func outliveTerminal() {
+	signal.Notify(make(chan os.Signal, 1), syscall.SIGHUP)
 }
 
 // openWindow starts a window on a session; when one is open, that one comes to
