@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/session/ptyhost"
@@ -50,18 +52,28 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	p := PathsIn(dir)
 	var changed func()
 	host := ptyhost.New(ptyhost.Options{
-		Programs: map[session.Kind]ptyhost.Program{"agent": {Argv: []string{"bash", "-c", "cat", "agent"}, Start: []string{"{id}"}}, "slow": {Argv: []string{"bash", "-c", `trap "sleep 0.5; exit" HUP; while :; do sleep 0.05; done`}}, "echo": {Argv: []string{"bash", "-c", `printf 'ready\n'; while read -r l; do printf 'echo:%s\n' "$l"; done`}}},
+		Programs: map[session.Kind]ptyhost.Program{
+			"agent": {Argv: []string{"bash", "-c", "cat", "agent"}, Start: []string{"{id}"}},
+			"slow":  {Argv: []string{"bash", "-c", `trap "sleep 0.5; exit" HUP; while :; do sleep 0.05; done`}},
+			"echo":  {Argv: []string{"bash", "-c", `printf 'ready\n'; while read -r l; do printf 'echo:%s\n' "$l"; done`}},
+			// An agent that takes a pasted prompt, as Claude Code and pi do.
+			"paste": {Argv: []string{"bash", "-c", `printf '\033[?2004h'; printf 'args:%s|\n' "$*"; cat`, "paste"}, Start: []string{"{id}"}, Prompt: []string{"{prompt}"}},
+		},
 		Env:      os.Environ(),
 		OnChange: func() { changed() },
 	})
 	projects := project.NewRegistry(filepath.Join(dir, "projects.json"))
-	f := feed.New(feed.Sources{Sessions: host.List, Projects: projects.Overview})
+	store, err := notes.Open(filepath.Join(dir, "notes.json"), func() { changed() })
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := feed.New(feed.Sources{Sessions: host.List, Projects: projects.Overview, Notes: store.List})
 	changed = f.Changed
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	go f.Run(ctx)
 	srv, err := Listen(Config{
-		Paths: p, Backend: host, PageOrigin: testOrigin, Projects: projects, Feed: f, Focus: focus,
+		Paths: p, Backend: host, PageOrigin: testOrigin, Projects: projects, Feed: f, Notes: store, Focus: focus,
 		Board: board.New(board.Sources{Kalfa: &kalfa.Client{Command: fakeKalfa(t, dir)}, Projects: projects.Overview, Sessions: host.List, Home: dir}),
 	})
 	if err != nil {
@@ -151,6 +163,14 @@ func TestPreflightAllowsPageOrigin(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusNoContent || resp.Header.Get("Access-Control-Allow-Origin") != testOrigin {
 		t.Fatalf("preflight: %d, allow-origin %q", resp.StatusCode, resp.Header.Get("Access-Control-Allow-Origin"))
+	}
+	// Each method the page uses; WebKit refuses a call whose method is not
+	// allowed, and the page sees only "Load failed".
+	allowed := strings.Split(resp.Header.Get("Access-Control-Allow-Methods"), ", ")
+	for _, m := range []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodDelete} {
+		if !slices.Contains(allowed, m) {
+			t.Errorf("the preflight does not allow %s: %q", m, allowed)
+		}
 	}
 }
 

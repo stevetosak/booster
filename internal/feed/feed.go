@@ -1,6 +1,6 @@
-// Package feed tells what is open now: the Projects and the sessions, each
-// session with the Project it is in. The core pushes it to the windows and
-// watches it for what the Operator should be told.
+// Package feed tells what is open now: the Projects, the sessions, each
+// session with the Project it is in, and the Operator's notes. The core pushes
+// it to the windows and watches it for what the Operator should be told.
 //
 // A session's state comes from the session host at once. The Projects come
 // from git, which takes some 5 ms each, so the feed reads them side by side
@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 )
@@ -24,6 +25,7 @@ import (
 type View struct {
 	Projects []project.Detail `json:"projects"` // in the registry's order
 	Sessions []Session        `json:"sessions"` // the first started first
+	Notes    []notes.Note     `json:"notes"`    // the oldest first
 	// Error says why the Projects cannot be read; the list is then the last
 	// one that could.
 	Error string `json:"error,omitempty"`
@@ -41,6 +43,7 @@ type Session struct {
 type Sources struct {
 	Sessions func() []session.Info
 	Projects func() (project.Overview, error)
+	Notes    func() []notes.Note // none without it
 }
 
 const (
@@ -66,7 +69,8 @@ func New(src Sources) *Feed {
 	return &Feed{src: src, sessions: make(chan struct{}, 1), projects: make(chan struct{}, 1), subs: map[chan View]struct{}{}}
 }
 
-// Changed says that the sessions may have changed. It does not block.
+// Changed says that the sessions or the notes may have changed. It does not
+// block.
 func (f *Feed) Changed() { poke(f.sessions) }
 
 // Refresh asks for the Projects to be read again. It does not block.
@@ -129,7 +133,7 @@ func (f *Feed) Run(ctx context.Context) {
 			known = ids
 			start()
 		}
-		f.publish(View{Projects: projects, Sessions: place(sessions, projects), Error: fault})
+		f.publish(View{Projects: projects, Sessions: place(sessions, projects), Notes: f.notes(), Error: fault})
 
 		var tick <-chan time.Time
 		if slices.ContainsFunc(sessions, starting) {
@@ -160,6 +164,13 @@ func (f *Feed) Run(ctx context.Context) {
 			}
 		}
 	}
+}
+
+func (f *Feed) notes() []notes.Note {
+	if f.src.Notes == nil {
+		return []notes.Note{}
+	}
+	return append([]notes.Note{}, f.src.Notes()...) // in JSON a list is never null
 }
 
 // publish hands v to the subscribers when it differs from the last view.

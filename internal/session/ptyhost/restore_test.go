@@ -1,6 +1,7 @@
 package ptyhost
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -77,21 +78,25 @@ func eventually(t *testing.T, what string, cond func() bool) {
 }
 
 func TestProgramCommand(t *testing.T) {
-	claude := Program{Argv: []string{"claude"}, Start: []string{"--session-id", idArg}, Resume: []string{"--resume", idArg}}
-	pi := Program{Argv: []string{"pi"}, Start: []string{"--session-id", idArg}}
+	claude := Program{Argv: []string{"claude"}, Start: []string{"--session-id", idArg}, Resume: []string{"--resume", idArg}, Prompt: []string{promptArg}}
+	pi := Program{Argv: []string{"pi"}, Start: []string{"--session-id", idArg}, Prompt: []string{"--", promptArg}}
 	cases := []struct {
 		p      Program
 		resume bool
+		prompt string
 		want   []string
 	}{
-		{claude, false, []string{"claude", "--session-id", "u"}},
-		{claude, true, []string{"claude", "--resume", "u"}},
-		{pi, true, []string{"pi", "--session-id", "u"}},
-		{Program{Argv: []string{"bash", "-l"}}, true, []string{"bash", "-l"}},
+		{claude, false, "", []string{"claude", "--session-id", "u"}},
+		{claude, true, "", []string{"claude", "--resume", "u"}},
+		{claude, false, "do {id}", []string{"claude", "--session-id", "u", "do {id}"}},
+		{claude, true, "do it", []string{"claude", "--resume", "u"}}, // a resume never gets it again
+		{pi, true, "", []string{"pi", "--session-id", "u"}},
+		{pi, false, "do it", []string{"pi", "--session-id", "u", "--", "do it"}},
+		{Program{Argv: []string{"bash", "-l"}}, true, "", []string{"bash", "-l"}},
 	}
 	for _, c := range cases {
-		if got := c.p.command("u", c.resume); !reflect.DeepEqual(got, c.want) {
-			t.Errorf("command(resume %v) = %q, want %q", c.resume, got, c.want)
+		if got := c.p.command("u", c.resume, c.prompt); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("command(resume %v, %q) = %q, want %q", c.resume, c.prompt, got, c.want)
 		}
 	}
 	uuid := regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
@@ -150,6 +155,37 @@ func TestRestoreResumesAfterShutdown(t *testing.T) {
 	list := next.List()
 	if len(list) != 2 || list[0].ID != a.ID || list[0].Agent != a.Agent || !list[0].Started.Equal(a.Started) || list[1].ID != s.ID {
 		t.Fatalf("List after Restore: %+v", list)
+	}
+}
+
+// TestAFirstPromptIsNotSentAgain: a new agent gets its first prompt on its
+// command line; the agent resumed after a core restart does not.
+func TestAFirstPromptIsNotSentAgain(t *testing.T) {
+	opts := restoreOptions(t)
+	p := opts.Programs[kindAgent]
+	p.Prompt = []string{"--", promptArg}
+	opts.Programs[kindAgent] = p
+	first := New(opts)
+	dir := t.TempDir()
+	a, err := first.Create(session.Spec{Kind: kindAgent, Dir: dir, Size: testSize, Prompt: "do the note"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitSnapshot(t, first, a.ID, "args:start "+a.Agent+" -- do the note").Detach()
+	if _, err := first.Create(session.Spec{Kind: kindShell, Dir: dir, Size: testSize, Prompt: "do the note"}); !errors.Is(err, session.ErrNoPrompt) {
+		t.Errorf("a shell with a first prompt: %v, want ErrNoPrompt", err)
+	}
+	first.Shutdown()
+
+	next := New(opts)
+	t.Cleanup(next.Shutdown)
+	if _, errs := next.Restore(); len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	att := waitSnapshot(t, next, a.ID, "args:resume "+a.Agent)
+	defer att.Detach()
+	if snap := string(att.Snapshot()); strings.Contains(snap, "do the note") {
+		t.Errorf("the resumed agent got the first prompt again:\n%q", snap)
 	}
 }
 

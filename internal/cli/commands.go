@@ -22,6 +22,7 @@ import (
 	"github.com/stevetosak/booster/internal/desktop"
 	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/session/ptyhost"
@@ -86,7 +87,12 @@ func runCore(e env, args []string) error {
 	}
 	projects := project.NewRegistry(filepath.Join(config, "projects.json"))
 	var host *ptyhost.Host // the feed reads it once it runs
-	feeds := feed.New(feed.Sources{Sessions: func() []session.Info { return host.List() }, Projects: projects.Overview})
+	var feeds *feed.Feed
+	inbox, err := notes.Open(filepath.Join(state, "notes.json"), func() { feeds.Changed() })
+	if err != nil {
+		return err
+	}
+	feeds = feed.New(feed.Sources{Sessions: func() []session.Info { return host.List() }, Projects: projects.Overview, Notes: inbox.List})
 	host = ptyhost.New(ptyhost.Options{
 		Programs:  programs(files),
 		Env:       environ,
@@ -107,6 +113,7 @@ func runCore(e env, args []string) error {
 			Home:     homeDir(),
 		}),
 		Feed:       feeds,
+		Notes:      inbox,
 		Focus:      watcher.Focus,
 		PageOrigin: window.PageOrigin,
 	})
@@ -180,14 +187,16 @@ func childEnviron(environ []string) []string {
 // --session-id and refuses one that has a conversation, which --resume
 // takes; pi takes --session-id for both. Each agent loads what makes it report
 // its state, and pi writes its program status without asking for support.
+// Both take a first prompt as their last argument; pi reads one that begins
+// with @ as a file unless -- comes before it.
 func programs(files agents.Files) map[session.Kind]ptyhost.Program {
 	shell := os.Getenv("SHELL")
 	if shell == "" {
 		shell = "/bin/bash"
 	}
 	return map[session.Kind]ptyhost.Program{
-		session.KindClaude: {Argv: []string{"claude", "--settings", files.ClaudeSettings}, Start: []string{"--session-id", "{id}"}, Resume: []string{"--resume", "{id}"}, Source: agentstate.Titles},
-		session.KindPi:     {Argv: []string{"pi", "--extension", files.PiExtension}, Start: []string{"--session-id", "{id}"}, Env: []string{"PI_PROGRAM_STATUS=1"}, Source: agentstate.Programs},
+		session.KindClaude: {Argv: []string{"claude", "--settings", files.ClaudeSettings}, Start: []string{"--session-id", "{id}"}, Resume: []string{"--resume", "{id}"}, Prompt: []string{"{prompt}"}, Source: agentstate.Titles},
+		session.KindPi:     {Argv: []string{"pi", "--extension", files.PiExtension}, Start: []string{"--session-id", "{id}"}, Prompt: []string{"--", "{prompt}"}, Env: []string{"PI_PROGRAM_STATUS=1"}, Source: agentstate.Programs},
 		session.KindShell:  {Argv: []string{shell, "-l"}},
 	}
 }

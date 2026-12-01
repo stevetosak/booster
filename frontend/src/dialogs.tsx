@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import type { Kind, Session } from "./core";
+import type { Kind, Note, Session } from "./core";
 import { keepFocus, takeKey } from "./input";
 import { fullDir, kindNames, matchGroups, placesOf, shortDir, statusText, tabTitle, type Group } from "./model";
 import { Dot } from "./Sidebar";
@@ -9,7 +9,7 @@ function Dialog({ label, onDismiss, onKeyDown, children }: { label: string; onDi
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // The first field gets the keys, else the box itself.
-    (box.current?.querySelector<HTMLElement>("[autofocus], input") ?? box.current)?.focus();
+    (box.current?.querySelector<HTMLElement>("[autofocus], input, textarea") ?? box.current)?.focus();
   }, []);
   return (
     <div
@@ -27,7 +27,9 @@ function Dialog({ label, onDismiss, onKeyDown, children }: { label: string; onDi
         tabIndex={-1}
         onMouseDown={(ev) => ev.stopPropagation()}
         onKeyDown={(ev) => {
-          if (ev.key === "Escape" || ev.key === "Enter") takeKey(ev);
+          // Enter is a new line in a text box; the box's own keys save it.
+          const newLine = ev.target instanceof HTMLTextAreaElement && !ev.ctrlKey;
+          if (ev.key === "Escape" || (ev.key === "Enter" && !newLine)) takeKey(ev);
           if (ev.key === "Escape") onDismiss();
           else onKeyDown?.(ev);
         }}
@@ -83,19 +85,22 @@ export function SwitchDialog({ groups, onSelect, onDismiss }: { groups: Group[];
   );
 }
 
-const kinds: Kind[] = ["claude", "pi", "shell"];
+const allKinds: Kind[] = ["claude", "pi", "shell"];
 
 interface NewProps {
   group: Group | null;
   /** The folder to offer first. */
   preferred?: string;
   home: string;
+  /** The session is for a note: only an agent can take it. */
+  forNote?: boolean;
   onStart(kind: Kind, dir: string): void;
   onDismiss(): void;
 }
 
 /** Starts a session: what it runs, and in which checkout or folder. */
-export function NewDialog({ group, preferred, home, onStart, onDismiss }: NewProps) {
+export function NewDialog({ group, preferred, home, forNote, onStart, onDismiss }: NewProps) {
+  const kinds = forNote ? allKinds.filter((k) => k !== "shell") : allKinds;
   const [kind, setKind] = useState(0);
   const [at, setAt] = useState(0);
   const [dir, setDir] = useState(shortDir(preferred ?? home, home));
@@ -117,7 +122,10 @@ export function NewDialog({ group, preferred, home, onStart, onDismiss }: NewPro
         } else if (ev.key === "Enter") start();
       }}
     >
-      <h3>New session in {group?.name ?? "Elsewhere"}</h3>
+      <h3>
+        New session in {group?.name ?? "Elsewhere"}
+        {forNote ? ", with the note as its first prompt" : ""}
+      </h3>
       <div className="kinds">
         {kinds.map((k, i) => (
           <button key={k} tabIndex={-1} className={i === kind ? "selected" : ""} onClick={() => setKind(i)}>
@@ -189,6 +197,122 @@ export function CloseDialog({ session, onClose, onDismiss }: { session: Session;
           End it (Enter)
         </button>
       </div>
+    </Dialog>
+  );
+}
+
+/** What a note dialog edits. */
+export interface NoteDraft {
+  project: string;
+  text: string;
+}
+
+interface NoteProps {
+  /** The open note to edit; none for a new one. */
+  note?: Note;
+  initial: NoteDraft;
+  projects: string[];
+  /** Each change, so that a new note's draft outlives the box. */
+  onChange?(draft: NoteDraft): void;
+  onSave(draft: NoteDraft): void;
+  onDelete?(): void;
+  onDismiss(): void;
+}
+
+/** Writes a note, or changes an open one. Ctrl+Enter saves; Esc closes. */
+export function NoteDialog({ note, initial, projects, onChange, onSave, onDelete, onDismiss }: NoteProps) {
+  const [draft, setDraft] = useState(initial);
+  const change = (d: NoteDraft) => {
+    setDraft(d);
+    onChange?.(d);
+  };
+  const ready = draft.text.trim() !== "" && draft.project !== "";
+  const save = () => ready && onSave(draft);
+  return (
+    <Dialog
+      label={note ? "Edit the note" : "New note"}
+      onDismiss={onDismiss}
+      onKeyDown={(ev) => {
+        if (ev.key === "Enter" && ev.ctrlKey) save();
+      }}
+    >
+      <h3>{note ? "Edit the note" : "New note"}</h3>
+      <textarea
+        className="note-input"
+        value={draft.text}
+        rows={8}
+        spellCheck
+        placeholder="Write the idea as it comes."
+        onChange={(ev) => change({ ...draft, text: ev.target.value })}
+      />
+      <div className="note-line">
+        <select value={draft.project} onChange={(ev) => change({ ...draft, project: ev.target.value })} title="The Project the note is for">
+          {draft.project === "" && <option value="">No Project</option>}
+          {projects.map((p) => (
+            <option key={p} value={p}>
+              {p}
+            </option>
+          ))}
+        </select>
+        <span className="hint">Ctrl+Enter: save. Esc: {note ? "cancel" : "close, the draft stays"}.</span>
+      </div>
+      {projects.length === 0 && <p className="hint">A note needs a Project; booster has none yet.</p>}
+      <div className="buttons">
+        {onDelete && (
+          <button tabIndex={-1} className="danger" onClick={onDelete}>
+            Delete
+          </button>
+        )}
+        <button tabIndex={-1} className="primary" disabled={!ready} onClick={save}>
+          Save
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+interface SendProps {
+  note: Note;
+  /** The agent sessions of the note's Project. */
+  sessions: Session[];
+  home: string;
+  onSend(session: string): void;
+  onNew(): void;
+  onDismiss(): void;
+}
+
+/** Sends a note to an agent session of its Project, or to a new one. */
+export function SendDialog({ note, sessions, home, onSend, onNew, onDismiss }: SendProps) {
+  const [at, setAt] = useState(0);
+  const choose = (i: number) => (i < sessions.length ? onSend(sessions[i].id) : onNew());
+  return (
+    <Dialog
+      label="Send the note"
+      onDismiss={onDismiss}
+      onKeyDown={(ev) => {
+        const next = moved(ev, at, sessions.length + 1, "ArrowUp", "ArrowDown");
+        if (next !== null) setAt(next);
+        else if (ev.key === "Enter") choose(at);
+      }}
+    >
+      <h3>Send the note to an agent of {note.project}</h3>
+      <p className="note-quote">{note.text}</p>
+      <ul className="choices">
+        {sessions.map((s, i) => (
+          <li key={s.id} className={i === at ? "selected" : ""} onMouseEnter={() => setAt(i)} onClick={() => choose(i)}>
+            {s.status && <Dot state={s.status.state} />}
+            <span className="name">{tabTitle(s)}</span>
+            <span className="muted">{statusText(s.status)}</span>
+            <span className="path">
+              <bdi>{shortDir(s.worktree ?? s.dir, home)}</bdi>
+            </span>
+          </li>
+        ))}
+        <li className={at === sessions.length ? "selected" : ""} onMouseEnter={() => setAt(sessions.length)} onClick={() => choose(sessions.length)}>
+          <span className="name">New session…</span>
+        </li>
+      </ul>
+      <p className="hint">↑ ↓: the session. Enter: send. Esc: cancel.</p>
     </Dialog>
   );
 }

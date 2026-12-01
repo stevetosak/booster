@@ -18,19 +18,26 @@ type Program struct {
 	// empty); "{id}" in them is that id. A program with no Start (a shell)
 	// has no id and starts plain again.
 	Start, Resume []string
+	// Prompt follows Start when a new session has a first prompt; "{prompt}"
+	// in it is that prompt. A program without it takes none.
+	Prompt []string
 	// Env is added to the program's environment.
 	Env []string
 	// Source is what tells the state of an agent beside its reports.
 	Source agentstate.Source
 }
 
-const idArg = "{id}"
+const (
+	idArg     = "{id}"
+	promptArg = "{prompt}"
+)
 
 func (p Program) hasSession() bool { return len(p.Start) > 0 }
 
 // command is the command line of a session whose agent has the session id
-// agent; resume picks the Resume arguments.
-func (p Program) command(agent string, resume bool) []string {
+// agent; resume picks the Resume arguments, and a new session gets prompt as
+// its first prompt.
+func (p Program) command(agent string, resume bool, prompt string) []string {
 	extra := p.Start
 	if resume && len(p.Resume) > 0 {
 		extra = p.Resume
@@ -38,6 +45,12 @@ func (p Program) command(agent string, resume bool) []string {
 	argv := slices.Clone(p.Argv)
 	for _, a := range extra {
 		argv = append(argv, strings.ReplaceAll(a, idArg, agent))
+	}
+	if resume || prompt == "" {
+		return argv
+	}
+	for _, a := range p.Prompt {
+		argv = append(argv, strings.ReplaceAll(a, promptArg, prompt))
 	}
 	return argv
 }

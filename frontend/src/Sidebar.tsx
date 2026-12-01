@@ -1,21 +1,28 @@
 import { keepFocus } from "./input";
 import type { Group } from "./model";
+import type { View } from "./ui";
 
 interface Props {
   groups: Group[];
-  /** The selected group; null while the Board is open. */
+  /** The selected group; null while the Board or the notes are open. */
   selected: string | null;
-  board: boolean;
-  onBoard(): void;
+  view: View;
+  /** How many notes are open. */
+  notes: number;
+  onView(view: "board" | "notes"): void;
   onSelect(key: string): void;
 }
 
-/** The Board, then the Projects, each with its strongest agent state. A click leaves the keys with the terminal. */
-export function Sidebar({ groups, selected, board, onBoard, onSelect }: Props) {
+/** The Board and the notes, then the Projects, each with its strongest agent state. A click leaves the keys with the terminal. */
+export function Sidebar({ groups, selected, view, notes, onView, onSelect }: Props) {
   return (
     <nav className="sidebar" onMouseDown={keepFocus}>
-      <button className={board ? "row selected" : "row"} onClick={onBoard} title="Ctrl+Shift+B">
+      <button className={view === "board" ? "row selected" : "row"} onClick={() => onView("board")} title="Ctrl+Shift+B">
         Board
+      </button>
+      <button className={view === "notes" ? "row selected" : "row"} onClick={() => onView("notes")} title="Ctrl+Shift+N writes a note">
+        Notes
+        {notes > 0 && <span className="count">{notes}</span>}
       </button>
       <h2>Projects</h2>
       {groups.map((g) => (

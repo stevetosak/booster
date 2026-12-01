@@ -46,6 +46,10 @@ _Avoid_: multiplexer, terminal server
 A named, repeatable agent request offered as an IDE feature: a prompt template, optional extra instructions from the Operator and the agent that runs it.
 _Avoid_: macro, command, shortcut
 
+**Note**:
+An idea the Operator writes down in booster, in their own words, for an agent to do; raw input that stays open until it is sent to an Agent session, from where the agent's own work carries it.
+_Avoid_: todo, ticket, deferred item (kalfa's shaped work for later)
+
 **Board**:
 The view of the work across every Project, as kalfa holds it: the agents' Tasks, the open Plans and the deferred items; what is done, what is open, what waits for the Operator.
 _Avoid_: dashboard, kanban

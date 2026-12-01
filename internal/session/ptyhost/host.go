@@ -75,11 +75,15 @@ func (h *Host) Create(spec session.Spec) (session.Info, error) {
 	if spec.Size.Cols == 0 || spec.Size.Rows == 0 {
 		spec.Size = session.Size{Cols: 120, Rows: 36}
 	}
+	prog, known := h.opts.Programs[spec.Kind]
+	if known && spec.Prompt != "" && len(prog.Prompt) == 0 {
+		return session.Info{}, fmt.Errorf("%w: %s", session.ErrNoPrompt, spec.Kind)
+	}
 	r := record{ID: newID(), Kind: spec.Kind, Dir: spec.Dir, Size: spec.Size, Started: time.Now()}
-	if h.opts.Programs[spec.Kind].hasSession() {
+	if prog.hasSession() {
 		r.Agent = newAgentID()
 	}
-	info, err := h.start(r, false)
+	info, err := h.start(r, false, spec.Prompt)
 	if err == nil {
 		h.save()
 	}
@@ -98,7 +102,7 @@ func (h *Host) Restore() ([]session.Info, []error) {
 	var started []session.Info
 	var errs []error
 	for _, r := range list {
-		info, err := h.start(r, true)
+		info, err := h.start(r, true, "")
 		if err != nil {
 			errs = append(errs, fmt.Errorf("session %s (%s in %s): %w", r.ID, r.Kind, r.Dir, err))
 			continue
@@ -109,8 +113,9 @@ func (h *Host) Restore() ([]session.Info, []error) {
 	return started, errs
 }
 
-// start runs the program of a session: new, or with its agent resumed.
-func (h *Host) start(r record, resume bool) (session.Info, error) {
+// start runs the program of a session: new, with its first prompt when it has
+// one, or with its agent resumed.
+func (h *Host) start(r record, resume bool, prompt string) (session.Info, error) {
 	prog, ok := h.opts.Programs[r.Kind]
 	if !ok || len(prog.Argv) == 0 {
 		return session.Info{}, fmt.Errorf("%w: %q", session.ErrUnknownKind, r.Kind)
@@ -123,7 +128,7 @@ func (h *Host) start(r record, resume bool) (session.Info, error) {
 	if real, err := filepath.EvalSymlinks(r.Dir); err == nil {
 		r.Dir = real
 	}
-	argv := prog.command(r.Agent, resume)
+	argv := prog.command(r.Agent, resume, prompt)
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = r.Dir
 	cmd.Env = childEnv(h.opts.Env, append(slices.Clone(prog.Env), agents.EnvSession+"="+r.ID, agents.EnvSocket+"="+h.opts.Socket)...)
@@ -178,7 +183,7 @@ func (h *Host) ended(s *ptySession, exitErr error) {
 	}
 	if s.resumed && info.Agent != "" && !s.closed.Load() && exitErr != nil && time.Since(s.launched) < resumeGrace {
 		log.Printf("session %s: the agent did not resume (%v); starting it new", info.ID, exitErr)
-		_, err := h.start(recordOf(info), false)
+		_, err := h.start(recordOf(info), false, "")
 		if err == nil {
 			return
 		}

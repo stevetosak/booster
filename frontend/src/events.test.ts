@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { Core, type Address } from "./core";
+import { Core, type Address, type Feed } from "./core";
 import { Events, type EventHandlers } from "./events";
 
 /** A WebSocket that the test opens and closes. */
@@ -121,4 +121,18 @@ test("a closed Events neither asks nor connects again", async () => {
   await vi.advanceTimersByTimeAsync(60_000);
   expect(locate).not.toHaveBeenCalled();
   expect(FakeSocket.all).toHaveLength(1);
+});
+
+test("the feed reaches the window whole, notes included", () => {
+  const got: Feed[] = [];
+  const { h } = handlers();
+  new Events(new Core({ base: "http://127.0.0.1:1", token: "t" }, async () => ({ base: "", token: "" })), { ...h, feed: (f) => got.push(f) });
+  last().open();
+  const view: Feed = {
+    projects: [],
+    sessions: [],
+    notes: [{ id: "n1", project: "booster", text: "an idea", created: "2026-12-01T16:17:00Z" }],
+  };
+  last().onmessage?.({ data: JSON.stringify({ type: "feed", ...view }) });
+  expect(got).toEqual([view]);
 });

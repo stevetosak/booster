@@ -43,16 +43,19 @@ func TestChildEnviron(t *testing.T) {
 func TestPrograms(t *testing.T) {
 	got := programs(agents.Files{ClaudeSettings: "/s/claude.json", PiExtension: "/s/pi.ts"})
 	for kind, want := range map[session.Kind]struct {
-		argv, env []string
-		source    agentstate.Source
+		argv, env, prompt []string
+		source            agentstate.Source
 	}{
-		session.KindClaude: {argv: []string{"--settings", "/s/claude.json"}, source: agentstate.Titles},
-		session.KindPi:     {argv: []string{"--extension", "/s/pi.ts"}, env: []string{"PI_PROGRAM_STATUS=1"}, source: agentstate.Programs},
+		session.KindClaude: {argv: []string{"--settings", "/s/claude.json"}, prompt: []string{"{prompt}"}, source: agentstate.Titles},
+		session.KindPi:     {argv: []string{"--extension", "/s/pi.ts"}, env: []string{"PI_PROGRAM_STATUS=1"}, prompt: []string{"--", "{prompt}"}, source: agentstate.Programs},
 	} {
 		p := got[kind]
-		if !slices.Equal(p.Argv[1:], want.argv) || !slices.Equal(p.Env, want.env) || p.Source != want.source {
+		if !slices.Equal(p.Argv[1:], want.argv) || !slices.Equal(p.Env, want.env) || !slices.Equal(p.Prompt, want.prompt) || p.Source != want.source {
 			t.Errorf("%s: %+v", kind, p)
 		}
+	}
+	if len(got[session.KindShell].Prompt) != 0 {
+		t.Errorf("a shell takes a first prompt: %+v", got[session.KindShell])
 	}
 }
 

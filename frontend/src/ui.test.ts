@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { project, session } from "./fixtures";
+import type { Note } from "./core";
 import { currentSession, initial, reduce, shownSession, type Action, type UI } from "./ui";
 
 const feed = (...sessions: string[]): Action => ({ type: "feed", feed: { projects: ["p", "q"].map((n) => project(n)), sessions: sessions.map(session) } });
@@ -68,22 +69,29 @@ describe("moving", () => {
     expect(run(start("a@p"), { type: "nextWaiting" })).toEqual(start("a@p"));
   });
   test("from the Board to the session that is behind it", () => {
-    const board = run(ui, { type: "session", id: "b" }, { type: "group", key: "q" }, { type: "session", id: "c" }, { type: "board" });
+    const board = run(ui, { type: "session", id: "b" }, { type: "group", key: "q" }, { type: "session", id: "c" }, { type: "view", view: "board" });
     expect(at(board)).toBe("q/-");
     expect(currentSession(board)?.id).toBe("c");
     expect(at(run(board, { type: "nextWaiting" }))).toBe("p/b");
-    expect(at(run(start("a@p:waiting"), { type: "board" }, { type: "nextWaiting" }))).toBe("p/a");
+    expect(at(run(start("a@p:waiting"), { type: "view", view: "board" }, { type: "nextWaiting" }))).toBe("p/a");
   });
 });
 
-test("the Board opens, closes and gives way", () => {
-  const ui = run(start("a@p"), { type: "board" });
-  expect(ui.board).toBe(true);
-  expect(run(ui, { type: "board" }).board).toBe(false);
-  expect(run(ui, { type: "board", open: true }).board).toBe(true);
-  expect(run(ui, { type: "session", id: "a" }).board).toBe(false);
-  expect(run(ui, { type: "group", key: "p" }).board).toBe(false);
-  expect(run(ui, feed("a@p", "b@p")).board).toBe(true);
+test.each(["board", "notes"] as const)("the %s view opens, closes and gives way", (view) => {
+  const ui = run(start("a@p"), { type: "view", view });
+  expect(ui.view).toBe(view);
+  expect(shownSession(ui)).toBeNull();
+  expect(run(ui, { type: "view", view }).view).toBe("sessions");
+  expect(run(ui, { type: "view", view, open: true }).view).toBe(view);
+  expect(run(ui, { type: "session", id: "a" }).view).toBe("sessions");
+  expect(run(ui, { type: "group", key: "p" }).view).toBe("sessions");
+  expect(run(ui, feed("a@p", "b@p")).view).toBe(view);
+});
+
+test("one view at a time", () => {
+  const ui = run(start("a@p"), { type: "view", view: "board" }, { type: "view", view: "notes" });
+  expect(ui.view).toBe("notes");
+  expect(run(ui, { type: "view", view: "board" }).view).toBe("board");
 });
 
 test("the search belongs to the session on the screen", () => {
@@ -92,10 +100,23 @@ test("the search belongs to the session on the screen", () => {
   expect(run(ui, { type: "search" }).search).toBe(false);
   expect(run(ui, { type: "session", id: "a" }).search).toBe(true);
   expect(run(ui, { type: "session", id: "b" }).search).toBe(false);
-  expect(run(ui, { type: "board" }).search).toBe(false);
+  expect(run(ui, { type: "view", view: "board" }).search).toBe(false);
   expect(run(ui, feed("a@p")).search).toBe(true);
   expect(run(ui, feed("b@p")).search).toBe(false);
   expect(run(start(), { type: "search" }).search).toBe(false);
+});
+
+test("a dialog about a note that is gone or sent closes", () => {
+  const note = (id: string, sent = false): Note => ({ id, project: "p", text: "an idea", created: "", ...(sent ? { sent: { session: "a", title: "a", at: "" } } : {}) });
+  const withNotes = (...notes: Note[]): Action => ({ type: "feed", feed: { projects: [project("p")], sessions: [session("a@p")], notes } });
+  for (const dialog of [{ kind: "send", note: "n" }, { kind: "note", note: "n" }, { kind: "new", group: "p", note: "n" }] as const) {
+    const ui = run(start("a@p"), withNotes(note("n")), { type: "dialog", dialog });
+    expect(run(ui, withNotes(note("n"))).dialog).toEqual(dialog);
+    expect(run(ui, withNotes(note("n", true))).dialog).toBeNull();
+    expect(run(ui, withNotes()).dialog).toBeNull();
+  }
+  const fresh = run(start("a@p"), { type: "dialog", dialog: { kind: "note" } });
+  expect(run(fresh, withNotes()).dialog).toEqual({ kind: "note" });
 });
 
 test("a dialog about a session that ended closes", () => {
