@@ -21,6 +21,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/board"
+	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 )
@@ -34,6 +35,9 @@ type Config struct {
 	Backend  session.Backend
 	Projects *project.Registry
 	Board    *board.Board
+	Feed     *feed.Feed
+	// Focus gets the session the Operator looks at in a window, "" for none.
+	Focus func(window any, session string)
 	// PageOrigin is the whole origin (scheme included) of the window's page,
 	// the only origin let in over TCP.
 	PageOrigin string
@@ -44,6 +48,9 @@ type Server struct {
 	backend  session.Backend
 	projects *project.Registry
 	board    *board.Board
+	feed     *feed.Feed
+	focus    func(window any, session string)
+	windows  windows
 	origin   string
 	paths    Paths
 	token    string
@@ -101,7 +108,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 		return nil, err
 	}
 	s := &Server{
-		backend: cfg.Backend, projects: cfg.Projects, board: cfg.Board, origin: cfg.PageOrigin, paths: p,
+		backend: cfg.Backend, projects: cfg.Projects, board: cfg.Board, feed: cfg.Feed, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p,
 		token: hex.EncodeToString(tok), lock: lock, uds: uds, tcp: tcp, stopped: make(chan struct{}),
 	}
 	if err := writeInfo(p, Info{Addr: tcp.Addr().String(), Token: s.token, PID: os.Getpid()}); err != nil {
@@ -148,6 +155,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("DELETE /api/sessions/{id}", func(w http.ResponseWriter, r *http.Request) {
 		s.reply(w, s.backend.Close(r.PathValue("id")), nil)
 	})
+	mux.HandleFunc("POST /api/sessions/{id}/name", s.handleRename)
 	mux.HandleFunc("POST /api/sessions/{id}/prompt", s.handlePrompt)
 	mux.HandleFunc("POST /api/sessions/{id}/agent", s.handleReport)
 	mux.HandleFunc("GET /api/sessions/{id}/attach", s.handleAttach)
@@ -155,6 +163,8 @@ func (s *Server) routes() http.Handler {
 		writeJSON(w, map[string]bool{"stopping": true})
 		go s.Stop()
 	})
+	mux.HandleFunc("POST /api/sessions/{id}/show", s.handleShow)
+	mux.HandleFunc("GET /api/events", s.handleEvents)
 	s.projectRoutes(mux)
 	s.boardRoutes(mux)
 	return s.guard(mux)
@@ -206,6 +216,17 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	info, err := s.backend.Create(spec)
 	s.reply(w, err, info)
+}
+
+type renameRequest struct {
+	Name string `json:"name"`
+}
+
+func (s *Server) handleRename(w http.ResponseWriter, r *http.Request) {
+	var req renameRequest
+	if decode(w, r, &req) {
+		s.reply(w, s.backend.Rename(r.PathValue("id"), req.Name), nil)
+	}
 }
 
 type promptRequest struct {

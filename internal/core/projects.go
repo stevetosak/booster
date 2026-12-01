@@ -23,6 +23,7 @@ func (s *Server) projectRoutes(mux *http.ServeMux) {
 		var req addProjectRequest
 		if decode(w, r, &req) {
 			p, err := s.projects.Add(req.Dir, req.Name)
+			s.feed.Refresh()
 			s.reply(w, err, p)
 		}
 	})
@@ -31,12 +32,15 @@ func (s *Server) projectRoutes(mux *http.ServeMux) {
 		s.reply(w, err, d)
 	})
 	mux.HandleFunc("DELETE /api/projects/{name}", func(w http.ResponseWriter, r *http.Request) {
-		s.reply(w, s.projects.Remove(r.PathValue("name")), nil)
+		err := s.projects.Remove(r.PathValue("name"))
+		s.feed.Refresh()
+		s.reply(w, err, nil)
 	})
 	mux.HandleFunc("POST /api/projects/import", func(w http.ResponseWriter, r *http.Request) {
 		var req importRequest
 		if decode(w, r, &req) {
 			rep, err := s.projects.Import(req.Dir)
+			s.feed.Refresh()
 			s.reply(w, err, rep)
 		}
 	})

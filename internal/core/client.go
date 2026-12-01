@@ -58,6 +58,15 @@ func (c *Client) Prompt(id, text string, submit bool) error {
 	return c.do(http.MethodPost, "/api/sessions/"+id+"/prompt", promptRequest{Text: text, Submit: submit}, nil)
 }
 
+func (c *Client) Rename(id, name string) error {
+	return c.do(http.MethodPost, "/api/sessions/"+url.PathEscape(id)+"/name", renameRequest{Name: name}, nil)
+}
+
+// Show makes each open window show the session.
+func (c *Client) Show(id string) error {
+	return c.do(http.MethodPost, "/api/sessions/"+url.PathEscape(id)+"/show", nil, nil)
+}
+
 func (c *Client) Close(id string) error {
 	return c.do(http.MethodDelete, "/api/sessions/"+id, nil, nil)
 }

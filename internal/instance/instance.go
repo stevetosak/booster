@@ -53,6 +53,10 @@ func (i Instance) folder() string {
 	return "booster-" + i.Name
 }
 
+// AppName names the instance to the desktop: its desktop entry, its windows'
+// class and its notifications.
+func (i Instance) AppName() string { return i.folder() }
+
 // RuntimeDir holds the core's socket, lock, core.json and core.log: in
 // $XDG_RUNTIME_DIR, which only the user can enter, else a per-user folder in
 // the temp folder.
