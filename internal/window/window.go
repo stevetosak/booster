@@ -45,7 +45,7 @@ func Run(opts Options) error {
 			UniqueID: "io.github.stevetosak." + opts.App,
 			OnSecondInstanceLaunch: func(application.SecondInstanceData) {
 				if win := current.Load(); win != nil {
-					win.Show().Focus()
+					raise(win)
 				}
 			},
 		},
