@@ -17,6 +17,8 @@
   --color-faint: oklch(0.61 0.012 250);
   --color-rule: oklch(0.31 0.012 250);
   --color-rule-strong: oklch(0.40 0.012 250);
+  /* A field's edge: 3:1 against every ground, as a control needs. */
+  --color-edge: oklch(0.52 0.012 250);
 
   --color-accent: oklch(0.72 0.19 354);
   --color-accent-ink: oklch(0.18 0.015 250);

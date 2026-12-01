@@ -4,32 +4,40 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>booster window mockup</title>
-<meta name="description" content="A clickable mockup of booster’s full window: the agents’ room and the code room, one key apart.">
+<meta name="description" content="A clickable mockup of booster’s full window: a Projects home with each Project’s live work, and inside a Project the agents’ room and the code room, one key apart.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Rethink+Sans:wght@400;600&display=swap">
 <link rel="stylesheet" href="app.css">
 </head>
-<body data-room="agents" data-tool="projects" data-drawer="" data-view="editor" data-state="full" data-overlay="">
+<body data-place="home" data-project="booster" data-room="agents" data-tool="project" data-drawer="" data-view="editor" data-state="full" data-overlay="">
 <div class="window">
 
   <header class="topbar">
     <div class="left">
-      <button class="widget" type="button" data-act="overlay:search" title="Open a Project by name (Ctrl+Shift+P)">
-        <strong>booster</strong><span class="chev"><i data-lucide="chevron-down"></i></span>
+      <button class="widget" type="button" data-in="project" data-act="home" title="All Projects (Ctrl+Shift+H)">
+        <i data-lucide="layout-grid"></i><span class="label">Projects</span>
       </button>
-      <button class="widget" type="button" title="The worktree and its branch">
-        <i data-lucide="git-branch"></i><span class="label">design/ui-ux</span><span class="chev"><i data-lucide="chevron-down"></i></span>
+      <span class="sep" data-in="project"><i data-lucide="chevron-right"></i></span>
+      <button class="widget" type="button" data-in="project" data-act="overlay:switch" title="Switch Project (Ctrl+Shift+P)">
+        <strong data-bind="name">booster</strong><span class="chev"><i data-lucide="chevron-down"></i></span>
+      </button>
+      <button class="widget" type="button" data-in="project" title="The worktree and its branch">
+        <i data-lucide="git-branch"></i><span class="label" data-bind="branch">design/ui-ux</span><span class="chev"><i data-lucide="chevron-down"></i></span>
       </button>
     </div>
 
     <div class="rooms">
-      <div class="track" role="group" aria-label="Room">
+      <div class="track" role="group" aria-label="View" data-in="home board">
+        <button class="room" type="button" data-go="home" aria-pressed="true"><i data-lucide="layout-grid"></i><span class="label">Projects</span></button>
+        <button class="room" type="button" data-go="board" aria-pressed="false"><i data-lucide="square-kanban"></i><span class="label">Board</span></button>
+      </div>
+      <div class="track" role="group" aria-label="Room" data-in="project">
         <button class="room" type="button" data-room="agents" aria-pressed="true">
-          <i data-lucide="bot"></i><span class="label">Agents</span><span class="held waiting" title="1 agent waits for you">1</span>
+          <i data-lucide="bot"></i><span class="label">Agents</span><span class="held waiting" data-for="booster" title="1 agent waits for you">1</span>
         </button>
         <button class="room" type="button" data-room="code" aria-pressed="false">
-          <i data-lucide="code-xml"></i><span class="label">Code</span><span class="held changes" title="4 files changed in this worktree">4</span>
+          <i data-lucide="code-xml"></i><span class="label">Code</span><span class="held changes" data-for="booster" title="4 files changed in this worktree">4</span>
         </button>
       </div>
       <kbd>Ctrl+Shift+Space</kbd>
@@ -37,45 +45,86 @@
 
     <div class="right">
       <button class="tool-btn" type="button" data-act="overlay:search"><i data-lucide="search"></i><span class="label">Search</span><kbd>Shift Shift</kbd></button>
-      <button class="tool-btn" type="button" data-act="tool:notes" title="Write a note (Ctrl+Shift+N)"><i data-lucide="notebook-pen"></i><span class="label">Note</span></button>
-      <button class="tool-btn waiting" type="button" data-act="waiting"><i data-lucide="hand"></i><span class="label">1 waiting</span><kbd>Ctrl+Shift+J</kbd></button>
+      <button class="tool-btn" type="button" data-act="overlay:note" title="Write a note (Ctrl+Shift+N)"><i data-lucide="notebook-pen"></i><span class="label">Note</span></button>
+      <button class="tool-btn waiting" type="button" data-act="waiting" data-when="full error"><i data-lucide="hand"></i><span class="label">1 waiting</span><kbd>Ctrl+Shift+J</kbd></button>
     </div>
   </header>
 
-  <nav class="stripe left" aria-label="Tool windows">
-    <button type="button" data-tool="projects" aria-pressed="true" data-tip="Projects  Ctrl+Shift+1"><i data-lucide="layers"></i><span class="visually-hidden">Projects</span></button>
+  <nav class="stripe left" data-in="project" aria-label="Tool windows">
+    <button type="button" data-tool="project" aria-pressed="true" data-tip="Board and notes  Ctrl+Shift+1"><i data-lucide="square-kanban"></i><span class="visually-hidden">Board and notes</span></button>
     <button type="button" data-tool="files" aria-pressed="false" data-tip="Files  Ctrl+Shift+2"><i data-lucide="folder-tree"></i><span class="visually-hidden">Files</span></button>
-    <button type="button" data-tool="changes" aria-pressed="false" data-tip="Changes  Ctrl+Shift+3"><i data-lucide="git-compare"></i><span class="badge">4</span><span class="visually-hidden">Changes</span></button>
-    <span class="gap"></span>
-    <button type="button" data-tool="board" aria-pressed="false" data-tip="Board  Ctrl+Shift+4"><i data-lucide="square-kanban"></i><span class="visually-hidden">Board</span></button>
-    <button type="button" data-tool="notes" aria-pressed="false" data-tip="Notes  Ctrl+Shift+5"><i data-lucide="notebook-pen"></i><span class="visually-hidden">Notes</span></button>
+    <button type="button" data-tool="changes" aria-pressed="false" data-tip="Changes  Ctrl+Shift+3"><i data-lucide="git-compare"></i><span class="badge" data-for="booster">4</span><span class="visually-hidden">Changes</span></button>
   </nav>
 
-  <aside class="tool">
-    <section data-tool="projects">
-      <header><h2>Projects</h2><div class="acts"><button class="icon-btn" type="button" title="Add a Project"><i data-lucide="plus"></i><span class="visually-hidden">Add a Project</span></button></div></header>
+  <aside class="tool" data-in="project">
+    <section data-tool="project">
+      <header><h2 data-bind="name">booster</h2><span class="sub">Board and notes</span><div class="acts"><button class="icon-btn" type="button" title="Read kalfa again"><i data-lucide="rotate-cw"></i><span class="visually-hidden">Read kalfa again</span></button></div></header>
       <div class="scroll">
-        <ul data-when="full empty error">
-          <li><button class="row" type="button"><span class="state none"></span><span class="name">Authos</span></button></li>
-          <li><button class="row" type="button" aria-current="true"><span class="state waiting"></span><span class="name">booster</span><span class="end">3</span></button></li>
-          <li><button class="row" type="button"><span class="state none"></span><span class="name">cloud-infra</span></button></li>
-          <li><button class="row" type="button"><span class="state none"></span><span class="name">doma</span></button></li>
-          <li><button class="row" type="button"><span class="state none"></span><span class="name">kalfa</span></button></li>
-          <li><button class="row" type="button"><span class="state none"></span><span class="name">pult</span></button></li>
-          <li><button class="row" type="button"><span class="state none"></span><span class="name">symbiosis</span></button></li>
-          <li><button class="row" type="button"><span class="state none"></span><span class="name">tosak-docs</span></button></li>
-          <li><button class="row" type="button"><span class="state none"></span><span class="name">tosak-net</span></button></li>
-        </ul>
-        <h3 data-when="full empty error">Other folders</h3>
-        <ul data-when="full empty error"><li><button class="row" type="button"><span class="state none"></span><span class="name">Elsewhere</span></button></li></ul>
-        <div class="skeleton" data-when="loading"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div data-for="booster" data-when="full empty error">
+          <h3>Tasks</h3>
+          <button class="card" type="button" data-act="session:stop"><span class="title"><span class="state working"></span>The UI and UX design of booster’s full window</span><p>Next: the layout of the Projects home. In the session Stop the core.</p></button>
+          <button class="card" type="button"><span class="title"><span class="state none"></span>The Operator’s one-day check without Herdr</span><p>Part 3 step 8, no session</p></button>
+          <h3>Plan</h3>
+          <button class="card" type="button"><span class="title">booster: an IDE for the agentic workflow</span><p>Next: the Operator’s one-day check without Herdr.</p><span class="meter"><span class="bar"><i style="--p: 94%"></i></span><span class="num">15 of 16</span></span></button>
+          <h3>Notes</h3>
+          <div class="note">
+            <p>Ctrl+Shift+J should go through every waiting agent in turn, not only the first one.</p>
+            <span class="meta">14:02, with the session Stop the core on screen</span>
+            <span class="acts"><button class="btn sm" type="button"><i data-lucide="send"></i>Send to a session</button><button class="btn sm" type="button"><i data-lucide="plus"></i>New session</button></span>
+          </div>
+          <div class="note">
+            <p>Show the branch of each session in its tab when it is not the Project’s main branch.</p>
+            <span class="meta">16:40, with the code room on screen</span>
+            <span class="acts"><button class="btn sm" type="button"><i data-lucide="send"></i>Send to a session</button><button class="btn sm" type="button"><i data-lucide="plus"></i>New session</button></span>
+          </div>
+          <div class="note-sent"><p>this is a test for the notes</p><span>Sent to the session Booster notes test at 21:21</span></div>
+          <h3>Deferred</h3>
+          <button class="card" type="button"><span class="title">Search over an agent’s whole output from its transcript</span><p>When the Plan part that builds Search Everywhere is shaped</p></button>
+        </div>
+        <div data-for="kalfa" data-when="full empty error">
+          <h3>Tasks</h3>
+          <button class="card" type="button" data-act="session:kidle"><span class="title"><span class="state idle"></span>The infrastructure repository’s layer</span><p>Next: waits for a merge in cloud-infra. In the session Infra layer rules.</p></button>
+          <button class="card" type="button" data-act="session:kpi"><span class="title"><span class="state working"></span>Space from the Herdr UI: a popup form</span><p>Next: one live run from the Herdr key. In the session Space form.</p></button>
+          <button class="card" type="button"><span class="title"><span class="state none"></span>Idle checkpoint</span><p>Next: install on this machine, after your yes</p></button>
+          <h3>Plans</h3>
+          <button class="card" type="button"><span class="title">Memory revision</span><span class="meter"><span class="bar"><i style="--p: 84%"></i></span><span class="num">26 of 31</span></span></button>
+          <button class="card" type="button"><span class="title">Sessions: continuity across days</span><span class="meter"><span class="bar"><i style="--p: 93%"></i></span><span class="num">26 of 28</span></span></button>
+          <button class="card" type="button"><span class="title">Space from the Herdr UI</span><span class="meter"><span class="bar"><i style="--p: 82%"></i></span><span class="num">9 of 11</span></span></button>
+          <button class="card" type="button"><span class="title">Usage improvements</span><span class="meter"><span class="bar"><i style="--p: 76%"></i></span><span class="num">13 of 17</span></span></button>
+          <h3>Notes</h3>
+          <div class="empty"><strong>No open notes.</strong><span>Ctrl+Shift+N writes one for kalfa from anywhere.</span></div>
+          <h3>Deferred</h3>
+          <p class="count">3 items</p>
+        </div>
+        <div data-for="cloud-infra" data-when="full empty error">
+          <h3>Tasks</h3>
+          <button class="card" type="button" data-act="session:chart"><span class="title"><span class="state working"></span>Base layer: the chart and the Registry</span><p>Next: the platform Helm chart and its schema. In the session Base layer chart.</p></button>
+          <button class="card" type="button"><span class="title"><span class="state none"></span>Email: the live rollout</span><p>No session</p></button>
+          <button class="card" type="button"><span class="title"><span class="state none"></span>Landing page: the status service</span><p>No session</p></button>
+          <button class="more" type="button">2 more Tasks</button>
+          <h3>Plans</h3>
+          <button class="card" type="button"><span class="title">Base layer: app repositories integrate</span><span class="meter"><span class="bar"><i style="--p: 20%"></i></span><span class="num">4 of 20</span></span></button>
+          <button class="card" type="button"><span class="title">Email: inboxes and sending</span><span class="meter"><span class="bar"><i style="--p: 90%"></i></span><span class="num">27 of 30</span></span></button>
+          <button class="more" type="button">8 more Plans</button>
+          <h3>Notes</h3>
+          <div class="empty"><strong>No open notes.</strong></div>
+          <h3>Deferred</h3>
+          <p class="count">19 items</p>
+        </div>
+        <div data-for="tosak-net" data-when="full empty error">
+          <h3>Plan</h3>
+          <button class="card" type="button"><span class="title">Design system: a package the tosak applications share</span><p>Proposed. Next: decide the npm scope and the release trigger.</p><span class="meter"><span class="bar"><i style="--p: 0%"></i></span><span class="num">0 of 17</span></span></button>
+        </div>
+        <div data-for="pult" data-when="full empty error"><h3>Deferred</h3><p class="count">1 item</p></div>
+        <div class="empty" data-for="Authos doma symbiosis tosak-docs" data-when="full empty error"><strong>Nothing open in this Project.</strong><span>Its Tasks, Plans, deferred items and notes show here.</span></div>
+        <div class="skeleton" data-when="loading"><i></i><i></i><i></i><i></i><i></i></div>
       </div>
     </section>
 
     <section data-tool="files">
-      <header><h2>Files</h2><span class="muted"></span><div class="acts"><button class="icon-btn" type="button" title="Show the open file"><i data-lucide="locate-fixed"></i><span class="visually-hidden">Show the open file</span></button></div></header>
+      <header><h2>Files</h2><div class="acts"><button class="icon-btn" type="button" title="Show the open file"><i data-lucide="locate-fixed"></i><span class="visually-hidden">Show the open file</span></button></div></header>
       <div class="scroll tree">
-        <ul data-when="full empty error">
+        <ul data-for="booster" data-when="full empty error">
           <li><button class="row" type="button"><i data-lucide="chevron-right"></i><span class="name">cmd</span></button></li>
           <li><button class="row" type="button"><i data-lucide="chevron-right"></i><span class="name">design</span></button></li>
           <li><button class="row" type="button"><i data-lucide="chevron-right"></i><span class="name">docs</span></button></li>
@@ -99,6 +148,7 @@
           <li><button class="row" type="button"><i data-lucide="file"></i><span class="name">Makefile</span></button></li>
           <li><button class="row" type="button"><i data-lucide="file"></i><span class="name">README.md</span></button></li>
         </ul>
+        <div class="empty mock-only" data-for="kalfa cloud-infra tosak-net Authos doma pult symbiosis tosak-docs"><span>The mockup draws the files of booster only.</span></div>
         <div class="skeleton" data-when="loading"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       </div>
     </section>
@@ -106,7 +156,7 @@
     <section data-tool="changes">
       <header><h2>Changes</h2><div class="acts"><button class="icon-btn" type="button" title="Read the worktree again"><i data-lucide="rotate-cw"></i><span class="visually-hidden">Read the worktree again</span></button></div></header>
       <div class="scroll">
-        <div data-when="full error">
+        <div data-for="booster" data-when="full error">
           <p class="changes-head">Since <strong>main</strong>, by the session <strong>Stop the core</strong></p>
           <ul>
             <li><button class="row change" type="button"><i data-lucide="file-code"></i><span class="name">App.tsx</span><span class="end"><span class="add">+1</span></span></button></li>
@@ -115,34 +165,9 @@
             <li><button class="row change" type="button"><i data-lucide="file-code"></i><span class="name">notes.ts</span><span class="end"><span class="add">+12</span><span class="del">-1</span></span></button></li>
           </ul>
         </div>
-        <div class="empty" data-when="empty"><strong>No changes in this worktree.</strong><span>When an agent edits a file, it shows here, ready to review.</span></div>
+        <div class="empty" data-for="booster" data-when="empty"><strong>No changes in this worktree.</strong><span>When an agent edits a file, it shows here, ready to review.</span></div>
+        <div class="empty mock-only" data-for="kalfa cloud-infra tosak-net Authos doma pult symbiosis tosak-docs"><span>The mockup draws the changes of booster only.</span></div>
         <div class="skeleton" data-when="loading"><i></i><i></i><i></i><i></i></div>
-      </div>
-    </section>
-
-    <section data-tool="board">
-      <header><h2>Board</h2><div class="acts"><button class="icon-btn" type="button" title="Read kalfa again"><i data-lucide="rotate-cw"></i><span class="visually-hidden">Read kalfa again</span></button></div></header>
-      <div class="scroll">
-        <div data-when="full empty error">
-          <h3>Plan</h3>
-          <button class="card" type="button"><span class="title">booster: an IDE for the agentic workflow</span><p>Next: the Operator’s one-day check without Herdr.</p><span class="meter"><span class="bar"><i></i></span><span class="num">15 of 16</span></span></button>
-          <h3>Tasks</h3>
-          <button class="card" type="button" data-act="session:stop"><span class="title"><span class="state working"></span>The UI and UX design of booster’s full window</span><p>Part 4 step 1, in the session Stop the core</p></button>
-          <button class="card" type="button"><span class="title"><span class="state idle"></span>The Operator’s one-day check without Herdr</span><p>Part 3 step 8, no session</p></button>
-          <h3>Deferred</h3>
-          <button class="card" type="button"><span class="title">Search over an agent’s whole output from its transcript</span><p>When the Plan part that builds Search Everywhere is shaped</p></button>
-        </div>
-        <div class="skeleton" data-when="loading"><i></i><i></i><i></i><i></i><i></i></div>
-      </div>
-    </section>
-
-    <section data-tool="notes">
-      <header><h2>Notes</h2><div class="acts"><button class="icon-btn" type="button" title="Write a note (Ctrl+Shift+N)"><i data-lucide="plus"></i><span class="visually-hidden">Write a note</span></button></div></header>
-      <div class="scroll">
-        <div class="empty" data-when="full empty error"><strong>No open notes.</strong><span>Ctrl+Shift+N writes one from anywhere, with what the window shows.</span></div>
-        <h3 data-when="full empty error">Sent</h3>
-        <div class="note-sent" data-when="full empty error"><p>this is a test for the notes</p><span>booster, to the session Booster notes test at 21:21</span></div>
-        <div class="skeleton" data-when="loading"><i></i><i></i><i></i></div>
       </div>
     </section>
   </aside>
@@ -150,26 +175,222 @@
   <main class="main">
     <div class="banner" data-when="error"><i data-lucide="circle-alert"></i><span>The core does not answer. The window starts it again in 4 s, and your sessions come back.</span><button class="btn" type="button">Try now</button></div>
 
-    <!-- The agents’ room. -->
-    <section class="room-view" data-room="agents" aria-label="The agents’ room">
-      <div class="tabs" role="tablist" aria-label="Sessions of booster">
-        <button class="tab" type="button" role="tab" aria-selected="true" data-session="stop"><span class="state working"></span><span class="name">Stop the core</span><span class="x" title="End the session (Ctrl+Shift+W)"><i data-lucide="x"></i></span></button>
-        <button class="tab" type="button" role="tab" aria-selected="false" data-session="test"><span class="state waiting"></span><span class="name">Booster notes test</span><span class="x"><i data-lucide="x"></i></span></button>
-        <button class="tab" type="button" role="tab" aria-selected="false" data-session="shell"><span class="state shell"></span><span class="name">booster</span><span class="x"><i data-lucide="x"></i></span></button>
+    <!-- The Projects home: every Project and its live work. -->
+    <section class="home" data-in="home" aria-label="Projects">
+      <div class="home-bar">
+        <label class="filter"><i data-lucide="search"></i><span class="visually-hidden">Filter the Projects</span><input type="text" name="filter" placeholder="Type to filter the Projects" autocomplete="off" spellcheck="false"></label>
+        <span class="hint" data-when="full loading error"><kbd>1</kbd> to <kbd>9</kbd> open a Project</span>
+        <button class="btn" type="button"><i data-lucide="folder-plus"></i>Add a Project</button>
+      </div>
+
+      <div class="home-scroll">
+        <div class="blocks live" data-when="full error">
+
+          <article class="block waits" aria-label="booster">
+            <header>
+              <button class="open" type="button" data-act="open:booster"><kbd>1</kbd><strong>booster</strong></button>
+              <span class="branch"><i data-lucide="git-branch"></i>design/ui-ux</span>
+              <span class="acts"><span class="flag">1 waits</span><button class="icon-btn" type="button" title="Start a session in booster"><i data-lucide="plus"></i><span class="visually-hidden">Start a session in booster</span></button></span>
+            </header>
+            <div class="sessions">
+              <button class="sess" type="button" data-act="session:stop">
+                <span class="line"><span class="state working"></span><span class="name">Stop the core</span><span class="kind">Claude Code</span><span class="end">working 2m</span></span>
+                <code class="peek"><span><span class="b">●</span> I have read the Hallmark rules that apply. Now I set up</span><span>  the mockup files in the repository under design/mockup/.</span><span><span class="ok">●</span> Write(design/mockup/index.html)</span><span><span class="dim">  └ Wrote 418 lines to design/mockup/index.html</span></span><span><span class="acc">✻ Writing app.css…</span> <span class="dim">(2m 41s, esc to interrupt)</span></span></code>
+              </button>
+              <button class="sess waits" type="button" data-act="session:test">
+                <span class="line"><span class="state waiting"></span><span class="name">Booster notes test</span><span class="kind">Claude Code</span><span class="end">waits 4m</span></span>
+                <span class="ask">Claude needs your permission to use Bash</span>
+                <code class="peek"><span><span class="ok">●</span> Bash(make check)</span><span><span class="warn"> Bash command</span></span><span>   make check</span><span> <span class="b">Do you want to proceed?</span></span><span><span class="warn"> ❯ 1. Yes</span></span></code>
+              </button>
+              <button class="sess" type="button" data-act="session:shell">
+                <span class="line"><span class="state shell"></span><span class="name">booster</span><span class="kind">shell</span></span>
+              </button>
+            </div>
+            <footer class="work">
+              <button class="w task" type="button" data-act="panel:booster"><i data-lucide="list-checks"></i><span class="txt">The UI and UX design of booster’s full window</span><span class="more">+1</span></button>
+              <button class="w" type="button" data-act="panel:booster"><i data-lucide="map"></i><span class="mini"><i style="--p: 94%"></i></span><span class="num">15 of 16</span></button>
+              <button class="w" type="button" data-act="panel:booster"><i data-lucide="notebook-pen"></i>2 notes</button>
+              <button class="w" type="button" data-act="panel:booster"><i data-lucide="clock"></i>1 deferred</button>
+            </footer>
+          </article>
+
+          <article class="block" aria-label="kalfa">
+            <header>
+              <button class="open" type="button" data-act="open:kalfa"><kbd>2</kbd><strong>kalfa</strong></button>
+              <span class="branch"><i data-lucide="git-branch"></i>chore/infra-layer-rules</span>
+              <span class="acts"><button class="icon-btn" type="button" title="Start a session in kalfa"><i data-lucide="plus"></i><span class="visually-hidden">Start a session in kalfa</span></button></span>
+            </header>
+            <div class="sessions">
+              <button class="sess" type="button" data-act="session:kpi">
+                <span class="line"><span class="state working"></span><span class="name">Space form</span><span class="kind">pi</span><span class="end">working 1m</span></span>
+                <code class="peek"><span><span class="dim">read</span> src/space/form.ts</span><span><span class="dim">edit</span> src/space/form.ts <span class="ok">+14</span> <span class="del">-3</span></span><span><span class="dim">bash</span> bun test src/space</span><span>  <span class="ok">14 pass</span>, 0 fail</span><span><span class="acc">Working…</span> <span class="dim">1m 12s</span></span></code>
+              </button>
+              <button class="sess" type="button" data-act="session:kidle">
+                <span class="line"><span class="state idle"></span><span class="name">Infra layer rules</span><span class="kind">Claude Code</span><span class="end">idle 20m</span></span>
+              </button>
+            </div>
+            <footer class="work">
+              <button class="w task" type="button" data-act="panel:kalfa"><i data-lucide="list-checks"></i><span class="txt">The infrastructure repository’s layer</span><span class="more">+2</span></button>
+              <button class="w" type="button" data-act="panel:kalfa"><i data-lucide="map"></i>4 Plans</button>
+              <button class="w" type="button" data-act="panel:kalfa"><i data-lucide="clock"></i>3 deferred</button>
+            </footer>
+          </article>
+
+          <article class="block" aria-label="cloud-infra">
+            <header>
+              <button class="open" type="button" data-act="open:cloud-infra"><kbd>3</kbd><strong>cloud-infra</strong></button>
+              <span class="branch"><i data-lucide="git-branch"></i>base-layer-chart</span>
+              <span class="acts"><button class="icon-btn" type="button" title="Start a session in cloud-infra"><i data-lucide="plus"></i><span class="visually-hidden">Start a session in cloud-infra</span></button></span>
+            </header>
+            <div class="sessions">
+              <button class="sess" type="button" data-act="session:chart">
+                <span class="line"><span class="state working"></span><span class="name">Base layer chart</span><span class="kind">Claude Code</span><span class="end">working 3m</span></span>
+                <code class="peek"><span><span class="ok">●</span> Read(docs/plans/base-layer-app-repositories.md)</span><span><span class="dim">  └ Read 212 lines</span></span><span><span class="ok">●</span> Write(charts/platform/values.schema.json)</span><span><span class="dim">  └ Wrote 96 lines to charts/platform/values.schema.json</span></span><span><span class="acc">✻ Checking the schema…</span> <span class="dim">(3m 05s, esc to interrupt)</span></span></code>
+              </button>
+            </div>
+            <footer class="work">
+              <button class="w task" type="button" data-act="panel:cloud-infra"><i data-lucide="list-checks"></i><span class="txt">Base layer: the chart and the Registry</span><span class="more">+4</span></button>
+              <button class="w" type="button" data-act="panel:cloud-infra"><i data-lucide="map"></i>10 Plans</button>
+              <button class="w" type="button" data-act="panel:cloud-infra"><i data-lucide="clock"></i>19 deferred</button>
+            </footer>
+          </article>
+        </div>
+
+        <h2 class="zone" data-when="full error">No sessions</h2>
+        <div class="blocks quiet" data-when="full error">
+          <article class="block tile" aria-label="tosak-net">
+            <header><button class="open" type="button" data-act="open:tosak-net"><kbd>4</kbd><strong>tosak-net</strong></button><span class="acts"><button class="icon-btn" type="button" title="Start a session in tosak-net"><i data-lucide="plus"></i><span class="visually-hidden">Start a session in tosak-net</span></button></span></header>
+            <footer class="work"><button class="w task" type="button" data-act="panel:tosak-net"><i data-lucide="map"></i><span class="txt">Design system: a package the tosak applications share</span></button><button class="w" type="button" data-act="panel:tosak-net"><span class="mini"><i style="--p: 0%"></i></span><span class="num">0 of 17</span></button></footer>
+          </article>
+          <article class="block tile" aria-label="Authos">
+            <header><button class="open" type="button" data-act="open:Authos"><kbd>5</kbd><strong>Authos</strong></button><span class="acts"><button class="icon-btn" type="button" title="Start a session in Authos"><i data-lucide="plus"></i><span class="visually-hidden">Start a session in Authos</span></button></span></header>
+            <p class="nothing">Nothing open</p>
+          </article>
+          <article class="block tile" aria-label="doma">
+            <header><button class="open" type="button" data-act="open:doma"><kbd>6</kbd><strong>doma</strong></button><span class="acts"><button class="icon-btn" type="button" title="Start a session in doma"><i data-lucide="plus"></i><span class="visually-hidden">Start a session in doma</span></button></span></header>
+            <p class="nothing">Nothing open</p>
+          </article>
+          <article class="block tile" aria-label="pult">
+            <header><button class="open" type="button" data-act="open:pult"><kbd>7</kbd><strong>pult</strong></button><span class="acts"><button class="icon-btn" type="button" title="Start a session in pult"><i data-lucide="plus"></i><span class="visually-hidden">Start a session in pult</span></button></span></header>
+            <footer class="work"><button class="w" type="button" data-act="panel:pult"><i data-lucide="clock"></i>1 deferred</button></footer>
+          </article>
+          <article class="block tile" aria-label="symbiosis">
+            <header><button class="open" type="button" data-act="open:symbiosis"><kbd>8</kbd><strong>symbiosis</strong></button><span class="acts"><button class="icon-btn" type="button" title="Start a session in symbiosis"><i data-lucide="plus"></i><span class="visually-hidden">Start a session in symbiosis</span></button></span></header>
+            <p class="nothing">Nothing open</p>
+          </article>
+          <article class="block tile" aria-label="tosak-docs">
+            <header><button class="open" type="button" data-act="open:tosak-docs"><kbd>9</kbd><strong>tosak-docs</strong></button><span class="acts"><button class="icon-btn" type="button" title="Start a session in tosak-docs"><i data-lucide="plus"></i><span class="visually-hidden">Start a session in tosak-docs</span></button></span></header>
+            <p class="nothing">Nothing open</p>
+          </article>
+        </div>
+
+        <div class="blocks live" data-when="loading">
+          <div class="block ghost"><div class="skeleton"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+          <div class="block ghost"><div class="skeleton"><i></i><i></i><i></i><i></i></div></div>
+          <div class="block ghost"><div class="skeleton"><i></i><i></i><i></i><i></i></div></div>
+        </div>
+        <div class="empty whole" data-when="empty">
+          <strong>No Projects yet.</strong>
+          <span>A Project is a git repository you work in. Add its folder, and its sessions, Tasks and notes gather here.</span>
+          <button class="btn primary" type="button"><i data-lucide="folder-plus"></i>Add a Project</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- The Board of every Project. -->
+    <section class="allboard" data-in="board" aria-label="The Board of every Project">
+      <div class="home-bar">
+        <label class="filter"><i data-lucide="search"></i><span class="visually-hidden">Filter the Board</span><input type="text" name="board-filter" placeholder="Type to filter the Board" autocomplete="off" spellcheck="false"></label>
+        <span class="hint">Read from kalfa 12 s ago</span>
+        <button class="btn" type="button"><i data-lucide="rotate-cw"></i>Read again</button>
+      </div>
+      <div class="bscroll">
+        <table class="btable" data-when="full error">
+          <thead><tr><th scope="col">Project</th><th scope="col">Tasks</th><th scope="col">Plans</th><th scope="col">Notes</th><th scope="col">Deferred</th></tr></thead>
+          <tbody>
+            <tr>
+              <th scope="row"><button class="proj" type="button" data-act="open:booster">booster</button></th>
+              <td>
+                <button class="bitem" type="button" data-act="session:stop"><span class="t"><span class="state working"></span>The UI and UX design of booster’s full window</span><span class="n">Next: the layout of the Projects home</span></button>
+                <button class="bitem" type="button"><span class="t"><span class="state none"></span>The Operator’s one-day check without Herdr</span><span class="n">Next: the check goes on; each fault is fixed or deferred</span></button>
+              </td>
+              <td>
+                <button class="bitem" type="button"><span class="t">booster: an IDE for the agentic workflow</span><span class="mline"><span class="mini"><i style="--p: 94%"></i></span><span class="num">15 of 16</span></span></button>
+              </td>
+              <td><button class="bitem" type="button" data-act="panel:booster"><span class="t">2 open</span><span class="n">Ctrl+Shift+J should go through every waiting agent</span></button></td>
+              <td><button class="bitem" type="button" data-act="panel:booster"><span class="t num">1</span></button></td>
+            </tr>
+            <tr>
+              <th scope="row"><button class="proj" type="button" data-act="open:kalfa">kalfa</button></th>
+              <td>
+                <button class="bitem" type="button" data-act="session:kidle"><span class="t"><span class="state idle"></span>The infrastructure repository’s layer</span><span class="n">Next: waits for a merge in cloud-infra</span></button>
+                <button class="bitem" type="button" data-act="session:kpi"><span class="t"><span class="state working"></span>Space from the Herdr UI: a popup form</span><span class="n">Next: one live run from the Herdr key</span></button>
+                <button class="bitem" type="button"><span class="t"><span class="state none"></span>Idle checkpoint</span><span class="n">Next: install on this machine, after your yes</span></button>
+              </td>
+              <td>
+                <button class="bitem" type="button"><span class="t">Memory revision</span><span class="mline"><span class="mini"><i style="--p: 84%"></i></span><span class="num">26 of 31</span></span></button>
+                <button class="bitem" type="button"><span class="t">Sessions: continuity across days</span><span class="mline"><span class="mini"><i style="--p: 93%"></i></span><span class="num">26 of 28</span></span></button>
+                <button class="bitem" type="button"><span class="t">Space from the Herdr UI</span><span class="mline"><span class="mini"><i style="--p: 82%"></i></span><span class="num">9 of 11</span></span></button>
+                <button class="more" type="button">1 more Plan</button>
+              </td>
+              <td><span class="none-yet">None</span></td>
+              <td><button class="bitem" type="button" data-act="panel:kalfa"><span class="t num">3</span></button></td>
+            </tr>
+            <tr>
+              <th scope="row"><button class="proj" type="button" data-act="open:cloud-infra">cloud-infra</button></th>
+              <td>
+                <button class="bitem" type="button" data-act="session:chart"><span class="t"><span class="state working"></span>Base layer: the chart and the Registry</span><span class="n">Next: the platform Helm chart and its schema</span></button>
+                <button class="bitem" type="button"><span class="t"><span class="state none"></span>Email: the live rollout</span><span class="n">Next: read the first restore drill</span></button>
+                <button class="bitem" type="button"><span class="t"><span class="state none"></span>Landing page: the status service</span><span class="n">Next: the design of the Go service</span></button>
+                <button class="more" type="button">2 more Tasks</button>
+              </td>
+              <td>
+                <button class="bitem" type="button"><span class="t">Cluster rebuild</span><span class="mline"><span class="mini"><i style="--p: 88%"></i></span><span class="num">75 of 85</span></span></button>
+                <button class="bitem" type="button"><span class="t">Email: inboxes and sending</span><span class="mline"><span class="mini"><i style="--p: 90%"></i></span><span class="num">27 of 30</span></span></button>
+                <button class="bitem" type="button"><span class="t">Base layer: app repositories integrate</span><span class="mline"><span class="mini"><i style="--p: 20%"></i></span><span class="num">4 of 20</span></span></button>
+                <button class="more" type="button">7 more Plans</button>
+              </td>
+              <td><span class="none-yet">None</span></td>
+              <td><button class="bitem" type="button" data-act="panel:cloud-infra"><span class="t num">19</span></button></td>
+            </tr>
+            <tr>
+              <th scope="row"><button class="proj" type="button" data-act="open:tosak-net">tosak-net</button></th>
+              <td><span class="none-yet">None</span></td>
+              <td><button class="bitem" type="button"><span class="t">Design system: a package the tosak applications share</span><span class="mline"><span class="mini"><i style="--p: 0%"></i></span><span class="num">0 of 17</span></span></button></td>
+              <td><span class="none-yet">None</span></td>
+              <td><span class="none-yet">None</span></td>
+            </tr>
+            <tr>
+              <th scope="row"><button class="proj" type="button" data-act="open:pult">pult</button></th>
+              <td><span class="none-yet">None</span></td>
+              <td><span class="none-yet">None</span></td>
+              <td><span class="none-yet">None</span></td>
+              <td><button class="bitem" type="button" data-act="panel:pult"><span class="t num">1</span></button></td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="board-rest" data-when="full error">Nothing open in Authos, doma, symbiosis and tosak-docs.</p>
+        <div class="skeleton" data-when="loading"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="empty whole" data-when="empty"><strong>The Board is empty.</strong><span>kalfa’s Tasks, Plans and deferred items of each Project, and your notes, show here.</span></div>
+      </div>
+    </section>
+
+    <!-- The agents’ room of the open Project. -->
+    <section class="room-view" data-in="project" data-room="agents" aria-label="The agents’ room">
+      <div class="tabs" role="tablist" aria-label="Sessions of the Project">
+        <button class="tab" type="button" role="tab" aria-selected="true" data-session="stop" data-for="booster"><span class="state working"></span><span class="name">Stop the core</span><span class="x" title="End the session (Ctrl+Shift+W)"><i data-lucide="x"></i></span></button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-session="test" data-for="booster"><span class="state waiting"></span><span class="name">Booster notes test</span><span class="x"><i data-lucide="x"></i></span></button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-session="shell" data-for="booster"><span class="state shell"></span><span class="name">booster</span><span class="x"><i data-lucide="x"></i></span></button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-session="kpi" data-for="kalfa"><span class="state working"></span><span class="name">Space form</span><span class="x"><i data-lucide="x"></i></span></button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-session="kidle" data-for="kalfa"><span class="state idle"></span><span class="name">Infra layer rules</span><span class="x"><i data-lucide="x"></i></span></button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-session="chart" data-for="cloud-infra"><span class="state working"></span><span class="name">Base layer chart</span><span class="x"><i data-lucide="x"></i></span></button>
         <button class="new" type="button" title="Start a session (Ctrl+Shift+T)"><i data-lucide="plus"></i><span class="visually-hidden">Start a session</span></button>
         <span class="fill"></span>
-        <button class="handoff" type="button" data-act="review" title="Review in the code room"><i data-lucide="git-compare"></i>4 files<span class="add">+26</span><span class="del">-6</span></button>
+        <button class="handoff" type="button" data-for="booster" data-act="review" title="Review in the code room"><i data-lucide="git-compare"></i>4 files<span class="add">+26</span><span class="del">-6</span></button>
       </div>
       <div class="term">
         <pre class="session shown" data-session="stop" data-when="full empty error"><span class="b">● </span>No. booster has no plan for its UI and UX as a whole. It has a few separate
   decisions, and each one was made for one step.
-
-  <span class="b">What exists:</span>
-  - <span class="b">The direction:</span> the Plan and memory say "a GUI with full terminals inside,
-    with a JetBrains feel". Nothing says which JetBrains parts we keep.
-  - <span class="b">Decision 7:</span> booster has its own layout, with Monaco as the editor.
-  - <span class="b">Decision 23:</span> the shape of the minimal window for Part 3.
-  - <span class="b">Decision 26:</span> splits, drag and drop, and themes stay out of Part 3.
 
   <span class="b">My recommendation:</span> make the UI and UX design the first step of Part 4,
   before any Part 4 code.
@@ -180,10 +401,13 @@
 <span class="ok">● </span>Skill(hallmark)
   <span class="dim">└ Loaded skill</span>
 
-<span class="b">● </span>I have read the Hallmark rules that apply. Now I set up the mockup files in
-  the repository under <span class="link">design/mockup/</span>.
+<span class="b">● </span>I have read the Hallmark rules that apply. Now I set up
+  the mockup files in the repository under <span class="link">design/mockup/</span>.
 
-<span class="acc">✻ </span><span class="acc">Writing index.html…</span> <span class="dim">(2m 41s, esc to interrupt)</span>
+<span class="ok">● </span>Write(design/mockup/index.html)
+  <span class="dim">└ Wrote 418 lines to design/mockup/index.html</span>
+
+<span class="acc">✻ </span><span class="acc">Writing app.css…</span> <span class="dim">(2m 41s, esc to interrupt)</span>
 
 <span class="dim">────────────────────────────────────────────────────────────────────────────────</span>
 &gt; <span class="dim">█</span>
@@ -206,20 +430,53 @@
         <pre class="session" data-session="shell" data-when="full empty error"><span class="link">~/Projects/Active/booster</span>$ git status --short
 ?? design/
 <span class="link">~/Projects/Active/booster</span>$ <span class="dim">█</span></pre>
-        <pre data-when="loading"><span class="dim">Attaching to the session Stop the core…</span></pre>
+        <pre class="session" data-session="kpi" data-when="full empty error"><span class="you">&gt; the Space form: the Task field takes the open Tasks as choices                  </span>
+<span class="dim">read</span> src/space/form.ts
+<span class="dim">read</span> src/space/form.test.ts
+<span class="dim">edit</span> src/space/form.ts <span class="ok">+14</span> <span class="del">-3</span>
+<span class="dim">bash</span> bun test src/space
+  <span class="ok">14 pass</span>, 0 fail
+
+<span class="acc">Working…</span> <span class="dim">1m 12s</span></pre>
+        <pre class="session" data-session="kidle" data-when="full empty error"><span class="b">● </span>The Task's Next waits for 765c731 in cloud-infra. It is not there yet:
+  <span class="dim">git merge-base --is-ancestor 765c731 HEAD</span> returns 1.
+
+  I stop here. When the infrastructure branch is merged, say "continue".
+
+<span class="dim">────────────────────────────────────────────────────────────────────────────────</span>
+&gt; <span class="dim">█</span>
+<span class="dim">────────────────────────────────────────────────────────────────────────────────</span>
+  <span class="dim">[kalfa]:chore/infra-layer-rules   Opus 5.5</span></pre>
+        <pre class="session" data-session="chart" data-when="full empty error"><span class="you">&gt; continue the base layer Task                                                     </span>
+<span class="b">● </span>The Task's Next: the platform Helm chart and its values.schema.json for
+  Spec v1. I read the Plan's part first.
+
+<span class="ok">● </span>Read(docs/plans/base-layer-app-repositories.md)
+  <span class="dim">└ Read 212 lines</span>
+
+<span class="ok">● </span>Write(charts/platform/values.schema.json)
+  <span class="dim">└ Wrote 96 lines to charts/platform/values.schema.json</span>
+
+<span class="acc">✻ </span><span class="acc">Checking the schema…</span> <span class="dim">(3m 05s, esc to interrupt)</span></pre>
+        <div class="empty whole" data-for="tosak-net Authos doma pult symbiosis tosak-docs" data-when="full empty error">
+          <strong>No sessions in <span data-bind="name">tosak-net</span>.</strong>
+          <span>Start one with Ctrl+Shift+T, or send a note to a new session.</span>
+          <span class="acts"><button class="btn" type="button"><i data-lucide="bot"></i>Claude Code</button><button class="btn" type="button"><i data-lucide="bot"></i>pi</button><button class="btn" type="button"><i data-lucide="terminal"></i>Shell</button></span>
+        </div>
+        <pre data-when="loading"><span class="dim">Attaching to the session…</span></pre>
       </div>
     </section>
 
-    <!-- The code room. -->
-    <section class="room-view" data-room="code" aria-label="The code room">
-      <div class="tabs" role="tablist" aria-label="Open files">
+    <!-- The code room of the open Project. -->
+    <section class="room-view" data-in="project" data-room="code" aria-label="The code room">
+      <div class="tabs" role="tablist" aria-label="Open files" data-for="booster">
         <button class="tab" type="button" role="tab" aria-selected="true" data-act="editor"><i data-lucide="file-code"></i><span class="name">notes.go</span><span class="x"><i data-lucide="x"></i></span></button>
         <button class="tab" type="button" role="tab" aria-selected="false" data-act="diff"><i data-lucide="git-compare"></i><span class="name m">NotesView.tsx</span><span class="x"><i data-lucide="x"></i></span></button>
         <button class="tab" type="button" role="tab" aria-selected="false"><i data-lucide="file-code"></i><span class="name m">notes.ts</span><span class="x"><i data-lucide="x"></i></span></button>
         <span class="fill"></span>
       </div>
 
-      <div class="code-view" data-view="editor">
+      <div class="code-view" data-view="editor" data-for="booster">
         <div class="crumbs"><span>internal</span><i data-lucide="chevron-right"></i><span>notes</span><i data-lucide="chevron-right"></i><span>notes.go</span><i data-lucide="chevron-right"></i><span class="here">Store.Send</span>
           <span class="tie"><span class="state working"></span>for the session Stop the core</span></div>
         <div class="editor">
@@ -273,14 +530,14 @@
 <span class="ln">193</span><span class="gut"></span><span class="src">}</span>
           </code>
           <div class="sel-acts" data-when="full empty error" style="--at: 14">
-              <button type="button" data-act="ask"><i data-lucide="message-circle-question"></i>Ask why<kbd>Ctrl+Shift+Y</kbd></button>
-            <button type="button" data-act="tool:notes"><i data-lucide="notebook-pen"></i>Note</button>
+            <button type="button" data-act="ask"><i data-lucide="message-circle-question"></i>Ask why<kbd>Ctrl+Shift+Y</kbd></button>
+            <button type="button" data-act="overlay:note"><i data-lucide="notebook-pen"></i>Note</button>
           </div>
           <div class="skeleton" data-when="loading"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         </div>
       </div>
 
-      <div class="code-view" data-view="diff">
+      <div class="code-view" data-view="diff" data-for="booster">
         <div class="diff-head"><i data-lucide="git-compare"></i><strong>frontend/src/NotesView.tsx</strong><span>changed by the session Stop the core</span>
           <span class="nav"><span class="num">change 3 of 3</span><button type="button"><i data-lucide="arrow-up"></i>Shift+F7</button><button type="button"><i data-lucide="arrow-down"></i>F7</button></span></div>
         <div class="diff">
@@ -324,10 +581,12 @@
           </div>
         </div>
       </div>
+
+      <div class="empty whole mock-only" data-for="kalfa cloud-infra tosak-net Authos doma pult symbiosis tosak-docs"><span>The mockup draws the code room of booster only.</span></div>
     </section>
   </main>
 
-  <aside class="drawer" aria-label="Ask about code">
+  <aside class="drawer" data-in="project" aria-label="Ask about code">
     <header><i data-lucide="message-circle-question"></i><h2>Ask about code</h2><button class="icon-btn" type="button" data-act="ask" title="Close (Esc)"><i data-lucide="x"></i><span class="visually-hidden">Close</span></button></header>
     <div class="body">
       <pre class="quote"><code>notes.go 161 to 162
@@ -346,18 +605,19 @@
     <div class="ask-input"><i data-lucide="corner-down-left"></i><span>Ask more about the selected code</span></div>
   </aside>
 
-  <nav class="stripe right" aria-label="Code tools">
+  <nav class="stripe right" data-in="project" aria-label="Code tools">
     <button type="button" data-act="ask" aria-pressed="false" data-tip="Ask about code  Ctrl+Shift+Y"><i data-lucide="message-circle-question"></i><span class="visually-hidden">Ask about code</span></button>
   </nav>
 
   <footer class="status">
-    <button class="item" type="button"><i data-lucide="git-branch"></i>design/ui-ux</button>
-    <span class="item">~/Projects/Active/booster</span>
+    <span class="item" data-in="home board" data-when="full error">9 Projects, 6 sessions</span>
+    <button class="item" type="button" data-in="project"><i data-lucide="git-branch"></i><span data-bind="branch">design/ui-ux</span></button>
+    <span class="item" data-in="project" data-bind="dir">~/Projects/Active/booster</span>
     <span class="fill"></span>
     <span class="item only-code num">Ln 161, Col 2</span>
     <span class="item only-code">Go</span>
-    <button class="item" type="button" data-act="session:stop"><span class="state working"></span>1 working</button>
-    <button class="item waiting" type="button" data-act="waiting"><span class="state waiting"></span>1 waiting</button>
+    <button class="item" type="button" data-act="home" data-when="full error"><span class="state working"></span>3 working</button>
+    <button class="item waiting" type="button" data-act="waiting" data-when="full error"><span class="state waiting"></span>1 waiting</button>
     <span class="item lost" data-when="error"><i data-lucide="unplug"></i>Core lost</span>
   </footer>
 </div>
@@ -365,26 +625,54 @@
 <div class="overlay" data-overlay="search" role="dialog" aria-modal="true" aria-label="Search Everywhere">
   <div class="popup">
     <div class="seg" role="group" aria-label="Search in">
-      <button type="button" aria-pressed="true">All</button><button type="button" aria-pressed="false">Files</button><button type="button" aria-pressed="false">Symbols</button><button type="button" aria-pressed="false">Sessions</button><button type="button" aria-pressed="false">Notes</button><button type="button" aria-pressed="false">Actions</button>
+      <button type="button" aria-pressed="true">All</button><button type="button" aria-pressed="false">Projects</button><button type="button" aria-pressed="false">Files</button><button type="button" aria-pressed="false">Symbols</button><button type="button" aria-pressed="false">Sessions</button><button type="button" aria-pressed="false">Notes</button><button type="button" aria-pressed="false">Actions</button>
       <kbd>Shift Shift</kbd>
     </div>
     <label class="field"><i data-lucide="search"></i><span class="visually-hidden">Search</span><input type="text" name="q" value="notes" autocomplete="off" spellcheck="false"></label>
     <div class="results">
-      <h3>Files</h3>
+      <h3>Files in booster</h3>
       <button class="row" type="button" aria-current="true" data-act="editor"><i data-lucide="file-code"></i><span class="name"><mark>notes</mark>.go</span><span class="where end">internal/notes</span></button>
       <button class="row" type="button"><i data-lucide="file-code"></i><span class="name"><mark>notes</mark>.ts</span><span class="where end">frontend/src</span></button>
       <button class="row" type="button" data-act="diff"><i data-lucide="file-code"></i><span class="name"><mark>Notes</mark>View.tsx</span><span class="where end">frontend/src</span></button>
-      <h3>Symbols</h3>
+      <h3>Symbols in booster</h3>
       <button class="row" type="button" data-act="editor"><i data-lucide="braces"></i><span class="name">Store.Send</span><span class="where end">internal/<mark>notes</mark>/notes.go:160</span></button>
       <button class="row" type="button"><i data-lucide="braces"></i><span class="name">sentTo</span><span class="where end">frontend/src/<mark>notes</mark>.ts:57</span></button>
       <h3>Sessions</h3>
-      <button class="row" type="button" data-act="session:test"><span class="state waiting"></span><span class="name">Booster <mark>notes</mark> test</span><span class="where end">Claude Code, waits for you</span></button>
+      <button class="row" type="button" data-act="session:test"><span class="state waiting"></span><span class="name">Booster <mark>notes</mark> test</span><span class="where end">booster, waits for you</span></button>
       <h3>Notes</h3>
-      <button class="row" type="button" data-act="tool:notes"><i data-lucide="notebook-pen"></i><span class="name">this is a test for the <mark>notes</mark></span><span class="where end">sent at 21:21</span></button>
+      <button class="row" type="button" data-act="panel:booster"><i data-lucide="notebook-pen"></i><span class="name">this is a test for the <mark>notes</mark></span><span class="where end">booster, sent at 21:21</span></button>
       <h3>Actions</h3>
-      <button class="row" type="button" data-act="tool:notes"><i data-lucide="zap"></i><span class="name">Write a note</span><span class="where end">Ctrl+Shift+N</span></button>
+      <button class="row" type="button" data-act="overlay:note"><i data-lucide="zap"></i><span class="name">Write a note</span><span class="where end">Ctrl+Shift+N</span></button>
     </div>
     <footer><span>Enter opens</span><span>Tab moves to the next group</span><span>Esc closes</span></footer>
+  </div>
+</div>
+
+<div class="overlay" data-overlay="switch" role="dialog" aria-modal="true" aria-label="Switch Project">
+  <div class="popup narrow">
+    <label class="field"><i data-lucide="layout-grid"></i><span class="visually-hidden">Project</span><input type="text" name="project" placeholder="A Project’s name" autocomplete="off" spellcheck="false"></label>
+    <div class="results">
+      <button class="row" type="button" aria-current="true" data-act="open:booster"><span class="state waiting"></span><span class="name">booster</span><span class="where end">3 sessions, 1 waits</span><kbd>1</kbd></button>
+      <button class="row" type="button" data-act="open:kalfa"><span class="state working"></span><span class="name">kalfa</span><span class="where end">2 sessions</span><kbd>2</kbd></button>
+      <button class="row" type="button" data-act="open:cloud-infra"><span class="state working"></span><span class="name">cloud-infra</span><span class="where end">1 session</span><kbd>3</kbd></button>
+      <button class="row" type="button" data-act="open:tosak-net"><span class="state none"></span><span class="name">tosak-net</span><span class="where end">no sessions</span><kbd>4</kbd></button>
+      <button class="row" type="button" data-act="open:Authos"><span class="state none"></span><span class="name">Authos</span><span class="where end">no sessions</span><kbd>5</kbd></button>
+      <button class="row" type="button" data-act="open:doma"><span class="state none"></span><span class="name">doma</span><span class="where end">no sessions</span><kbd>6</kbd></button>
+      <button class="row" type="button" data-act="open:pult"><span class="state none"></span><span class="name">pult</span><span class="where end">no sessions</span><kbd>7</kbd></button>
+      <button class="row" type="button" data-act="open:symbiosis"><span class="state none"></span><span class="name">symbiosis</span><span class="where end">no sessions</span><kbd>8</kbd></button>
+      <button class="row" type="button" data-act="open:tosak-docs"><span class="state none"></span><span class="name">tosak-docs</span><span class="where end">no sessions</span><kbd>9</kbd></button>
+    </div>
+    <footer><span>Enter opens</span><span>Ctrl+Shift+H shows them all</span></footer>
+  </div>
+</div>
+
+<div class="overlay" data-overlay="note" role="dialog" aria-modal="true" aria-label="Write a note">
+  <div class="popup narrow note-box">
+    <div class="nb-head"><i data-lucide="notebook-pen"></i><span>A note for</span><button class="widget" type="button"><strong data-bind="name">booster</strong><span class="chev"><i data-lucide="chevron-down"></i></span></button></div>
+    <label class="visually-hidden" for="note-text">The note</label>
+    <textarea id="note-text" name="note" rows="5" placeholder="Write the idea in your own words, for an agent to do"></textarea>
+    <p class="ctx">The note keeps what the window shows now: the session Stop the core.</p>
+    <footer><span>Ctrl+Enter saves</span><span>Esc keeps the draft</span></footer>
   </div>
 </div>
 
@@ -392,12 +680,12 @@
   <div class="popup narrow">
     <div class="seg" role="group" aria-label="Recent"><button type="button" aria-pressed="true">Recent</button><button type="button" aria-pressed="false">Changed</button><kbd>Ctrl+Shift+E</kbd></div>
     <div class="results">
-      <button class="row" type="button" data-act="session:stop" aria-current="true"><span class="state working"></span><span class="name">Stop the core</span><span class="where end">session, Claude Code</span></button>
-      <button class="row" type="button" data-act="editor"><i data-lucide="file-code"></i><span class="name">notes.go</span><span class="where end">internal/notes</span></button>
-      <button class="row" type="button" data-act="diff"><i data-lucide="file-code"></i><span class="name">NotesView.tsx</span><span class="where end">frontend/src</span></button>
-      <button class="row" type="button" data-act="session:test"><span class="state waiting"></span><span class="name">Booster notes test</span><span class="where end">session, Claude Code</span></button>
-      <button class="row" type="button"><i data-lucide="file-code"></i><span class="name">notes.ts</span><span class="where end">frontend/src</span></button>
-      <button class="row" type="button"><i data-lucide="file-text"></i><span class="name">plan.md</span><span class="where end">docs</span></button>
+      <button class="row" type="button" data-act="session:stop" aria-current="true"><span class="state working"></span><span class="name">Stop the core</span><span class="where end">booster, Claude Code</span></button>
+      <button class="row" type="button" data-act="editor"><i data-lucide="file-code"></i><span class="name">notes.go</span><span class="where end">booster, internal/notes</span></button>
+      <button class="row" type="button" data-act="session:chart"><span class="state working"></span><span class="name">Base layer chart</span><span class="where end">cloud-infra, Claude Code</span></button>
+      <button class="row" type="button" data-act="diff"><i data-lucide="file-code"></i><span class="name">NotesView.tsx</span><span class="where end">booster, frontend/src</span></button>
+      <button class="row" type="button" data-act="session:test"><span class="state waiting"></span><span class="name">Booster notes test</span><span class="where end">booster, Claude Code</span></button>
+      <button class="row" type="button" data-act="session:kpi"><span class="state working"></span><span class="name">Space form</span><span class="where end">kalfa, pi</span></button>
     </div>
     <footer><span>Ctrl+Shift+E again moves down</span><span>Enter opens</span></footer>
   </div>
