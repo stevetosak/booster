@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=booster
+Comment=An IDE for the agentic workflow
+Exec=@BIN@
+Icon=booster
+Terminal=false
+Categories=Development;IDE;
+StartupWMClass=booster
