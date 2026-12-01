@@ -1,0 +1,176 @@
+package core
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"github.com/stevetosak/booster/internal/feed"
+	"github.com/stevetosak/booster/internal/session"
+)
+
+// The events protocol, over one WebSocket per window. The core sends the feed
+// (the Projects and the sessions, whole, at each change) and which session to
+// show. The window says what the Operator looks at, and asks for the Projects
+// to be read again.
+type (
+	feedMessage struct {
+		Type string `json:"type"` // "feed"
+		feed.View
+	}
+	showMessage struct {
+		Type    string `json:"type"` // "show"
+		Session string `json:"session"`
+	}
+	windowMessage struct {
+		Type    string `json:"type"`    // "focus" or "refresh"
+		Session string `json:"session"` // what has the focus, "" for no session
+	}
+)
+
+// refreshEvery is how old the Projects of an open window may be: an agent
+// makes worktrees and changes branches on its own.
+const refreshEvery = 30 * time.Second
+
+// windows are the windows that listen for events.
+type windows struct {
+	mu   sync.Mutex
+	open map[*window]struct{}
+}
+
+type window struct {
+	show chan string
+}
+
+func (ws *windows) add() *window {
+	w := &window{show: make(chan string, 1)}
+	ws.mu.Lock()
+	defer ws.mu.Unlock()
+	if ws.open == nil {
+		ws.open = map[*window]struct{}{}
+	}
+	ws.open[w] = struct{}{}
+	return w
+}
+
+func (ws *windows) remove(w *window) {
+	ws.mu.Lock()
+	defer ws.mu.Unlock()
+	delete(ws.open, w)
+}
+
+func (ws *windows) showAll(session string) {
+	ws.mu.Lock()
+	defer ws.mu.Unlock()
+	for w := range ws.open {
+		select { // only the last one asked for counts
+		case <-w.show:
+		default:
+		}
+		w.show <- session
+	}
+}
+
+// handleShow makes each open window show a session.
+func (s *Server) handleShow(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !slices.ContainsFunc(s.backend.List(), func(i session.Info) bool { return i.ID == id }) {
+		s.reply(w, fmt.Errorf("%w: %q", session.ErrNoSession, id), nil)
+		return
+	}
+	s.windows.showAll(id)
+	s.reply(w, nil, nil)
+}
+
+func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
+	if s.isStopping() {
+		http.Error(w, "the core stops", http.StatusServiceUnavailable)
+		return
+	}
+	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true}) // the guard checked the Origin
+	if err != nil {
+		return
+	}
+	defer conn.CloseNow()
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+
+	win := s.windows.add()
+	defer s.windows.remove(win)
+	views, stop := s.feed.Subscribe()
+	defer stop()
+	reader := make(chan struct{})
+	go func() {
+		defer close(reader)
+		defer cancel()
+		s.readWindow(ctx, conn, win)
+	}()
+	// The window looks at nothing once it is gone, and not before its last
+	// message was read.
+	defer func() {
+		conn.CloseNow()
+		<-reader
+		s.focus(win, "")
+	}()
+
+	s.feed.Refresh()
+	refresh := time.NewTicker(refreshEvery)
+	defer refresh.Stop()
+	for {
+		var msg any
+		select {
+		case <-ctx.Done():
+			return
+		case <-s.stopping:
+			return
+		case <-refresh.C:
+			s.feed.Refresh()
+			continue
+		case v := <-views:
+			if s.isStopping() { // select takes any case that is ready
+				return
+			}
+			msg = feedMessage{"feed", v}
+		case id := <-win.show:
+			msg = showMessage{"show", id}
+		}
+		b, err := json.Marshal(msg)
+		if err != nil || conn.Write(ctx, websocket.MessageText, b) != nil {
+			return
+		}
+	}
+}
+
+func (s *Server) isStopping() bool {
+	select {
+	case <-s.stopping:
+		return true
+	default:
+		return false
+	}
+}
+
+func (s *Server) readWindow(ctx context.Context, conn *websocket.Conn, win *window) {
+	for {
+		_, data, err := conn.Read(ctx)
+		if err != nil {
+			return
+		}
+		var m windowMessage
+		if json.Unmarshal(data, &m) != nil {
+			continue
+		}
+		switch m.Type {
+		case "focus":
+			s.focus(win, m.Session)
+		case "refresh":
+			s.feed.Refresh()
+		}
+	}
+}

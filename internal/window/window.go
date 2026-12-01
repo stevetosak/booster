@@ -1,12 +1,13 @@
 // Package window is booster's Wails window. The page talks to the core
 // directly over loopback TCP (see package core), so the window carries no
 // bindings and relays nothing; closing it leaves the core and its sessions
-// running.
+// running. An instance has one window: a second start brings it to the front.
 package window
 
 import (
 	"io/fs"
 	"net/url"
+	"sync/atomic"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -16,12 +17,16 @@ import (
 
 // Options configure the window.
 type Options struct {
+	// App names the instance to the desktop.
+	App string
 	// Page is the built page: index.html and its assets.
 	Page fs.FS
 	// Core tells the page where the core listens and which token it takes.
 	Core core.Info
-	// Dir is the folder the page offers for new sessions.
-	Dir string
+	// Home is the folder the page offers for a session in no Project.
+	Home string
+	// Session is the session to show first; none when empty.
+	Session string
 	// X and Y place the window; a negative value leaves it to the window
 	// manager.
 	X, Y int
@@ -29,9 +34,21 @@ type Options struct {
 
 // Run opens the window and returns when it closes.
 func Run(opts Options) error {
+	var current atomic.Pointer[application.WebviewWindow]
 	app := application.New(application.Options{
 		Name:   "booster",
 		Assets: application.AssetOptions{Handler: application.AssetFileServerFS(opts.Page)},
+		Linux:  application.LinuxOptions{ProgramName: opts.App},
+		// The core tells the page which session to show, so a second start
+		// has only to raise the window.
+		SingleInstance: &application.SingleInstanceOptions{
+			UniqueID: "io.github.stevetosak." + opts.App,
+			OnSecondInstanceLaunch: func(application.SecondInstanceData) {
+				if win := current.Load(); win != nil {
+					raise(win)
+				}
+			},
+		},
 	})
 	win := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "booster",
@@ -41,6 +58,7 @@ func Run(opts Options) error {
 		URL:              pageURL(opts),
 		DevToolsEnabled:  true,
 	})
+	current.Store(win)
 	if opts.X >= 0 && opts.Y >= 0 {
 		win.OnWindowEvent(events.Common.WindowShow, func(*application.WindowEvent) { win.SetPosition(opts.X, opts.Y) })
 	}
@@ -49,6 +67,6 @@ func Run(opts Options) error {
 
 // pageURL hands the core's address and token to the page in its query.
 func pageURL(opts Options) string {
-	q := url.Values{"core": {"http://" + opts.Core.Addr}, "token": {opts.Core.Token}, "dir": {opts.Dir}}
+	q := url.Values{"core": {"http://" + opts.Core.Addr}, "token": {opts.Core.Token}, "home": {opts.Home}, "session": {opts.Session}}
 	return "/?" + q.Encode()
 }

@@ -15,6 +15,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/board"
+	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
@@ -25,19 +26,31 @@ const testOrigin = "wails://localhost"
 
 func startCore(t *testing.T) (Paths, *Server, Info) {
 	t.Helper()
+	return startCoreFocus(t, func(any, string) {})
+}
+
+func startCoreFocus(t *testing.T, focus func(window any, session string)) (Paths, *Server, Info) {
+	t.Helper()
 	dir, err := os.MkdirTemp("", "core") // short: a Unix socket path has a 108-byte limit
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	p := PathsIn(dir)
+	var changed func()
 	host := ptyhost.New(ptyhost.Options{
-		Programs: map[session.Kind]ptyhost.Program{"agent": {Argv: []string{"bash", "-c", "cat", "agent"}, Start: []string{"{id}"}}, "echo": {Argv: []string{"bash", "-c", `printf 'ready\n'; while read -r l; do printf 'echo:%s\n' "$l"; done`}}},
+		Programs: map[session.Kind]ptyhost.Program{"agent": {Argv: []string{"bash", "-c", "cat", "agent"}, Start: []string{"{id}"}}, "slow": {Argv: []string{"bash", "-c", `trap "sleep 0.5; exit" HUP; while :; do sleep 0.05; done`}}, "echo": {Argv: []string{"bash", "-c", `printf 'ready\n'; while read -r l; do printf 'echo:%s\n' "$l"; done`}}},
 		Env:      os.Environ(),
+		OnChange: func() { changed() },
 	})
 	projects := project.NewRegistry(filepath.Join(dir, "projects.json"))
+	f := feed.New(feed.Sources{Sessions: host.List, Projects: projects.Overview})
+	changed = f.Changed
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	go f.Run(ctx)
 	srv, err := Listen(Config{
-		Paths: p, Backend: host, PageOrigin: testOrigin, Projects: projects,
+		Paths: p, Backend: host, PageOrigin: testOrigin, Projects: projects, Feed: f, Focus: focus,
 		Board: board.New(board.Sources{Kalfa: &kalfa.Client{Command: fakeKalfa(t, dir)}, Projects: projects.Overview, Sessions: host.List, Home: dir}),
 	})
 	if err != nil {

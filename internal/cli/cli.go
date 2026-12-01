@@ -43,11 +43,12 @@ func (e env) client() *core.Client { return core.NewClient(e.paths()) }
 
 func commands() []command {
 	return []command{
-		{"window", "[-dir D] [-x X -y Y]", "open the window (the default); start the core if none runs", runWindow},
+		{"window", "[-session ID] [-x X -y Y]", "open the window, or bring it to the front (the default); start the core if none runs", runWindow},
 		{"core", "", "run the core in the foreground", runCore},
 		{"list", "", "list the core's sessions", runList},
 		{"new", "[-kind claude|pi|shell] [-dir D]", "start a session and print its id", runNew},
 		{"prompt", "[-submit=false] <id> <text | ->", "send an Action prompt to a session", runPrompt},
+		{"rename", "<id> <name>", "name a session; an empty name takes the name away", runRename},
 		{"close", "<id>", "end a session", runClose},
 		{"stop", "", "stop the core and every session", runStop},
 		{"hook", "claude", "pass an agent's event on to the core (the agents run it)", runHook},

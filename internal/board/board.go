@@ -10,7 +10,6 @@ package board
 import (
 	"cmp"
 	"context"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -294,31 +293,15 @@ func worktreeOf(t kalfa.Task, worktrees []project.Worktree) int {
 // {-1, -1} is a place in no Project.
 type worktreeID struct{ project, worktree int }
 
-// place sorts the sessions by the worktree their folder is in. A worktree may
-// lie inside another one, so a session is in the deepest worktree around its
-// folder.
+// place sorts the sessions by the worktree their folder is in.
 func place(sessions []session.Info, projects []project.Detail) map[worktreeID][]Session {
 	places := map[worktreeID][]Session{}
 	for _, s := range sessions {
-		dir := s.Dir
-		if real, err := filepath.EvalSymlinks(dir); err == nil { // git names a worktree by its real path
-			dir = real
-		}
-		at, depth := worktreeID{-1, -1}, -1
-		for i, p := range projects {
-			for j, w := range p.Worktrees {
-				if within(dir, w.Dir) && len(w.Dir) > depth {
-					at, depth = worktreeID{i, j}, len(w.Dir)
-				}
-			}
-		}
+		i, j := project.Locate(s.Dir, projects)
+		at := worktreeID{i, j}
 		places[at] = append(places[at], Session{ID: s.ID, Kind: s.Kind, Dir: s.Dir, Status: s.Status})
 	}
 	return places
-}
-
-func within(dir, root string) bool {
-	return dir == root || strings.HasPrefix(dir, strings.TrimSuffix(root, "/")+"/")
 }
 
 // list is s, or an empty list for nil: in JSON a list is never null.

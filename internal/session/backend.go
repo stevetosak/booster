@@ -6,7 +6,9 @@ package session
 
 import (
 	"errors"
+	"strings"
 	"time"
+	"unicode"
 
 	"github.com/stevetosak/booster/internal/agentstate"
 )
@@ -40,7 +42,8 @@ type Info struct {
 	Kind    Kind      `json:"kind"`
 	Dir     string    `json:"dir"`
 	Agent   string    `json:"agent,omitempty"` // the agent's own session id (Claude Code, pi)
-	Title   string    `json:"title"`
+	Name    string    `json:"name,omitempty"`  // what the Operator named it
+	Title   string    `json:"title"`           // what the program calls itself, an agent's without its state glyph
 	Size    Size      `json:"size"`
 	Started time.Time `json:"started"`
 	Clients int       `json:"clients"`
@@ -80,10 +83,25 @@ type Backend interface {
 	Prompt(id string, text string, submit bool) error
 	// Report takes what the session's agent says about itself.
 	Report(id string, r agentstate.Report) error
+	// Rename names the session (see CleanName); an empty name takes the
+	// name away.
+	Rename(id, name string) error
 	// Close ends the session's program.
 	Close(id string) error
 	// Shutdown ends every session.
 	Shutdown()
+}
+
+// maxName is how many characters a session's name may have.
+const maxName = 80
+
+// CleanName makes one printable line of at most maxName characters.
+func CleanName(name string) string {
+	name = strings.Join(strings.FieldsFunc(name, func(r rune) bool { return unicode.IsSpace(r) || !unicode.IsPrint(r) }), " ")
+	if r := []rune(name); len(r) > maxName {
+		name = strings.TrimSpace(string(r[:maxName]))
+	}
+	return name
 }
 
 var (

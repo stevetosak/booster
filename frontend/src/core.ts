@@ -21,18 +21,105 @@ export interface SessionInfo {
   id: string;
   kind: Kind;
   dir: string;
+  /** What the Operator named it. */
+  name?: string;
+  /** What the program calls itself. */
   title: string;
   size: Size;
   started: string;
-  clients: number;
   status?: AgentStatus;
+}
+
+/** A session of the feed, with the worktree it is in. */
+export interface Session extends SessionInfo {
+  /** None for a folder in no Project. */
+  project?: string;
+  worktree?: string;
+  branch?: string;
+}
+
+export interface Worktree {
+  dir: string;
+  branch?: string;
+  bare?: boolean;
+  /** Its folder is gone. */
+  prunable?: boolean;
+}
+
+export interface Project {
+  name: string;
+  /** The main checkout. */
+  dir: string;
+  worktrees: Worktree[] | null;
+  error?: string;
+}
+
+/** What is open now. */
+export interface Feed {
+  projects: Project[];
+  sessions: Session[];
+  error?: string;
+}
+
+export interface Step {
+  label: string;
+}
+
+export interface BoardTask {
+  id: string;
+  goal: string;
+  status: "open" | "closed";
+  branch?: string;
+  closed?: string;
+  next?: string;
+  /** The checkout that has the Task's branch. */
+  worktree?: string;
+  /** The live sessions in that checkout. */
+  sessions?: string[];
+}
+
+export interface BoardPlan {
+  path: string;
+  title: string;
+  status: string;
+  progress: { done: number; total: number };
+  next?: Step;
+}
+
+export interface BoardDeferred {
+  id: string;
+  summary: string;
+  created: string;
+  condition?: string;
+}
+
+interface Reading {
+  readAt: string;
+  problems: string[];
+  errors: string[];
+}
+
+export interface BoardProject extends Reading {
+  name: string;
+  dir: string;
+  tasks: BoardTask[];
+  plans: BoardPlan[];
+  deferred: BoardDeferred[];
+}
+
+export interface Board {
+  projects: BoardProject[];
+  personal: Reading & { deferred: BoardDeferred[] };
 }
 
 /** Where the core listens, from the page URL that the window opened. */
 export interface CoreParams {
   base: string;
   token: string;
-  dir: string;
+  /** The folder offered for a session in no Project. */
+  home: string;
+  /** The session to show first; "" for none. */
+  session: string;
 }
 
 export function readParams(): CoreParams {
@@ -42,31 +129,39 @@ export function readParams(): CoreParams {
   if (!base || !token) {
     throw new Error("the page URL has no core or token parameter; open it from the booster binary");
   }
-  return { base, token, dir: q.get("dir") ?? "" };
+  return { base, token, home: q.get("home") ?? "", session: q.get("session") ?? "" };
 }
 
 export class Core {
   constructor(readonly params: CoreParams) {}
 
-  list(): Promise<SessionInfo[]> {
-    return this.call("GET", "/api/sessions");
-  }
-
   create(kind: Kind, dir: string, size: Size): Promise<SessionInfo> {
     return this.call("POST", "/api/sessions", { kind, dir, size });
+  }
+
+  rename(id: string, name: string): Promise<void> {
+    return this.call("POST", `/api/sessions/${id}/name`, { name });
   }
 
   close(id: string): Promise<void> {
     return this.call("DELETE", `/api/sessions/${id}`);
   }
 
-  prompt(id: string, text: string, submit: boolean): Promise<void> {
-    return this.call("POST", `/api/sessions/${id}/prompt`, { text, submit });
+  board(refresh: boolean): Promise<Board> {
+    return this.call("GET", `/api/board${refresh ? "?refresh=1" : ""}`);
   }
 
-  /** The attach WebSocket: a page cannot set headers on it, so the token is in the query. */
   attachURL(id: string): string {
-    const url = new URL(`/api/sessions/${id}/attach`, this.params.base);
+    return this.socketURL(`/api/sessions/${id}/attach`);
+  }
+
+  eventsURL(): string {
+    return this.socketURL("/api/events");
+  }
+
+  /** A page cannot set headers on a WebSocket, so the token is in the query. */
+  private socketURL(path: string): string {
+    const url = new URL(path, this.params.base);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
     url.searchParams.set("token", this.params.token);
     return url.toString();
@@ -82,7 +177,7 @@ export class Core {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     if (!res.ok) {
-      throw new Error(`${method} ${path}: ${res.status} ${(await res.text()).trim()}`);
+      throw new Error((await res.text()).trim() || `${method} ${path}: ${res.status}`);
     }
     return (await res.json()) as T;
   }

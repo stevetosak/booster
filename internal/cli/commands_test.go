@@ -1,9 +1,12 @@
 package cli
 
 import (
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
+	"syscall"
 	"testing"
 
 	"github.com/stevetosak/booster/internal/agents"
@@ -50,5 +53,24 @@ func TestPrograms(t *testing.T) {
 		if !slices.Equal(p.Argv[1:], want.argv) || !slices.Equal(p.Env, want.env) || p.Source != want.source {
 			t.Errorf("%s: %+v", kind, p)
 		}
+	}
+}
+
+// TestOutliveTerminal: the core lives through SIGHUP, and its children do not.
+func TestOutliveTerminal(t *testing.T) {
+	outliveTerminal()
+	if err := syscall.Kill(os.Getpid(), syscall.SIGHUP); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command("grep", "SigIgn", "/proc/self/status").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ignored uint64
+	if _, err := fmt.Sscanf(string(out), "SigIgn: %x", &ignored); err != nil {
+		t.Fatalf("%q: %v", out, err)
+	}
+	if ignored&(1<<(syscall.SIGHUP-1)) != 0 {
+		t.Errorf("a child ignores SIGHUP: %s", out)
 	}
 }

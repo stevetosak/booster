@@ -10,6 +10,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"sync"
 	"syscall"
@@ -38,6 +39,9 @@ type Options struct {
 	Scrollback int
 	// StateFile keeps the session list for the next core; "" keeps none.
 	StateFile string
+	// OnChange, when set, runs after List may have changed, except for a
+	// session's size and clients. It must not block or call the Host.
+	OnChange func()
 }
 
 // Host is the PTY session host.
@@ -60,6 +64,9 @@ var _ session.Backend = (*Host)(nil)
 func New(opts Options) *Host {
 	if opts.Scrollback <= 0 {
 		opts.Scrollback = 10000
+	}
+	if opts.OnChange == nil {
+		opts.OnChange = func() {}
 	}
 	return &Host{opts: opts, sessions: map[string]*ptySession{}}
 }
@@ -111,6 +118,11 @@ func (h *Host) start(r record, resume bool) (session.Info, error) {
 	if st, err := os.Stat(r.Dir); err != nil || !st.IsDir() {
 		return session.Info{}, fmt.Errorf("the folder %q does not exist", r.Dir)
 	}
+	// The real path, as git names a worktree, so a session in a linked folder
+	// belongs to the worktree behind it.
+	if real, err := filepath.EvalSymlinks(r.Dir); err == nil {
+		r.Dir = real
+	}
 	argv := prog.command(r.Agent, resume)
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = r.Dir
@@ -132,13 +144,19 @@ func (h *Host) start(r record, resume bool) (session.Info, error) {
 		done:     make(chan struct{}),
 	}
 	if prog.hasSession() {
-		s.agent = agentstate.NewTracker(prog.Source)
-		s.scr.onTitle = s.agent.Title
+		s.agent = agentstate.NewTracker(prog.Source, h.opts.OnChange)
 		s.scr.osc.onProgram = s.agent.Program
+	}
+	s.scr.onTitle = func(title string) {
+		if s.agent != nil {
+			s.agent.Title(title)
+		}
+		h.opts.OnChange()
 	}
 	h.mu.Lock()
 	h.sessions[info.ID] = s
 	h.mu.Unlock()
+	h.opts.OnChange()
 
 	go s.answerQueries()
 	go s.readOutput(func(exitErr error) { h.ended(s, exitErr) })
@@ -171,6 +189,7 @@ func (h *Host) ended(s *ptySession, exitErr error) {
 		delete(h.sessions, info.ID)
 	}
 	h.mu.Unlock()
+	h.opts.OnChange()
 	h.save()
 }
 
@@ -244,8 +263,20 @@ func (h *Host) Report(id string, r agentstate.Report) error {
 	s.agent.Report(r)
 	if r.Agent != "" && s.setAgentID(r.Agent) {
 		log.Printf("session %s: the agent's session id is now %s", id, r.Agent)
+		h.opts.OnChange()
 		h.save()
 	}
+	return nil
+}
+
+func (h *Host) Rename(id, name string) error {
+	s, err := h.get(id)
+	if err != nil {
+		return err
+	}
+	s.rename(session.CleanName(name))
+	h.opts.OnChange()
+	h.save()
 	return nil
 }
 

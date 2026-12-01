@@ -19,7 +19,7 @@ var t0 = time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 func script(t *testing.T, source Source, steps ...string) {
 	t.Helper()
 	now := t0
-	tr := newTracker(source, func() time.Time { return now })
+	tr := newTracker(source, nil, func() time.Time { return now })
 	last := tr.Status()
 	for i, step := range steps {
 		do, want, _ := strings.Cut(step, " => ")
@@ -234,21 +234,21 @@ func TestProgramMessage(t *testing.T) {
 		"two\nlines": "permission", "\x1b[31mred": "permission", "\xff": "permission", "": "permission", " ": "permission", "\u0085": "permission",
 		strings.Repeat("ж", 300): strings.Repeat("ж", 199) + "…", strings.Repeat("ж", 200): strings.Repeat("ж", 200),
 	} {
-		tr := NewTracker(Programs)
+		tr := NewTracker(Programs, nil)
 		tr.Program("state=blocked:kind=permission:msg=" + base64.StdEncoding.EncodeToString([]byte(text)))
 		if got := tr.Status(); got.State != Waiting || got.Detail != want {
 			t.Errorf("%q: %+v, want %q", text, got, want)
 		}
 	}
 	for _, text := range []string{"state=blocked:kind=permission:msg=%%", "state=blocked:kind=permission:msg=VGVh%%%%", "msg=VGVh:state=blocked:kind=permission:msg=%%", "state=blocked:kind=permission:future=1"} {
-		tr := NewTracker(Programs)
+		tr := NewTracker(Programs, nil)
 		tr.Program(text)
 		if got := tr.Status(); got.State != Waiting || got.Detail != "permission" {
 			t.Errorf("%q: %+v", text, got)
 		}
 	}
 	for _, kind := range []string{"a b", "\x1b", strings.Repeat("a", 33)} {
-		tr := NewTracker(Programs)
+		tr := NewTracker(Programs, nil)
 		tr.Program("state=blocked:kind=" + kind)
 		if got := tr.Status(); got.State != Waiting || got.Detail != "" {
 			t.Errorf("kind %q: %+v", kind, got)
@@ -279,6 +279,50 @@ func TestCheck(t *testing.T) {
 	for _, r := range []Report{{}, {Event: "x"}, {Event: Started, Agent: "--dangerously-skip-permissions"}, {Event: Started, Agent: "a b"}, {Event: Started, Agent: "-x"}, {Event: Started, Agent: strings.Repeat("a", 129)}, {Event: Started, Agent: uuid + "\n"}} {
 		if r.Check() == nil {
 			t.Errorf("%+v is let through", r)
+		}
+	}
+}
+
+// TestTrackerTellsChanges: the callback fires for each change of the status,
+// and not for what leaves it as it is.
+func TestTrackerTellsChanges(t *testing.T) {
+	changes := 0
+	tr := NewTracker(Titles, func() { changes++ })
+	for _, step := range []struct {
+		name string
+		do   func()
+		want int
+	}{
+		{"a prompt", func() { tr.Report(Report{Event: Prompted}) }, 1},
+		{"the spinner, working already", func() { tr.Title("◐ x") }, 0},
+		{"the spinner's next frame", func() { tr.Title("◑ x") }, 0},
+		{"still", func() { tr.Title("✳ x") }, 1},
+		{"a question", func() { tr.Report(Report{Event: Asked, Detail: "Bash"}) }, 1},
+		{"another question, another detail", func() { tr.Report(Report{Event: Asked, Detail: "Edit"}) }, 1},
+		{"a letter", func() { tr.Input([]byte("a")) }, 0},
+		{"Esc", func() { tr.Input([]byte("\x1b")) }, 1},
+		{"a background task", func() { tr.Report(Report{Event: Finished, Background: 1}) }, 1},
+		{"reading the status", func() { tr.Status() }, 0},
+	} {
+		changes = 0
+		step.do()
+		if changes != step.want {
+			t.Errorf("%s: %d changes told, want %d", step.name, changes, step.want)
+		}
+	}
+}
+
+func TestLabel(t *testing.T) {
+	for title, want := range map[string]string{
+		"✳ Ajvar reply request": "Ajvar reply request",
+		"◐ Working on it":       "Working on it",
+		"✳":                     "",
+		"π - booster":           "π - booster",
+		"stevetosak: ~":         "stevetosak: ~",
+		"":                      "",
+	} {
+		if got := Label(title); got != want {
+			t.Errorf("Label(%q) = %q, want %q", title, got, want)
 		}
 	}
 }

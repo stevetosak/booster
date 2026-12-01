@@ -49,6 +49,7 @@ func (s *ptySession) snapshotInfo() session.Info {
 	info.Title = s.scr.title
 	info.Clients = len(s.clients)
 	if s.agent != nil {
+		info.Title = agentstate.Label(info.Title)
 		status := s.agent.Status()
 		info.Status = &status
 	}
@@ -62,6 +63,13 @@ func (s *ptySession) setAgentID(id string) bool {
 	changed := s.info.Agent != id
 	s.info.Agent = id
 	return changed
+}
+
+// rename names the session.
+func (s *ptySession) rename(name string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.info.Name = name
 }
 
 // readOutput copies the program's output into the emulator and to the

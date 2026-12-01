@@ -1,213 +1,245 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Core, readParams, type AgentStatus, type Kind, type SessionInfo } from "./core";
-import { AttachedTerminal, type AttachState } from "./terminal";
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { BoardView } from "./BoardView";
+import { Core, readParams, type Kind } from "./core";
+import { CloseDialog, NewDialog, RenameDialog, SwitchDialog } from "./dialogs";
+import { Events } from "./events";
+import { keepFocus } from "./input";
+import { commandOf, type Command } from "./keys";
+import { needsConfirm } from "./model";
+import { wails } from "./platform";
+import { TerminalPool } from "./pool";
+import { SearchBar } from "./SearchBar";
+import { Sidebar } from "./Sidebar";
+import { Tabs } from "./Tabs";
+import type { AttachState } from "./terminal";
+import { currentGroup, currentSession, groups, initial, reduce, shownSession } from "./ui";
 
 const core = new Core(readParams());
 
+/** Where the page keeps the selected group for the next window. */
+const groupKey = "booster.group";
+
 /**
- * The window: the core's sessions on the left, the selected session's
- * terminal on the right, and below it the search and the Action prompt.
- * Every session keeps its own terminal while the window is open; closing the
- * window leaves the sessions running in the core.
+ * The window: the Projects on the left, the sessions of the selected one as
+ * tabs, and the chosen session's terminal, or the Board in its place. Closing
+ * the window leaves the sessions running in the core.
  */
 export function App() {
-  const [sessions, setSessions] = useState<SessionInfo[]>([]);
-  const [active, setActive] = useState<string | null>(null);
-  const [states, setStates] = useState<Record<string, AttachState>>({});
-  const [error, setError] = useState<string>("");
-  const [dir, setDir] = useState(core.params.dir);
-  const terminals = useRef(new Map<string, AttachedTerminal>());
-  const hosts = useRef(new Map<string, HTMLDivElement>());
+  const [ui, dispatch] = useReducer(reduce, undefined, () => initial(localStorage.getItem(groupKey) ?? "", core.params.session));
+  const [connected, setConnected] = useState(true);
+  const [attach, setAttach] = useState<Record<string, AttachState>>({});
+  const [error, setError] = useState("");
   const stage = useRef<HTMLDivElement>(null);
+  const pool = useRef<TerminalPool | null>(null);
+  const events = useRef<Events | null>(null);
 
-  const refresh = useCallback(async () => {
-    try {
-      const list = await core.list();
-      setSessions(list);
-      setActive((a) => (a && list.some((s) => s.id === a) ? a : (list[0]?.id ?? null)));
-    } catch (e) {
-      setError(String(e));
-    }
+  const shown = shownSession(ui);
+  const group = currentGroup(ui);
+
+  useEffect(() => {
+    const e = new Events(core, {
+      feed: (feed) => dispatch({ type: "feed", feed }),
+      show: (id) => dispatch({ type: "session", id }),
+      connected: setConnected,
+    });
+    events.current = e;
+    return () => e.close();
   }, []);
 
   useEffect(() => {
-    void refresh();
-    const t = setInterval(refresh, 2000);
-    return () => clearInterval(t);
-  }, [refresh]);
+    const p = new TerminalPool(stage.current!, core, wails, (id, s) => setAttach((all) => ({ ...all, [id]: s })));
+    pool.current = p;
+    return () => p.dispose();
+  }, []);
 
-  // Attach a terminal to every listed session once its element exists.
-  useEffect(() => {
-    for (const s of sessions) {
-      const host = hosts.current.get(s.id);
-      if (!host || terminals.current.has(s.id)) continue;
-      const t = new AttachedTerminal(host, core, s.id, (st) => setStates((m) => ({ ...m, [s.id]: st })));
-      terminals.current.set(s.id, t);
-      t.attach();
-    }
-    for (const [id, t] of terminals.current) {
-      if (!sessions.some((s) => s.id === id)) {
-        t.dispose();
-        terminals.current.delete(id);
-      }
-    }
-  }, [sessions]);
+  useLayoutEffect(() => {
+    pool.current?.sync(ui.feed?.sessions.map((s) => s.id) ?? [], shown?.id ?? null);
+  }, [ui.feed, shown?.id]);
 
   useEffect(() => {
-    if (!active) return;
-    const t = terminals.current.get(active);
-    requestAnimationFrame(() => {
-      t?.fitToHost();
-      t?.focus();
-    });
-  }, [active]);
+    if (ui.feed) localStorage.setItem(groupKey, ui.group);
+  }, [ui.feed, ui.group]);
 
-  const create = async (kind: Kind) => {
+  // The core does not notify about the session that the Operator looks at.
+  useEffect(() => {
+    const tell = () => events.current?.focus(document.hasFocus() ? (shown?.id ?? "") : "");
+    const back = () => {
+      tell();
+      events.current?.refresh();
+    };
+    tell();
+    window.addEventListener("focus", back);
+    window.addEventListener("blur", tell);
+    return () => {
+      window.removeEventListener("focus", back);
+      window.removeEventListener("blur", tell);
+    };
+  }, [shown?.id]);
+
+  // A dialog or the search that closes gives the keys back to the program.
+  useEffect(() => {
+    if (!ui.dialog && !ui.search) pool.current?.shown()?.focus();
+  }, [ui.dialog, ui.search, shown?.id]);
+
+  const attempt = useCallback((what: Promise<unknown>) => {
     setError("");
-    try {
-      const size = stage.current ? AttachedTerminal.measure(stage.current) : { cols: 120, rows: 36 };
-      const info = await core.create(kind, dir, size);
-      await refresh();
-      setActive(info.id);
-    } catch (e) {
-      setError(String(e));
-    }
+    what.catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  }, []);
+
+  const openNew = useCallback((groupName: string, dir?: string) => {
+    events.current?.refresh(); // a worktree may be new
+    dispatch({ type: "dialog", dialog: { kind: "new", group: groupName, dir } });
+  }, []);
+
+  const close = useCallback(
+    (id: string) => {
+      const s = ui.feed?.sessions.find((s) => s.id === id);
+      if (!s) return;
+      if (needsConfirm(s)) dispatch({ type: "dialog", dialog: { kind: "close", session: id } });
+      else attempt(core.close(id));
+    },
+    [ui.feed, attempt],
+  );
+
+  const create = (kind: Kind, dir: string) => {
+    dispatch({ type: "dialog", dialog: null });
+    attempt(core.create(kind, dir, pool.current!.measure()).then((s) => dispatch({ type: "session", id: s.id })));
   };
 
-  const current = sessions.find((s) => s.id === active) ?? null;
-  const currentTerminal = active ? terminals.current.get(active) : undefined;
+  const run = useCallback(
+    (c: Command) => {
+      switch (c.do) {
+        case "switch":
+          return dispatch({ type: "dialog", dialog: { kind: "switch" } });
+        case "new":
+          return openNew(ui.group, currentSession(ui)?.worktree);
+        case "rename":
+          return shown && dispatch({ type: "dialog", dialog: { kind: "rename", session: shown.id } });
+        case "close":
+          return shown && close(shown.id);
+        case "copy":
+          return void pool.current?.shown()?.copy();
+        case "paste":
+          return void pool.current?.shown()?.paste();
+        case "tab":
+          return dispatch({ type: "tab", index: c.index });
+        case "step":
+          return dispatch({ type: "step", step: c.step });
+        case "nextWaiting":
+        case "board":
+        case "search":
+          return dispatch({ type: c.do });
+      }
+    },
+    [ui, shown, close, openNew],
+  );
+
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      const c = commandOf(ev);
+      if (!c) return;
+      // In a dialog's field the browser's own copy and paste work.
+      if (ui.dialog && (c.do === "copy" || c.do === "paste")) return;
+      ev.preventDefault();
+      ev.stopPropagation(); // before the terminal sends it to the program
+      if (!ev.repeat || c.do === "step") run(c);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [run, ui.dialog]);
+
+  const all = groups(ui);
+  const dialog = ui.dialog;
+  const about = dialog && "session" in dialog ? ui.feed?.sessions.find((s) => s.id === dialog.session) : undefined;
+  const dismiss = () => dispatch({ type: "dialog", dialog: null });
 
   return (
     <div className="app">
-      <aside className="sidebar">
-        <h1>Sessions</h1>
-        <ul>
-          {sessions.map((s) => (
-            <li key={s.id} className={s.id === active ? "active" : ""} onClick={() => setActive(s.id)}>
-              <span className="kind">{s.kind}</span>
-              <span className="title">{s.title || s.dir}</span>
-              <span className="meta">
-                {s.id} · {s.status ? `${statusLabel(s.status)} · ` : ""}
-                {stateLabel(states[s.id])}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <label className="dir">
-          Folder
-          <input value={dir} onChange={(e) => setDir(e.target.value)} spellCheck={false} />
-        </label>
-        <div className="new">
-          <button onClick={() => create("claude")}>+ Claude Code</button>
-          <button onClick={() => create("pi")}>+ pi</button>
-          <button onClick={() => create("shell")}>+ shell</button>
-        </div>
-        {current && (
-          <button className="danger" onClick={() => core.close(current.id).then(refresh, (e) => setError(String(e)))}>
-            End {current.kind} {current.id}
-          </button>
-        )}
-        {error && <p className="error">{error}</p>}
-      </aside>
+      <Sidebar
+        groups={all}
+        selected={ui.board ? null : ui.group}
+        board={ui.board}
+        onBoard={() => dispatch({ type: "board", open: true })}
+        onSelect={(key) => dispatch({ type: "group", key })}
+      />
       <main>
-        <div className="stage" ref={stage}>
-          {sessions.map((s) => (
-            <div
-              key={s.id}
-              className="term"
-              style={{ display: s.id === active ? "block" : "none" }}
-              ref={(el) => {
-                if (el) hosts.current.set(s.id, el);
-                else hosts.current.delete(s.id);
-              }}
-            />
-          ))}
-          {sessions.length === 0 && <p className="empty">No sessions. Start Claude Code, pi or a shell.</p>}
+        {!ui.board && group && (
+          <Tabs
+            group={group}
+            current={shown?.id ?? null}
+            onSelect={(id) => dispatch({ type: "session", id })}
+            onClose={close}
+            onRename={(id) => dispatch({ type: "dialog", dialog: { kind: "rename", session: id } })}
+            onNew={() => openNew(group.key, currentSession(ui)?.worktree)}
+          />
+        )}
+        {!connected && <p className="banner">The core does not answer. If it was stopped, close this window and start booster again.</p>}
+        {ui.feed?.error && <p className="banner">The Projects cannot be read: {ui.feed.error}</p>}
+        {error && (
+          <p className="banner" onMouseDown={keepFocus} onClick={() => setError("")}>
+            {error}
+          </p>
+        )}
+        {ui.board && (
+          <BoardView
+            core={core}
+            sessions={ui.feed?.sessions ?? []}
+            home={core.params.home}
+            onShow={(id) => dispatch({ type: "session", id })}
+            onStart={openNew}
+          />
+        )}
+        <div className="stage" ref={stage} style={{ display: ui.board ? "none" : undefined }}>
+          {ui.feed && !ui.board && !shown && <Empty hasProjects={ui.feed.projects.length > 0} />}
+          {shown && attach[shown.id] === "lost" && <p className="lost">The connection to this session is lost; attaching again…</p>}
         </div>
-        {current && currentTerminal && <SearchBar terminal={currentTerminal} key={`s-${current.id}`} />}
-        {current && <ActionBar session={current} onError={setError} key={`a-${current.id}`} />}
+        {ui.search && shown && pool.current?.shown() && (
+          <SearchBar key={shown.id} terminal={pool.current.shown()!} onClose={() => dispatch({ type: "search", open: false })} />
+        )}
       </main>
+      {dialog?.kind === "switch" && <SwitchDialog groups={all} onSelect={(key) => dispatch({ type: "group", key })} onDismiss={dismiss} />}
+      {dialog?.kind === "new" && (
+        <NewDialog
+          group={all.find((g) => g.key === dialog.group) ?? null}
+          preferred={dialog.dir}
+          home={core.params.home}
+          onStart={create}
+          onDismiss={dismiss}
+        />
+      )}
+      {dialog?.kind === "rename" && about && (
+        <RenameDialog
+          session={about}
+          onRename={(name) => {
+            dismiss();
+            attempt(core.rename(about.id, name));
+          }}
+          onDismiss={dismiss}
+        />
+      )}
+      {dialog?.kind === "close" && about && (
+        <CloseDialog
+          session={about}
+          onClose={() => {
+            dismiss();
+            attempt(core.close(about.id));
+          }}
+          onDismiss={dismiss}
+        />
+      )}
     </div>
   );
 }
 
-function statusLabel(s: AgentStatus): string {
-  const detail = s.detail ? `: ${s.detail}` : "";
-  const background = s.background ? `, ${s.background} in the background` : "";
-  return s.state + detail + background;
-}
-
-function stateLabel(s: AttachState | undefined): string {
-  switch (s?.kind) {
-    case undefined:
-    case "attaching":
-      return "attaching";
-    case "attached":
-      return `restored ${(s.snapshotBytes / 1024).toFixed(0)} KB in ${s.restoreMs} ms`;
-    case "ended":
-      return "ended";
-    case "lost":
-      return `lost: ${s.reason}`;
-  }
-}
-
-function SearchBar({ terminal }: { terminal: AttachedTerminal }) {
-  const [query, setQuery] = useState("");
-  const [found, setFound] = useState<boolean | null>(null);
-  const find = (back: boolean) => {
-    if (!query) return;
-    setFound(back ? terminal.search.findPrevious(query) : terminal.search.findNext(query));
-  };
+function Empty({ hasProjects }: { hasProjects: boolean }) {
   return (
-    <div className="bar">
-      <input
-        placeholder="Search the scrollback"
-        value={query}
-        onChange={(e) => {
-          setQuery(e.target.value);
-          setFound(null);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") find(e.shiftKey);
-        }}
-      />
-      <button onClick={() => find(true)}>↑</button>
-      <button onClick={() => find(false)}>↓</button>
-      <span className="hint">{found === null ? "" : found ? "found" : "not found"}</span>
-    </div>
-  );
-}
-
-function ActionBar({ session, onError }: { session: SessionInfo; onError: (e: string) => void }) {
-  const [text, setText] = useState("");
-  const [submit, setSubmit] = useState(true);
-  const [sent, setSent] = useState("");
-  const send = async () => {
-    if (!text.trim()) return;
-    try {
-      await core.prompt(session.id, text, submit);
-      setSent(`sent ${text.length} characters at ${new Date().toLocaleTimeString()}`);
-      setText("");
-    } catch (e) {
-      onError(String(e));
-    }
-  };
-  return (
-    <div className="bar action">
-      <textarea
-        placeholder={`Action prompt for ${session.kind} ${session.id} (Ctrl+Enter sends)`}
-        value={text}
-        rows={2}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && e.ctrlKey) void send();
-        }}
-      />
-      <label>
-        <input type="checkbox" checked={submit} onChange={(e) => setSubmit(e.target.checked)} /> submit
-      </label>
-      <button onClick={send}>Send Action</button>
-      <span className="hint">{sent}</span>
+    <div className="empty">
+      <p>No sessions here. Ctrl+Shift+T starts one.</p>
+      {!hasProjects && (
+        <p>
+          No Projects yet. <code>booster project import ~/Projects/Active</code> adds each repository of a folder.
+        </p>
+      )}
     </div>
   );
 }

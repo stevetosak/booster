@@ -1,11 +1,13 @@
 package cli
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"io"
 	"log"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strings"
@@ -14,8 +16,11 @@ import (
 
 	"github.com/stevetosak/booster/internal/agents"
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/attention"
 	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/core"
+	"github.com/stevetosak/booster/internal/desktop"
+	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
@@ -31,7 +36,7 @@ import (
 
 func runWindow(e env, args []string) error {
 	flags := flag.NewFlagSet("window", flag.ContinueOnError)
-	dir := flags.String("dir", homeDir(), "folder for new sessions")
+	show := flags.String("session", "", "id of the session to show")
 	x := flags.Int("x", -1, "absolute window x position")
 	y := flags.Int("y", -1, "absolute window y position")
 	if err := parse(flags, args); err != nil {
@@ -48,7 +53,12 @@ func runWindow(e env, args []string) error {
 		return err
 	}
 	log.Printf("core %d (instance %s) at %s", info.PID, e.inst.Name, info.Addr)
-	return window.Run(window.Options{Page: e.page, Core: info, Dir: *dir, X: *x, Y: *y})
+	if *show != "" { // a window that is open shows it; a new one is told by its page's URL
+		if err := e.client().Show(*show); err != nil {
+			return err
+		}
+	}
+	return window.Run(window.Options{App: e.inst.AppName(), Page: e.page, Core: info, Home: homeDir(), Session: *show, X: *x, Y: *y})
 }
 
 func runCore(e env, args []string) error {
@@ -72,13 +82,18 @@ func runCore(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	host := ptyhost.New(ptyhost.Options{
+	projects := project.NewRegistry(filepath.Join(config, "projects.json"))
+	var host *ptyhost.Host // the feed reads it once it runs
+	feeds := feed.New(feed.Sources{Sessions: func() []session.Info { return host.List() }, Projects: projects.Overview})
+	host = ptyhost.New(ptyhost.Options{
 		Programs:  programs(files),
 		Env:       environ,
 		Socket:    e.paths().Socket,
 		StateFile: filepath.Join(state, "sessions.json"),
+		OnChange:  feeds.Changed,
 	})
-	projects := project.NewRegistry(filepath.Join(config, "projects.json"))
+	notifications := desktop.New(e.inst.AppName(), func(id string) { openWindow(self, id) })
+	watcher := attention.New(notifications)
 	srv, err := core.Listen(core.Config{
 		Paths:    e.paths(),
 		Backend:  host,
@@ -89,11 +104,15 @@ func runCore(e env, args []string) error {
 			Sessions: host.List,
 			Home:     homeDir(),
 		}),
+		Feed:       feeds,
+		Focus:      watcher.Focus,
 		PageOrigin: window.PageOrigin,
 	})
 	if err != nil {
 		return err
 	}
+	// Before Restore starts the first program.
+	outliveTerminal()
 	// Restore after Listen: the core's lock makes this core the only one
 	// that starts the saved sessions again.
 	started, errs := host.Restore()
@@ -101,14 +120,40 @@ func runCore(e env, args []string) error {
 		log.Printf("restore: %v", err)
 	}
 	log.Printf("core %d (instance %s) restored %d sessions", os.Getpid(), e.inst.Name, len(started))
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	views, unsubscribe := feeds.Subscribe()
+	defer unsubscribe()
+	go feeds.Run(ctx)
+	go watcher.Run(ctx, views)
+	go notifications.Run(ctx)
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
-	signal.Ignore(syscall.SIGHUP) // the core outlives the terminal that started it
 	go func() { <-sig; srv.Stop() }()
 	log.Printf("core %d (instance %s) listening: %s", os.Getpid(), e.inst.Name, srv)
 	srv.Serve()
 	log.Printf("core %d stopped", os.Getpid())
 	return nil
+}
+
+// outliveTerminal keeps the core running when the terminal that started it
+// closes. It catches SIGHUP and does not ignore it: a child inherits an
+// ignored signal, so a session's programs would outlive their tab.
+func outliveTerminal() {
+	signal.Notify(make(chan os.Signal, 1), syscall.SIGHUP)
+}
+
+// openWindow starts a window on a session; when one is open, that one comes to
+// the front instead.
+func openWindow(self, id string) {
+	cmd := exec.Command(self, "window", "-session", id)
+	cmd.Env = webviewgpu.OriginalEnviron()
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} // the window outlives the core
+	if err := cmd.Start(); err != nil {
+		log.Printf("open the window: %v", err)
+		return
+	}
+	go func() { _ = cmd.Wait() }()
 }
 
 // childEnviron is the environment of the core's children (the sessions,
@@ -203,6 +248,13 @@ func runPrompt(e env, args []string) error {
 		text = strings.TrimRight(string(b), "\n")
 	}
 	return e.client().Prompt(flags.Arg(0), text, *submit)
+}
+
+func runRename(e env, args []string) error {
+	if len(args) != 2 {
+		return usageError("usage: booster rename <id> <name>")
+	}
+	return e.client().Rename(args[0], args[1])
 }
 
 func runClose(e env, args []string) error {
