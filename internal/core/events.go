@@ -89,6 +89,10 @@ func (s *Server) handleShow(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
+	if s.isStopping() {
+		http.Error(w, "the core stops", http.StatusServiceUnavailable)
+		return
+	}
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true}) // the guard checked the Origin
 	if err != nil {
 		return
@@ -123,12 +127,15 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-s.stopped:
+		case <-s.stopping:
 			return
 		case <-refresh.C:
 			s.feed.Refresh()
 			continue
 		case v := <-views:
+			if s.isStopping() { // select takes any case that is ready
+				return
+			}
 			msg = feedMessage{"feed", v}
 		case id := <-win.show:
 			msg = showMessage{"show", id}
@@ -137,6 +144,15 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		if err != nil || conn.Write(ctx, websocket.MessageText, b) != nil {
 			return
 		}
+	}
+}
+
+func (s *Server) isStopping() bool {
+	select {
+	case <-s.stopping:
+		return true
+	default:
+		return false
 	}
 }
 

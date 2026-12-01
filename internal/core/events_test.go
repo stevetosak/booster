@@ -191,3 +191,35 @@ func TestEventsNeedTheToken(t *testing.T) {
 		}
 	}
 }
+
+// TestStopLetsTheWindowsGoFirst: the sessions that end with the core are no
+// news, since the next core starts them again.
+func TestStopLetsTheWindowsGoFirst(t *testing.T) {
+	p, srv, info := startCore(t)
+	c := NewClient(p)
+	for range 3 {
+		if _, err := c.Create(session.Spec{Kind: "echo", Dir: t.TempDir()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	l := listen(t, info)
+	l.until("the sessions", func(e event) bool { return len(e.Sessions) == 3 })
+	go srv.Stop()
+	<-srv.stopping
+	if _, resp, err := websocket.Dial(l.ctx, "ws://"+info.Addr+"/api/events?token="+info.Token, nil); err == nil || resp != nil && resp.StatusCode != http.StatusServiceUnavailable {
+		t.Errorf("a window got in while the core stops: %v, %v", resp, err)
+	}
+	for {
+		_, b, err := l.conn.Read(l.ctx)
+		if l.ctx.Err() != nil {
+			t.Fatal("the socket did not end")
+		}
+		if err != nil {
+			return
+		}
+		var e event
+		if err := json.Unmarshal(b, &e); err != nil || len(e.Sessions) != 3 {
+			t.Fatalf("the window was told %s", b)
+		}
+	}
+}

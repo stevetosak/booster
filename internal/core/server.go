@@ -59,7 +59,8 @@ type Server struct {
 	uds, tcp net.Listener
 	http     *http.Server
 	stopOnce sync.Once
-	stopped  chan struct{}
+	stopping chan struct{} // closed first: the windows are let go
+	stopped  chan struct{} // closed last
 }
 
 type unixKey struct{}
@@ -109,7 +110,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 	}
 	s := &Server{
 		backend: cfg.Backend, projects: cfg.Projects, board: cfg.Board, feed: cfg.Feed, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p,
-		token: hex.EncodeToString(tok), lock: lock, uds: uds, tcp: tcp, stopped: make(chan struct{}),
+		token: hex.EncodeToString(tok), lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
 	}
 	if err := writeInfo(p, Info{Addr: tcp.Addr().String(), Token: s.token, PID: os.Getpid()}); err != nil {
 		return nil, err
@@ -136,6 +137,7 @@ func (s *Server) Serve() {
 // Stop ends every session, closes the listeners and removes the core's files.
 func (s *Server) Stop() {
 	s.stopOnce.Do(func() {
+		close(s.stopping) // no window sees the sessions end, which the next core starts again
 		s.backend.Shutdown()
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
