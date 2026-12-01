@@ -129,7 +129,7 @@ func git(dir string, args ...string) (string, error) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = dir
-	cmd.Env = gitEnv()
+	cmd.Env = WithoutRepoEnv(os.Environ())
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
@@ -139,9 +139,11 @@ func git(dir string, args ...string) (string, error) {
 	return string(out), nil
 }
 
-func gitEnv() []string {
+// WithoutRepoEnv is environ without the variables that point git at another
+// repository than the one around the working folder.
+func WithoutRepoEnv(environ []string) []string {
 	var env []string
-	for _, kv := range os.Environ() {
+	for _, kv := range environ {
 		if !slices.ContainsFunc(repoEnv, func(prefix string) bool { return strings.HasPrefix(kv, prefix) }) {
 			env = append(env, kv)
 		}

@@ -39,5 +39,5 @@ A named, repeatable agent request offered as an IDE feature: a prompt template, 
 _Avoid_: macro, command, shortcut
 
 **Board**:
-The view of the agents' Tasks across every Project: what is done, what is open, what waits for the Operator.
+The view of the work across every Project, as kalfa holds it: the agents' Tasks, the open Plans and the deferred items; what is done, what is open, what waits for the Operator.
 _Avoid_: dashboard, kanban

@@ -13,6 +13,8 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/stevetosak/booster/internal/board"
+	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/session/ptyhost"
@@ -32,9 +34,10 @@ func startCore(t *testing.T) (Paths, *Server, Info) {
 		Programs: map[session.Kind]ptyhost.Program{"echo": {Argv: []string{"bash", "-c", `printf 'ready\n'; while read -r l; do printf 'echo:%s\n' "$l"; done`}}},
 		Env:      os.Environ(),
 	})
+	projects := project.NewRegistry(filepath.Join(dir, "projects.json"))
 	srv, err := Listen(Config{
-		Paths: p, Backend: host, PageOrigin: testOrigin,
-		Projects: project.NewRegistry(filepath.Join(dir, "projects.json")),
+		Paths: p, Backend: host, PageOrigin: testOrigin, Projects: projects,
+		Board: board.New(board.Sources{Kalfa: &kalfa.Client{Command: fakeKalfa(t, dir)}, Projects: projects.Overview, Sessions: host.List, Home: dir}),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -46,6 +49,25 @@ func startCore(t *testing.T) (Paths, *Server, Info) {
 		t.Fatal(err)
 	}
 	return p, srv, info
+}
+
+// fakeKalfa is a kalfa that has one open Task on main and nothing else; it
+// adds a dot to dir/kalfa-runs for each run.
+func fakeKalfa(t *testing.T, dir string) string {
+	t.Helper()
+	path := filepath.Join(dir, "kalfa")
+	script := `#!/bin/sh
+printf . >> "$(dirname "$0")/kalfa-runs"
+case "$1" in
+task) echo '{"schema":1,"tasks":[{"id":"build","goal":"Build it","status":"open","branch":"main","started":"2026-12-01","record":"/r","updated":"2026-12-01T10:00:00Z"}]}' ;;
+plan) echo '{"schema":1,"plans":[],"problems":[]}' ;;
+defer) echo '{"schema":1,"items":[],"problems":[]}' ;;
+esac
+`
+	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return path
 }
 
 func TestClientWithoutCore(t *testing.T) {
