@@ -1,0 +1,224 @@
+package feed
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/project"
+	"github.com/stevetosak/booster/internal/session"
+)
+
+// world is what the feed reads; the test changes it.
+type world struct {
+	mu       sync.Mutex
+	sessions []session.Info
+	projects []project.Detail
+	err      error
+	looks    int // how often the sessions were read
+	reads    int // how often the Projects were read
+	hold     chan struct{}
+}
+
+func (w *world) set(change func()) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	change()
+}
+
+func (w *world) count() (looks, reads int) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.looks, w.reads
+}
+
+func (w *world) start(t *testing.T) (*Feed, <-chan View) {
+	t.Helper()
+	f := New(Sources{
+		Sessions: func() []session.Info {
+			w.mu.Lock()
+			defer w.mu.Unlock()
+			w.looks++
+			return append([]session.Info(nil), w.sessions...)
+		},
+		Projects: func() (project.Overview, error) {
+			w.mu.Lock()
+			hold := w.hold
+			w.reads++
+			w.mu.Unlock()
+			if hold != nil {
+				<-hold
+			}
+			w.mu.Lock()
+			defer w.mu.Unlock()
+			return project.Overview{Projects: w.projects}, w.err
+		},
+	})
+	views, stop := f.Subscribe()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { defer close(done); f.Run(ctx) }()
+	t.Cleanup(func() { cancel(); <-done; stop() })
+	return f, views
+}
+
+// until reads views until one passes.
+func until(t *testing.T, views <-chan View, what string, ok func(View) bool) View {
+	t.Helper()
+	timeout := time.After(5 * time.Second)
+	for {
+		select {
+		case v := <-views:
+			if ok(v) {
+				return v
+			}
+		case <-timeout:
+			t.Fatalf("no view with %s", what)
+		}
+	}
+}
+
+func none(t *testing.T, views <-chan View, what string) {
+	t.Helper()
+	select {
+	case v := <-views:
+		t.Fatalf("%s gave a view: %+v", what, v)
+	case <-time.After(4 * settle):
+	}
+}
+
+func app(branch string) project.Detail {
+	return project.Detail{Project: project.Project{Name: "app", Dir: "/p/app"}, Worktrees: []project.Worktree{{Dir: "/p/app", Branch: branch}}}
+}
+
+func agentIn(id, dir string, state agentstate.State) session.Info {
+	return session.Info{ID: id, Dir: dir, Kind: session.KindClaude, Status: &agentstate.Status{State: state}}
+}
+
+func TestViewsFollowTheSessionsAndTheProjects(t *testing.T) {
+	w := &world{projects: []project.Detail{app("main")}, sessions: []session.Info{agentIn("a", "/p/app/src", agentstate.Idle), {ID: "b", Dir: "/tmp"}}}
+	f, views := w.start(t)
+	v := until(t, views, "the Project", func(v View) bool { return len(v.Projects) == 1 })
+	if a := v.Sessions[0]; a.Project != "app" || a.Worktree != "/p/app" || a.Branch != "main" {
+		t.Errorf("the session in the Project: %+v", a)
+	}
+	if b := v.Sessions[1]; b.Project != "" || b.Worktree != "" {
+		t.Errorf("the session elsewhere: %+v", b)
+	}
+
+	w.set(func() { w.sessions[0] = agentIn("a", "/p/app/src", agentstate.Working) })
+	f.Changed()
+	until(t, views, "the new state", func(v View) bool { return v.Sessions[0].Status.State == agentstate.Working })
+
+	w.set(func() { w.projects = []project.Detail{app("feature")} })
+	f.Refresh()
+	until(t, views, "the new branch", func(v View) bool { return v.Sessions[0].Branch == "feature" })
+}
+
+func TestNoViewWithoutAChange(t *testing.T) {
+	w := &world{sessions: []session.Info{agentIn("a", "/p/app", agentstate.Idle)}}
+	f, views := w.start(t)
+	until(t, views, "the session", func(v View) bool { return len(v.Sessions) == 1 })
+	time.Sleep(2 * settle) // the read that the new session asked for
+	for len(views) > 0 {
+		<-views
+	}
+	f.Changed()
+	f.Refresh()
+	none(t, views, "no change")
+}
+
+// TestANewSessionReadsTheProjects: an agent may start in a worktree that was
+// just made.
+func TestANewSessionReadsTheProjects(t *testing.T) {
+	w := &world{projects: []project.Detail{app("main")}}
+	f, views := w.start(t)
+	until(t, views, "the Project", func(v View) bool { return len(v.Projects) == 1 })
+	w.set(func() {
+		p := app("main")
+		p.Worktrees = append(p.Worktrees, project.Worktree{Dir: "/p/app-new", Branch: "new"})
+		w.projects = []project.Detail{p}
+		w.sessions = []session.Info{{ID: "c", Dir: "/p/app-new"}}
+	})
+	f.Changed()
+	until(t, views, "the session's branch", func(v View) bool { return len(v.Sessions) == 1 && v.Sessions[0].Branch == "new" })
+}
+
+// TestAReadThatRunsIsFollowedByAnother: what is asked for during a read may
+// have come too late for it.
+func TestAReadThatRunsIsFollowedByAnother(t *testing.T) {
+	w := &world{projects: []project.Detail{app("main")}, hold: make(chan struct{})}
+	f, views := w.start(t)
+	until(t, views, "nothing yet", func(v View) bool { return len(v.Projects) == 0 })
+	for range 5 {
+		f.Refresh()
+		time.Sleep(2 * time.Millisecond)
+	}
+	// The sessions are not held up by git.
+	w.set(func() { w.sessions = []session.Info{{ID: "a", Dir: "/tmp"}} })
+	f.Changed()
+	until(t, views, "the session", func(v View) bool { return len(v.Sessions) == 1 })
+	if _, reads := w.count(); reads != 1 {
+		t.Errorf("%d reads while the first one runs", reads)
+	}
+	close(w.hold)
+	until(t, views, "the Project", func(v View) bool { return len(v.Projects) == 1 })
+	time.Sleep(4 * settle)
+	if _, reads := w.count(); reads != 2 {
+		t.Errorf("%d reads, want the first and one more", reads)
+	}
+}
+
+func TestAReadThatFailsKeepsTheProjects(t *testing.T) {
+	w := &world{projects: []project.Detail{app("main")}}
+	f, views := w.start(t)
+	until(t, views, "the Project", func(v View) bool { return len(v.Projects) == 1 })
+	w.set(func() { w.err = errors.New("no such file") })
+	f.Refresh()
+	v := until(t, views, "the fault", func(v View) bool { return v.Error != "" })
+	if len(v.Projects) != 1 {
+		t.Errorf("the Projects went away: %+v", v)
+	}
+	w.set(func() { w.err = nil })
+	f.Refresh()
+	until(t, views, "no fault", func(v View) bool { return v.Error == "" })
+}
+
+// TestAStartingAgentIsLookedAt: its state changes by the time alone.
+func TestAStartingAgentIsLookedAt(t *testing.T) {
+	w := &world{sessions: []session.Info{agentIn("a", "/tmp", agentstate.Starting)}}
+	_, views := w.start(t)
+	until(t, views, "the agent", func(v View) bool { return len(v.Sessions) == 1 })
+	w.set(func() { w.sessions = []session.Info{agentIn("a", "/tmp", agentstate.Waiting)} })
+	until(t, views, "the state that the time changed", func(v View) bool { return v.Sessions[0].Status.State == agentstate.Waiting })
+	time.Sleep(2 * settle)
+	before, _ := w.count()
+	time.Sleep(startTick + 200*time.Millisecond)
+	if after, _ := w.count(); after != before {
+		t.Errorf("%d looks with no agent that starts", after-before)
+	}
+}
+
+func TestSubscribers(t *testing.T) {
+	w := &world{}
+	f, views := w.start(t)
+	until(t, views, "nothing", func(v View) bool { return true })
+	late, stop := f.Subscribe()
+	until(t, late, "the last view at once", func(v View) bool { return v.Projects != nil && v.Sessions != nil })
+	for _, id := range []string{"a", "b", "c"} {
+		w.set(func() { w.sessions = []session.Info{{ID: id, Dir: "/tmp"}} })
+		f.Changed()
+		until(t, views, id, func(v View) bool { return len(v.Sessions) == 1 && v.Sessions[0].ID == id })
+	}
+	if v := <-late; v.Sessions[0].ID != "c" {
+		t.Errorf("a subscriber behind got %+v, want the newest", v.Sessions)
+	}
+	stop()
+	w.set(func() { w.sessions = nil })
+	f.Changed()
+	until(t, views, "no session", func(v View) bool { return len(v.Sessions) == 0 })
+	none(t, late, "a subscriber that stopped")
+}
