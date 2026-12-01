@@ -1,9 +1,10 @@
-import type { Note, Project } from "./core";
-import { clock, openByProject, sentNotes } from "./notes";
+import type { Note, Project, Session } from "./core";
+import { clock, openByProject, sentNotes, sentTo } from "./notes";
 
 interface Props {
   notes: Note[];
   projects: Project[];
+  sessions: Session[];
   onNew(): void;
   onEdit(note: string): void;
   onSend(note: string): void;
@@ -13,7 +14,7 @@ interface Props {
  * The Operator's notes: the open ones per Project, each to edit or to send to
  * an agent, and the sent ones folded.
  */
-export function NotesView({ notes, projects, onNew, onEdit, onSend }: Props) {
+export function NotesView({ notes, projects, sessions, onNew, onEdit, onSend }: Props) {
   const groups = openByProject(notes, projects);
   const sent = sentNotes(notes);
   return (
@@ -60,7 +61,7 @@ export function NotesView({ notes, projects, onNew, onEdit, onSend }: Props) {
                 <li key={n.id}>
                   <span className="note-first">{n.text}</span>
                   <span className="muted">
-                    {n.project}, to “{n.sent!.title}” at {clock(n.sent!.at)}
+                    {n.project}, to “{sentTo(n, sessions)}” at {clock(n.sent!.at)}
                   </span>
                 </li>
               ))}

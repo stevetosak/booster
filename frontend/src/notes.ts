@@ -1,6 +1,6 @@
 /** What the notes views show, worked out from the feed. No DOM, no React. */
 
-import type { Note, Project, Session } from "./core";
+import type { Kind, Note, Project, Session } from "./core";
 import { kindNames, shortDir, tabTitle } from "./model";
 import type { View } from "./ui";
 
@@ -48,6 +48,17 @@ export function projectFor(group: string, last: string, projects: Project[]): st
   if (known(group)) return group;
   if (known(last)) return last;
   return projects[0]?.name ?? "";
+}
+
+/**
+ * The session a sent note went to: its tab's text while it is open, else the
+ * title it had then. A new session had no title yet, so the core kept its kind.
+ */
+export function sentTo(note: Note, sessions: Session[]): string {
+  const live = sessions.find((s) => s.id === note.sent?.session);
+  if (live) return tabTitle(live);
+  const title = note.sent?.title ?? "";
+  return kindNames[title as Kind] ?? title;
 }
 
 /** A time as the clock shows it today, with the date on another day. */

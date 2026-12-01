@@ -257,6 +257,7 @@ export function App() {
           <NotesView
             notes={notes}
             projects={ui.feed?.projects ?? []}
+            sessions={ui.feed?.sessions ?? []}
             onNew={openNote}
             onEdit={(note) => dispatch({ type: "dialog", dialog: { kind: "note", note } })}
             onSend={(note) => dispatch({ type: "dialog", dialog: { kind: "send", note } })}
