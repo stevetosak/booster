@@ -1,3 +1,4 @@
+import { keepFocus } from "./input";
 import { kindNames, statusText, tabBranch, tabTitle, type Group } from "./model";
 import { Dot } from "./Sidebar";
 
@@ -13,7 +14,7 @@ interface Props {
 /** The sessions of one group. A double click renames, a middle click closes, and a click leaves the keys with the terminal. */
 export function Tabs({ group, current, onSelect, onClose, onRename, onNew }: Props) {
   return (
-    <div className="tabs" role="tablist" onMouseDown={(ev) => ev.preventDefault()}>
+    <div className="tabs" role="tablist" onMouseDown={keepFocus}>
       {group.sessions.map((s) => {
         const branch = tabBranch(s, group.project);
         return (

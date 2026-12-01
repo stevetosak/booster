@@ -1,3 +1,4 @@
+import { keepFocus } from "./input";
 import type { Group } from "./model";
 
 interface Props {
@@ -12,7 +13,7 @@ interface Props {
 /** The Board, then the Projects, each with its strongest agent state. A click leaves the keys with the terminal. */
 export function Sidebar({ groups, selected, board, onBoard, onSelect }: Props) {
   return (
-    <nav className="sidebar" onMouseDown={(ev) => ev.preventDefault()}>
+    <nav className="sidebar" onMouseDown={keepFocus}>
       <button className={board ? "row selected" : "row"} onClick={onBoard} title="Ctrl+Shift+B">
         Board
       </button>

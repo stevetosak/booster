@@ -3,6 +3,7 @@ import { BoardView } from "./BoardView";
 import { Core, readParams, type Kind } from "./core";
 import { CloseDialog, NewDialog, RenameDialog, SwitchDialog } from "./dialogs";
 import { Events } from "./events";
+import { keepFocus } from "./input";
 import { commandOf, type Command } from "./keys";
 import { needsConfirm } from "./model";
 import { wails } from "./platform";
@@ -175,7 +176,7 @@ export function App() {
         {!connected && <p className="banner">The core does not answer. If it was stopped, close this window and start booster again.</p>}
         {ui.feed?.error && <p className="banner">The Projects cannot be read: {ui.feed.error}</p>}
         {error && (
-          <p className="banner" onClick={() => setError("")}>
+          <p className="banner" onMouseDown={keepFocus} onClick={() => setError("")}>
             {error}
           </p>
         )}

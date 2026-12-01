@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Kind, Session } from "./core";
+import { keepFocus, takeKey } from "./input";
 import { fullDir, kindNames, matchGroups, placesOf, shortDir, statusText, tabTitle, type Group } from "./model";
 import { Dot } from "./Sidebar";
 
@@ -11,7 +12,13 @@ function Dialog({ label, onDismiss, onKeyDown, children }: { label: string; onDi
     (box.current?.querySelector<HTMLElement>("[autofocus], input") ?? box.current)?.focus();
   }, []);
   return (
-    <div className="overlay" onMouseDown={onDismiss}>
+    <div
+      className="overlay"
+      onMouseDown={(ev) => {
+        keepFocus(ev);
+        onDismiss();
+      }}
+    >
       <div
         ref={box}
         className="dialog"
@@ -20,6 +27,7 @@ function Dialog({ label, onDismiss, onKeyDown, children }: { label: string; onDi
         tabIndex={-1}
         onMouseDown={(ev) => ev.stopPropagation()}
         onKeyDown={(ev) => {
+          if (ev.key === "Escape" || ev.key === "Enter") takeKey(ev);
           if (ev.key === "Escape") onDismiss();
           else onKeyDown?.(ev);
         }}
@@ -106,10 +114,7 @@ export function NewDialog({ group, preferred, home, onStart, onDismiss }: NewPro
         else if (ev.key === "Tab") {
           ev.preventDefault();
           setKind((kind + (ev.shiftKey ? kinds.length - 1 : 1)) % kinds.length);
-        } else if (ev.key === "Enter") {
-          ev.preventDefault();
-          start();
-        }
+        } else if (ev.key === "Enter") start();
       }}
     >
       <h3>New session in {group?.name ?? "Elsewhere"}</h3>
@@ -169,10 +174,7 @@ export function CloseDialog({ session, onClose, onDismiss }: { session: Session;
       label="End the session"
       onDismiss={onDismiss}
       onKeyDown={(ev) => {
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          onClose();
-        }
+        if (ev.key === "Enter") onClose();
       }}
     >
       <h3>End “{tabTitle(session)}”?</h3>

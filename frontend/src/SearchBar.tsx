@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { takeKey } from "./input";
 import type { AttachedTerminal } from "./terminal";
 
 /** Searches the scrollback of a terminal. */
@@ -25,8 +26,10 @@ export function SearchBar({ terminal, onClose }: { terminal: AttachedTerminal; o
           setFound(null);
         }}
         onKeyDown={(e) => {
+          if (e.key !== "Enter" && e.key !== "Escape") return;
+          takeKey(e);
           if (e.key === "Enter") find(!e.shiftKey);
-          if (e.key === "Escape") onClose();
+          else onClose();
         }}
       />
       <button onClick={() => find(true)} title="Enter">
