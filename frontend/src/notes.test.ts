@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { Note } from "./core";
 import { project, session } from "./fixtures";
-import { agentsFor, clock, contextOf, openByProject, openCount, projectFor, sentNotes } from "./notes";
+import { agentsFor, clock, contextOf, openByProject, openCount, projectFor, sentNotes, sentTo } from "./notes";
 
 const note = (id: string, project: string, sentAt?: string): Note => ({
   id, project, text: "an idea", created: "2026-12-01T15:00:00Z",
@@ -50,4 +50,11 @@ test("the clock shows the date only on another day", () => {
   const now = new Date(2026, 11, 1, 18, 0);
   expect(clock(new Date(2026, 11, 1, 9, 5).toISOString(), now)).toBe("09:05");
   expect(clock(new Date(2026, 10, 30, 23, 59).toISOString(), now)).toBe("2026-11-30 23:59");
+});
+
+test("a sent note names its session as the tab does, and its kind once it is gone", () => {
+  const toNew = { ...note("1", "p"), sent: { session: "a", title: "claude", at: "2026-12-01T16:00:00Z" } };
+  expect(sentTo(toNew, [{ ...session("a@p:idle"), name: "notes work" }])).toBe("notes work");
+  expect(sentTo(toNew, [])).toBe("Claude Code");
+  expect(sentTo({ ...toNew, sent: { ...toNew.sent, title: "booster" } }, [])).toBe("booster");
 });
