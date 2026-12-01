@@ -3,10 +3,15 @@ package cli
 import (
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/session"
 )
+
+var now = time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 
 func TestPrintBoard(t *testing.T) {
 	open := func(id, branch, next string) kalfa.Task {
@@ -27,15 +32,28 @@ func TestPrintBoard(t *testing.T) {
 					{Title: "All done", Status: "proposed", Path: "docs/b.md", Progress: kalfa.Progress{Done: 2, Total: 2}},
 				},
 				Deferred: []kalfa.Deferred{{ID: "later", Created: "2026-11-12", Summary: "Do it later"}},
-				Reading:  board.Reading{Errors: []string{"kalfa task list: no"}, Problems: []string{"p.md: not valid:\nstatus"}},
+				Sessions: []board.Session{
+					{ID: "a1", Kind: session.KindClaude, Status: &agentstate.Status{State: agentstate.Waiting, Since: now.Add(-3 * time.Minute), Detail: "Bash"}},
+					{ID: "b2", Kind: session.KindClaude, Status: &agentstate.Status{State: agentstate.Idle, Since: now.Add(-2 * time.Hour), Background: 2}},
+					{ID: "c3", Kind: session.KindShell},
+				},
+				Reading: board.Reading{Errors: []string{"kalfa task list: no"}, Problems: []string{"p.md: not valid:\nstatus"}},
 			},
 			{Name: "quiet", Dir: "/src/quiet"},
 			{Name: "broken", Dir: "/src/broken", Reading: board.Reading{Errors: []string{"git failed"}}},
 			{Name: "silent", Dir: "/src/silent"},
 		},
-		Personal: board.Personal{Deferred: []kalfa.Deferred{{ID: "quiz", Created: "2026-11-12", Summary: "Quiz"}}},
+		Elsewhere: []board.Session{{ID: "d4", Kind: session.KindPi, Status: &agentstate.Status{State: agentstate.Waiting, Since: now.Add(-30 * time.Second), Detail: "Tea?"}}},
+		Personal:  board.Personal{Deferred: []kalfa.Deferred{{ID: "quiz", Created: "2026-11-12", Summary: "Quiz"}}},
 	}
-	want := `app
+	want := `waiting for you
+  app  a1 claude waiting 3m: Bash
+  elsewhere  d4 pi waiting 30s: Tea?
+
+app
+  session   a1 claude waiting 3m: Bash
+  session   b2 claude idle 2h, 2 background tasks
+  session   c3 shell
   task      main-task (main, sessions a1 b2): Goal of main-task
             next: the next step
   task      side (feat/side, in app-side): Goal of side
@@ -52,13 +70,16 @@ func TestPrintBoard(t *testing.T) {
 broken
   error     git failed
 
+elsewhere
+  session   d4 pi waiting 30s: Tea?
+
 personal
   deferred  quiz (2026-11-12): Quiz
 
 Nothing open in quiet, silent.
 `
 	var b strings.Builder
-	printBoard(&b, v)
+	printBoard(&b, v, now)
 	if b.String() != want {
 		t.Errorf("got:\n%s\nwant:\n%s", b.String(), want)
 	}

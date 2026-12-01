@@ -19,6 +19,8 @@ type screen struct {
 	modes map[modeKey]bool
 	order []modeKey // modes in the order the program first set them
 	title string
+	// onTitle, when set, also gets each new title.
+	onTitle func(string)
 }
 
 type modeKey struct {
@@ -46,12 +48,17 @@ func newScreen(cols, rows, scrollback int) *screen {
 		EnableMode:  func(m ansi.Mode) { s.setMode(m, true) },
 		DisableMode: func(m ansi.Mode) { s.setMode(m, false) },
 	})
-	s.osc.onTitle = func(t string) { s.title = t }
+	s.osc.onTitle = func(t string) {
+		s.title = t
+		if s.onTitle != nil {
+			s.onTitle(t)
+		}
+	}
 	return s
 }
 
-// write feeds the program's output to the emulator, titles taken out (see
-// oscFilter).
+// write feeds the program's output to the emulator, the titles and program
+// statuses taken out (see oscFilter).
 func (s *screen) write(p []byte) {
 	_, _ = s.emu.Write(s.osc.filter(p))
 }

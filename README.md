@@ -65,10 +65,34 @@ The shell has five seconds and sees `BOOSTER_RESOLVING_ENV=1`; when it fails,
 The agents end with the core, so the core keeps the session list in
 `$XDG_STATE_HOME/booster/sessions.json` and the next core starts each session
 again with the same id: Claude Code with `--resume` and pi with
-`--session-id` on the agent session id the core gave it at start, a shell new
-in its folder. A Claude Code session that got no message has nothing to
-resume and starts new with the same id. A session the Operator closes, or
-whose program ends, leaves the list.
+`--session-id` on the agent's own session id, a shell new in its folder. The
+core gives the agent that id at start, and when `/clear` or `/new` begins
+another conversation the agent reports the new one. A Claude Code session that
+got no message has nothing to resume and starts new with the same id. A
+session the Operator closes, or whose program ends, leaves the list.
+
+Each agent reports its state to the core: starting, working, waiting for the
+Operator (with what it asks) or idle (with the number of background tasks that
+run on). `booster list`, the Board and the window's session line show it. The
+reporting is added on the agent's command line, so nothing goes into the
+user's own settings, and an agent started elsewhere does not report. Claude
+Code gets `--settings` with hooks that run `booster hook claude`, beside the
+user's own hooks; pi gets an `--extension` and `PI_PROGRAM_STATUS=1`. The core
+writes both files, `claude-settings.json` and `pi-agent-state.ts`, into its
+state folder at each start. A hook prints nothing, never fails and ends within two seconds, also
+when no core runs.
+
+Claude Code fires no hook on Esc or when a permission is answered with No, so
+its terminal title says whether it works (a spinner glyph, `✳` otherwise), and
+a single Esc ends a question. After a No the session stays waiting until the
+next prompt. A Claude Code that reported nothing for ten seconds is waiting at
+its start, most likely at the question whether it may trust the folder.
+
+pi says its state with the program status escape (OSC 7501), which the core
+takes out of its output. pi's own prompt events for extensions cannot say it:
+a panel that stays open, such as pi-status's sidebar, counts as a prompt there
+and hides every real one. The question of rpiv-ask-user-question is not in the
+status, so the extension reports it.
 
 ## The code
 
@@ -80,6 +104,8 @@ whose program ends, leaves the list.
 | `internal/project` | The Project registry, the worktrees from git, the kalfa project key, the import |
 | `internal/board` | The Board: kalfa's answers kept per Project, joined with the worktrees and the live sessions |
 | `internal/kalfa` | Runs kalfa and reads its JSON |
+| `internal/agentstate` | An agent's state, from its reports, its title or program status, and the Operator's Esc |
+| `internal/agents` | What makes the agents report: Claude Code's hooks, pi's extension |
 | `internal/shellenv` | The login shell's environment, for a core the desktop started |
 | `internal/gittest` | Git repositories for tests, with git cut off from the user's configuration |
 | `internal/instance` | The instance and its runtime, state and config folders |
@@ -101,3 +127,12 @@ mode and the kitty keyboard flags are not restored; and the emulator, not
 xterm.js, answers the queries a program sends before a window attaches. A
 fullscreen agent (Claude Code with `"tui": "fullscreen"`, pi) keeps its own
 history, so a search covers only its screen as it is.
+
+Claude Code's title can turn to `✳` up to 0.1 s before its hook says that it
+asks something, so a session may be idle for that moment before it is waiting.
+A prompt sent as soon as a new Claude Code is idle can be lost, since its
+SessionStart hook fires before it reads its input.
+
+A pi extension that asks with its own UI and does not mark it as blocking
+shows as working while it asks; only rpiv-ask-user-question's question is
+known.

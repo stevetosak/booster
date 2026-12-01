@@ -5,6 +5,8 @@ import (
 	"encoding/hex"
 	"slices"
 	"strings"
+
+	"github.com/stevetosak/booster/internal/agentstate"
 )
 
 // Program is the command line of one session kind. It is data, so a new
@@ -16,6 +18,10 @@ type Program struct {
 	// empty); "{id}" in them is that id. A program with no Start (a shell)
 	// has no id and starts plain again.
 	Start, Resume []string
+	// Env is added to the program's environment.
+	Env []string
+	// Source is what tells the state of an agent beside its reports.
+	Source agentstate.Source
 }
 
 const idArg = "{id}"

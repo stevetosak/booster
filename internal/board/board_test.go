@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
@@ -112,12 +113,13 @@ func TestViewHoldsEveryProjectsWork(t *testing.T) {
 	got := w.view(t, false)
 	want := View{
 		Projects: []Project{
-			{Name: "app", Dir: "/src/app", Tasks: []Task{{Task: kalfa.Task{ID: "a", Status: "open"}}}, Plans: []kalfa.Plan{{Path: "docs/plan.md"}}, Deferred: []kalfa.Deferred{},
+			{Name: "app", Dir: "/src/app", Tasks: []Task{{Task: kalfa.Task{ID: "a", Status: "open"}}}, Plans: []kalfa.Plan{{Path: "docs/plan.md"}}, Deferred: []kalfa.Deferred{}, Sessions: []Session{},
 				Reading: Reading{ReadAt: noon, Problems: []string{"p.md: broken", "x.md: broken"}, Errors: []string{}}},
-			{Name: "lib", Dir: "/src/lib", Tasks: []Task{{Task: kalfa.Task{ID: "l", Status: "open"}}}, Plans: []kalfa.Plan{}, Deferred: []kalfa.Deferred{{ID: "later"}},
+			{Name: "lib", Dir: "/src/lib", Tasks: []Task{{Task: kalfa.Task{ID: "l", Status: "open"}}}, Plans: []kalfa.Plan{}, Deferred: []kalfa.Deferred{{ID: "later"}}, Sessions: []Session{},
 				Reading: Reading{ReadAt: noon, Problems: []string{}, Errors: []string{}}},
 		},
-		Personal: Personal{Deferred: []kalfa.Deferred{{ID: "quiz"}}, Reading: Reading{ReadAt: noon, Problems: []string{"y.md: broken"}, Errors: []string{}}},
+		Personal:  Personal{Deferred: []kalfa.Deferred{{ID: "quiz"}}, Reading: Reading{ReadAt: noon, Problems: []string{"y.md: broken"}, Errors: []string{}}},
+		Elsewhere: []Session{},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("View:\n got %+v\nwant %+v", got, want)
@@ -201,6 +203,29 @@ func TestAnOpenTaskNamesItsWorktreeAndSessions(t *testing.T) {
 	}
 	if w.kalfa.runs.Load() != runs {
 		t.Error("the join read kalfa again")
+	}
+}
+
+func TestSessionsByPlace(t *testing.T) {
+	waiting := &agentstate.Status{State: agentstate.Waiting, Detail: "Bash"}
+	w := newWorld(
+		detail("app", project.Worktree{Dir: "/src/app", Branch: "main"}, project.Worktree{Dir: "/src/app-side", Branch: "side"}),
+		detail("lib", project.Worktree{Dir: "/src/app/vendor/lib", Branch: "main"}),
+	)
+	w.sessions = []session.Info{
+		{ID: "side", Kind: session.KindPi, Dir: "/src/app-side"},
+		{ID: "main", Kind: session.KindClaude, Dir: "/src/app", Status: waiting},
+		{ID: "lib", Kind: session.KindShell, Dir: "/src/app/vendor/lib"}, // another Project's worktree, inside app's
+		{ID: "home", Kind: session.KindShell, Dir: "/home/op"},
+	}
+	v := w.view(t, false)
+	want := [][]Session{
+		{{ID: "main", Kind: session.KindClaude, Dir: "/src/app", Status: waiting}, {ID: "side", Kind: session.KindPi, Dir: "/src/app-side"}},
+		{{ID: "lib", Kind: session.KindShell, Dir: "/src/app/vendor/lib"}},
+		{{ID: "home", Kind: session.KindShell, Dir: "/home/op"}},
+	}
+	if got := [][]Session{v.Projects[0].Sessions, v.Projects[1].Sessions, v.Elsewhere}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
 }
 

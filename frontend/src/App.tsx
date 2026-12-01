@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Core, readParams, type Kind, type SessionInfo } from "./core";
+import { Core, readParams, type AgentStatus, type Kind, type SessionInfo } from "./core";
 import { AttachedTerminal, type AttachState } from "./terminal";
 
 const core = new Core(readParams());
@@ -87,7 +87,8 @@ export function App() {
               <span className="kind">{s.kind}</span>
               <span className="title">{s.title || s.dir}</span>
               <span className="meta">
-                {s.id} · {stateLabel(states[s.id])}
+                {s.id} · {s.status ? `${statusLabel(s.status)} · ` : ""}
+                {stateLabel(states[s.id])}
               </span>
             </li>
           ))}
@@ -128,6 +129,12 @@ export function App() {
       </main>
     </div>
   );
+}
+
+function statusLabel(s: AgentStatus): string {
+  const detail = s.detail ? `: ${s.detail}` : "";
+  const background = s.background ? `, ${s.background} in the background` : "";
+  return s.state + detail + background;
 }
 
 function stateLabel(s: AttachState | undefined): string {

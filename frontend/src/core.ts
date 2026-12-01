@@ -7,6 +7,16 @@ export interface Size {
   rows: number;
 }
 
+/** What an agent does; a shell has none. */
+export interface AgentStatus {
+  state: "starting" | "working" | "waiting" | "idle";
+  since: string;
+  /** What a waiting agent asks about. */
+  detail?: string;
+  /** How many background tasks an idle agent left running. */
+  background?: number;
+}
+
 export interface SessionInfo {
   id: string;
   kind: Kind;
@@ -15,6 +25,7 @@ export interface SessionInfo {
   size: Size;
   started: string;
   clients: number;
+  status?: AgentStatus;
 }
 
 /** Where the core listens, from the page URL that the window opened. */

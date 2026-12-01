@@ -6,6 +6,9 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/stevetosak/booster/internal/agents"
+	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/shellenv"
 )
 
@@ -30,5 +33,22 @@ func TestChildEnviron(t *testing.T) {
 	const want = "/opt/node/bin:" + path
 	if shellenv.Get(got, "PATH") != want || os.Getenv("PATH") != want || shellenv.Get(got, "HOME") != "/home/op" {
 		t.Errorf("from the desktop: %q, the core's PATH %q; want the login shell's", got, os.Getenv("PATH"))
+	}
+}
+
+// TestPrograms: what each agent gets so that the core knows its state.
+func TestPrograms(t *testing.T) {
+	got := programs(agents.Files{ClaudeSettings: "/s/claude.json", PiExtension: "/s/pi.ts"})
+	for kind, want := range map[session.Kind]struct {
+		argv, env []string
+		source    agentstate.Source
+	}{
+		session.KindClaude: {argv: []string{"--settings", "/s/claude.json"}, source: agentstate.Titles},
+		session.KindPi:     {argv: []string{"--extension", "/s/pi.ts"}, env: []string{"PI_PROGRAM_STATUS=1"}, source: agentstate.Programs},
+	} {
+		p := got[kind]
+		if !slices.Equal(p.Argv[1:], want.argv) || !slices.Equal(p.Env, want.env) || p.Source != want.source {
+			t.Errorf("%s: %+v", kind, p)
+		}
 	}
 }

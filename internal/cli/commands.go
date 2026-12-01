@@ -10,7 +10,10 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 
+	"github.com/stevetosak/booster/internal/agents"
+	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/core"
 	"github.com/stevetosak/booster/internal/kalfa"
@@ -61,9 +64,18 @@ func runCore(e env, args []string) error {
 		return err
 	}
 	environ := childEnviron(webviewgpu.OriginalEnviron())
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	files, err := agents.Write(state, self)
+	if err != nil {
+		return err
+	}
 	host := ptyhost.New(ptyhost.Options{
-		Programs:  programs(),
+		Programs:  programs(files),
 		Env:       environ,
+		Socket:    e.paths().Socket,
 		StateFile: filepath.Join(state, "sessions.json"),
 	})
 	projects := project.NewRegistry(filepath.Join(config, "projects.json"))
@@ -119,15 +131,16 @@ func childEnviron(environ []string) []string {
 
 // programs are the session kinds. Claude Code takes a new session id with
 // --session-id and refuses one that has a conversation, which --resume
-// takes; pi takes --session-id for both.
-func programs() map[session.Kind]ptyhost.Program {
+// takes; pi takes --session-id for both. Each agent loads what makes it report
+// its state, and pi writes its program status without asking for support.
+func programs(files agents.Files) map[session.Kind]ptyhost.Program {
 	shell := os.Getenv("SHELL")
 	if shell == "" {
 		shell = "/bin/bash"
 	}
 	return map[session.Kind]ptyhost.Program{
-		session.KindClaude: {Argv: []string{"claude"}, Start: []string{"--session-id", "{id}"}, Resume: []string{"--resume", "{id}"}},
-		session.KindPi:     {Argv: []string{"pi"}, Start: []string{"--session-id", "{id}"}},
+		session.KindClaude: {Argv: []string{"claude", "--settings", files.ClaudeSettings}, Start: []string{"--session-id", "{id}"}, Resume: []string{"--resume", "{id}"}, Source: agentstate.Titles},
+		session.KindPi:     {Argv: []string{"pi", "--extension", files.PiExtension}, Start: []string{"--session-id", "{id}"}, Env: []string{"PI_PROGRAM_STATUS=1"}, Source: agentstate.Programs},
 		session.KindShell:  {Argv: []string{shell, "-l"}},
 	}
 }
@@ -142,6 +155,9 @@ func runList(e env, args []string) error {
 	}
 	for _, s := range list {
 		fmt.Printf("%s  %-6s  %3dx%-3d  clients %d  %s  %q", s.ID, s.Kind, s.Size.Cols, s.Size.Rows, s.Clients, s.Dir, s.Title)
+		if s.Status != nil {
+			fmt.Printf("  %s", statusText(*s.Status, time.Now()))
+		}
 		if s.Agent != "" {
 			fmt.Printf("  agent %s", s.Agent)
 		}

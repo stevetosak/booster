@@ -8,25 +8,34 @@ import (
 func TestOSCFilter(t *testing.T) {
 	cases := []struct {
 		name, in, out, title string
+		program              string
 	}{
-		{"plain text", "hello", "hello", ""},
-		{"UTF-8 title with 0x9C, BEL", "a\x1b]0;✳ Claude Code\x07b", "ab", "✳ Claude Code"},
-		{"title with ';', ST", "\x1b]2;git log; ls\x1b\\b", "b", "git log; ls"},
-		{"icon name dropped", "\x1b]1;icon\x07b", "b", ""},
-		{"hyperlink passes", "\x1b]8;;http://x\x07L\x1b]8;;\x07", "\x1b]8;;http://x\x07L\x1b]8;;\x07", ""},
-		{"other OSC with 0x9C dropped", "\x1b]9;✳ done\x07b", "b", ""},
-		{"CSI passes", "\x1b[31mred\x1b[m", "\x1b[31mred\x1b[m", ""},
-		{"double ESC", "\x1b\x1b[m", "\x1b\x1b[m", ""},
-		{"aborted OSC passes as it came", "\x1b]2;x\x1b[mz", "\x1b]2;x\x1b[mz", ""},
+		{"plain text", "hello", "hello", "", ""},
+		{"UTF-8 title with 0x9C, BEL", "a\x1b]0;✳ Claude Code\x07b", "ab", "✳ Claude Code", ""},
+		{"title with ';', ST", "\x1b]2;git log; ls\x1b\\b", "b", "git log; ls", ""},
+		{"icon name dropped", "\x1b]1;icon\x07b", "b", "", ""},
+		{"program status, ST", "a\x1b]7501;state=idle:app=pi\x1b\\b", "ab", "", "state=idle:app=pi"},
+		{"program status, BEL", "\x1b]7501;state=blocked:msg=VGVhPw==\x07b", "b", "", "state=blocked:msg=VGVhPw=="},
+		{"program status, ';'", "\x1b]7501;a;b\x07b", "b", "", "a;b"},
+		{"another OSC near it passes", "\x1b]750;a\x07\x1b]75010;b\x07", "\x1b]750;a\x07\x1b]75010;b\x07", "", ""},
+		{"hyperlink passes", "\x1b]8;;http://x\x07L\x1b]8;;\x07", "\x1b]8;;http://x\x07L\x1b]8;;\x07", "", ""},
+		{"other OSC with 0x9C dropped", "\x1b]9;✳ done\x07b", "b", "", ""},
+		{"CSI passes", "\x1b[31mred\x1b[m", "\x1b[31mred\x1b[m", "", ""},
+		{"double ESC", "\x1b\x1b[m", "\x1b\x1b[m", "", ""},
+		{"aborted OSC passes as it came", "\x1b]2;x\x1b[mz", "\x1b]2;x\x1b[mz", "", ""},
 	}
 	for _, c := range cases {
+		var bare oscFilter // nobody listens, as in a shell
+		if out := string(bare.filter([]byte(c.in))); out != c.out {
+			t.Errorf("%s, with no listeners: out %q, want %q", c.name, out, c.out)
+		}
 		// Every split of the input must give the same result.
 		for cut := 0; cut <= len(c.in); cut++ {
-			var title string
-			f := oscFilter{onTitle: func(s string) { title = s }}
+			var title, program string
+			f := oscFilter{onTitle: func(s string) { title = s }, onProgram: func(s string) { program = s }}
 			out := string(f.filter([]byte(c.in[:cut]))) + string(f.filter([]byte(c.in[cut:])))
-			if out != c.out || title != c.title {
-				t.Errorf("%s, cut at %d: out %q title %q; want %q %q", c.name, cut, out, title, c.out, c.title)
+			if out != c.out || title != c.title || program != c.program {
+				t.Errorf("%s, cut at %d: out %q title %q program %q; want %q %q %q", c.name, cut, out, title, program, c.out, c.title, c.program)
 				break
 			}
 		}

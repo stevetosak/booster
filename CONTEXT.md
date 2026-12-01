@@ -18,6 +18,10 @@ _Avoid_: folder, workspace, repo (when the unit of work is meant)
 One running agent (Claude Code or pi) in its own PTY, owned by the session host and shown in an IDE terminal tab.
 _Avoid_: pane, agent (when the running instance is meant)
 
+**Agent state**:
+What an Agent session does now, as the agent reports it: starting, working, waiting for the Operator (it asks something) or idle (its turn ended).
+_Avoid_: status (in design text), busy, blocked
+
 **Core**:
 The headless booster service that owns Projects, Agent sessions, Actions, agentic config, analytics and the Board; every UI talks to it.
 _Avoid_: backend, server, daemon

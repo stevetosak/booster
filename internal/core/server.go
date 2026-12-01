@@ -19,6 +19,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
@@ -148,6 +149,7 @@ func (s *Server) routes() http.Handler {
 		s.reply(w, s.backend.Close(r.PathValue("id")), nil)
 	})
 	mux.HandleFunc("POST /api/sessions/{id}/prompt", s.handlePrompt)
+	mux.HandleFunc("POST /api/sessions/{id}/agent", s.handleReport)
 	mux.HandleFunc("GET /api/sessions/{id}/attach", s.handleAttach)
 	mux.HandleFunc("POST /api/shutdown", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]bool{"stopping": true})
@@ -219,11 +221,20 @@ func (s *Server) handlePrompt(w http.ResponseWriter, r *http.Request) {
 	s.reply(w, s.backend.Prompt(r.PathValue("id"), req.Text, req.Submit), nil)
 }
 
+// handleReport takes what a session's agent says about itself; booster's hook
+// and its pi extension send it.
+func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
+	var rep agentstate.Report
+	if decode(w, r, &rep) {
+		s.reply(w, s.backend.Report(r.PathValue("id"), rep), nil)
+	}
+}
+
 func (s *Server) reply(w http.ResponseWriter, err error, v any) {
 	switch {
 	case errors.Is(err, session.ErrNoSession), errors.Is(err, project.ErrNotFound):
 		http.Error(w, err.Error(), http.StatusNotFound)
-	case errors.Is(err, session.ErrUnknownKind), errors.Is(err, project.ErrInvalid):
+	case errors.Is(err, session.ErrUnknownKind), errors.Is(err, session.ErrBadReport), errors.Is(err, project.ErrInvalid):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	case errors.Is(err, project.ErrConflict):
 		http.Error(w, err.Error(), http.StatusConflict)
