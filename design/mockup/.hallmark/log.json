@@ -5,6 +5,38 @@
   "theme": "custom",
   "axes": "dark/grotesk-sans/chromatic-magenta",
   "hero": "none (app screen)",
+  "nav": "top bar with the Project and branch widgets, the room switch, search; a Project rail with the Board as its first row; tool window stripes; status bar",
+  "footer": "status bar",
+  "imagery": "none, the product built",
+  "photos": [],
+  "entry": "index.html",
+  "fingerprint": "opens on the Board of every Project; a Project rail; two rooms one key apart",
+  "sections": [
+   "Board of every Project",
+   "Notes pane",
+   "Project rail",
+   "agents room",
+   "code room",
+   "Ask drawer",
+   "Search Everywhere",
+   "Switch Project",
+   "Note box",
+   "Recent"
+  ],
+  "signature": "the Board the window opens on, the Project you came from first, your notes in a pane of their own",
+  "waived": [
+   "39b"
+  ],
+  "prompt": "booster layout round 3: the Board first, a Project rail, the Board items and notes on the Board only",
+  "date": "2026-12-01",
+  "mode": "build"
+ },
+ {
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "custom",
+  "axes": "dark/grotesk-sans/chromatic-magenta",
+  "hero": "none (app screen)",
   "nav": "top bar with a crumb to the home, one switch in the middle (Projects and Board, or Agents and Code), search; tool window stripes inside a Project; status bar",
   "footer": "status bar",
   "imagery": "none, the product built",

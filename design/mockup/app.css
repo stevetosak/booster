@@ -1,10 +1,10 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom · idea: "every Project's live work on one home; inside a Project, two rooms one key apart" · vibe: "a quiet dark studio where agents work"
- * paper: oklch(0.195 0.010 250), the agents' room and the home oklch(0.165 0.012 250) · accent: oklch(0.72 0.19 354), tosak's magenta lifted · display: Rethink Sans · body: Rethink Sans · code: JetBrains Mono
- * nav: a top bar with a crumb back to the home, one switch in the middle (Projects and Board at the top, Agents and Code in a Project) and search; tool window stripes inside a Project; a status bar · signature: the Project block, each working or waiting agent with a live look at its terminal · states: loading, empty, error, full
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom · idea: "the work of every Project first, then one Project at a time, its two rooms one key apart" · vibe: "a quiet dark studio where agents work"
+ * paper: oklch(0.195 0.010 250), the agents' room and the Board oklch(0.165 0.012 250) · accent: oklch(0.72 0.19 354), tosak's magenta lifted · display: Rethink Sans · body: Rethink Sans · code: JetBrains Mono
+ * nav: a top bar with the Project and branch widgets, the room switch and search; a Project rail with the Board as its first row; tool window stripes; a status bar · signature: the Board the window opens on, the Project you came from first and your notes in a pane of their own · states: loading, empty, error, full
  * axes: dark/grotesk-sans/chromatic-magenta · posture: restrained, the accent only for the current place and a working agent, amber only for an agent that waits · contrast: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: E, three places, nine Projects and many overlays in one static page; each place, Project and state is one attribute switch on body, not hand-made copies */
-/* Hallmark · waive 39b · rows 28px and tabs 36px in the tool windows, lists and tab strips; a session in a Project block is one button with its live look · booster is a desktop IDE run with keys and a mouse at JetBrains' row density, never on a touch screen */
-/* Hallmark · answered F1 · the straight quotes left are verbatim program output in the terminal, its previews and code in the editor, which keep their own characters */
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: E, two places, nine Projects and many overlays in one static page; each place, Project and state is one attribute switch on body, not hand-made copies */
+/* Hallmark · waive 39b · rows 28px and tabs 36px in the tool windows, lists and tab strips; a Board item is one button with its Next or its meter · booster is a desktop IDE run with keys and a mouse at JetBrains' row density, never on a touch screen */
+/* Hallmark · answered F1 · the straight quotes left are verbatim program output in the terminal and code in the editor, which keep their own characters */
 @import url("./tokens.css");
 @import url("./base.css");
 
@@ -25,8 +25,8 @@ kbd { font-family: var(--font-body); font-size: var(--text-xs); color: var(--col
   background: var(--color-paper);
 }
 body[data-room="agents"] .window, body:not([data-place="project"]) .window { background: var(--color-paper-deep); }
-/* Outside a Project the main area takes the whole width. */
-body:not([data-place="project"]) .main { grid-column: 1 / -1; }
+/* On the Board the main area takes the room of the Ask drawer and the right stripe. */
+body[data-place="board"] .main { grid-column: 3 / -1; }
 
 /* The top bar. */
 .topbar {
@@ -51,7 +51,9 @@ body:not([data-place="project"]) .main { grid-column: 1 / -1; }
 .widget:hover { background: var(--color-paper-3); }
 .widget:active { background: var(--color-paper-4); }
 .widget .chev svg { width: 14px; height: 14px; color: var(--color-muted); }
-.topbar .sep svg { width: 14px; height: 14px; color: var(--color-faint); }
+.place-title { display: inline-flex; align-items: center; gap: var(--space-xs); padding-inline: var(--space-xs); color: var(--color-ink-2); white-space: nowrap; }
+.place-title strong { color: var(--color-ink); font-weight: 600; }
+.place-title .label { color: var(--color-muted); font-size: var(--text-xs); }
 
 /* The room switch: each side carries what its room holds. */
 .rooms { position: relative; display: flex; align-items: center; }
@@ -103,10 +105,10 @@ body[data-room="agents"] .room[data-room="agents"] .held, body[data-room="code"]
 .tool { grid-column: 2; grid-row: 2; width: var(--w-tool); display: flex; flex-direction: column; min-height: 0; background: var(--color-paper-2); border-right: var(--rule-hair) solid var(--color-rule); }
 body[data-tool=""] .tool { display: none; }
 .tool > section { display: none; flex-direction: column; min-height: 0; flex: 1; }
-body[data-tool="project"] .tool > [data-tool="project"],
+body[data-tool="projects"] .tool > [data-tool="projects"],
 body[data-tool="files"] .tool > [data-tool="files"],
 body[data-tool="changes"] .tool > [data-tool="changes"] { display: flex; }
-body[data-tool="project"] .tool { width: 340px; }
+body[data-tool="projects"] .tool { width: 248px; }
 .tool header { display: flex; align-items: center; gap: var(--space-xs); height: var(--h-tabs); padding-inline: var(--space-sm) var(--space-xs); flex: none; }
 .tool header h2 { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); }
 .tool header .sub { color: var(--color-muted); font-size: var(--text-xs); white-space: nowrap; }
@@ -170,14 +172,8 @@ body[data-tool="project"] .tool { width: 340px; }
 .more { display: block; padding: var(--space-2xs) var(--space-xs); border-radius: var(--radius-ctl); color: var(--color-muted); font-size: var(--text-xs); transition: background-color var(--dur-micro) var(--ease-out); }
 .more:hover { background: var(--color-paper-3); color: var(--color-ink-2); }
 .more:active { background: var(--color-paper-4); }
-.count { padding: 0 var(--space-xs); color: var(--color-ink-2); }
 
 /* Notes. */
-.note { display: flex; flex-direction: column; gap: var(--space-2xs); padding: var(--space-xs); border-radius: var(--radius-ctl); }
-.note + .note { border-top: var(--rule-hair) solid var(--color-rule); border-radius: 0; }
-.note p { color: var(--color-ink); }
-.note .meta { color: var(--color-muted); font-size: var(--text-xs); }
-.note .acts { display: flex; flex-wrap: wrap; gap: var(--space-2xs); margin-top: var(--space-3xs); }
 .note-sent { padding: var(--space-xs); border-radius: var(--radius-ctl); }
 .note-sent p { color: var(--color-ink-2); }
 .note-sent span { display: block; color: var(--color-muted); font-size: var(--text-xs); margin-top: var(--space-3xs); }
@@ -193,8 +189,7 @@ body[data-state="full"] [data-when]:not([data-when~="full"]),
 body[data-state="loading"] [data-when]:not([data-when~="loading"]),
 body[data-state="empty"] [data-when]:not([data-when~="empty"]),
 body[data-state="error"] [data-when]:not([data-when~="error"]) { display: none !important; }
-/* Each place shows its own regions: the home, the Board, or an open Project. */
-body[data-place="home"] [data-in]:not([data-in~="home"]),
+/* Each place shows its own regions: the Board, or an open Project. */
 body[data-place="board"] [data-in]:not([data-in~="board"]),
 body[data-place="project"] [data-in]:not([data-in~="project"]) { display: none !important; }
 /* Inside a Project, only what belongs to it. */
@@ -246,12 +241,11 @@ body[data-room="agents"] .room-view[data-room="agents"], body[data-room="code"] 
 .handoff .add { color: var(--color-ok); } .handoff .del { color: var(--color-stop); }
 .handoff svg { color: var(--color-git-modified); }
 
-/* The Projects home and the Board: the ground of the agents' room, the Projects on it. */
-.home, .allboard { display: flex; flex-direction: column; flex: 1; min-height: 0; background: var(--color-paper-deep); }
-.home-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-xs) var(--space-md); padding: var(--space-sm) var(--space-md); flex: none; }
-.home-bar .hint { color: var(--color-muted); font-size: var(--text-xs); }
-.home-bar .hint kbd { color: var(--color-ink-2); }
-.home-bar .btn { margin-left: auto; }
+/* The Board of every Project: the ground of the agents' room, one row per Project, the notes beside it. */
+.allboard { display: flex; flex-direction: column; flex: 1; min-height: 0; background: var(--color-paper-deep); }
+.bar-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-xs) var(--space-md); padding: var(--space-sm) var(--space-md); flex: none; }
+.bar-row .hint { color: var(--color-muted); font-size: var(--text-xs); }
+.bar-row .btn { margin-left: auto; }
 .filter { display: flex; align-items: center; gap: var(--space-xs); width: min(100%, 320px); height: 32px; padding-inline: var(--space-sm); border-radius: var(--radius-ctl); background: var(--color-paper-2); box-shadow: inset 0 0 0 1px var(--color-edge); transition: box-shadow var(--dur-micro) var(--ease-out); }
 .filter:hover { box-shadow: inset 0 0 0 1px var(--color-muted); }
 .filter:focus-within { box-shadow: inset 0 0 0 1px var(--color-accent); }
@@ -259,63 +253,40 @@ body[data-room="agents"] .room-view[data-room="agents"], body[data-room="code"] 
 .filter input::placeholder { color: var(--color-faint); }
 .filter input:focus-visible { outline: none; }
 .filter svg { color: var(--color-muted); }
-.home-scroll, .bscroll { flex: 1; min-height: 0; overflow: auto; padding: 0 var(--space-md) var(--space-xl); }
-.blocks { display: grid; gap: var(--space-sm); align-items: start; }
-.blocks.live { grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); }
-.blocks.quiet { grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
-.zone { font-size: var(--text-xs); font-weight: 400; color: var(--color-muted); padding: var(--space-lg) var(--space-2xs) var(--space-xs); }
+.bsplit { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: minmax(0, 1fr); }
+.bscroll { min-height: 0; overflow: auto; padding: 0 var(--space-md) var(--space-xl); }
 
-/* A Project block: its sessions first, its Board and notes at its foot. */
-.block { display: flex; flex-direction: column; min-width: 0; border-radius: var(--radius-pop); background: var(--color-paper-2); color: var(--color-ink); box-shadow: inset 0 0 0 1px var(--color-rule); }
-.block.waits { box-shadow: inset 0 0 0 1px var(--color-rule), inset 0 2px 0 var(--color-waiting); }
-.block > header { display: flex; align-items: center; gap: var(--space-xs); min-width: 0; padding: var(--space-xs) var(--space-xs) var(--space-2xs) var(--space-2xs); }
-.block .open { display: inline-flex; align-items: center; gap: var(--space-xs); min-width: 0; height: 32px; padding-inline: var(--space-xs); border-radius: var(--radius-ctl); transition: background-color var(--dur-micro) var(--ease-out); }
-.block .open:hover { background: var(--color-paper-3); }
-.block .open:active { background: var(--color-paper-4); }
-.block .open strong { font-size: var(--text-lg); font-weight: 600; color: var(--color-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.block .open kbd { display: grid; place-items: center; flex: none; width: 18px; height: 18px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--color-rule-strong); font-variant-numeric: tabular-nums; }
-.block .branch { display: inline-flex; align-items: center; gap: var(--space-2xs); min-width: 0; color: var(--color-muted); font-size: var(--text-xs); white-space: nowrap; overflow: hidden; }
-.block .branch svg { width: 13px; height: 13px; }
-.block > header .acts { margin-left: auto; display: flex; align-items: center; gap: var(--space-2xs); flex: none; }
-.flag { padding-inline: var(--space-xs); line-height: 20px; border-radius: var(--radius-pill); background: var(--color-waiting); color: var(--color-waiting-ink); font-size: var(--text-xs); font-weight: 600; white-space: nowrap; }
+/* Your notes: a pane of their own, apart from kalfa's items. */
+.notes-pane { display: flex; flex-direction: column; min-height: 0; border-left: var(--rule-hair) solid var(--color-rule); background: var(--color-paper); }
+.notes-pane header { display: flex; align-items: center; gap: var(--space-xs); height: var(--h-tabs); padding-inline: var(--space-sm) var(--space-xs); flex: none; }
+.notes-pane header h2 { font-size: var(--text-sm); font-weight: 600; }
+.notes-pane header .sub { color: var(--color-muted); font-size: var(--text-xs); }
+.notes-pane header .icon-btn { margin-left: auto; }
+.notes-pane .scroll { overflow-y: auto; min-height: 0; flex: 1; padding: 0 var(--space-xs) var(--space-md); }
+.notes-pane h3 { font-size: var(--text-xs); font-weight: 400; color: var(--color-muted); padding: var(--space-xs) var(--space-xs) var(--space-2xs); }
+.bnote { display: flex; flex-direction: column; gap: var(--space-2xs); padding: var(--space-xs); border-radius: var(--radius-ctl); transition: background-color var(--dur-micro) var(--ease-out); }
+.bnote + .bnote { margin-top: var(--space-3xs); }
+.bnote:hover, .bnote:focus-within { background: var(--color-paper-2); }
+.bnote p { color: var(--color-ink); }
+.bnote .meta { color: var(--color-muted); font-size: var(--text-xs); }
+.bnote .acts { display: flex; flex-wrap: wrap; gap: var(--space-2xs); margin-top: var(--space-3xs); }
 
-.sessions { display: flex; flex-direction: column; gap: var(--space-3xs); padding: 0 var(--space-2xs) var(--space-xs); }
-.sess { display: flex; flex-direction: column; gap: var(--space-2xs); width: 100%; min-width: 0; padding: var(--space-2xs) var(--space-xs); border-radius: var(--radius-ctl); transition: background-color var(--dur-micro) var(--ease-out); }
-.sess:hover { background: var(--color-paper-3); }
-.sess:active { background: var(--color-paper-4); }
-.sess .line { display: flex; align-items: center; gap: var(--space-xs); min-width: 0; min-height: 22px; }
-.sess .state { width: 10px; height: 10px; }
-.sess .state.working, .sess .state.idle { width: 8px; height: 8px; margin-inline: 1px; }
-.sess .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-ink); }
-.sess .kind { color: var(--color-muted); font-size: var(--text-xs); white-space: nowrap; }
-.sess .end { margin-left: auto; padding-left: var(--space-xs); color: var(--color-muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.sess.waits .end, .sess .ask { color: var(--color-waiting); }
-.sess .ask { font-size: var(--text-xs); padding-left: calc(var(--space-md) + var(--space-3xs)); }
-/* The live look: the last lines of the session's terminal, as the terminal draws them. */
-.peek { display: block; margin-left: calc(var(--space-md) + var(--space-3xs)); padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-ctl); background: var(--color-paper-deep); font-family: var(--font-code); font-size: var(--text-xs); line-height: 1.55; color: var(--color-ink-2); overflow: hidden; }
-.peek > span { display: block; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
-.sess.waits .peek { box-shadow: inset 2px 0 0 var(--color-waiting); }
+/* The Project rail: the Board first, then each Project with one mark. */
+.rail + .rail { margin-top: var(--space-2xs); padding-top: var(--space-2xs); border-top: var(--rule-hair) solid var(--color-rule); }
+.rail .row .end.notes { display: inline-flex; align-items: center; gap: var(--space-3xs); }
+.rail .row .end.notes svg { width: 13px; height: 13px; }
+.rail .row .state.none { width: 8px; }
 
-.work { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3xs); margin-top: auto; padding: var(--space-2xs); border-top: var(--rule-hair) solid var(--color-rule); }
-.w { display: inline-flex; align-items: center; gap: var(--space-xs); min-width: 0; height: 28px; padding-inline: var(--space-xs); border-radius: var(--radius-ctl); color: var(--color-muted); font-size: var(--text-xs); white-space: nowrap; transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
-.w:hover { background: var(--color-paper-3); color: var(--color-ink-2); }
-.w:active { background: var(--color-paper-4); }
-.w svg { width: 14px; height: 14px; }
-.w.task { flex: 1 1 100%; }
-.w .txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--color-ink-2); font-size: var(--text-sm); }
-.w .more { display: inline; margin-left: auto; padding: 0; color: var(--color-muted); font-size: var(--text-xs); }
-.tile > header { padding-bottom: var(--space-xs); }
-.tile .nothing { margin-top: auto; padding: var(--space-2xs) var(--space-sm) var(--space-sm); color: var(--color-faint); font-size: var(--text-xs); }
-.blocks.quiet .block { min-height: 96px; }
-.block.ghost { padding: var(--space-xs); min-height: 180px; }
-
-/* The Board of every Project: one row per Project, to compare and plan. */
-.btable { width: 100%; min-width: 960px; border-collapse: collapse; }
+.btable { width: 100%; min-width: 720px; border-collapse: collapse; }
 .btable th, .btable td { text-align: left; vertical-align: top; padding: var(--space-xs) var(--space-2xs); border-bottom: var(--rule-hair) solid var(--color-rule); }
 .btable thead { position: sticky; top: 0; z-index: var(--z-raised); background: var(--color-paper-deep); }
 .btable thead th { padding-block: var(--space-2xs); color: var(--color-muted); font-size: var(--text-xs); font-weight: 400; }
-.btable thead th:nth-child(2), .btable thead th:nth-child(3) { width: 34%; }
-.btable tbody th { width: 150px; }
+.btable thead th:nth-child(2) { width: 46%; }
+.btable thead th:nth-child(3) { width: 34%; }
+.btable tbody tr[aria-current="true"] > * { background: var(--color-paper-2); }
+.btable tbody tr[aria-current="true"] > th { box-shadow: inset 2px 0 0 var(--color-accent); }
+.btable tbody th { width: 150px; position: sticky; left: 0; z-index: 1; background: var(--color-paper-deep); }
+.btable thead th:first-child { position: sticky; left: 0; background: var(--color-paper-deep); }
 .proj { height: 30px; padding-inline: var(--space-xs); white-space: nowrap; border-radius: var(--radius-ctl); color: var(--color-ink); font-size: var(--text-md); font-weight: 600; transition: background-color var(--dur-micro) var(--ease-out); }
 .proj:hover { background: var(--color-paper-3); }
 .proj:active { background: var(--color-paper-4); }
@@ -324,7 +295,7 @@ body[data-room="agents"] .room-view[data-room="agents"], body[data-room="code"] 
 .bitem:active { background: var(--color-paper-4); }
 .bitem .t { display: flex; align-items: center; gap: var(--space-xs); min-width: 0; color: var(--color-ink-2); }
 .bitem .n { color: var(--color-muted); font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bitem .mline { display: flex; align-items: center; gap: var(--space-xs); color: var(--color-muted); font-size: var(--text-xs); }
+.bitem .mline { display: flex; align-items: center; gap: var(--space-xs); color: var(--color-muted); font-size: var(--text-xs); white-space: nowrap; }
 .bitem .mini { width: 72px; }
 .none-yet { display: block; padding: var(--space-2xs) var(--space-xs); color: var(--color-faint); font-size: var(--text-xs); }
 .board-rest { padding: var(--space-sm) var(--space-xs); color: var(--color-muted); font-size: var(--text-xs); }
@@ -332,13 +303,13 @@ body[data-room="agents"] .room-view[data-room="agents"], body[data-room="code"] 
 /* The agents' room: the terminal. */
 .term { flex: 1; min-height: 0; overflow: auto; padding: var(--space-sm) var(--space-md); background: var(--color-paper-deep); }
 .term pre { margin: 0; font-family: var(--font-code); font-size: var(--text-code); line-height: 1.5; color: var(--color-ink-2); white-space: pre-wrap; user-select: text; }
-:is(.term, .peek) .b { color: var(--color-ink); font-weight: 600; }
-:is(.term, .peek) .dim { color: var(--color-faint); }
-:is(.term, .peek) .ok { color: var(--color-ok); }
-:is(.term, .peek) .acc { color: var(--color-working); }
+.term .b { color: var(--color-ink); font-weight: 600; }
+.term .dim { color: var(--color-faint); }
+.term .ok { color: var(--color-ok); }
+.term .acc { color: var(--color-working); }
 .term .you { display: block; margin-inline: calc(-1 * var(--space-xs)); padding: var(--space-2xs) var(--space-xs); background: var(--color-paper-2); color: var(--color-ink); }
-:is(.term, .peek) .warn { color: var(--color-waiting); }
-:is(.term, .peek) .del { color: var(--color-stop); }
+.term .warn { color: var(--color-waiting); }
+.term .del { color: var(--color-stop); }
 .term .link { color: var(--color-git-modified); text-decoration: underline; text-underline-offset: 0.16em; }
 .session { display: none; }
 .session.shown { display: block; }
@@ -475,9 +446,9 @@ body[data-overlay="switch"] .overlay[data-overlay="switch"], body[data-overlay="
 /* booster is a desktop window; a narrow window keeps every control and drops the hints. */
 @media (max-width: 60rem) {
   .topbar kbd, .rooms > kbd, .topbar .tool-btn .label, .widget .label { display: none; }
-  .tool, .drawer { grid-column: 2 / 5; z-index: var(--z-raised); width: auto; }
-  body[data-tool="project"] .tool { width: auto; }
-  .home-bar .hint { display: none; }
+  .tool, .drawer { grid-column: 2 / 5; z-index: var(--z-dropdown); width: auto; }
+  body[data-tool="projects"] .tool { width: auto; }
+  .bar-row .hint { display: none; }
   .sel-acts { left: 180px; }
 }
 @media (max-width: 40rem) {
@@ -485,9 +456,11 @@ body[data-overlay="switch"] .overlay[data-overlay="switch"], body[data-overlay="
   .topbar { gap: var(--space-2xs); padding-inline: var(--space-2xs); }
   .room { padding-inline: var(--space-xs); }
   .status .item:not(.waiting):not(.lost) { display: none; }
-  .home-bar .btn { margin-left: 0; }
-  .home-scroll, .bscroll, .home-bar { padding-inline: var(--space-sm); }
-  .sess .kind { display: none; }
+  .bar-row .btn { margin-left: 0; }
+  .bscroll, .bar-row { padding-inline: var(--space-sm); }
+  .bsplit { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .notes-pane { max-height: 40dvh; }
+  .notes-pane { border-left: 0; border-top: var(--rule-hair) solid var(--color-rule); }
 }
 
 @media (prefers-reduced-motion: reduce) {
