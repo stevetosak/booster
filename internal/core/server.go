@@ -22,6 +22,7 @@ import (
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/feed"
+	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 )
@@ -36,6 +37,7 @@ type Config struct {
 	Projects *project.Registry
 	Board    *board.Board
 	Feed     *feed.Feed
+	Notes    *notes.Store
 	// Focus gets the session the Operator looks at in a window, "" for none.
 	Focus func(window any, session string)
 	// PageOrigin is the whole origin (scheme included) of the window's page,
@@ -49,6 +51,7 @@ type Server struct {
 	projects *project.Registry
 	board    *board.Board
 	feed     *feed.Feed
+	notes    *notes.Store
 	focus    func(window any, session string)
 	windows  windows
 	origin   string
@@ -109,7 +112,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 		return nil, err
 	}
 	s := &Server{
-		backend: cfg.Backend, projects: cfg.Projects, board: cfg.Board, feed: cfg.Feed, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p,
+		backend: cfg.Backend, projects: cfg.Projects, board: cfg.Board, feed: cfg.Feed, notes: cfg.Notes, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p,
 		token: hex.EncodeToString(tok), lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
 	}
 	if err := writeInfo(p, Info{Addr: tcp.Addr().String(), Token: s.token, PID: os.Getpid()}); err != nil {
@@ -169,6 +172,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/events", s.handleEvents)
 	s.projectRoutes(mux)
 	s.boardRoutes(mux)
+	s.noteRoutes(mux)
 	return s.guard(mux)
 }
 
@@ -255,11 +259,12 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) reply(w http.ResponseWriter, err error, v any) {
 	switch {
-	case errors.Is(err, session.ErrNoSession), errors.Is(err, project.ErrNotFound):
+	case errors.Is(err, session.ErrNoSession), errors.Is(err, project.ErrNotFound), errors.Is(err, notes.ErrNotFound):
 		http.Error(w, err.Error(), http.StatusNotFound)
-	case errors.Is(err, session.ErrUnknownKind), errors.Is(err, session.ErrBadReport), errors.Is(err, project.ErrInvalid):
+	case errors.Is(err, session.ErrUnknownKind), errors.Is(err, session.ErrBadReport), errors.Is(err, session.ErrNoPrompt),
+		errors.Is(err, project.ErrInvalid), errors.Is(err, notes.ErrInvalid):
 		http.Error(w, err.Error(), http.StatusBadRequest)
-	case errors.Is(err, project.ErrConflict):
+	case errors.Is(err, project.ErrConflict), errors.Is(err, notes.ErrSent):
 		http.Error(w, err.Error(), http.StatusConflict)
 	case err != nil:
 		http.Error(w, err.Error(), http.StatusUnprocessableEntity)

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 )
@@ -17,6 +18,7 @@ type world struct {
 	mu       sync.Mutex
 	sessions []session.Info
 	projects []project.Detail
+	notes    []notes.Note
 	err      error
 	looks    int // how often the sessions were read
 	reads    int // how often the Projects were read
@@ -55,6 +57,11 @@ func (w *world) start(t *testing.T) (*Feed, <-chan View) {
 			w.mu.Lock()
 			defer w.mu.Unlock()
 			return project.Overview{Projects: w.projects}, w.err
+		},
+		Notes: func() []notes.Note {
+			w.mu.Lock()
+			defer w.mu.Unlock()
+			return w.notes
 		},
 	})
 	views, stop := f.Subscribe()
@@ -210,10 +217,22 @@ func TestListsAreNeverNull(t *testing.T) {
 		f.Refresh()
 		time.Sleep(2 * settle)
 	}
-	if v := <-views; v.Projects == nil || v.Sessions == nil {
+	if v := <-views; v.Projects == nil || v.Sessions == nil || v.Notes == nil {
 		t.Errorf("%+v", v)
 	}
 	none(t, views, "nothing that changed")
+}
+
+// TestViewsFollowTheNotes: a change of the notes is a new view.
+func TestViewsFollowTheNotes(t *testing.T) {
+	w := &world{}
+	f, views := w.start(t)
+	until(t, views, "the first view", func(v View) bool { return true })
+	w.set(func() { w.notes = []notes.Note{{ID: "n1", Project: "app", Text: "an idea"}} })
+	f.Changed()
+	until(t, views, "the note", func(v View) bool { return len(v.Notes) == 1 && v.Notes[0].ID == "n1" })
+	f.Changed()
+	none(t, views, "notes that did not change")
 }
 
 func TestSubscribers(t *testing.T) {

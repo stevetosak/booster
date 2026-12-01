@@ -28,6 +28,9 @@ type Spec struct {
 	Kind Kind   `json:"kind"`
 	Dir  string `json:"dir"`
 	Size Size   `json:"size"`
+	// Prompt is the first prompt of a new agent. The host does not keep it,
+	// so an agent resumed after a core restart does not get it again.
+	Prompt string `json:"prompt,omitempty"`
 }
 
 // Size is a terminal size in cells.
@@ -107,6 +110,8 @@ func CleanName(name string) string {
 var (
 	ErrNoSession   = errors.New("no such session")
 	ErrUnknownKind = errors.New("unknown session kind")
+	// ErrNoPrompt refuses a first prompt for a program that takes none.
+	ErrNoPrompt = errors.New("this kind of session takes no first prompt")
 	// ErrBadReport refuses a report that is malformed or from no agent.
 	ErrBadReport = errors.New("bad agent report")
 	// ErrEnded closes an Attachment whose program ended.
