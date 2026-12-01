@@ -27,6 +27,7 @@ frontend/node_modules/.package-lock.json: frontend/package-lock.json
 	cd frontend && npm ci --no-audit --no-fund
 
 check: page
+	cd frontend && npm test
 	@out=$$(gofmt -l main.go internal); if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
 	go vet -tags '$(TAGS)' ./...
 	go test -race -tags '$(TAGS)' ./...

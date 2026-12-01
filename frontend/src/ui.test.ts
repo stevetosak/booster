@@ -1,0 +1,111 @@
+import { describe, expect, test } from "vitest";
+import { project, session } from "./fixtures";
+import { currentSession, initial, reduce, shownSession, type Action, type UI } from "./ui";
+
+const feed = (...sessions: string[]): Action => ({ type: "feed", feed: { projects: ["p", "q"].map((n) => project(n)), sessions: sessions.map(session) } });
+const run = (ui: UI, ...actions: Action[]) => actions.reduce(reduce, ui);
+const start = (...sessions: string[]) => run(initial("", ""), feed(...sessions));
+/** The window in short: the group and the session on the screen. */
+const at = (ui: UI) => `${ui.group || "elsewhere"}/${shownSession(ui)?.id ?? "-"}`;
+
+describe("the first feed", () => {
+  test("shows the first group with sessions", () => expect(at(start("b@q", "a@q"))).toBe("q/b"));
+  test("shows the first Project when there are none", () => expect(at(start())).toBe("p/-"));
+  test("shows Elsewhere when only it has sessions", () => expect(at(start("x"))).toBe("elsewhere/x"));
+  test("shows the group of the last time", () => expect(at(run(initial("q", ""), feed("a@p")))).toBe("q/-"));
+  test("forgets a group that is gone", () => expect(at(run(initial("old", ""), feed("a@q")))).toBe("q/a"));
+  test("shows the wanted session", () => expect(at(run(initial("p", "b"), feed("a@p", "b@q")))).toBe("q/b"));
+});
+
+test("a new session is shown once the feed has it", () => {
+  const ui = run(start("a@p"), { type: "session", id: "n" });
+  expect(at(ui)).toBe("p/a");
+  expect(at(run(ui, feed("a@p", "b@p")))).toBe("p/a");
+  const shown = run(ui, feed("a@p", "n@q"));
+  expect(at(shown)).toBe("q/n");
+  expect(at(run(shown, { type: "group", key: "p" }, feed("a@p", "n@q")))).toBe("p/a"); // only once
+});
+
+test("each group keeps its session", () => {
+  const ui = run(start("a@p", "b@p", "c@q"), { type: "session", id: "b" }, { type: "group", key: "q" });
+  expect(at(ui)).toBe("q/c");
+  expect(at(run(ui, { type: "group", key: "p" }))).toBe("p/b");
+});
+
+test("a session that ends gives way to its neighbor, also in a group behind", () => {
+  const ui = run(start("a@p", "b@p", "c@p", "d@q"), { type: "session", id: "b" }, { type: "group", key: "q" }, feed("a@p", "c@p", "d@q"));
+  expect(at(ui)).toBe("q/d");
+  expect(at(run(ui, { type: "group", key: "p" }))).toBe("p/c");
+  expect(at(run(ui, feed("a@p", "c@p")))).toBe("q/-"); // the group stays
+});
+
+test("a group that leaves the registry gives way", () => {
+  const ui = run(start("a@p", "b@q"), { type: "group", key: "q" });
+  expect(at(run(ui, { type: "feed", feed: { projects: [project("p")], sessions: [session("a@p"), session("b")] } }))).toBe("p/a");
+});
+
+test("Elsewhere stays selected while it is empty", () => {
+  expect(at(run(start("a@p"), { type: "group", key: "" }, feed("a@p")))).toBe("elsewhere/-");
+});
+
+describe("moving", () => {
+  const ui = start("a@p", "b@p:waiting", "c@q:waiting");
+  test("by number", () => {
+    expect(at(run(ui, { type: "tab", index: 1 }))).toBe("p/b");
+    expect(at(run(ui, { type: "tab", index: 5 }))).toBe("p/a");
+  });
+  test("by step", () => {
+    expect(at(run(ui, { type: "step", step: 1 }))).toBe("p/b");
+    expect(at(run(ui, { type: "step", step: -1 }))).toBe("p/b");
+    expect(at(run(start(), { type: "step", step: 1 }))).toBe("p/-");
+  });
+  test("to the next that waits", () => {
+    const b = run(ui, { type: "nextWaiting" });
+    expect(at(b)).toBe("p/b");
+    const c = run(b, { type: "nextWaiting" });
+    expect(at(c)).toBe("q/c");
+    expect(at(run(c, { type: "nextWaiting" }))).toBe("p/b");
+    expect(run(start("a@p"), { type: "nextWaiting" })).toEqual(start("a@p"));
+  });
+  test("from the Board to the session that is behind it", () => {
+    const board = run(ui, { type: "session", id: "b" }, { type: "group", key: "q" }, { type: "session", id: "c" }, { type: "board" });
+    expect(at(board)).toBe("q/-");
+    expect(currentSession(board)?.id).toBe("c");
+    expect(at(run(board, { type: "nextWaiting" }))).toBe("p/b");
+  });
+});
+
+test("the Board opens, closes and gives way", () => {
+  const ui = run(start("a@p"), { type: "board" });
+  expect(ui.board).toBe(true);
+  expect(run(ui, { type: "board" }).board).toBe(false);
+  expect(run(ui, { type: "board", open: true }).board).toBe(true);
+  expect(run(ui, { type: "session", id: "a" }).board).toBe(false);
+  expect(run(ui, { type: "group", key: "p" }).board).toBe(false);
+  expect(run(ui, feed("a@p", "b@p")).board).toBe(true);
+});
+
+test("the search belongs to the session on the screen", () => {
+  const ui = run(start("a@p", "b@p"), { type: "search" });
+  expect(ui.search).toBe(true);
+  expect(run(ui, { type: "search" }).search).toBe(false);
+  expect(run(ui, { type: "session", id: "a" }).search).toBe(true);
+  expect(run(ui, { type: "session", id: "b" }).search).toBe(false);
+  expect(run(ui, { type: "board" }).search).toBe(false);
+  expect(run(ui, feed("a@p")).search).toBe(true);
+  expect(run(ui, feed("b@p")).search).toBe(false);
+  expect(run(start(), { type: "search" }).search).toBe(false);
+});
+
+test("a dialog about a session that ended closes", () => {
+  for (const dialog of [{ kind: "close", session: "b" }, { kind: "rename", session: "b" }] as const) {
+    const ui = run(start("a@p", "b@p"), { type: "dialog", dialog });
+    expect(run(ui, feed("a@p", "b@p")).dialog).toEqual(dialog);
+    expect(run(ui, feed("a@p")).dialog).toBeNull();
+  }
+  const ui = run(start("a@p"), { type: "dialog", dialog: { kind: "switch" } });
+  expect(run(ui, feed()).dialog).toEqual({ kind: "switch" });
+  expect(run(ui, { type: "group", key: "q" }).dialog).toBeNull();
+  expect(run(ui, { type: "session", id: "a" }).dialog).toBeNull();
+  expect(run(ui, { type: "dialog", dialog: null }).dialog).toBeNull();
+});

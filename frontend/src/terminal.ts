@@ -1,8 +1,11 @@
-import { Terminal, type ITheme } from "@xterm/xterm";
+import { Terminal, type ITerminalOptions, type ITheme } from "@xterm/xterm";
+import { ClipboardAddon, type IClipboardProvider } from "@xterm/addon-clipboard";
 import { FitAddon } from "@xterm/addon-fit";
-import { WebglAddon } from "@xterm/addon-webgl";
 import { SearchAddon } from "@xterm/addon-search";
+import { WebLinksAddon } from "@xterm/addon-web-links";
+import { WebglAddon } from "@xterm/addon-webgl";
 import type { Core, Size } from "./core";
+import type { Platform } from "./platform";
 
 const theme: ITheme = {
   background: "#18181b",
@@ -11,19 +14,27 @@ const theme: ITheme = {
   selectionBackground: "#3f3f46",
 };
 
+const font: ITerminalOptions = {
+  fontFamily: '"JetBrainsMono Nerd Font Mono", "DejaVu Sans Mono", monospace',
+  fontSize: 14,
+};
+
+/** How long after a lost connection the terminal attaches again. */
+const retryAfter = 1000;
+
 const encoder = new TextEncoder();
 
-export type AttachState =
-  | { kind: "attaching" }
-  | { kind: "attached"; snapshotBytes: number; restoreMs: number }
-  | { kind: "ended" }
-  | { kind: "lost"; reason: string };
+export type AttachState = "attaching" | "attached" | "lost";
 
 /**
  * One xterm.js terminal attached to one session of the core. The core sends
  * a "hello" with the snapshot's size, the snapshot, then the live output; the
  * terminal takes the snapshot's size, writes it, and then fits itself to its
- * element, which resizes the session.
+ * element, which resizes the session. A terminal whose connection ends
+ * attaches again until it is disposed.
+ *
+ * Only a shown terminal has the WebGL renderer: WebKitGTK keeps 16 WebGL
+ * contexts per page and drops the oldest beyond that.
  */
 export class AttachedTerminal {
   readonly term: Terminal;
@@ -31,31 +42,33 @@ export class AttachedTerminal {
   private readonly fit = new FitAddon();
   private readonly observer: ResizeObserver;
   private socket: WebSocket | null = null;
+  private retry: ReturnType<typeof setTimeout> | undefined;
+  private webgl: WebglAddon | null = null;
+  private shown = false;
   private restoring = false;
   private disposed = false;
 
   constructor(
     private readonly host: HTMLElement,
     private readonly core: Core,
+    private readonly platform: Platform,
     readonly id: string,
     private readonly onState: (s: AttachState) => void,
   ) {
+    const open = (ev: MouseEvent, url: string) => {
+      if (ev.ctrlKey) void platform.openURL(url);
+    };
     this.term = new Terminal({
-      fontFamily: '"JetBrainsMono Nerd Font Mono", "DejaVu Sans Mono", monospace',
-      fontSize: 14,
+      ...font,
       scrollback: 10_000,
       theme,
+      linkHandler: { activate: open }, // OSC 8; xterm's own handler asks with confirm()
     });
     this.term.loadAddon(this.fit);
     this.term.loadAddon(this.search);
+    this.term.loadAddon(new WebLinksAddon(open));
+    this.term.loadAddon(new ClipboardAddon(undefined, writeOnly(platform)));
     this.term.open(host);
-    try {
-      const webgl = new WebglAddon();
-      webgl.onContextLoss(() => webgl.dispose());
-      this.term.loadAddon(webgl);
-    } catch (e) {
-      console.warn("WebGL renderer not available, using the DOM renderer", e);
-    }
     this.term.onData((d) => this.send(encoder.encode(d)));
     this.term.onBinary((d) => this.send(Uint8Array.from(d, (c) => c.charCodeAt(0))));
     this.term.onResize(({ cols, rows }) => {
@@ -63,11 +76,12 @@ export class AttachedTerminal {
     });
     this.observer = new ResizeObserver(() => requestAnimationFrame(() => this.fitToHost()));
     this.observer.observe(host);
+    this.attach();
   }
 
   /** The size the terminal would have in its element. */
   static measure(host: HTMLElement): Size {
-    const t = new Terminal({ fontFamily: '"JetBrainsMono Nerd Font Mono", "DejaVu Sans Mono", monospace', fontSize: 14 });
+    const t = new Terminal(font);
     const fit = new FitAddon();
     t.loadAddon(fit);
     t.open(host);
@@ -76,72 +90,107 @@ export class AttachedTerminal {
     return { cols: d?.cols ?? 120, rows: d?.rows ?? 36 };
   }
 
-  attach(): void {
-    if (this.disposed) return;
-    this.onState({ kind: "attaching" });
-    const ws = new WebSocket(this.core.attachURL(this.id));
-    ws.binaryType = "arraybuffer";
-    this.socket = ws;
-    let gotSnapshot = false;
-    let ended = false;
-    ws.onmessage = (ev) => {
-      if (typeof ev.data === "string") {
-        const msg = JSON.parse(ev.data);
-        if (msg.type === "hello") {
-          // A fresh terminal for the snapshot: the old content goes.
-          this.restoring = true;
-          this.term.reset();
-          this.term.clear();
-          this.term.resize(msg.size.cols, msg.size.rows);
-        } else if (msg.type === "end") {
-          ended = true;
-          if (msg.reason === "too-slow") {
-            this.term.write("\r\n\x1b[33m[booster: fell behind the output, attaching again]\x1b[m\r\n");
-            setTimeout(() => this.attach(), 100);
-          } else {
-            this.onState({ kind: "ended" });
-          }
-        }
-        return;
-      }
-      const bytes = new Uint8Array(ev.data as ArrayBuffer);
-      if (!gotSnapshot) {
-        gotSnapshot = true;
-        const start = performance.now();
-        this.term.write(bytes, () => {
-          this.restoring = false;
-          this.onState({ kind: "attached", snapshotBytes: bytes.length, restoreMs: Math.round(performance.now() - start) });
-          // Fit to the element; when that changes the size, the session follows.
-          const before = { cols: this.term.cols, rows: this.term.rows };
-          this.fitToHost();
-          if (this.term.cols === before.cols && this.term.rows === before.rows) {
-            this.sendResize(before);
-          }
-        });
-        return;
-      }
-      this.term.write(bytes);
-    };
-    ws.onclose = (ev) => {
-      if (this.socket === ws) this.socket = null;
-      if (!ended && !this.disposed) this.onState({ kind: "lost", reason: ev.reason || `closed (${ev.code})` });
-    };
+  show(): void {
+    if (this.shown) return;
+    this.shown = true;
+    this.host.style.display = "block";
+    this.loadWebgl();
+    this.fitToHost();
+    this.term.refresh(0, this.term.rows - 1);
+  }
+
+  hide(): void {
+    if (!this.shown) return;
+    this.shown = false;
+    this.host.style.display = "none";
+    this.webgl?.dispose();
+    this.webgl = null;
   }
 
   focus(): void {
     this.term.focus();
   }
 
-  fitToHost(): void {
-    if (this.disposed || this.restoring || this.host.offsetParent === null) return;
-    this.fit.fit();
+  async copy(): Promise<void> {
+    const text = this.term.getSelection();
+    if (text) await this.platform.copy(text);
+  }
+
+  async paste(): Promise<void> {
+    const text = await this.platform.paste();
+    if (text) this.term.paste(text);
   }
 
   dispose(): void {
     this.disposed = true;
+    clearTimeout(this.retry);
     this.observer.disconnect();
     this.socket?.close();
     this.term.dispose();
+    this.host.remove();
+  }
+
+  private loadWebgl(): void {
+    try {
+      const webgl = new WebglAddon();
+      webgl.onContextLoss(() => {
+        webgl.dispose();
+        if (this.webgl === webgl) this.webgl = null;
+      });
+      this.term.loadAddon(webgl);
+      this.webgl = webgl;
+    } catch (e) {
+      console.warn("WebGL renderer not available, using the DOM renderer", e);
+    }
+  }
+
+  private attach(): void {
+    this.onState("attaching");
+    const ws = new WebSocket(this.core.attachURL(this.id));
+    ws.binaryType = "arraybuffer";
+    this.socket = ws;
+    let gotSnapshot = false;
+    ws.onmessage = (ev) => {
+      if (typeof ev.data === "string") {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === "hello") this.startRestore(msg.size);
+        return; // "end" comes before the close, which attaches again
+      }
+      const bytes = new Uint8Array(ev.data as ArrayBuffer);
+      if (gotSnapshot) {
+        this.term.write(bytes);
+        return;
+      }
+      gotSnapshot = true;
+      this.term.write(bytes, () => this.endRestore());
+    };
+    ws.onclose = () => {
+      if (this.disposed) return;
+      this.restoring = false;
+      this.onState("lost");
+      this.retry = setTimeout(() => this.attach(), retryAfter);
+    };
+  }
+
+  /** A fresh terminal for the snapshot: the old content goes. */
+  private startRestore(size: Size): void {
+    this.restoring = true;
+    this.term.reset();
+    this.term.clear();
+    this.term.resize(size.cols, size.rows);
+  }
+
+  /** Fits the terminal to its element; when that changes the size, the session follows. */
+  private endRestore(): void {
+    if (this.disposed) return;
+    this.restoring = false;
+    this.onState("attached");
+    this.fitToHost();
+  }
+
+  private fitToHost(): void {
+    if (this.disposed || this.restoring || !this.shown || this.host.offsetParent === null) return;
+    this.fit.fit();
   }
 
   private send(data: Uint8Array): void {
@@ -151,4 +200,15 @@ export class AttachedTerminal {
   private sendResize(size: Size): void {
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify({ type: "resize", ...size }));
   }
+}
+
+/**
+ * The clipboard of the programs (OSC 52): they may set it. They may not read
+ * it, since it may hold what the Operator copied for another program.
+ */
+function writeOnly(platform: Platform): IClipboardProvider {
+  return {
+    readText: () => "",
+    writeText: (_selection, text) => platform.copy(text),
+  };
 }

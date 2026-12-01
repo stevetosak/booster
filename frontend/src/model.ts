@@ -1,0 +1,152 @@
+/** What the window shows, worked out from the feed. No DOM, no React. */
+
+import type { AgentStatus, Feed, Kind, Project, Session } from "./core";
+
+/** The group of the sessions in no Project. */
+export const elsewhere = "";
+
+/** A Project, or Elsewhere, with its sessions as tabs. */
+export interface Group {
+  key: string;
+  name: string;
+  project: Project | null;
+  sessions: Session[];
+  state: GroupState;
+}
+
+/** The strongest state of a group's agents, or that it has none. */
+export type GroupState = "waiting" | "working" | "idle" | "none";
+
+export const kindNames: Record<Kind, string> = { claude: "Claude Code", pi: "pi", shell: "shell" };
+
+/** The Projects in their order, then Elsewhere. */
+export function groupsOf(feed: Feed): Group[] {
+  const groups = feed.projects.map((p) => group(p.name, p.name, p, feed.sessions));
+  return [...groups, group(elsewhere, "Elsewhere", null, feed.sessions)];
+}
+
+function group(key: string, name: string, project: Project | null, all: Session[]): Group {
+  const sessions = all.filter((s) => (s.project ?? elsewhere) === key);
+  return { key, name, project, sessions, state: strongest(sessions) };
+}
+
+function strongest(sessions: Session[]): GroupState {
+  const states = sessions.map((s) => s.status?.state);
+  if (states.includes("waiting")) return "waiting";
+  if (states.includes("working")) return "working";
+  return states.some((s) => s !== undefined) ? "idle" : "none";
+}
+
+/** A tab's text: the Operator's name, else what the program calls itself. */
+export function tabTitle(s: Session): string {
+  return s.name || s.title || kindNames[s.kind];
+}
+
+/** The branch of a session outside its Project's main checkout, else "". */
+export function tabBranch(s: Session, project: Project | null): string {
+  if (!project || !s.worktree || s.worktree === project.dir) return "";
+  return s.branch || baseName(s.worktree);
+}
+
+export function statusText(status: AgentStatus | undefined): string {
+  if (!status) return "";
+  if (status.detail) return `${status.state}: ${status.detail}`;
+  if (status.background) return `${status.state}, ${status.background} in the background`;
+  return status.state;
+}
+
+/** Closing an agent that works or waits would lose its turn. */
+export function needsConfirm(s: Session): boolean {
+  return s.status?.state === "working" || s.status?.state === "waiting";
+}
+
+/**
+ * The next session that waits for the Operator, in the order of the groups
+ * and from the current one on; null when no other one waits.
+ */
+export function nextWaiting(groups: Group[], current: string | null): string | null {
+  const all = groups.flatMap((g) => g.sessions);
+  const from = all.findIndex((s) => s.id === current);
+  const after = [...all.slice(from + 1), ...all.slice(0, Math.max(from, 0))];
+  return after.find((s) => s.status?.state === "waiting")?.id ?? null;
+}
+
+/** The session step tabs to the right of the current one, around the end. */
+export function neighbor(sessions: Session[], current: string | null, step: number): string | null {
+  if (sessions.length === 0) return null;
+  const i = sessions.findIndex((s) => s.id === current);
+  if (i < 0) return sessions[0].id;
+  return sessions[(i + step + sessions.length) % sessions.length].id;
+}
+
+/**
+ * What to show once the chosen session is gone: the one that took its place,
+ * or the one before it at the end.
+ */
+export function afterClose(before: Session[], now: Session[], chosen: string | undefined): string | undefined {
+  if (now.some((s) => s.id === chosen)) return chosen;
+  const i = before.findIndex((s) => s.id === chosen);
+  return (now[Math.min(Math.max(i, 0), now.length - 1)] ?? undefined)?.id;
+}
+
+/**
+ * The groups that a search names: those whose name starts with it, then those
+ * that contain it, then those that have its letters in order.
+ */
+export function matchGroups(groups: Group[], query: string): Group[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return groups;
+  const rank = (g: Group) => {
+    const name = g.name.toLowerCase();
+    if (name.startsWith(q)) return 0;
+    if (name.includes(q)) return 1;
+    return inOrder(name, q) ? 2 : 3;
+  };
+  return groups
+    .map((g) => ({ g, rank: rank(g) }))
+    .filter((x) => x.rank < 3)
+    .sort((a, b) => a.rank - b.rank)
+    .map((x) => x.g);
+}
+
+function inOrder(text: string, letters: string): boolean {
+  let at = 0;
+  for (const c of letters) {
+    at = text.indexOf(c, at) + 1;
+    if (at === 0) return false;
+  }
+  return true;
+}
+
+/** A place where a new session may start. */
+export interface Place {
+  dir: string;
+  label: string;
+}
+
+/** A Project's checkouts, the preferred folder's one first. */
+export function placesOf(project: Project, preferred: string | undefined): Place[] {
+  const places = (project.worktrees ?? [])
+    .filter((w) => !w.bare && !w.prunable)
+    .map((w) => ({ dir: w.dir, label: w.branch || baseName(w.dir) }));
+  if (places.length === 0) return [{ dir: project.dir, label: baseName(project.dir) }];
+  return [...places.filter((p) => p.dir === preferred), ...places.filter((p) => p.dir !== preferred)];
+}
+
+export function baseName(dir: string): string {
+  return dir.split("/").filter(Boolean).pop() ?? dir;
+}
+
+/** A folder with the home folder as "~". */
+export function shortDir(dir: string, home: string): string {
+  if (!home || home === "/") return dir;
+  if (dir === home) return "~";
+  return dir.startsWith(home + "/") ? "~" + dir.slice(home.length) : dir;
+}
+
+/** An absolute folder from what the Operator typed; "~" is the home folder. */
+export function fullDir(text: string, home: string): string {
+  const dir = text.trim();
+  if (dir === "~") return home;
+  return dir.startsWith("~/") ? home + dir.slice(1) : dir;
+}
