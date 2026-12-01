@@ -1,7 +1,9 @@
 // Package window is booster's Wails window. The page talks to the core
 // directly over loopback TCP (see package core), so the window carries no
 // bindings and relays nothing; closing it leaves the core and its sessions
-// running. An instance has one window: a second start brings it to the front.
+// running. A page that loses its core asks the window for core.json, and the
+// window finds the core, or starts one. An instance has one window: a second
+// start brings it to the front.
 package window
 
 import (
@@ -23,6 +25,9 @@ type Options struct {
 	Page fs.FS
 	// Core tells the page where the core listens and which token it takes.
 	Core core.Info
+	// Locate finds the core for a page that lost it: the one that answers,
+	// or one it starts.
+	Locate func() (core.Info, error)
 	// Home is the folder the page offers for a session in no Project.
 	Home string
 	// Session is the session to show first; none when empty.
@@ -37,7 +42,7 @@ func Run(opts Options) error {
 	var current atomic.Pointer[application.WebviewWindow]
 	app := application.New(application.Options{
 		Name:   "booster",
-		Assets: application.AssetOptions{Handler: application.AssetFileServerFS(opts.Page)},
+		Assets: application.AssetOptions{Handler: assets(opts, application.AssetFileServerFS(opts.Page))},
 		Linux:  application.LinuxOptions{ProgramName: opts.App},
 		// The core tells the page which session to show, so a second start
 		// has only to raise the window.
@@ -67,6 +72,7 @@ func Run(opts Options) error {
 
 // pageURL hands the core's address and token to the page in its query.
 func pageURL(opts Options) string {
-	q := url.Values{"core": {"http://" + opts.Core.Addr}, "token": {opts.Core.Token}, "home": {opts.Home}, "session": {opts.Session}}
+	a := addressOf(opts.Core)
+	q := url.Values{"core": {a.Base}, "token": {a.Token}, "home": {opts.Home}, "session": {opts.Session}}
 	return "/?" + q.Encode()
 }

@@ -22,6 +22,17 @@ One binary has every role. `booster` opens the window and starts the core
 when none runs; closing the window leaves the core and its sessions running.
 An instance has one window: a second start brings it to the front.
 
+A window that loses its core (a crash, `booster stop`) asks for it again
+through `core.json`, which the window serves beside the page, and keeps its
+tabs: the window finds the core that answers, or starts one, and each socket
+attaches to it, since the core starts the sessions again with the same ids.
+So with a window open, `booster stop` restarts the core from the binary as it
+is now, and an update is `make install` and `booster stop`; to end the core
+and every session, close the window first. The window does not start a core
+while the old one's unit still runs (a core that stops keeps it until its
+process ends): systemd-run refuses a unit name in use, and the fork that
+would follow puts the core in the window's cgroup.
+
 The core runs as its own systemd user service, `booster-core` (another
 instance's is `booster-<instance>-core`), started with `systemd-run --user` and
 the window's environment. So the core and the agents are not in the cgroup of
@@ -43,7 +54,7 @@ bin/booster new -kind claude -dir ~/Projects/Active/booster
 bin/booster prompt <id> 'text'      # an Action prompt; -submit=false types it only
 bin/booster rename <id> <name>      # an empty name takes it away
 bin/booster close <id>
-bin/booster stop                    # ends the core and every session
+bin/booster stop                    # ends the core and every session; an open window starts a core again
 bin/booster project import          # each repository in ~/Projects/Active once; -dir sets another folder
 bin/booster project list            # each Project's worktrees, branches and kalfa project keys; -json
 bin/booster project add [folder]    # the repository around a folder, by its main checkout; -name sets the name

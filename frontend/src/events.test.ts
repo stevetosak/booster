@@ -1,0 +1,124 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { Core, type Address } from "./core";
+import { Events, type EventHandlers } from "./events";
+
+/** A WebSocket that the test opens and closes. */
+class FakeSocket {
+  static all: FakeSocket[] = [];
+  static readonly OPEN = 1;
+  readyState = 0;
+  onopen: (() => void) | null = null;
+  onclose: (() => void) | null = null;
+  onmessage: ((ev: { data: string }) => void) | null = null;
+  readonly sent: string[] = [];
+
+  constructor(readonly url: string) {
+    FakeSocket.all.push(this);
+  }
+
+  open(): void {
+    this.readyState = FakeSocket.OPEN;
+    this.onopen?.();
+  }
+
+  close(): void {
+    this.readyState = 3;
+    this.onclose?.();
+  }
+
+  send(data: string): void {
+    this.sent.push(data);
+  }
+}
+
+const last = () => FakeSocket.all[FakeSocket.all.length - 1];
+const tokenOf = (s: FakeSocket) => new URL(s.url).searchParams.get("token");
+
+function handlers() {
+  const seen = { connected: [] as boolean[], unreachable: [] as string[] };
+  const h: EventHandlers = {
+    feed: () => {},
+    show: () => {},
+    connected: (yes) => seen.connected.push(yes),
+    unreachable: (why) => seen.unreachable.push(why),
+  };
+  return { h, seen };
+}
+
+beforeEach(() => {
+  FakeSocket.all = [];
+  vi.useFakeTimers();
+  vi.stubGlobal("WebSocket", FakeSocket);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+test("a lost core: the window is asked where the core is now, and the events follow it", async () => {
+  const next: Address = { base: "http://127.0.0.1:2", token: "new" };
+  const locate = vi.fn(async () => next);
+  const core = new Core({ base: "http://127.0.0.1:1", token: "old" }, locate);
+  const { h, seen } = handlers();
+  const events = new Events(core, h);
+  events.focus("s1");
+  last().open();
+  expect(tokenOf(last())).toBe("old");
+
+  last().close();
+  expect(seen.connected).toEqual([true, false]);
+  expect(locate).not.toHaveBeenCalled(); // not before the retry
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(locate).toHaveBeenCalledTimes(1);
+  expect(FakeSocket.all).toHaveLength(2);
+  expect(new URL(last().url).host).toBe("127.0.0.1:2");
+  expect(tokenOf(last())).toBe("new");
+  expect(core.attachURL("s1")).toBe("ws://127.0.0.1:2/api/sessions/s1/attach?token=new");
+
+  last().open();
+  expect(seen.connected).toEqual([true, false, true]);
+  expect(last().sent).toEqual([JSON.stringify({ type: "focus", session: "s1" })]); // the new core does not notify about it
+  events.close();
+});
+
+test("a window that cannot start the core: the reason is shown, and the tries slow down", async () => {
+  const locate = vi.fn(async (): Promise<Address> => {
+    throw new Error("the core did not answer in time");
+  });
+  const core = new Core({ base: "http://127.0.0.1:1", token: "old" }, locate);
+  const { h, seen } = handlers();
+  const events = new Events(core, h);
+
+  last().close();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(seen.unreachable).toEqual(["the core did not answer in time"]);
+  expect(FakeSocket.all).toHaveLength(2); // the old address may still answer
+
+  for (const wait of [2000, 4000, 8000, 16000, 30000, 30000]) {
+    const tries = locate.mock.calls.length;
+    last().close();
+    await vi.advanceTimersByTimeAsync(wait - 1);
+    expect(locate.mock.calls.length, `before ${wait} ms`).toBe(tries);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(locate.mock.calls.length, `after ${wait} ms`).toBe(tries + 1);
+  }
+
+  locate.mockResolvedValueOnce({ base: "http://127.0.0.1:2", token: "new" });
+  last().close();
+  await vi.advanceTimersByTimeAsync(30000);
+  expect(seen.unreachable[seen.unreachable.length - 1]).toBe("");
+  last().close();
+  await vi.advanceTimersByTimeAsync(1000); // the slow tries are over
+  expect(FakeSocket.all).toHaveLength(10);
+  events.close();
+});
+
+test("a closed Events neither asks nor connects again", async () => {
+  const locate = vi.fn(async (): Promise<Address> => ({ base: "http://127.0.0.1:2", token: "new" }));
+  const events = new Events(new Core({ base: "http://127.0.0.1:1", token: "old" }, locate), handlers().h);
+  events.close();
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(locate).not.toHaveBeenCalled();
+  expect(FakeSocket.all).toHaveLength(1);
+});

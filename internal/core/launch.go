@@ -85,6 +85,46 @@ func (l Launch) unitArgs(logPath string) (args, skipped []string) {
 	return append(args, "--", l.Self, "core"), skipped
 }
 
+// settlePoll is how often settle looks at the unit and the core again.
+const settlePoll = 50 * time.Millisecond
+
+// settle waits while the core's unit runs and no core answers: a core that
+// stops keeps its unit until its process ends, and a core that starts holds
+// it before it answers. systemd-run refuses a unit name in use, and the fork
+// that would follow puts a second core in the starter's cgroup. It reports
+// whether a core answers.
+func (l Launch) settle(answers func() bool, until time.Time) (bool, error) {
+	for l.unitRuns() {
+		if answers() {
+			return true, nil
+		}
+		if time.Now().After(until) {
+			return false, fmt.Errorf("the unit %s runs, and its core does not answer", l.Unit)
+		}
+		time.Sleep(settlePoll)
+	}
+	return answers(), nil
+}
+
+// unitRuns reports whether the core's unit exists in a state other than
+// inactive or failed. Without a user systemd there is no unit to wait for.
+func (l Launch) unitRuns() bool {
+	if l.Unit == "" {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), systemdRunTimeout)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "systemctl", "--user", "show", "--property=ActiveState", "--value", l.Unit+".service").Output()
+	if err != nil {
+		return false
+	}
+	switch strings.TrimSpace(string(out)) {
+	case "active", "activating", "deactivating", "reloading":
+		return true
+	}
+	return false
+}
+
 func (l Launch) fork(logf *os.File) error {
 	cmd := exec.Command(l.Self, "core")
 	cmd.Env = l.Env

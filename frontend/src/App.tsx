@@ -14,7 +14,8 @@ import { Tabs } from "./Tabs";
 import type { AttachState } from "./terminal";
 import { currentGroup, currentSession, groups, initial, reduce, shownSession } from "./ui";
 
-const core = new Core(readParams());
+const params = readParams();
+const core = new Core(params.address, wails.locateCore);
 
 /** Where the page keeps the selected group for the next window. */
 const groupKey = "booster.group";
@@ -25,8 +26,9 @@ const groupKey = "booster.group";
  * the window leaves the sessions running in the core.
  */
 export function App() {
-  const [ui, dispatch] = useReducer(reduce, undefined, () => initial(localStorage.getItem(groupKey) ?? "", core.params.session));
+  const [ui, dispatch] = useReducer(reduce, undefined, () => initial(localStorage.getItem(groupKey) ?? "", params.session));
   const [connected, setConnected] = useState(true);
+  const [unreachable, setUnreachable] = useState("");
   const [attach, setAttach] = useState<Record<string, AttachState>>({});
   const [error, setError] = useState("");
   const stage = useRef<HTMLDivElement>(null);
@@ -41,6 +43,7 @@ export function App() {
       feed: (feed) => dispatch({ type: "feed", feed }),
       show: (id) => dispatch({ type: "session", id }),
       connected: setConnected,
+      unreachable: setUnreachable,
     });
     events.current = e;
     return () => e.close();
@@ -173,7 +176,11 @@ export function App() {
             onNew={() => openNew(group.key, currentSession(ui)?.worktree)}
           />
         )}
-        {!connected && <p className="banner">The core does not answer. If it was stopped, close this window and start booster again.</p>}
+        {!connected && (
+          <p className="banner">
+            {unreachable ? `booster cannot find or start the core: ${unreachable}` : "The core does not answer; booster attaches to the next core, and starts one when none runs."}
+          </p>
+        )}
         {ui.feed?.error && <p className="banner">The Projects cannot be read: {ui.feed.error}</p>}
         {error && (
           <p className="banner" onMouseDown={keepFocus} onClick={() => setError("")}>
@@ -184,7 +191,7 @@ export function App() {
           <BoardView
             core={core}
             sessions={ui.feed?.sessions ?? []}
-            home={core.params.home}
+            home={params.home}
             onShow={(id) => dispatch({ type: "session", id })}
             onStart={openNew}
           />
@@ -202,7 +209,7 @@ export function App() {
         <NewDialog
           group={all.find((g) => g.key === dialog.group) ?? null}
           preferred={dialog.dir}
-          home={core.params.home}
+          home={params.home}
           onStart={create}
           onDismiss={dismiss}
         />

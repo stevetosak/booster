@@ -153,12 +153,24 @@ func (c *Client) doContext(ctx context.Context, method, path string, in, out any
 	return json.NewDecoder(resp.Body).Decode(out)
 }
 
+// startTimeout bounds each wait of Ensure: for the unit of a core that stops
+// or starts, and for the core it starts. The core first runs the login shell
+// when it starts outside a terminal.
+const startTimeout = shellenv.Timeout + 5*time.Second
+
 // Ensure returns the running core's Info, and first starts a detached core
 // as l says when none answers.
 func Ensure(p Paths, l Launch) (Info, error) {
 	c := NewClient(p)
-	if c.Ping() == nil {
+	answers := func() bool { return c.Ping() == nil }
+	if answers() {
 		return ReadInfo(p)
+	}
+	switch ok, err := l.settle(answers, time.Now().Add(startTimeout)); {
+	case ok:
+		return ReadInfo(p)
+	case err != nil:
+		return Info{}, fmt.Errorf("%w; see %s", err, p.Log)
 	}
 	if err := p.ensureDir(); err != nil {
 		return Info{}, err
@@ -172,10 +184,9 @@ func Ensure(p Paths, l Launch) (Info, error) {
 		return Info{}, err
 	}
 
-	// The core first runs the login shell when it starts outside a terminal.
-	deadline := time.Now().Add(shellenv.Timeout + 5*time.Second)
+	deadline := time.Now().Add(startTimeout)
 	for time.Now().Before(deadline) {
-		if c.Ping() == nil {
+		if answers() {
 			return ReadInfo(p)
 		}
 		time.Sleep(50 * time.Millisecond)

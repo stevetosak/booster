@@ -112,28 +112,49 @@ export interface Board {
   personal: Reading & { deferred: BoardDeferred[] };
 }
 
-/** Where the core listens, from the page URL that the window opened. */
-export interface CoreParams {
+/** Where the core listens and the token it takes; a new core has new ones. */
+export interface Address {
   base: string;
   token: string;
+}
+
+/** What the page URL that the window opened says. */
+export interface PageParams {
+  address: Address;
   /** The folder offered for a session in no Project. */
   home: string;
   /** The session to show first; "" for none. */
   session: string;
 }
 
-export function readParams(): CoreParams {
+export function readParams(): PageParams {
   const q = new URLSearchParams(location.search);
   const base = q.get("core");
   const token = q.get("token");
   if (!base || !token) {
     throw new Error("the page URL has no core or token parameter; open it from the booster binary");
   }
-  return { base, token, home: q.get("home") ?? "", session: q.get("session") ?? "" };
+  return { address: { base, token }, home: q.get("home") ?? "", session: q.get("session") ?? "" };
 }
 
+/**
+ * The core's API. Every call and socket takes the address of the moment, so
+ * after locate each one that tries again reaches the new core.
+ */
 export class Core {
-  constructor(readonly params: CoreParams) {}
+  constructor(
+    private address: Address,
+    private readonly locator: () => Promise<Address>,
+  ) {}
+
+  /**
+   * Asks the window where the core listens now, after a lost connection. The
+   * window starts a core when none answers, and that core starts the sessions
+   * again with the same ids.
+   */
+  async locate(): Promise<void> {
+    this.address = await this.locator();
+  }
 
   create(kind: Kind, dir: string, size: Size): Promise<SessionInfo> {
     return this.call("POST", "/api/sessions", { kind, dir, size });
@@ -161,17 +182,18 @@ export class Core {
 
   /** A page cannot set headers on a WebSocket, so the token is in the query. */
   private socketURL(path: string): string {
-    const url = new URL(path, this.params.base);
+    const url = new URL(path, this.address.base);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-    url.searchParams.set("token", this.params.token);
+    url.searchParams.set("token", this.address.token);
     return url.toString();
   }
 
   private async call<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const res = await fetch(new URL(path, this.params.base), {
+    const { base, token } = this.address;
+    const res = await fetch(new URL(path, base), {
       method,
       headers: {
-        Authorization: `Bearer ${this.params.token}`,
+        Authorization: `Bearer ${token}`,
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
