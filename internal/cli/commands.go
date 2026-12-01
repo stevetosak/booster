@@ -48,7 +48,9 @@ func runWindow(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	info, err := core.Ensure(e.paths(), core.Launch{Self: self, Env: webviewgpu.OriginalEnviron(), Unit: e.inst.CoreUnit()})
+	launch := core.Launch{Self: self, Env: webviewgpu.OriginalEnviron(), Unit: e.inst.CoreUnit()}
+	locate := func() (core.Info, error) { return core.Ensure(e.paths(), launch) }
+	info, err := locate()
 	if err != nil {
 		return err
 	}
@@ -58,7 +60,7 @@ func runWindow(e env, args []string) error {
 			return err
 		}
 	}
-	return window.Run(window.Options{App: e.inst.AppName(), Page: e.page, Core: info, Home: homeDir(), Session: *show, X: *x, Y: *y})
+	return window.Run(window.Options{App: e.inst.AppName(), Page: e.page, Core: info, Locate: locate, Home: homeDir(), Session: *show, X: *x, Y: *y})
 }
 
 func runCore(e env, args []string) error {

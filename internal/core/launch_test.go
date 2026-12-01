@@ -89,3 +89,85 @@ func waitFile(t *testing.T, path string) string {
 	t.Fatalf("%s was not written", path)
 	return ""
 }
+
+// fakeSystemctl puts a systemctl on PATH that reports the unit's states in
+// turn, one per call, then inactive; it fails for any other unit. It returns
+// the number of calls so far.
+func fakeSystemctl(t *testing.T, unit string, states ...string) (calls func() int) {
+	t.Helper()
+	bin := t.TempDir()
+	queue := filepath.Join(bin, "states")
+	count := filepath.Join(bin, "calls")
+	if err := os.WriteFile(queue, []byte(strings.Join(states, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	script := `#!/bin/sh
+echo >> ` + count + `
+[ "$*" = "--user show --property=ActiveState --value ` + unit + `.service" ] || exit 1
+state=$(head -n 1 ` + queue + `)
+sed -i 1d ` + queue + `
+echo "${state:-inactive}"
+`
+	if err := os.WriteFile(filepath.Join(bin, "systemctl"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+":/usr/bin:/bin")
+	return func() int {
+		b, _ := os.ReadFile(count)
+		return strings.Count(string(b), "\n")
+	}
+}
+
+func TestSettleWaitsForTheUnitToEnd(t *testing.T) {
+	calls := fakeSystemctl(t, "booster-test-core", "active", "deactivating", "deactivating")
+	l := Launch{Unit: "booster-test-core"}
+	ok, err := l.settle(func() bool { return false }, time.Now().Add(5*time.Second))
+	if ok || err != nil {
+		t.Fatalf("settle: %v, %v; want no core and no error", ok, err)
+	}
+	if got := calls(); got != 4 {
+		t.Errorf("systemctl ran %d times, want 4: until the unit was inactive", got)
+	}
+}
+
+func TestSettleTakesTheCoreThatStarts(t *testing.T) {
+	fakeSystemctl(t, "booster-test-core", "activating", "active", "active", "active")
+	l := Launch{Unit: "booster-test-core"}
+	asked := 0
+	ok, err := l.settle(func() bool { asked++; return asked == 2 }, time.Now().Add(5*time.Second))
+	if !ok || err != nil {
+		t.Fatalf("settle: %v, %v; want the core that answered", ok, err)
+	}
+}
+
+func TestSettleGivesUpOnAUnitThatDoesNotAnswer(t *testing.T) {
+	fakeSystemctl(t, "booster-test-core", slices.Repeat([]string{"active"}, 1000)...)
+	l := Launch{Unit: "booster-test-core"}
+	ok, err := l.settle(func() bool { return false }, time.Now().Add(200*time.Millisecond))
+	if ok || err == nil || !strings.Contains(err.Error(), "booster-test-core") {
+		t.Fatalf("settle: %v, %v; want an error that names the unit", ok, err)
+	}
+}
+
+func TestSettleWithoutAUnit(t *testing.T) {
+	for _, c := range []struct {
+		name, unit string
+	}{
+		{"no unit asked", ""},
+		{"systemctl fails", "booster-other-core"}, // the fake knows only booster-test-core
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			calls := fakeSystemctl(t, "booster-test-core", "active")
+			l := Launch{Unit: c.unit}
+			for _, answers := range []bool{false, true} {
+				ok, err := l.settle(func() bool { return answers }, time.Now())
+				if ok != answers || err != nil {
+					t.Errorf("settle with a core that answers %v: %v, %v", answers, ok, err)
+				}
+			}
+			if c.unit == "" && calls() != 0 {
+				t.Errorf("systemctl ran %d times without a unit", calls())
+			}
+		})
+	}
+}
