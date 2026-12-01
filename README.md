@@ -70,6 +70,21 @@ Operator named it, else the program's title. The Board shows each Project's
 open Tasks and folds its Plans, deferred items and closed Tasks; a click on a
 Task goes to its session, or starts one in its worktree.
 
+Notes are the Operator's ideas, written down while using what is being built,
+for an agent to do. Ctrl+Shift+N opens a box anywhere in the window: the note
+is for the Project on the screen, and booster adds what the window showed (the
+session's title, kind and folder, or the Board). Ctrl+Enter saves it; Esc
+closes the box and keeps the draft. The Notes view lists the open notes per
+Project, each to edit or to send. Send types the note into an agent session of
+its Project and submits it, or starts a new Claude Code or pi session with the
+note as its first prompt, which a resume does not send again. The agent gets
+the note in a frame that says where it comes from: "The Operator's note,
+written in booster while the window showed …". A note is marked sent only
+once it has arrived, and a shell never gets one, since it would run it as
+commands. Sent notes stay folded for two weeks. The core keeps the notes in
+`$XDG_STATE_HOME/booster/notes.json`; a file it cannot read is kept beside it
+as `notes.json.bad-<time>`, and the list starts empty.
+
 The window takes only these keys, by their place on the keyboard, so they are
 the same with a Cyrillic layout; every other key goes to the program.
 
@@ -80,6 +95,7 @@ the same with a Cyrillic layout; every other key goes to the program.
 | Ctrl+Shift+R | Name the session |
 | Ctrl+Shift+J | The next session that waits for the Operator |
 | Ctrl+Shift+B | The Board |
+| Ctrl+Shift+N | Write a note |
 | Ctrl+Shift+F | Search the scrollback |
 | Ctrl+Shift+C, Ctrl+Shift+V | Copy, paste |
 | Alt+1 to Alt+9, Ctrl+Tab, Ctrl+Shift+Tab | The tabs |
