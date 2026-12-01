@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { BoardView } from "./BoardView";
 import { Core, readParams, type Kind } from "./core";
-import { CloseDialog, NewDialog, RenameDialog, SwitchDialog } from "./dialogs";
+import { CloseDialog, NewDialog, NoteDialog, RenameDialog, SendDialog, SwitchDialog } from "./dialogs";
 import { Events } from "./events";
 import { keepFocus } from "./input";
 import { commandOf, type Command } from "./keys";
 import { needsConfirm } from "./model";
+import { agentsFor, contextOf, openCount, projectFor } from "./notes";
+import { NotesView } from "./NotesView";
 import { wails } from "./platform";
 import { TerminalPool } from "./pool";
 import { SearchBar } from "./SearchBar";
@@ -19,6 +21,46 @@ const core = new Core(params.address, wails.locateCore);
 
 /** Where the page keeps the selected group for the next window. */
 const groupKey = "booster.group";
+/** Where the page keeps the draft of a new note, and the Project of the last one. */
+const draftKey = "booster.noteDraft";
+const noteProjectKey = "booster.noteProject";
+
+/** A new note that is not saved yet, with what the window showed when it began. */
+interface Draft {
+  project: string;
+  text: string;
+  context: string;
+}
+
+const noDraft: Draft = { project: "", text: "", context: "" };
+
+/** The page's storage can be missing; a draft then lives as long as the page. */
+function stored(key: string): string {
+  try {
+    return localStorage.getItem(key) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function store(key: string, value: string): void {
+  try {
+    if (value) localStorage.setItem(key, value);
+    else localStorage.removeItem(key);
+  } catch {
+    // nothing to keep it in
+  }
+}
+
+function storedDraft(): Draft {
+  try {
+    const d = JSON.parse(stored(draftKey) || "null") as Partial<Draft> | null;
+    if (typeof d?.text === "string") return { project: String(d.project ?? ""), text: d.text, context: String(d.context ?? "") };
+  } catch {
+    // a draft that cannot be read is no draft
+  }
+  return noDraft;
+}
 
 /**
  * The window: the Projects on the left, the sessions of the selected one as
@@ -31,12 +73,16 @@ export function App() {
   const [unreachable, setUnreachable] = useState("");
   const [attach, setAttach] = useState<Record<string, AttachState>>({});
   const [error, setError] = useState("");
+  const [draft, setDraft] = useState(storedDraft);
   const stage = useRef<HTMLDivElement>(null);
   const pool = useRef<TerminalPool | null>(null);
   const events = useRef<Events | null>(null);
 
   const shown = shownSession(ui);
   const group = currentGroup(ui);
+  const notes = ui.feed?.notes ?? [];
+
+  useEffect(() => store(draftKey, draft.text.trim() ? JSON.stringify(draft) : ""), [draft]);
 
   useEffect(() => {
     const e = new Events(core, {
@@ -104,9 +150,21 @@ export function App() {
     [ui.feed, attempt],
   );
 
+  /** Writes a new note: the draft as it was, or a new one about what the window shows now. */
+  const openNote = useCallback(() => {
+    if (ui.dialog?.kind === "note") return;
+    setDraft((d) =>
+      d.text.trim() ? d : { project: projectFor(ui.group, stored(noteProjectKey), ui.feed?.projects ?? []), text: "", context: contextOf(ui.view, shownSession(ui), params.home) },
+    );
+    dispatch({ type: "dialog", dialog: { kind: "note" } });
+  }, [ui]);
+
   const create = (kind: Kind, dir: string) => {
+    const note = ui.dialog?.kind === "new" ? ui.dialog.note : undefined;
     dispatch({ type: "dialog", dialog: null });
-    attempt(core.create(kind, dir, pool.current!.measure()).then((s) => dispatch({ type: "session", id: s.id })));
+    const size = pool.current!.measure();
+    const started = note ? core.startNote(note, kind, dir, size).then((r) => r.session) : core.create(kind, dir, size);
+    attempt(started.then((s) => dispatch({ type: "session", id: s.id })));
   };
 
   const run = useCallback(
@@ -128,13 +186,16 @@ export function App() {
           return dispatch({ type: "tab", index: c.index });
         case "step":
           return dispatch({ type: "step", step: c.step });
-        case "nextWaiting":
         case "board":
+          return dispatch({ type: "view", view: "board" });
+        case "note":
+          return openNote();
+        case "nextWaiting":
         case "search":
           return dispatch({ type: c.do });
       }
     },
-    [ui, shown, close, openNew],
+    [ui, shown, close, openNew, openNote],
   );
 
   useEffect(() => {
@@ -155,18 +216,23 @@ export function App() {
   const dialog = ui.dialog;
   const about = dialog && "session" in dialog ? ui.feed?.sessions.find((s) => s.id === dialog.session) : undefined;
   const dismiss = () => dispatch({ type: "dialog", dialog: null });
+  const openNoteOf = (id: string | undefined) => notes.find((n) => n.id === id && !n.sent);
+  const editing = dialog?.kind === "note" ? openNoteOf(dialog.note) : undefined;
+  const sending = dialog?.kind === "send" ? openNoteOf(dialog.note) : undefined;
+  const projectNames = ui.feed?.projects.map((p) => p.name) ?? [];
 
   return (
     <div className="app">
       <Sidebar
         groups={all}
-        selected={ui.board ? null : ui.group}
-        board={ui.board}
-        onBoard={() => dispatch({ type: "board", open: true })}
+        selected={ui.view === "sessions" ? ui.group : null}
+        view={ui.view}
+        notes={openCount(notes)}
+        onView={(view) => dispatch({ type: "view", view, open: true })}
         onSelect={(key) => dispatch({ type: "group", key })}
       />
       <main>
-        {!ui.board && group && (
+        {ui.view === "sessions" && group && (
           <Tabs
             group={group}
             current={shown?.id ?? null}
@@ -187,7 +253,16 @@ export function App() {
             {error}
           </p>
         )}
-        {ui.board && (
+        {ui.view === "notes" && (
+          <NotesView
+            notes={notes}
+            projects={ui.feed?.projects ?? []}
+            onNew={openNote}
+            onEdit={(note) => dispatch({ type: "dialog", dialog: { kind: "note", note } })}
+            onSend={(note) => dispatch({ type: "dialog", dialog: { kind: "send", note } })}
+          />
+        )}
+        {ui.view === "board" && (
           <BoardView
             core={core}
             sessions={ui.feed?.sessions ?? []}
@@ -196,8 +271,8 @@ export function App() {
             onStart={openNew}
           />
         )}
-        <div className="stage" ref={stage} style={{ display: ui.board ? "none" : undefined }}>
-          {ui.feed && !ui.board && !shown && <Empty hasProjects={ui.feed.projects.length > 0} />}
+        <div className="stage" ref={stage} style={{ display: ui.view === "sessions" ? undefined : "none" }}>
+          {ui.feed && ui.view === "sessions" && !shown && <Empty hasProjects={ui.feed.projects.length > 0} />}
           {shown && attach[shown.id] === "lost" && <p className="lost">The connection to this session is lost; attaching again…</p>}
         </div>
         {ui.search && shown && pool.current?.shown() && (
@@ -210,7 +285,57 @@ export function App() {
           group={all.find((g) => g.key === dialog.group) ?? null}
           preferred={dialog.dir}
           home={params.home}
+          forNote={dialog.note !== undefined}
           onStart={create}
+          onDismiss={dismiss}
+        />
+      )}
+      {dialog?.kind === "note" && !dialog.note && (
+        <NoteDialog
+          initial={draft}
+          projects={projectNames}
+          onChange={(d) => setDraft((old) => ({ ...old, ...d }))}
+          onSave={(d) => {
+            const saved = { ...draft, ...d };
+            dismiss();
+            setDraft(noDraft);
+            store(noteProjectKey, d.project);
+            attempt(
+              core.addNote(d.project, d.text, saved.context).catch((e: unknown) => {
+                setDraft(saved); // nothing is lost
+                throw e;
+              }),
+            );
+          }}
+          onDismiss={dismiss}
+        />
+      )}
+      {editing && (
+        <NoteDialog
+          note={editing}
+          initial={{ project: editing.project, text: editing.text }}
+          projects={projectNames}
+          onSave={(d) => {
+            dismiss();
+            attempt(core.editNote(editing.id, d.project, d.text));
+          }}
+          onDelete={() => {
+            dismiss();
+            attempt(core.removeNote(editing.id));
+          }}
+          onDismiss={dismiss}
+        />
+      )}
+      {sending && (
+        <SendDialog
+          note={sending}
+          sessions={agentsFor(sending, ui.feed?.sessions ?? [])}
+          home={params.home}
+          onSend={(id) => {
+            dismiss();
+            attempt(core.sendNote(sending.id, id).then(() => dispatch({ type: "session", id })));
+          }}
+          onNew={() => dispatch({ type: "dialog", dialog: { kind: "new", group: sending.project, note: sending.id } })}
           onDismiss={dismiss}
         />
       )}

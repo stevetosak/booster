@@ -1,7 +1,7 @@
 /** The window's own keys. Every other key belongs to the program. */
 
 export type Command =
-  | { do: "switch" | "new" | "close" | "board" | "search" | "nextWaiting" | "copy" | "paste" | "rename" }
+  | { do: "switch" | "new" | "close" | "board" | "search" | "nextWaiting" | "copy" | "paste" | "rename" | "note" }
   | { do: "tab"; index: number }
   | { do: "step"; step: 1 | -1 };
 
@@ -17,6 +17,7 @@ const withCtrlShift: Record<string, Command> = {
   KeyC: { do: "copy" },
   KeyV: { do: "paste" },
   KeyR: { do: "rename" },
+  KeyN: { do: "note" },
   Tab: { do: "step", step: -1 },
 };
 

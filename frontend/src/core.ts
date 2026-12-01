@@ -54,10 +54,31 @@ export interface Project {
   error?: string;
 }
 
+/** The agent session that got a note. */
+export interface NoteSent {
+  session: string;
+  /** The session's title then. */
+  title: string;
+  at: string;
+}
+
+/** An idea the Operator wrote down, for an agent to do. */
+export interface Note {
+  id: string;
+  project: string;
+  text: string;
+  /** What the window showed when it was written. */
+  context?: string;
+  created: string;
+  sent?: NoteSent;
+}
+
 /** What is open now. */
 export interface Feed {
   projects: Project[];
   sessions: Session[];
+  /** None from a core older than the notes. */
+  notes?: Note[];
   error?: string;
 }
 
@@ -166,6 +187,28 @@ export class Core {
 
   close(id: string): Promise<void> {
     return this.call("DELETE", `/api/sessions/${id}`);
+  }
+
+  addNote(project: string, text: string, context: string): Promise<Note> {
+    return this.call("POST", "/api/notes", { project, text, context });
+  }
+
+  editNote(id: string, project: string, text: string): Promise<Note> {
+    return this.call("PUT", `/api/notes/${id}`, { project, text });
+  }
+
+  removeNote(id: string): Promise<void> {
+    return this.call("DELETE", `/api/notes/${id}`);
+  }
+
+  /** Types the note into an agent session; the core marks it sent once it arrived. */
+  sendNote(id: string, session: string): Promise<Note> {
+    return this.call("POST", `/api/notes/${id}/send`, { session });
+  }
+
+  /** Starts an agent session with the note as its first prompt. */
+  startNote(id: string, kind: Kind, dir: string, size: Size): Promise<{ note: Note; session: SessionInfo }> {
+    return this.call("POST", `/api/notes/${id}/start`, { kind, dir, size });
   }
 
   board(refresh: boolean): Promise<Board> {

@@ -5,9 +5,16 @@ import { afterClose, elsewhere, groupsOf, neighbor, nextWaiting, type Group } fr
 
 export type Dialog =
   | { kind: "switch" }
-  | { kind: "new"; group: string; dir?: string }
+  /** With a note, the new agent gets it as its first prompt. */
+  | { kind: "new"; group: string; dir?: string; note?: string }
   | { kind: "rename"; session: string }
-  | { kind: "close"; session: string };
+  | { kind: "close"; session: string }
+  /** A new note, or the open one to edit. */
+  | { kind: "note"; note?: string }
+  | { kind: "send"; note: string };
+
+/** What the window shows beside the sidebar. */
+export type View = "sessions" | "board" | "notes";
 
 export interface UI {
   feed: Feed | null;
@@ -15,7 +22,7 @@ export interface UI {
   group: string;
   /** The chosen session of each group. */
   chosen: Record<string, string | undefined>;
-  board: boolean;
+  view: View;
   search: boolean;
   dialog: Dialog | null;
   /** A session to show as soon as the feed has it. */
@@ -29,13 +36,14 @@ export type Action =
   | { type: "tab"; index: number }
   | { type: "step"; step: number }
   | { type: "nextWaiting" }
-  | { type: "board"; open?: boolean }
+  /** Opens the view, or closes it when open is not given and it is open. */
+  | { type: "view"; view: "board" | "notes"; open?: boolean }
   | { type: "search"; open?: boolean }
   | { type: "dialog"; dialog: Dialog | null };
 
 /** The window's state before the first feed. */
 export function initial(group: string, wanted: string): UI {
-  return { feed: null, group, chosen: {}, board: false, search: false, dialog: null, wanted };
+  return { feed: null, group, chosen: {}, view: "sessions", search: false, dialog: null, wanted };
 }
 
 export function groups(ui: UI): Group[] {
@@ -52,9 +60,9 @@ export function currentSession(ui: UI): Session | null {
   return group?.sessions.find((s) => s.id === ui.chosen[group.key]) ?? null;
 }
 
-/** The session on the screen: none while the Board covers it. */
+/** The session on the screen: none while the Board or the notes cover it. */
 export function shownSession(ui: UI): Session | null {
-  return ui.board ? null : currentSession(ui);
+  return ui.view === "sessions" ? currentSession(ui) : null;
 }
 
 export function reduce(ui: UI, a: Action): UI {
@@ -62,7 +70,7 @@ export function reduce(ui: UI, a: Action): UI {
     case "feed":
       return takeFeed(ui, a.feed);
     case "group":
-      return { ...ui, group: a.key, board: false, search: false, dialog: null };
+      return { ...ui, group: a.key, view: "sessions", search: false, dialog: null };
     case "session":
       return show(ui, a.id);
     case "tab": {
@@ -77,8 +85,10 @@ export function reduce(ui: UI, a: Action): UI {
       const id = nextWaiting(groups(ui), shownSession(ui)?.id ?? null);
       return id ? show(ui, id) : ui;
     }
-    case "board":
-      return { ...ui, board: a.open ?? !ui.board, search: false, dialog: null };
+    case "view": {
+      const open = a.open ?? ui.view !== a.view;
+      return { ...ui, view: open ? a.view : "sessions", search: false, dialog: null };
+    }
     case "search":
       return { ...ui, search: shownSession(ui) !== null && (a.open ?? !ui.search) };
     case "dialog":
@@ -92,7 +102,7 @@ function show(ui: UI, id: string): UI {
   if (!s) return { ...ui, wanted: id };
   const group = s.project ?? elsewhere;
   const search = ui.search && shownSession(ui)?.id === id;
-  return { ...ui, group, chosen: { ...ui.chosen, [group]: id }, board: false, search, dialog: null, wanted: "" };
+  return { ...ui, group, chosen: { ...ui.chosen, [group]: id }, view: "sessions", search, dialog: null, wanted: "" };
 }
 
 function takeFeed(ui: UI, feed: Feed): UI {
@@ -113,8 +123,10 @@ function takeFeed(ui: UI, feed: Feed): UI {
   return next.wanted && feed.sessions.some((s) => s.id === next.wanted) ? show(next, next.wanted) : next;
 }
 
-/** A dialog about a session that is gone closes. */
+/** A dialog about a session that is gone, or about a note that is gone or sent, closes. */
 function keepDialog(d: Dialog | null, feed: Feed): Dialog | null {
   if (d && (d.kind === "rename" || d.kind === "close") && !feed.sessions.some((s) => s.id === d.session)) return null;
+  const note = d && "note" in d ? d.note : undefined;
+  if (note && !feed.notes?.some((n) => n.id === note && !n.sent)) return null;
   return d;
 }

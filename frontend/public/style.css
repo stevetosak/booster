@@ -103,3 +103,20 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .board summary { cursor: pointer; color: var(--muted); padding: 2px 0; }
 .board details ul { padding: 4px 0 4px 18px; display: flex; flex-direction: column; gap: 6px; }
 .fault { color: var(--danger); }
+
+/* The notes. */
+textarea, select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+textarea:focus, select:focus { outline: none; border-color: var(--accent); }
+.dialog:has(.note-input) { width: 620px; }
+.note-input { width: 100%; min-height: 140px; resize: vertical; line-height: 1.45; user-select: text; }
+.note-line { display: flex; align-items: center; gap: 10px; }
+.note-line select { max-width: 220px; }
+.buttons button:disabled { opacity: .5; cursor: default; }
+.note-quote { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 8em; overflow-y: auto; color: var(--muted); border-left: 2px solid var(--line); padding-left: 8px; }
+.note-body { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; cursor: text; }
+.note .line { justify-content: space-between; }
+.note-actions { display: flex; gap: 6px; }
+.note-actions button { border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; }
+.note-actions button:hover { border-color: var(--accent); }
+.note-actions .primary { background: var(--accent); border-color: var(--accent); color: #18181b; font-weight: 600; }
+.note-first { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
