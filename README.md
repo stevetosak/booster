@@ -14,12 +14,13 @@ backend needs GTK 4.10 or later.
 
 ```sh
 make            # bin/booster, the dev instance: the page built and embedded, the GTK3 window
-make install    # ~/.local/bin/booster, the main instance: the daily booster
-make check      # gofmt, go vet and the race tests
+make install    # ~/.local/bin/booster, the main instance: the daily booster, with its desktop entry
+make check      # gofmt, go vet, the race tests and the page's tests (Vitest)
 ```
 
 One binary has every role. `booster` opens the window and starts the core
 when none runs; closing the window leaves the core and its sessions running.
+An instance has one window: a second start brings it to the front.
 
 Each build belongs to an instance with its own core and folders: the one
 `make install` builds is the main instance, every other build is the dev
@@ -27,11 +28,12 @@ instance, so a booster built while working on booster never reaches the
 daily core. `BOOSTER_INSTANCE=<name>` names another instance for one run.
 
 ```sh
-bin/booster                         # the window; -dir sets the folder for new sessions
+bin/booster                         # the window; -session <id> shows that session
 bin/booster core                    # the core in the foreground
 bin/booster list                    # the core's sessions
 bin/booster new -kind claude -dir ~/Projects/Active/booster
 bin/booster prompt <id> 'text'      # an Action prompt; -submit=false types it only
+bin/booster rename <id> <name>      # an empty name takes it away
 bin/booster close <id>
 bin/booster stop                    # ends the core and every session
 bin/booster project import          # each repository in ~/Projects/Active once; -dir sets another folder
@@ -40,6 +42,37 @@ bin/booster project add [folder]    # the repository around a folder, by its mai
 bin/booster project remove <name>   # off the list; the files stay
 bin/booster board                   # every Project's Tasks, Plans and deferred items; -refresh, -json
 ```
+
+The window has the Projects on the left, each with the strongest state of its
+agents (waiting, working, idle), and the sessions of the selected one as tabs,
+those in its worktrees included; a tab outside the main checkout shows its
+branch. Elsewhere holds the sessions in any other folder. A tab shows what the
+Operator named it, else the program's title. The Board shows each Project's
+open Tasks and folds its Plans, deferred items and closed Tasks; a click on a
+Task goes to its session, or starts one in its worktree.
+
+The window takes only these keys, by their place on the keyboard, so they are
+the same with a Cyrillic layout; every other key goes to the program.
+
+| Key | What it does |
+|---|---|
+| Ctrl+Shift+P | Open a Project by name |
+| Ctrl+Shift+T, Ctrl+Shift+W | Start a session, end it (an agent that works or waits is asked about) |
+| Ctrl+Shift+R | Name the session |
+| Ctrl+Shift+J | The next session that waits for the Operator |
+| Ctrl+Shift+B | The Board |
+| Ctrl+Shift+F | Search the scrollback |
+| Ctrl+Shift+C, Ctrl+Shift+V | Copy, paste |
+| Alt+1 to Alt+9, Ctrl+Tab, Ctrl+Shift+Tab | The tabs |
+
+Ctrl and a click open a link in the browser (`http` and `https` only). A
+program may set the clipboard with OSC 52 and may not read it.
+
+The core notifies over D-Bus when an agent starts to wait for the Operator,
+with a sound, and when its turn ends, without one, unless the window has the
+focus on that session. A state must hold for a second to be told. A click on
+the notification opens the session, and the notification goes when the session
+is looked at or goes on.
 
 The main instance's folders are named `booster`, another instance's
 `booster-<instance>`. The core's socket, `core.json` (its TCP address and
@@ -73,7 +106,7 @@ session the Operator closes, or whose program ends, leaves the list.
 
 Each agent reports its state to the core: starting, working, waiting for the
 Operator (with what it asks) or idle (with the number of background tasks that
-run on). `booster list`, the Board and the window's session line show it. The
+run on). `booster list`, the Board and the window's tabs show it. The
 reporting is added on the agent's command line, so nothing goes into the
 user's own settings, and an agent started elsewhere does not report. Claude
 Code gets `--settings` with hooks that run `booster hook claude`, beside the
@@ -102,6 +135,9 @@ status, so the extension reports it.
 | `internal/cli` | The commands |
 | `internal/core` | The core: the HTTP/WebSocket API on a Unix socket (mode 0600) and on loopback TCP with a token, the client, the detached start |
 | `internal/project` | The Project registry, the worktrees from git, the kalfa project key, the import |
+| `internal/feed` | What is open now, the Projects and the sessions in them, pushed at each change |
+| `internal/attention` | What the Operator is told, and when |
+| `internal/desktop` | The desktop notifications, over D-Bus |
 | `internal/board` | The Board: kalfa's answers kept per Project, joined with the worktrees and the live sessions |
 | `internal/kalfa` | Runs kalfa and reads its JSON |
 | `internal/agentstate` | An agent's state, from its reports, its title or program status, and the Operator's Esc |
@@ -112,9 +148,10 @@ status, so the extension reports it.
 | `internal/jsonfile` | Small JSON files, written whole |
 | `internal/session` | `session.Backend`, what the core needs from a session host |
 | `internal/session/ptyhost` | The PTY session host: each program on its own PTY, its output fed to an emulator (`charmbracelet/x/vt`) so a window that attaches later gets the screen; the saved session list and the resume after a core restart |
-| `internal/window` | The Wails window; its page talks to the core directly |
+| `internal/window` | The Wails window, one per instance; its page talks to the core directly |
 | `internal/webviewgpu` | Draws the webview on the integrated GPU of a hybrid laptop |
-| `frontend` | The page: React, xterm.js |
+| `frontend` | The page: React and xterm.js; `model.ts`, `ui.ts`, `keys.ts` and `board.ts` hold its logic, with no DOM |
+| `packaging` | The desktop entry and the icon |
 | `spikes` | The platform and session spikes, kept as the record of Parts 1 and 2 |
 
 ## Known gaps
@@ -132,6 +169,9 @@ Claude Code's title can turn to `✳` up to 0.1 s before its hook says that it
 asks something, so a session may be idle for that moment before it is waiting.
 A prompt sent as soon as a new Claude Code is idle can be lost, since its
 SessionStart hook fires before it reads its input.
+
+The emulator takes about 0.3 MB of output a second once the scrollback is full
+(10,000 lines), so a program that prints faster than that is slowed down.
 
 A pi extension that asks with its own UI and does not mark it as blocking
 shows as working while it asks; only rpiv-ask-user-question's question is

@@ -14,6 +14,10 @@ _Avoid_: user (in design text), owner
 A code base the Operator works on, opened by name from booster, not by folder; it may span a main checkout and its worktrees.
 _Avoid_: folder, workspace, repo (when the unit of work is meant)
 
+**Elsewhere**:
+The place in booster of the sessions whose folder is in no Project.
+_Avoid_: other, home, default project
+
 **Agent session**:
 One running agent (Claude Code or pi) in its own PTY, owned by the session host and shown in an IDE terminal tab.
 _Avoid_: pane, agent (when the running instance is meant)

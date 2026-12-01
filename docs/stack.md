@@ -168,6 +168,14 @@ through raw; the emulator serves only the restore, which the session spike
 compares against `@xterm/headless`. TypeScript stays where the host decides
 it: the frontend and the pi extension.
 
+`creack/pty` is pinned to a commit after 1.1.24, its last release. That one
+keeps the address of a variable as a number while it calls the kernel; when
+the garbage collector shrinks the goroutine's stack meanwhile, the kernel's
+answer, the number of the new terminal, goes to the old place, and the library
+opens `/dev/pts/0`, another terminal of the user. The start then fails with
+"operation not permitted", or the program would run on that terminal. The
+commit (2026-06-01) has the fix, and `TestPTYWhileTheStackMoves` guards it.
+
 ### Agents across a core restart
 
 The session spike keeps the agents alive while the window restarts, but the
@@ -183,6 +191,16 @@ keep running turns alive across a core restart, at the cost of a holder
 protocol and more processes; tmux as the backend would do the same with its
 own emulator for the restore. Both stay possible behind `session.Backend`
 (decision of 2026-11-22).
+
+### Measured: many terminals in one page (2026-12-01)
+
+WebKitGTK 2.50.4 keeps at most 16 WebGL contexts per page and drops the oldest
+beyond that: of 25 contexts, 9 were lost. The daily load is 25 sessions, so
+only the shown terminal has xterm.js's WebGL renderer. With 25 terminals
+attached, a switch to another one takes 50 ms (p50; 58 ms p95), a frame
+included; a restore of 10,000 lines (1.5 MB) would take 47 ms in the core and
+99 ms in the page. 40 WebSockets are open at once and a request beside them is
+answered. Measured in an off-screen WebKitGTK page on the AMD GPU.
 
 ### Measured: the session spike (2026-11-22)
 
