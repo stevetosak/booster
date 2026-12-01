@@ -57,7 +57,8 @@ nothing else.
 
 A core that was not started through a terminal (no `TERM`) runs the login
 shell once and gives the environment it makes to the sessions and to kalfa,
-since the desktop session's `PATH` may hold a Node that is too old for them.
+since the desktop session's `PATH` may hold a Node that is too old for kalfa
+and its hooks in the agents.
 The shell has five seconds and sees `BOOSTER_RESOLVING_ENV=1`; when it fails,
 `core.log` says so and the children get the core's own environment.
 
