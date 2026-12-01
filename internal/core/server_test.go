@@ -31,11 +31,22 @@ func startCore(t *testing.T) (Paths, *Server, Info) {
 
 func startCoreFocus(t *testing.T, focus func(window any, session string)) (Paths, *Server, Info) {
 	t.Helper()
+	return startCoreAt(t, coreDir(t), focus)
+}
+
+// coreDir is a folder for a core's files.
+func coreDir(t *testing.T) string {
+	t.Helper()
 	dir, err := os.MkdirTemp("", "core") // short: a Unix socket path has a 108-byte limit
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	return dir
+}
+
+func startCoreAt(t *testing.T, dir string, focus func(window any, session string)) (Paths, *Server, Info) {
+	t.Helper()
 	p := PathsIn(dir)
 	var changed func()
 	host := ptyhost.New(ptyhost.Options{

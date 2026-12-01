@@ -171,3 +171,34 @@ func TestSettleWithoutAUnit(t *testing.T) {
 		})
 	}
 }
+
+// TestEnsureTakesTheCoreOfAUnitThatStarts: a core that starts holds its unit
+// before it answers; a second core started beside it would be a fork.
+func TestEnsureTakesTheCoreOfAUnitThatStarts(t *testing.T) {
+	fakeSystemctl(t, "booster-test-core", slices.Repeat([]string{"activating"}, 1000)...)
+	dir := coreDir(t)
+	out := filepath.Join(t.TempDir(), "out")
+	l := Launch{Self: fakeCore(t, out), Unit: "booster-test-core"}
+	type result struct {
+		info Info
+		err  error
+	}
+	done := make(chan result, 1)
+	go func() {
+		info, err := Ensure(PathsIn(dir), l)
+		done <- result{info, err}
+	}()
+	time.Sleep(300 * time.Millisecond)
+	startCoreAt(t, dir, func(any, string) {})
+	r := <-done
+	info, err := r.info, r.err
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.PID != os.Getpid() {
+		t.Errorf("Ensure took core %d, want the test's core %d", info.PID, os.Getpid())
+	}
+	if _, err := os.Stat(out); err == nil {
+		t.Error("Ensure started a second core beside the unit that starts")
+	}
+}
