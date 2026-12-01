@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -162,6 +163,14 @@ func TestPreflightAllowsPageOrigin(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusNoContent || resp.Header.Get("Access-Control-Allow-Origin") != testOrigin {
 		t.Fatalf("preflight: %d, allow-origin %q", resp.StatusCode, resp.Header.Get("Access-Control-Allow-Origin"))
+	}
+	// Each method the page uses; WebKit refuses a call whose method is not
+	// allowed, and the page sees only "Load failed".
+	allowed := strings.Split(resp.Header.Get("Access-Control-Allow-Methods"), ", ")
+	for _, m := range []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodDelete} {
+		if !slices.Contains(allowed, m) {
+			t.Errorf("the preflight does not allow %s: %q", m, allowed)
+		}
 	}
 }
 

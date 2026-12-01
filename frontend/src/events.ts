@@ -68,7 +68,9 @@ export class Events {
     ws.onmessage = (ev) => {
       const msg = JSON.parse(ev.data as string);
       if (msg.type === "feed") {
-        this.handlers.feed({ projects: msg.projects, sessions: msg.sessions, error: msg.error });
+        // The whole view, so that no part the core sends is lost on the way.
+        const { type: _, ...feed } = msg as Feed & { type: string };
+        this.handlers.feed(feed);
       } else if (msg.type === "show") {
         this.handlers.show(msg.session);
       }
