@@ -22,6 +22,14 @@ One binary has every role. `booster` opens the window and starts the core
 when none runs; closing the window leaves the core and its sessions running.
 An instance has one window: a second start brings it to the front.
 
+The core runs as its own systemd user service, `booster-core` (another
+instance's is `booster-<instance>-core`), started with `systemd-run --user` and
+the window's environment. So the core and the agents are not in the cgroup of
+the program that started the window, which may end every process in it: GNOME
+Shell's own service for a start from the app grid, a terminal's service
+otherwise. Without a user systemd the window forks the core, and `core.log`
+says why.
+
 Each build belongs to an instance with its own core and folders: the one
 `make install` builds is the main instance, every other build is the dev
 instance, so a booster built while working on booster never reaches the

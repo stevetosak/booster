@@ -57,6 +57,9 @@ func (i Instance) folder() string {
 // class and its notifications.
 func (i Instance) AppName() string { return i.folder() }
 
+// CoreUnit is the name of the systemd user service the core runs as.
+func (i Instance) CoreUnit() string { return i.folder() + "-core" }
+
 // RuntimeDir holds the core's socket, lock, core.json and core.log: in
 // $XDG_RUNTIME_DIR, which only the user can enter, else a per-user folder in
 // the temp folder.

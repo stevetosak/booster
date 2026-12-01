@@ -48,7 +48,7 @@ func runWindow(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	info, err := core.Ensure(e.paths(), self, webviewgpu.OriginalEnviron())
+	info, err := core.Ensure(e.paths(), core.Launch{Self: self, Env: webviewgpu.OriginalEnviron(), Unit: e.inst.CoreUnit()})
 	if err != nil {
 		return err
 	}
