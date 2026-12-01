@@ -13,6 +13,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/project"
@@ -31,7 +32,7 @@ func startCore(t *testing.T) (Paths, *Server, Info) {
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	p := PathsIn(dir)
 	host := ptyhost.New(ptyhost.Options{
-		Programs: map[session.Kind]ptyhost.Program{"echo": {Argv: []string{"bash", "-c", `printf 'ready\n'; while read -r l; do printf 'echo:%s\n' "$l"; done`}}},
+		Programs: map[session.Kind]ptyhost.Program{"agent": {Argv: []string{"bash", "-c", "cat", "agent"}, Start: []string{"{id}"}}, "echo": {Argv: []string{"bash", "-c", `printf 'ready\n'; while read -r l; do printf 'echo:%s\n' "$l"; done`}}},
 		Env:      os.Environ(),
 	})
 	projects := project.NewRegistry(filepath.Join(dir, "projects.json"))
@@ -192,5 +193,54 @@ func TestAttachOverTCP(t *testing.T) {
 			t.Fatalf("after the resize: %+v", list)
 		}
 		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// TestReportOverSocket sends an agent's reports as the hook does.
+func TestReportOverSocket(t *testing.T) {
+	p, _, info := startCore(t)
+	c := NewClient(p)
+	ctx := context.Background()
+	s, err := c.Create(session.Spec{Kind: "agent", Dir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Report(ctx, s.ID, agentstate.Report{Event: agentstate.Asked, Detail: "Bash"}); err != nil {
+		t.Fatal(err)
+	}
+	list, err := c.List()
+	if err != nil || len(list) != 1 || list[0].Status == nil || list[0].Status.State != agentstate.Waiting || list[0].Status.Detail != "Bash" {
+		t.Fatalf("List: %+v, %v", list, err)
+	}
+	for _, bad := range []struct {
+		id   string
+		r    agentstate.Report
+		want string
+	}{
+		{"none", agentstate.Report{Event: agentstate.Asked}, "no such session"},
+		{s.ID, agentstate.Report{Event: "x"}, "bad agent report"},
+		{s.ID, agentstate.Report{Event: agentstate.Started, Agent: "--x"}, "bad agent report"},
+	} {
+		if err := c.Report(ctx, bad.id, bad.r); err == nil || !strings.Contains(err.Error(), bad.want) {
+			t.Errorf("Report(%s, %+v): %v, want %q", bad.id, bad.r, err, bad.want)
+		}
+	}
+	post := func(token, body string) int {
+		t.Helper()
+		resp, err := http.Post("http://"+info.Addr+"/api/sessions/"+s.ID+"/agent?token="+token, "application/json", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		return resp.StatusCode
+	}
+	if got := post("", `{"event":"finished"}`); got != http.StatusForbidden {
+		t.Errorf("a report over TCP without the token: %d", got)
+	}
+	if got := post(info.Token, `{"event":"x"}`); got != http.StatusBadRequest {
+		t.Errorf("a bad report: %d, want 400", got)
+	}
+	if got := post(info.Token, `{"event":"finished"}`); got != http.StatusOK {
+		t.Errorf("a good report: %d", got)
 	}
 }

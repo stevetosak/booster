@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/kalfa"
 )
@@ -40,21 +41,28 @@ func runBoard(e env, args []string) error {
 		enc.SetIndent("", "  ")
 		return enc.Encode(v)
 	}
-	printBoard(os.Stdout, v)
+	printBoard(os.Stdout, v, time.Now())
 	return nil
 }
 
-// printBoard prints each Project that has something to show, then the
-// personal deferred items, then the names of the Projects with nothing.
-func printBoard(w io.Writer, v board.View) {
+// printBoard prints what waits for the Operator, each Project that has
+// something to show, the sessions in no Project, the personal deferred items,
+// and the names of the Projects with nothing.
+func printBoard(w io.Writer, v board.View, now time.Time) {
+	if lines := waitingLines(v, now); len(lines) > 0 {
+		printBlock(w, "waiting for you", lines)
+	}
 	var quiet []string
 	for _, p := range v.Projects {
-		lines := projectLines(p)
+		lines := projectLines(p, now)
 		if len(lines) == 0 {
 			quiet = append(quiet, p.Name)
 			continue
 		}
 		printBlock(w, p.Name, lines)
+	}
+	if lines := sessionLines(v.Elsewhere, now); len(lines) > 0 {
+		printBlock(w, "elsewhere", lines)
 	}
 	if lines := append(deferredLines(v.Personal.Deferred), faultLines(v.Personal.Reading)...); len(lines) > 0 {
 		printBlock(w, "personal", lines)
@@ -68,8 +76,67 @@ func printBlock(w io.Writer, title string, lines []string) {
 	fmt.Fprintf(w, "%s\n  %s\n\n", title, strings.Join(lines, "\n  "))
 }
 
-func projectLines(p board.Project) []string {
-	var lines, closed []string
+// waitingLines name the sessions whose agent asks the Operator something.
+func waitingLines(v board.View, now time.Time) []string {
+	var lines []string
+	add := func(where string, sessions []board.Session) {
+		for _, s := range sessions {
+			if s.Status != nil && s.Status.State == agentstate.Waiting {
+				lines = append(lines, where+"  "+sessionLine(s, now))
+			}
+		}
+	}
+	for _, p := range v.Projects {
+		add(p.Name, p.Sessions)
+	}
+	add("elsewhere", v.Elsewhere)
+	return lines
+}
+
+func sessionLines(sessions []board.Session, now time.Time) []string {
+	var lines []string
+	for _, s := range sessions {
+		lines = append(lines, "session   "+sessionLine(s, now))
+	}
+	return lines
+}
+
+func sessionLine(s board.Session, now time.Time) string {
+	line := s.ID + " " + string(s.Kind)
+	if s.Status != nil {
+		line += " " + statusText(*s.Status, now)
+	}
+	return line
+}
+
+// statusText says what an agent does, since when, and why.
+func statusText(s agentstate.Status, now time.Time) string {
+	text := string(s.State) + " " + age(now.Sub(s.Since))
+	if s.Detail != "" {
+		text += ": " + s.Detail
+	}
+	switch {
+	case s.Background == 1:
+		text += ", 1 background task"
+	case s.Background > 1:
+		text += fmt.Sprintf(", %d background tasks", s.Background)
+	}
+	return text
+}
+
+// age is a duration in its largest whole unit.
+func age(d time.Duration) string {
+	switch {
+	case d < time.Minute:
+		return fmt.Sprintf("%ds", max(0, int(d.Seconds())))
+	case d < time.Hour:
+		return fmt.Sprintf("%dm", int(d.Minutes()))
+	}
+	return fmt.Sprintf("%dh", int(d.Hours()))
+}
+
+func projectLines(p board.Project, now time.Time) []string {
+	lines, closed := sessionLines(p.Sessions, now), []string(nil)
 	for _, t := range p.Tasks {
 		if t.Status != kalfa.StatusOpen {
 			closed = append(closed, fmt.Sprintf("%s (%s)", t.ID, t.Closed))

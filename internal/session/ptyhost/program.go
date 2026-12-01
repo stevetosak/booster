@@ -16,6 +16,9 @@ type Program struct {
 	// empty); "{id}" in them is that id. A program with no Start (a shell)
 	// has no id and starts plain again.
 	Start, Resume []string
+	// Titles says that the program's title shows whether it works and that
+	// Esc dismisses its questions, as Claude Code does (see agentstate).
+	Titles bool
 }
 
 const idArg = "{id}"

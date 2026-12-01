@@ -7,6 +7,8 @@ package session
 import (
 	"errors"
 	"time"
+
+	"github.com/stevetosak/booster/internal/agentstate"
 )
 
 // Kind names a program the core may start. A client names a kind, never a
@@ -42,6 +44,8 @@ type Info struct {
 	Size    Size      `json:"size"`
 	Started time.Time `json:"started"`
 	Clients int       `json:"clients"`
+	// Status is what the agent does; nil for a program that is no agent.
+	Status *agentstate.Status `json:"status,omitempty"`
 }
 
 // Attachment is one client's view of a session: the screen as it is now, then
@@ -74,6 +78,8 @@ type Backend interface {
 	// Prompt delivers an Action prompt to the agent as if the Operator had
 	// pasted it, then submits it when submit is true.
 	Prompt(id string, text string, submit bool) error
+	// Report takes what the session's agent says about itself.
+	Report(id string, r agentstate.Report) error
 	// Close ends the session's program.
 	Close(id string) error
 	// Shutdown ends every session.
@@ -83,6 +89,8 @@ type Backend interface {
 var (
 	ErrNoSession   = errors.New("no such session")
 	ErrUnknownKind = errors.New("unknown session kind")
+	// ErrBadReport refuses a report that is malformed or from no agent.
+	ErrBadReport = errors.New("bad agent report")
 	// ErrEnded closes an Attachment whose program ended.
 	ErrEnded = errors.New("the session ended")
 	// ErrTooSlow closes an Attachment that did not keep up with the output;

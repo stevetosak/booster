@@ -17,6 +17,8 @@ import (
 
 	"github.com/creack/pty"
 
+	"github.com/stevetosak/booster/internal/agents"
+	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -29,6 +31,9 @@ type Options struct {
 	// Env is the base environment of every program; identity variables are
 	// removed from it (see childEnv).
 	Env []string
+	// Socket is the core's Unix socket, for the agents' reports; "" when the
+	// agents cannot report.
+	Socket string
 	// Scrollback is how many lines each session keeps above its screen.
 	Scrollback int
 	// StateFile keeps the session list for the next core; "" keeps none.
@@ -109,7 +114,7 @@ func (h *Host) start(r record, resume bool) (session.Info, error) {
 	argv := prog.command(r.Agent, resume)
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = r.Dir
-	cmd.Env = childEnv(h.opts.Env)
+	cmd.Env = childEnv(h.opts.Env, agents.EnvSession+"="+r.ID, agents.EnvSocket+"="+h.opts.Socket)
 	f, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: r.Size.Cols, Rows: r.Size.Rows})
 	if err != nil {
 		return session.Info{}, fmt.Errorf("start %s: %w", argv[0], err)
@@ -126,13 +131,17 @@ func (h *Host) start(r record, resume bool) (session.Info, error) {
 		clients:  map[*attachment]struct{}{},
 		done:     make(chan struct{}),
 	}
+	if prog.hasSession() {
+		s.agent = agentstate.NewTracker(prog.Titles)
+		s.scr.onTitle = s.agent.Title
+	}
 	h.mu.Lock()
 	h.sessions[info.ID] = s
 	h.mu.Unlock()
 
 	go s.answerQueries()
 	go s.readOutput(func(exitErr error) { h.ended(s, exitErr) })
-	return info, nil
+	return s.snapshotInfo(), nil
 }
 
 // ended takes a session whose program ended off the list; during Shutdown
@@ -192,6 +201,9 @@ func (h *Host) Write(id string, input []byte) error {
 	if err != nil {
 		return err
 	}
+	if s.agent != nil {
+		s.agent.Input(input)
+	}
 	return s.write(input)
 }
 
@@ -212,6 +224,28 @@ func (h *Host) Prompt(id string, text string, submit bool) error {
 		return err
 	}
 	return s.prompt(text, submit)
+}
+
+// Report takes what the session's agent says about itself. An agent that
+// began another conversation has another session id, which the next core
+// resumes.
+func (h *Host) Report(id string, r agentstate.Report) error {
+	s, err := h.get(id)
+	if err != nil {
+		return err
+	}
+	if err := r.Check(); err != nil {
+		return fmt.Errorf("%w: %v", session.ErrBadReport, err)
+	}
+	if s.agent == nil {
+		return fmt.Errorf("%w: session %s is no agent", session.ErrBadReport, id)
+	}
+	s.agent.Report(r)
+	if r.Agent != "" && s.setAgentID(r.Agent) {
+		log.Printf("session %s: the agent's session id is now %s", id, r.Agent)
+		h.save()
+	}
+	return nil
 }
 
 func (h *Host) Close(id string) error {

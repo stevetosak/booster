@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
@@ -50,6 +51,8 @@ type Sources struct {
 type View struct {
 	Projects []Project `json:"projects"` // in the registry's order
 	Personal Personal  `json:"personal"`
+	// Elsewhere are the live sessions in no Project's worktree.
+	Elsewhere []Session `json:"elsewhere"`
 }
 
 // Project is one Project's work.
@@ -59,7 +62,16 @@ type Project struct {
 	Tasks    []Task           `json:"tasks"` // the open ones first, the last written first
 	Plans    []kalfa.Plan     `json:"plans"` // the open ones
 	Deferred []kalfa.Deferred `json:"deferred"`
+	Sessions []Session        `json:"sessions"` // the live ones in its worktrees
 	Reading
+}
+
+// Session is a live session, with what its agent does.
+type Session struct {
+	ID     string             `json:"id"`
+	Kind   session.Kind       `json:"kind"`
+	Dir    string             `json:"dir"`
+	Status *agentstate.Status `json:"status,omitempty"` // nil for a program that is no agent
 }
 
 // Personal is the deferred work of no one Project.
@@ -139,13 +151,14 @@ func (b *Board) View(ctx context.Context, force bool) (View, error) {
 	}
 	// Where a Task is worked on changes with each session, so it is joined
 	// now and not kept.
-	sessions := b.src.Sessions()
+	places := place(b.src.Sessions(), overview.Projects)
 	v := View{
-		Projects: make([]Project, 0, len(reads)),
-		Personal: Personal{Deferred: list(personal.value.deferred), Reading: personal.value.Reading.lists()},
+		Projects:  make([]Project, 0, len(reads)),
+		Personal:  Personal{Deferred: list(personal.value.deferred), Reading: personal.value.Reading.lists()},
+		Elsewhere: list(places[worktreeID{-1, -1}]),
 	}
 	for i, r := range reads {
-		v.Projects = append(v.Projects, newProject(overview.Projects[i], r.value, sessions))
+		v.Projects = append(v.Projects, newProject(i, overview.Projects[i], r.value, places))
 	}
 	return v, nil
 }
@@ -251,13 +264,18 @@ func (b *Board) shown(tasks []kalfa.Task) []kalfa.Task {
 	return tasks
 }
 
-func newProject(p project.Detail, w work, sessions []session.Info) Project {
-	out := Project{Name: p.Name, Dir: p.Dir, Tasks: []Task{}, Plans: list(w.plans), Deferred: list(w.deferred), Reading: w.Reading.lists()}
+func newProject(index int, p project.Detail, w work, places map[worktreeID][]Session) Project {
+	out := Project{Name: p.Name, Dir: p.Dir, Tasks: []Task{}, Plans: list(w.plans), Deferred: list(w.deferred), Sessions: []Session{}, Reading: w.Reading.lists()}
+	for i := range p.Worktrees {
+		out.Sessions = append(out.Sessions, places[worktreeID{index, i}]...)
+	}
 	for _, t := range w.tasks {
 		task := Task{Task: t}
 		if i := worktreeOf(t, p.Worktrees); i >= 0 {
 			task.Worktree = p.Worktrees[i].Dir
-			task.Sessions = sessionsIn(i, p.Worktrees, sessions)
+			for _, s := range places[worktreeID{index, i}] {
+				task.Sessions = append(task.Sessions, s.ID)
+			}
 		}
 		out.Tasks = append(out.Tasks, task)
 	}
@@ -272,26 +290,31 @@ func worktreeOf(t kalfa.Task, worktrees []project.Worktree) int {
 	return slices.IndexFunc(worktrees, func(w project.Worktree) bool { return w.Branch == t.Branch && !w.Prunable })
 }
 
-// sessionsIn are the sessions in the i-th worktree. A worktree may lie inside
-// another one, so a session is in the deepest worktree around its folder.
-func sessionsIn(i int, worktrees []project.Worktree, sessions []session.Info) []string {
-	var ids []string
+// worktreeID names the worktree of a Project by their places in the lists;
+// {-1, -1} is a place in no Project.
+type worktreeID struct{ project, worktree int }
+
+// place sorts the sessions by the worktree their folder is in. A worktree may
+// lie inside another one, so a session is in the deepest worktree around its
+// folder.
+func place(sessions []session.Info, projects []project.Detail) map[worktreeID][]Session {
+	places := map[worktreeID][]Session{}
 	for _, s := range sessions {
 		dir := s.Dir
 		if real, err := filepath.EvalSymlinks(dir); err == nil { // git names a worktree by its real path
 			dir = real
 		}
-		at := -1
-		for j, w := range worktrees {
-			if within(dir, w.Dir) && (at < 0 || len(w.Dir) > len(worktrees[at].Dir)) {
-				at = j
+		at, depth := worktreeID{-1, -1}, -1
+		for i, p := range projects {
+			for j, w := range p.Worktrees {
+				if within(dir, w.Dir) && len(w.Dir) > depth {
+					at, depth = worktreeID{i, j}, len(w.Dir)
+				}
 			}
 		}
-		if at == i {
-			ids = append(ids, s.ID)
-		}
+		places[at] = append(places[at], Session{ID: s.ID, Kind: s.Kind, Dir: s.Dir, Status: s.Status})
 	}
-	return ids
+	return places
 }
 
 func within(dir, root string) bool {

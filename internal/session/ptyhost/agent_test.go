@@ -1,0 +1,161 @@
+package ptyhost
+
+import (
+	"errors"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/jsonfile"
+	"github.com/stevetosak/booster/internal/session"
+)
+
+func stateOf(t *testing.T, h *Host, id string) agentstate.State {
+	t.Helper()
+	for _, s := range h.List() {
+		if s.ID == id && s.Status != nil {
+			return s.Status.State
+		}
+	}
+	return ""
+}
+
+func report(t *testing.T, h *Host, id string, r agentstate.Report) {
+	t.Helper()
+	if err := h.Report(id, r); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestReports(t *testing.T) {
+	o := restoreOptions(t)
+	h := New(o)
+	defer h.Shutdown()
+	agent := create(t, h, kindAgent, t.TempDir())
+	shell := create(t, h, kindShell, t.TempDir())
+	if agent.Status == nil || agent.Status.State != agentstate.Starting || shell.Status != nil {
+		t.Fatalf("at the start: agent %+v, shell %+v", agent.Status, shell.Status)
+	}
+	report(t, h, agent.ID, agentstate.Report{Event: agentstate.Prompted})
+	if got := stateOf(t, h, agent.ID); got != agentstate.Working {
+		t.Errorf("after a prompt: %s", got)
+	}
+	for id, r := range map[string]agentstate.Report{
+		"none":   {Event: agentstate.Prompted},
+		shell.ID: {Event: agentstate.Prompted},
+		agent.ID: {Event: agentstate.Started, Agent: "--bad"},
+	} {
+		want := session.ErrBadReport
+		if id == "none" {
+			want = session.ErrNoSession
+		}
+		if err := h.Report(id, r); !errors.Is(err, want) {
+			t.Errorf("Report(%s, %+v): %v, want %v", id, r, err, want)
+		}
+	}
+	if got := stateOf(t, h, agent.ID); got != agentstate.Working {
+		t.Errorf("a refused report changed the state to %s", got)
+	}
+}
+
+// TestNewAgentIDIsResumed: after /clear the agent has another session id; the
+// next core resumes that one.
+func TestNewAgentIDIsResumed(t *testing.T) {
+	o := restoreOptions(t)
+	h := New(o)
+	agent := create(t, h, kindAgent, t.TempDir())
+	const cleared = "11111111-2222-4333-8444-555555555555"
+	report(t, h, agent.ID, agentstate.Report{Event: agentstate.Started, Agent: agent.Agent})
+	report(t, h, agent.ID, agentstate.Report{Event: agentstate.Started, Agent: cleared})
+	if err := h.Report(agent.ID, agentstate.Report{Event: agentstate.Started, Agent: "--bad"}); err == nil {
+		t.Error("a bad id is let through")
+	}
+	report(t, h, agent.ID, agentstate.Report{Event: agentstate.Prompted}) // names no id
+	var f stateFile
+	if _, err := jsonfile.Read(o.StateFile, &f); err != nil || len(f.Sessions) != 1 || f.Sessions[0].Agent != cleared {
+		t.Fatalf("the saved list: %+v, %v", f, err)
+	}
+	h.Shutdown()
+
+	h = New(o)
+	defer h.Shutdown()
+	started, errs := h.Restore()
+	if len(errs) > 0 || len(started) != 1 || started[0].Agent != cleared {
+		t.Fatalf("Restore: %+v, %v", started, errs)
+	}
+	eventually(t, "the resumed agent shows the new id", func() bool { return strings.Contains(screenText(t, h, agent.ID), "args:resume "+cleared) })
+	if got := stateOf(t, h, agent.ID); got != agentstate.Starting {
+		t.Errorf("the state after a restart: %s", got)
+	}
+}
+
+// TestTitlesAndEsc: a program whose titles count, as Claude Code's.
+func TestTitlesAndEsc(t *testing.T) {
+	const titled = session.Kind("titled")
+	o := restoreOptions(t)
+	o.Programs[titled] = Program{
+		Argv:   []string{"bash", "-c", `stty -echo -icanon; printf '\033]0;✳ x\007'; while IFS= read -r -n1 c; do case "$c" in w) printf '\033]0;◐ x\007';; s) printf '\033]0;✳ x\007';; esac; done`, "titled"},
+		Start:  []string{idArg},
+		Titles: true,
+	}
+	h := New(o)
+	defer h.Shutdown()
+	id := create(t, h, titled, t.TempDir()).ID
+	plain := create(t, h, kindAgent, t.TempDir()).ID // its titles and Esc do not count
+	in := func(id, s string) {
+		t.Helper()
+		if err := h.Write(id, []byte(s)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	wait := func(what string, want agentstate.State) {
+		t.Helper()
+		eventually(t, what, func() bool { return stateOf(t, h, id) == want })
+	}
+	wait("idle at the still title", agentstate.Idle)
+	in(id, "w")
+	wait("working at the spinner", agentstate.Working)
+	in(id, "s")
+	wait("idle again", agentstate.Idle)
+	report(t, h, id, agentstate.Report{Event: agentstate.Asked, Detail: "Bash"})
+	wait("waiting", agentstate.Waiting)
+	if err := h.Prompt(id, "\x1b", false); err != nil { // an Action is not the Operator's key
+		t.Fatal(err)
+	}
+	if got := stateOf(t, h, id); got != agentstate.Waiting {
+		t.Errorf("after an Action's text: %s", got)
+	}
+	in(id, "\x1b")
+	if got := stateOf(t, h, id); got != agentstate.Idle {
+		t.Errorf("after Esc: %s", got)
+	}
+	report(t, h, plain, agentstate.Report{Event: agentstate.Asked})
+	in(plain, "\x1b")
+	if got := stateOf(t, h, plain); got != agentstate.Waiting {
+		t.Errorf("after Esc in an agent whose Esc does not count: %s", got)
+	}
+}
+
+func TestSessionEnvironment(t *testing.T) {
+	o := restoreOptions(t)
+	o.Socket = "/run/booster/core.sock"
+	o.Env = append(os.Environ(), "BOOSTER_SESSION_ID=outer", "BOOSTER_SOCKET=/outer", "BOOSTER_INSTANCE=outer")
+	o.Programs[kindShell] = Program{Argv: []string{"bash", "-c", `printf '<%s|%s|%s>\n' "$BOOSTER_SESSION_ID" "$BOOSTER_SOCKET" "$BOOSTER_INSTANCE"; cat`}}
+	h := New(o)
+	defer h.Shutdown()
+	id := create(t, h, kindShell, t.TempDir()).ID
+	want := "<" + id + "|/run/booster/core.sock|>"
+	eventually(t, want, func() bool { return strings.Contains(screenText(t, h, id), want) })
+}
+
+// screenText is what a client that attaches sees.
+func screenText(t *testing.T, h *Host, id string) string {
+	t.Helper()
+	a, err := h.Attach(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Detach()
+	return string(a.Snapshot())
+}

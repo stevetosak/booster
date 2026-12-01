@@ -12,6 +12,7 @@ import (
 
 	"github.com/creack/pty"
 
+	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -30,6 +31,8 @@ type ptySession struct {
 	launched time.Time   // when this program started; Started keeps the session's first start
 	closed   atomic.Bool // Close ended it, not the program itself
 
+	agent *agentstate.Tracker // nil for a program that is no agent
+
 	mu      sync.Mutex
 	scr     *screen
 	clients map[*attachment]struct{}
@@ -45,7 +48,20 @@ func (s *ptySession) snapshotInfo() session.Info {
 	info := s.info
 	info.Title = s.scr.title
 	info.Clients = len(s.clients)
+	if s.agent != nil {
+		status := s.agent.Status()
+		info.Status = &status
+	}
 	return info
+}
+
+// setAgentID keeps the agent's session id and reports whether it changed.
+func (s *ptySession) setAgentID(id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	changed := s.info.Agent != id
+	s.info.Agent = id
+	return changed
 }
 
 // readOutput copies the program's output into the emulator and to the

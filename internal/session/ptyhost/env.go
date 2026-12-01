@@ -35,15 +35,16 @@ var terminalEnv = []string{
 }
 
 // childEnv is the environment of a session's program: base without the
-// identity variables, plus booster's terminal.
-func childEnv(base []string) []string {
-	out := make([]string, 0, len(base)+len(terminalEnv))
+// identity variables, plus booster's terminal and the session's own extra,
+// which win over what base says (exec takes the last of two values).
+func childEnv(base []string, extra ...string) []string {
+	out := make([]string, 0, len(base)+len(terminalEnv)+len(extra))
 	for _, kv := range base {
 		if !hasIdentityPrefix(kv) {
 			out = append(out, kv)
 		}
 	}
-	return append(out, terminalEnv...)
+	return append(append(out, terminalEnv...), extra...)
 }
 
 func hasIdentityPrefix(kv string) bool {

@@ -1,0 +1,229 @@
+package agents
+
+import (
+	"encoding/json"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/stevetosak/booster/internal/agentstate"
+)
+
+func TestWrite(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "state")
+	// A program whose path the shell must not split or read.
+	bin := filepath.Join(t.TempDir(), "it's $HOME here")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\necho \"$*\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f, err := Write(dir, bin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var s struct {
+		Hooks map[string][]struct {
+			Matcher *string
+			Hooks   []struct {
+				Type, Command string
+				Timeout       int
+				Async         *bool
+			}
+		}
+	}
+	b, err := os.ReadFile(f.ClaudeSettings)
+	if err != nil || json.Unmarshal(b, &s) != nil {
+		t.Fatalf("%s: %v", b, err)
+	}
+	var top map[string]any
+	_ = json.Unmarshal(b, &top)
+	if len(top) != 1 {
+		t.Errorf("the settings hold more than hooks, which would override the Operator's: %s", b)
+	}
+	want := []string{"Elicitation", "ElicitationResult", "PermissionRequest", "SessionStart", "Stop", "StopFailure", "UserPromptSubmit"}
+	var events []string
+	for e, groups := range s.Hooks {
+		events = append(events, e)
+		if len(groups) != 1 || groups[0].Matcher != nil || len(groups[0].Hooks) != 1 {
+			t.Fatalf("%s: %+v", e, groups)
+		}
+		h := groups[0].Hooks[0]
+		if out, err := exec.Command("sh", "-c", h.Command).CombinedOutput(); err != nil || string(out) != "hook claude\n" {
+			t.Errorf("%s runs %q: %q, %v", e, h.Command, out, err)
+		}
+		if h.Type != "command" || h.Timeout != 5 || h.Async != nil {
+			t.Errorf("%s: %+v", e, h)
+		}
+	}
+	slices.Sort(events)
+	if !slices.Equal(events, want) {
+		t.Errorf("hooks on %q, want %q", events, want)
+	}
+	for _, p := range []string{f.ClaudeSettings, f.PiExtension} {
+		if st, err := os.Stat(p); err != nil || st.Mode().Perm() != 0o600 || filepath.Dir(p) != dir {
+			t.Errorf("%s: %v, %v", p, st, err)
+		}
+	}
+	if b, err := os.ReadFile(f.PiExtension); err != nil || string(b) != string(piExtension) {
+		t.Errorf("the pi extension: %v", err)
+	}
+}
+
+func TestClaudeReport(t *testing.T) {
+	const id = "e939917f-a647-44b9-bce2-23c5f3a71f64"
+	type report = agentstate.Report
+	cases := []struct {
+		input string
+		want  *report
+	}{
+		{`{"hook_event_name":"SessionStart","session_id":"` + id + `","source":"startup"}`, &report{Event: agentstate.Started, Agent: id}},
+		{`{"hook_event_name":"SessionStart","session_id":"` + id + `","source":"clear"}`, &report{Event: agentstate.Started, Agent: id}},
+		{`{"hook_event_name":"SessionStart","session_id":"` + id + `","source":"resume"}`, &report{Event: agentstate.Started, Agent: id}},
+		{`{"hook_event_name":"SessionStart","session_id":"` + id + `","source":"compact"}`, &report{Event: agentstate.Renewed, Agent: id}},
+		{`{"hook_event_name":"UserPromptSubmit","session_id":"` + id + `","prompt":"hi"}`, &report{Event: agentstate.Prompted}},
+		{`{"hook_event_name":"PermissionRequest","session_id":"` + id + `","tool_name":"Bash","tool_input":{"command":"ls"}}`, &report{Event: agentstate.Asked, Detail: "Bash"}},
+		{`{"hook_event_name":"PermissionRequest","tool_name":"Bash","agent_id":"a67"}`, &report{Event: agentstate.Asked, Detail: "Bash"}},
+		{`{"hook_event_name":"Elicitation","mcp_server_name":"drive"}`, &report{Event: agentstate.Asked, Detail: "drive"}},
+		{`{"hook_event_name":"Elicitation"}`, &report{Event: agentstate.Asked, Detail: "MCP"}},
+		{`{"hook_event_name":"ElicitationResult","agent_id":"a67"}`, &report{Event: agentstate.Answered}},
+		{`{"hook_event_name":"Stop","background_tasks":[]}`, &report{Event: agentstate.Finished}},
+		{`{"hook_event_name":"Stop","background_tasks":[{"id":"b","type":"shell","status":"running"},{"id":"c","type":"monitor"}]}`, &report{Event: agentstate.Finished, Background: 2}},
+		{`{"hook_event_name":"Stop","background_tasks":[{"id":"b","type":"shell"},{"id":"a","type":"subagent"}]}`, &report{Event: agentstate.Finished, Background: 2, Subagents: true}},
+		{`{"hook_event_name":"StopFailure","error":"rate_limit"}`, &report{Event: agentstate.Finished}},
+		{`{"hook_event_name":"Stop","agent_id":"a67"}`, nil},
+		{`{"hook_event_name":"UserPromptSubmit","agent_id":"a67"}`, nil},
+		{`{"hook_event_name":"SubagentStop","agent_id":"a67"}`, nil},
+		{`{"hook_event_name":"PreToolUse","tool_name":"Bash"}`, nil},
+		{`{}`, nil}, {``, nil}, {`not json`, nil}, {`[]`, nil}, {`{"hook_event_name":7}`, nil},
+	}
+	for _, c := range cases {
+		got, ok := ClaudeReport(strings.NewReader(c.input))
+		if ok != (c.want != nil) || ok && !reflect.DeepEqual(got, *c.want) {
+			t.Errorf("%s:\n got %+v, %v\nwant %+v", c.input, got, ok, c.want)
+		}
+		if ok && got.Check() != nil {
+			t.Errorf("%s: %v", c.input, got.Check())
+		}
+	}
+}
+
+// piHarness loads the extension as pi does and fires the events of a script.
+const piHarness = `
+const handlers = {};
+const pi = { on: (e, h) => (handlers[e] = h) };
+const { default: extension } = await import(process.argv[2]);
+extension(pi);
+for (const [e, event, ctx] of JSON.parse(process.argv[3])) {
+  const c = { mode: ctx.mode ?? "tui", isIdle: () => ctx.idle ?? true, sessionManager: { getSessionId: () => ctx.id } };
+  await handlers[e]?.(event, c);
+}
+console.log(JSON.stringify(Object.keys(handlers)));
+`
+
+func TestPiExtension(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		if os.Getenv("CI") != "" {
+			t.Fatal("CI has no node")
+		}
+		t.Skip("no node")
+	}
+	dir, err := os.MkdirTemp("", "pi") // short: a Unix socket path has a 108-byte limit
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	ext, harness, socket := filepath.Join(dir, "ext.ts"), filepath.Join(dir, "harness.mjs"), filepath.Join(dir, "s")
+	for path, text := range map[string][]byte{ext: piExtension, harness: []byte(piHarness)} {
+		if err := os.WriteFile(path, text, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var mu sync.Mutex
+	var got []string
+	var seen atomic.Int32
+	dropFirst := false
+	l, err := net.Listen("unix", socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		if seen.Add(1) == 1 {
+			if dropFirst {
+				panic(http.ErrAbortHandler) // the connection breaks
+			}
+			time.Sleep(50 * time.Millisecond) // a slow answer must not reorder the reports
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		got = append(got, r.Method+" "+r.URL.Path+" "+string(b))
+		w.WriteHeader(http.StatusInternalServerError) // an error must not stop the reports
+	})}
+	go func() { _ = srv.Serve(l) }()
+	t.Cleanup(func() { _ = srv.Close() })
+
+	run := func(script string, env ...string) ([]string, string) {
+		t.Helper()
+		mu.Lock()
+		got = nil
+		mu.Unlock()
+		seen.Store(0)
+		cmd := exec.Command(node, harness, ext, script)
+		cmd.Env = append([]string{"PATH=" + os.Getenv("PATH")}, env...)
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("node: %v\n%s", err, err.(*exec.ExitError).Stderr)
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		return got, strings.TrimSpace(string(out))
+	}
+	inSession := []string{EnvSocket + "=" + socket, EnvSession + "=s1"}
+	cases := []struct {
+		name, script string
+		want         []string
+	}{
+		{"a run", `[["session_start",{"reason":"startup"},{"id":"i1"}],["agent_start",{},{}],["ui_prompt_start",{"title":"Tea?","kind":"confirm"},{}],["ui_prompt_end",{},{}],["agent_settled",{"aborted":true},{}]]`,
+			[]string{`{"event":"started","agent":"i1"}`, `{"event":"prompted"}`, `{"event":"asked","detail":"Tea?"}`, `{"event":"answered"}`, `{"event":"finished"}`}},
+		{"a prompt with no title", `[["session_start",{"reason":"new"},{"id":"i2"}],["ui_prompt_start",{"kind":"custom"},{}]]`,
+			[]string{`{"event":"started","agent":"i2"}`, `{"event":"asked","detail":"custom"}`}},
+		{"a reload in a run", `[["session_start",{"reason":"reload"},{"id":"i1","idle":false}]]`, []string{`{"event":"renewed","agent":"i1"}`, `{"event":"prompted"}`}},
+		{"resumed while it runs", `[["session_start",{"reason":"resume"},{"id":"i1","idle":false}]]`, []string{`{"event":"started","agent":"i1"}`}},
+		{"a reload at rest", `[["session_start",{"reason":"reload"},{"id":"i1"}]]`, []string{`{"event":"started","agent":"i1"}`}},
+		{"settled, and going on", `[["session_start",{"reason":"startup"},{"id":"i1"}],["agent_settled",{},{"idle":false}]]`, []string{`{"event":"started","agent":"i1"}`}},
+		{"no terminal", `[["session_start",{"reason":"startup"},{"id":"i1","mode":"print"}],["agent_start",{},{}],["ui_prompt_start",{},{}],["ui_prompt_end",{},{}],["agent_settled",{},{}]]`, nil},
+		{"before the session", `[["agent_start",{},{}]]`, nil},
+	}
+	for _, c := range cases {
+		got, _ := run(c.script, inSession...)
+		var want []string
+		for _, w := range c.want {
+			want = append(want, "POST /api/sessions/s1/agent "+w)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s:\n got %q\nwant %q", c.name, got, want)
+		}
+	}
+	if got, handlers := run(cases[0].script); len(got) != 0 || handlers != "[]" {
+		t.Errorf("outside booster: reports %q, handlers %s", got, handlers)
+	}
+	dropFirst = true
+	if got, _ := run(cases[0].script, inSession...); len(got) != len(cases[0].want)-1 {
+		t.Errorf("after a broken connection: %q, want the %d reports after it", got, len(cases[0].want)-1)
+	}
+	start := time.Now()
+	run(cases[0].script, EnvSocket+"="+filepath.Join(dir, "none"), EnvSession+"=s1")
+	if took := time.Since(start); took > 3*time.Second {
+		t.Errorf("with no core the extension took %s", took)
+	}
+}
