@@ -1,0 +1,90 @@
+/* booster's theme of the tosak design system: tosak's role names, booster's own
+   values. The ground keeps tosak's studio hue (250), taken dark; the accent is
+   tosak's magenta (354), lifted for a dark ground. */
+:root {
+  color-scheme: dark;
+
+  /* Grounds: the agents' room sits one step deeper than the code room. */
+  --color-paper-deep: oklch(0.165 0.012 250);
+  --color-paper: oklch(0.195 0.010 250);
+  --color-paper-2: oklch(0.225 0.010 250);
+  --color-paper-3: oklch(0.275 0.011 250);
+  --color-paper-4: oklch(0.32 0.012 250);
+
+  --color-ink: oklch(0.93 0.006 250);
+  --color-ink-2: oklch(0.83 0.008 250);
+  --color-muted: oklch(0.70 0.012 250);
+  --color-faint: oklch(0.61 0.012 250);
+  --color-rule: oklch(0.31 0.012 250);
+  --color-rule-strong: oklch(0.40 0.012 250);
+
+  --color-accent: oklch(0.72 0.19 354);
+  --color-accent-ink: oklch(0.18 0.015 250);
+  --color-accent-soft: color-mix(in oklab, var(--color-accent) 16%, transparent);
+  --color-focus: oklch(0.78 0.16 354);
+  --color-scrim: color-mix(in oklab, var(--color-paper-deep) 62%, transparent);
+
+  /* An agent's state, and tosak's ok, warn and stop. */
+  --color-working: var(--color-accent);
+  --color-waiting: oklch(0.83 0.15 78);
+  --color-waiting-ink: oklch(0.2 0.02 78);
+  --color-idle: oklch(0.58 0.012 250);
+  --color-ok: oklch(0.77 0.14 152);
+  --color-stop: oklch(0.70 0.18 28);
+  --color-error: var(--color-stop);
+  --color-success: var(--color-ok);
+  --color-stop-ground: oklch(0.27 0.06 28);
+
+  /* Git, in the file tree, the changes and the diff. */
+  --color-git-modified: oklch(0.77 0.10 245);
+  --color-git-added: var(--color-ok);
+  --color-git-untracked: oklch(0.74 0.12 45);
+  --color-diff-add: color-mix(in oklab, var(--color-ok) 15%, transparent);
+  --color-diff-del: color-mix(in oklab, var(--color-stop) 15%, transparent);
+  --color-diff-add-word: color-mix(in oklab, var(--color-ok) 34%, transparent);
+  --color-diff-del-word: color-mix(in oklab, var(--color-stop) 34%, transparent);
+
+  /* Code. */
+  --syn-keyword: oklch(0.77 0.13 330);
+  --syn-string: oklch(0.80 0.11 145);
+  --syn-func: oklch(0.80 0.09 235);
+  --syn-type: oklch(0.82 0.08 195);
+  --syn-comment: oklch(0.64 0.015 250);
+  --syn-number: oklch(0.82 0.11 75);
+
+  /* Faces: tosak's body face for the interface, the terminal's face for code. */
+  --font-body: "Rethink Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-body);
+  --font-code: "JetBrains Mono", "JetBrainsMono Nerd Font Mono", ui-monospace, monospace;
+  --font-outlier: var(--font-code);
+
+  /* A dense, fixed scale for a desktop tool. */
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-code: 0.875rem;
+  --text-md: 0.9375rem;
+  --text-lg: 1.0625rem;
+  --text-xl: 1.25rem;
+
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px;
+
+  /* The window's frame. */
+  --h-bar: 44px;
+  --h-tabs: 36px;
+  --h-row: 28px;
+  --h-status: 28px;
+  --w-stripe: 44px;
+  --w-tool: 300px;
+  --w-drawer: 360px;
+
+  --radius-ctl: 6px;
+  --radius-pop: 10px;
+  --radius-pill: 999px;
+  --rule-hair: 1px;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+
+  --z-raised: 10; --z-dropdown: 100; --z-modal: 400; --z-toast: 500;
+}

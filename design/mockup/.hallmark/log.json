@@ -1,0 +1,30 @@
+[
+ {
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "custom",
+  "axes": "dark/grotesk-sans/chromatic-magenta",
+  "hero": "none (app screen)",
+  "nav": "top bar with Project and branch widgets, room switch, search; tool window stripes; status bar",
+  "footer": "status bar",
+  "imagery": "none, the product built",
+  "photos": [],
+  "entry": "index.html",
+  "fingerprint": "two rooms, one key apart",
+  "sections": [
+   "agents room",
+   "code room",
+   "tool windows",
+   "Ask drawer",
+   "Search Everywhere",
+   "Recent"
+  ],
+  "signature": "the room switch that carries what the other room holds",
+  "waived": [
+   "39b"
+  ],
+  "prompt": "UI and UX design of booster, a desktop IDE for the agentic workflow with a JetBrains feel",
+  "date": "2026-12-01",
+  "mode": "build"
+ }
+]
