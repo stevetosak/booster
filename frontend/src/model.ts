@@ -37,9 +37,14 @@ function strongest(sessions: Session[]): GroupState {
   return states.some((s) => s !== undefined) ? "idle" : "none";
 }
 
-/** A tab's text: the Operator's name, else what the program calls itself. */
+/**
+ * A tab's text: the Operator's name, else what the program calls itself. Of
+ * the title that a shell's prompt sets ("user@host: folder") the folder's
+ * name counts.
+ */
 export function tabTitle(s: Session): string {
-  return s.name || s.title || kindNames[s.kind];
+  const prompt = s.kind === "shell" ? /^[^\s@]+@[^\s:]+: ?(\S.*)$/.exec(s.title) : null;
+  return s.name || (prompt ? baseName(prompt[1]) : s.title) || kindNames[s.kind];
 }
 
 /** The branch of a session outside its Project's main checkout, else "". */

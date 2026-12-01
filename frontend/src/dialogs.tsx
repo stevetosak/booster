@@ -125,7 +125,9 @@ export function NewDialog({ group, preferred, home, onStart, onDismiss }: NewPro
           {places.map((p, i) => (
             <li key={p.dir} className={i === at ? "selected" : ""} onClick={() => setAt(i)} onDoubleClick={start}>
               <span className="name">{p.label}</span>
-              <span className="path">{shortDir(p.dir, home)}</span>
+              <span className="path">
+                <bdi>{shortDir(p.dir, home)}</bdi>
+              </span>
             </li>
           ))}
         </ul>

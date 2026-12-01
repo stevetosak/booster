@@ -29,7 +29,7 @@ export function Tabs({ group, current, onSelect, onClose, onRename, onNew }: Pro
             }}
             onDoubleClick={() => onRename(s.id)}
           >
-            <Dot state={s.status?.state ?? "none"} />
+            {s.status && <Dot state={s.status.state} />}
             <span className="name">{tabTitle(s)}</span>
             {branch && <span className="branch">{branch}</span>}
             <button

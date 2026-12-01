@@ -38,6 +38,14 @@ test("tabTitle", () => {
   expect(tabTitle(s)).toBe("Claude Code");
   expect(tabTitle({ ...s, title: "Fix it" })).toBe("Fix it");
   expect(tabTitle({ ...s, title: "Fix it", name: "mine" })).toBe("mine");
+  expect(tabTitle({ ...s, title: "me@host: ~/x" })).toBe("me@host: ~/x"); // an agent's own title
+  const shell = session("a");
+  expect(tabTitle({ ...shell, title: "me@host: ~/Projects/app" })).toBe("app");
+  expect(tabTitle({ ...shell, title: "me@host:/" })).toBe("/");
+  expect(tabTitle({ ...shell, title: "me@host: ~" })).toBe("~");
+  expect(tabTitle({ ...shell, title: "lazygit" })).toBe("lazygit");
+  expect(tabTitle({ ...shell, title: "me@host: ~", name: "mine" })).toBe("mine");
+  expect(tabTitle(shell)).toBe("shell");
 });
 
 test("tabBranch names only a session outside the main checkout", () => {

@@ -109,7 +109,7 @@ function OpenTask({ task, live, home, onShow, onStart }: { task: BoardTask; live
         {task.branch && <span className="branch">{task.branch}</span>}
         {live.map((s) => (
           <span className="live" key={s.id}>
-            <Dot state={s.status?.state ?? "none"} /> {tabTitle(s)} <span className="muted">{statusText(s.status)}</span>
+            {s.status && <Dot state={s.status.state} />} {tabTitle(s)} <span className="muted">{statusText(s.status)}</span>
           </span>
         ))}
       </span>
