@@ -1,12 +1,17 @@
 // Package agentstate tells what an agent does: working, waiting for the
-// Operator, or idle. An agent reports its events to the core; Claude Code's
-// terminal title and the Operator's Esc fill the gaps its hooks leave.
+// Operator, or idle. An agent reports its events to the core, and what it
+// writes to its terminal fills the gaps the reports leave (see Source).
 //
 // Claude Code (2.1.333) fires no hook when the Operator presses Esc, and none
 // when they answer a permission with No. Its title starts with a spinner glyph
 // while it works and with ✳ otherwise, also after Esc, so the title says
 // working or not, and the hooks say why it stopped. While no title came (the
 // glyphs are not documented) the hooks alone decide.
+//
+// pi (1.5.2) tells its extensions about prompts, but a panel that stays open
+// counts as a prompt and hides every other one. Its program status (OSC 7501)
+// has only the real ones, except the question of an extension that does not
+// mark it; the reports say that one.
 package agentstate
 
 import (
@@ -81,6 +86,15 @@ func (r Report) Check() error {
 	return nil
 }
 
+// Source is what tells an agent's state beside its reports.
+type Source int
+
+const (
+	Reports  Source = iota // nothing else
+	Titles                 // the program's title says whether it works, and Esc dismisses its questions: Claude Code
+	Programs               // the program's status (OSC 7501): pi
+)
+
 // startGrace is how long an agent may report nothing. After it the agent most
 // likely asks a question before it starts, as Claude Code does in a folder it
 // does not trust yet.
@@ -88,13 +102,14 @@ const startGrace = 10 * time.Second
 
 // Tracker follows one agent. Its methods may run side by side.
 type Tracker struct {
-	titles bool // the program's title says whether it works, and Esc dismisses its questions
+	source Source
 	now    func() time.Time
 
 	mu         sync.Mutex
 	launched   time.Time
-	heard      bool // a report or a glyph came
+	heard      bool // a report, a glyph or a program status came
 	glyph      glyph
+	program    programStatus
 	turn       bool // the reports say a turn runs
 	asks       int  // open questions
 	detail     string
@@ -110,12 +125,11 @@ const (
 	still
 )
 
-// NewTracker follows an agent that just started; titles says it is Claude
-// Code, whose title and Esc count.
-func NewTracker(titles bool) *Tracker { return newTracker(titles, time.Now) }
+// NewTracker follows an agent that just started.
+func NewTracker(source Source) *Tracker { return newTracker(source, time.Now) }
 
-func newTracker(titles bool, now func() time.Time) *Tracker {
-	t := &Tracker{titles: titles, now: now, launched: now()}
+func newTracker(source Source, now func() time.Time) *Tracker {
+	t := &Tracker{source: source, now: now, launched: now()}
 	t.status = Status{State: Starting, Since: t.launched}
 	return t
 }
@@ -161,7 +175,7 @@ func (t *Tracker) Report(r Report) {
 
 // Title takes a new terminal title of the program.
 func (t *Tracker) Title(title string) {
-	if !t.titles {
+	if t.source != Titles {
 		return
 	}
 	g := glyphOf(title)
@@ -178,11 +192,27 @@ func (t *Tracker) Title(title string) {
 	t.update()
 }
 
+// Program takes a new program status, the text of an OSC 7501.
+func (t *Tracker) Program(text string) {
+	if t.source != Programs {
+		return
+	}
+	s, ok := parseProgram(text)
+	if !ok {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.heard = t.heard || s.state != noProgram
+	t.program = s
+	t.update()
+}
+
 // Input takes what the Operator typed. A single Esc dismisses a question, and
 // Claude Code reports nothing then; Ctrl+C leaves a question open. Both
 // interrupt a turn, which no hook says either.
 func (t *Tracker) Input(input []byte) {
-	if !t.titles {
+	if t.source != Titles {
 		return
 	}
 	esc := escKey.Match(input)
@@ -206,9 +236,13 @@ func (t *Tracker) update() {
 	next := Status{State: t.state(now)}
 	switch next.State {
 	case Waiting:
-		next.Detail = t.detail
-		if !t.heard {
+		switch {
+		case !t.heard:
 			next.Detail = "start"
+		case t.program.state == programBlocked:
+			next.Detail = t.program.detail
+		default:
+			next.Detail = t.detail
 		}
 	case Idle:
 		next.Background = t.background
@@ -223,15 +257,22 @@ func (t *Tracker) update() {
 func (t *Tracker) state(now time.Time) State {
 	switch {
 	case !t.heard:
-		if t.titles && now.Sub(t.launched) > startGrace {
+		if t.source == Titles && now.Sub(t.launched) > startGrace {
 			return Waiting
 		}
 		return Starting
 	case t.glyph == spinner:
 		return Working
-	case t.asks > 0:
+	case t.asks > 0 || t.program.state == programBlocked:
 		return Waiting
-	case t.glyph == noGlyph && t.turn:
+	case t.program.state != noProgram:
+		return workingIf(t.program.state == programWorking)
+	}
+	return workingIf(t.glyph == noGlyph && t.turn)
+}
+
+func workingIf(works bool) State {
+	if works {
 		return Working
 	}
 	return Idle

@@ -57,8 +57,8 @@ func newScreen(cols, rows, scrollback int) *screen {
 	return s
 }
 
-// write feeds the program's output to the emulator, titles taken out (see
-// oscFilter).
+// write feeds the program's output to the emulator, the titles and program
+// statuses taken out (see oscFilter).
 func (s *screen) write(p []byte) {
 	_, _ = s.emu.Write(s.osc.filter(p))
 }

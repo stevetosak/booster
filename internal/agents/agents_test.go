@@ -119,10 +119,16 @@ func TestClaudeReport(t *testing.T) {
 // piHarness loads the extension as pi does and fires the events of a script.
 const piHarness = `
 const handlers = {};
-const pi = { on: (e, h) => (handlers[e] = h) };
+const listeners = new Set();
+const events = { on: (e, h) => { const l = [e, h]; listeners.add(l); return () => listeners.delete(l); } };
+const pi = { on: (e, h) => (handlers[e] = h), events };
 const { default: extension } = await import(process.argv[2]);
 extension(pi);
 for (const [e, event, ctx] of JSON.parse(process.argv[3])) {
+  if (e.includes(":")) { // an event of another extension
+    for (const [name, h] of [...listeners]) if (name === e) h(event);
+    continue;
+  }
   const c = { mode: ctx.mode ?? "tui", isIdle: () => ctx.idle ?? true, sessionManager: { getSessionId: () => ctx.id } };
   await handlers[e]?.(event, c);
 }
@@ -193,15 +199,21 @@ func TestPiExtension(t *testing.T) {
 		name, script string
 		want         []string
 	}{
-		{"a run", `[["session_start",{"reason":"startup"},{"id":"i1"}],["agent_start",{},{}],["ui_prompt_start",{"title":"Tea?","kind":"confirm"},{}],["ui_prompt_end",{},{}],["agent_settled",{"aborted":true},{}]]`,
-			[]string{`{"event":"started","agent":"i1"}`, `{"event":"prompted"}`, `{"event":"asked","detail":"Tea?"}`, `{"event":"answered"}`, `{"event":"finished"}`}},
-		{"a prompt with no title", `[["session_start",{"reason":"new"},{"id":"i2"}],["ui_prompt_start",{"kind":"custom"},{}]]`,
-			[]string{`{"event":"started","agent":"i2"}`, `{"event":"asked","detail":"custom"}`}},
+		{"a run", `[["session_start",{"reason":"startup"},{"id":"i1"}],["agent_start",{},{}],["rpiv:ask-user:blocked",{"active":true,"toolCallId":"c1"}],["rpiv:ask-user:blocked",{"active":false,"toolCallId":"c1"}],["agent_settled",{"aborted":true},{}]]`,
+			[]string{`{"event":"started","agent":"i1"}`, `{"event":"prompted"}`, `{"event":"asked","detail":"question"}`, `{"event":"answered"}`, `{"event":"finished"}`}},
+		{"a panel that stays open", `[["session_start",{"reason":"new"},{"id":"i2"}],["ui_prompt_start",{"kind":"custom"},{}],["ui_prompt_end",{"kind":"custom"},{}]]`,
+			[]string{`{"event":"started","agent":"i2"}`}},
+		{"after a shutdown", `[["session_start",{"reason":"startup"},{"id":"i1"}],["session_shutdown",{"reason":"reload"},{}],["rpiv:ask-user:blocked",{"active":true}]]`,
+			[]string{`{"event":"started","agent":"i1"}`}},
+		{"a session started twice", `[["session_start",{"reason":"startup"},{"id":"i1"}],["session_start",{"reason":"new"},{"id":"i2"}],["rpiv:ask-user:blocked",{"active":true}]]`,
+			[]string{`{"event":"started","agent":"i1"}`, `{"event":"started","agent":"i2"}`, `{"event":"asked","detail":"question"}`}},
+		{"a malformed question", `[["session_start",{"reason":"startup"},{"id":"i1"}],["rpiv:ask-user:blocked",null],["rpiv:ask-user:blocked",{}]]`,
+			[]string{`{"event":"started","agent":"i1"}`, `{"event":"answered"}`, `{"event":"answered"}`}},
 		{"a reload in a run", `[["session_start",{"reason":"reload"},{"id":"i1","idle":false}]]`, []string{`{"event":"renewed","agent":"i1"}`, `{"event":"prompted"}`}},
 		{"resumed while it runs", `[["session_start",{"reason":"resume"},{"id":"i1","idle":false}]]`, []string{`{"event":"started","agent":"i1"}`}},
 		{"a reload at rest", `[["session_start",{"reason":"reload"},{"id":"i1"}]]`, []string{`{"event":"started","agent":"i1"}`}},
 		{"settled, and going on", `[["session_start",{"reason":"startup"},{"id":"i1"}],["agent_settled",{},{"idle":false}]]`, []string{`{"event":"started","agent":"i1"}`}},
-		{"no terminal", `[["session_start",{"reason":"startup"},{"id":"i1","mode":"print"}],["agent_start",{},{}],["ui_prompt_start",{},{}],["ui_prompt_end",{},{}],["agent_settled",{},{}]]`, nil},
+		{"no terminal", `[["session_start",{"reason":"startup"},{"id":"i1","mode":"print"}],["agent_start",{},{}],["rpiv:ask-user:blocked",{"active":true}],["agent_settled",{},{}]]`, nil},
 		{"before the session", `[["agent_start",{},{}]]`, nil},
 	}
 	for _, c := range cases {

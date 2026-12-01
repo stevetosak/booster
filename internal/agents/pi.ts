@@ -39,10 +39,22 @@ export default function (pi: any) {
   // A session without a terminal (print mode, a subagent's own runtime) is not
   // the one the Operator sees.
   let shown = false;
+  // The core reads what pi waits for from its program status (OSC 7501), not
+  // from ui_prompt_start: that one also comes for a panel that stays open, and
+  // then not for a real prompt. rpiv-ask-user-question's question is not in the
+  // status, but it says so here. pi keeps the bus across a reload.
+  let stopListening: (() => void) | undefined;
+  const listen = () => {
+    stopListening?.();
+    stopListening = pi.events?.on("rpiv:ask-user:blocked", (data: any) => {
+      report(data?.active ? { event: "asked", detail: "question" } : { event: "answered" });
+    });
+  };
 
   pi.on("session_start", (event: any, ctx: any) => {
     shown = ctx?.mode === "tui";
     if (!shown) return;
+    listen();
     // A reload replaces this extension in the middle of a run.
     const running = event?.reason === "reload" && ctx.isIdle?.() === false;
     report({ event: running ? "renewed" : "started", agent: ctx.sessionManager?.getSessionId?.() });
@@ -56,10 +68,5 @@ export default function (pi: any) {
   pi.on("agent_settled", (_event: any, ctx: any) => {
     if (shown && ctx?.isIdle?.() !== false) report({ event: "finished" });
   });
-  pi.on("ui_prompt_start", (event: any) => {
-    if (shown) report({ event: "asked", detail: event?.title ?? event?.kind });
-  });
-  pi.on("ui_prompt_end", () => {
-    if (shown) report({ event: "answered" });
-  });
+  pi.on("session_shutdown", () => stopListening?.());
 }

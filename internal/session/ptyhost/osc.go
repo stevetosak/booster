@@ -5,6 +5,9 @@ import (
 	"strconv"
 )
 
+// oscProgram is the Program Status Protocol's OSC.
+const oscProgram = 7501
+
 // maxOSC bounds a held OSC string; a longer one passes through unread.
 const maxOSC = 64 * 1024
 
@@ -13,14 +16,16 @@ const maxOSC = 64 * 1024
 // it ends a string at byte 0x9C (the 8-bit String Terminator), which is also
 // a UTF-8 continuation byte, so "✳ Claude Code" ends after one byte and the
 // rest prints onto the screen; and it ignores a title with a ';' in it. The
-// filter takes the titles (OSC 0, 1, 2) out of the stream and reads them
-// itself, drops any other OSC string with a 0x9C byte, and passes every other
-// byte through unchanged. It keeps its state across writes, so a string may
+// filter takes the titles (OSC 0, 1, 2) and the program status (OSC 7501) out
+// of the stream and reads them itself, drops any other OSC string with a 0x9C
+// byte, and passes every other byte through unchanged. It keeps its state across writes, so a string may
 // arrive in pieces.
 type oscFilter struct {
 	state   oscState
 	buf     []byte // the held OSC string, from ESC ] on
 	onTitle func(string)
+	// onProgram, when set, gets the text of each program status.
+	onProgram func(string)
 }
 
 type oscState int
@@ -105,6 +110,11 @@ func (f *oscFilter) finish(out, terminator []byte) []byte {
 		return out
 	case err == nil && n == 1:
 		return out // the icon name; nothing shows it
+	case err == nil && n == oscProgram:
+		if f.onProgram != nil {
+			f.onProgram(string(text))
+		}
+		return out
 	case bytes.IndexByte(body, 0x9c) >= 0:
 		return out // the emulator would cut it at the 0x9C
 	}

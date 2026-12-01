@@ -97,7 +97,7 @@ func TestTitlesAndEsc(t *testing.T) {
 	o.Programs[titled] = Program{
 		Argv:   []string{"bash", "-c", `stty -echo -icanon; printf '\033]0;✳ x\007'; while IFS= read -r -n1 c; do case "$c" in w) printf '\033]0;◐ x\007';; s) printf '\033]0;✳ x\007';; esac; done`, "titled"},
 		Start:  []string{idArg},
-		Titles: true,
+		Source: agentstate.Titles,
 	}
 	h := New(o)
 	defer h.Shutdown()
@@ -134,6 +134,40 @@ func TestTitlesAndEsc(t *testing.T) {
 	in(plain, "\x1b")
 	if got := stateOf(t, h, plain); got != agentstate.Waiting {
 		t.Errorf("after Esc in an agent whose Esc does not count: %s", got)
+	}
+}
+
+// TestProgramStatus: a program that says its state with OSC 7501, as pi does.
+func TestProgramStatus(t *testing.T) {
+	const status = session.Kind("status")
+	o := restoreOptions(t)
+	o.Programs[status] = Program{
+		Argv:   []string{"bash", "-c", `stty -echo -icanon; echo "<$PI_PROGRAM_STATUS>"; while IFS= read -r -n1 c; do case "$c" in w) printf '\033]7501;state=working:app=pi\033\\';; b) printf '\033]7501;state=blocked:app=pi:msg=VGVhPw==\007';; d) printf '\033]7501;state=done:app=pi\033\\';; esac; echo "$c."; done`, "status"},
+		Start:  []string{idArg},
+		Env:    []string{"PI_PROGRAM_STATUS=1"},
+		Source: agentstate.Programs,
+	}
+	o.Env = append(o.Env, "PI_PROGRAM_STATUS=0")
+	h := New(o)
+	defer h.Shutdown()
+	id := create(t, h, status, t.TempDir()).ID
+	plain := create(t, h, kindAgent, t.TempDir())
+	eventually(t, "the program's own variable", func() bool { return strings.Contains(screenText(t, h, id), "<1>") })
+	for _, step := range []struct {
+		key  string
+		want agentstate.State
+	}{{"w", agentstate.Working}, {"b", agentstate.Waiting}, {"w", agentstate.Working}, {"d", agentstate.Idle}} {
+		if err := h.Write(id, []byte(step.key)); err != nil {
+			t.Fatal(err)
+		}
+		eventually(t, "after "+step.key, func() bool { return stateOf(t, h, id) == step.want })
+	}
+	eventually(t, "the screen goes on", func() bool { return strings.Contains(screenText(t, h, id), "d.") })
+	if s := screenText(t, h, id); strings.Contains(s, "7501") || strings.Contains(s, "state=") {
+		t.Errorf("the status reached the screen: %q", s)
+	}
+	if got := stateOf(t, h, plain.ID); got != agentstate.Starting {
+		t.Errorf("another agent: %s", got)
 	}
 }
 

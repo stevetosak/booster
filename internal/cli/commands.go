@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/stevetosak/booster/internal/agents"
+	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/core"
 	"github.com/stevetosak/booster/internal/kalfa"
@@ -131,15 +132,15 @@ func childEnviron(environ []string) []string {
 // programs are the session kinds. Claude Code takes a new session id with
 // --session-id and refuses one that has a conversation, which --resume
 // takes; pi takes --session-id for both. Each agent loads what makes it report
-// its state.
+// its state, and pi writes its program status without asking for support.
 func programs(files agents.Files) map[session.Kind]ptyhost.Program {
 	shell := os.Getenv("SHELL")
 	if shell == "" {
 		shell = "/bin/bash"
 	}
 	return map[session.Kind]ptyhost.Program{
-		session.KindClaude: {Argv: []string{"claude", "--settings", files.ClaudeSettings}, Start: []string{"--session-id", "{id}"}, Resume: []string{"--resume", "{id}"}, Titles: true},
-		session.KindPi:     {Argv: []string{"pi", "--extension", files.PiExtension}, Start: []string{"--session-id", "{id}"}},
+		session.KindClaude: {Argv: []string{"claude", "--settings", files.ClaudeSettings}, Start: []string{"--session-id", "{id}"}, Resume: []string{"--resume", "{id}"}, Source: agentstate.Titles},
+		session.KindPi:     {Argv: []string{"pi", "--extension", files.PiExtension}, Start: []string{"--session-id", "{id}"}, Env: []string{"PI_PROGRAM_STATUS=1"}, Source: agentstate.Programs},
 		session.KindShell:  {Argv: []string{shell, "-l"}},
 	}
 }

@@ -114,7 +114,7 @@ func (h *Host) start(r record, resume bool) (session.Info, error) {
 	argv := prog.command(r.Agent, resume)
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = r.Dir
-	cmd.Env = childEnv(h.opts.Env, agents.EnvSession+"="+r.ID, agents.EnvSocket+"="+h.opts.Socket)
+	cmd.Env = childEnv(h.opts.Env, append(slices.Clone(prog.Env), agents.EnvSession+"="+r.ID, agents.EnvSocket+"="+h.opts.Socket)...)
 	f, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: r.Size.Cols, Rows: r.Size.Rows})
 	if err != nil {
 		return session.Info{}, fmt.Errorf("start %s: %w", argv[0], err)
@@ -132,8 +132,9 @@ func (h *Host) start(r record, resume bool) (session.Info, error) {
 		done:     make(chan struct{}),
 	}
 	if prog.hasSession() {
-		s.agent = agentstate.NewTracker(prog.Titles)
+		s.agent = agentstate.NewTracker(prog.Source)
 		s.scr.onTitle = s.agent.Title
+		s.scr.osc.onProgram = s.agent.Program
 	}
 	h.mu.Lock()
 	h.sessions[info.ID] = s
