@@ -27,16 +27,17 @@ type record struct {
 	Kind    session.Kind `json:"kind"`
 	Dir     string       `json:"dir"`
 	Agent   string       `json:"agent,omitempty"`
+	Name    string       `json:"name,omitempty"`
 	Size    session.Size `json:"size"`
 	Started time.Time    `json:"started"`
 }
 
 func recordOf(i session.Info) record {
-	return record{ID: i.ID, Kind: i.Kind, Dir: i.Dir, Agent: i.Agent, Size: i.Size, Started: i.Started}
+	return record{ID: i.ID, Kind: i.Kind, Dir: i.Dir, Agent: i.Agent, Name: i.Name, Size: i.Size, Started: i.Started}
 }
 
 func (r record) info() session.Info {
-	return session.Info{ID: r.ID, Kind: r.Kind, Dir: r.Dir, Agent: r.Agent, Size: r.Size, Started: r.Started}
+	return session.Info{ID: r.ID, Kind: r.Kind, Dir: r.Dir, Agent: r.Agent, Name: r.Name, Size: r.Size, Started: r.Started}
 }
 
 // save writes the live sessions to the state file. While the host shuts down

@@ -102,8 +102,9 @@ const startGrace = 10 * time.Second
 
 // Tracker follows one agent. Its methods may run side by side.
 type Tracker struct {
-	source Source
-	now    func() time.Time
+	source   Source
+	onChange func() // may be nil; runs under mu, so it must not block
+	now      func() time.Time
 
 	mu         sync.Mutex
 	launched   time.Time
@@ -125,11 +126,16 @@ const (
 	still
 )
 
-// NewTracker follows an agent that just started.
-func NewTracker(source Source) *Tracker { return newTracker(source, time.Now) }
+// NewTracker follows an agent that just started. onChange, when not nil, runs
+// after each change of the status that something the agent did makes; it must
+// not block or call the Tracker. What only the time changes (an agent that
+// reports nothing) shows in the next Status.
+func NewTracker(source Source, onChange func()) *Tracker {
+	return newTracker(source, onChange, time.Now)
+}
 
-func newTracker(source Source, now func() time.Time) *Tracker {
-	t := &Tracker{source: source, now: now, launched: now()}
+func newTracker(source Source, onChange func(), now func() time.Time) *Tracker {
+	t := &Tracker{source: source, onChange: onChange, now: now, launched: now()}
 	t.status = Status{State: Starting, Since: t.launched}
 	return t
 }
@@ -170,7 +176,7 @@ func (t *Tracker) Report(r Report) {
 			t.asks = 0
 		}
 	}
-	t.update()
+	t.changed()
 }
 
 // Title takes a new terminal title of the program.
@@ -189,7 +195,7 @@ func (t *Tracker) Title(title string) {
 		t.asks = max(0, t.asks-1) // it goes on: the open question was answered
 	}
 	t.glyph = g
-	t.update()
+	t.changed()
 }
 
 // Program takes a new program status, the text of an OSC 7501.
@@ -205,7 +211,7 @@ func (t *Tracker) Program(text string) {
 	defer t.mu.Unlock()
 	t.heard = t.heard || s.state != noProgram
 	t.program = s
-	t.update()
+	t.changed()
 }
 
 // Input takes what the Operator typed. A single Esc dismisses a question, and
@@ -227,7 +233,17 @@ func (t *Tracker) Input(input []byte) {
 	if t.asks == 0 {
 		t.turn = false
 	}
+	t.changed()
+}
+
+// changed brings the status up to date after something the agent did, and
+// tells when that changed it.
+func (t *Tracker) changed() {
+	before := t.status
 	t.update()
+	if t.status != before && t.onChange != nil {
+		t.onChange()
+	}
 }
 
 // update sets status to the state the fields say, and Since when it changed.
@@ -276,6 +292,16 @@ func workingIf(works bool) State {
 		return Working
 	}
 	return Idle
+}
+
+// Label is an agent's title without the glyph that says whether it works,
+// which the status says already.
+func Label(title string) string {
+	if glyphOf(title) == noGlyph {
+		return title
+	}
+	_, size := utf8.DecodeRuneInString(title)
+	return strings.TrimSpace(strings.TrimPrefix(title[size:], "\uFE0F"))
 }
 
 // glyphOf reads the glyph a title opens with: ✳ for an agent that stopped,
