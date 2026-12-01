@@ -19,6 +19,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 )
@@ -31,6 +32,7 @@ type Config struct {
 	Paths    Paths
 	Backend  session.Backend
 	Projects *project.Registry
+	Board    *board.Board
 	// PageOrigin is the whole origin (scheme included) of the window's page,
 	// the only origin let in over TCP.
 	PageOrigin string
@@ -40,6 +42,7 @@ type Config struct {
 type Server struct {
 	backend  session.Backend
 	projects *project.Registry
+	board    *board.Board
 	origin   string
 	paths    Paths
 	token    string
@@ -97,7 +100,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 		return nil, err
 	}
 	s := &Server{
-		backend: cfg.Backend, projects: cfg.Projects, origin: cfg.PageOrigin, paths: p,
+		backend: cfg.Backend, projects: cfg.Projects, board: cfg.Board, origin: cfg.PageOrigin, paths: p,
 		token: hex.EncodeToString(tok), lock: lock, uds: uds, tcp: tcp, stopped: make(chan struct{}),
 	}
 	if err := writeInfo(p, Info{Addr: tcp.Addr().String(), Token: s.token, PID: os.Getpid()}); err != nil {
@@ -151,6 +154,7 @@ func (s *Server) routes() http.Handler {
 		go s.Stop()
 	})
 	s.projectRoutes(mux)
+	s.boardRoutes(mux)
 	return s.guard(mux)
 }
 

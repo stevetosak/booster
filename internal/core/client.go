@@ -15,8 +15,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
+	"github.com/stevetosak/booster/internal/shellenv"
 )
 
 // ErrNoCore means no core listens on the Unix socket.
@@ -80,6 +82,20 @@ func (c *Client) RemoveProject(name string) error {
 	return c.do(http.MethodDelete, "/api/projects/"+url.PathEscape(name), nil, nil)
 }
 
+// Board is the Board; refresh reads every Project again, whatever the age of
+// what the core has. The core bounds each kalfa run, and many may queue, so
+// only ctx bounds the call.
+func (c *Client) Board(ctx context.Context, refresh bool) (board.View, error) {
+	path := "/api/board"
+	if refresh {
+		path += "?refresh=1"
+	}
+	slow := *c
+	slow.http = &http.Client{Transport: c.http.Transport}
+	var out board.View
+	return out, slow.doContext(ctx, http.MethodGet, path, nil, &out)
+}
+
 // ImportProjects registers each repository in dir, an absolute path, once.
 func (c *Client) ImportProjects(dir string) (project.ImportReport, error) {
 	var out project.ImportReport
@@ -89,6 +105,10 @@ func (c *Client) ImportProjects(dir string) (project.ImportReport, error) {
 func (c *Client) Shutdown() error { return c.do(http.MethodPost, "/api/shutdown", nil, nil) }
 
 func (c *Client) do(method, path string, in, out any) error {
+	return c.doContext(context.Background(), method, path, in, out)
+}
+
+func (c *Client) doContext(ctx context.Context, method, path string, in, out any) error {
 	var body io.Reader
 	if in != nil {
 		b, err := json.Marshal(in)
@@ -97,7 +117,7 @@ func (c *Client) do(method, path string, in, out any) error {
 		}
 		body = bytes.NewReader(b)
 	}
-	req, err := http.NewRequest(method, "http://core"+path, body)
+	req, err := http.NewRequestWithContext(ctx, method, "http://core"+path, body)
 	if err != nil {
 		return err
 	}
@@ -143,12 +163,13 @@ func Ensure(p Paths, self string, env []string) (Info, error) {
 	}
 	_ = cmd.Process.Release()
 
-	deadline := time.Now().Add(5 * time.Second)
+	// The core first runs the login shell when it starts outside a terminal.
+	deadline := time.Now().Add(shellenv.Timeout + 5*time.Second)
 	for time.Now().Before(deadline) {
 		if c.Ping() == nil {
 			return ReadInfo(p)
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	return Info{}, errors.New("the core did not answer within 5 s; see " + p.Log)
+	return Info{}, errors.New("the core did not answer in time; see " + p.Log)
 }

@@ -1,0 +1,322 @@
+// Package board makes the Board: the Tasks, Plans and deferred items of every
+// Project, as kalfa gives them, with the worktree and the live sessions of
+// each open Task.
+//
+// A kalfa run costs about 0.12 s, so the Board keeps what it read. It reads
+// again only when a client asks and what it has is older than MaxAge, or when
+// the client forces it; clients that ask during a read share it.
+package board
+
+import (
+	"cmp"
+	"context"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/project"
+	"github.com/stevetosak/booster/internal/session"
+)
+
+const (
+	// MaxAge is how old what the Board shows may be.
+	MaxAge = 60 * time.Second
+	// ClosedDays is how long a closed Task stays on the Board.
+	ClosedDays = 14
+	// maxRuns is how many kalfa run at once.
+	maxRuns = 4
+)
+
+// Kalfa reads one repository's work; *kalfa.Client is the one that runs kalfa.
+type Kalfa interface {
+	Tasks(ctx context.Context, dir string) ([]kalfa.Task, error)
+	Plans(ctx context.Context, dir string) ([]kalfa.Plan, []string, error)
+	Deferred(ctx context.Context, dir string, layer kalfa.Layer) ([]kalfa.Deferred, []string, error)
+}
+
+// Sources is what the Board is made from.
+type Sources struct {
+	Kalfa    Kalfa
+	Projects func() (project.Overview, error)
+	Sessions func() []session.Info
+	// Home is the folder the personal deferred items are read in.
+	Home string
+}
+
+// View is the Board at one moment.
+type View struct {
+	Projects []Project `json:"projects"` // in the registry's order
+	Personal Personal  `json:"personal"`
+}
+
+// Project is one Project's work.
+type Project struct {
+	Name     string           `json:"name"`
+	Dir      string           `json:"dir"`   // the main checkout
+	Tasks    []Task           `json:"tasks"` // the open ones first, the last written first
+	Plans    []kalfa.Plan     `json:"plans"` // the open ones
+	Deferred []kalfa.Deferred `json:"deferred"`
+	Reading
+}
+
+// Personal is the deferred work of no one Project.
+type Personal struct {
+	Deferred []kalfa.Deferred `json:"deferred"`
+	Reading
+}
+
+// Reading says when a part of the Board was read and what went wrong.
+type Reading struct {
+	ReadAt   time.Time `json:"readAt"`
+	Problems []string  `json:"problems"` // faults kalfa found in pages and items it left out
+	Errors   []string  `json:"errors"`   // reads that failed; what they would give is missing
+}
+
+// Task is a Task with where it is worked on; a closed Task has no place.
+type Task struct {
+	kalfa.Task
+	Worktree string   `json:"worktree,omitempty"` // the checkout that has the Task's branch
+	Sessions []string `json:"sessions,omitempty"` // the ids of the live sessions in it
+}
+
+// Board keeps what it read of each Project.
+type Board struct {
+	src  Sources
+	now  func() time.Time
+	runs chan struct{} // a slot per running kalfa
+
+	mu       sync.Mutex
+	projects map[string]*read[work] // by main checkout
+	personal *read[work]
+}
+
+// work is what kalfa gives of one Project, or of the personal layer.
+type work struct {
+	tasks    []kalfa.Task
+	plans    []kalfa.Plan
+	deferred []kalfa.Deferred
+	Reading
+}
+
+// read is one read of T, running or done.
+type read[T any] struct {
+	done  chan struct{} // closed once value is set
+	value T
+}
+
+func (r *read[T]) running() bool {
+	select {
+	case <-r.done:
+		return false
+	default:
+		return true
+	}
+}
+
+// New makes a Board that has read nothing yet.
+func New(src Sources) *Board {
+	return &Board{src: src, now: time.Now, runs: make(chan struct{}, maxRuns), projects: map[string]*read[work]{}}
+}
+
+// View is the Board; force reads every Project again, whatever its age. It
+// returns early only when ctx ends; the reads it started go on for the next
+// client.
+func (b *Board) View(ctx context.Context, force bool) (View, error) {
+	overview, err := b.src.Projects()
+	if err != nil {
+		return View{}, err
+	}
+	reads, personal := b.start(overview.Projects, force)
+	for _, r := range append(reads, personal) {
+		select {
+		case <-r.done:
+		case <-ctx.Done():
+			return View{}, ctx.Err()
+		}
+	}
+	// Where a Task is worked on changes with each session, so it is joined
+	// now and not kept.
+	sessions := b.src.Sessions()
+	v := View{
+		Projects: make([]Project, 0, len(reads)),
+		Personal: Personal{Deferred: list(personal.value.deferred), Reading: personal.value.Reading.lists()},
+	}
+	for i, r := range reads {
+		v.Projects = append(v.Projects, newProject(overview.Projects[i], r.value, sessions))
+	}
+	return v, nil
+}
+
+// start returns a read for each Project and one for the personal layer: the
+// one it has when that is fresh or still runs, else a new one. It forgets the
+// Projects that left the list.
+func (b *Board) start(projects []project.Detail, force bool) (reads []*read[work], personal *read[work]) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	kept := make(map[string]*read[work], len(projects))
+	for _, p := range projects {
+		r := b.projects[p.Dir]
+		if b.stale(r, force) {
+			r = b.begin(func() work { return b.readProject(p) })
+		}
+		kept[p.Dir] = r
+		reads = append(reads, r)
+	}
+	b.projects = kept
+	if b.stale(b.personal, force) {
+		b.personal = b.begin(b.readPersonal)
+	}
+	return reads, b.personal
+}
+
+func (b *Board) stale(r *read[work], force bool) bool {
+	if r == nil {
+		return true
+	}
+	if r.running() {
+		return false
+	}
+	return force || b.now().Sub(r.value.ReadAt) > MaxAge
+}
+
+func (b *Board) begin(fn func() work) *read[work] {
+	r := &read[work]{done: make(chan struct{})}
+	go func() {
+		defer close(r.done)
+		r.value = fn()
+	}()
+	return r
+}
+
+func (b *Board) readProject(p project.Detail) work {
+	if p.Error != "" { // git cannot read the checkout, so kalfa cannot either
+		return work{Reading: Reading{ReadAt: b.now(), Errors: []string{p.Error}}}
+	}
+	var w work
+	var planProblems, itemProblems []string
+	var errs [3]error
+	b.side(
+		func() { w.tasks, errs[0] = b.src.Kalfa.Tasks(context.Background(), p.Dir) },
+		func() { w.plans, planProblems, errs[1] = b.src.Kalfa.Plans(context.Background(), p.Dir) },
+		func() {
+			w.deferred, itemProblems, errs[2] = b.src.Kalfa.Deferred(context.Background(), p.Dir, kalfa.LayerProject)
+		},
+	)
+	w.tasks = b.shown(w.tasks)
+	w.Reading = Reading{ReadAt: b.now(), Problems: slices.Concat(planProblems, itemProblems), Errors: texts(errs[:]...)}
+	return w
+}
+
+func (b *Board) readPersonal() work {
+	var w work
+	var problems []string
+	var err error
+	b.side(func() {
+		w.deferred, problems, err = b.src.Kalfa.Deferred(context.Background(), b.src.Home, kalfa.LayerPersonal)
+	})
+	w.Reading = Reading{ReadAt: b.now(), Problems: problems, Errors: texts(err)}
+	return w
+}
+
+// side runs each fn in a kalfa slot, side by side, and waits for all.
+func (b *Board) side(fns ...func()) {
+	var wg sync.WaitGroup
+	for _, fn := range fns {
+		wg.Go(func() {
+			b.runs <- struct{}{}
+			defer func() { <-b.runs }()
+			fn()
+		})
+	}
+	wg.Wait()
+}
+
+// shown are the Tasks the Board has room for, in its order: the open ones,
+// then the ones closed in the last ClosedDays days; the last written first.
+func (b *Board) shown(tasks []kalfa.Task) []kalfa.Task {
+	since := b.now().AddDate(0, 0, -ClosedDays).Format(time.DateOnly)
+	tasks = slices.DeleteFunc(tasks, func(t kalfa.Task) bool { return t.Status != kalfa.StatusOpen && t.Closed < since })
+	slices.SortStableFunc(tasks, func(x, y kalfa.Task) int {
+		if xo, yo := x.Status == kalfa.StatusOpen, y.Status == kalfa.StatusOpen; xo != yo {
+			if xo {
+				return -1
+			}
+			return 1
+		}
+		return cmp.Or(y.Updated.Compare(x.Updated), strings.Compare(x.ID, y.ID))
+	})
+	return tasks
+}
+
+func newProject(p project.Detail, w work, sessions []session.Info) Project {
+	out := Project{Name: p.Name, Dir: p.Dir, Tasks: []Task{}, Plans: list(w.plans), Deferred: list(w.deferred), Reading: w.Reading.lists()}
+	for _, t := range w.tasks {
+		task := Task{Task: t}
+		if i := worktreeOf(t, p.Worktrees); i >= 0 {
+			task.Worktree = p.Worktrees[i].Dir
+			task.Sessions = sessionsIn(i, p.Worktrees, sessions)
+		}
+		out.Tasks = append(out.Tasks, task)
+	}
+	return out
+}
+
+// worktreeOf is the checkout an open Task's branch is in, or -1.
+func worktreeOf(t kalfa.Task, worktrees []project.Worktree) int {
+	if t.Status != kalfa.StatusOpen || t.Branch == "" {
+		return -1
+	}
+	return slices.IndexFunc(worktrees, func(w project.Worktree) bool { return w.Branch == t.Branch && !w.Prunable })
+}
+
+// sessionsIn are the sessions in the i-th worktree. A worktree may lie inside
+// another one, so a session is in the deepest worktree around its folder.
+func sessionsIn(i int, worktrees []project.Worktree, sessions []session.Info) []string {
+	var ids []string
+	for _, s := range sessions {
+		dir := s.Dir
+		if real, err := filepath.EvalSymlinks(dir); err == nil { // git names a worktree by its real path
+			dir = real
+		}
+		at := -1
+		for j, w := range worktrees {
+			if within(dir, w.Dir) && (at < 0 || len(w.Dir) > len(worktrees[at].Dir)) {
+				at = j
+			}
+		}
+		if at == i {
+			ids = append(ids, s.ID)
+		}
+	}
+	return ids
+}
+
+func within(dir, root string) bool {
+	return dir == root || strings.HasPrefix(dir, strings.TrimSuffix(root, "/")+"/")
+}
+
+// list is s, or an empty list for nil: in JSON a list is never null.
+func list[T any](s []T) []T {
+	if s == nil {
+		return []T{}
+	}
+	return s
+}
+
+func (r Reading) lists() Reading {
+	r.Problems, r.Errors = list(r.Problems), list(r.Errors)
+	return r
+}
+
+func texts(errs ...error) []string {
+	var out []string
+	for _, err := range errs {
+		if err != nil {
+			out = append(out, err.Error())
+		}
+	}
+	return out
+}

@@ -50,6 +50,7 @@ func commands() []command {
 		{"prompt", "[-submit=false] <id> <text | ->", "send an Action prompt to a session", runPrompt},
 		{"close", "<id>", "end a session", runClose},
 		{"stop", "", "stop the core and every session", runStop},
+		{"board", "[-refresh] [-json]", "print the Tasks, Plans and deferred items of every Project", runBoard},
 		{"project", "<command> ...", "manage the Projects (booster project help)", runProject},
 	}
 }

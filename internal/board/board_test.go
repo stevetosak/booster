@@ -1,0 +1,341 @@
+package board
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/project"
+	"github.com/stevetosak/booster/internal/session"
+)
+
+var (
+	ctx  = context.Background()
+	noon = time.Date(2026, 12, 1, 12, 0, 0, 0, time.Local)
+)
+
+// fakeKalfa answers from tables, by folder, and counts the runs.
+type fakeKalfa struct {
+	tasks    map[string][]kalfa.Task
+	plans    map[string][]kalfa.Plan
+	deferred map[string][]kalfa.Deferred // by folder and layer, "dir layer"
+	problems map[string][]string
+	errs     map[string]error // by what is read and the folder, "tasks dir"
+	gate     chan struct{}    // when set, each run waits for it
+
+	runs, now, most atomic.Int32
+}
+
+func (f *fakeKalfa) run(what, dir string) error {
+	f.runs.Add(1)
+	n := f.now.Add(1)
+	defer f.now.Add(-1)
+	for m := f.most.Load(); n > m && !f.most.CompareAndSwap(m, n); m = f.most.Load() {
+	}
+	if f.gate != nil {
+		<-f.gate
+	}
+	return f.errs[what+" "+dir]
+}
+
+func (f *fakeKalfa) Tasks(_ context.Context, dir string) ([]kalfa.Task, error) {
+	return slices.Clone(f.tasks[dir]), f.run("tasks", dir)
+}
+
+func (f *fakeKalfa) Plans(_ context.Context, dir string) ([]kalfa.Plan, []string, error) {
+	return f.plans[dir], f.problems["plans "+dir], f.run("plans", dir)
+}
+
+func (f *fakeKalfa) Deferred(_ context.Context, dir string, layer kalfa.Layer) ([]kalfa.Deferred, []string, error) {
+	key := dir + " " + string(layer)
+	return f.deferred[key], f.problems["deferred "+key], f.run("deferred", key)
+}
+
+// world is a Board over tables that a test changes.
+type world struct {
+	kalfa    *fakeKalfa
+	projects []project.Detail
+	sessions []session.Info
+	now      time.Time
+	*Board
+}
+
+func newWorld(projects ...project.Detail) *world {
+	w := &world{kalfa: &fakeKalfa{}, projects: projects, now: noon}
+	w.Board = New(Sources{
+		Kalfa:    w.kalfa,
+		Projects: func() (project.Overview, error) { return project.Overview{Projects: w.projects}, nil },
+		Sessions: func() []session.Info { return w.sessions },
+		Home:     "/home/op",
+	})
+	w.Board.now = func() time.Time { return w.now }
+	return w
+}
+
+func (w *world) view(t *testing.T, force bool) View {
+	t.Helper()
+	v, err := w.View(ctx, force)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+func detail(name string, worktrees ...project.Worktree) project.Detail {
+	return project.Detail{Project: project.Project{Name: name, Dir: "/src/" + name}, Worktrees: worktrees}
+}
+
+func ids(tasks []Task) (out []string) {
+	for _, t := range tasks {
+		out = append(out, t.ID)
+	}
+	return out
+}
+
+func TestViewHoldsEveryProjectsWork(t *testing.T) {
+	w := newWorld(detail("app"), detail("lib"))
+	w.kalfa.tasks = map[string][]kalfa.Task{"/src/app": {{ID: "a", Status: "open"}}, "/src/lib": {{ID: "l", Status: "open"}}}
+	w.kalfa.plans = map[string][]kalfa.Plan{"/src/app": {{Path: "docs/plan.md"}}}
+	w.kalfa.deferred = map[string][]kalfa.Deferred{"/src/lib project": {{ID: "later"}}, "/home/op personal": {{ID: "quiz"}}}
+	w.kalfa.problems = map[string][]string{"plans /src/app": {"p.md: broken"}, "deferred /src/app project": {"x.md: broken"}, "deferred /home/op personal": {"y.md: broken"}}
+
+	got := w.view(t, false)
+	want := View{
+		Projects: []Project{
+			{Name: "app", Dir: "/src/app", Tasks: []Task{{Task: kalfa.Task{ID: "a", Status: "open"}}}, Plans: []kalfa.Plan{{Path: "docs/plan.md"}}, Deferred: []kalfa.Deferred{},
+				Reading: Reading{ReadAt: noon, Problems: []string{"p.md: broken", "x.md: broken"}, Errors: []string{}}},
+			{Name: "lib", Dir: "/src/lib", Tasks: []Task{{Task: kalfa.Task{ID: "l", Status: "open"}}}, Plans: []kalfa.Plan{}, Deferred: []kalfa.Deferred{{ID: "later"}},
+				Reading: Reading{ReadAt: noon, Problems: []string{}, Errors: []string{}}},
+		},
+		Personal: Personal{Deferred: []kalfa.Deferred{{ID: "quiz"}}, Reading: Reading{ReadAt: noon, Problems: []string{"y.md: broken"}, Errors: []string{}}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("View:\n got %+v\nwant %+v", got, want)
+	}
+	if n := w.kalfa.runs.Load(); n != 7 {
+		t.Errorf("%d kalfa runs, want 7: three per Project and the personal layer once", n)
+	}
+}
+
+func TestAnEmptyBoardHasNoNullInJSON(t *testing.T) {
+	for _, w := range []*world{newWorld(), newWorld(detail("app"))} {
+		b, err := json.Marshal(w.view(t, false))
+		if err != nil || strings.Contains(string(b), "null") {
+			t.Errorf("%s, %v", b, err)
+		}
+	}
+}
+
+func TestTasksShownAndTheirOrder(t *testing.T) {
+	at := func(h int) time.Time { return noon.Add(time.Duration(h) * time.Hour) }
+	w := newWorld(detail("app"))
+	w.kalfa.tasks = map[string][]kalfa.Task{"/src/app": {
+		{ID: "closed-today", Status: "closed", Closed: "2026-12-01", Updated: at(-1)},
+		{ID: "closed-at-the-limit", Status: "closed", Closed: "2026-11-17", Updated: at(-2)},
+		{ID: "closed-long-ago", Status: "closed", Closed: "2026-11-16", Updated: at(9)},
+		{ID: "open-old", Status: "open", Updated: at(-900)},
+		{ID: "open-new-b", Status: "open", Updated: at(-3)},
+		{ID: "open-new-a", Status: "open", Updated: at(-3)},
+	}}
+	want := []string{"open-new-a", "open-new-b", "open-old", "closed-today", "closed-at-the-limit"}
+	if got := ids(w.view(t, false).Projects[0].Tasks); !slices.Equal(got, want) {
+		t.Fatalf("got %q\nwant %q", got, want)
+	}
+}
+
+func TestAnOpenTaskNamesItsWorktreeAndSessions(t *testing.T) {
+	w := newWorld(detail("app",
+		project.Worktree{Dir: "/src/app", Branch: "main"},
+		project.Worktree{Dir: "/src/app/.trees/nested", Branch: "feat/nested"},
+		project.Worktree{Dir: "/src/app-feature", Branch: "feat/side"},
+		project.Worktree{Dir: "/src/gone", Branch: "feat/gone", Prunable: true},
+		project.Worktree{Dir: "/src/detached", Detached: true},
+	))
+	w.kalfa.tasks = map[string][]kalfa.Task{"/src/app": {
+		{ID: "1-main", Status: "open", Branch: "main"},
+		{ID: "2-nested", Status: "open", Branch: "feat/nested"},
+		{ID: "3-side", Status: "open", Branch: "feat/side"},
+		{ID: "4-gone", Status: "open", Branch: "feat/gone"},
+		{ID: "5-none", Status: "open", Branch: "feat/none"},
+		{ID: "6-no-branch", Status: "open"},
+		{ID: "7-closed", Status: "closed", Branch: "main", Closed: "2026-12-01"},
+	}}
+	for id, dir := range map[string]string{"s-main": "/src/app", "s-sub": "/src/app/internal", "s-nested": "/src/app/.trees/nested/x", "s-side": "/src/app-feature", "s-else": "/src/app-other", "s-up": "/src"} {
+		w.sessions = append(w.sessions, session.Info{ID: id, Dir: dir})
+	}
+	slices.SortFunc(w.sessions, func(a, b session.Info) int { return strings.Compare(a.ID, b.ID) })
+
+	type where struct {
+		worktree string
+		sessions []string
+	}
+	want := map[string]where{
+		"1-main":   {"/src/app", []string{"s-main", "s-sub"}},
+		"2-nested": {"/src/app/.trees/nested", []string{"s-nested"}},
+		"3-side":   {"/src/app-feature", []string{"s-side"}},
+		"4-gone":   {}, "5-none": {}, "6-no-branch": {}, "7-closed": {},
+	}
+	for _, task := range w.view(t, false).Projects[0].Tasks {
+		if got := (where{task.Worktree, task.Sessions}); !reflect.DeepEqual(got, want[task.ID]) {
+			t.Errorf("%s: got %+v, want %+v", task.ID, got, want[task.ID])
+		}
+	}
+
+	// The place is of this moment, also when the Tasks come from the cache.
+	runs := w.kalfa.runs.Load()
+	w.sessions = []session.Info{{ID: "s-new", Dir: "/src/app-feature"}}
+	w.projects[0].Worktrees[0].Branch = "feat/none"
+	got := w.view(t, false).Projects[0].Tasks
+	if got[0].Worktree != "" || !slices.Equal(got[2].Sessions, []string{"s-new"}) || got[4].Worktree != "/src/app" {
+		t.Errorf("after the sessions and worktrees changed: %+v", got)
+	}
+	if w.kalfa.runs.Load() != runs {
+		t.Error("the join read kalfa again")
+	}
+}
+
+func TestASessionBehindASymbolicLink(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, link := filepath.Join(root, "app"), filepath.Join(root, "link")
+	if err := errors.Join(os.Mkdir(dir, 0o755), os.Symlink(dir, link)); err != nil {
+		t.Fatal(err)
+	}
+	w := newWorld(project.Detail{Project: project.Project{Name: "app", Dir: dir}, Worktrees: []project.Worktree{{Dir: dir, Branch: "main"}}})
+	w.kalfa.tasks = map[string][]kalfa.Task{dir: {{ID: "a", Status: "open", Branch: "main"}}}
+	w.sessions = []session.Info{{ID: "s", Dir: link}}
+	if got := w.view(t, false).Projects[0].Tasks[0].Sessions; !slices.Equal(got, []string{"s"}) {
+		t.Errorf("sessions %q", got)
+	}
+}
+
+func TestReadsAgainOnlyWhenOldOrForced(t *testing.T) {
+	w := newWorld(detail("app"))
+	runs := func(what string, want int32) {
+		t.Helper()
+		if n := w.kalfa.runs.Swap(0); n != want {
+			t.Errorf("%s: %d kalfa runs, want %d", what, n, want)
+		}
+	}
+	w.view(t, false)
+	runs("the first view", 4)
+	w.now = noon.Add(MaxAge)
+	w.view(t, false)
+	runs("at MaxAge", 0)
+	w.now = noon.Add(MaxAge + time.Second)
+	if got := w.view(t, false); !got.Projects[0].ReadAt.Equal(w.now) || !got.Personal.ReadAt.Equal(w.now) {
+		t.Errorf("the view does not say when it was read: %+v", got)
+	}
+	runs("past MaxAge", 4)
+	w.view(t, true)
+	runs("forced", 4)
+	w.projects = append(w.projects, detail("new"))
+	w.view(t, false)
+	runs("a new Project", 3)
+	w.projects = w.projects[:1]
+	w.view(t, false)
+	w.projects = append(w.projects, detail("new"))
+	runs("a Project off the list", 0)
+	w.view(t, false)
+	runs("a Project on the list again", 3)
+}
+
+func TestClientsShareARead(t *testing.T) {
+	w := newWorld(detail("app"))
+	w.kalfa.gate = make(chan struct{})
+	var wg sync.WaitGroup
+	for i := range 10 {
+		wg.Go(func() { w.view(t, i%2 == 0) })
+	}
+	// The first client's reads wait at the gate; give the others time to ask.
+	for w.kalfa.now.Load() < 4 {
+		time.Sleep(time.Millisecond)
+	}
+	time.Sleep(50 * time.Millisecond)
+	close(w.kalfa.gate)
+	wg.Wait()
+	if n := w.kalfa.runs.Load(); n != 4 {
+		t.Errorf("%d kalfa runs for ten clients, want 4", n)
+	}
+}
+
+func TestAtMostFourKalfaAtOnce(t *testing.T) {
+	var details []project.Detail
+	for _, n := range []string{"a", "b", "c", "d", "e", "f"} {
+		details = append(details, detail(n))
+	}
+	w := newWorld(details...)
+	w.kalfa.gate = make(chan struct{})
+	done := make(chan struct{})
+	go func() { defer close(done); w.view(t, false) }()
+	time.Sleep(50 * time.Millisecond)
+	close(w.kalfa.gate)
+	<-done
+	if runs, most := w.kalfa.runs.Load(), w.kalfa.most.Load(); runs != 19 || most != 4 {
+		t.Errorf("%d runs, at most %d at once; want 19 and 4", runs, most)
+	}
+}
+
+func TestAClientThatLeavesDoesNotEndTheRead(t *testing.T) {
+	w := newWorld(detail("app"))
+	w.kalfa.gate = make(chan struct{})
+	gone, leave := context.WithCancel(ctx)
+	go func() {
+		for w.kalfa.now.Load() < 4 {
+			time.Sleep(time.Millisecond)
+		}
+		leave()
+	}()
+	if _, err := w.View(gone, false); !errors.Is(err, context.Canceled) {
+		t.Fatalf("View: %v", err)
+	}
+	close(w.kalfa.gate)
+	w.view(t, false)
+	if n := w.kalfa.runs.Load(); n != 4 {
+		t.Errorf("%d kalfa runs, want 4: the next client takes the read that ran", n)
+	}
+}
+
+func TestAFaultHidesNothingElse(t *testing.T) {
+	w := newWorld(detail("app"), detail("lib"), project.Detail{Project: project.Project{Name: "gone", Dir: "/src/gone"}, Error: "git: no such folder"})
+	w.kalfa.tasks = map[string][]kalfa.Task{"/src/lib": {{ID: "l", Status: "open"}}}
+	w.kalfa.plans = map[string][]kalfa.Plan{"/src/app": {{Path: "docs/plan.md"}}}
+	w.kalfa.errs = map[string]error{
+		"tasks /src/app": errors.New("a record is broken"), "deferred /src/app project": errors.New("the plans Module is off"),
+		"deferred /home/op personal": errors.New("no home"),
+	}
+	v := w.view(t, false)
+	app, lib, gone := v.Projects[0], v.Projects[1], v.Projects[2]
+	if !slices.Equal(app.Errors, []string{"a record is broken", "the plans Module is off"}) || len(app.Plans) != 1 {
+		t.Errorf("app: %+v", app)
+	}
+	if len(lib.Errors) != 0 || !slices.Equal(ids(lib.Tasks), []string{"l"}) {
+		t.Errorf("lib: %+v", lib)
+	}
+	if !slices.Equal(gone.Errors, []string{"git: no such folder"}) {
+		t.Errorf("gone: %+v", gone)
+	}
+	if !slices.Equal(v.Personal.Errors, []string{"no home"}) {
+		t.Errorf("personal: %+v", v.Personal)
+	}
+	if n := w.kalfa.runs.Load(); n != 7 {
+		t.Errorf("%d kalfa runs, want 7: none in a checkout git cannot read", n)
+	}
+
+	w.src.Projects = func() (project.Overview, error) { return project.Overview{}, errors.New("projects.json is broken") }
+	if _, err := w.View(ctx, false); err == nil || err.Error() != "projects.json is broken" {
+		t.Errorf("View with a broken registry: %v", err)
+	}
+}

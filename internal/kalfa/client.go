@@ -1,0 +1,135 @@
+// Package kalfa reads Tasks, Plans and deferred items from kalfa through its
+// command line. booster does not read kalfa's files.
+package kalfa
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"regexp"
+	"strings"
+	"syscall"
+	"time"
+)
+
+// ErrNotInstalled means the PATH has no kalfa.
+var ErrNotInstalled = errors.New("kalfa is not installed")
+
+// Client runs kalfa. Its methods may run side by side.
+type Client struct {
+	Command string        // the program; "kalfa" when empty
+	Env     []string      // its environment; nil is the process's own
+	Timeout time.Duration // bounds one run; 10 s when zero
+}
+
+const defaultTimeout = 10 * time.Second
+
+// Tasks are the Tasks of the repository around dir, the closed ones too.
+func (c *Client) Tasks(ctx context.Context, dir string) ([]Task, error) {
+	var doc struct {
+		Tasks []Task `json:"tasks"`
+	}
+	err := c.run(ctx, dir, &doc, "task", "list")
+	return doc.Tasks, err
+}
+
+// Plans are the open Plans of the repository around dir, and the faults kalfa
+// found on Plan pages it left out.
+func (c *Client) Plans(ctx context.Context, dir string) (plans []Plan, problems []string, err error) {
+	var doc struct {
+		Plans    []Plan   `json:"plans"`
+		Problems []string `json:"problems"`
+	}
+	err = c.run(ctx, dir, &doc, "plan", "list")
+	return doc.Plans, doc.Problems, err
+}
+
+// Deferred are the open deferred items of one layer as dir sees it, and the
+// faults kalfa found in items it left out.
+func (c *Client) Deferred(ctx context.Context, dir string, layer Layer) (items []Deferred, problems []string, err error) {
+	var doc struct {
+		Items    []Deferred `json:"items"`
+		Problems []string   `json:"problems"`
+	}
+	err = c.run(ctx, dir, &doc, "defer", "list", "--layer", string(layer))
+	return doc.Items, doc.Problems, err
+}
+
+// run runs `kalfa <args> --json` in dir and reads its document into doc.
+func (c *Client) run(ctx context.Context, dir string, doc any, args ...string) error {
+	command, timeout := c.Command, c.Timeout
+	if command == "" {
+		command = "kalfa"
+	}
+	if timeout == 0 {
+		timeout = defaultTimeout
+	}
+	// With no folder, exec would name the program as the missing file.
+	if _, err := os.Stat(dir); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, command, append(args, "--json")...)
+	cmd.Dir, cmd.Env = dir, c.Env
+	// kalfa runs git; on a timeout the whole group ends.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	cmd.WaitDelay = time.Second
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	err := cmd.Run()
+	what := strings.Join(args, " ")
+	switch {
+	case errors.Is(err, exec.ErrNotFound):
+		return ErrNotInstalled
+	case errors.Is(ctx.Err(), context.DeadlineExceeded):
+		return fmt.Errorf("kalfa %s did not answer within %s", what, timeout)
+	case err != nil:
+		return fmt.Errorf("kalfa %s: %s", what, reason(err, stderr.String(), args[0]))
+	}
+	var head struct {
+		Schema int `json:"schema"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &head); err != nil {
+		return fmt.Errorf("kalfa %s printed no JSON document: %w", what, err)
+	}
+	if head.Schema != schema {
+		return fmt.Errorf("kalfa %s printed schema %d, this booster reads schema %d", what, head.Schema, schema)
+	}
+	if err := json.Unmarshal(stdout.Bytes(), doc); err != nil {
+		return fmt.Errorf("kalfa %s: %w", what, err)
+	}
+	return nil
+}
+
+// nodeError is the line in which Node names the error that ended a program.
+var nodeError = regexp.MustCompile(`(?m)^([A-Z]\w*)?Error: .*$`)
+
+// reason is why a run of `kalfa <command> …` failed, in one line: the first
+// line kalfa wrote to stderr (its usage may follow), or Node's error line,
+// which comes after a piece of source code.
+func reason(err error, stderr, command string) string {
+	if line := nodeError.FindString(stderr); line != "" {
+		if strings.HasPrefix(line, "SyntaxError") {
+			line += " (the Node on the PATH may be too old for kalfa)"
+		}
+		return clip(line, 300)
+	}
+	first, _, _ := strings.Cut(strings.TrimSpace(stderr), "\n")
+	if first == "" {
+		return err.Error()
+	}
+	return clip(strings.TrimPrefix(first, "kalfa "+command+": "), 300)
+}
+
+func clip(s string, max int) string {
+	if r := []rune(s); len(r) > max {
+		return string(r[:max-1]) + "…"
+	}
+	return s
+}

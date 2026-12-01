@@ -39,6 +39,9 @@ no separate Herdr or ttt window.
 | 16 | How the Board reads kalfa | Through kalfa's CLI, with new `--json` output; booster does not read kalfa's files (2026-11-22) |
 | 17 | Instances | Every build is the dev instance unless `make install` stamps it as the main one; `BOOSTER_INSTANCE` names another for one run; each instance has its own runtime, state and config folders, so a dev instance has its own Project list (2026-11-22) |
 | 18 | Agent state | The agents report it (working, waiting for the Operator, idle), with the reporting added to each session at start: Claude Code hooks through `--settings` that run `booster hook`, a booster pi extension through `--extension`; nothing goes into the Operator's global settings (2026-11-22) |
+| 19 | What the Board holds | The Tasks, open Plans and open deferred items of every Project (closed Tasks for 14 days), the personal deferred items once; an open Task with the worktree that has its branch and the live sessions in it (2026-12-01) |
+| 20 | How fresh the Board is | The core keeps each Project's answer and runs kalfa again only when a client asks and the answer is older than 60 s or the client forces it, at most 4 kalfa at once, one read for all clients. A full read of 9 Projects took 1.1 s and 5.3 s of CPU, so the window's 2 s poll cannot carry it. Watching kalfa's folders would tie booster to its file layout; a batch command in kalfa may come later behind the same API (2026-12-01) |
+| 21 | The core's environment | A core not started through a terminal runs the login shell once and gives its environment to kalfa and the sessions: the desktop session's PATH has Node 14, on which kalfa does not start. Own code; `haroldadmin/pathfix` (last change 2020) appends the shell's PATH, so the old Node would still win (2026-12-01) |
 
 ## 1. Platform spike
 
@@ -83,6 +86,7 @@ space`) still sees only Herdr (see 13).
 - [x] Sessions: a session id per agent, the session list saved, resume after a core restart, a separate instance for development builds (see 14 and 17); the agent's state (working, idle, waiting for the Operator) is shaped as its own design question (see 18). The Operator's check: a Claude Code and a pi session showed their conversation after `booster stop` and a new start. A Claude Code session that got no message has nothing to resume and starts new with the same id.
 - [x] `--json` output in kalfa for `task list`, `task show`, `plan` and `defer`, in the kalfa repository (see 16). `task`, `plan` and `defer` each have it on `list` and `show`: one document on one line with a `schema` number, and kalfa's `src/cli/json.ts` is the contract. A repository without Plans gives an empty list, a broken Plan page or deferred item is named in `problems`, and a broken Task Record still fails the whole command.
 - [ ] The Board: the Tasks of every Project, from kalfa's CLI.
+- [ ] Agent state: the agents report working, waiting for the Operator or idle to the core (see 18), and the Board shows it; the one-day check without Herdr needs it (2026-12-01).
 - [ ] The minimal window: a Project switcher, session tabs per Project, the Board as a list.
 - [ ] The Operator's one-day check without Herdr.
 

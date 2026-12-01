@@ -11,10 +11,13 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/core"
+	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/session/ptyhost"
+	"github.com/stevetosak/booster/internal/shellenv"
 	"github.com/stevetosak/booster/internal/window"
 
 	// Its init chooses the integrated GPU before Wails reads the environment;
@@ -57,15 +60,23 @@ func runCore(e env, args []string) error {
 	if err != nil {
 		return err
 	}
+	environ := childEnviron(webviewgpu.OriginalEnviron())
 	host := ptyhost.New(ptyhost.Options{
 		Programs:  programs(),
-		Env:       webviewgpu.OriginalEnviron(),
+		Env:       environ,
 		StateFile: filepath.Join(state, "sessions.json"),
 	})
+	projects := project.NewRegistry(filepath.Join(config, "projects.json"))
 	srv, err := core.Listen(core.Config{
-		Paths:      e.paths(),
-		Backend:    host,
-		Projects:   project.NewRegistry(filepath.Join(config, "projects.json")),
+		Paths:    e.paths(),
+		Backend:  host,
+		Projects: projects,
+		Board: board.New(board.Sources{
+			Kalfa:    &kalfa.Client{Env: project.WithoutRepoEnv(environ)},
+			Projects: projects.Overview,
+			Sessions: host.List,
+			Home:     homeDir(),
+		}),
 		PageOrigin: window.PageOrigin,
 	})
 	if err != nil {
@@ -86,6 +97,24 @@ func runCore(e env, args []string) error {
 	srv.Serve()
 	log.Printf("core %d stopped", os.Getpid())
 	return nil
+}
+
+// childEnviron is the environment of the core's children (the sessions,
+// kalfa): environ, the one the core got, or the login shell's when the core
+// was not started through a terminal. The core finds programs by its own PATH,
+// so that one follows.
+func childEnviron(environ []string) []string {
+	if shellenv.FromTerminal(environ) {
+		return environ
+	}
+	resolved, err := shellenv.Resolve(environ, shellenv.Timeout)
+	if err != nil {
+		log.Printf("the login shell's environment: %v; the core's children get its own", err)
+		return environ
+	}
+	log.Printf("not started through a terminal: the core's children get the login shell's environment")
+	_ = os.Setenv("PATH", shellenv.Get(resolved, "PATH"))
+	return resolved
 }
 
 // programs are the session kinds. Claude Code takes a new session id with
