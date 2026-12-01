@@ -112,13 +112,13 @@ func TestClaudePermission(t *testing.T) {
 	t.Run("the hook before the title", func(t *testing.T) {
 		script(t, true, "title ◐ x => working", "report asked Bash => working", "title ◑ x => working", "title ✳ x => waiting: Bash", "title ◑ x => working", "title ✳ x => idle")
 	})
-	for _, key := range []string{`"\x1b"`, `"\x03"`, `"\x1b[27u"`, `"\x1b[27;1u"`, `"\x1b[27;1:1u"`, `"\x1b[99;5u"`, `"\x1b[99;5:1u"`} {
+	for _, key := range []string{`"\x1b"`, `"\x1b[27u"`, `"\x1b[27;1u"`, `"\x1b[27;1:1u"`} {
 		t.Run("dismissed with "+key, func(t *testing.T) {
 			script(t, true, append(asks, "type "+key+" => idle")...)
 		})
 	}
 	t.Run("other keys", func(t *testing.T) {
-		for _, key := range []string{`"\x1b[A"`, `"2"`, `"\x1b[27;1:3u"`, `"\x1b\x1b"`, `"a\x03"`, `"\x1bOA"`, `"\x1b[200~x\x1b[201~"`, `""`} {
+		for _, key := range []string{`"\x03"`, `"\x1b[99;5u"`, `"\x1b[A"`, `"2"`, `"\x1b[27;1:3u"`, `"\x1b\x1b"`, `"a\x03"`, `"\x1bOA"`, `"\x1b[200~x\x1b[201~"`, `""`} {
 			script(t, true, append(asks, "type "+key+" => waiting: Bash")...)
 		}
 	})
@@ -178,6 +178,10 @@ func TestClaudeWithoutGlyphs(t *testing.T) {
 		"report started => idle", "title Claude Code => idle", "report prompted => working",
 		"report asked Bash => waiting: Bash", "report prompted => working", "report finished => idle",
 		"report prompted => working", `type "x" => working`, `type "\x1b" => idle`,
+		"report prompted => working", `type "\x03" => idle`, "report prompted => working", `type "\x1b[99;5u" => idle`, "report prompted => working", `type "\x1b[99;5:1u" => idle`,
+		"report prompted => working", `type "x\x03" => working`, `type "\x03x" => working`, `type "\x1b[99;5:3u" => working`,
+		"report asked Bash => waiting: Bash", `type "\x03" => waiting: Bash`, "report answered => working",
+		"report asked Bash => waiting: Bash", `type "\x1b" => idle`,
 		"report prompted => working", "report started => idle",
 	)
 }

@@ -178,17 +178,23 @@ func (t *Tracker) Title(title string) {
 	t.update()
 }
 
-// Input takes what the Operator typed. A single Esc or Ctrl+C dismisses a
-// question, and Claude Code reports nothing then.
+// Input takes what the Operator typed. A single Esc dismisses a question, and
+// Claude Code reports nothing then; Ctrl+C leaves a question open. Both
+// interrupt a turn, which no hook says either.
 func (t *Tracker) Input(input []byte) {
-	if !t.titles || !dismisses(string(input)) {
+	if !t.titles {
+		return
+	}
+	esc := escKey.Match(input)
+	if !esc && !ctrlCKey.Match(input) {
 		return
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.asks = 0
-	// With no title, Esc ends the turn as well: no hook would say so.
-	if t.glyph == noGlyph {
+	if esc {
+		t.asks = 0
+	}
+	if t.asks == 0 {
 		t.turn = false
 	}
 	t.update()
@@ -248,8 +254,9 @@ func glyphOf(title string) glyph {
 	return noGlyph
 }
 
-// dismissKeys are Esc and Ctrl+C, as a terminal sends them and as it does with
-// the kitty keyboard protocol on.
-var dismissKeys = regexp.MustCompile(`^(\x1b|\x03|\x1b\[27(;1(:1)?)?u|\x1b\[99;5(:1)?u)$`)
-
-func dismisses(input string) bool { return dismissKeys.MatchString(input) }
+// The keys as a terminal sends them and as it does with the kitty keyboard
+// protocol on.
+var (
+	escKey   = regexp.MustCompile(`^(\x1b|\x1b\[27(;1(:1)?)?u)$`)
+	ctrlCKey = regexp.MustCompile(`^(\x03|\x1b\[99;5(:1)?u)$`)
+)
