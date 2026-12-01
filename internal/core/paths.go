@@ -17,7 +17,7 @@ type Paths struct {
 	Socket string // the Unix listener (mode 0600)
 	Info   string // Info as JSON (mode 0600)
 	Lock   string // held while a core runs
-	Log    string // the detached core's stdout and stderr
+	Log    string // the detached core's stdout and stderr, and how it was started
 }
 
 // Info tells the window how to reach the core's TCP listener.

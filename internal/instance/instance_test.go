@@ -33,6 +33,9 @@ func TestFolders(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", "/s")
 	t.Setenv("XDG_CONFIG_HOME", "/c")
 	for _, c := range []struct{ name, folder string }{{Main, "booster"}, {Dev, "booster-dev"}} {
+		if unit := (Instance{Name: c.name}).CoreUnit(); unit != c.folder+"-core" {
+			t.Errorf("%s: the core's unit is %s", c.name, unit)
+		}
 		i := Instance{Name: c.name}
 		state, _ := i.StateDir()
 		config, _ := i.ConfigDir()

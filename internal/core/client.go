@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"syscall"
 	"time"
 
@@ -155,8 +154,8 @@ func (c *Client) doContext(ctx context.Context, method, path string, in, out any
 }
 
 // Ensure returns the running core's Info, and first starts a detached core
-// (`self core`, in its own session, with env) when none answers.
-func Ensure(p Paths, self string, env []string) (Info, error) {
+// as l says when none answers.
+func Ensure(p Paths, l Launch) (Info, error) {
 	c := NewClient(p)
 	if c.Ping() == nil {
 		return ReadInfo(p)
@@ -169,14 +168,9 @@ func Ensure(p Paths, self string, env []string) (Info, error) {
 		return Info{}, err
 	}
 	defer logf.Close()
-	cmd := exec.Command(self, "core")
-	cmd.Env = env
-	cmd.Stdout, cmd.Stderr = logf, logf
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} // the core outlives the window and its terminal
-	if err := cmd.Start(); err != nil {
-		return Info{}, fmt.Errorf("start the core: %w", err)
+	if err := l.start(logf); err != nil {
+		return Info{}, err
 	}
-	_ = cmd.Process.Release()
 
 	// The core first runs the login shell when it starts outside a terminal.
 	deadline := time.Now().Add(shellenv.Timeout + 5*time.Second)

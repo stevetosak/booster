@@ -47,6 +47,7 @@ no separate Herdr or ttt window.
 | 24 | Notifications | The core sends them over D-Bus (`godbus`, already in the build through Wails) when an agent starts to wait or ends its turn, unless the window shows that session in focus; sound only for waiting; a click opens the session. The core is the only part that sees each change when the window is closed, which Wails' notification service does not cover (2026-12-01) |
 | 25 | The window's terminals and state | Every session stays attached and only the shown terminal has the WebGL renderer, since WebKitGTK keeps 16 WebGL contexts per page; the core pushes the state over one WebSocket; the page's logic is tested with Vitest (2026-12-01) |
 | 26 | What else the day needs | In the window step: copy and paste, OSC 52 (write only), links in the browser, one window per instance, a desktop entry in `make install`. The Action prompt bar and the folder field leave the window, the prompt API stays. Splits, drag and drop and themes stay out (2026-12-01) |
+| 27 | Where the core runs | The window starts the core as its own transient systemd user service per instance (`booster-core`, `booster-<instance>-core`) through `systemd-run --user`, with the window's environment, and forks it only without a user systemd. A fork stayed in the cgroup of what started the window: GNOME moves only the window into its app scope, so the core and every agent sat in GNOME Shell's own service, which ends all its processes when the shell crashes, and from a terminal in Herdr they sat in Herdr's service (2026-12-01) |
 
 ## 1. Platform spike
 
