@@ -1,0 +1,185 @@
+---
+title: "booster: the design of the window"
+description: "The places of booster's full window (the Board of every Project, a Project with its agents' room and code room), how an agent asks for attention, the look as a tosak theme, the keys, and what the core needs for it."
+type: design
+status: proposed
+topics: [ide, ui]
+---
+
+The window is built for the Operator's day: most of the time agents work in
+several Projects at once, and the Operator moves between watching them,
+answering them and reading their code. The design was shaped in three rounds
+of a clickable mockup with the Operator (2026-12-01 and 2026-12-02); the
+mockup in [`design/mockup/`](../design/mockup/index.html) is the reference for
+everything this page names, and its `tokens.css` holds the values of the
+theme. It shows real material: the Operator's Projects, booster's own
+sessions, Tasks and notes.
+
+## The places
+
+The window opens on the **Board of every Project**: one row per Project with
+its Tasks (each with its Next and the state of its session), its open Plans
+(each with a meter of done steps) and a count of deferred items. Long lists
+fold to "3 more Tasks"; Projects with nothing open share one line at the foot.
+The Project the Operator came from is the first row and is marked; the other
+rows keep the rail's order. A filter narrows the rows, and "Read again" forces
+a new read from kalfa past the core's 60 s cache. A click on a Task goes to
+its session, or starts one in its worktree.
+
+The Operator's **notes** sit in a pane of their own at the right of the Board
+page, apart from kalfa's items: the current Project first, each note with its
+text, when it was written and what the window showed then, and its two ways
+out, Send to a session and New session. Sent notes fold under a count.
+
+On the left, the **Project rail** lists the Board as its first row and then
+every Project in the Operator's own order: a row moves by drag, or by
+Alt+Shift+Up and Down when it has the focus, and a new Project goes to the
+end. Rows never move by themselves. Each row carries one mark, the strongest
+agent state of the Project, and a count of its open notes. Switch Project and
+the Board keep the same order, so there is one order to learn.
+
+A **Project** fills the window with one of its two rooms, one key apart:
+
+- The **agents' room** shows the Project's sessions as tabs (state mark, name,
+  close) and the selected session's terminal. A button at the end of the tab
+  strip counts the worktree's changes ("4 files +26 -6") and opens their
+  review in the code room. The rail stays open here by default.
+- The **code room** shows open files as tabs, the editor with its breadcrumb
+  and the session that changed the file, and the review as a split diff with
+  F7 and Shift+F7 between changes. Files and Changes ("since main, by the
+  session …") are its tool windows. Selected lines offer Ask why and Note.
+
+The room switch in the middle of the top bar carries what the other room
+holds: the Agents side shows how many agents wait, the Code side how many
+files changed. The rest of the top bar is the Project widget (Switch
+Project), the branch, Search, Note and a chip that counts the waiting agents
+and goes to the next one. The status bar names the branch and folder, the
+cursor and language in the code room, and the counts of working and waiting
+agents.
+
+Tool windows sit on the edges, as in JetBrains: Projects, Files and Changes
+on the left stripe, Ask about code on the right. Overlays open over any
+place: **Search Everywhere** (Projects, Files, Symbols, Sessions, Notes,
+Actions), **Switch Project**, **Recent** (sessions and files together, with a
+Changed view) and the **note box**.
+
+**Ask about code** answers in a drawer on the right of the code room. booster
+runs headless Claude Code (`claude -p`) once in the Project's worktree with
+read-only tools and the selected lines as the prompt, and streams the answer
+into the drawer; a follow-up goes on in the same run. The run is not an Agent
+session: it has no tab and no mark, and the sessions that work in the
+worktree are not touched. The answer is kept as a note or sent to an agent.
+
+Rejected on the way: a Projects home of live blocks with terminal previews
+(too much per Project, "unintuitive and cluttered"), Project tabs on top like
+Herdr workspaces, the Board and the notes as tool windows hidden on a stripe,
+the notes as a Board column, and the Elsewhere place for folders outside any
+Project.
+
+## Attention
+
+An agent's state has one shape and one colour wherever it shows: on the rail,
+the tabs, the Board, Search and the status bar.
+
+| State | Mark | Colour |
+|---|---|---|
+| Working | a dot that breathes slowly | sky cyan, hue 215 |
+| Waiting for the Operator | a larger dot with a halo | amber, hue 78 |
+| Idle | a dot | grey |
+| Shell | a ring | grey |
+
+Amber is the one state that asks the Operator to act, so nothing else in the
+window is amber. Working has a calm colour of its own because agents work most
+of the day: in the tosak magenta it would sit on many rows at once and look
+like the current place. Magenta marks only where the Operator is (the current
+rail row, the pressed room, the selected tab, the focus) and the one primary
+action of a panel. Ctrl+Shift+J goes to the next waiting agent from anywhere,
+and the core's notifications cover the window when it is closed or not in
+focus.
+
+## The look
+
+booster is a tosak application with its own theme: it takes the role names
+of the tosak design system (`tosak-net/packages/design`) and gives them dark
+values. The ground keeps tosak's studio hue (250); the accent is tosak's
+magenta (354), lifted for a dark ground. The interface is set in Rethink Sans
+and code in JetBrains Mono. The window is dark only.
+
+| Token | Meaning |
+|---|---|
+| `paper-deep` | the agents' room and the Board, one step darker than the code room, so the room shows at the edge of the eye |
+| `paper` to `paper-4` | the code room, then raised surfaces, hover and the selected row |
+| `ink`, `ink-2`, `muted`, `faint` | text, from the main line to hints |
+| `rule`, `rule-strong` | dividers; `edge` is the 3:1 edge of a field |
+| `accent` | the current place, the focus, a primary action |
+| `working`, `waiting`, `idle` | the agent states |
+| `ok`, `stop` | done and added lines; a fault and removed lines |
+| `git-modified`, `git-added`, `git-untracked` | files in the tree and the changes |
+| `diff-add`, `diff-del` and their `-word` forms | the review's line and word grounds |
+| `syn-*` | code |
+
+The scale is dense and fixed for a desktop tool: rows 28 px, tabs 36 px, the
+top bar 44 px, tool windows 300 px, the drawer 360 px. Rows below the 32 px
+that touch screens need are waived on purpose: booster runs with keys and a
+mouse at JetBrains' density.
+
+## Keys
+
+The terminal owns Ctrl+letter, since shells and agents use it, so booster's
+own commands are Ctrl+Shift+letter, the same in both rooms and caught before
+the terminal sees them. The physical key counts, not its character, so the
+keys hold with a Cyrillic layout. While the editor has the focus it also takes
+JetBrains' editor keys; the terminal keeps all of its own.
+
+| Keys | Command |
+|---|---|
+| Ctrl+Shift+Space | switch the room |
+| Ctrl+Shift+B | the Board, and back to the same Project and tool window |
+| Ctrl+Shift+P | Switch Project |
+| Ctrl+Shift+T, Ctrl+Shift+W | a new tab, close the tab |
+| Ctrl+Shift+R | rename the tab |
+| Alt+1 to 9, Ctrl+Tab, Ctrl+Shift+Tab | go to a tab, the next, the one before |
+| Ctrl+Shift+J | the next waiting agent |
+| Ctrl+Shift+N | write a note (Ctrl+Enter saves, Esc keeps the draft) |
+| Ctrl+Shift+E | Recent; again moves down the list |
+| Ctrl+Shift+F | search here: the scrollback in a terminal, find in files in the code room |
+| Ctrl+Shift+Y | ask about the selected code |
+| Ctrl+Shift+1 to 3 | the Projects, Files and Changes tool windows |
+| Ctrl+Shift+C, Ctrl+Shift+V | copy and paste in a terminal |
+| Shift Shift | Search Everywhere |
+| Esc | close the overlay, then the drawer |
+| Alt+Shift+Up, Alt+Shift+Down | move the focused rail row |
+
+| Keys, in the editor | Command |
+|---|---|
+| Ctrl+B, Ctrl+click | go to the definition |
+| Ctrl+F, Ctrl+G | find in the file, go to a line |
+| Ctrl+E | Recent |
+| Ctrl+Alt+Left, Ctrl+Alt+Right | back, forward |
+| F7, Shift+F7 | the next change, the one before, in a review |
+
+The full JetBrains keymap in the code room was rejected: Alt+1 would open a
+tab in one room and a tool window in the other.
+
+## States
+
+Every place has a loading, an empty and a "core lost" state besides its full
+one. Loading draws grey bars in the shape of the content. An empty place says
+what will fill it and how ("Ctrl+Shift+N writes one from anywhere"). When the
+core does not answer, a banner over the main area says so, counts down to the
+window's next start of the core with a Try now button, and the status bar
+shows Core lost; the sessions come back when the core does.
+
+## What the core needs
+
+Most of the window reads what the core already serves: Projects, sessions and
+their state, the Board, notes and notifications. Four things are new:
+
+- the rail's order, saved in the Project registry and changed through the API;
+- the git state of each worktree (changed files with their counts, the diff
+  against the main branch, the session that works in the worktree) for the room
+  switch, the Changes tool window and the review;
+- the Ask run: one headless Claude Code per question in the worktree, with
+  read-only tools, its output streamed to the page and resumed for a
+  follow-up;
+- the recent list of sessions and files, kept across a restart of the window.
