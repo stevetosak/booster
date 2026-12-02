@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { foundRows, parentOf, startDir, usedRows } from "./folders";
+import { firstText, foundRows, parentOf, startDir, usedRows } from "./folders";
 
 const home = "/home/op";
 
@@ -48,4 +48,13 @@ test.each([
   [" /srv/x ", "/srv/x"],
 ])("startDir %j", (text, want) => {
   expect(startDir(text, home)).toBe(want);
+});
+
+test.each([
+  ["/home/op", "~/"],
+  ["/home/op/Projects", "~/Projects/"],
+  ["/srv", "/srv/"],
+  ["/", "/"],
+])("firstText %j", (dir, want) => {
+  expect(firstText(dir, home)).toBe(want);
 });

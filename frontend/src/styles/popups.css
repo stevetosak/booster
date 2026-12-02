@@ -31,7 +31,7 @@
 .results .row { cursor: default; }
 .results .row > svg { flex: none; width: 15px; height: 15px; }
 .results .row .where { color: var(--color-muted); font-size: var(--text-xs); }
-.results .row .where.end { max-width: 55%; overflow: hidden; text-overflow: ellipsis; }
+.results .row .where.end { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; } /* the name gives way first */
 .results .row mark { background: none; color: var(--color-accent); font-weight: 600; }
 .results .row kbd { margin-left: var(--space-xs); }
 .results .row.folders { margin-top: var(--space-2xs); box-shadow: 0 -1px 0 var(--color-rule); }

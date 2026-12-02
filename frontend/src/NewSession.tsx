@@ -2,7 +2,7 @@ import { Folder, FolderGit2, GitBranch, Plus } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { dayTime } from "./board";
 import type { Core, FolderChoice, Kind, RecentList } from "./core";
-import { foundRows, parentOf, startDir, usedRows, type FolderRow } from "./folders";
+import { firstText, foundRows, parentOf, startDir, usedRows, type FolderRow } from "./folders";
 import { keepFocus, takeKey } from "./input";
 import { fullDir, kindNames, placesOf, shortDir, type Group } from "./model";
 import { Marked, moved, Overlay, useSelectedInView } from "./popup";
@@ -31,7 +31,7 @@ export function NewSession({ core, group, preferred, home, forNote, now, onStart
   const kinds = forNote ? allKinds.filter((k) => k !== "shell") : allKinds;
   const [kind, setKind] = useState(0);
   const places = group?.project ? placesOf(group.project, preferred) : null;
-  const folders = useFolders(core, home, shortDir(preferred ?? home, home), !places);
+  const folders = useFolders(core, home, firstText(preferred ?? home, home), !places);
   const [at, setAt] = useState(0);
   const list = useRef<HTMLDivElement>(null);
   const sel = places ? Math.min(at, places.length - 1) : folders.at;
@@ -45,7 +45,8 @@ export function NewSession({ core, group, preferred, home, forNote, now, onStart
   return (
     <Overlay
       label="New session"
-      className="popup narrow"
+      // A folder's path is longer than a checkout's branch name.
+      className={places ? "popup narrow" : "popup"}
       onDismiss={onDismiss}
       onKeyDown={(ev) => {
         if (ev.key === "Tab" && !ev.ctrlKey && !ev.altKey) {

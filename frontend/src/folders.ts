@@ -52,6 +52,12 @@ export function usedRows(typed: string, home: string, used: RecentList["folders"
     });
 }
 
+/** What the field holds first: the folder with a slash at its end, so that the rows list its subfolders. */
+export function firstText(dir: string, home: string): string {
+  const shown = shortDir(dir, home);
+  return shown.endsWith("/") ? shown : shown + "/";
+}
+
 /** A folder to start in, from what the field holds: absolute, with no slash at its end. */
 export function startDir(text: string, home: string): string {
   const dir = fullDir(text, home);
