@@ -9,7 +9,6 @@ package files
 
 import (
 	"bytes"
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -23,10 +22,9 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"time"
 	"unicode/utf8"
 
-	"github.com/stevetosak/booster/internal/project"
+	"github.com/stevetosak/booster/internal/gitcli"
 )
 
 // MaxSize is the largest file the editor opens.
@@ -120,7 +118,7 @@ func (f *Files) Read(c Checkout, name string) (File, error) {
 	if err != nil {
 		return File{}, err
 	}
-	if !isText(b) {
+	if !IsText(b) {
 		return File{}, ErrNotText
 	}
 	return File{Text: string(b), Version: version(b)}, nil
@@ -209,9 +207,9 @@ func readFile(root *os.Root, name string) ([]byte, error) {
 	return b, nil
 }
 
-// isText is git's test for a binary file (a NUL in the first 8000 bytes),
+// IsText is git's test for a binary file (a NUL in the first 8000 bytes),
 // and the editor takes UTF-8 only: a save must give back the same bytes.
-func isText(b []byte) bool {
+func IsText(b []byte) bool {
 	return bytes.IndexByte(b[:min(len(b), 8000)], 0) < 0 && utf8.Valid(b)
 }
 
@@ -219,8 +217,6 @@ func version(b []byte) string {
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])
 }
-
-const gitTimeout = 10 * time.Second
 
 // markIgnored asks git which entries it ignores. A folder goes with a
 // trailing slash, which patterns such as "node_modules/" need, but a link
@@ -247,21 +243,13 @@ func markIgnored(dir, folder string, des []fs.DirEntry, entries []Entry) error {
 		in.WriteString(p)
 		in.WriteByte(0)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), gitTimeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", "check-ignore", "--stdin", "-z")
-	cmd.Dir = dir
-	cmd.Env = project.WithoutRepoEnv(os.Environ())
-	cmd.Stdin = &in
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
+	out, err := gitcli.Run(dir, &in, "check-ignore", "--stdin", "-z")
 	var exit *exec.ExitError
 	if errors.As(err, &exit) && exit.ExitCode() == 1 { // nothing is ignored
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("git check-ignore in %s: %w: %s", dir, err, bytes.TrimSpace(stderr.Bytes()))
+		return err
 	}
 	ignored := map[string]bool{}
 	for _, p := range strings.Split(string(out), "\x00") {

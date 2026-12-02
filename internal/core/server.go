@@ -1,6 +1,7 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -21,6 +22,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/board"
+	"github.com/stevetosak/booster/internal/changes"
 	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/files"
 	"github.com/stevetosak/booster/internal/notes"
@@ -44,6 +46,9 @@ type Config struct {
 	// PageOrigin is the whole origin (scheme included) of the window's page,
 	// the only origin let in over TCP.
 	PageOrigin string
+	// BusyEvery is how often the changes of a checkout in which an agent
+	// works are read again; 0 for busyEvery.
+	BusyEvery time.Duration
 }
 
 // Server serves the API on both listeners.
@@ -54,11 +59,15 @@ type Server struct {
 	feed     *feed.Feed
 	notes    *notes.Store
 	files    files.Files
-	focus    func(window any, session string)
-	windows  windows
-	origin   string
-	paths    Paths
-	token    string
+	changes  *changes.Tracker
+	// busyEvery is how often the changes of a checkout in which an agent
+	// works are read again.
+	busyEvery time.Duration
+	focus     func(window any, session string)
+	windows   windows
+	origin    string
+	paths     Paths
+	token     string
 
 	lock     *os.File
 	uds, tcp net.Listener
@@ -115,6 +124,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 	}
 	s := &Server{
 		backend: cfg.Backend, projects: cfg.Projects, board: cfg.Board, feed: cfg.Feed, notes: cfg.Notes, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p,
+		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery),
 		token: hex.EncodeToString(tok), lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
 	}
 	if err := writeInfo(p, Info{Addr: tcp.Addr().String(), Token: s.token, PID: os.Getpid()}); err != nil {
@@ -136,6 +146,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 func (s *Server) Serve() {
 	go func() { _ = s.http.Serve(s.uds) }()
 	go func() { _ = s.http.Serve(s.tcp) }()
+	go s.followAgents()
 	<-s.stopped
 }
 
@@ -176,6 +187,7 @@ func (s *Server) routes() http.Handler {
 	s.boardRoutes(mux)
 	s.noteRoutes(mux)
 	s.fileRoutes(mux)
+	s.changeRoutes(mux)
 	return s.guard(mux)
 }
 

@@ -1,15 +1,12 @@
 package project
 
 import (
-	"bytes"
-	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
-	"time"
+
+	"github.com/stevetosak/booster/internal/gitcli"
 )
 
 // Worktree is one checkout of a Project's repository, as `git worktree list`
@@ -44,17 +41,25 @@ func Worktrees(dir string) ([]Worktree, error) {
 // refuses a folder outside a repository and a repository with no main
 // checkout (a bare one).
 func MainCheckout(dir string) (string, error) {
+	w, err := MainWorktree(dir)
+	return w.Dir, err
+}
+
+// MainWorktree is the main checkout of the repository around dir, with its
+// branch and HEAD, and without its kalfa key. It refuses what MainCheckout
+// refuses.
+func MainWorktree(dir string) (Worktree, error) {
 	if repoRoot(dir) == "" {
-		return "", fmt.Errorf("%w: %s", ErrNotRepo, dir)
+		return Worktree{}, fmt.Errorf("%w: %s", ErrNotRepo, dir)
 	}
 	list, err := listWorktrees(dir)
 	if err != nil {
-		return "", err
+		return Worktree{}, err
 	}
 	if list[0].Bare {
-		return "", fmt.Errorf("%w: %s", ErrBare, list[0].Dir)
+		return Worktree{}, fmt.Errorf("%w: %s", ErrBare, list[0].Dir)
 	}
-	return list[0].Dir, nil
+	return list[0], nil
 }
 
 // repoRoot returns the nearest folder at or above dir that holds a .git
@@ -116,37 +121,8 @@ func parseWorktrees(out string) []Worktree {
 	return list
 }
 
-// gitTimeout bounds each git command, so a hung one cannot hold a request.
-const gitTimeout = 10 * time.Second
-
-// repoEnv are the variables that point git at another repository; the
-// core's own environment must not steer the commands it runs in a checkout.
-var repoEnv = []string{"GIT_DIR=", "GIT_WORK_TREE=", "GIT_COMMON_DIR=", "GIT_INDEX_FILE="}
-
 // git runs git in dir and returns its stdout.
 func git(dir string, args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), gitTimeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", args...)
-	cmd.Dir = dir
-	cmd.Env = WithoutRepoEnv(os.Environ())
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		return "", fmt.Errorf("git %s in %s: %w: %s", strings.Join(args, " "), dir, err, bytes.TrimSpace(stderr.Bytes()))
-	}
-	return string(out), nil
-}
-
-// WithoutRepoEnv is environ without the variables that point git at another
-// repository than the one around the working folder.
-func WithoutRepoEnv(environ []string) []string {
-	var env []string
-	for _, kv := range environ {
-		if !slices.ContainsFunc(repoEnv, func(prefix string) bool { return strings.HasPrefix(kv, prefix) }) {
-			env = append(env, kv)
-		}
-	}
-	return env
+	out, err := gitcli.Run(dir, nil, args...)
+	return string(out), err
 }

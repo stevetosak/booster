@@ -47,7 +47,8 @@ func coreDir(t *testing.T) string {
 	return dir
 }
 
-func startCoreAt(t *testing.T, dir string, focus func(window any, session string)) (Paths, *Server, Info) {
+// startCoreAt starts a core with its files in dir; set changes its Config.
+func startCoreAt(t *testing.T, dir string, focus func(window any, session string), set ...func(*Config)) (Paths, *Server, Info) {
 	t.Helper()
 	p := PathsIn(dir)
 	var changed func()
@@ -72,10 +73,14 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	go f.Run(ctx)
-	srv, err := Listen(Config{
+	cfg := Config{
 		Paths: p, Backend: host, PageOrigin: testOrigin, Projects: projects, Feed: f, Notes: store, Focus: focus,
 		Board: board.New(board.Sources{Kalfa: &kalfa.Client{Command: fakeKalfa(t, dir)}, Projects: projects.Overview, Sessions: host.List, Home: dir}),
-	})
+	}
+	for _, change := range set {
+		change(&cfg)
+	}
+	srv, err := Listen(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

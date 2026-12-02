@@ -21,6 +21,7 @@ import (
 	"github.com/stevetosak/booster/internal/core"
 	"github.com/stevetosak/booster/internal/desktop"
 	"github.com/stevetosak/booster/internal/feed"
+	"github.com/stevetosak/booster/internal/gitcli"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/project"
@@ -107,7 +108,7 @@ func runCore(e env, args []string) error {
 		Backend:  host,
 		Projects: projects,
 		Board: board.New(board.Sources{
-			Kalfa:    &kalfa.Client{Env: project.WithoutRepoEnv(environ)},
+			Kalfa:    &kalfa.Client{Env: gitcli.WithoutRepoEnv(environ)},
 			Projects: projects.Overview,
 			Sessions: host.List,
 			Home:     homeDir(),
