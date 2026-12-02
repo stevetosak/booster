@@ -107,6 +107,18 @@
       .forEach((r) => { r.removeAttribute("aria-current"); tbody.append(r); });
     const row = tbody.querySelector(`tr[data-row="${before.project}"]`);
     if (row) { tbody.prepend(row); row.setAttribute("aria-current", "true"); }
+    // The other layouts' Project groups keep the same order.
+    document.querySelectorAll("[data-rows]").forEach((box) => {
+      const items = [...box.querySelectorAll(":scope > [data-row]")];
+      const tail = items.length ? items[items.length - 1].nextSibling : null;
+      items.sort((a, b) => order.indexOf(a.dataset.row) - order.indexOf(b.dataset.row));
+      const first = items.find((x) => x.dataset.row === before.project);
+      if (first) items.splice(items.indexOf(first), 1), items.unshift(first);
+      for (const x of items) {
+        if (x === first) x.setAttribute("aria-current", "true"); else x.removeAttribute("aria-current");
+        box.insertBefore(x, tail);
+      }
+    });
     sync();
   }
 
@@ -178,6 +190,12 @@
   }
 
   document.addEventListener("click", (ev) => {
+    const lay = ev.target.closest(".layouts [data-board]");
+    if (lay) {
+      body.dataset.board = lay.dataset.board;
+      document.querySelectorAll(".layouts [data-board]").forEach((b) => b.setAttribute("aria-pressed", String(b === lay)));
+      return;
+    }
     const el = ev.target.closest("[data-act], .room, .stripe.left button, .tab[data-session], .mock [data-state]");
     if (!el) {
       if (ev.target.classList.contains("overlay")) set("overlay", "");

@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Rethink+Sans:wght@400;600&display=swap">
 <link rel="stylesheet" href="app.css">
 </head>
-<body data-place="board" data-project="booster" data-room="agents" data-tool="projects" data-drawer="" data-view="editor" data-state="full" data-overlay="">
+<body data-board="cards" data-place="board" data-project="booster" data-room="agents" data-tool="projects" data-drawer="" data-view="editor" data-state="full" data-overlay="">
 <div class="window">
 
   <header class="topbar">
@@ -131,12 +131,13 @@
     <section class="allboard" data-in="board" aria-label="The Board of every Project">
       <div class="bar-row">
         <label class="filter"><i data-lucide="search"></i><span class="visually-hidden">Filter the Board</span><input type="text" name="board-filter" placeholder="Type to filter the Board" autocomplete="off" spellcheck="false"></label>
+        <span class="layouts mock-ctl" role="group" aria-label="Board layout (mockup)"><span>Layout</span><button type="button" data-board="cards" aria-pressed="true">Cards</button><button type="button" data-board="recent" aria-pressed="false">Recent</button><button type="button" data-board="now" aria-pressed="false">Now, then Projects</button><button type="button" data-board="table" aria-pressed="false">Round 3 table</button></span>
         <span class="hint" data-when="full error">Read from kalfa 12 s ago</span>
         <button class="btn" type="button"><i data-lucide="rotate-cw"></i>Read again</button>
       </div>
       <div class="bsplit">
         <div class="bscroll">
-          <table class="btable" data-when="full error">
+          <table class="btable" data-when="full error" data-variant="table">
             <thead><tr><th scope="col">Project</th><th scope="col">Tasks</th><th scope="col">Plans</th><th scope="col">Deferred</th></tr></thead>
             <tbody>
               <tr data-row="booster" aria-current="true">
@@ -190,7 +191,120 @@
               </tr>
             </tbody>
           </table>
-          <p class="board-rest" data-when="full error">Nothing open in Authos, doma, symbiosis and tosak-docs.</p>
+          <p class="board-rest" data-when="full error" data-variant="table">Nothing open in Authos, doma, symbiosis and tosak-docs.</p>
+
+          <!-- Layout: Cards. One card per Project, its Plans with their Tasks under them. -->
+          <div class="pcards" data-variant="cards" data-when="full error" data-rows>
+            <article class="pcard" data-row="booster" aria-current="true">
+              <header><button class="proj" type="button" data-act="open:booster">booster</button><span class="live"><span class="state working"></span>1 works<span class="state waiting"></span>1 waits</span></header>
+              <section class="plan">
+                <div class="pline"><span class="pt">booster: an IDE for the agentic workflow</span><span class="mini"><i style="--p: 94%"></i></span><span class="num">15 of 16</span></div><div class="ppart">Part 3, Core skeleton</div>
+                <button class="titem" type="button" data-act="session:stop"><span class="state working"></span><span class="tt">The UI and UX design of the window</span><span class="when">now</span><span class="last">Last: The design document</span></button>
+                <button class="titem" type="button"><span class="state none"></span><span class="tt">The one-day check without Herdr</span><span class="when">yesterday</span><span class="last">Last: Notes live and checked</span></button>
+              </section>
+              <footer><span>1 deferred</span></footer>
+            </article>
+            <article class="pcard" data-row="kalfa">
+              <header><button class="proj" type="button" data-act="open:kalfa">kalfa</button><span class="live"><span class="state working"></span>1 works<span class="state idle"></span>1 idle</span></header>
+              <section class="plan">
+                <div class="pline"><span class="pt">Space from the Herdr UI</span><span class="mini"><i style="--p: 82%"></i></span><span class="num">9 of 11</span></div><div class="ppart">Part 5, Proof and docs</div>
+                <button class="titem" type="button" data-act="session:kpi"><span class="state working"></span><span class="tt">The popup form</span><span class="when">now</span><span class="last">Last: The Herdr key binding</span></button>
+              </section>
+              <section class="plan">
+                <div class="pline"><span class="pt">Memory revision</span><span class="mini"><i style="--p: 84%"></i></span><span class="num">26 of 31</span></div><div class="ppart">Part 5, Migration</div>
+                <button class="titem" type="button" data-act="session:kidle"><span class="state idle"></span><span class="tt">The infrastructure layer</span><span class="when">23 Nov</span><span class="last">Last: Root Hub, subject Hubs and the measures</span></button>
+              </section>
+              <section class="plan">
+                <div class="pline"><span class="pt">Sessions across days</span><span class="mini"><i style="--p: 93%"></i></span><span class="num">26 of 28</span></div><div class="ppart">Part 1, Idle checkpoint</div>
+                <button class="titem" type="button"><span class="state none"></span><span class="tt">Idle checkpoint</span><span class="when">12 Nov</span><span class="last">Last: Compact focus and Checkpoint</span></button>
+              </section>
+              <footer><button class="more" type="button">1 Plan with no Task</button><span>3 deferred</span></footer>
+            </article>
+            <article class="pcard" data-row="cloud-infra">
+              <header><button class="proj" type="button" data-act="open:cloud-infra">cloud-infra</button><span class="live"><span class="state working"></span>1 works</span></header>
+              <section class="plan">
+                <div class="pline"><span class="pt">Base layer</span><span class="mini"><i style="--p: 20%"></i></span><span class="num">4 of 20</span></div><div class="ppart">The chart and the Registry</div>
+                <button class="titem" type="button" data-act="session:chart"><span class="state working"></span><span class="tt">The chart and the Registry</span><span class="when">now</span><span class="last">Last: Client-domain grill step added</span></button>
+              </section>
+              <section class="plan">
+                <div class="pline"><span class="pt">Providers</span><span class="mini"><i style="--p: 73%"></i></span><span class="num">16 of 22</span></div><div class="ppart">Part C, no Hetzner node</div>
+                <button class="titem" type="button"><span class="state none"></span><span class="tt">The OVHcloud trial node</span><span class="when">28 Nov</span><span class="last">Last: PR #187 merged; the order waits on stock</span></button>
+              </section>
+              <section class="plan">
+                <div class="pline"><span class="pt">Email</span><span class="mini"><i style="--p: 90%"></i></span><span class="num">27 of 30</span></div><div class="ppart">Phase 4, Client domains</div>
+                <button class="titem" type="button"><span class="state none"></span><span class="tt">The live rollout</span><span class="when">28 Nov</span><span class="last">Last: The DNS check passes 15 of 15</span></button>
+              </section>
+              <footer><button class="more" type="button">2 more Tasks, 5 Plans with no Task</button><span>19 deferred</span></footer>
+            </article>
+            <article class="pcard quiet" data-row="tosak-net">
+              <header><button class="proj" type="button" data-act="open:tosak-net">tosak-net</button></header>
+              <section class="plan">
+                <div class="pline"><span class="pt">Design system</span><span class="mini"><i style="--p: 0%"></i></span><span class="num">0 of 17</span></div><div class="ppart">Proposed, no Task</div>
+              </section>
+            </article>
+            <p class="board-rest wide">pult has 1 deferred item. Nothing open in Authos, doma, symbiosis and tosak-docs.</p>
+          </div>
+
+          <!-- Layout: Recent. Every Task by when it was last worked on; the Project in its own column. -->
+          <div class="recent" data-variant="recent" data-when="full error">
+            <h3>Now <span class="num">4</span></h3>
+            <button class="rrow" type="button" data-act="session:test"><span class="rp">booster</span><span class="state waiting"></span><span class="rmain"><span class="tt">Booster notes test</span><span class="last">A session with no Task waits for you: Bash(make check)</span></span><span class="when">now</span></button>
+            <button class="rrow" type="button" data-act="session:stop"><span class="rp">booster</span><span class="state working"></span><span class="rmain"><span class="tt">The UI and UX design of the window</span><span class="last">Last: The design document</span></span><span class="when">now</span></button>
+            <button class="rrow" type="button" data-act="session:kpi"><span class="rp">kalfa</span><span class="state working"></span><span class="rmain"><span class="tt">Space from the Herdr UI: the popup form</span><span class="last">Last: The Herdr key binding</span></span><span class="when">now</span></button>
+            <button class="rrow" type="button" data-act="session:chart"><span class="rp">cloud-infra</span><span class="state working"></span><span class="rmain"><span class="tt">Base layer: the chart and the Registry</span><span class="last">Last: Client-domain grill step added</span></span><span class="when">now</span></button>
+            <h3>Yesterday <span class="num">1</span></h3>
+            <button class="rrow" type="button"><span class="rp">booster</span><span class="state none"></span><span class="rmain"><span class="tt">The one-day check without Herdr</span><span class="last">Last: Notes live and checked; back to the one-day check</span></span><span class="when">20:24</span></button>
+            <h3>Last week <span class="num">3</span></h3>
+            <button class="rrow" type="button"><span class="rp">cloud-infra</span><span class="state none"></span><span class="rmain"><span class="tt">Email: the live rollout</span><span class="last">Last: The DNS check passes 15 of 15 for tosak.net</span></span><span class="when">Fri 28 Nov</span></button>
+            <button class="rrow" type="button"><span class="rp">cloud-infra</span><span class="state none"></span><span class="rmain"><span class="tt">Providers: the OVHcloud trial node</span><span class="last">Last: PR #187 merged; the order waits on stock</span></span><span class="when">Fri 28 Nov</span></button>
+            <button class="rrow" type="button" data-act="session:kidle"><span class="rp">kalfa</span><span class="state idle"></span><span class="rmain"><span class="tt">Memory revision: the infrastructure layer</span><span class="last">Last: Root Hub, subject Hubs and the measures</span></span><span class="when">Mon 23 Nov</span></button>
+            <h3>Earlier <span class="num">4</span></h3>
+            <button class="more" type="button">4 Tasks last worked on 12 to 16 Nov, in kalfa and cloud-infra</button>
+            <h3>No Task yet</h3>
+            <button class="more" type="button">7 Plans with no Task in kalfa, cloud-infra and tosak-net; 24 deferred items</button>
+          </div>
+
+          <!-- Layout: Now, then Projects. The live work on top; below, each Project with one line per Plan. -->
+          <div class="nowp" data-variant="now" data-when="full error">
+            <h3>Now</h3>
+            <div class="now-strip">
+              <button class="ntile waiting" type="button" data-act="session:test"><span class="np">booster</span><span class="nt"><span class="state waiting"></span><span class="tt">Booster notes test</span></span><span class="last">Waits for you: Bash(make check)</span></button>
+              <button class="ntile working" type="button" data-act="session:stop"><span class="np">booster</span><span class="nt"><span class="state working"></span><span class="tt">The UI and UX design of the window</span></span><span class="last">Last: The design document</span></button>
+              <button class="ntile working" type="button" data-act="session:kpi"><span class="np">kalfa</span><span class="nt"><span class="state working"></span><span class="tt">Space from the Herdr UI: the popup form</span></span><span class="last">Last: The Herdr key binding</span></button>
+              <button class="ntile working" type="button" data-act="session:chart"><span class="np">cloud-infra</span><span class="nt"><span class="state working"></span><span class="tt">Base layer: the chart and the Registry</span></span><span class="last">Last: Client-domain grill step added</span></button>
+            </div>
+            <div class="plists" data-rows>
+              <section class="plist" data-row="booster" aria-current="true">
+                <header><button class="proj" type="button" data-act="open:booster">booster</button><span class="meta">1 deferred</span></header>
+                <ul><li><button class="prow" type="button"><span class="pt">booster: an IDE for the agentic workflow</span><span class="mini"><i style="--p: 94%"></i></span><span class="num">15 of 16</span><span class="ptask"><span class="state working"></span><span class="tt">UI and UX design</span><span class="when">now</span></span></button></li></ul>
+              </section>
+              <section class="plist" data-row="kalfa">
+                <header><button class="proj" type="button" data-act="open:kalfa">kalfa</button><span class="meta">3 deferred</span></header>
+                <ul>
+                  <li><button class="prow" type="button"><span class="pt">Space from the Herdr UI</span><span class="mini"><i style="--p: 82%"></i></span><span class="num">9 of 11</span><span class="ptask"><span class="state working"></span><span class="tt">The popup form</span><span class="when">now</span></span></button></li>
+                  <li><button class="prow" type="button"><span class="pt">Memory revision</span><span class="mini"><i style="--p: 84%"></i></span><span class="num">26 of 31</span><span class="ptask"><span class="state idle"></span><span class="tt">The infrastructure layer</span><span class="when">23 Nov</span></span></button></li>
+                  <li><button class="prow" type="button"><span class="pt">Sessions across days</span><span class="mini"><i style="--p: 93%"></i></span><span class="num">26 of 28</span><span class="ptask"><span class="state none"></span><span class="tt">Idle checkpoint</span><span class="when">12 Nov</span></span></button></li>
+                  <li><button class="prow" type="button"><span class="pt">Usage improvements</span><span class="mini"><i style="--p: 76%"></i></span><span class="num">13 of 17</span><span class="ptask none">no Task</span></button></li>
+                </ul>
+              </section>
+              <section class="plist" data-row="cloud-infra">
+                <header><button class="proj" type="button" data-act="open:cloud-infra">cloud-infra</button><span class="meta">19 deferred</span></header>
+                <ul>
+                  <li><button class="prow" type="button"><span class="pt">Base layer</span><span class="mini"><i style="--p: 20%"></i></span><span class="num">4 of 20</span><span class="ptask"><span class="state working"></span><span class="tt">The chart and the Registry</span><span class="when">now</span></span></button></li>
+                  <li><button class="prow" type="button"><span class="pt">Email</span><span class="mini"><i style="--p: 90%"></i></span><span class="num">27 of 30</span><span class="ptask"><span class="state none"></span><span class="tt">The live rollout</span><span class="when">28 Nov</span></span></button></li>
+                  <li><button class="prow" type="button"><span class="pt">Providers</span><span class="mini"><i style="--p: 73%"></i></span><span class="num">16 of 22</span><span class="ptask"><span class="state none"></span><span class="tt">The OVHcloud trial node</span><span class="when">28 Nov</span></span></button></li>
+                  <li><button class="prow" type="button"><span class="pt">Capacity</span><span class="mini"><i style="--p: 0%"></i></span><span class="num">0 of 9</span><span class="ptask"><span class="state none"></span><span class="tt">Reclaim requests</span><span class="when">16 Nov</span></span></button></li>
+                  <li><button class="prow" type="button"><span class="pt">Landing page</span><span class="mini"><i style="--p: 83%"></i></span><span class="num">15 of 18</span><span class="ptask"><span class="state none"></span><span class="tt">Live numbers from tosak-status</span><span class="when">14 Nov</span></span></button></li>
+                </ul>
+                <button class="more" type="button">2 more active Plans with no Task, 3 proposed</button>
+              </section>
+              <section class="plist" data-row="tosak-net">
+                <header><button class="proj" type="button" data-act="open:tosak-net">tosak-net</button></header>
+                <ul><li><button class="prow" type="button"><span class="pt">Design system (proposed)</span><span class="mini"><i style="--p: 0%"></i></span><span class="num">0 of 17</span><span class="ptask none">no Task</span></button></li></ul>
+              </section>
+            </div>
+            <p class="board-rest">pult has 1 deferred item. Nothing open in Authos, doma, symbiosis and tosak-docs.</p>
+          </div>
           <div class="skeleton" data-when="loading"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
           <div class="empty whole" data-when="empty"><strong>The Board is empty.</strong><span>kalfa’s Tasks, Plans and deferred items of each Project show here.</span></div>
         </div>
