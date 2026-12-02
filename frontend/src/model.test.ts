@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Session } from "./core";
 import {
-  afterClose, fullDir, groupsOf, matchGroups, needsConfirm, neighbor, nextWaiting, placesOf, shortDir, statusText, tabBranch, tabTitle,
+  afterClose, fullDir, groupsOf, matchGroups, needsConfirm, neighbor, nextWaiting, placeOf, placesOf, sessionState, shortDir, stateCounts, statusText, tabBranch, tabTitle,
 } from "./model";
 import { project, session } from "./fixtures";
 
@@ -9,12 +9,12 @@ const feed = (projects: string[], ...sessions: string[]) => ({ projects: project
 const ids = (ss: Session[]) => ss.map((s) => s.id);
 
 describe("groupsOf", () => {
-  test("the Projects in their order, then Elsewhere, each with its sessions", () => {
+  test("the Projects in their order, then Folders, each with its sessions", () => {
     const got = groupsOf(feed(["b", "a"], "x", "s1@a", "s2@b", "s3@a"));
     expect(got.map((g) => [g.key, g.name, ids(g.sessions)])).toEqual([
       ["b", "b", ["s2"]],
       ["a", "a", ["s1", "s3"]],
-      ["", "Elsewhere", ["x"]],
+      ["", "Folders", ["x"]],
     ]);
     expect(got[0].project?.dir).toBe("/p/b");
     expect(got[2].project).toBeNull();
@@ -93,8 +93,8 @@ test.each([
 });
 
 test.each([
-  ["", ["tosak-docs", "docs", "kalfa", "Elsewhere"]], ["docs", ["docs", "tosak-docs"]], ["KAL", ["kalfa"]], ["td", ["tosak-docs"]],
-  [" e", ["Elsewhere"]], ["zz", []], ["oo", ["tosak-docs"]],
+  ["", ["tosak-docs", "docs", "kalfa", "Folders"]], ["docs", ["docs", "tosak-docs"]], ["KAL", ["kalfa"]], ["td", ["tosak-docs"]],
+  [" fo", ["Folders"]], ["zz", []], ["oo", ["tosak-docs"]],
 ])("matchGroups %j", (query, want) => {
   const groups = groupsOf({ projects: ["tosak-docs", "docs", "kalfa"].map((p) => project(p)), sessions: [] });
   expect(matchGroups(groups, query).map((g) => g.name)).toEqual(want);
@@ -118,4 +118,28 @@ test.each([["/home/me", "~"], ["/home/me/x", "~/x"], ["/home/melissa", "/home/me
 });
 test.each([["~", "/home/me"], [" ~/x ", "/home/me/x"], ["/tmp", "/tmp"], ["~x", "~x"]])("fullDir %j", (text, want) => {
   expect(fullDir(text, "/home/me")).toBe(want);
+});
+
+test("stateCounts", () => {
+  expect(stateCounts(["a:working", "b:waiting", "c:working", "d:idle", "e"].map(session))).toEqual({ working: 2, waiting: 1 });
+});
+
+describe("placeOf", () => {
+  const [p, folders] = groupsOf(feed(["p"]));
+  const withTree = { ...p, project: project("p", "feature") };
+  test("the shown session's worktree and branch", () => {
+    const s = { ...session("a@p:idle"), worktree: "/p/p-feature", branch: "feature" };
+    expect(placeOf(withTree, s)).toEqual({ branch: "feature", dir: "/p/p-feature" });
+  });
+  test("else the main checkout's", () => expect(placeOf(withTree, null)).toEqual({ branch: "main", dir: "/p/p" }));
+  test("Folders: the session's folder and no branch", () => {
+    expect(placeOf(folders, { ...session("x"), dir: "/home/me/scratch" })).toEqual({ branch: "", dir: "/home/me/scratch" });
+    expect(placeOf(folders, null)).toEqual({ branch: "", dir: "" });
+  });
+});
+
+test("sessionState", () => {
+  expect(sessionState(session("a:waiting"))).toBe("waiting");
+  expect(sessionState(session("b"))).toBe("shell");
+  expect(sessionState({ ...session("c:idle"), status: undefined })).toBe("none");
 });

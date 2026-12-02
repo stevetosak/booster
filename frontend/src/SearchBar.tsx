@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { takeKey } from "./input";
 import type { AttachedTerminal } from "./terminal";
@@ -15,8 +16,9 @@ export function SearchBar({ terminal, onClose }: { terminal: AttachedTerminal; o
     if (query) setFound(back ? terminal.search.findPrevious(query) : terminal.search.findNext(query));
   };
   return (
-    <div className="bar">
+    <div className="searchbar">
       <input
+        className="field-sm"
         ref={input}
         placeholder="Search the scrollback"
         value={query}
@@ -32,15 +34,15 @@ export function SearchBar({ terminal, onClose }: { terminal: AttachedTerminal; o
           else onClose();
         }}
       />
-      <button onClick={() => find(true)} title="Enter">
-        ↑
+      <button className="icon-btn" onClick={() => find(true)} title="The one before (Enter)">
+        <ChevronUp />
       </button>
-      <button onClick={() => find(false)} title="Shift+Enter">
-        ↓
+      <button className="icon-btn" onClick={() => find(false)} title="The next (Shift+Enter)">
+        <ChevronDown />
       </button>
       <span className="hint">{found === false ? "not found" : ""}</span>
-      <button className="x" onClick={onClose} title="Esc">
-        ×
+      <button className="icon-btn end" onClick={onClose} title="Close (Esc)">
+        <X />
       </button>
     </div>
   );

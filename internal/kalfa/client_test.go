@@ -40,8 +40,8 @@ func TestTasks(t *testing.T) {
 	got, err := c.Tasks(ctx, t.TempDir())
 	at := time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)
 	want := []Task{
-		{ID: "a", Goal: "Build it", Status: StatusClosed, Branch: "a/b", Plan: "docs/plan.md", Started: "2026-11-20", Closed: "2026-11-21", Record: "/r/a.md", Updated: at, Next: "the step"},
-		{ID: "b", Goal: "Start it", Status: StatusOpen, Started: "2026-11-22", Record: "/r/b.md", Updated: at},
+		{ID: "a", Goal: "Build it", Status: StatusClosed, Branch: "a/b", Plan: "docs/plan.md", Started: "2026-11-20", Closed: "2026-11-21", Record: "/r/a.md", Updated: at, Next: "the step", SectionTitles: []string{"One"}},
+		{ID: "b", Goal: "Start it", Status: StatusOpen, Started: "2026-11-22", Record: "/r/b.md", Updated: at, SectionTitles: []string{}},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("Tasks: %v\n got %+v\nwant %+v", err, got, want)

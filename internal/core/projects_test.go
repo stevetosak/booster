@@ -34,6 +34,22 @@ func TestProjectsOverSocket(t *testing.T) {
 	if d, err := c.Project("APP"); err != nil || d.Dir != app || d.Worktrees[1].Key != "local/app-feature" {
 		t.Fatalf("Project: %+v, %v", d, err)
 	}
+	lib := gittest.Repo(t, filepath.Join(gittest.Dir(t), "lib"))
+	if _, err := c.AddProject(lib, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.MoveProject("lib", 0); err != nil {
+		t.Fatal(err)
+	}
+	if o, err := c.Projects(); err != nil || o.Projects[0].Name != "lib" || o.Projects[1].Name != "app" {
+		t.Fatalf("Projects after MoveProject: %+v, %v", o.Projects, err)
+	}
+	if err := c.MoveProject("lib", 2); err == nil || !strings.Contains(err.Error(), "outside the list") {
+		t.Fatalf("MoveProject past the end: %v", err)
+	}
+	if err := c.RemoveProject("lib"); err != nil {
+		t.Fatal(err)
+	}
 	if err := c.RemoveProject("app"); err != nil {
 		t.Fatal(err)
 	}

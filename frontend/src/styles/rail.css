@@ -1,0 +1,15 @@
+/* The Project rail: the Board first, then each Project in the Operator's own order with one mark, Folders last. */
+.rail + .rail { margin-top: var(--space-2xs); padding-top: var(--space-2xs); border-top: var(--rule-hair) solid var(--color-rule); }
+.rail .row[aria-current="true"] { box-shadow: inset 2px 0 0 var(--color-accent); }
+.rail .row .end.notes { display: inline-flex; align-items: center; gap: var(--space-3xs); }
+.rail .row .end.notes svg { width: 13px; height: 13px; }
+.rail .row .name.broken { color: var(--color-stop); }
+/* A row moves by drag, or by Alt+Shift+Up and Down. */
+.rail .grip { display: grid; place-items: center; width: 14px; margin-left: calc(-1 * var(--space-3xs)); color: var(--color-faint); opacity: 0; cursor: grab; }
+.rail .grip svg { width: 13px; height: 13px; color: inherit; }
+.rail li:hover .grip, .rail .row:focus-visible .grip { opacity: 1; }
+.rail li { touch-action: none; }
+.rail li.dragging { opacity: 0.5; }
+.rail li.drop-before { box-shadow: inset 0 2px 0 var(--color-accent); }
+.rail li.drop-after { box-shadow: inset 0 -2px 0 var(--color-accent); }
+.rail.dragging, .rail.dragging * { cursor: grabbing; }

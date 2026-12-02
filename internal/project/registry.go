@@ -136,6 +136,24 @@ func (r *Registry) Remove(name string) error {
 	})
 }
 
+// Move puts a Project at place to of the list, counted from 0; the others
+// keep their order. The list's order is the Operator's: the window's rail,
+// the Board and Switch Project show the Projects in it.
+func (r *Registry) Move(name string, to int) error {
+	return r.change(func(f *registryFile) error {
+		i := f.index(name)
+		if i < 0 {
+			return fmt.Errorf("%w: %s", ErrNotFound, name)
+		}
+		if to < 0 || to >= len(f.Projects) {
+			return fmt.Errorf("%w: place %d is outside the list of %d Projects", ErrInvalid, to, len(f.Projects))
+		}
+		p := f.Projects[i]
+		f.Projects = slices.Insert(slices.Delete(f.Projects, i, i+1), to, p)
+		return nil
+	})
+}
+
 // change applies edit to the file as it is now and saves the result.
 func (r *Registry) change(edit func(*registryFile) error) error {
 	r.mu.Lock()

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { Note } from "./core";
 import { project, session } from "./fixtures";
-import { agentsFor, clock, contextOf, openByProject, openCount, projectFor, sentNotes, sentTo } from "./notes";
+import { agentsFor, clock, contextOf, openByProject, openCount, openCounts, projectFor, sentNotes, sentTo } from "./notes";
 
 const note = (id: string, project: string, sentAt?: string): Note => ({
   id, project, text: "an idea", created: "2026-12-01T15:00:00Z",
@@ -13,7 +13,6 @@ test("the context says what the window showed", () => {
   expect(contextOf("sessions", s, "/home/me")).toBe('the session "notes work" (Claude Code in /p/p)');
   expect(contextOf("sessions", { ...s, worktree: "/home/me/p" }, "/home/me")).toBe('the session "notes work" (Claude Code in ~/p)');
   expect(contextOf("board", s, "/home/me")).toBe("the Board");
-  expect(contextOf("notes", null, "/home/me")).toBe("the notes");
   expect(contextOf("sessions", null, "/home/me")).toBe("");
 });
 
@@ -25,6 +24,7 @@ test("the open notes go by Project, in the Projects' order", () => {
     "gone:3",
   ]);
   expect(openCount(notes)).toBe(4);
+  expect(openCounts([...notes, note("6", "p", "2026-12-01T17:00:00Z")])).toEqual({ q: 2, p: 1, gone: 1 });
   expect(openCount(undefined)).toBe(0);
 });
 

@@ -94,6 +94,61 @@ func TestRemove(t *testing.T) {
 	}
 }
 
+func TestMove(t *testing.T) {
+	gittest.Isolate(t)
+	active := gittest.Dir(t)
+	r := newRegistry(t)
+	for _, name := range []string{"a", "b", "c", "d"} {
+		if _, err := r.Add(gittest.Repo(t, filepath.Join(active, name)), ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	order := func() string {
+		o, err := r.Overview()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, p := range o.Projects {
+			names = append(names, p.Name)
+		}
+		return strings.Join(names, " ")
+	}
+	for _, c := range []struct {
+		name string
+		to   int
+		want string
+	}{
+		{"a", 2, "b c a d"}, // down
+		{"D", 0, "d b c a"}, // up, the name in any case
+		{"c", 2, "d b c a"}, // where it is
+		{"a", 3, "d b c a"}, // the last place
+	} {
+		if err := r.Move(c.name, c.to); err != nil {
+			t.Fatalf("Move(%s, %d): %v", c.name, c.to, err)
+		}
+		if got := order(); got != c.want {
+			t.Fatalf("after Move(%s, %d): %s, want %s", c.name, c.to, got, c.want)
+		}
+	}
+	if err := r.Move("a", 4); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("Move past the end: %v, want ErrInvalid", err)
+	}
+	if err := r.Move("a", -1); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("Move before the start: %v, want ErrInvalid", err)
+	}
+	if err := r.Move("e", 0); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("Move of an unknown Project: %v, want ErrNotFound", err)
+	}
+	// A new Project goes to the end.
+	if _, err := r.Add(gittest.Repo(t, filepath.Join(active, "e")), ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := order(); got != "d b c a e" {
+		t.Fatalf("after Add: %s", got)
+	}
+}
+
 func TestRegistryReadsTheFileOnEachCall(t *testing.T) {
 	gittest.Isolate(t)
 	repo := gittest.Repo(t, filepath.Join(gittest.Dir(t), "app"))

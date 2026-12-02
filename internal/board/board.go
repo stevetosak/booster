@@ -50,8 +50,8 @@ type Sources struct {
 type View struct {
 	Projects []Project `json:"projects"` // in the registry's order
 	Personal Personal  `json:"personal"`
-	// Elsewhere are the live sessions in no Project's worktree.
-	Elsewhere []Session `json:"elsewhere"`
+	// Folders are the live sessions in no Project's worktree.
+	Folders []Session `json:"folders"`
 }
 
 // Project is one Project's work.
@@ -152,9 +152,9 @@ func (b *Board) View(ctx context.Context, force bool) (View, error) {
 	// now and not kept.
 	places := place(b.src.Sessions(), overview.Projects)
 	v := View{
-		Projects:  make([]Project, 0, len(reads)),
-		Personal:  Personal{Deferred: list(personal.value.deferred), Reading: personal.value.Reading.lists()},
-		Elsewhere: list(places[worktreeID{-1, -1}]),
+		Projects: make([]Project, 0, len(reads)),
+		Personal: Personal{Deferred: list(personal.value.deferred), Reading: personal.value.Reading.lists()},
+		Folders:  list(places[worktreeID{-1, -1}]),
 	}
 	for i, r := range reads {
 		v.Projects = append(v.Projects, newProject(i, overview.Projects[i], r.value, places))

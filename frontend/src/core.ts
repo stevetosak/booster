@@ -91,8 +91,14 @@ export interface BoardTask {
   goal: string;
   status: "open" | "closed";
   branch?: string;
+  /** The path of its Plan from the repository's root, as the Plan's path. */
+  plan?: string;
   closed?: string;
+  /** When its record was last written. */
+  updated: string;
   next?: string;
+  /** The titles of its closed Sections, the first first. */
+  sectionTitles?: string[];
   /** The checkout that has the Task's branch. */
   worktree?: string;
   /** The live sessions in that checkout. */
@@ -102,6 +108,7 @@ export interface BoardTask {
 export interface BoardPlan {
   path: string;
   title: string;
+  /** "active", "proposed", …: an open Plan. */
   status: string;
   progress: { done: number; total: number };
   next?: Step;
@@ -209,6 +216,11 @@ export class Core {
   /** Starts an agent session with the note as its first prompt. */
   startNote(id: string, kind: Kind, dir: string, size: Size): Promise<{ note: Note; session: SessionInfo }> {
     return this.call("POST", `/api/notes/${id}/start`, { kind, dir, size });
+  }
+
+  /** Puts a Project at a place in the rail, 0 the first. */
+  moveProject(name: string, to: number): Promise<void> {
+    return this.call("POST", `/api/projects/${encodeURIComponent(name)}/move`, { to });
   }
 
   board(refresh: boolean): Promise<Board> {

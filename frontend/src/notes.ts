@@ -1,4 +1,4 @@
-/** What the notes views show, worked out from the feed. No DOM, no React. */
+/** What the Notes pane shows, worked out from the feed. No DOM, no React. */
 
 import type { Kind, Note, Project, Session } from "./core";
 import { kindNames, shortDir, tabTitle } from "./model";
@@ -16,7 +16,6 @@ export interface NoteGroup {
  */
 export function contextOf(view: View, shown: Session | null, home: string): string {
   if (view === "board") return "the Board";
-  if (view === "notes") return "the notes";
   if (!shown) return "";
   return `the session "${tabTitle(shown)}" (${kindNames[shown.kind]} in ${shortDir(shown.worktree ?? shown.dir, home)})`;
 }
@@ -35,6 +34,13 @@ export function sentNotes(notes: Note[]): Note[] {
 
 export function openCount(notes: Note[] | undefined): number {
   return notes?.filter((n) => !n.sent).length ?? 0;
+}
+
+/** The open notes of each Project, as the rail counts them. */
+export function openCounts(notes: Note[] | undefined): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const n of notes ?? []) if (!n.sent) counts[n.project] = (counts[n.project] ?? 0) + 1;
+  return counts;
 }
 
 /** The sessions that can take a note: the agents of its Project. A shell would run it as commands. */

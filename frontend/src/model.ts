@@ -2,10 +2,10 @@
 
 import type { AgentStatus, Feed, Kind, Project, Session } from "./core";
 
-/** The group of the sessions in no Project. */
-export const elsewhere = "";
+/** The key of Folders: the group of the sessions in no Project. */
+export const folders = "";
 
-/** A Project, or Elsewhere, with its sessions as tabs. */
+/** A Project, or Folders, with its sessions as tabs. */
 export interface Group {
   key: string;
   name: string;
@@ -19,18 +19,19 @@ export type GroupState = "waiting" | "working" | "idle" | "none";
 
 export const kindNames: Record<Kind, string> = { claude: "Claude Code", pi: "pi", shell: "shell" };
 
-/** The Projects in their order, then Elsewhere. */
+/** The Projects in the Operator's order, then Folders. */
 export function groupsOf(feed: Feed): Group[] {
   const groups = feed.projects.map((p) => group(p.name, p.name, p, feed.sessions));
-  return [...groups, group(elsewhere, "Elsewhere", null, feed.sessions)];
+  return [...groups, group(folders, "Folders", null, feed.sessions)];
 }
 
 function group(key: string, name: string, project: Project | null, all: Session[]): Group {
-  const sessions = all.filter((s) => (s.project ?? elsewhere) === key);
+  const sessions = all.filter((s) => (s.project ?? folders) === key);
   return { key, name, project, sessions, state: strongest(sessions) };
 }
 
-function strongest(sessions: Session[]): GroupState {
+/** The strongest state of the sessions' agents: waiting, then working, then idle. */
+export function strongest(sessions: Session[]): GroupState {
   const states = sessions.map((s) => s.status?.state);
   if (states.includes("waiting")) return "waiting";
   if (states.includes("working")) return "working";
@@ -58,6 +59,29 @@ export function statusText(status: AgentStatus | undefined): string {
   if (status.detail) return `${status.state}: ${status.detail}`;
   if (status.background) return `${status.state}, ${status.background} in the background`;
   return status.state;
+}
+
+/** The mark of a session: its agent's state, a ring for a shell, none for an agent that has not reported yet. */
+export function sessionState(s: Session): AgentStatus["state"] | "shell" | "none" {
+  return s.status?.state ?? (s.kind === "shell" ? "shell" : "none");
+}
+
+/** How many agents work and how many wait. */
+export function stateCounts(sessions: Session[]): { working: number; waiting: number } {
+  const count = (state: string) => sessions.filter((s) => s.status?.state === state).length;
+  return { working: count("working"), waiting: count("waiting") };
+}
+
+/**
+ * The branch and folder that the window names for a group: those of the
+ * session on the screen, else of the Project's main checkout. Folders has no
+ * branch, and no folder of its own.
+ */
+export function placeOf(group: Group, shown: Session | null): { branch: string; dir: string } {
+  if (!group.project) return { branch: "", dir: shown?.dir ?? "" };
+  if (shown?.worktree) return { branch: shown.branch ?? "", dir: shown.worktree };
+  const main = group.project.worktrees?.find((w) => w.dir === group.project!.dir);
+  return { branch: main?.branch ?? "", dir: group.project.dir };
 }
 
 /** Closing an agent that works or waits would lose its turn. */

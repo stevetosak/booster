@@ -5,16 +5,26 @@ import { currentSession, initial, reduce, shownSession, type Action, type UI } f
 
 const feed = (...sessions: string[]): Action => ({ type: "feed", feed: { projects: ["p", "q"].map((n) => project(n)), sessions: sessions.map(session) } });
 const run = (ui: UI, ...actions: Action[]) => actions.reduce(reduce, ui);
-const start = (...sessions: string[]) => run(initial("", ""), feed(...sessions));
+/** The first feed, with the sessions on the screen instead of the Board. */
+const start = (...sessions: string[]) => run(initial("", ""), feed(...sessions), { type: "view", view: "board", open: false });
 /** The window in short: the group and the session on the screen. */
-const at = (ui: UI) => `${ui.group || "elsewhere"}/${shownSession(ui)?.id ?? "-"}`;
+const at = (ui: UI) => `${ui.group || "folders"}/${shownSession(ui)?.id ?? "-"}`;
+
+test("the window opens on the Board, or on the wanted session", () => {
+  const board = run(initial("q", ""), feed("a@p", "b@q"));
+  expect(board.view).toBe("board");
+  expect(board.group).toBe("q");
+  expect(currentSession(board)?.id).toBe("b");
+  expect(at(run(initial("p", "b"), feed("a@p", "b@q")))).toBe("q/b");
+  expect(initial("", "b").view).toBe("sessions");
+});
 
 describe("the first feed", () => {
   test("shows the first group with sessions", () => expect(at(start("b@q", "a@q"))).toBe("q/b"));
   test("shows the first Project when there are none", () => expect(at(start())).toBe("p/-"));
-  test("shows Elsewhere when only it has sessions", () => expect(at(start("x"))).toBe("elsewhere/x"));
-  test("shows the group of the last time", () => expect(at(run(initial("q", ""), feed("a@p")))).toBe("q/-"));
-  test("forgets a group that is gone", () => expect(at(run(initial("old", ""), feed("a@q")))).toBe("q/a"));
+  test("shows Folders when only it has sessions", () => expect(at(start("x"))).toBe("folders/x"));
+  test("shows the group of the last time", () => expect(at(run(initial("q", ""), feed("a@p"), { type: "view", view: "board" }))).toBe("q/-"));
+  test("forgets a group that is gone", () => expect(at(run(initial("old", ""), feed("a@q"), { type: "view", view: "board" }))).toBe("q/a"));
   test("shows the wanted session", () => expect(at(run(initial("p", "b"), feed("a@p", "b@q")))).toBe("q/b"));
 });
 
@@ -45,8 +55,8 @@ test("a group that leaves the registry gives way", () => {
   expect(at(run(ui, { type: "feed", feed: { projects: [project("p")], sessions: [session("a@p"), session("b")] } }))).toBe("p/a");
 });
 
-test("Elsewhere stays selected while it is empty", () => {
-  expect(at(run(start("a@p"), { type: "group", key: "" }, feed("a@p")))).toBe("elsewhere/-");
+test("Folders stays selected while it is empty", () => {
+  expect(at(run(start("a@p"), { type: "group", key: "" }, feed("a@p")))).toBe("folders/-");
 });
 
 describe("moving", () => {
@@ -77,7 +87,8 @@ describe("moving", () => {
   });
 });
 
-test.each(["board", "notes"] as const)("the %s view opens, closes and gives way", (view) => {
+test("the Board opens, closes and gives way", () => {
+  const view = "board";
   const ui = run(start("a@p"), { type: "view", view });
   expect(ui.view).toBe(view);
   expect(shownSession(ui)).toBeNull();
@@ -88,10 +99,33 @@ test.each(["board", "notes"] as const)("the %s view opens, closes and gives way"
   expect(run(ui, feed("a@p", "b@p")).view).toBe(view);
 });
 
-test("one view at a time", () => {
-  const ui = run(start("a@p"), { type: "view", view: "board" }, { type: "view", view: "notes" });
-  expect(ui.view).toBe("notes");
-  expect(run(ui, { type: "view", view: "board" }).view).toBe("board");
+test("the rail shows and hides, and keeps what it was told", () => {
+  const ui = start("a@p");
+  expect(ui.rail).toBe(true);
+  expect(run(ui, { type: "rail" }).rail).toBe(false);
+  expect(run(ui, { type: "rail" }, { type: "rail" }).rail).toBe(true);
+  expect(run(ui, { type: "rail", shown: true }).rail).toBe(true);
+  expect(initial("", "", false).rail).toBe(false);
+});
+
+test("the Notes pane starts folded, and opens and folds", () => {
+  const ui = start("a@p");
+  expect(ui.notesPane).toBe(false);
+  expect(run(ui, { type: "notesPane" }).notesPane).toBe(true);
+  expect(run(ui, { type: "notesPane" }, { type: "notesPane" }).notesPane).toBe(false);
+  expect(run(ui, { type: "notesPane", shown: false }).notesPane).toBe(false);
+  expect(run(ui, { type: "notesPane" }, { type: "view", view: "board" }, { type: "view", view: "board" }).notesPane).toBe(true);
+});
+
+test("a moved Project takes its place at once, until the next feed", () => {
+  const order = (ui: UI) => ui.feed?.projects.map((p) => p.name).join("");
+  const three: Action = { type: "feed", feed: { projects: ["p", "q", "r"].map((n) => project(n)), sessions: [] } };
+  const ui = run(start(), three, { type: "move", name: "r", to: 0 });
+  expect(order(ui)).toBe("rpq");
+  expect(order(run(ui, { type: "move", name: "p", to: 2 }))).toBe("rqp");
+  expect(run(ui, { type: "move", name: "gone", to: 0 })).toBe(ui);
+  expect(order(run(ui, three))).toBe("pqr");
+  expect(run(initial("", ""), { type: "move", name: "p", to: 1 }).feed).toBeNull();
 });
 
 test("the search belongs to the session on the screen", () => {

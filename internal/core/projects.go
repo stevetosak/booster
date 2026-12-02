@@ -12,6 +12,9 @@ type (
 	importRequest struct {
 		Dir string `json:"dir"`
 	}
+	moveProjectRequest struct {
+		To int `json:"to"` // the new place in the list, counted from 0
+	}
 )
 
 func (s *Server) projectRoutes(mux *http.ServeMux) {
@@ -35,6 +38,14 @@ func (s *Server) projectRoutes(mux *http.ServeMux) {
 		err := s.projects.Remove(r.PathValue("name"))
 		s.feed.Refresh()
 		s.reply(w, err, nil)
+	})
+	mux.HandleFunc("POST /api/projects/{name}/move", func(w http.ResponseWriter, r *http.Request) {
+		var req moveProjectRequest
+		if decode(w, r, &req) {
+			err := s.projects.Move(r.PathValue("name"), req.To)
+			s.feed.Refresh()
+			s.reply(w, err, nil)
+		}
 	})
 	mux.HandleFunc("POST /api/projects/import", func(w http.ResponseWriter, r *http.Request) {
 		var req importRequest

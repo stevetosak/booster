@@ -11,8 +11,9 @@ several Projects at once, and the Operator moves between watching them,
 answering them and reading their code. The design was shaped in three rounds
 of a clickable mockup with the Operator (2026-12-01 and 2026-12-02); the
 mockup in [`design/mockup/`](../design/mockup/index.html) is the reference for
-everything this page names, and its `tokens.css` holds the values of the
-theme. It shows real material: the Operator's Projects, booster's own
+everything this page names, and
+[`frontend/src/theme/tokens.css`](../frontend/src/theme/tokens.css), which the
+mockup and the page share, holds the values of the theme. It shows real material: the Operator's Projects, booster's own
 sessions, Tasks and notes.
 
 ## The places
@@ -37,7 +38,10 @@ cache. A click on a Task goes to its session, or starts one in its worktree.
 The Operator's **notes** sit in a pane of their own at the right of the Board
 page, apart from kalfa's items: the current Project first, each note with its
 text, when it was written and what the window showed then, and its two ways
-out, Send to a session and New session. Sent notes fold under a count.
+out, Send to a session and New session. Sent notes fold under a count. The
+pane folds sideways to a strip with the count of open notes, and the window
+opens with it folded, so the Board has the full width until the Operator
+wants the notes.
 
 On the left, the **Project rail** lists the Board as its first row and then
 every Project in the Operator's own order: a row moves by drag, or by
@@ -79,7 +83,8 @@ cursor and language in the code room, and the counts of working and waiting
 agents.
 
 Tool windows sit on the edges, as in JetBrains: Projects, Files and Changes
-on the left stripe, Ask about code on the right. Overlays open over any
+on the left stripe, Ask about code on the right. Each side panel folds
+sideways to its edge. Overlays open over any
 place: **Search Everywhere** (Projects, Files, Symbols, Sessions, Notes,
 Actions), **Switch Project**, **Recent** (sessions and files together, with a
 Changed view) and the **note box**.

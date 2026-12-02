@@ -1,0 +1,64 @@
+/* The page's ground: the tosak theme's tokens on the elements, for a desktop window. */
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; overflow: clip; }
+html { scrollbar-color: var(--color-muted) var(--color-paper); }
+body {
+  background: var(--color-paper-deep); color: var(--color-ink);
+  font-family: var(--font-body); font-size: var(--text-sm); line-height: 1.45;
+  -webkit-font-smoothing: antialiased; caret-color: var(--color-accent); user-select: none;
+}
+::selection { background: color-mix(in oklab, var(--color-accent) 22%, transparent); color: var(--color-ink); }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+h1, h2, h3 { margin: 0; font-family: var(--font-display); font-synthesis: none; overflow-wrap: break-word; min-width: 0; }
+p { margin: 0; text-wrap: pretty; }
+ul { list-style: none; margin: 0; padding: 0; }
+svg { display: block; }
+[hidden] { display: none !important; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+button:disabled { opacity: 0.55; cursor: not-allowed; }
+input, textarea { user-select: text; }
+kbd { font-family: var(--font-body); font-size: var(--text-xs); color: var(--color-muted); white-space: nowrap; }
+code { font-family: var(--font-code); font-size: var(--text-xs); }
+svg.lucide { width: 16px; height: 16px; stroke-width: 1.75; flex: none; }
+.num { font-variant-numeric: tabular-nums; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* An agent's state, in the shape of the state, the same wherever it shows. */
+.state { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.state.working { background: var(--color-working); animation: breathe 1.6s var(--ease-out) infinite; }
+.state.waiting { width: 10px; height: 10px; background: var(--color-waiting); box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-waiting) 30%, transparent); }
+.state.idle, .state.starting { background: var(--color-idle); }
+.state.none { background: none; }
+.state.shell { background: none; box-shadow: inset 0 0 0 1.5px var(--color-idle); }
+@keyframes breathe { 50% { opacity: 0.4; } }
+
+.btn {
+  display: inline-flex; align-items: center; gap: var(--space-xs); height: 32px; padding-inline: var(--space-sm);
+  border-radius: var(--radius-ctl); box-shadow: inset 0 0 0 1px var(--color-rule-strong); color: var(--color-ink); white-space: nowrap;
+  transition: background-color var(--dur-micro) var(--ease-out);
+}
+.btn:hover { background: var(--color-paper-3); }
+.btn:active { background: var(--color-paper-4); }
+.btn.primary { background: var(--color-accent); color: var(--color-accent-ink); box-shadow: none; font-weight: 600; }
+.btn.primary:hover { background: var(--color-focus); }
+.btn.primary:active { background: var(--color-accent); transform: translateY(1px); }
+.btn.danger { color: var(--color-stop); box-shadow: inset 0 0 0 1px var(--color-stop); }
+.btn.sm { height: 26px; padding-inline: var(--space-xs); gap: var(--space-2xs); font-size: var(--text-xs); color: var(--color-ink-2); }
+.btn.sm svg { width: 13px; height: 13px; }
+.icon-btn { display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--radius-ctl); color: var(--color-muted); transition: background-color var(--dur-micro) var(--ease-out); }
+.icon-btn:hover { background: var(--color-paper-3); color: var(--color-ink); }
+.icon-btn:active { background: var(--color-paper-4); }
+.icon-btn svg { width: 15px; height: 15px; }
+.more {
+  display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: var(--space-2xs) var(--space-xs); border-radius: var(--radius-ctl); color: var(--color-muted); font-size: var(--text-xs);
+  transition: background-color var(--dur-micro) var(--ease-out);
+}
+.more:hover { background: var(--color-paper-3); color: var(--color-ink-2); }
+.more:active { background: var(--color-paper-4); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  .btn.primary:active { transform: none; }
+}

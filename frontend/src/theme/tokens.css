@@ -57,9 +57,9 @@
   --syn-number: oklch(0.82 0.11 75);
 
   /* Faces: tosak's body face for the interface, the terminal's face for code. */
-  --font-body: "Rethink Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Rethink Sans Variable", "Rethink Sans", ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-body);
-  --font-code: "JetBrains Mono", "JetBrainsMono Nerd Font Mono", ui-monospace, monospace;
+  --font-code: "JetBrains Mono Variable", "JetBrains Mono", "JetBrainsMono Nerd Font Mono", ui-monospace, monospace;
   --font-outlier: var(--font-code);
 
   /* A dense, fixed scale for a desktop tool. */

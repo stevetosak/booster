@@ -52,13 +52,19 @@ const (
 	// startTick is how often the feed looks at sessions while one starts: an
 	// agent that reports nothing changes its state by the time alone.
 	startTick = time.Second
+	// firstWait is how long the first view waits for the first read of the
+	// Projects. Before it ends, every session would be in no Project, and a
+	// window would take the Projects for gone; a git that hangs must not keep
+	// the sessions from the window.
+	firstWait = 3 * time.Second
 )
 
 // Feed makes the views. Run must run for it to make any.
 type Feed struct {
-	src      Sources
-	sessions chan struct{} // the sessions may have changed
-	projects chan struct{} // the Projects should be read again
+	src       Sources
+	sessions  chan struct{} // the sessions may have changed
+	projects  chan struct{} // the Projects should be read again
+	firstWait time.Duration
 
 	mu   sync.Mutex
 	last *View
@@ -66,7 +72,7 @@ type Feed struct {
 }
 
 func New(src Sources) *Feed {
-	return &Feed{src: src, sessions: make(chan struct{}, 1), projects: make(chan struct{}, 1), subs: map[chan View]struct{}{}}
+	return &Feed{src: src, sessions: make(chan struct{}, 1), projects: make(chan struct{}, 1), firstWait: firstWait, subs: map[chan View]struct{}{}}
 }
 
 // Changed says that the sessions or the notes may have changed. It does not
@@ -113,6 +119,8 @@ func (f *Feed) Run(ctx context.Context) {
 		projects = []project.Detail{}
 		fault    string
 		known    []string // the sessions at the last look
+		// The first view waits for the first read, or until this fires.
+		first = time.After(f.firstWait)
 	)
 	start := func() {
 		if running {
@@ -133,7 +141,9 @@ func (f *Feed) Run(ctx context.Context) {
 			known = ids
 			start()
 		}
-		f.publish(View{Projects: projects, Sessions: place(sessions, projects), Notes: f.notes(), Error: fault})
+		if first == nil {
+			f.publish(View{Projects: projects, Sessions: place(sessions, projects), Notes: f.notes(), Error: fault})
+		}
 
 		var tick <-chan time.Time
 		if slices.ContainsFunc(sessions, starting) {
@@ -149,10 +159,12 @@ func (f *Feed) Run(ctx context.Context) {
 			case <-time.After(settle):
 			}
 		case <-tick:
+		case <-first:
+			first = nil
 		case <-f.projects:
 			start()
 		case r := <-read:
-			running = false
+			running, first = false, nil
 			if r.err != nil {
 				fault = r.err.Error()
 			} else {

@@ -96,6 +96,11 @@ func (c *Client) RemoveProject(name string) error {
 	return c.do(http.MethodDelete, "/api/projects/"+url.PathEscape(name), nil, nil)
 }
 
+// MoveProject puts a Project at place to of the list, counted from 0.
+func (c *Client) MoveProject(name string, to int) error {
+	return c.do(http.MethodPost, "/api/projects/"+url.PathEscape(name)+"/move", moveProjectRequest{To: to}, nil)
+}
+
 // Board is the Board; refresh reads every Project again, whatever the age of
 // what the core has. The core bounds each kalfa run, and many may queue, so
 // only ctx bounds the call.

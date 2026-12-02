@@ -59,23 +59,41 @@ bin/booster project import          # each repository in ~/Projects/Active once;
 bin/booster project list            # each Project's worktrees, branches and kalfa project keys; -json
 bin/booster project add [folder]    # the repository around a folder, by its main checkout; -name sets the name
 bin/booster project remove <name>   # off the list; the files stay
+bin/booster project move <name> <place>  # put it at a place in the rail, 1 the first
 bin/booster board                   # every Project's Tasks, Plans and deferred items; -refresh, -json
 ```
 
-The window has the Projects on the left, each with the strongest state of its
-agents (waiting, working, idle), and the sessions of the selected one as tabs,
+The window opens on the Board of every Project. Now shows a tile for each
+agent that works or waits, the waiting ones first: its Project, its Task, and
+what it asks or the Task's last Section. Below, each Project with open work has
+a block with a line per Plan and Task: the Plan's title and meter of done
+steps, and the Task with its state and when it was last worked on, or "no
+Task". A block shows five lines and folds the rest; the Project the Operator
+came from comes first, and the Projects with nothing open share one line at the
+foot. A click on a Task goes to its session, or starts one in its worktree. The
+Operator's notes sit in a pane beside it, folded to a strip with the count of
+open notes until the Operator opens it.
+
+The rail on the left (Ctrl+Shift+1, or the button in its header, folds it to
+the stripe) lists the Board, then the Projects in the Operator's own order,
+each with the strongest state of its agents (waiting, working, idle) and its
+open notes, then Folders under a rule. A row moves by drag, or by Alt+Shift+Up
+and Down when it has the focus; the core keeps the order. Folders holds the
+sessions in a folder outside every Project, for work that belongs to no code
+base, and its tabs name their folder. A Project shows its sessions as tabs,
 those in its worktrees included; a tab outside the main checkout shows its
-branch. Elsewhere holds the sessions in any other folder. A tab shows what the
-Operator named it, else the program's title. The Board shows each Project's
-open Tasks and folds its Plans, deferred items and closed Tasks; a click on a
-Task goes to its session, or starts one in its worktree.
+branch. A tab shows what the Operator named it, else the program's title. The
+top bar names the place and its branch, and counts the agents that wait; the
+status bar counts the working and waiting ones and says when the core is lost,
+while a banner counts down to the next try to reach it.
 
 Notes are the Operator's ideas, written down while using what is being built,
 for an agent to do. Ctrl+Shift+N opens a box anywhere in the window: the note
 is for the Project on the screen, and booster adds what the window showed (the
 session's title, kind and folder, or the Board). Ctrl+Enter saves it; Esc
-closes the box and keeps the draft. The Notes view lists the open notes per
-Project, each to edit or to send. Send types the note into an agent session of
+closes the box and keeps the draft. The Notes pane on the Board lists the open
+notes per Project, the current one first, each to edit (a click on its text) or
+to send. Send types the note into an agent session of
 its Project and submits it, or starts a new Claude Code or pi session with the
 note as its first prompt, which a resume does not send again. The agent gets
 the note in a frame that says where it comes from: "The Operator's note,
@@ -94,11 +112,13 @@ the same with a Cyrillic layout; every other key goes to the program.
 | Ctrl+Shift+T, Ctrl+Shift+W | Start a session, end it (an agent that works or waits is asked about) |
 | Ctrl+Shift+R | Name the session |
 | Ctrl+Shift+J | The next session that waits for the Operator |
-| Ctrl+Shift+B | The Board |
+| Ctrl+Shift+B | The Board, and back to the Project |
+| Ctrl+Shift+1 | Show or hide the Project rail |
 | Ctrl+Shift+N | Write a note |
 | Ctrl+Shift+F | Search the scrollback |
 | Ctrl+Shift+C, Ctrl+Shift+V | Copy, paste |
 | Alt+1 to Alt+9, Ctrl+Tab, Ctrl+Shift+Tab | The tabs |
+| Alt+Shift+Up, Alt+Shift+Down | Move the focused rail row |
 
 Ctrl and a click open a link in the browser (`http` and `https` only). A
 program may set the clipboard with OSC 52 and may not read it.
@@ -185,7 +205,7 @@ status, so the extension reports it.
 | `internal/session/ptyhost` | The PTY session host: each program on its own PTY, its output fed to an emulator (`charmbracelet/x/vt`) so a window that attaches later gets the screen; the saved session list and the resume after a core restart |
 | `internal/window` | The Wails window, one per instance; its page talks to the core directly |
 | `internal/webviewgpu` | Draws the webview on the integrated GPU of a hybrid laptop |
-| `frontend` | The page: React and xterm.js; `model.ts`, `ui.ts`, `keys.ts` and `board.ts` hold its logic, with no DOM |
+| `frontend` | The page: React and xterm.js in the tosak theme (`src/theme/tokens.css`); `model.ts`, `ui.ts`, `keys.ts`, `rail.ts` and `board.ts` hold its logic, with no DOM |
 | `packaging` | The desktop entry and the icon |
 | `spikes` | The platform and session spikes, kept as the record of Parts 1 and 2 |
 

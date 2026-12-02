@@ -23,6 +23,8 @@ type world struct {
 	looks    int // how often the sessions were read
 	reads    int // how often the Projects were read
 	hold     chan struct{}
+	// firstWait replaces the feed's own when it is set.
+	firstWait time.Duration
 }
 
 func (w *world) set(change func()) {
@@ -64,6 +66,9 @@ func (w *world) start(t *testing.T) (*Feed, <-chan View) {
 			return w.notes
 		},
 	})
+	if w.firstWait > 0 {
+		f.firstWait = w.firstWait
+	}
 	views, stop := f.Subscribe()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -157,9 +162,12 @@ func TestANewSessionReadsTheProjects(t *testing.T) {
 // TestAReadThatRunsIsFollowedByAnother: what is asked for during a read may
 // have come too late for it.
 func TestAReadThatRunsIsFollowedByAnother(t *testing.T) {
-	w := &world{projects: []project.Detail{app("main")}, hold: make(chan struct{})}
+	w := &world{projects: []project.Detail{app("main")}}
 	f, views := w.start(t)
-	until(t, views, "nothing yet", func(v View) bool { return len(v.Projects) == 0 })
+	until(t, views, "the Project", func(v View) bool { return len(v.Projects) == 1 })
+	hold := make(chan struct{})
+	w.set(func() { w.hold, w.projects = hold, []project.Detail{app("feature")} })
+	_, before := w.count()
 	for range 5 {
 		f.Refresh()
 		time.Sleep(2 * time.Millisecond)
@@ -168,14 +176,40 @@ func TestAReadThatRunsIsFollowedByAnother(t *testing.T) {
 	w.set(func() { w.sessions = []session.Info{{ID: "a", Dir: "/tmp"}} })
 	f.Changed()
 	until(t, views, "the session", func(v View) bool { return len(v.Sessions) == 1 })
-	if _, reads := w.count(); reads != 1 {
-		t.Errorf("%d reads while the first one runs", reads)
+	if _, reads := w.count(); reads != before+1 {
+		t.Errorf("%d reads while one runs, want 1", reads-before)
 	}
-	close(w.hold)
-	until(t, views, "the Project", func(v View) bool { return len(v.Projects) == 1 })
+	close(hold)
+	until(t, views, "the new branch", func(v View) bool { return v.Projects[0].Worktrees[0].Branch == "feature" })
 	time.Sleep(4 * settle)
-	if _, reads := w.count(); reads != 2 {
-		t.Errorf("%d reads, want the first and one more", reads)
+	if _, reads := w.count(); reads != before+2 {
+		t.Errorf("%d reads, want the one that ran and one more", reads-before)
+	}
+}
+
+// TestTheFirstViewHasTheProjects: a window that connects at the core's start
+// must not take the Projects for gone.
+func TestTheFirstViewHasTheProjects(t *testing.T) {
+	hold := make(chan struct{})
+	w := &world{projects: []project.Detail{app("main")}, sessions: []session.Info{agentIn("a", "/p/app", agentstate.Idle)}, hold: hold}
+	_, views := w.start(t)
+	none(t, views, "the first read that runs")
+	close(hold)
+	v := until(t, views, "the first view", func(v View) bool { return true })
+	if len(v.Projects) != 1 || v.Sessions[0].Project != "app" {
+		t.Errorf("the first view: %+v", v)
+	}
+}
+
+// TestAHungReadDoesNotHoldTheFirstView: the sessions come without the Projects.
+func TestAHungReadDoesNotHoldTheFirstView(t *testing.T) {
+	hold := make(chan struct{})
+	t.Cleanup(func() { close(hold) })
+	w := &world{projects: []project.Detail{app("main")}, sessions: []session.Info{{ID: "a", Dir: "/p/app"}}, hold: hold, firstWait: 4 * settle}
+	_, views := w.start(t)
+	v := until(t, views, "the session", func(v View) bool { return len(v.Sessions) == 1 })
+	if len(v.Projects) != 0 {
+		t.Errorf("the Projects of a read that hangs: %+v", v.Projects)
 	}
 }
 

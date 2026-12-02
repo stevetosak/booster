@@ -5,7 +5,7 @@
 /* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: E, two places, nine Projects and many overlays in one static page; each place, Project and state is one attribute switch on body, not hand-made copies */
 /* Hallmark · waive 39b · rows 28px and tabs 36px in the tool windows, lists and tab strips; a Board item is one button with its Next or its meter · booster is a desktop IDE run with keys and a mouse at JetBrains' row density, never on a touch screen */
 /* Hallmark · answered F1 · the straight quotes left are verbatim program output in the terminal and code in the editor, which keep their own characters */
-@import url("./tokens.css");
+@import url("../../frontend/src/theme/tokens.css");
 @import url("./base.css");
 
 html, body { height: 100%; overflow: clip; }
