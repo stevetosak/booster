@@ -1,6 +1,8 @@
-import { CircleExclamationPoint, FolderTree, Layers, Plus } from "lucide-react";
+import { CircleExclamationPoint, FolderTree, GitCompare, Layers, Plus } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { BoardPage } from "./BoardPage";
+import { agentsIn, changesAt, firstToReview, totals } from "./changes";
+import { ChangesTool } from "./ChangesTool";
 import { useNow } from "./clock";
 import { checkoutOf, emptyCheckout, watchedFolders, type OpenFile } from "./code";
 import { CodeRoom } from "./codeRoom";
@@ -21,7 +23,7 @@ import { StatusBar } from "./StatusBar";
 import { Tabs } from "./Tabs";
 import type { AttachState } from "./terminal";
 import { TopBar } from "./TopBar";
-import { codePlace, currentGroup, currentSession, groups, initial, reduce, roomOf, shownSession, toolOf } from "./ui";
+import { codePlace, currentGroup, currentSession, groups, initial, projectPlace, reduce, roomOf, shownSession, toolOf } from "./ui";
 
 const params = readParams();
 const core = new Core(params.address, wails.locateCore);
@@ -101,6 +103,10 @@ export function App() {
   const codeAt = codePlace(ui);
   const checkout = codeAt ? checkoutOf(codeState.code, codeAt.dir) : emptyCheckout;
   const watching = codeAt ? watchedFolders(checkout).join("\n") : "";
+  /** The checkout of the Project on the screen, in either room, and its changes once the core sent them. */
+  const projectAt = projectPlace(ui);
+  const changes = changesAt(codeState.changes, projectAt?.dir);
+  const changeTotals = changes && totals(changes);
 
   useEffect(() => store(draftKey, draft.text.trim() ? JSON.stringify(draft) : ""), [draft]);
 
@@ -112,6 +118,7 @@ export function App() {
       retry: setRetryAt,
       unreachable: setUnreachable,
       files: (changes) => code.changed(changes),
+      changes: (changes) => code.changes(changes),
     });
     events.current = e;
     return () => e.close();
@@ -145,6 +152,11 @@ export function App() {
   useEffect(() => {
     events.current?.watch(codeAt ? { project: codeAt.project, dir: codeAt.dir, folders: watching.split("\n") } : { project: "", dir: "", folders: [] });
   }, [codeAt?.project, codeAt?.dir, watching]);
+
+  // The core sends the changes of the Project's checkout on the screen, in either room.
+  useEffect(() => {
+    events.current?.changes(projectAt ? { project: projectAt.project, dir: projectAt.dir } : null);
+  }, [projectAt?.project, projectAt?.dir]);
 
   // Edits are saved when the window loses the keys.
   useEffect(() => {
@@ -221,6 +233,15 @@ export function App() {
     [ui, code],
   );
 
+  /** Opens the review of the checkout's changes from the agents' room: its first file, with Changes beside it. */
+  const reviewAll = () => {
+    const first = changes && firstToReview(changes);
+    dispatch({ type: "changes", shown: true });
+    if (!projectAt || !first) return;
+    code.show({ project: projectAt.project, dir: projectAt.dir }); // at once, so that the review opens in it
+    void code.review(first);
+  };
+
   /** Puts a Project at its new place at once; a refused move reads the core's order again. */
   const move = useCallback(
     (name: string, to: number) => {
@@ -268,6 +289,10 @@ export function App() {
           return dispatch({ type: "room" });
         case "files":
           return dispatch({ type: "files" });
+        case "changes":
+          return dispatch({ type: "changes" });
+        case "change":
+          return code.change(c.step);
         case "board":
           return dispatch({ type: "view", view: "board" });
         case "rail":
@@ -290,19 +315,22 @@ export function App() {
       if (ui.dialog && (c.do === "copy" || c.do === "paste")) return;
       // The terminal's keys belong to the editor in the code room, and Ctrl+S to the program in a terminal.
       if (inCode ? ["copy", "paste", "search", "rename"].includes(c.do) : c.do === "save") return;
+      // F7 is the window's only in a review.
+      if (c.do === "change" && (ui.dialog || !inCode || !code.reviewing())) return;
       ev.preventDefault();
       ev.stopPropagation(); // before the terminal sends it to the program
-      if (!ev.repeat || c.do === "step") run(c);
+      if (!ev.repeat || c.do === "step" || c.do === "change") run(c);
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [run, ui.dialog, inCode]);
+  }, [run, ui.dialog, inCode, code]);
 
   const all = groups(ui);
   const onBoard = ui.view === "board";
   const sessions = ui.feed?.sessions ?? [];
   const counts = stateCounts(sessions);
   const place = group && !onBoard ? placeOf(group, currentSession(ui)) : { branch: "", dir: "" };
+  const active = checkout.files.find((f) => f.path === checkout.active);
   const dialog = ui.dialog;
   const about = dialog && "session" in dialog ? ui.feed?.sessions.find((s) => s.id === dialog.session) : undefined;
   const dismiss = () => dispatch({ type: "dialog", dialog: null });
@@ -322,7 +350,7 @@ export function App() {
           waiting={counts.waiting}
           rooms={
             !onBoard && group?.project
-              ? { room: ui.room, waiting: stateCounts(group.sessions).waiting, onRoom: (room) => dispatch({ type: "room", room }) }
+              ? { room: ui.room, waiting: stateCounts(group.sessions).waiting, changed: changeTotals?.files ?? 0, onRoom: (room) => dispatch({ type: "room", room }) }
               : null
           }
           onSwitch={() => dispatch({ type: "dialog", dialog: { kind: "switch" } })}
@@ -340,12 +368,18 @@ export function App() {
               <span className="visually-hidden">Files</span>
             </button>
           )}
+          {!onBoard && group?.project && (
+            <button type="button" aria-pressed={tool === "changes"} data-tip="Changes  Ctrl+Shift+3" onClick={() => dispatch({ type: "changes" })}>
+              <GitCompare />
+              {!!changeTotals?.files && <span className="badge">{changeTotals.files}</span>}
+              <span className="visually-hidden">Changes</span>
+            </button>
+          )}
         </nav>
         {tool === "files" && codeAt && (
           <aside className="tool">
             <FilesTool
               checkout={checkout}
-              place={codeAt.branch || shortHome(codeAt.dir)}
               onOpen={(path) => {
                 void code.open(path);
                 code.focus();
@@ -353,6 +387,21 @@ export function App() {
               onFolder={(f) => code.folder(f)}
               onReveal={() => code.reveal()}
               onFold={() => dispatch({ type: "files", shown: false })}
+            />
+          </aside>
+        )}
+        {tool === "changes" && codeAt && (
+          <aside className="tool">
+            <ChangesTool
+              changes={changes}
+              agents={agentsIn(codeAt.dir, sessions)}
+              reviewing={active?.review ? active.path : null}
+              onReview={(path) => {
+                void code.review(path);
+                code.focus();
+              }}
+              onRefresh={() => events.current?.changes({ project: codeAt.project, dir: codeAt.dir })}
+              onFold={() => dispatch({ type: "changes", shown: false })}
             />
           </aside>
         )}
@@ -404,6 +453,8 @@ export function App() {
               onClose={close}
               onRename={(id) => dispatch({ type: "dialog", dialog: { kind: "rename", session: id } })}
               onNew={() => openNew(group.key, currentSession(ui)?.worktree)}
+              changes={group.project ? changeTotals : null}
+              onReview={reviewAll}
             />
           )}
           <div className="stage" ref={stage} style={{ display: onBoard || inCode ? "none" : undefined }}>
@@ -414,6 +465,8 @@ export function App() {
             <CodeView
               checkout={checkout}
               editor={codeState}
+              changes={changes}
+              room={code}
               host={editorHost}
               onSelect={(path) => code.select(path)}
               onClose={closeFile}
@@ -425,6 +478,11 @@ export function App() {
               onTakeDisk={(path) => void code.takeDisk(path)}
               onKeepMine={(path) => void code.keepMine(path)}
               onDiscard={(path) => code.discard(path)}
+              onStep={(step) => code.change(step)}
+              onEdit={(path) => {
+                void code.open(path);
+                code.focus();
+              }}
             />
           </section>
           {ui.search && shown && pool.current?.shown() && (

@@ -161,6 +161,35 @@ export interface FileChanges {
   all?: boolean;
 }
 
+/** How a file changed since the base of a checkout's changes. */
+export type ChangeStatus = "modified" | "added" | "removed" | "untracked";
+
+/** A changed file, with the lines it adds and removes; a binary file has no lines. */
+export interface ChangedFile {
+  /** Its path in the checkout, slash-separated. */
+  path: string;
+  status: ChangeStatus;
+  added: number;
+  removed: number;
+  binary?: boolean;
+}
+
+/**
+ * A checkout's changes: in a worktree, since its branch left the main
+ * branch; in the main checkout, what is not committed.
+ */
+export interface Changes {
+  dir: string;
+  /** The commit the changes start from (the empty tree before the first commit); none when they cannot be read. */
+  base?: string;
+  /** What they are since: the main checkout's branch, or its commit; none in the main checkout. */
+  since?: string;
+  /** By path. */
+  files: ChangedFile[];
+  /** Why they cannot be read. */
+  error?: string;
+}
+
 /** A call the core answered with an error, with its HTTP status. */
 export class CoreError extends Error {
   constructor(
@@ -266,6 +295,11 @@ export class Core {
   /** Saves over the version base; a CoreError with status 409 when the file on disk is not that version any more. */
   saveFile(project: string, dir: string, path: string, text: string, base: string): Promise<FileText> {
     return this.call("PUT", this.filePath("file", project, dir, path), { text, base });
+  }
+
+  /** A file's text at a base of the checkout's changes: "" for a file that is not in it. */
+  baseText(project: string, dir: string, path: string, base: string): Promise<{ text: string }> {
+    return this.call("GET", `${this.filePath("base", project, dir, path)}&${new URLSearchParams({ base })}`);
   }
 
   private filePath(route: string, project: string, dir: string, path: string): string {

@@ -46,10 +46,14 @@
   --color-git-modified: oklch(0.77 0.10 245);
   --color-git-added: var(--color-ok);
   --color-git-untracked: oklch(0.74 0.12 45);
-  --color-diff-add: color-mix(in oklab, var(--color-ok) 15%, transparent);
-  --color-diff-del: color-mix(in oklab, var(--color-stop) 15%, transparent);
-  --color-diff-add-word: color-mix(in oklab, var(--color-ok) 34%, transparent);
-  --color-diff-del-word: color-mix(in oklab, var(--color-stop) 34%, transparent);
+  /* A changed line's band stays light, so its syntax colours stay readable; its
+     changed words and the bar beside it carry the colour. */
+  --color-diff-add: color-mix(in oklab, var(--color-ok) 8%, transparent);
+  --color-diff-del: color-mix(in oklab, var(--color-stop) 8%, transparent);
+  --color-diff-add-word: color-mix(in oklab, var(--color-ok) 28%, transparent);
+  --color-diff-del-word: color-mix(in oklab, var(--color-stop) 28%, transparent);
+  --color-diff-add-edge: color-mix(in oklab, var(--color-ok) 80%, transparent);
+  --color-diff-del-edge: color-mix(in oklab, var(--color-stop) 80%, transparent);
 
   /* Code. */
   --syn-keyword: oklch(0.77 0.13 330);

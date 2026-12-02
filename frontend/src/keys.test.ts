@@ -21,6 +21,9 @@ test.each([
   ["ctrl+shift+KeyN", { do: "note" }],
   ["ctrl+shift+Digit1", { do: "rail" }],
   ["ctrl+shift+Digit2", { do: "files" }],
+  ["ctrl+shift+Digit3", { do: "changes" }],
+  ["F7", { do: "change", step: 1 }],
+  ["shift+F7", { do: "change", step: -1 }],
   ["ctrl+shift+Space", { do: "room" }],
   ["ctrl+KeyS", { do: "save" }],
   ["ctrl+Tab", { do: "step", step: 1 }],
@@ -31,5 +34,5 @@ test.each([
 
 test.each([
   "ctrl+KeyP", "ctrl+KeyC", "shift+KeyP", "KeyP", "alt+KeyP", "ctrl+alt+shift+KeyP", "meta+ctrl+shift+KeyP", "ctrl+shift+KeyX",
-  "Tab", "shift+Tab", "alt+Tab", "ctrl+alt+Tab", "alt+Digit0", "Digit1", "ctrl+alt+Digit1", "alt+shift+Digit1", "ctrl+shift+Digit3", "ctrl+Space", "ctrl+shift+KeyS", "ctrl+alt+KeyS", "alt+shift+ArrowUp", "alt+Numpad1", "meta+alt+Digit1",
+  "Tab", "shift+Tab", "alt+Tab", "ctrl+alt+Tab", "alt+Digit0", "Digit1", "ctrl+alt+Digit1", "alt+shift+Digit1", "ctrl+shift+Digit4", "ctrl+F7", "alt+F7", "ctrl+Space", "ctrl+shift+KeyS", "ctrl+alt+KeyS", "alt+shift+ArrowUp", "alt+Numpad1", "meta+alt+Digit1",
 ])("%s belongs to the program", (text) => expect(commandOf(key(text))).toBeNull());

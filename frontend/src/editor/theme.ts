@@ -34,7 +34,8 @@ export function themeOf(read: TokenReader): Theme {
   };
   const [paper, paper2, paper4, deep] = [c("color-paper"), c("color-paper-2"), c("color-paper-4"), c("color-paper-deep")];
   const [ink, ink2, faint, rule, ruleStrong, edge] = [c("color-ink"), c("color-ink-2"), c("color-faint"), c("color-rule"), c("color-rule-strong"), c("color-edge")];
-  const [accent, focus, stop, blue] = [c("color-accent"), c("color-focus"), c("color-stop"), c("color-git-modified")];
+  const [accent, focus, stop, ok, blue, muted] = [c("color-accent"), c("color-focus"), c("color-stop"), c("color-ok"), c("color-git-modified"), c("color-muted")];
+  const diff = { add: c("color-diff-add"), del: c("color-diff-del"), addWord: c("color-diff-add-word"), delWord: c("color-diff-del-word") };
   const syn = { keyword: c("syn-keyword"), string: c("syn-string"), func: c("syn-func"), type: c("syn-type"), comment: c("syn-comment"), number: c("syn-number") };
   const none = "#00000000";
   return {
@@ -86,6 +87,21 @@ export function themeOf(read: TokenReader): Theme {
       "scrollbarSlider.hoverBackground": alpha(edge, 0.7),
       "scrollbarSlider.activeBackground": edge,
       "widget.shadow": "#00000066",
+      // The review: the lines and words that a change adds and removes.
+      "diffEditor.insertedLineBackground": diff.add,
+      "diffEditor.removedLineBackground": diff.del,
+      "diffEditor.insertedTextBackground": diff.addWord,
+      "diffEditor.removedTextBackground": diff.delWord,
+      // The gutter shows a bar by the code instead (styles/diff.css).
+      "diffEditorGutter.insertedLineBackground": none,
+      "diffEditorGutter.removedLineBackground": none,
+      "diffEditorOverview.insertedForeground": alpha(ok, 0.6),
+      "diffEditorOverview.removedForeground": alpha(stop, 0.6),
+      "diffEditor.border": rule,
+      "diffEditor.diagonalFill": alpha(rule, 0.45),
+      "diffEditor.unchangedRegionBackground": paper2,
+      "diffEditor.unchangedRegionForeground": muted,
+      "diffEditor.unchangedRegionShadow": "#00000066",
     },
     tokenColors: [
       { scope: ["comment", "punctuation.definition.comment"], settings: { foreground: syn.comment } },

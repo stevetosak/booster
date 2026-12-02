@@ -24,12 +24,20 @@ export function oklchToHex(l: number, c: number, hue: number, alpha = 1): string
 
 /**
  * A colour as CSS gives it to the editor's theme: "oklch(L C H)" or
- * "oklch(L C H / A)" with L as a number or a percentage, or "#hex" as it is.
- * Anything else is not a colour the theme can take, and gives "".
+ * "oklch(L C H / A)" with L as a number or a percentage, "#hex" as it is, or
+ * one of those mixed with transparent in oklab, which is the colour with less
+ * alpha. Anything else is not a colour the theme can take, and gives "".
  */
 export function cssToHex(css: string): string {
   const text = css.trim();
   if (/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(text)) return text.toLowerCase();
+  const mix = /^color-mix\(\s*in\s+oklab\s*,\s*(.+?)\s+([\d.]+)%\s*,\s*transparent\s*\)$/i.exec(text);
+  if (mix) {
+    const hex = cssToHex(mix[1]);
+    if (!hex) return "";
+    const alpha = (hex.length === 9 ? parseInt(hex.slice(7), 16) / 255 : 1) * (Number(mix[2]) / 100);
+    return hex.slice(0, 7) + Math.round(alpha * 255).toString(16).padStart(2, "0");
+  }
   const m = /^oklch\(\s*([\d.]+)(%?)\s+([\d.]+)\s+([\d.]+)(?:deg)?\s*(?:\/\s*([\d.]+)(%?))?\s*\)$/i.exec(text);
   if (!m) return "";
   const l = Number(m[1]) / (m[2] ? 100 : 1);

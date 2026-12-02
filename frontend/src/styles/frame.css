@@ -40,6 +40,10 @@ button.widget:active { background: var(--color-paper-4); }
 .stripe button:hover { background: var(--color-paper-3); color: var(--color-ink); }
 .stripe button:active { background: var(--color-paper-4); }
 .stripe button[aria-pressed="true"] { background: var(--color-accent-soft); color: var(--color-accent); }
+.stripe button .badge {
+  position: absolute; right: 1px; top: 1px; min-width: 15px; height: 15px; padding-inline: var(--space-3xs); border-radius: var(--radius-pill);
+  background: var(--color-paper-4); color: var(--color-ink); font-size: var(--text-xs); line-height: 15px; text-align: center; font-variant-numeric: tabular-nums;
+}
 .stripe button[data-tip]:hover::after, .stripe button[data-tip]:focus-visible::after {
   content: attr(data-tip); position: absolute; left: calc(100% + var(--space-xs)); top: 50%; transform: translateY(-50%);
   white-space: nowrap; padding: var(--space-2xs) var(--space-xs); border-radius: var(--radius-ctl);
@@ -49,7 +53,7 @@ button.widget:active { background: var(--color-paper-4); }
 .tool { grid-column: 2; grid-row: 2; width: 248px; display: flex; flex-direction: column; min-height: 0; background: var(--color-paper-2); border-right: var(--rule-hair) solid var(--color-rule); }
 .tool > section { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .tool header { display: flex; align-items: center; gap: var(--space-xs); height: var(--h-tabs); padding-inline: var(--space-sm) var(--space-xs); flex: none; }
-.tool header h2 { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); }
+.tool header h2 { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); white-space: nowrap; }
 .tool header .icon-btn { margin-left: auto; }
 .tool .scroll { overflow-y: auto; min-height: 0; flex: 1; padding: 0 var(--space-xs) var(--space-sm); }
 

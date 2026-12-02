@@ -23,7 +23,7 @@ export type View = "sessions" | "board";
 export type Room = "agents" | "code";
 
 /** A tool window beside the main area. */
-export type Tool = "projects" | "files";
+export type Tool = "projects" | "files" | "changes";
 
 export interface UI {
   feed: Feed | null;
@@ -59,6 +59,8 @@ export type Action =
   | { type: "rail"; shown?: boolean }
   /** Shows or hides Files, in the code room; without shown, the other way. */
   | { type: "files"; shown?: boolean }
+  /** Shows or hides Changes, in the code room; without shown, the other way. */
+  | { type: "changes"; shown?: boolean }
   /** Goes to a room of the Project; without room, to the other one. */
   | { type: "room"; room?: Room }
   /** Opens or folds the Notes pane; without shown, the other way. */
@@ -98,12 +100,23 @@ export function shownSession(ui: UI): Session | null {
   return roomOf(ui) === "agents" ? currentSession(ui) : null;
 }
 
-/** The checkout the code room shows: the chosen session's, else the Project's main one. */
-export function codePlace(ui: UI): { project: string; dir: string; branch: string } | null {
+/** A Project's checkout on the screen, with its branch. */
+export interface ProjectPlace {
+  project: string;
+  dir: string;
+  branch: string;
+}
+
+/** The checkout of the Project on the screen, in either room: the chosen session's, else the Project's main one. */
+export function projectPlace(ui: UI): ProjectPlace | null {
   const group = currentGroup(ui);
-  if (roomOf(ui) !== "code" || !group?.project) return null;
-  const place = placeOf(group, currentSession(ui));
-  return { project: group.project.name, ...place };
+  if (roomOf(ui) === null || !group?.project) return null;
+  return { project: group.project.name, ...placeOf(group, currentSession(ui)) };
+}
+
+/** The checkout the code room shows, while it is on the screen. */
+export function codePlace(ui: UI): ProjectPlace | null {
+  return roomOf(ui) === "code" ? projectPlace(ui) : null;
 }
 
 /** The tool window beside the main area. */
@@ -141,13 +154,9 @@ export function reduce(ui: UI, a: Action): UI {
       const shown = a.shown ?? ui.codeTool !== "projects";
       return { ...ui, codeTool: shown ? "projects" : ui.codeTool === "projects" ? null : ui.codeTool };
     }
-    case "files": {
-      const room = roomOf(ui);
-      if (room === null || !currentGroup(ui)?.project) return ui;
-      if (room === "agents") return a.shown === false ? ui : { ...ui, room: "code", codeTool: "files", search: false };
-      const shown = a.shown ?? ui.codeTool !== "files";
-      return { ...ui, codeTool: shown ? "files" : ui.codeTool === "files" ? null : ui.codeTool };
-    }
+    case "files":
+    case "changes":
+      return codeTool(ui, a.type, a.shown);
     case "room": {
       if (roomOf(ui) === null || !currentGroup(ui)?.project) return ui;
       const room = a.room ?? (ui.room === "code" ? "agents" : "code");
@@ -165,6 +174,15 @@ export function reduce(ui: UI, a: Action): UI {
     case "dialog":
       return { ...ui, dialog: a.dialog };
   }
+}
+
+/** Shows or hides a tool window of the code room; from the agents' room it goes there to show it. */
+function codeTool(ui: UI, tool: "files" | "changes", shown: boolean | undefined): UI {
+  const room = roomOf(ui);
+  if (room === null || !currentGroup(ui)?.project) return ui;
+  if (room === "agents") return shown === false ? ui : { ...ui, room: "code", codeTool: tool, search: false };
+  const show = shown ?? ui.codeTool !== tool;
+  return { ...ui, codeTool: show ? tool : ui.codeTool === tool ? null : ui.codeTool };
 }
 
 /** Shows a session, at once or as soon as the feed has it. */

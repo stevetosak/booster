@@ -102,6 +102,22 @@ file changed on disk meanwhile. A file that an agent changes reloads in its tab
 with the smallest edit, so the cursor and the undo stay; a tab with unsaved
 edits is marked instead, and a bar asks whose text stays.
 
+Changes (Ctrl+Shift+3) lists the files of the checkout that differ from where
+its branch left the main one, untracked files included, with the lines each
+adds and removes; in the main checkout it lists what is not committed. It names
+the agent sessions that run in the checkout, not which of them changed which
+file. The core reads the list again when an agent's turn ends, every three
+seconds while one works, and after a save, and sends it only to a window that
+shows that checkout. The Code side of the room switch counts the files, and a
+button at the end of the agents' tab strip ("7 files +13 -8") opens the review
+of the first one. A review is a mode of the file's own tab: a split diff of the
+base against the disk, whose right side is the same text as the editor's, with
+the same autosave. F7 and Shift+F7 go to the next change and the one before;
+past the last change of a file F7 goes on to the next file of the list, and
+binary files are passed over. A file that is new or removed since the base has
+one side only, so its review shows that side alone with every line marked, as
+JetBrains does; a removed file shows read-only.
+
 Notes are the Operator's ideas, written down while using what is being built,
 for an agent to do. Ctrl+Shift+N opens a box anywhere in the window: the note
 is for the Project on the screen, and booster adds what the window showed (the
@@ -129,11 +145,12 @@ the same with a Cyrillic layout; every other key goes to the program.
 | Ctrl+Shift+R | Name the session |
 | Ctrl+Shift+J | The next session that waits for the Operator |
 | Ctrl+Shift+B | The Board, and back to the Project |
-| Ctrl+Shift+1, Ctrl+Shift+2 | Show or hide the Project rail, Files |
+| Ctrl+Shift+1 to Ctrl+Shift+3 | Show or hide the Project rail, Files, Changes |
 | Ctrl+Shift+N | Write a note |
 | Ctrl+Shift+F | Search the scrollback |
 | Ctrl+Shift+C, Ctrl+Shift+V | Copy, paste |
 | Ctrl+S | Save the files now, in the code room; in a terminal it is the program's |
+| F7, Shift+F7 | The next change of a review, the one before |
 | Alt+1 to Alt+9, Ctrl+Tab, Ctrl+Shift+Tab | The tabs: the sessions, or the files in the code room |
 | Alt+Shift+Up, Alt+Shift+Down | Move the focused rail row |
 
@@ -208,6 +225,8 @@ status, so the extension reports it.
 | `internal/core` | The core: the HTTP/WebSocket API on a Unix socket (mode 0600) and on loopback TCP with a token, the client, the detached start |
 | `internal/project` | The Project registry, the worktrees from git, the kalfa project key, the import |
 | `internal/files` | A checkout's files for the code room: a folder's entries with git's ignored marks, a file's text with its version, a save only over that version, and the watch of the folders the window shows |
+| `internal/changes` | What changed in a checkout since its base (its merge base with the main branch, or HEAD in the main checkout), untracked files included, with each file's counts and its text at the base; the tracker that reads it again for the window that shows the checkout |
+| `internal/gitcli` | Runs git for the core, which only reads: cut off from the core's own git variables, and without optional locks |
 | `internal/feed` | What is open now, the Projects and the sessions in them, pushed at each change |
 | `internal/attention` | What the Operator is told, and when |
 | `internal/desktop` | The desktop notifications, over D-Bus |
@@ -223,7 +242,7 @@ status, so the extension reports it.
 | `internal/session/ptyhost` | The PTY session host: each program on its own PTY, its output fed to an emulator (`charmbracelet/x/vt`) so a window that attaches later gets the screen; the saved session list and the resume after a core restart |
 | `internal/window` | The Wails window, one per instance; its page talks to the core directly |
 | `internal/webviewgpu` | Draws the webview on the integrated GPU of a hybrid laptop |
-| `frontend` | The page: React, xterm.js and Monaco in the tosak theme (`src/theme/tokens.css`); `model.ts`, `ui.ts`, `keys.ts`, `rail.ts`, `board.ts` and `code.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco |
+| `frontend` | The page: React, xterm.js and Monaco in the tosak theme (`src/theme/tokens.css`); `model.ts`, `ui.ts`, `keys.ts`, `rail.ts`, `board.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
 | `packaging` | The desktop entry and the icon |
 | `spikes` | The platform and session spikes, kept as the record of Parts 1 and 2 |
 
@@ -248,6 +267,9 @@ The emulator takes about 0.3 MB of output a second once the scrollback is full
 
 The window does not save when it closes: an edit made in the last 15 seconds,
 with the keys still in the editor, can be lost.
+
+Each file that F7 goes on to stays open as a tab, so a review of many files
+leaves many tabs.
 
 A pi extension that asks with its own UI and does not mark it as blocking
 shows as working while it asks; only rpiv-ask-user-question's question is

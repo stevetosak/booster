@@ -7,9 +7,7 @@ import { themeOf } from "./theme";
 function tokens(): (name: string) => string {
   const all = new Map([...css.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
   const read = (name: string): string => {
-    const v = all.get(name) ?? "";
-    const ref = /^var\(--([\w-]+)\)$/.exec(v);
-    return ref ? read(ref[1]) : v;
+    return (all.get(name) ?? "").replace(/var\(--([\w-]+)\)/g, (_, ref: string) => read(ref));
   };
   return read;
 }
@@ -19,6 +17,8 @@ test("the editor's theme takes its colours from tokens.css", () => {
   const theme = themeOf(read);
   expect(theme.colors["editor.background"]).toBe(cssToHex(read("color-paper")));
   expect(theme.colors["editorCursor.foreground"]).toBe(cssToHex(read("color-accent")));
+  expect(theme.colors["diffEditor.insertedLineBackground"]).toBe(cssToHex(read("color-diff-add")));
+  expect(theme.colors["diffEditor.insertedLineBackground"]).toMatch(/^#[0-9a-f]{6}14$/); // 8% of the ok colour
   const keyword = theme.tokenColors.find((t) => t.scope.includes("keyword"));
   expect(keyword?.settings.foreground).toBe(cssToHex(read("syn-keyword")));
   for (const [id, value] of Object.entries(theme.colors)) expect(value, id).toMatch(/^#[0-9a-f]{6}([0-9a-f]{2})?$/);

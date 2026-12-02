@@ -1,4 +1,4 @@
-import type { Core, Feed, FileChanges } from "./core";
+import type { Changes, Core, Feed, FileChanges } from "./core";
 
 /**
  * How long after a lost connection the page tries again. Each time in a row
@@ -19,6 +19,14 @@ export interface EventHandlers {
   unreachable(why: string): void;
   /** What changed in the folders the window watches. */
   files(changes: FileChanges): void;
+  /** The changes of the checkout the window shows: at once, and again at each change. */
+  changes(changes: Changes): void;
+}
+
+/** A Project's checkout, by its folder. */
+export interface Checkout {
+  project: string;
+  dir: string;
 }
 
 /** The checkout whose folders the window watches, and those folders. */
@@ -41,6 +49,7 @@ export class Events {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private focused = "";
   private watched: Watched = { project: "", dir: "", folders: [] };
+  private changesOf: Checkout = { project: "", dir: "" };
   private closed = false;
   private failures = 0;
 
@@ -63,6 +72,15 @@ export class Events {
     if (w.project === this.watched.project && w.dir === this.watched.dir && w.folders.join("\n") === this.watched.folders.join("\n")) return;
     this.watched = w;
     this.send({ type: "watch", ...w });
+  }
+
+  /**
+   * Says which checkout's changes the window shows, null for none: the core
+   * sends them now and again at each change. Said again, it reads them again.
+   */
+  changes(c: Checkout | null): void {
+    this.changesOf = c ?? { project: "", dir: "" };
+    this.send({ type: "changes", ...this.changesOf });
   }
 
   /** Asks for the Projects to be read again. */
@@ -98,6 +116,7 @@ export class Events {
         this.send({ type: "watch", ...this.watched });
         this.handlers.files({ dir: this.watched.dir, all: true });
       }
+      if (this.changesOf.dir) this.send({ type: "changes", ...this.changesOf });
     };
     ws.onmessage = (ev) => {
       const msg = JSON.parse(ev.data as string);
@@ -110,6 +129,9 @@ export class Events {
       } else if (msg.type === "files") {
         const { type: _, ...changes } = msg as FileChanges & { type: string };
         this.handlers.files(changes);
+      } else if (msg.type === "changes") {
+        const { type: _, ...changes } = msg as Changes & { type: string };
+        this.handlers.changes(changes);
       }
     };
     ws.onclose = () => {

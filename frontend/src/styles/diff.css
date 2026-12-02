@@ -1,0 +1,23 @@
+/* The review's look: a changed line gets a light band, its changed words a
+   stronger ground and a bar between its number and the code, and the lines no
+   change touches recede, so the eye goes to what changed while the syntax
+   colours and the context stay readable. Monaco's own rules read its theme's
+   colours; these read the tokens. */
+.code-host .monaco .line-insert { background-color: var(--color-diff-add); }
+.code-host .monaco .line-delete { background-color: var(--color-diff-del); }
+.code-host .monaco .char-insert { background-color: var(--color-diff-add-word); }
+.code-host .monaco .char-delete { background-color: var(--color-diff-del-word); }
+/* Monaco lays the word ground over a whole added or removed line too; the band
+   is enough there, and the word ground stays for words changed inside a line. */
+.code-host .monaco .cdr.char-insert[style*="width:100%"],
+.code-host .monaco .cdr.char-delete[style*="width:100%"] { background: none; }
+.code-host .monaco .gutter-insert,
+.code-host .monaco .review-gutter.add { background: none; box-shadow: inset -3px 0 0 var(--color-diff-add-edge); }
+.code-host .monaco .gutter-delete,
+.code-host .monaco .review-gutter.del { background: none; box-shadow: inset -3px 0 0 var(--color-diff-del-edge); }
+.code-host .monaco .line-numbers.review-number { color: var(--color-ink-2); }
+.code-host .monaco .review-context { opacity: 0.6; }
+
+/* A one-sided review: every line of a new file as added, of a removed one as removed. */
+.code-host .monaco .review-line.add { background: var(--color-diff-add); }
+.code-host .monaco .review-line.del { background: var(--color-diff-del); }

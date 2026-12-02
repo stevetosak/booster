@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"path/filepath"
 
+	"github.com/stevetosak/booster/internal/changes"
 	"github.com/stevetosak/booster/internal/files"
 	"github.com/stevetosak/booster/internal/project"
 )
@@ -51,6 +52,9 @@ func (s *Server) fileRoutes(mux *http.ServeMux) {
 			return
 		}
 		f, err := s.files.Save(c, r.URL.Query().Get("path"), req.Text, req.Base)
+		if err == nil {
+			s.changes.Refresh(string(c))
+		}
 		s.replyFiles(w, err, f)
 	})
 }
@@ -81,7 +85,7 @@ func (s *Server) replyFiles(w http.ResponseWriter, err error, v any) {
 	switch {
 	case errors.Is(err, errNoCheckout), errors.Is(err, project.ErrNotFound), errors.Is(err, fs.ErrNotExist):
 		http.Error(w, err.Error(), http.StatusNotFound)
-	case errors.Is(err, files.ErrInvalid):
+	case errors.Is(err, files.ErrInvalid), errors.Is(err, changes.ErrInvalid):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	case errors.Is(err, files.ErrChanged):
 		http.Error(w, err.Error(), http.StatusConflict)

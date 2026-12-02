@@ -1,4 +1,4 @@
-import { Plus, X } from "lucide-react";
+import { GitCompare, Plus, X } from "lucide-react";
 import { keepFocus } from "./input";
 import { kindNames, sessionState, shortDir, statusText, tabBranch, tabTitle, type Group } from "./model";
 import { StateMark } from "./StateMark";
@@ -11,14 +11,19 @@ interface Props {
   onClose(id: string): void;
   onRename(id: string): void;
   onNew(): void;
+  /** The changes of the checkout on the screen, when it has any. */
+  changes: { files: number; added: number; removed: number } | null;
+  /** Opens their review in the code room. */
+  onReview(): void;
 }
 
 /**
  * The sessions of one group. A tab in Folders names its folder, one in a
  * worktree its branch. A double click renames, a middle click closes, and a
- * click leaves the keys with the terminal.
+ * click leaves the keys with the terminal. At the end, the changes of the
+ * checkout on the screen open their review.
  */
-export function Tabs({ group, current, home, onSelect, onClose, onRename, onNew }: Props) {
+export function Tabs({ group, current, home, onSelect, onClose, onRename, onNew, changes, onReview }: Props) {
   return (
     <div className="tabs" role="tablist" onMouseDown={keepFocus}>
       {group.sessions.map((s) => {
@@ -55,6 +60,17 @@ export function Tabs({ group, current, home, onSelect, onClose, onRename, onNew 
         <Plus />
         <span className="visually-hidden">New session</span>
       </button>
+      {changes && changes.files > 0 && (
+        <>
+          <span className="fill" />
+          <button className="handoff" type="button" title="Review the changes in the code room (Ctrl+Shift+3)" onClick={onReview}>
+            <GitCompare />
+            {changes.files === 1 ? "1 file" : `${changes.files} files`}
+            {changes.added > 0 && <span className="add">+{changes.added}</span>}
+            {changes.removed > 0 && <span className="del">-{changes.removed}</span>}
+          </button>
+        </>
+      )}
     </div>
   );
 }

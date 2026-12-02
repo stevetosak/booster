@@ -3,10 +3,11 @@ import { keepFocus } from "./input";
 import type { Group } from "./model";
 import type { Room } from "./ui";
 
-/** The Project's rooms, and how many of its agents wait. */
+/** The Project's rooms, how many of its agents wait, and how many files its checkout changed. */
 export interface Rooms {
   room: Room;
   waiting: number;
+  changed: number;
   onRoom(room: Room): void;
 }
 
@@ -71,7 +72,7 @@ export function TopBar({ group, branch, waiting, rooms, onSwitch, onNote, onNext
 }
 
 /** The agents' room and the code room, one key apart; the side not shown carries what its room holds. */
-function RoomSwitch({ room, waiting, onRoom }: Rooms) {
+function RoomSwitch({ room, waiting, changed, onRoom }: Rooms) {
   return (
     <div className="rooms">
       <div className="track" role="group" aria-label="Room">
@@ -87,6 +88,11 @@ function RoomSwitch({ room, waiting, onRoom }: Rooms) {
         <button className="room" type="button" aria-pressed={room === "code"} title="The code room (Ctrl+Shift+Space)" onClick={() => onRoom("code")}>
           <CodeXml />
           <span className="label">Code</span>
+          {room !== "code" && changed > 0 && (
+            <span className="held changes" title={changed === 1 ? "1 file changed in this checkout" : `${changed} files changed in this checkout`}>
+              {changed}
+            </span>
+          )}
         </button>
       </div>
       <kbd>Ctrl+Shift+Space</kbd>

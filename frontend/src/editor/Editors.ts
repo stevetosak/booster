@@ -1,13 +1,19 @@
 /**
- * The code room's one Monaco editor and its texts: a model per checkout and
+ * The code room's Monaco editors and their texts: a model per checkout and
  * path while its tab is open, with the mark of its saved text and where the
- * Operator was in it. The code room loads this module only when it first
- * shows, so the window without it stays small.
+ * Operator was in it, and for a review the text at its base. One editor shows
+ * a file alone, one diff editor a review: the base on the left, read-only,
+ * and the file's own model on the right. A file new or removed since the base
+ * has one side only, so its review is the editor with every line marked: the
+ * file's own text as added, or its base text as removed and read-only. The
+ * code room loads this module only when it first shows, so the window without
+ * it stays small.
  */
 
 import { getService, ILanguageService } from "@codingame/monaco-vscode-api/services";
 import * as monaco from "monaco-editor";
-import type { Cursor, TextEvents, Texts } from "../codeRoom";
+import type { Cursor, Look, Stepped, TextEvents, Texts } from "../codeRoom";
+import { anchors, changedLines, contextLines, placeAt, stepTo, type Lines, type ReviewPlace, type Span } from "./diff";
 import { textEdit } from "./edit";
 import { startEditor } from "./monaco";
 import { themeOf } from "./theme";
@@ -17,10 +23,25 @@ interface Open {
   /** The alternative version id of the text on disk: the same id is the same text, also after an undo. */
   saved: number;
   view: monaco.editor.ICodeEditorViewState | null;
+  /** Where the Operator was in its review. */
+  reviewView: monaco.editor.IDiffEditorViewState | null;
   changes: monaco.IDisposable;
 }
 
 const keyOf = (dir: string, path: string) => `${dir}\n${path}`;
+
+/** How a text shows: alone, as a split review, or as the one side of a review. */
+type Mode = "editor" | "split" | "added" | "removed";
+
+/** The marks of a split review's sides: its context, which can recede, and the numbers of its changed lines. */
+const contextMark: monaco.editor.IModelDecorationOptions = { inlineClassName: "review-context" };
+const changedMark: monaco.editor.IModelDecorationOptions = { isWholeLine: true, lineNumberClassName: "review-number" };
+
+/** The marks of a one-sided review: a ground on each line and its number. */
+const sideMarks: Record<"added" | "removed", monaco.editor.IModelDecorationOptions> = {
+  added: { isWholeLine: true, className: "review-line add", marginClassName: "review-gutter add", lineNumberClassName: "review-number" },
+  removed: { isWholeLine: true, className: "review-line del", marginClassName: "review-gutter del", lineNumberClassName: "review-number" },
+};
 
 /** Starts Monaco with booster's theme, from the page's tokens, and makes the editor in host. */
 export async function createEditors(host: HTMLElement, events: TextEvents): Promise<Editors> {
@@ -40,8 +61,21 @@ function px(length: string): number {
 
 export class Editors implements Texts {
   private readonly editor: monaco.editor.IStandaloneCodeEditor;
+  private readonly diff: monaco.editor.IStandaloneDiffEditor;
+  private readonly panes: { editor: HTMLElement; diff: HTMLElement };
   private readonly open = new Map<string, Open>();
+  /** The text at the base of each review, by the key of its file. */
+  private readonly bases = new Map<string, monaco.editor.ITextModel>();
+  /** Where each review goes once it shows. */
+  private readonly goTos = new Map<string, "first" | "last">();
   private shown: string | null = null;
+  private mode: Mode = "editor";
+  /** The marks of the one-sided review on the screen. */
+  private readonly marks: monaco.editor.IEditorDecorationsCollection;
+  /** The marks of the split review's sides. */
+  private readonly sides: { original: monaco.editor.IEditorDecorationsCollection; modified: monaco.editor.IEditorDecorationsCollection };
+  /** Where the review on the screen goes once its diff is worked out. */
+  private revealAt: "first" | "last" | null = null;
   /** A reload's own edit is no edit of the Operator's. */
   private reloading = false;
 
@@ -51,11 +85,45 @@ export class Editors implements Texts {
     /** A language's name, as people call it, by its id. */
     private readonly languageName: (id: string) => string,
   ) {
-    this.editor = monaco.editor.create(host, { model: null, automaticLayout: true });
-    this.editor.onDidBlurEditorText(() => events.blur());
-    this.editor.onDidChangeCursorPosition(() => events.cursor());
+    const pane = (hidden: boolean) => {
+      const div = document.createElement("div");
+      div.className = "pane";
+      div.hidden = hidden;
+      return host.appendChild(div);
+    };
+    this.panes = { editor: pane(false), diff: pane(true) };
+    this.editor = monaco.editor.create(this.panes.editor, { model: null, automaticLayout: true });
+    this.marks = this.editor.createDecorationsCollection();
+    this.editor.onDidChangeModelContent(() => this.mark());
+    this.diff = monaco.editor.createDiffEditor(this.panes.diff, {
+      automaticLayout: true,
+      originalEditable: false,
+      // git counts a change of whitespace as a change; so does the review.
+      ignoreTrimWhitespace: false,
+      hideUnchangedRegions: { enabled: true, contextLineCount: 3, minimumLineCount: 3, revealLineCount: 20 },
+      // The grounds say what changed: no + and - signs, no revert arrows between
+      // the sides, and the right side's scrollbar the one ruler of the diff.
+      renderIndicators: false,
+      renderMarginRevertIcon: false,
+      renderGutterMenu: false,
+      renderOverviewRuler: false,
+    });
+    // The two sides scroll together, so the left one needs no scrollbar of its own.
+    this.diff.getOriginalEditor().updateOptions({ scrollbar: { vertical: "hidden", verticalScrollbarSize: 0 } });
+    const modified = this.diff.getModifiedEditor();
+    this.sides = { original: this.diff.getOriginalEditor().createDecorationsCollection(), modified: modified.createDecorationsCollection() };
+    for (const ed of [this.editor, modified]) {
+      ed.onDidBlurEditorText(() => events.blur());
+      ed.onDidChangeCursorPosition(() => events.cursor());
+      ed.onDidChangeModelLanguage(() => events.cursor());
+    }
     this.editor.onDidChangeModel(() => events.cursor());
-    this.editor.onDidChangeModelLanguage(() => events.cursor());
+    this.diff.onDidChangeModel(() => events.cursor());
+    this.diff.onDidUpdateDiff(() => {
+      this.markSides();
+      this.reveal();
+      events.cursor();
+    });
   }
 
   load(dir: string, path: string, text: string): void {
@@ -64,7 +132,7 @@ export class Editors implements Texts {
     const uri = monaco.Uri.file(`${dir}/${path}`);
     monaco.editor.getModel(uri)?.dispose();
     const model = monaco.editor.createModel(text, undefined, uri);
-    const entry: Open = { model, saved: model.getAlternativeVersionId(), view: null, changes: { dispose() {} } };
+    const entry: Open = { model, saved: model.getAlternativeVersionId(), view: null, reviewView: null, changes: { dispose() {} } };
     entry.changes = model.onDidChangeContent(() => {
       if (!this.reloading) this.events.dirty(dir, path, model.getAlternativeVersionId() !== entry.saved);
     });
@@ -102,44 +170,178 @@ export class Editors implements Texts {
     entry.saved = m.getAlternativeVersionId();
   }
 
-  close(dir: string, path: string): void {
-    this.drop(keyOf(dir, path));
+  base(dir: string, path: string, text: string): void {
+    const key = keyOf(dir, path);
+    const had = this.bases.get(key);
+    if (had) return had.setValue(text);
+    // Its own scheme, so that it is no file's model; the path gives it its language.
+    const uri = monaco.Uri.from({ scheme: "booster-base", path: `${dir}/${path}` });
+    monaco.editor.getModel(uri)?.dispose();
+    this.bases.set(key, monaco.editor.createModel(text, undefined, uri));
   }
 
-  show(dir: string, path: string | null): void {
+  close(dir: string, path: string): void {
+    const key = keyOf(dir, path);
+    this.drop(key);
+    this.goTos.delete(key);
+    this.bases.get(key)?.dispose();
+    this.bases.delete(key);
+  }
+
+  show(dir: string, path: string | null, look: Look): void {
     const key = path === null ? null : keyOf(dir, path);
-    if (key === this.shown) return;
-    const before = this.shown === null ? undefined : this.open.get(this.shown);
-    if (before) before.view = this.editor.saveViewState();
     const next = key === null ? undefined : this.open.get(key);
-    this.editor.setModel(next?.model ?? null);
-    if (next?.view) this.editor.restoreViewState(next.view);
+    const base = key === null ? undefined : this.bases.get(key);
+    const mode: Mode = next && look.review && base ? (look.side ?? "split") : "editor";
+    // A removed file's review shows its base, which is never edited.
+    const readOnly = { readOnly: look.readOnly || mode === "removed" };
+    if (key === this.shown && mode === this.mode) {
+      (mode === "split" ? this.diff : this.editor).updateOptions(readOnly);
+      return;
+    }
+    this.leave();
+    if (key && next && mode === "split" && base) {
+      this.diff.updateOptions(readOnly);
+      this.diff.setModel({ original: base, modified: next.model });
+      if (next.reviewView) this.diff.restoreViewState(next.reviewView);
+    } else if (next) {
+      this.editor.updateOptions(readOnly);
+      this.editor.setModel(mode === "removed" && base ? base : next.model);
+      if (next.view) this.editor.restoreViewState(next.view);
+    }
+    if (key && mode !== "editor") {
+      this.revealAt = this.goTos.get(key) ?? null;
+      this.goTos.delete(key);
+    }
+    this.panes.editor.hidden = mode === "split";
+    this.panes.diff.hidden = mode !== "split";
     this.shown = next ? key : null;
+    this.mode = next ? mode : "editor";
+    this.mark();
+    this.reveal();
+    // The editor told of its new model before the mode was set: the head reads the place again.
+    this.events.cursor();
+  }
+
+  goTo(dir: string, path: string, at: "first" | "last"): void {
+    const key = keyOf(dir, path);
+    if (key === this.shown && this.mode !== "editor") {
+      this.revealAt = at;
+      this.reveal();
+    } else {
+      this.goTos.set(key, at);
+    }
+  }
+
+  step(step: 1 | -1): Stepped {
+    if (this.mode === "editor") return "end";
+    const lines = this.changeLines();
+    const line = this.shownEditor().getPosition()?.lineNumber;
+    if (!lines || line === undefined) return "pending";
+    const i = stepTo(lines, line, step);
+    if (i === null) return "end";
+    this.moveTo(lines[i]);
+    return "moved";
   }
 
   focus(): void {
-    this.editor.focus();
+    this.shownEditor().focus();
   }
 
   cursor(): Cursor | null {
-    const model = this.editor.getModel();
-    const at = this.editor.getPosition();
+    const ed = this.shownEditor();
+    const model = ed.getModel();
+    const at = ed.getPosition();
     if (!model || !at) return null;
     return { line: at.lineNumber, column: at.column, language: this.languageName(model.getLanguageId()) };
   }
 
+  reviewPlace(): ReviewPlace | null {
+    const lines = this.changeLines();
+    const line = this.shownEditor().getPosition()?.lineNumber;
+    return lines && line !== undefined ? placeAt(lines, line) : null;
+  }
+
   dispose(): void {
     for (const key of [...this.open.keys()]) this.drop(key);
+    for (const base of this.bases.values()) base.dispose();
     this.editor.dispose();
+    this.diff.dispose();
+  }
+
+  /** Keeps where the Operator was in what shows, and shows nothing. */
+  private leave(): void {
+    const before = this.shown === null ? undefined : this.open.get(this.shown);
+    if (before && this.mode === "split") before.reviewView = this.diff.saveViewState();
+    else if (before) before.view = this.editor.saveViewState();
+    this.editor.setModel(null);
+    this.diff.setModel(null);
+    this.shown = null;
+    this.mode = "editor";
+    this.revealAt = null;
+    this.mark();
+  }
+
+  /** The editor the Operator types in: the plain one, or the right side of a split review. */
+  private shownEditor(): monaco.editor.ICodeEditor {
+    return this.mode === "split" ? this.diff.getModifiedEditor() : this.editor;
+  }
+
+  /** The line where each change of the review on the screen shows; null before its diff is worked out, or with no review. */
+  private changeLines(): number[] | null {
+    if (this.mode === "editor") return null;
+    // A one-sided review is one change, the whole file.
+    if (this.mode !== "split") return [1];
+    const changes = this.diff.getLineChanges();
+    return changes && anchors(changes);
+  }
+
+  /** Marks the context and the changed lines of each side of the split review. */
+  private markSides(): void {
+    const changes = this.mode === "split" ? this.diff.getLineChanges() : null;
+    const original = this.diff.getOriginalEditor().getModel();
+    const modified = this.diff.getModifiedEditor().getModel();
+    if (!changes || !original || !modified) {
+      this.sides.original.clear();
+      this.sides.modified.clear();
+      return;
+    }
+    const mark = (spans: Span[], model: monaco.editor.ITextModel): monaco.editor.IModelDeltaDecoration[] => {
+      const range = ([from, to]: Lines) => new monaco.Range(from, 1, to, model.getLineMaxColumn(to));
+      return [
+        ...contextLines(spans, model.getLineCount()).map((l) => ({ range: range(l), options: contextMark })),
+        ...changedLines(spans).map((l) => ({ range: range(l), options: changedMark })),
+      ];
+    };
+    this.sides.original.set(mark(changes.map((c) => [c.originalStartLineNumber, c.originalEndLineNumber] as const), original));
+    this.sides.modified.set(mark(changes.map((c) => [c.modifiedStartLineNumber, c.modifiedEndLineNumber] as const), modified));
+  }
+
+  /** Marks every line of a one-sided review; nothing in any other mode. */
+  private mark(): void {
+    const model = this.editor.getModel();
+    if ((this.mode !== "added" && this.mode !== "removed") || !model) return this.marks.clear();
+    this.marks.set([{ range: new monaco.Range(1, 1, model.getLineCount(), 1), options: sideMarks[this.mode] }]);
+  }
+
+  /** Goes to the review's first or last change, once its diff is worked out. */
+  private reveal(): void {
+    const lines = this.revealAt ? this.changeLines() : null;
+    if (!lines) return;
+    if (lines.length > 0) this.moveTo(this.revealAt === "first" ? lines[0] : lines[lines.length - 1]);
+    this.revealAt = null;
+  }
+
+  private moveTo(line: number): void {
+    const ed = this.shownEditor();
+    ed.setPosition({ lineNumber: line, column: 1 });
+    ed.revealLineInCenterIfOutsideViewport(line);
   }
 
   private drop(key: string): void {
     const entry = this.open.get(key);
     if (!entry) return;
-    if (this.shown === key) {
-      this.editor.setModel(null);
-      this.shown = null;
-    }
+    if (this.shown === key) this.leave();
     entry.changes.dispose();
     entry.model.dispose();
     this.open.delete(key);

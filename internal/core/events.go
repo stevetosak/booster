@@ -12,6 +12,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/stevetosak/booster/internal/changes"
 	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/files"
 	"github.com/stevetosak/booster/internal/session"
@@ -35,10 +36,11 @@ type (
 		files.Changes
 	}
 	windowMessage struct {
-		Type    string `json:"type"`    // "focus", "refresh" or "watch"
+		Type    string `json:"type"`    // "focus", "refresh", "watch" or "changes"
 		Session string `json:"session"` // focus: what has the focus, "" for no session
 		// watch: the checkout of a Project that the code room shows, "" for
-		// none, and its folders whose changes the window wants.
+		// none, and its folders whose changes the window wants. changes: the
+		// checkout whose changes the window shows, "" for none.
 		Project string   `json:"project"`
 		Dir     string   `json:"dir"`
 		Folders []string `json:"folders"`
@@ -124,11 +126,13 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		defer watch.Close()
 		changed = watch.Ready()
 	}
+	shown := s.changes.View()
+	defer shown.Close()
 	reader := make(chan struct{})
 	go func() {
 		defer close(reader)
 		defer cancel()
-		s.readWindow(ctx, conn, win, watch)
+		s.readWindow(ctx, conn, win, watch, shown)
 	}()
 	// The window looks at nothing once it is gone, and not before its last
 	// message was read.
@@ -159,7 +163,15 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		case id := <-win.show:
 			msg = showMessage{"show", id}
 		case <-changed:
-			msg = filesMessage{"files", watch.Take()}
+			c := watch.Take()
+			s.changes.Refresh(c.Dir)
+			msg = filesMessage{"files", c}
+		case <-shown.Ready():
+			c, ok := shown.Take()
+			if !ok {
+				continue
+			}
+			msg = changesMessage{"changes", c}
 		}
 		b, err := json.Marshal(msg)
 		if err != nil || conn.Write(ctx, websocket.MessageText, b) != nil {
@@ -177,7 +189,7 @@ func (s *Server) isStopping() bool {
 	}
 }
 
-func (s *Server) readWindow(ctx context.Context, conn *websocket.Conn, win *window, watch *files.Watch) {
+func (s *Server) readWindow(ctx context.Context, conn *websocket.Conn, win *window, watch *files.Watch, shown *changes.View) {
 	for {
 		_, data, err := conn.Read(ctx)
 		if err != nil {
@@ -201,6 +213,12 @@ func (s *Server) readWindow(ctx context.Context, conn *websocket.Conn, win *wind
 				log.Printf("a window watches no files: %v", err)
 			}
 			watch.Set(c, m.Folders) // no checkout: no folders
+		case "changes":
+			c, err := s.checkoutOf(m.Project, m.Dir)
+			if err != nil && m.Dir != "" {
+				log.Printf("a window shows no changes: %v", err)
+			}
+			shown.Show(string(c)) // no checkout: none
 		}
 	}
 }

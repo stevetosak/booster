@@ -4,8 +4,6 @@ import { keepFocus } from "./input";
 
 interface Props {
   checkout: CheckoutState;
-  /** Which checkout: its branch, or its folder. */
-  place: string;
   onOpen(path: string): void;
   onFolder(folder: string): void;
   /** Shows the open file in the tree. */
@@ -18,7 +16,7 @@ interface Props {
  * with the ones git ignores dimmed. A click opens a file, or opens and folds
  * a folder; the keys stay with the editor.
  */
-export function FilesTool({ checkout, place, onOpen, onFolder, onReveal, onFold }: Props) {
+export function FilesTool({ checkout, onOpen, onFolder, onReveal, onFold }: Props) {
   const { tree, active } = checkout;
   const top = tree.entries[""];
   const rows = treeRows(tree);
@@ -26,9 +24,6 @@ export function FilesTool({ checkout, place, onOpen, onFolder, onReveal, onFold 
     <section aria-label="Files">
       <header>
         <h2>Files</h2>
-        <span className="place" title={place}>
-          {place}
-        </span>
         <button className="icon-btn" type="button" title="Show the open file" disabled={!active} onClick={onReveal}>
           <LocateFixed />
           <span className="visually-hidden">Show the open file</span>

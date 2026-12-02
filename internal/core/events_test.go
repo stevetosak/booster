@@ -14,16 +14,20 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/changes"
 	"github.com/stevetosak/booster/internal/gittest"
 	"github.com/stevetosak/booster/internal/session"
 )
 
 type event struct {
-	Type     string
-	Session  string
-	Dir      string   // files
-	Paths    []string // files
-	Projects []struct {
+	Type    string
+	Session string
+	Dir     string   // files, changes
+	Paths   []string // files
+	// changes
+	Base, Since, Error string
+	Files              []changes.File
+	Projects           []struct {
 		Name      string
 		Worktrees []struct{ Branch string }
 	}

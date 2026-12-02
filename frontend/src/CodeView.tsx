@@ -1,13 +1,20 @@
-import { ChevronRight, FileCode, TriangleAlert, X } from "lucide-react";
-import { Fragment, type RefObject } from "react";
+import { ArrowDown, ArrowUp, ChevronRight, FileCode, GitCompare, TriangleAlert, X } from "lucide-react";
+import { Fragment, useSyncExternalStore, type RefObject } from "react";
+import { reviewNote } from "./changes";
 import { foldersAround, parentOf, type CheckoutState, type OpenFile } from "./code";
-import type { CodeSnapshot } from "./codeRoom";
+import type { CodeRoom, CodeSnapshot } from "./codeRoom";
+import type { Changes } from "./core";
+import { placeText } from "./editor/diff";
 import { keepFocus } from "./input";
 
 interface Props {
   /** The checkout on the screen. */
   checkout: CheckoutState;
   editor: Pick<CodeSnapshot, "editor" | "editorError">;
+  /** The checkout's changes, for a review's head; null until they are read. */
+  changes: Changes | null;
+  /** Where the review on the screen is: it changes with the cursor. */
+  room: Pick<CodeRoom, "subscribeCursor" | "reviewPlace">;
   /** Where Monaco lives: the same element for the window's life. */
   host: RefObject<HTMLDivElement>;
   onSelect(path: string): void;
@@ -18,20 +25,25 @@ interface Props {
   onKeepMine(path: string): void;
   /** Closes a tab with its edits. */
   onDiscard(path: string): void;
+  /** The next change of the review, or the one before. */
+  onStep(step: 1 | -1): void;
+  /** Shows the file without its review. */
+  onEdit(path: string): void;
 }
 
 /**
  * The code room: the open files as tabs, the breadcrumb of the one on the
- * screen, a bar while its edits wait for the Operator's choice, and the
- * editor.
+ * screen (for a review, the way through its changes), a bar while its edits
+ * wait for the Operator's choice, and the editor.
  */
-export function CodeView({ checkout, editor, host, onSelect, onClose, onFolder, onTakeDisk, onKeepMine, onDiscard }: Props) {
+export function CodeView({ checkout, editor, changes, room, host, onSelect, onClose, onFolder, onTakeDisk, onKeepMine, onDiscard, onStep, onEdit }: Props) {
   const active = checkout.files.find((f) => f.path === checkout.active) ?? null;
   const note = noteFor(editor, checkout, active);
   return (
     <>
       {checkout.files.length > 0 && <FileTabs files={checkout.files} active={checkout.active} onSelect={onSelect} onClose={onClose} />}
-      {active && <Crumbs path={active.path} onFolder={onFolder} />}
+      {active && !active.review && <Crumbs path={active.path} onFolder={onFolder} />}
+      {active?.review && <ReviewHead file={active} note={reviewNote(changes, active.path)} room={room} onStep={onStep} onEdit={() => onEdit(active.path)} />}
       {active?.conflict && <ConflictBar file={active} onTakeDisk={() => onTakeDisk(active.path)} onKeepMine={() => onKeepMine(active.path)} onDiscard={() => onDiscard(active.path)} />}
       {active?.state === "ready" && active.error && !active.conflict && (
         <div className="code-bar" role="alert">
@@ -56,11 +68,13 @@ function noteFor(editor: Props["editor"], checkout: CheckoutState, active: OpenF
     return (
       <div className="empty whole">
         <strong>No file is open.</strong>
-        <span>Files (Ctrl+Shift+2) opens one. Ctrl+Shift+Space goes back to the agents.</span>
+        <span>Files (Ctrl+Shift+2) opens one, Changes (Ctrl+Shift+3) reviews one. Ctrl+Shift+Space goes back to the agents.</span>
       </div>
     );
   if (editor.editor !== "ready" || active?.state === "loading") return <p>Reading {active?.path ?? "the file"}…</p>;
   if (active?.state === "error") return <p>{active.path} cannot be opened: {active.error}.</p>;
+  if (active?.review && active.baseError) return <p>The base of {active.path} cannot be read: {active.baseError}.</p>;
+  if (active?.review && !active.base) return <p>Reading the base of {active.path}…</p>;
   return null;
 }
 
@@ -79,13 +93,13 @@ function FileTabs({ files, active, onSelect, onClose }: { files: OpenFile[]; act
             role="tab"
             aria-selected={f.path === active}
             className={f.dirty ? "tab file dirty" : "tab file"}
-            title={[f.path, f.dirty && "Edits not saved yet", f.conflict && `It ${f.conflict === "removed" ? "was removed" : "changed"} on disk`, f.error].filter(Boolean).join("\n")}
+            title={[f.review ? `The review of ${f.path}` : f.path, f.dirty && "Edits not saved yet", f.conflict && `It ${f.conflict === "removed" ? "was removed" : "changed"} on disk`, f.error].filter(Boolean).join("\n")}
             onMouseDown={(ev) => {
               if (ev.button === 0) onSelect(f.path);
               if (ev.button === 1) onClose(f.path);
             }}
           >
-            {trouble ? <TriangleAlert className="trouble" /> : <FileCode />}
+            {trouble ? <TriangleAlert className="trouble" /> : f.review ? <GitCompare /> : <FileCode />}
             <span className="name">{names[i]}</span>
             {twin && <span className="dir">{parentOf(f.path) || "/"}</span>}
             <button className="x" title="Close (Ctrl+Shift+W)" onMouseDown={(ev) => ev.stopPropagation()} onClick={() => onClose(f.path)}>
@@ -114,6 +128,35 @@ function Crumbs({ path, onFolder }: { path: string; onFolder(folder: string): vo
       ))}
       <span className="here">{baseName(path)}</span>
     </nav>
+  );
+}
+
+/** A review's head: its file and how it changed, where the cursor is among its changes, and the way to the next one. */
+function ReviewHead({ file, note, room, onStep, onEdit }: { file: OpenFile; note: string; room: Props["room"]; onStep(step: 1 | -1): void; onEdit(): void }) {
+  const place = useSyncExternalStore(room.subscribeCursor, room.reviewPlace);
+  return (
+    <div className="diff-head" onMouseDown={keepFocus}>
+      <GitCompare />
+      <strong title={file.path}>{file.path}</strong>
+      <span className="what">{note}</span>
+      <span className="nav">
+        <span className="num">{placeText(place)}</span>
+        <button type="button" title="The change before; before the first, the file before" onClick={() => onStep(-1)}>
+          <ArrowUp />
+          Shift+F7
+        </button>
+        <button type="button" title="The next change; after the last, the next file" onClick={() => onStep(1)}>
+          <ArrowDown />
+          F7
+        </button>
+        {file.version !== "" && (
+          <button type="button" title="Show the file without its review" onClick={onEdit}>
+            <FileCode />
+            Editor
+          </button>
+        )}
+      </span>
+    </div>
   );
 }
 

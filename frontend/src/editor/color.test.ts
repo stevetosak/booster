@@ -20,6 +20,9 @@ test("the theme reads the colours of tokens.css", () => {
   expect(cssToHex(" oklch(100% 0 0deg / 50%) ")).toBe("#ffffff80");
   expect(cssToHex("oklch(0 0 0 / 0.25)")).toBe("#00000040");
   expect(cssToHex("#AABBCC")).toBe("#aabbcc");
+  expect(cssToHex("color-mix(in oklab, oklch(1 0 0) 15%, transparent)")).toBe("#ffffff26");
+  expect(cssToHex("color-mix(in oklab, oklch(1 0 0 / 50%) 50%, transparent)")).toBe("#ffffff40");
   expect(cssToHex("color-mix(in oklab, red 10%, transparent)")).toBe("");
+  expect(cssToHex("color-mix(in oklab, oklch(1 0 0) 10%, blue)")).toBe("");
   expect(cssToHex("var(--x)")).toBe("");
 });
