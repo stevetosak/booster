@@ -25,6 +25,12 @@ export interface OpenFile {
    * the window saves it only once the Operator chooses whose text stays.
    */
   conflict: "" | "changed" | "removed";
+  /** The tab shows the file's review: its text beside the text at the base of the checkout's changes. */
+  review: boolean;
+  /** The base whose text the review holds; "" until one is read. */
+  base: string;
+  /** Why the text at that base cannot be read. */
+  baseError: string;
 }
 
 /** The Files tree of a checkout: what each folder holds, and which are open. */
@@ -50,7 +56,10 @@ export interface CheckoutState {
 export type Code = Record<string, CheckoutState>;
 
 export type CodeAction =
+  /** Opens a file's tab, or shows it, in the editor. */
   | { type: "open"; dir: string; path: string }
+  /** Opens a file's tab, or shows it, as its review. */
+  | { type: "review"; dir: string; path: string }
   | { type: "select"; dir: string; path: string }
   | { type: "tab"; dir: string; index: number }
   | { type: "step"; dir: string; step: number }
@@ -70,6 +79,9 @@ export type CodeAction =
   | { type: "conflict"; dir: string; path: string; conflict: OpenFile["conflict"] }
   /** The Operator keeps the editor's text over the disk's: the next save goes over this version ("" for a removed file). */
   | { type: "base"; dir: string; path: string; version: string }
+  /** The review holds the file's text at this base, or cannot read it. */
+  | { type: "baseLoaded"; dir: string; path: string; base: string }
+  | { type: "baseFailed"; dir: string; path: string; base: string; error: string }
   | { type: "listed"; dir: string; folder: string; entries: readonly Entry[] }
   | { type: "listFailed"; dir: string; folder: string; error: string }
   /** Opens or folds a folder; without open, the other way. */
@@ -87,7 +99,7 @@ export function checkoutOf(code: Code, dir: string): CheckoutState {
   return code[dir] ?? emptyCheckout;
 }
 
-const newFile = (path: string): OpenFile => ({ path, version: "", state: "loading", error: "", dirty: false, saving: false, conflict: "" });
+const newFile = (path: string, review = false): OpenFile => ({ path, version: "", state: "loading", error: "", dirty: false, saving: false, conflict: "", review, base: "", baseError: "" });
 
 export function reduceCode(code: Code, a: CodeAction): Code {
   const c = checkoutOf(code, a.dir);
@@ -105,7 +117,11 @@ function change(c: CheckoutState, a: CodeAction): CheckoutState {
   };
   switch (a.type) {
     case "open":
-      return { ...c, files: paths.includes(a.path) ? c.files : [...c.files, newFile(a.path)], active: a.path };
+    case "review": {
+      const review = a.type === "review";
+      const files = paths.includes(a.path) ? c.files.map((f) => (f.path === a.path && f.review !== review ? { ...f, review } : f)) : [...c.files, newFile(a.path, review)];
+      return { ...c, files, active: a.path };
+    }
     case "select":
       return paths.includes(a.path) ? { ...c, active: a.path } : c;
     case "tab":
@@ -138,6 +154,10 @@ function change(c: CheckoutState, a: CodeAction): CheckoutState {
       return file(a.path, (f) => (f.conflict === a.conflict ? {} : { conflict: a.conflict }));
     case "base":
       return file(a.path, () => ({ version: a.version, conflict: "" }));
+    case "baseLoaded":
+      return file(a.path, () => ({ base: a.base, baseError: "" }));
+    case "baseFailed":
+      return file(a.path, () => ({ base: a.base, baseError: a.error }));
     case "listed": {
       const { [a.folder]: _, ...errors } = c.tree.errors;
       return { ...c, tree: { ...c.tree, entries: { ...c.tree.entries, [a.folder]: a.entries }, errors } };

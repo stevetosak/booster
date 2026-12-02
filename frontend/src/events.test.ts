@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { Core, type Address, type Feed, type FileChanges } from "./core";
+import { Core, type Address, type Changes, type Feed, type FileChanges } from "./core";
 import { Events, type EventHandlers } from "./events";
 
 /** A WebSocket that the test opens and closes. */
@@ -40,6 +40,7 @@ function handlers() {
     feed: () => {},
     show: () => {},
     files: () => {},
+    changes: () => {},
     connected: (yes) => seen.connected.push(yes),
     retry: (at) => seen.retry.push(at),
     unreachable: (why) => seen.unreachable.push(why),
@@ -187,5 +188,35 @@ test("the watch: sent once per change, again to a new core, and the changes reac
   last().open();
   expect(last().sent).toEqual([JSON.stringify({ type: "watch", ...w })]);
   expect(changes[1]).toEqual({ dir: "/p/app", all: true }); // changes may have been missed meanwhile
+  events.close();
+});
+
+test("the changes: asked for each time, again from a new core, and none once the window shows no checkout", async () => {
+  const got: Changes[] = [];
+  const { h } = handlers();
+  const core = new Core({ base: "http://127.0.0.1:1", token: "t" }, async () => ({ base: "http://127.0.0.1:2", token: "u" }));
+  const events = new Events(core, { ...h, changes: (c) => got.push(c) });
+  const at = { project: "app", dir: "/p/app" };
+  events.changes(at); // before the socket opens: sent once it does
+  last().open();
+  events.changes(at); // the refresh button reads them again
+  const ask = JSON.stringify({ type: "changes", ...at });
+  expect(last().sent).toEqual([ask, ask]);
+
+  const list = { dir: "/p/app", base: "b", since: "main", files: [{ path: "a.go", status: "modified", added: 1, removed: 0 }] };
+  last().onmessage?.({ data: JSON.stringify({ type: "changes", ...list }) });
+  expect(got).toEqual([list]);
+
+  last().close();
+  await vi.advanceTimersByTimeAsync(1000);
+  last().open();
+  expect(last().sent).toEqual([ask]);
+
+  events.changes(null);
+  last().close();
+  await vi.advanceTimersByTimeAsync(1000);
+  last().open();
+  expect(FakeSocket.all[FakeSocket.all.length - 2].sent).toEqual([ask, JSON.stringify({ type: "changes", project: "", dir: "" })]);
+  expect(last().sent).toEqual([]);
   events.close();
 });

@@ -40,6 +40,10 @@ button.widget:active { background: var(--color-paper-4); }
 .stripe button:hover { background: var(--color-paper-3); color: var(--color-ink); }
 .stripe button:active { background: var(--color-paper-4); }
 .stripe button[aria-pressed="true"] { background: var(--color-accent-soft); color: var(--color-accent); }
+.stripe button .badge {
+  position: absolute; right: 1px; top: 1px; min-width: 15px; height: 15px; padding-inline: var(--space-3xs); border-radius: var(--radius-pill);
+  background: var(--color-paper-4); color: var(--color-ink); font-size: var(--text-xs); line-height: 15px; text-align: center; font-variant-numeric: tabular-nums;
+}
 .stripe button[data-tip]:hover::after, .stripe button[data-tip]:focus-visible::after {
   content: attr(data-tip); position: absolute; left: calc(100% + var(--space-xs)); top: 50%; transform: translateY(-50%);
   white-space: nowrap; padding: var(--space-2xs) var(--space-xs); border-radius: var(--radius-ctl);

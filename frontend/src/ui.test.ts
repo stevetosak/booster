@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { project, session } from "./fixtures";
 import type { Note } from "./core";
-import { codePlace, currentSession, initial, reduce, roomOf, shownSession, toolOf, type Action, type UI } from "./ui";
+import { codePlace, currentSession, initial, projectPlace, reduce, roomOf, shownSession, toolOf, type Action, type UI } from "./ui";
 
 const feed = (...sessions: string[]): Action => ({ type: "feed", feed: { projects: ["p", "q"].map((n) => project(n)), sessions: sessions.map(session) } });
 const run = (ui: UI, ...actions: Action[]) => actions.reduce(reduce, ui);
@@ -211,5 +211,25 @@ describe("the rooms", () => {
     expect(toolOf(ui)).toBe("files");
     expect(toolOf(run(ui, { type: "room" }))).toBeNull();
     expect(run(start("x"), { type: "group", key: "" }, { type: "files" }).room).toBe("agents");
+  });
+
+  test("Changes is a tool window of the code room, as Files is", () => {
+    const ui = run(start("a@p"), { type: "changes" });
+    expect(roomOf(ui)).toBe("code");
+    expect(toolOf(ui)).toBe("changes");
+    expect(toolOf(run(ui, { type: "files" }))).toBe("files");
+    expect(toolOf(run(ui, { type: "changes" }))).toBeNull();
+    expect(toolOf(run(ui, { type: "files", shown: false }))).toBe("changes");
+    expect(toolOf(run(ui, { type: "changes", shown: true }))).toBe("changes");
+    expect(run(start("x"), { type: "group", key: "" }, { type: "changes" }).room).toBe("agents");
+  });
+
+  test("the Project's checkout is the same in both rooms; Folders and the Board have none", () => {
+    const agents = run(start("a@p", "b@p"), { type: "session", id: "b" });
+    expect(projectPlace(agents)).toEqual({ project: "p", dir: "/p/p", branch: "main" });
+    expect(codePlace(agents)).toBeNull();
+    expect(projectPlace(run(agents, { type: "room" }))).toEqual(projectPlace(agents));
+    expect(projectPlace(run(agents, { type: "view", view: "board" }))).toBeNull();
+    expect(projectPlace(run(start("x"), { type: "group", key: "" }))).toBeNull();
   });
 });

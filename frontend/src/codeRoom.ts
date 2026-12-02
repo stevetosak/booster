@@ -6,10 +6,17 @@
  * loses the keys, at a tab, room or checkout switch, when the window loses
  * the keys, after a while without typing, and on Ctrl+S. A save that the core
  * refuses, because the file changed on disk, waits for the Operator's choice.
+ *
+ * A review is a mode of a file's tab: the file's text, editable and saved as
+ * in the editor, beside its text at the base of the checkout's changes, which
+ * the room reads again when the base moves. A removed file's review shows the
+ * base beside an empty text that cannot be edited.
  */
 
+import { changesAt, fileAfter } from "./changes";
 import { checkoutOf, reduceCode, toSave, type CheckoutState, type Code, type CodeAction, type OpenFile } from "./code";
-import { CoreError, type Core, type FileChanges, type FileText } from "./core";
+import { CoreError, type Changes, type Core, type FileChanges, type FileText } from "./core";
+import type { ReviewPlace } from "./editor/diff";
 
 /** Where the cursor is, and the language of the file. */
 export interface Cursor {
@@ -17,6 +24,15 @@ export interface Cursor {
   column: number;
   language: string;
 }
+
+/** How a text shows: alone, or as a review beside its base; read-only for a file that is not on disk. */
+export interface Look {
+  review: boolean;
+  readOnly: boolean;
+}
+
+/** What a step through a review's changes did: moved to a change, found none that way, or waits for the diff. */
+export type Stepped = "moved" | "end" | "pending";
 
 /** The editor's texts, one per checkout and path, as the code room uses them. */
 export interface Texts {
@@ -28,11 +44,20 @@ export interface Texts {
   saved(dir: string, path: string, mark: number): boolean;
   /** Puts the text on disk in, with the smallest edit, as the saved text. */
   reload(dir: string, path: string, text: string): void;
+  /** Puts in a file's text at the base of the changes, for its review; it cannot be edited. */
+  base(dir: string, path: string, text: string): void;
+  /** Drops a file's text and its base. */
   close(dir: string, path: string): void;
   /** Shows a text, or none. */
-  show(dir: string, path: string | null): void;
+  show(dir: string, path: string | null, look: Look): void;
+  /** The review of a file goes to its first or last change once it shows. */
+  goTo(dir: string, path: string, at: "first" | "last"): void;
+  /** Goes to the next change of the review on the screen, or with step -1 the one before. */
+  step(step: 1 | -1): Stepped;
   focus(): void;
   cursor(): Cursor | null;
+  /** Where the review on the screen is; null while none shows or its diff is not worked out. */
+  reviewPlace(): ReviewPlace | null;
   dispose(): void;
 }
 
@@ -42,7 +67,7 @@ export interface TextEvents {
   dirty(dir: string, path: string, dirty: boolean): void;
   /** The editor lost the keys. */
   blur(): void;
-  /** The cursor moved, or the language changed. */
+  /** The cursor moved, the language changed, or the review's diff was worked out again. */
   cursor(): void;
 }
 
@@ -58,6 +83,8 @@ export interface CodeSnapshot {
   editor: "none" | "loading" | "ready";
   /** Why the editor cannot start. */
   editorError: string;
+  /** The last changes the core sent: of the checkout the window shows, or of the one it showed before. */
+  changes: Changes | null;
 }
 
 /** What closing a file did: closed, or kept because its edits cannot be saved now. */
@@ -66,21 +93,24 @@ export type Closed = "closed" | "unsaved";
 /** How long after the last edit an edit is saved, when nothing else saved it. */
 export const idleSave = 15_000;
 
-type Files = Pick<Core, "listFiles" | "readFile" | "saveFile">;
+type Files = Pick<Core, "listFiles" | "readFile" | "saveFile" | "baseText">;
 
 const keyOf = (dir: string, path: string) => `${dir}\n${path}`;
 
 export class CodeRoom {
-  private snap: CodeSnapshot = { code: {}, editor: "none", editorError: "" };
+  private snap: CodeSnapshot = { code: {}, editor: "none", editorError: "", changes: null };
   private readonly listeners = new Set<() => void>();
   private readonly cursorListeners = new Set<() => void>();
   private cursorNow: Cursor | null = null;
+  private reviewNow: ReviewPlace | null = null;
   private texts: Texts | null = null;
   private readonly waiting: ((t: Texts) => void)[] = [];
   private place: Place | null = null;
   /** The Project of each checkout the room showed: a save needs it. */
   private readonly projects = new Map<string, string>();
   private readonly saves = new Map<string, Promise<boolean>>();
+  /** The base that each review reads now. */
+  private readonly baseReads = new Map<string, string>();
   private refreshing = false;
   private again = false;
   private idle: ReturnType<typeof setTimeout> | undefined;
@@ -103,6 +133,9 @@ export class CodeRoom {
   };
 
   readonly cursor = (): Cursor | null => this.cursorNow;
+
+  /** Where the review on the screen is; it changes with the cursor. */
+  readonly reviewPlace = (): ReviewPlace | null => this.reviewNow;
 
   /** Starts the editor in host, once. */
   start(host: HTMLElement): void {
@@ -149,15 +182,53 @@ export class CodeRoom {
     if (changes.dir === this.place?.dir) void this.refresh();
   }
 
-  /** Opens a file as a tab, or shows its tab. */
+  /** Opens a file as a tab, or shows its tab, in the editor. */
   async open(path: string): Promise<void> {
     const place = this.place;
     if (!place) return;
     const had = this.file(place.dir, path);
-    if (had) return this.select(path);
-    void this.saveAll(place.dir);
-    this.dispatch({ type: "open", dir: place.dir, path });
-    await this.read(place, path);
+    this.switchTo({ type: "open", dir: place.dir, path });
+    if (!had) await this.read(place, path);
+  }
+
+  /** Opens a file's review, or shows it, at its first change or with at "last" its last. */
+  async review(path: string, at: "first" | "last" = "first"): Promise<void> {
+    const place = this.place;
+    if (!place) return;
+    const had = this.file(place.dir, path);
+    this.switchTo({ type: "review", dir: place.dir, path });
+    void this.editor().then((t) => t.goTo(place.dir, path, at));
+    this.readBases(place.dir);
+    if (!had) await this.read(place, path);
+  }
+
+  /** The changes the core sent, of whichever checkout: the reviews of that checkout read a base that moved. */
+  changes(c: Changes): void {
+    this.set({ changes: c });
+    this.readBases(c.dir);
+  }
+
+  /** The tab on the screen is a review. */
+  reviewing(): boolean {
+    const c = this.checkout();
+    return !!c?.files.find((f) => f.path === c.active)?.review;
+  }
+
+  /**
+   * Goes to the next change of the review on the screen, or with step -1 the
+   * one before; past the last one, to the next file's review in the list of
+   * changes, at its first change (the file before: at its last).
+   */
+  change(step: 1 | -1): void {
+    const place = this.place;
+    const c = this.checkout();
+    const f = c?.files.find((f) => f.path === c.active);
+    if (!place || !f?.review) return;
+    if (f.state === "loading" || (f.state === "ready" && !f.base)) return; // not on the screen yet
+    if (f.state === "ready" && !f.baseError && this.texts?.step(step) !== "end") return;
+    const list = changesAt(this.snap.changes, place.dir);
+    const next = list && fileAfter(list, f.path, step);
+    if (next) void this.review(next, step > 0 ? "first" : "last");
   }
 
   select(path: string): void {
@@ -172,6 +243,7 @@ export class CodeRoom {
     this.switchTo({ type: "step", dir: "", step });
   }
 
+  /** Shows another tab, or another look of this one; the edits of the checkout are saved first. */
   private switchTo(a: CodeAction): void {
     if (!this.place) return;
     void this.saveAll(this.place.dir);
@@ -261,9 +333,13 @@ export class CodeRoom {
     blur: () => void this.saveAll(),
     cursor: () => {
       const c = this.texts?.cursor() ?? null;
+      const r = this.texts?.reviewPlace() ?? null;
       const now = this.cursorNow;
-      if (c?.line === now?.line && c?.column === now?.column && c?.language === now?.language) return;
-      this.cursorNow = c;
+      const sameCursor = c?.line === now?.line && c?.column === now?.column && c?.language === now?.language;
+      const sameReview = r?.at === this.reviewNow?.at && r?.of === this.reviewNow?.of;
+      if (sameCursor && sameReview) return;
+      if (!sameCursor) this.cursorNow = c;
+      if (!sameReview) this.reviewNow = r;
       for (const l of this.cursorListeners) l();
     },
   };
@@ -305,14 +381,18 @@ export class CodeRoom {
     return done;
   }
 
-  /** Reads an open file into the editor. */
+  /** Reads an open file into the editor; a review of a file that is not on disk gets an empty text. */
   private async read(place: Place, path: string): Promise<void> {
     let disk: FileText;
     try {
       disk = await this.core.readFile(place.project, place.dir, path);
     } catch (e) {
-      this.dispatch({ type: "failed", dir: place.dir, path, error: message(e) });
-      return;
+      if (e instanceof CoreError && e.status === 404 && this.file(place.dir, path)?.review) {
+        disk = { text: "", version: "" };
+      } else {
+        this.dispatch({ type: "failed", dir: place.dir, path, error: message(e) });
+        return;
+      }
     }
     const texts = await this.editor();
     const now = this.file(place.dir, path);
@@ -378,6 +458,8 @@ export class CodeRoom {
     }
     const mine = this.texts?.text(place.dir, path)?.text;
     if (disk === null) {
+      // A file that was not on disk before (a removed file's review, or one the Operator keeps after its removal) is not removed now.
+      if (f.version === "") return;
       if (f.dirty) this.dispatch({ type: "conflict", dir: place.dir, path, conflict: "removed" });
       else this.discard(path, place.dir);
     } else if (disk.version === f.version) {
@@ -387,6 +469,35 @@ export class CodeRoom {
       this.dispatch({ type: "reloaded", dir: place.dir, path, version: disk.version });
     } else {
       this.dispatch({ type: "conflict", dir: place.dir, path, conflict: "changed" });
+    }
+  }
+
+  /** Reads the base of each review of a checkout whose base is not the list's. */
+  private readBases(dir: string): void {
+    const base = changesAt(this.snap.changes, dir)?.base;
+    const project = this.projects.get(dir);
+    if (!base || !project) return;
+    for (const f of checkoutOf(this.snap.code, dir).files) {
+      if (f.review && f.base !== base) void this.readBase({ project, dir }, f.path, base);
+    }
+  }
+
+  /** Reads a review's base into the editor; a later base wins over one still on its way. */
+  private async readBase(place: Place, path: string, base: string): Promise<void> {
+    const key = keyOf(place.dir, path);
+    if (this.baseReads.get(key) === base) return;
+    this.baseReads.set(key, base);
+    const current = () => this.baseReads.get(key) === base && !!this.file(place.dir, path);
+    try {
+      const { text } = await this.core.baseText(place.project, place.dir, path, base);
+      const texts = await this.editor();
+      if (!current()) return;
+      texts.base(place.dir, path, text);
+      this.dispatch({ type: "baseLoaded", dir: place.dir, path, base });
+    } catch (e) {
+      if (current()) this.dispatch({ type: "baseFailed", dir: place.dir, path, base, error: message(e) });
+    } finally {
+      if (this.baseReads.get(key) === base) this.baseReads.delete(key);
     }
   }
 
@@ -426,12 +537,13 @@ export class CodeRoom {
     for (const l of this.listeners) l();
   }
 
-  /** Shows the active file of the checkout on the screen, once its text is in. */
+  /** Shows the active file of the checkout on the screen, once its text is in, and a review's base too. */
   private sync(): void {
     const place = this.place;
     const c = place && checkoutOf(this.snap.code, place.dir);
     const f = c?.files.find((f) => f.path === c.active);
-    this.texts?.show(place?.dir ?? "", f?.state === "ready" ? f.path : null);
+    const shows = f?.state === "ready" && (!f.review || (f.base !== "" && !f.baseError));
+    this.texts?.show(place?.dir ?? "", shows ? f.path : null, { review: !!f?.review, readOnly: f?.version === "" && !f.dirty });
   }
 }
 

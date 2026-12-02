@@ -1,7 +1,7 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { checkoutOf, type OpenFile } from "./code";
-import { CodeRoom, idleSave, type Cursor, type TextEvents, type Texts } from "./codeRoom";
-import { CoreError, type Entry, type FileText } from "./core";
+import { CodeRoom, idleSave, type Cursor, type Look, type Stepped, type TextEvents, type Texts } from "./codeRoom";
+import { CoreError, type ChangedFile, type Changes, type Entry, type FileText } from "./core";
 
 const dir = "/w/app";
 const place = { project: "app", dir };
@@ -15,6 +15,9 @@ class Disk {
   /** A read waits for this while it is set, and reads the file after it. */
   readHold: Promise<void> | null = null;
   reads = 0;
+  /** The files at each base of the changes. */
+  bases: Record<string, Record<string, string>> = {};
+  baseReads: { path: string; base: string }[] = [];
 
   constructor(files: Record<string, string>) {
     for (const [p, t] of Object.entries(files)) this.files.set(p, t);
@@ -33,6 +36,14 @@ class Disk {
     return { text, version: version(text) };
   };
 
+  baseText = async (_p: string, _d: string, path: string, base: string): Promise<{ text: string }> => {
+    this.baseReads.push({ path, base });
+    const files = this.bases[base];
+    if (!files) throw new CoreError("no such base", 400);
+    if (path.endsWith(".png")) throw new CoreError("not a text file", 400);
+    return { text: files[path] ?? "" };
+  };
+
   saveFile = async (_p: string, _d: string, path: string, text: string, base: string): Promise<FileText> => {
     this.saves.push({ path, text, base });
     const now = this.files.get(path);
@@ -48,7 +59,12 @@ const version = (text: string) => `v(${text})`;
 /** The editor's texts, with typing. */
 class FakeTexts implements Texts {
   texts = new Map<string, { text: string; mark: number; saved: number }>();
+  bases = new Map<string, string>();
   shown: string | null = null;
+  look: Look = { review: false, readOnly: false };
+  goTos: [string, "first" | "last"][] = [];
+  /** What the next step through the review's changes does. */
+  stepped: Stepped = "end";
   private marks = 0;
 
   constructor(readonly events: TextEvents) {}
@@ -79,14 +95,28 @@ class FakeTexts implements Texts {
     t.text = text;
     t.mark = t.saved = ++this.marks;
   }
+  base(_d: string, path: string, text: string): void {
+    this.bases.set(path, text);
+  }
   close(_d: string, path: string): void {
     this.texts.delete(path);
+    this.bases.delete(path);
   }
-  show(_d: string, path: string | null): void {
+  show(_d: string, path: string | null, look: Look): void {
     this.shown = path;
+    this.look = look;
+  }
+  goTo(_d: string, path: string, at: "first" | "last"): void {
+    this.goTos.push([path, at]);
+  }
+  step(): Stepped {
+    return this.stepped;
   }
   focus(): void {}
   cursor(): Cursor | null {
+    return null;
+  }
+  reviewPlace() {
     return null;
   }
   dispose(): void {}
@@ -312,4 +342,119 @@ test("a file that cannot be opened says why, and opens once it can", async () =>
   r.changed({ dir, paths: ["gone.go"] });
   await settle();
   expect(file("gone.go")).toMatchObject({ state: "ready", version: version("now") });
+});
+
+describe("the review", () => {
+  const change = (path: string, more: Partial<ChangedFile> = {}): ChangedFile => ({ path, status: "modified", added: 1, removed: 1, ...more });
+  const list = (base: string, ...files: ChangedFile[]): Changes => ({ dir, base, since: "main", files });
+
+  test("a review shows the file's own text beside its text at the list's base, and saves as the editor does", async () => {
+    const { r, disk, texts, file } = await room({ "a.go": "new\n" });
+    disk.bases = { b1: { "a.go": "old\n" } };
+    r.changes(list("b1", change("a.go")));
+    await r.review("a.go");
+    await settle();
+    expect(file("a.go")).toMatchObject({ review: true, state: "ready", base: "b1" });
+    expect(texts.bases.get("a.go")).toBe("old\n");
+    expect(texts.shown).toBe("a.go");
+    expect(texts.look).toEqual({ review: true, readOnly: false });
+    expect(texts.goTos).toEqual([["a.go", "first"]]);
+
+    texts.type("a.go", "newer\n");
+    texts.events.blur();
+    await settle();
+    expect(disk.files.get("a.go")).toBe("newer\n");
+
+    // Files shows it in the editor: the same tab, the same text.
+    await r.open("a.go");
+    expect(file("a.go")).toMatchObject({ review: false });
+    expect(texts.look.review).toBe(false);
+    expect(checkoutOf(r.snapshot().code, dir).files).toHaveLength(1);
+  });
+
+  test("the review shows nothing until its base is in, and reads it again when the base moves", async () => {
+    const { r, disk, texts, file } = await room({ "a.go": "new\n" });
+    disk.bases = { b1: { "a.go": "old\n" }, b2: { "a.go": "older\n" } };
+    await r.review("a.go"); // before the first list
+    expect(texts.shown).toBeNull();
+    r.changes(list("b1", change("a.go")));
+    await settle();
+    expect(texts.shown).toBe("a.go");
+    r.changes(list("b1", change("a.go", { added: 2 })));
+    await settle();
+    expect(disk.baseReads).toHaveLength(1); // the same base is not read again
+    r.changes(list("b2", change("a.go")));
+    await settle();
+    expect(file("a.go")?.base).toBe("b2");
+    expect(texts.bases.get("a.go")).toBe("older\n");
+    r.changes({ dir: "/w/other", base: "b9", files: [] }); // another checkout's
+    await settle();
+    expect(disk.baseReads).toHaveLength(2);
+  });
+
+  test("a base that cannot be read says why, and the review shows nothing", async () => {
+    const { r, disk, texts, file } = await room({ "logo.png": "png" });
+    disk.bases = { b1: {} };
+    r.changes(list("b1", change("logo.png", { binary: true })));
+    await r.review("logo.png");
+    await settle();
+    expect(file("logo.png")).toMatchObject({ base: "b1", baseError: "not a text file" });
+    expect(texts.shown).toBeNull();
+  });
+
+  test("a removed file's review: its base beside an empty text that cannot be edited, until the file comes back", async () => {
+    const { r, disk, texts, file } = await room({});
+    disk.bases = { b1: { "gone.go": "old\n" } };
+    r.changes(list("b1", change("gone.go", { status: "removed", added: 0 })));
+    await r.review("gone.go");
+    await settle();
+    expect(file("gone.go")).toMatchObject({ state: "ready", version: "", review: true });
+    expect(texts.text(dir, "gone.go")?.text).toBe("");
+    expect(texts.look).toEqual({ review: true, readOnly: true });
+
+    r.changed({ dir, all: true }); // it is still not on disk: the tab stays
+    await settle();
+    expect(file("gone.go")).toBeDefined();
+
+    disk.files.set("gone.go", "back\n");
+    r.changed({ dir, paths: ["gone.go"] });
+    await settle();
+    expect(file("gone.go")).toMatchObject({ version: version("back\n") });
+    expect(texts.text(dir, "gone.go")?.text).toBe("back\n");
+    expect(texts.look.readOnly).toBe(false);
+  });
+
+  test("F7 goes through a review's changes and on to the next file's first change; Shift+F7 back to the last change of the file before", async () => {
+    const { r, disk, texts } = await room({ "a.go": "a", "b.png": "png", "c.go": "c" });
+    disk.bases = { b1: {} };
+    r.changes(list("b1", change("a.go"), change("b.png", { binary: true }), change("c.go")));
+    await r.review("a.go");
+    await settle();
+    const active = () => checkoutOf(r.snapshot().code, dir).active;
+    expect(r.reviewing()).toBe(true);
+
+    texts.stepped = "moved";
+    r.change(1);
+    texts.stepped = "pending"; // the diff is not worked out yet
+    r.change(1);
+    expect(active()).toBe("a.go");
+
+    texts.stepped = "end";
+    r.change(1);
+    await settle();
+    expect(active()).toBe("c.go"); // a binary file has no review
+    expect(texts.goTos[texts.goTos.length - 1]).toEqual(["c.go", "first"]);
+    r.change(1);
+    await settle();
+    expect(active()).toBe("c.go"); // the last change of the last file
+    r.change(-1);
+    await settle();
+    expect(active()).toBe("a.go");
+    expect(texts.goTos[texts.goTos.length - 1]).toEqual(["a.go", "last"]);
+
+    await r.open("a.go");
+    expect(r.reviewing()).toBe(false);
+    r.change(1); // not in a review
+    expect(active()).toBe("a.go");
+  });
 });

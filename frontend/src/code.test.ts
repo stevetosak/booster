@@ -27,6 +27,26 @@ describe("open files as tabs", () => {
     expect(at(reduceCode(code, { type: "step", dir, step: -1 })).active).toBe("b");
     expect(at(reduceCode(code, { type: "tab", dir, index: 5 })).active).toBe("a");
   });
+  test("a review is the file's own tab: Changes shows it as the review, Files in the editor", () => {
+    const code = run({ type: "open", path: "a.go" }, { type: "loaded", path: "a.go", version: "v1" }, { type: "dirty", path: "a.go", dirty: true }, { type: "review", path: "a.go" });
+    expect(at(code).files).toHaveLength(1);
+    expect(at(code).files[0]).toMatchObject({ review: true, dirty: true, version: "v1", base: "" });
+    const back = reduceCode(code, { type: "open", dir, path: "a.go" });
+    expect(at(back).files[0]).toMatchObject({ review: false, dirty: true });
+    const fresh = run({ type: "open", path: "a.go" }, { type: "review", path: "b.go" });
+    expect(at(fresh).active).toBe("b.go");
+    expect(at(fresh).files.map((f) => [f.path, f.review, f.state])).toEqual([
+      ["a.go", false, "loading"],
+      ["b.go", true, "loading"],
+    ]);
+  });
+  test("a review holds the base it read, or why it cannot", () => {
+    const loaded = run({ type: "review", path: "a.go" }, { type: "baseLoaded", path: "a.go", base: "b1" });
+    expect(at(loaded).files[0]).toMatchObject({ base: "b1", baseError: "" });
+    const failed = reduceCode(loaded, { type: "baseFailed", dir, path: "a.go", base: "b2", error: "not text" });
+    expect(at(failed).files[0]).toMatchObject({ base: "b2", baseError: "not text" });
+    expect(at(reduceCode(failed, { type: "baseLoaded", dir, path: "a.go", base: "b3" })).files[0]).toMatchObject({ base: "b3", baseError: "" });
+  });
   test("each checkout keeps its own tabs", () => {
     const code = reduceCode(run({ type: "open", path: "a" }), { type: "open", dir: "/p/app-x", path: "b" });
     expect(files(code)).toEqual(["a"]);
