@@ -57,11 +57,15 @@ func (s *Server) fileRoutes(mux *http.ServeMux) {
 
 // checkout is the request's checkout, when it is one of the Project's.
 func (s *Server) checkout(r *http.Request) (files.Checkout, error) {
-	dir := r.URL.Query().Get("dir")
+	return s.checkoutOf(r.PathValue("name"), r.URL.Query().Get("dir"))
+}
+
+// checkoutOf is a Project's checkout by its absolute folder.
+func (s *Server) checkoutOf(project, dir string) (files.Checkout, error) {
 	if !filepath.IsAbs(dir) {
 		return "", fmt.Errorf("%w: the folder %q is not absolute", errNoCheckout, dir)
 	}
-	p, err := s.projects.Get(r.PathValue("name"))
+	p, err := s.projects.Get(project)
 	if err != nil {
 		return "", err
 	}

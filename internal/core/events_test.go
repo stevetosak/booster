@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -19,6 +21,8 @@ import (
 type event struct {
 	Type     string
 	Session  string
+	Dir      string   // files
+	Paths    []string // files
 	Projects []struct {
 		Name      string
 		Worktrees []struct{ Branch string }
@@ -222,4 +226,40 @@ func TestStopLetsTheWindowsGoFirst(t *testing.T) {
 			t.Fatalf("the window was told %s", b)
 		}
 	}
+}
+
+// TestFileChangesReachTheWindow: the window names the checkout and folders
+// its code room shows, and gets the changes in them.
+func TestFileChangesReachTheWindow(t *testing.T) {
+	gittest.Isolate(t)
+	base := gittest.Dir(t)
+	app := gittest.Repo(t, filepath.Join(base, "app"))
+	wt := gittest.Worktree(t, app, filepath.Join(base, "app-feature"), "feature")
+	if err := os.Mkdir(filepath.Join(wt, "src"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	p, _, info := startCore(t)
+	if _, err := NewClient(p).AddProject(app, ""); err != nil {
+		t.Fatal(err)
+	}
+	l := listen(t, info)
+	watch, _ := json.Marshal(windowMessage{Type: "watch", Project: "app", Dir: wt, Folders: []string{"", "src"}})
+	l.send(string(watch))
+	// The watch is set once the core has read the message; a write before
+	// that is not seen, so write until a report comes.
+	done := make(chan struct{})
+	defer close(done)
+	go func() {
+		for {
+			_ = os.WriteFile(filepath.Join(wt, "src", "a.go"), []byte("package src\n"), 0o644)
+			select {
+			case <-done:
+				return
+			case <-time.After(100 * time.Millisecond):
+			}
+		}
+	}()
+	l.until("the change", func(e event) bool {
+		return e.Type == "files" && e.Dir == wt && slices.Equal(e.Paths, []string{"src/a.go"})
+	})
 }
