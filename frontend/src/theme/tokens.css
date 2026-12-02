@@ -39,6 +39,9 @@
   --color-success: var(--color-ok);
   --color-stop-ground: oklch(0.27 0.06 28);
 
+  /* An open file's edits that are not saved yet: a hue that no other mark uses. */
+  --color-unsaved: oklch(0.74 0.15 300);
+
   /* Git, in the file tree, the changes and the diff. */
   --color-git-modified: oklch(0.77 0.10 245);
   --color-git-added: var(--color-ok);

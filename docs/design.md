@@ -141,6 +141,7 @@ and code in JetBrains Mono. The window is dark only.
 | `rule`, `rule-strong` | dividers; `edge` is the 3:1 edge of a field |
 | `accent` | the current place, the focus, a primary action |
 | `working`, `waiting`, `idle` | the agent states |
+| `unsaved` | the dot on a file tab whose edits are not saved yet, a violet that no other mark uses |
 | `ok`, `stop` | done and added lines; a fault and removed lines |
 | `git-modified`, `git-added`, `git-untracked` | files in the tree and the changes |
 | `diff-add`, `diff-del` and their `-word` forms | the review's line and word grounds |
@@ -182,6 +183,7 @@ JetBrains' editor keys; the terminal keeps all of its own.
 |---|---|
 | Ctrl+B, Ctrl+click | go to the definition |
 | Ctrl+F, Ctrl+G | find in the file, go to a line |
+| Ctrl+S | save the files now; they also save on their own, as in JetBrains |
 | Ctrl+E | Recent |
 | Ctrl+Alt+Left, Ctrl+Alt+Right | back, forward |
 | F7, Shift+F7 | the next change, the one before, in a review |

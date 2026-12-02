@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"slices"
 	"sync"
@@ -12,6 +13,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/stevetosak/booster/internal/feed"
+	"github.com/stevetosak/booster/internal/files"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -28,9 +30,18 @@ type (
 		Type    string `json:"type"` // "show"
 		Session string `json:"session"`
 	}
+	filesMessage struct {
+		Type string `json:"type"` // "files"
+		files.Changes
+	}
 	windowMessage struct {
-		Type    string `json:"type"`    // "focus" or "refresh"
-		Session string `json:"session"` // what has the focus, "" for no session
+		Type    string `json:"type"`    // "focus", "refresh" or "watch"
+		Session string `json:"session"` // focus: what has the focus, "" for no session
+		// watch: the checkout of a Project that the code room shows, "" for
+		// none, and its folders whose changes the window wants.
+		Project string   `json:"project"`
+		Dir     string   `json:"dir"`
+		Folders []string `json:"folders"`
 	}
 )
 
@@ -105,11 +116,19 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	defer s.windows.remove(win)
 	views, stop := s.feed.Subscribe()
 	defer stop()
+	var changed <-chan struct{} // none without a watch
+	watch, err := files.NewWatch()
+	if err != nil {
+		log.Printf("a window gets no file changes: %v", err)
+	} else {
+		defer watch.Close()
+		changed = watch.Ready()
+	}
 	reader := make(chan struct{})
 	go func() {
 		defer close(reader)
 		defer cancel()
-		s.readWindow(ctx, conn, win)
+		s.readWindow(ctx, conn, win, watch)
 	}()
 	// The window looks at nothing once it is gone, and not before its last
 	// message was read.
@@ -139,6 +158,8 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 			msg = feedMessage{"feed", v}
 		case id := <-win.show:
 			msg = showMessage{"show", id}
+		case <-changed:
+			msg = filesMessage{"files", watch.Take()}
 		}
 		b, err := json.Marshal(msg)
 		if err != nil || conn.Write(ctx, websocket.MessageText, b) != nil {
@@ -156,7 +177,7 @@ func (s *Server) isStopping() bool {
 	}
 }
 
-func (s *Server) readWindow(ctx context.Context, conn *websocket.Conn, win *window) {
+func (s *Server) readWindow(ctx context.Context, conn *websocket.Conn, win *window, watch *files.Watch) {
 	for {
 		_, data, err := conn.Read(ctx)
 		if err != nil {
@@ -171,6 +192,15 @@ func (s *Server) readWindow(ctx context.Context, conn *websocket.Conn, win *wind
 			s.focus(win, m.Session)
 		case "refresh":
 			s.feed.Refresh()
+		case "watch":
+			if watch == nil {
+				continue
+			}
+			c, err := s.checkoutOf(m.Project, m.Dir)
+			if err != nil && m.Dir != "" {
+				log.Printf("a window watches no files: %v", err)
+			}
+			watch.Set(c, m.Folders) // no checkout: no folders
 		}
 	}
 }

@@ -1,0 +1,93 @@
+import { describe, expect, test } from "vitest";
+import { checkoutOf, reduceCode, toSave, treeRows, watchedFolders, type Code, type CodeAction } from "./code";
+
+const dir = "/p/app";
+/** An action without its checkout, which the tests give. */
+type Here = CodeAction extends infer A ? (A extends unknown ? Omit<A, "dir"> : never) : never;
+const run = (...actions: Here[]) => actions.reduce<Code>((c, a) => reduceCode(c, { ...a, dir } as CodeAction), {});
+const at = (code: Code) => checkoutOf(code, dir);
+const files = (code: Code) => at(code).files.map((f) => f.path);
+
+describe("open files as tabs", () => {
+  test("open adds a tab once and shows it", () => {
+    const code = run({ type: "open", path: "a.go" }, { type: "open", path: "b.go" }, { type: "open", path: "a.go" });
+    expect(files(code)).toEqual(["a.go", "b.go"]);
+    expect(at(code).active).toBe("a.go");
+  });
+  test("close shows the tab that took its place, or the one before", () => {
+    const three = run({ type: "open", path: "a" }, { type: "open", path: "b" }, { type: "open", path: "c" }, { type: "select", path: "b" });
+    expect(at(reduceCode(three, { type: "close", dir, path: "b" })).active).toBe("c");
+    expect(at(reduceCode(three, { type: "close", dir, path: "a" })).active).toBe("b");
+    const last = reduceCode(reduceCode(three, { type: "select", dir, path: "c" }), { type: "close", dir, path: "c" });
+    expect(at(last).active).toBe("b");
+  });
+  test("Alt+digit and Ctrl+Tab move between the tabs", () => {
+    const code = run({ type: "open", path: "a" }, { type: "open", path: "b" }, { type: "tab", index: 0 });
+    expect(at(code).active).toBe("a");
+    expect(at(reduceCode(code, { type: "step", dir, step: -1 })).active).toBe("b");
+    expect(at(reduceCode(code, { type: "tab", dir, index: 5 })).active).toBe("a");
+  });
+  test("each checkout keeps its own tabs", () => {
+    const code = reduceCode(run({ type: "open", path: "a" }), { type: "open", dir: "/p/app-x", path: "b" });
+    expect(files(code)).toEqual(["a"]);
+    expect(checkoutOf(code, "/p/app-x").files.map((f) => f.path)).toEqual(["b"]);
+  });
+});
+
+describe("saves", () => {
+  const read = [{ type: "open", path: "a" }, { type: "loaded", path: "a", version: "v1" }, { type: "dirty", path: "a", dirty: true }] as const;
+  test("a file with edits is saved once at a time, and not while it is in a conflict", () => {
+    expect(toSave(at(run(...read))).map((f) => f.path)).toEqual(["a"]);
+    expect(toSave(at(run(...read, { type: "saving", path: "a" })))).toEqual([]);
+    expect(toSave(at(run(...read, { type: "saving", path: "a" }, { type: "refused", path: "a", conflict: "changed" })))).toEqual([]);
+    expect(toSave(at(run({ type: "open", path: "a" }, { type: "dirty", path: "a", dirty: true })))).toEqual([]); // not read yet
+  });
+  test("a save takes the new version; typing during it leaves the file dirty", () => {
+    const f = at(run(...read, { type: "saving", path: "a" }, { type: "saved", path: "a", version: "v2", dirty: true })).files[0];
+    expect(f).toMatchObject({ version: "v2", dirty: true, saving: false, conflict: "" });
+  });
+  test("the disk's text replaces the conflict", () => {
+    const f = at(run(...read, { type: "conflict", path: "a", conflict: "changed" }, { type: "reloaded", path: "a", version: "v3" })).files[0];
+    expect(f).toMatchObject({ version: "v3", dirty: false, conflict: "" });
+  });
+});
+
+describe("the Files tree", () => {
+  const listed = [
+    { type: "listed", folder: "", entries: [{ name: "b.go" }, { name: "src", dir: true }, { name: "A.md" }, { name: "dist", dir: true, ignored: true }] },
+    { type: "folder", folder: "src" },
+  ] as const;
+  test("folders first, then files, by name; an open folder's entries under it", () => {
+    const rows = treeRows(at(run(...listed, { type: "listed", folder: "src", entries: [{ name: "x10.go" }, { name: "x9.go" }] })).tree);
+    expect(rows.map((r) => `${"  ".repeat(r.depth)}${r.name}${r.ignored ? " (ignored)" : ""}`)).toEqual(["dist (ignored)", "src", "  x9.go", "  x10.go", "A.md", "b.go"]);
+  });
+  test("an open folder that is not read yet loads", () => {
+    expect(treeRows(at(run(...listed)).tree).find((r) => r.path === "src")).toMatchObject({ open: true, loading: true });
+  });
+  test("the watch names the folders the tree shows and those of the open files", () => {
+    const code = run(...listed, { type: "folder", folder: "src/deep" }, { type: "open", path: "docs/x.md" });
+    expect(watchedFolders(at(code))).toEqual(["", "docs", "src", "src/deep"]);
+    const folded = reduceCode(code, { type: "folder", dir, folder: "src" });
+    expect(watchedFolders(at(folded))).toEqual(["", "docs"]); // src/deep stays open but does not show
+  });
+  test("reveal opens the folders around a file", () => {
+    expect(at(run({ type: "reveal", path: "a/b/c.go" })).tree.open).toEqual(["a", "a/b"]);
+  });
+});
+
+describe("what the watch reports", () => {
+  const shown = [{ type: "listed", folder: "", entries: [{ name: "src", dir: true }] }, { type: "folder", folder: "src" }, { type: "open", path: "src/a.go" }] as const;
+  test("marks the open files and the shown folders it touches", () => {
+    const code = run(...shown, { type: "changed", paths: ["src/a.go", "src/new.go", "elsewhere/x.go"] });
+    expect(at(code).stale).toEqual({ files: ["src/a.go"], folders: ["src"] });
+    const looked = reduceCode(code, { type: "looked", dir, files: ["src/a.go"], folders: ["src"] });
+    expect(at(looked).stale).toEqual({ files: [], folders: [] });
+  });
+  test("anything changed: every open file and shown folder", () => {
+    expect(at(run(...shown, { type: "changed", all: true })).stale).toEqual({ files: ["src/a.go"], folders: ["", "src"] });
+  });
+  test("a change that touches nothing shown changes nothing", () => {
+    const code = run(...shown);
+    expect(reduceCode(code, { type: "changed", dir, paths: ["other/x"] })).toBe(code);
+  });
+});

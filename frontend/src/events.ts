@@ -1,4 +1,4 @@
-import type { Core, Feed } from "./core";
+import type { Core, Feed, FileChanges } from "./core";
 
 /**
  * How long after a lost connection the page tries again. Each time in a row
@@ -17,6 +17,15 @@ export interface EventHandlers {
   retry(at: number | null): void;
   /** Why the window cannot find or start the core; "" once it can. */
   unreachable(why: string): void;
+  /** What changed in the folders the window watches. */
+  files(changes: FileChanges): void;
+}
+
+/** The checkout whose folders the window watches, and those folders. */
+export interface Watched {
+  project: string;
+  dir: string;
+  folders: string[];
 }
 
 /**
@@ -31,6 +40,7 @@ export class Events {
   /** The next try to reach the core, while one waits. */
   private timer: ReturnType<typeof setTimeout> | undefined;
   private focused = "";
+  private watched: Watched = { project: "", dir: "", folders: [] };
   private closed = false;
   private failures = 0;
 
@@ -46,6 +56,13 @@ export class Events {
     if (session === this.focused) return;
     this.focused = session;
     this.send({ type: "focus", session });
+  }
+
+  /** Says which folders of a checkout the code room shows, so that the core reports their changes; no dir for none. */
+  watch(w: Watched): void {
+    if (w.project === this.watched.project && w.dir === this.watched.dir && w.folders.join("\n") === this.watched.folders.join("\n")) return;
+    this.watched = w;
+    this.send({ type: "watch", ...w });
   }
 
   /** Asks for the Projects to be read again. */
@@ -76,6 +93,11 @@ export class Events {
       this.handlers.retry(null);
       this.handlers.connected(true);
       if (this.focused) this.send({ type: "focus", session: this.focused });
+      // A new core watches nothing, and the window may have missed changes meanwhile.
+      if (this.watched.dir) {
+        this.send({ type: "watch", ...this.watched });
+        this.handlers.files({ dir: this.watched.dir, all: true });
+      }
     };
     ws.onmessage = (ev) => {
       const msg = JSON.parse(ev.data as string);
@@ -85,6 +107,9 @@ export class Events {
         this.handlers.feed(feed);
       } else if (msg.type === "show") {
         this.handlers.show(msg.session);
+      } else if (msg.type === "files") {
+        const { type: _, ...changes } = msg as FileChanges & { type: string };
+        this.handlers.files(changes);
       }
     };
     ws.onclose = () => {

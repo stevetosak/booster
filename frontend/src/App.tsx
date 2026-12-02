@@ -1,10 +1,14 @@
-import { CircleExclamationPoint, Layers, Plus } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { CircleExclamationPoint, FolderTree, Layers, Plus } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { BoardPage } from "./BoardPage";
 import { useNow } from "./clock";
+import { checkoutOf, emptyCheckout, watchedFolders, type OpenFile } from "./code";
+import { CodeRoom } from "./codeRoom";
+import { CodeView } from "./CodeView";
 import { Core, readParams, type Kind } from "./core";
-import { CloseDialog, NewDialog, NoteDialog, RenameDialog, SendDialog, SwitchDialog } from "./dialogs";
+import { CloseDialog, CloseFileDialog, NewDialog, NoteDialog, RenameDialog, SendDialog, SwitchDialog } from "./dialogs";
 import { Events } from "./events";
+import { FilesTool } from "./FilesTool";
 import { keepFocus } from "./input";
 import { commandOf, type Command } from "./keys";
 import { needsConfirm, placeOf, shortDir, stateCounts, type Group } from "./model";
@@ -17,7 +21,7 @@ import { StatusBar } from "./StatusBar";
 import { Tabs } from "./Tabs";
 import type { AttachState } from "./terminal";
 import { TopBar } from "./TopBar";
-import { currentGroup, currentSession, groups, initial, reduce, shownSession } from "./ui";
+import { codePlace, currentGroup, currentSession, groups, initial, reduce, roomOf, shownSession, toolOf } from "./ui";
 
 const params = readParams();
 const core = new Core(params.address, wails.locateCore);
@@ -67,10 +71,11 @@ function storedDraft(): Draft {
 }
 
 /**
- * The window: the top bar, the Project rail on the left, and the Board of
- * every Project or the selected group's sessions as tabs with the chosen
- * session's terminal; the status bar below. Closing the window leaves the
- * sessions running in the core.
+ * The window: the top bar, a tool window on the left (the Project rail, or
+ * Files in the code room), and the Board of every Project or a Project's
+ * room: its sessions as tabs with the chosen session's terminal, or the code
+ * of that session's checkout; the status bar below. Closing the window
+ * leaves the sessions running in the core.
  */
 export function App() {
   const [ui, dispatch] = useReducer(reduce, undefined, () => initial(stored(groupKey), params.session, stored(railKey) !== "0"));
@@ -83,10 +88,19 @@ export function App() {
   const stage = useRef<HTMLDivElement>(null);
   const pool = useRef<TerminalPool | null>(null);
   const events = useRef<Events | null>(null);
+  const editorHost = useRef<HTMLDivElement>(null);
+  const [code] = useState(() => new CodeRoom(core));
+  const codeState = useSyncExternalStore(code.subscribe, code.snapshot);
 
   const shown = shownSession(ui);
   const group = currentGroup(ui);
   const notes = ui.feed?.notes ?? [];
+  const inCode = roomOf(ui) === "code";
+  const tool = toolOf(ui);
+  /** The checkout the code room shows, while it is on the screen. */
+  const codeAt = codePlace(ui);
+  const checkout = codeAt ? checkoutOf(codeState.code, codeAt.dir) : emptyCheckout;
+  const watching = codeAt ? watchedFolders(checkout).join("\n") : "";
 
   useEffect(() => store(draftKey, draft.text.trim() ? JSON.stringify(draft) : ""), [draft]);
 
@@ -97,6 +111,7 @@ export function App() {
       connected: setConnected,
       retry: setRetryAt,
       unreachable: setUnreachable,
+      files: (changes) => code.changed(changes),
     });
     events.current = e;
     return () => e.close();
@@ -118,6 +133,29 @@ export function App() {
 
   useEffect(() => store(railKey, ui.rail ? "" : "0"), [ui.rail]);
 
+  // The code room saves the checkout it leaves and looks at the one it shows.
+  useLayoutEffect(() => code.show(codeAt && { project: codeAt.project, dir: codeAt.dir }), [code, codeAt?.project, codeAt?.dir]);
+
+  // Monaco loads the first time the code room shows.
+  useEffect(() => {
+    if (inCode && editorHost.current) code.start(editorHost.current);
+  }, [code, inCode]);
+
+  // The core reports changes only in the folders that the code room shows.
+  useEffect(() => {
+    events.current?.watch(codeAt ? { project: codeAt.project, dir: codeAt.dir, folders: watching.split("\n") } : { project: "", dir: "", folders: [] });
+  }, [codeAt?.project, codeAt?.dir, watching]);
+
+  // Edits are saved when the window loses the keys.
+  useEffect(() => {
+    const save = () => void code.saveAll();
+    window.addEventListener("blur", save);
+    return () => {
+      window.removeEventListener("blur", save);
+      code.dispose();
+    };
+  }, [code]);
+
   // The core does not notify about the session that the Operator looks at.
   useEffect(() => {
     const tell = () => events.current?.focus(document.hasFocus() ? (shown?.id ?? "") : "");
@@ -134,10 +172,12 @@ export function App() {
     };
   }, [shown?.id]);
 
-  // A dialog or the search that closes gives the keys back to the program.
+  // A dialog or the search that closes gives the keys back to the program, or to the editor.
   useEffect(() => {
-    if (!ui.dialog && !ui.search) pool.current?.shown()?.focus();
-  }, [ui.dialog, ui.search, shown?.id]);
+    if (ui.dialog || ui.search) return;
+    if (inCode) code.focus();
+    else pool.current?.shown()?.focus();
+  }, [ui.dialog, ui.search, shown?.id, inCode, code]);
 
   const attempt = useCallback((what: Promise<unknown>) => {
     setError("");
@@ -162,11 +202,24 @@ export function App() {
   /** Writes a new note: the draft as it was, or a new one about what the window shows now. */
   const openNote = useCallback(() => {
     if (ui.dialog?.kind === "note") return;
+    const place = codePlace(ui);
+    const path = place && code.checkout()?.active;
+    const file = place && path ? { path, dir: place.dir } : undefined;
     setDraft((d) =>
-      d.text.trim() ? d : { project: projectFor(ui.group, stored(noteProjectKey), ui.feed?.projects ?? []), text: "", context: contextOf(ui.view, shownSession(ui), params.home) },
+      d.text.trim() ? d : { project: projectFor(ui.group, stored(noteProjectKey), ui.feed?.projects ?? []), text: "", context: contextOf(ui.view, shownSession(ui), params.home, file) },
     );
     dispatch({ type: "dialog", dialog: { kind: "note" } });
-  }, [ui]);
+  }, [ui, code]);
+
+  /** Closes a file's tab once its edits are saved; one whose edits cannot be saved asks first. */
+  const closeFile = useCallback(
+    (path: string | null) => {
+      const dir = codePlace(ui)?.dir;
+      if (!path || !dir) return;
+      void code.close(path).then((r) => r === "unsaved" && dispatch({ type: "dialog", dialog: { kind: "closeFile", dir, path } }));
+    },
+    [ui, code],
+  );
 
   /** Puts a Project at its new place at once; a refused move reads the core's order again. */
   const move = useCallback(
@@ -200,15 +253,21 @@ export function App() {
         case "rename":
           return shown && dispatch({ type: "dialog", dialog: { kind: "rename", session: shown.id } });
         case "close":
-          return shown && close(shown.id);
+          return inCode ? closeFile(code.checkout()?.active ?? null) : shown && close(shown.id);
         case "copy":
           return void pool.current?.shown()?.copy();
         case "paste":
           return void pool.current?.shown()?.paste();
         case "tab":
-          return dispatch({ type: "tab", index: c.index });
+          return inCode ? code.tab(c.index) : dispatch({ type: "tab", index: c.index });
         case "step":
-          return dispatch({ type: "step", step: c.step });
+          return inCode ? code.step(c.step) : dispatch({ type: "step", step: c.step });
+        case "save":
+          return void code.saveAll();
+        case "room":
+          return dispatch({ type: "room" });
+        case "files":
+          return dispatch({ type: "files" });
         case "board":
           return dispatch({ type: "view", view: "board" });
         case "rail":
@@ -220,7 +279,7 @@ export function App() {
           return dispatch({ type: c.do });
       }
     },
-    [ui, shown, close, openNew, openNote],
+    [ui, shown, close, openNew, openNote, inCode, code, closeFile],
   );
 
   useEffect(() => {
@@ -229,19 +288,21 @@ export function App() {
       if (!c) return;
       // In a dialog's field the browser's own copy and paste work.
       if (ui.dialog && (c.do === "copy" || c.do === "paste")) return;
+      // The terminal's keys belong to the editor in the code room, and Ctrl+S to the program in a terminal.
+      if (inCode ? ["copy", "paste", "search", "rename"].includes(c.do) : c.do === "save") return;
       ev.preventDefault();
       ev.stopPropagation(); // before the terminal sends it to the program
       if (!ev.repeat || c.do === "step") run(c);
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [run, ui.dialog]);
+  }, [run, ui.dialog, inCode]);
 
   const all = groups(ui);
   const onBoard = ui.view === "board";
   const sessions = ui.feed?.sessions ?? [];
   const counts = stateCounts(sessions);
-  const place = group && !onBoard ? placeOf(group, shown) : { branch: "", dir: "" };
+  const place = group && !onBoard ? placeOf(group, currentSession(ui)) : { branch: "", dir: "" };
   const dialog = ui.dialog;
   const about = dialog && "session" in dialog ? ui.feed?.sessions.find((s) => s.id === dialog.session) : undefined;
   const dismiss = () => dispatch({ type: "dialog", dialog: null });
@@ -259,17 +320,43 @@ export function App() {
           group={onBoard ? null : group}
           branch={place.branch}
           waiting={counts.waiting}
+          rooms={
+            !onBoard && group?.project
+              ? { room: ui.room, waiting: stateCounts(group.sessions).waiting, onRoom: (room) => dispatch({ type: "room", room }) }
+              : null
+          }
           onSwitch={() => dispatch({ type: "dialog", dialog: { kind: "switch" } })}
           onNote={openNote}
           onNextWaiting={nextWaiting}
         />
         <nav className="stripe" aria-label="Tool windows" onMouseDown={keepFocus}>
-          <button type="button" aria-pressed={ui.rail} data-tip="Projects  Ctrl+Shift+1" onClick={() => dispatch({ type: "rail" })}>
+          <button type="button" aria-pressed={tool === "projects"} data-tip="Projects  Ctrl+Shift+1" onClick={() => dispatch({ type: "rail" })}>
             <Layers />
             <span className="visually-hidden">Projects</span>
           </button>
+          {!onBoard && group?.project && (
+            <button type="button" aria-pressed={tool === "files"} data-tip="Files  Ctrl+Shift+2" onClick={() => dispatch({ type: "files" })}>
+              <FolderTree />
+              <span className="visually-hidden">Files</span>
+            </button>
+          )}
         </nav>
-        {ui.rail && (
+        {tool === "files" && codeAt && (
+          <aside className="tool">
+            <FilesTool
+              checkout={checkout}
+              place={codeAt.branch || shortHome(codeAt.dir)}
+              onOpen={(path) => {
+                void code.open(path);
+                code.focus();
+              }}
+              onFolder={(f) => code.folder(f)}
+              onReveal={() => code.reveal()}
+              onFold={() => dispatch({ type: "files", shown: false })}
+            />
+          </aside>
+        )}
+        {tool === "projects" && (
           <aside className="tool">
             <Rail
               groups={ui.feed ? all : null}
@@ -308,7 +395,7 @@ export function App() {
               onStartNote={(note) => dispatch({ type: "dialog", dialog: { kind: "new", group: note.project, note: note.id } })}
             />
           )}
-          {!onBoard && group && (
+          {!onBoard && !inCode && group && (
             <Tabs
               group={group}
               current={shown?.id ?? null}
@@ -319,10 +406,27 @@ export function App() {
               onNew={() => openNew(group.key, currentSession(ui)?.worktree)}
             />
           )}
-          <div className="stage" ref={stage} style={{ display: onBoard ? "none" : undefined }}>
+          <div className="stage" ref={stage} style={{ display: onBoard || inCode ? "none" : undefined }}>
             {ui.feed && !onBoard && !shown && group && <Empty group={group} hasProjects={ui.feed.projects.length > 0} onNew={() => openNew(group.key)} />}
             {shown && attach[shown.id] === "lost" && <p className="lost-note">The connection to this session is lost; attaching again…</p>}
           </div>
+          <section className="code-room" aria-label="The code room" style={{ display: inCode ? undefined : "none" }}>
+            <CodeView
+              checkout={checkout}
+              editor={codeState}
+              host={editorHost}
+              onSelect={(path) => code.select(path)}
+              onClose={closeFile}
+              onFolder={(f) => {
+                dispatch({ type: "files", shown: true });
+                code.reveal(f);
+                code.folder(f, true);
+              }}
+              onTakeDisk={(path) => void code.takeDisk(path)}
+              onKeepMine={(path) => void code.keepMine(path)}
+              onDiscard={(path) => code.discard(path)}
+            />
+          </section>
           {ui.search && shown && pool.current?.shown() && (
             <SearchBar key={shown.id} terminal={pool.current.shown()!} onClose={() => dispatch({ type: "search", open: false })} />
           )}
@@ -336,6 +440,7 @@ export function App() {
           working={counts.working}
           waiting={counts.waiting}
           lost={!connected}
+          code={inCode ? code : null}
           onBoard={toBoard}
           onNextWaiting={nextWaiting}
         />
@@ -410,6 +515,17 @@ export function App() {
           onDismiss={dismiss}
         />
       )}
+      {dialog?.kind === "closeFile" && (
+        <CloseFileDialog
+          path={dialog.path}
+          why={whyUnsaved(checkoutOf(codeState.code, dialog.dir).files.find((f) => f.path === dialog.path))}
+          onClose={() => {
+            dismiss();
+            code.discard(dialog.path, dialog.dir);
+          }}
+          onDismiss={dismiss}
+        />
+      )}
       {dialog?.kind === "close" && about && (
         <CloseDialog
           session={about}
@@ -422,6 +538,13 @@ export function App() {
       )}
     </>
   );
+}
+
+/** Why a file's edits cannot be saved now. */
+function whyUnsaved(f: OpenFile | undefined): string {
+  if (f?.conflict === "removed") return "the file was removed on disk.";
+  if (f?.conflict === "changed") return "the file changed on disk.";
+  return f?.error ? `${f.error}.` : "the save did not go through.";
 }
 
 /** A folder with the home folder as "~". */

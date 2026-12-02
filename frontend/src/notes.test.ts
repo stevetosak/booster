@@ -14,6 +14,7 @@ test("the context says what the window showed", () => {
   expect(contextOf("sessions", { ...s, worktree: "/home/me/p" }, "/home/me")).toBe('the session "notes work" (Claude Code in ~/p)');
   expect(contextOf("board", s, "/home/me")).toBe("the Board");
   expect(contextOf("sessions", null, "/home/me")).toBe("");
+  expect(contextOf("sessions", null, "/home/me", { path: "internal/a.go", dir: "/home/me/p" })).toBe('the file "internal/a.go" (in ~/p)');
 });
 
 test("the open notes go by Project, in the Projects' order", () => {

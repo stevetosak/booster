@@ -201,6 +201,30 @@ export function CloseDialog({ session, onClose, onDismiss }: { session: Session;
   );
 }
 
+/** Closing a file whose edits cannot be saved now loses them. */
+export function CloseFileDialog({ path, why, onClose, onDismiss }: { path: string; why: string; onClose(): void; onDismiss(): void }) {
+  return (
+    <Dialog
+      label="Close the file"
+      onDismiss={onDismiss}
+      onKeyDown={(ev) => {
+        if (ev.key === "Enter") onClose();
+      }}
+    >
+      <h3>Close {path.slice(path.lastIndexOf("/") + 1)} and lose its edits?</h3>
+      <p>booster cannot save them: {why}</p>
+      <div className="buttons">
+        <button tabIndex={-1} className="btn" onClick={onDismiss}>
+          Keep it (Esc)
+        </button>
+        <button tabIndex={-1} className="btn danger" onClick={onClose}>
+          Lose the edits (Enter)
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
 /** What a note dialog edits. */
 export interface NoteDraft {
   project: string;

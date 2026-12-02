@@ -1,6 +1,14 @@
-import { ChevronDown, GitBranch, Hand, NotebookPen, SquareKanban } from "lucide-react";
+import { Bot, ChevronDown, CodeXml, GitBranch, Hand, NotebookPen, SquareKanban } from "lucide-react";
 import { keepFocus } from "./input";
 import type { Group } from "./model";
+import type { Room } from "./ui";
+
+/** The Project's rooms, and how many of its agents wait. */
+export interface Rooms {
+  room: Room;
+  waiting: number;
+  onRoom(room: Room): void;
+}
 
 interface Props {
   /** The group on the screen; null on the Board. */
@@ -8,6 +16,8 @@ interface Props {
   branch: string;
   /** How many agents wait for the Operator, in every Project. */
   waiting: number;
+  /** The room switch; none on the Board and in Folders. */
+  rooms: Rooms | null;
   onSwitch(): void;
   onNote(): void;
   onNextWaiting(): void;
@@ -15,9 +25,9 @@ interface Props {
 
 /**
  * The top bar: where the window is (the Board, or a Project with its branch),
- * and on the right a new note and the waiting agents.
+ * the Project's two rooms, and on the right a new note and the waiting agents.
  */
-export function TopBar({ group, branch, waiting, onSwitch, onNote, onNextWaiting }: Props) {
+export function TopBar({ group, branch, waiting, rooms, onSwitch, onNote, onNextWaiting }: Props) {
   return (
     <header className="topbar" onMouseDown={keepFocus}>
       <div className="left">
@@ -42,6 +52,7 @@ export function TopBar({ group, branch, waiting, onSwitch, onNote, onNextWaiting
           </span>
         )}
       </div>
+      {rooms && <RoomSwitch {...rooms} />}
       <div className="right">
         <button className="tool-btn" type="button" title="Write a note (Ctrl+Shift+N)" onClick={onNote}>
           <NotebookPen />
@@ -56,5 +67,29 @@ export function TopBar({ group, branch, waiting, onSwitch, onNote, onNextWaiting
         )}
       </div>
     </header>
+  );
+}
+
+/** The agents' room and the code room, one key apart; the side not shown carries what its room holds. */
+function RoomSwitch({ room, waiting, onRoom }: Rooms) {
+  return (
+    <div className="rooms">
+      <div className="track" role="group" aria-label="Room">
+        <button className="room" type="button" aria-pressed={room === "agents"} title="The agents' room (Ctrl+Shift+Space)" onClick={() => onRoom("agents")}>
+          <Bot />
+          <span className="label">Agents</span>
+          {room !== "agents" && waiting > 0 && (
+            <span className="held waiting" title={waiting === 1 ? "1 agent waits for you" : `${waiting} agents wait for you`}>
+              {waiting}
+            </span>
+          )}
+        </button>
+        <button className="room" type="button" aria-pressed={room === "code"} title="The code room (Ctrl+Shift+Space)" onClick={() => onRoom("code")}>
+          <CodeXml />
+          <span className="label">Code</span>
+        </button>
+      </div>
+      <kbd>Ctrl+Shift+Space</kbd>
+    </div>
   );
 }
