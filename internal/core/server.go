@@ -22,6 +22,7 @@ import (
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/feed"
+	"github.com/stevetosak/booster/internal/files"
 	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
@@ -52,6 +53,7 @@ type Server struct {
 	board    *board.Board
 	feed     *feed.Feed
 	notes    *notes.Store
+	files    files.Files
 	focus    func(window any, session string)
 	windows  windows
 	origin   string
@@ -173,6 +175,7 @@ func (s *Server) routes() http.Handler {
 	s.projectRoutes(mux)
 	s.boardRoutes(mux)
 	s.noteRoutes(mux)
+	s.fileRoutes(mux)
 	return s.guard(mux)
 }
 
