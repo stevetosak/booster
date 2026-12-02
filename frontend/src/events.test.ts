@@ -35,11 +35,12 @@ const last = () => FakeSocket.all[FakeSocket.all.length - 1];
 const tokenOf = (s: FakeSocket) => new URL(s.url).searchParams.get("token");
 
 function handlers() {
-  const seen = { connected: [] as boolean[], unreachable: [] as string[] };
+  const seen = { connected: [] as boolean[], unreachable: [] as string[], retry: [] as (number | null)[] };
   const h: EventHandlers = {
     feed: () => {},
     show: () => {},
     connected: (yes) => seen.connected.push(yes),
+    retry: (at) => seen.retry.push(at),
     unreachable: (why) => seen.unreachable.push(why),
   };
   return { h, seen };
@@ -135,4 +136,33 @@ test("the feed reaches the window whole, notes included", () => {
   };
   last().onmessage?.({ data: JSON.stringify({ type: "feed", ...view }) });
   expect(got).toEqual([view]);
+});
+
+test("the window says when the next try starts, and Try now starts it at once", async () => {
+  vi.setSystemTime(10_000);
+  const locate = vi.fn(async (): Promise<Address> => {
+    throw new Error("no core");
+  });
+  const { h, seen } = handlers();
+  const events = new Events(new Core({ base: "http://127.0.0.1:1", token: "t" }, locate), h);
+  events.retryNow(); // connected: nothing to try
+  expect(locate).not.toHaveBeenCalled();
+
+  last().close();
+  expect(seen.retry).toEqual([11_000]);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(seen.retry).toEqual([11_000, null]);
+  last().close();
+  expect(seen.retry[2]).toBe(11_000 + 2000); // the failure doubled the wait
+
+  events.retryNow();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(locate).toHaveBeenCalledTimes(2);
+  expect(seen.retry[3]).toBeNull();
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(locate).toHaveBeenCalledTimes(2); // the old try does not run as well
+
+  last().open();
+  expect(seen.retry[seen.retry.length - 1]).toBeNull();
+  events.close();
 });

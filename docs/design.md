@@ -11,8 +11,9 @@ several Projects at once, and the Operator moves between watching them,
 answering them and reading their code. The design was shaped in three rounds
 of a clickable mockup with the Operator (2026-12-01 and 2026-12-02); the
 mockup in [`design/mockup/`](../design/mockup/index.html) is the reference for
-everything this page names, and its `tokens.css` holds the values of the
-theme. It shows real material: the Operator's Projects, booster's own
+everything this page names, and
+[`frontend/src/theme/tokens.css`](../frontend/src/theme/tokens.css), which the
+mockup and the page share, holds the values of the theme. It shows real material: the Operator's Projects, booster's own
 sessions, Tasks and notes.
 
 ## The places

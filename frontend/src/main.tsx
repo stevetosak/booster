@@ -1,5 +1,16 @@
 import { createRoot } from "react-dom/client";
+import "@fontsource-variable/rethink-sans";
+import "@fontsource-variable/jetbrains-mono";
 import "@xterm/xterm/css/xterm.css";
+import "./theme/tokens.css";
+import "./styles/base.css";
+import "./styles/frame.css";
+import "./styles/rail.css";
+import "./styles/tabs.css";
+import "./styles/board.css";
+import "./styles/notes.css";
+import "./styles/dialogs.css";
+import "./styles/states.css";
 import { App } from "./App";
 
 createRoot(document.getElementById("root")!).render(<App />);

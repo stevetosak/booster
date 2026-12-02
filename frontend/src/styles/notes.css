@@ -1,0 +1,17 @@
+/* The Operator's notes: a pane of their own on the Board page, apart from kalfa's items. */
+.notes-pane { display: flex; flex-direction: column; min-height: 0; border-left: var(--rule-hair) solid var(--color-rule); background: var(--color-paper); }
+.notes-pane header { display: flex; align-items: center; gap: var(--space-xs); height: var(--h-tabs); padding-inline: var(--space-sm) var(--space-xs); flex: none; }
+.notes-pane header h2 { font-size: var(--text-sm); font-weight: 600; }
+.notes-pane header .sub { color: var(--color-muted); font-size: var(--text-xs); }
+.notes-pane header .icon-btn { margin-left: auto; }
+.notes-pane .scroll { overflow-y: auto; min-height: 0; flex: 1; padding: 0 var(--space-xs) var(--space-md); }
+.notes-pane h3 { font-size: var(--text-xs); font-weight: 400; color: var(--color-muted); padding: var(--space-xs) var(--space-xs) var(--space-2xs); }
+.bnote { display: flex; flex-direction: column; gap: var(--space-2xs); padding: var(--space-xs); border-radius: var(--radius-ctl); transition: background-color var(--dur-micro) var(--ease-out); }
+.bnote + .bnote { margin-top: var(--space-3xs); }
+.bnote:hover, .bnote:focus-within { background: var(--color-paper-2); }
+.bnote .text { color: var(--color-ink); white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+.bnote .meta { color: var(--color-muted); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.bnote .acts { display: flex; flex-wrap: wrap; gap: var(--space-2xs); margin-top: var(--space-3xs); }
+.sent-list li { padding: var(--space-2xs) var(--space-xs); }
+.sent-list .text { color: var(--color-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sent-list .meta { color: var(--color-muted); font-size: var(--text-xs); }

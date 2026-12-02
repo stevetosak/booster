@@ -1,7 +1,8 @@
 /** The window's state and how it changes. No DOM, no React. */
 
 import type { Feed, Session } from "./core";
-import { afterClose, elsewhere, groupsOf, neighbor, nextWaiting, type Group } from "./model";
+import { afterClose, folders, groupsOf, neighbor, nextWaiting, type Group } from "./model";
+import { moveItem } from "./rail";
 
 export type Dialog =
   | { kind: "switch" }
@@ -13,16 +14,18 @@ export type Dialog =
   | { kind: "note"; note?: string }
   | { kind: "send"; note: string };
 
-/** What the window shows beside the sidebar. */
-export type View = "sessions" | "board" | "notes";
+/** What the main area shows: the selected group's sessions, or the Board of every Project. */
+export type View = "sessions" | "board";
 
 export interface UI {
   feed: Feed | null;
-  /** The selected group's key. */
+  /** The selected group's key; on the Board, the group the Operator came from. */
   group: string;
   /** The chosen session of each group. */
   chosen: Record<string, string | undefined>;
   view: View;
+  /** The Project rail is shown. */
+  rail: boolean;
   search: boolean;
   dialog: Dialog | null;
   /** A session to show as soon as the feed has it. */
@@ -36,14 +39,18 @@ export type Action =
   | { type: "tab"; index: number }
   | { type: "step"; step: number }
   | { type: "nextWaiting" }
-  /** Opens the view, or closes it when open is not given and it is open. */
-  | { type: "view"; view: "board" | "notes"; open?: boolean }
+  /** Opens the Board, or closes it when open is not given and it is open. */
+  | { type: "view"; view: "board"; open?: boolean }
+  /** Shows or hides the rail; without shown, the other way. */
+  | { type: "rail"; shown?: boolean }
+  /** Puts a Project at a place in the rail at once; the next feed has the core's order. */
+  | { type: "move"; name: string; to: number }
   | { type: "search"; open?: boolean }
   | { type: "dialog"; dialog: Dialog | null };
 
-/** The window's state before the first feed. */
-export function initial(group: string, wanted: string): UI {
-  return { feed: null, group, chosen: {}, view: "sessions", search: false, dialog: null, wanted };
+/** The window's state before the first feed: the Board, or the wanted session. */
+export function initial(group: string, wanted: string, rail = true): UI {
+  return { feed: null, group, chosen: {}, view: wanted ? "sessions" : "board", rail, search: false, dialog: null, wanted };
 }
 
 export function groups(ui: UI): Group[] {
@@ -60,7 +67,7 @@ export function currentSession(ui: UI): Session | null {
   return group?.sessions.find((s) => s.id === ui.chosen[group.key]) ?? null;
 }
 
-/** The session on the screen: none while the Board or the notes cover it. */
+/** The session on the screen: none while the Board covers it. */
 export function shownSession(ui: UI): Session | null {
   return ui.view === "sessions" ? currentSession(ui) : null;
 }
@@ -89,6 +96,13 @@ export function reduce(ui: UI, a: Action): UI {
       const open = a.open ?? ui.view !== a.view;
       return { ...ui, view: open ? a.view : "sessions", search: false, dialog: null };
     }
+    case "rail":
+      return { ...ui, rail: a.shown ?? !ui.rail };
+    case "move": {
+      const from = ui.feed?.projects.findIndex((p) => p.name === a.name) ?? -1;
+      if (!ui.feed || from < 0) return ui;
+      return { ...ui, feed: { ...ui.feed, projects: moveItem(ui.feed.projects, from, a.to) } };
+    }
     case "search":
       return { ...ui, search: shownSession(ui) !== null && (a.open ?? !ui.search) };
     case "dialog":
@@ -100,7 +114,7 @@ export function reduce(ui: UI, a: Action): UI {
 function show(ui: UI, id: string): UI {
   const s = ui.feed?.sessions.find((s) => s.id === id);
   if (!s) return { ...ui, wanted: id };
-  const group = s.project ?? elsewhere;
+  const group = s.project ?? folders;
   const search = ui.search && shownSession(ui)?.id === id;
   return { ...ui, group, chosen: { ...ui.chosen, [group]: id }, view: "sessions", search, dialog: null, wanted: "" };
 }
@@ -116,7 +130,7 @@ function takeFeed(ui: UI, feed: Feed): UI {
   // A selected group stays, also an empty one. One that the registry does not
   // have (any more) gives way to the first one with sessions.
   const known = now.some((g) => g.key === ui.group);
-  const keep = known && (ui.feed !== null || ui.group !== elsewhere);
+  const keep = known && (ui.feed !== null || ui.group !== folders);
   const group = keep ? ui.group : (now.find((g) => g.sessions.length > 0) ?? now[0]).key;
   const next: UI = { ...ui, feed, chosen, group, dialog: keepDialog(ui.dialog, feed) };
   if (shownSession(next)?.id !== shownSession(ui)?.id) next.search = false;

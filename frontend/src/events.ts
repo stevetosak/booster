@@ -13,6 +13,8 @@ export interface EventHandlers {
   /** A notification was clicked, or a command asked for the session. */
   show(session: string): void;
   connected(yes: boolean): void;
+  /** When the next try to reach the core starts, in ms since the epoch; null while one runs or none is needed. */
+  retry(at: number | null): void;
   /** Why the window cannot find or start the core; "" once it can. */
   unreachable(why: string): void;
 }
@@ -26,6 +28,7 @@ export interface EventHandlers {
  */
 export class Events {
   private socket: WebSocket | null = null;
+  /** The next try to reach the core, while one waits. */
   private timer: ReturnType<typeof setTimeout> | undefined;
   private focused = "";
   private closed = false;
@@ -50,6 +53,14 @@ export class Events {
     this.send({ type: "refresh" });
   }
 
+  /** Tries to reach the core at once instead of at the next try's time. */
+  retryNow(): void {
+    if (this.timer === undefined || this.closed) return;
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    void this.reconnect();
+  }
+
   close(): void {
     this.closed = true;
     clearTimeout(this.timer);
@@ -62,6 +73,7 @@ export class Events {
     ws.onopen = () => {
       this.failures = 0;
       this.handlers.unreachable("");
+      this.handlers.retry(null);
       this.handlers.connected(true);
       if (this.focused) this.send({ type: "focus", session: this.focused });
     };
@@ -78,11 +90,17 @@ export class Events {
     ws.onclose = () => {
       if (this.closed) return;
       this.handlers.connected(false);
-      this.timer = setTimeout(() => void this.reconnect(), Math.min(retryAfter * 2 ** this.failures, maxRetryAfter));
+      const wait = Math.min(retryAfter * 2 ** this.failures, maxRetryAfter);
+      this.timer = setTimeout(() => {
+        this.timer = undefined;
+        void this.reconnect();
+      }, wait);
+      this.handlers.retry(Date.now() + wait);
     };
   }
 
   private async reconnect(): Promise<void> {
+    this.handlers.retry(null);
     try {
       await this.core.locate();
       this.failures = 0;

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Kind, Note, Session } from "./core";
 import { keepFocus, takeKey } from "./input";
-import { fullDir, kindNames, matchGroups, placesOf, shortDir, statusText, tabTitle, type Group } from "./model";
-import { Dot } from "./Sidebar";
+import { fullDir, kindNames, matchGroups, placesOf, sessionState, shortDir, statusText, tabTitle, type Group } from "./model";
+import { StateMark } from "./StateMark";
 
 /** A box over the window. Esc or a click beside it dismisses it. */
 function Dialog({ label, onDismiss, onKeyDown, children }: { label: string; onDismiss(): void; onKeyDown?(ev: KeyboardEvent): void; children: ReactNode }) {
@@ -74,7 +74,7 @@ export function SwitchDialog({ groups, onSelect, onDismiss }: { groups: Group[];
       <ul className="choices">
         {found.map((g, i) => (
           <li key={g.key} className={i === at ? "selected" : ""} onMouseEnter={() => setAt(i)} onClick={() => onSelect(g.key)}>
-            <Dot state={g.state} />
+            <StateMark state={g.state} />
             <span className="name">{g.name}</span>
             {g.sessions.length > 0 && <span className="count">{g.sessions.length}</span>}
           </li>
@@ -123,7 +123,7 @@ export function NewDialog({ group, preferred, home, forNote, onStart, onDismiss 
       }}
     >
       <h3>
-        New session in {group?.name ?? "Elsewhere"}
+        New session in {group?.name ?? "Folders"}
         {forNote ? ", with the note as its first prompt" : ""}
       </h3>
       <div className="kinds">
@@ -149,7 +149,7 @@ export function NewDialog({ group, preferred, home, forNote, onStart, onDismiss 
       )}
       <p className="hint">Tab: what runs. {places ? "↑ ↓: the checkout. " : ""}Enter: start. Esc: cancel.</p>
       <div className="buttons">
-        <button tabIndex={-1} className="primary" onClick={start}>
+        <button tabIndex={-1} className="btn primary" onClick={start}>
           Start
         </button>
       </div>
@@ -190,10 +190,10 @@ export function CloseDialog({ session, onClose, onDismiss }: { session: Session;
         {kindNames[session.kind]} is {statusText(session.status)}.
       </p>
       <div className="buttons">
-        <button tabIndex={-1} onClick={onDismiss}>
+        <button tabIndex={-1} className="btn" onClick={onDismiss}>
           Keep it (Esc)
         </button>
-        <button tabIndex={-1} className="danger" onClick={onClose}>
+        <button tabIndex={-1} className="btn danger" onClick={onClose}>
           End it (Enter)
         </button>
       </div>
@@ -259,11 +259,11 @@ export function NoteDialog({ note, initial, projects, onChange, onSave, onDelete
       {projects.length === 0 && <p className="hint">A note needs a Project; booster has none yet.</p>}
       <div className="buttons">
         {onDelete && (
-          <button tabIndex={-1} className="danger" onClick={onDelete}>
+          <button tabIndex={-1} className="btn danger" onClick={onDelete}>
             Delete
           </button>
         )}
-        <button tabIndex={-1} className="primary" disabled={!ready} onClick={save}>
+        <button tabIndex={-1} className="btn primary" disabled={!ready} onClick={save}>
           Save
         </button>
       </div>
@@ -300,7 +300,7 @@ export function SendDialog({ note, sessions, home, onSend, onNew, onDismiss }: S
       <ul className="choices">
         {sessions.map((s, i) => (
           <li key={s.id} className={i === at ? "selected" : ""} onMouseEnter={() => setAt(i)} onClick={() => choose(i)}>
-            {s.status && <Dot state={s.status.state} />}
+            <StateMark state={sessionState(s)} />
             <span className="name">{tabTitle(s)}</span>
             <span className="muted">{statusText(s.status)}</span>
             <span className="path">

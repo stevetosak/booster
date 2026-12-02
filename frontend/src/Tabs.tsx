@@ -1,28 +1,34 @@
+import { Plus, X } from "lucide-react";
 import { keepFocus } from "./input";
-import { kindNames, statusText, tabBranch, tabTitle, type Group } from "./model";
-import { Dot } from "./Sidebar";
+import { kindNames, sessionState, shortDir, statusText, tabBranch, tabTitle, type Group } from "./model";
+import { StateMark } from "./StateMark";
 
 interface Props {
   group: Group;
   current: string | null;
+  home: string;
   onSelect(id: string): void;
   onClose(id: string): void;
   onRename(id: string): void;
   onNew(): void;
 }
 
-/** The sessions of one group. A double click renames, a middle click closes, and a click leaves the keys with the terminal. */
-export function Tabs({ group, current, onSelect, onClose, onRename, onNew }: Props) {
+/**
+ * The sessions of one group. A tab in Folders names its folder, one in a
+ * worktree its branch. A double click renames, a middle click closes, and a
+ * click leaves the keys with the terminal.
+ */
+export function Tabs({ group, current, home, onSelect, onClose, onRename, onNew }: Props) {
   return (
     <div className="tabs" role="tablist" onMouseDown={keepFocus}>
       {group.sessions.map((s) => {
-        const branch = tabBranch(s, group.project);
+        const where = group.project ? tabBranch(s, group.project) : shortDir(s.dir, home);
         return (
           <div
             key={s.id}
             role="tab"
             aria-selected={s.id === current}
-            className={s.id === current ? "tab selected" : "tab"}
+            className="tab"
             title={[kindNames[s.kind], s.dir, statusText(s.status)].filter(Boolean).join("\n")}
             onMouseDown={(ev) => {
               if (ev.button === 0) onSelect(s.id);
@@ -30,9 +36,9 @@ export function Tabs({ group, current, onSelect, onClose, onRename, onNew }: Pro
             }}
             onDoubleClick={() => onRename(s.id)}
           >
-            {s.status && <Dot state={s.status.state} />}
+            <StateMark state={sessionState(s)} />
             <span className="name">{tabTitle(s)}</span>
-            {branch && <span className="branch">{branch}</span>}
+            {where && <span className="dir">{where}</span>}
             <button
               className="x"
               title="Close (Ctrl+Shift+W)"
@@ -40,13 +46,14 @@ export function Tabs({ group, current, onSelect, onClose, onRename, onNew }: Pro
               onDoubleClick={(ev) => ev.stopPropagation()}
               onClick={() => onClose(s.id)}
             >
-              ×
+              <X />
             </button>
           </div>
         );
       })}
       <button className="new" title="New session (Ctrl+Shift+T)" onClick={onNew}>
-        +
+        <Plus />
+        <span className="visually-hidden">New session</span>
       </button>
     </div>
   );

@@ -6,16 +6,25 @@ import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
 import type { Core, Size } from "./core";
 import type { Platform } from "./platform";
+import { tokenColor } from "./theme/colors";
 
-const theme: ITheme = {
-  background: "#18181b",
-  foreground: "#e4e4e7",
-  cursor: "#e4e4e7",
-  selectionBackground: "#3f3f46",
-};
+/** The terminal in the theme's colours: the agents' room's ground, its ink and the accent's cursor. */
+let theme: ITheme | undefined;
 
+function themeOf(): ITheme {
+  theme ??= {
+    background: tokenColor("--color-paper-deep", "#16181c"),
+    foreground: tokenColor("--color-ink", "#e6e8eb"),
+    cursor: tokenColor("--color-accent", "#f06bb0"),
+    cursorAccent: tokenColor("--color-paper-deep", "#16181c"),
+    selectionBackground: tokenColor("--color-accent", "#f06bb0", 0.3),
+  };
+  return theme;
+}
+
+/** The Nerd Font has the agents' icons; JetBrains Mono comes with the page. */
 const font: ITerminalOptions = {
-  fontFamily: '"JetBrainsMono Nerd Font Mono", "DejaVu Sans Mono", monospace',
+  fontFamily: '"JetBrainsMono Nerd Font Mono", "JetBrains Mono Variable", "DejaVu Sans Mono", monospace',
   fontSize: 14,
 };
 
@@ -61,7 +70,7 @@ export class AttachedTerminal {
     this.term = new Terminal({
       ...font,
       scrollback: 10_000,
-      theme,
+      theme: themeOf(),
       linkHandler: { activate: open }, // OSC 8; xterm's own handler asks with confirm()
     });
     this.term.loadAddon(this.fit);
