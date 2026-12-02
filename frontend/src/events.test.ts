@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { Core, type Address, type Feed } from "./core";
+import { Core, type Address, type Feed, type FileChanges } from "./core";
 import { Events, type EventHandlers } from "./events";
 
 /** A WebSocket that the test opens and closes. */
@@ -39,6 +39,7 @@ function handlers() {
   const h: EventHandlers = {
     feed: () => {},
     show: () => {},
+    files: () => {},
     connected: (yes) => seen.connected.push(yes),
     retry: (at) => seen.retry.push(at),
     unreachable: (why) => seen.unreachable.push(why),
@@ -164,5 +165,27 @@ test("the window says when the next try starts, and Try now starts it at once", 
 
   last().open();
   expect(seen.retry[seen.retry.length - 1]).toBeNull();
+  events.close();
+});
+
+test("the watch: sent once per change, again to a new core, and the changes reach the window", async () => {
+  const changes: FileChanges[] = [];
+  const { h } = handlers();
+  const core = new Core({ base: "http://127.0.0.1:1", token: "t" }, async () => ({ base: "http://127.0.0.1:2", token: "u" }));
+  const events = new Events(core, { ...h, files: (c) => changes.push(c) });
+  last().open();
+  const w = { project: "app", dir: "/p/app", folders: ["", "src"] };
+  events.watch(w);
+  events.watch({ ...w, folders: ["", "src"] });
+  expect(last().sent).toEqual([JSON.stringify({ type: "watch", ...w })]);
+
+  last().onmessage?.({ data: JSON.stringify({ type: "files", dir: "/p/app", paths: ["src/a.go"] }) });
+  expect(changes).toEqual([{ dir: "/p/app", paths: ["src/a.go"] }]);
+
+  last().close();
+  await vi.advanceTimersByTimeAsync(1000);
+  last().open();
+  expect(last().sent).toEqual([JSON.stringify({ type: "watch", ...w })]);
+  expect(changes[1]).toEqual({ dir: "/p/app", all: true }); // changes may have been missed meanwhile
   events.close();
 });

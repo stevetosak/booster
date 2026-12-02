@@ -140,6 +140,37 @@ export interface Board {
   personal: Reading & { deferred: BoardDeferred[] };
 }
 
+/** One entry of a folder of a checkout. */
+export interface Entry {
+  name: string;
+  dir?: boolean;
+  /** git ignores it. */
+  ignored?: boolean;
+}
+
+/** A file's text and its version on disk. */
+export interface FileText {
+  text: string;
+  version: string;
+}
+
+/** What changed in the folders a window watches: these paths, or anything (all). */
+export interface FileChanges {
+  dir: string;
+  paths?: string[];
+  all?: boolean;
+}
+
+/** A call the core answered with an error, with its HTTP status. */
+export class CoreError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 /** Where the core listens and the token it takes; a new core has new ones. */
 export interface Address {
   base: string;
@@ -223,6 +254,24 @@ export class Core {
     return this.call("POST", `/api/projects/${encodeURIComponent(name)}/move`, { to });
   }
 
+  /** A folder's entries, "" for the top of the checkout. */
+  listFiles(project: string, dir: string, folder: string): Promise<Entry[]> {
+    return this.call("GET", this.filePath("files", project, dir, folder));
+  }
+
+  readFile(project: string, dir: string, path: string): Promise<FileText> {
+    return this.call("GET", this.filePath("file", project, dir, path));
+  }
+
+  /** Saves over the version base; a CoreError with status 409 when the file on disk is not that version any more. */
+  saveFile(project: string, dir: string, path: string, text: string, base: string): Promise<FileText> {
+    return this.call("PUT", this.filePath("file", project, dir, path), { text, base });
+  }
+
+  private filePath(route: string, project: string, dir: string, path: string): string {
+    return `/api/projects/${encodeURIComponent(project)}/${route}?${new URLSearchParams({ dir, path })}`;
+  }
+
   board(refresh: boolean): Promise<Board> {
     return this.call("GET", `/api/board${refresh ? "?refresh=1" : ""}`);
   }
@@ -254,7 +303,7 @@ export class Core {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     if (!res.ok) {
-      throw new Error((await res.text()).trim() || `${method} ${path}: ${res.status}`);
+      throw new CoreError((await res.text()).trim() || `${method} ${path}: ${res.status}`, res.status);
     }
     return (await res.json()) as T;
   }

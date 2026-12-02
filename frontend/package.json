@@ -11,6 +11,14 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@codingame/monaco-vscode-api": "37.6.1",
+    "@codingame/monaco-vscode-configuration-service-override": "37.6.1",
+    "@codingame/monaco-vscode-go-default-extension": "37.6.1",
+    "@codingame/monaco-vscode-languages-service-override": "37.6.1",
+    "@codingame/monaco-vscode-textmate-service-override": "37.6.1",
+    "@codingame/monaco-vscode-theme-defaults-default-extension": "37.6.1",
+    "@codingame/monaco-vscode-theme-service-override": "37.6.1",
+    "@codingame/monaco-vscode-typescript-basics-default-extension": "37.6.1",
     "@fontsource-variable/jetbrains-mono": "5.3.0",
     "@fontsource-variable/rethink-sans": "5.3.0",
     "@wailsio/runtime": "3.1.0",
@@ -21,6 +29,7 @@
     "@xterm/addon-webgl": "0.19.0",
     "@xterm/xterm": "6.0.0",
     "lucide-react": "1.79.0",
+    "monaco-editor": "npm:@codingame/monaco-vscode-editor-api@37.6.1",
     "react": "^18.2.0",
     "react-dom": "^18.2.0"
   },

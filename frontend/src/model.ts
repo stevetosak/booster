@@ -100,22 +100,22 @@ export function nextWaiting(groups: Group[], current: string | null): string | n
   return after.find((s) => s.status?.state === "waiting")?.id ?? null;
 }
 
-/** The session step tabs to the right of the current one, around the end. */
-export function neighbor(sessions: Session[], current: string | null, step: number): string | null {
-  if (sessions.length === 0) return null;
-  const i = sessions.findIndex((s) => s.id === current);
-  if (i < 0) return sessions[0].id;
-  return sessions[(i + step + sessions.length) % sessions.length].id;
+/** The tab step tabs to the right of the current one, around the end; tabs by their ids. */
+export function neighbor(tabs: string[], current: string | null, step: number): string | null {
+  if (tabs.length === 0) return null;
+  const i = tabs.indexOf(current ?? "");
+  if (i < 0) return tabs[0];
+  return tabs[(i + step + tabs.length) % tabs.length];
 }
 
 /**
- * What to show once the chosen session is gone: the one that took its place,
- * or the one before it at the end.
+ * What to show once the chosen tab is gone: the one that took its place, or
+ * the one before it at the end.
  */
-export function afterClose(before: Session[], now: Session[], chosen: string | undefined): string | undefined {
-  if (now.some((s) => s.id === chosen)) return chosen;
-  const i = before.findIndex((s) => s.id === chosen);
-  return (now[Math.min(Math.max(i, 0), now.length - 1)] ?? undefined)?.id;
+export function afterClose(before: string[], now: string[], chosen: string | undefined): string | undefined {
+  if (chosen !== undefined && now.includes(chosen)) return chosen;
+  const i = before.indexOf(chosen ?? "");
+  return now[Math.min(Math.max(i, 0), now.length - 1)];
 }
 
 /**

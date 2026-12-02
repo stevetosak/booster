@@ -89,7 +89,7 @@ export function reduce(ui: UI, a: Action): UI {
       return s ? show(ui, s.id) : ui;
     }
     case "step": {
-      const id = neighbor(currentGroup(ui)?.sessions ?? [], currentSession(ui)?.id ?? null, a.step);
+      const id = neighbor(idsOf(currentGroup(ui)?.sessions), currentSession(ui)?.id ?? null, a.step);
       return id ? show(ui, id) : ui;
     }
     case "nextWaiting": {
@@ -131,7 +131,7 @@ function takeFeed(ui: UI, feed: Feed): UI {
   const chosen: UI["chosen"] = {};
   for (const g of now) {
     const old = before.find((b) => b.key === g.key);
-    chosen[g.key] = afterClose(old?.sessions ?? [], g.sessions, ui.chosen[g.key]);
+    chosen[g.key] = afterClose(idsOf(old?.sessions), idsOf(g.sessions), ui.chosen[g.key]);
   }
   // A selected group stays, also an empty one. One that the registry does not
   // have (any more) gives way to the first one with sessions.
@@ -142,6 +142,8 @@ function takeFeed(ui: UI, feed: Feed): UI {
   if (shownSession(next)?.id !== shownSession(ui)?.id) next.search = false;
   return next.wanted && feed.sessions.some((s) => s.id === next.wanted) ? show(next, next.wanted) : next;
 }
+
+const idsOf = (sessions: Session[] | undefined) => sessions?.map((s) => s.id) ?? [];
 
 /** A dialog about a session that is gone, or about a note that is gone or sent, closes. */
 function keepDialog(d: Dialog | null, feed: Feed): Dialog | null {

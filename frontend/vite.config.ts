@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
 // The page uses no Wails bindings: it talks to the core over loopback HTTP and
@@ -10,4 +10,6 @@ export default defineConfig({
     strictPort: true,
   },
   plugins: [react()],
+  // The editor's theme test reads the tokens as text.
+  test: { css: { include: [/tokens\.css/] } },
 });

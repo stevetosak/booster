@@ -97,6 +97,7 @@ export function App() {
       connected: setConnected,
       retry: setRetryAt,
       unreachable: setUnreachable,
+      files: () => {},
     });
     events.current = e;
     return () => e.close();

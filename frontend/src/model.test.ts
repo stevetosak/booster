@@ -81,7 +81,7 @@ test("nextWaiting with no other one", () => {
 });
 
 test.each([["a", 1, "b"], ["c", 1, "a"], ["a", -1, "c"], [null, 1, "a"], ["gone", -1, "a"]])("neighbor of %s by %i is %s", (from, step, want) => {
-  expect(neighbor(["a", "b", "c"].map(session), from, step)).toBe(want);
+  expect(neighbor(["a", "b", "c"], from, step)).toBe(want);
 });
 test("neighbor of nothing", () => expect(neighbor([], "a", 1)).toBeNull());
 
@@ -89,7 +89,7 @@ test.each([
   ["b", "abc", "ac", "c"], ["b", "abc", "bc", "b"], ["c", "abc", "ab", "b"], ["a", "abc", "bc", "b"], ["b", "abc", "abc", "b"],
   [undefined, "", "ab", "a"], ["a", "a", "", undefined], ["x", "ab", "ab", "a"],
 ])("after %s of %s closes, %s shows %s", (chosen, before, now, want) => {
-  expect(afterClose([...before].map(session), [...now].map(session), chosen)).toBe(want);
+  expect(afterClose([...before], [...now], chosen)).toBe(want);
 });
 
 test.each([
