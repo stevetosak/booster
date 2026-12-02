@@ -127,7 +127,9 @@ func (f *Files) Read(c Checkout, name string) (File, error) {
 }
 
 // Save writes text to a file that is still at version base, in place, so
-// its mode, links and inode stay; otherwise it returns ErrChanged.
+// its mode, links and inode stay; otherwise it returns ErrChanged. A save
+// from no version ("") makes the file again, when it is gone: the Operator
+// keeps the editor's text of a file that an agent removed.
 func (f *Files) Save(c Checkout, name, text, base string) (File, error) {
 	name, err := clean(name, false)
 	if err != nil {
@@ -143,17 +145,19 @@ func (f *Files) Save(c Checkout, name, text, base string) (File, error) {
 		return File{}, err
 	}
 	defer root.Close()
+	flags := os.O_WRONLY | os.O_TRUNC
 	now, err := readFile(root, name)
-	if errors.Is(err, fs.ErrNotExist) {
+	switch {
+	case errors.Is(err, fs.ErrNotExist) && base == "":
+		flags = os.O_WRONLY | os.O_CREATE | os.O_EXCL
+	case errors.Is(err, fs.ErrNotExist):
 		return File{}, fmt.Errorf("%w: it was removed", ErrChanged)
-	}
-	if err != nil {
+	case err != nil:
 		return File{}, err
-	}
-	if version(now) != base {
+	case version(now) != base:
 		return File{}, ErrChanged
 	}
-	w, err := root.OpenFile(name, os.O_WRONLY|os.O_TRUNC, 0)
+	w, err := root.OpenFile(name, flags, 0o644)
 	if err != nil {
 		return File{}, err
 	}

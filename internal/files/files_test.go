@@ -204,6 +204,27 @@ func TestSaveRefusesAFileThatChangedOnDisk(t *testing.T) {
 	}
 }
 
+func TestSaveFromNoVersionMakesARemovedFileAgain(t *testing.T) {
+	c := checkout(t, map[string]string{"a.go": "one\n"})
+	var f Files
+	if _, err := f.Save(c, "a.go", "mine\n", ""); !errors.Is(err, ErrChanged) {
+		t.Errorf("Save from no version over a file that is there: %v", err)
+	}
+	if err := os.Remove(filepath.Join(string(c), "a.go")); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := f.Save(c, "a.go", "mine\n", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := f.Read(c, "a.go"); got.Text != "mine\n" || got.Version != saved.Version {
+		t.Errorf("read back %+v, saved %+v", got, saved)
+	}
+	if _, err := f.Save(c, "gone/b.go", "x", ""); err == nil {
+		t.Error("Save made a folder")
+	}
+}
+
 func TestListMarksNothingBeyondALink(t *testing.T) {
 	c := checkout(t, map[string]string{".gitignore": "*.log\n", "src/a.log": ""})
 	if err := os.Symlink("src", filepath.Join(string(c), "code")); err != nil {

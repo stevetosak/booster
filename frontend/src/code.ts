@@ -66,8 +66,10 @@ export type CodeAction =
   | { type: "saveFailed"; dir: string; path: string; error: string }
   /** The text on disk replaced the editor's. */
   | { type: "reloaded"; dir: string; path: string; version: string }
-  /** An open file with edits changed or was removed on disk. */
-  | { type: "conflict"; dir: string; path: string; conflict: "changed" | "removed" }
+  /** An open file with edits changed or was removed on disk; "" when the disk has its version again. */
+  | { type: "conflict"; dir: string; path: string; conflict: OpenFile["conflict"] }
+  /** The Operator keeps the editor's text over the disk's: the next save goes over this version ("" for a removed file). */
+  | { type: "base"; dir: string; path: string; version: string }
   | { type: "listed"; dir: string; folder: string; entries: readonly Entry[] }
   | { type: "listFailed"; dir: string; folder: string; error: string }
   /** Opens or folds a folder; without open, the other way. */
@@ -96,8 +98,10 @@ export function reduceCode(code: Code, a: CodeAction): Code {
 function change(c: CheckoutState, a: CodeAction): CheckoutState {
   const paths = c.files.map((f) => f.path);
   const file = (path: string, edit: (f: OpenFile) => Partial<OpenFile>): CheckoutState => {
-    if (!paths.includes(path)) return c;
-    return { ...c, files: c.files.map((f) => (f.path === path ? { ...f, ...edit(f) } : f)) };
+    const f = c.files.find((f) => f.path === path);
+    const changes = f && edit(f);
+    if (!f || !changes || Object.keys(changes).length === 0) return c;
+    return { ...c, files: c.files.map((x) => (x === f ? { ...f, ...changes } : x)) };
   };
   switch (a.type) {
     case "open":
@@ -131,7 +135,9 @@ function change(c: CheckoutState, a: CodeAction): CheckoutState {
     case "reloaded":
       return file(a.path, () => ({ version: a.version, dirty: false, conflict: "", error: "", state: "ready" }));
     case "conflict":
-      return file(a.path, () => ({ conflict: a.conflict }));
+      return file(a.path, (f) => (f.conflict === a.conflict ? {} : { conflict: a.conflict }));
+    case "base":
+      return file(a.path, () => ({ version: a.version, conflict: "" }));
     case "listed": {
       const { [a.folder]: _, ...errors } = c.tree.errors;
       return { ...c, tree: { ...c.tree, entries: { ...c.tree.entries, [a.folder]: a.entries }, errors } };

@@ -1,0 +1,54 @@
+/* The room switch: each side carries what its room holds. */
+.rooms { position: relative; display: flex; align-items: center; }
+.rooms > kbd { position: absolute; left: calc(100% + var(--space-sm)); }
+.rooms .track { display: flex; padding: var(--space-3xs); border-radius: var(--radius-ctl); background: var(--color-paper-deep); box-shadow: inset 0 0 0 1px var(--color-rule); }
+.room {
+  display: inline-flex; align-items: center; gap: var(--space-xs); height: 30px; padding-inline: var(--space-sm); border-radius: 5px; color: var(--color-muted);
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+.room:hover { color: var(--color-ink); }
+.room:active { background: var(--color-paper-3); }
+.room[aria-pressed="true"] { background: var(--color-paper-4); color: var(--color-ink); box-shadow: inset 0 -2px var(--color-accent); }
+.room .held { font-size: var(--text-xs); font-variant-numeric: tabular-nums; padding-inline: var(--space-2xs); border-radius: var(--radius-pill); line-height: 18px; }
+.room .held.waiting { background: var(--color-waiting); color: var(--color-waiting-ink); font-weight: 600; }
+@media (max-width: 60rem) {
+  .rooms > kbd, .room .label { display: none; }
+  .room { padding-inline: var(--space-xs); }
+}
+
+/* Files: every file on disk, the ones git ignores dimmed. */
+.tool header .place { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-muted); font-size: var(--text-xs); }
+.tool header .icon-btn + .icon-btn { margin-left: 0; }
+.icon-btn:disabled { opacity: 0.4; pointer-events: none; }
+.tree .row { min-height: 26px; }
+.tree .row .name.ignored { color: var(--color-faint); }
+.tree .row svg { flex: none; width: 15px; height: 15px; }
+.tree-note { padding: var(--space-2xs) var(--space-xs); color: var(--color-muted); font-size: var(--text-xs); }
+
+/* The code room: the open files, the breadcrumb, a bar that waits for a choice, and the editor. */
+.code-room { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.code-room .tab[aria-selected="true"] { background: var(--color-paper); }
+.code-room .tab svg { flex: none; width: 15px; height: 15px; color: var(--color-muted); }
+.code-room .tab .trouble { color: var(--color-stop); }
+.code-room .tab .x .dot { display: none; width: 8px; height: 8px; border-radius: 50%; background: var(--color-ink-2); }
+.code-room .tab.dirty .x { visibility: visible; }
+.code-room .tab.dirty .x svg { display: none; }
+.code-room .tab.dirty .x .dot { display: block; }
+.code-room .tab.dirty .x:hover svg { display: block; }
+.code-room .tab.dirty .x:hover .dot { display: none; }
+
+.crumbs { display: flex; align-items: center; gap: var(--space-2xs); height: 28px; padding-inline: var(--space-md); flex: none; background: var(--color-paper); color: var(--color-muted); font-size: var(--text-xs); white-space: nowrap; overflow: hidden; }
+.crumbs svg { flex: none; width: 12px; height: 12px; }
+.crumbs button { border-radius: 4px; padding-inline: var(--space-3xs); color: inherit; }
+.crumbs button:hover { background: var(--color-paper-3); color: var(--color-ink); }
+.crumbs .here { color: var(--color-ink-2); }
+
+.code-bar { display: flex; align-items: center; gap: var(--space-xs); flex: none; padding: var(--space-2xs) var(--space-md); background: var(--color-stop-ground); color: var(--color-ink); font-size: var(--text-sm); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.code-bar > svg { flex: none; width: 15px; height: 15px; color: var(--color-stop); }
+.code-bar > span { flex: 1; min-width: 0; }
+.code-bar .btn { height: 26px; font-size: var(--text-xs); }
+
+.code-host { position: relative; flex: 1; min-height: 0; background: var(--color-paper); }
+.code-host .monaco { position: absolute; inset: 0; }
+.code-note { position: absolute; inset: 0; display: grid; place-items: start center; padding-top: 12dvh; background: var(--color-paper); color: var(--color-muted); }
+.code-note .empty.whole { margin: 0; }

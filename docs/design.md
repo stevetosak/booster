@@ -182,6 +182,7 @@ JetBrains' editor keys; the terminal keeps all of its own.
 |---|---|
 | Ctrl+B, Ctrl+click | go to the definition |
 | Ctrl+F, Ctrl+G | find in the file, go to a line |
+| Ctrl+S | save the files now; they also save on their own, as in JetBrains |
 | Ctrl+E | Recent |
 | Ctrl+Alt+Left, Ctrl+Alt+Right | back, forward |
 | F7, Shift+F7 | the next change, the one before, in a review |

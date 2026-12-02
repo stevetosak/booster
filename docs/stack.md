@@ -146,6 +146,15 @@ is also the natural base for the later review Plan. `@codingame/monaco-vscode-ap
 adopted service by service (grammars, themes and languages first), never the
 whole workbench.
 
+booster takes the 37.6 line, the one that `monaco-languageclient` 11 supports,
+so that the language servers of Part 4 connect without a second upgrade
+(2026-12-02). The code room uses four services (configuration, theme, TextMate
+and languages) and VS Code's default grammar extensions, one package each; its
+theme is a VS Code theme made at start from `tokens.css`, registered as an
+extension's file. The editor is one 7.3 MB chunk that the page loads only when
+the code room first shows; in the spike the services started in 49 ms, and
+WebKitGTK runs its workers and the Oniguruma wasm from `wails://`.
+
 ## The terminal
 
 xterm.js (6.0.0) is the terminal VS Code uses, and `@xterm/headless` with the

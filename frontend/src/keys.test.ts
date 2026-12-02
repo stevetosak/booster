@@ -20,6 +20,9 @@ test.each([
   ["ctrl+shift+KeyR", { do: "rename" }],
   ["ctrl+shift+KeyN", { do: "note" }],
   ["ctrl+shift+Digit1", { do: "rail" }],
+  ["ctrl+shift+Digit2", { do: "files" }],
+  ["ctrl+shift+Space", { do: "room" }],
+  ["ctrl+KeyS", { do: "save" }],
   ["ctrl+Tab", { do: "step", step: 1 }],
   ["ctrl+shift+Tab", { do: "step", step: -1 }],
   ["alt+Digit1", { do: "tab", index: 0 }],
@@ -28,5 +31,5 @@ test.each([
 
 test.each([
   "ctrl+KeyP", "ctrl+KeyC", "shift+KeyP", "KeyP", "alt+KeyP", "ctrl+alt+shift+KeyP", "meta+ctrl+shift+KeyP", "ctrl+shift+KeyX",
-  "Tab", "shift+Tab", "alt+Tab", "ctrl+alt+Tab", "alt+Digit0", "Digit1", "ctrl+alt+Digit1", "alt+shift+Digit1", "ctrl+shift+Digit2", "alt+shift+ArrowUp", "alt+Numpad1", "meta+alt+Digit1",
+  "Tab", "shift+Tab", "alt+Tab", "ctrl+alt+Tab", "alt+Digit0", "Digit1", "ctrl+alt+Digit1", "alt+shift+Digit1", "ctrl+shift+Digit3", "ctrl+Space", "ctrl+shift+KeyS", "ctrl+alt+KeyS", "alt+shift+ArrowUp", "alt+Numpad1", "meta+alt+Digit1",
 ])("%s belongs to the program", (text) => expect(commandOf(key(text))).toBeNull());

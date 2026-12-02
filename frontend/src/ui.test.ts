@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { project, session } from "./fixtures";
 import type { Note } from "./core";
-import { currentSession, initial, reduce, shownSession, type Action, type UI } from "./ui";
+import { codePlace, currentSession, initial, reduce, roomOf, shownSession, toolOf, type Action, type UI } from "./ui";
 
 const feed = (...sessions: string[]): Action => ({ type: "feed", feed: { projects: ["p", "q"].map((n) => project(n)), sessions: sessions.map(session) } });
 const run = (ui: UI, ...actions: Action[]) => actions.reduce(reduce, ui);
@@ -164,4 +164,52 @@ test("a dialog about a session that ended closes", () => {
   expect(run(ui, { type: "group", key: "q" }).dialog).toBeNull();
   expect(run(ui, { type: "session", id: "a" }).dialog).toBeNull();
   expect(run(ui, { type: "dialog", dialog: null }).dialog).toBeNull();
+});
+
+describe("the rooms", () => {
+  test("the code room covers the sessions and shows the chosen session's checkout", () => {
+    const ui = run(start("a@p", "b@p"), { type: "session", id: "b" }, { type: "room" });
+    expect(roomOf(ui)).toBe("code");
+    expect(shownSession(ui)).toBeNull();
+    expect(codePlace(ui)).toEqual({ project: "p", dir: "/p/p", branch: "main" });
+    expect(at(run(ui, { type: "room" }))).toBe("p/b");
+  });
+
+  test("a Project without sessions shows its main checkout", () => {
+    expect(codePlace(run(start(), { type: "room", room: "code" }))).toEqual({ project: "p", dir: "/p/p", branch: "main" });
+  });
+
+  test("Folders and the Board have no code room", () => {
+    const code = run(start("a@p", "x"), { type: "room", room: "code" });
+    expect(roomOf(run(code, { type: "group", key: "" }))).toBe("agents");
+    expect(at(run(code, { type: "group", key: "" }))).toBe("folders/x");
+    expect(codePlace(run(code, { type: "view", view: "board" }))).toBeNull();
+    expect(roomOf(run(code, { type: "view", view: "board" }, { type: "view", view: "board" }))).toBe("code"); // back from the Board
+    expect(run(code, { type: "group", key: "" }, { type: "room" }).room).toBe("code"); // no switch in Folders
+  });
+
+  test("showing a session goes to the agents' room", () => {
+    const code = run(start("a@p", "b@q:waiting"), { type: "room", room: "code" });
+    expect(at(run(code, { type: "nextWaiting" }))).toBe("q/b");
+    expect(at(run(code, { type: "session", id: "a" }))).toBe("p/a");
+  });
+
+  test("the code room shows Files, or the Projects, or no tool", () => {
+    const code = run(start("a@p"), { type: "room", room: "code" });
+    expect(toolOf(code)).toBe("files");
+    expect(toolOf(run(code, { type: "rail" }))).toBe("projects");
+    expect(toolOf(run(code, { type: "rail" }, { type: "rail" }))).toBeNull();
+    expect(toolOf(run(code, { type: "files" }))).toBeNull();
+    expect(toolOf(run(code, { type: "rail", shown: false }))).toBe("files");
+    // The agents' room keeps its own.
+    expect(toolOf(run(code, { type: "files" }, { type: "room" }))).toBe("projects");
+  });
+
+  test("Files from the agents' room goes to the code room", () => {
+    const ui = run(start("a@p"), { type: "rail", shown: false }, { type: "files" });
+    expect(roomOf(ui)).toBe("code");
+    expect(toolOf(ui)).toBe("files");
+    expect(toolOf(run(ui, { type: "room" }))).toBeNull();
+    expect(run(start("x"), { type: "group", key: "" }, { type: "files" }).room).toBe("agents");
+  });
 });

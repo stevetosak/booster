@@ -87,6 +87,21 @@ top bar names the place and its branch, and counts the agents that wait; the
 status bar counts the working and waiting ones and says when the core is lost,
 while a banner counts down to the next try to reach it.
 
+A Project has two rooms, one key apart (Ctrl+Shift+Space, or the switch in the
+top bar): the agents' room with its sessions, and the code room with the files
+of a checkout, the one of the session last chosen in the agents' room, else the
+main checkout. The code room's tool window is Files (Ctrl+Shift+2): every file
+on disk, folders first, the ones git ignores dimmed. A file opens as a tab in
+Monaco, with VS Code's grammars and a theme made from `tokens.css`; each
+checkout keeps its own tabs while the window runs, and the editor loads only
+when the code room first shows. Edits save on their own, as in JetBrains: when
+the editor or the window loses the keys, at a switch of tab, room or checkout,
+when a tab closes, 15 seconds after the last edit, and on Ctrl+S. A save goes
+through only over the version the editor read, so the core refuses it when the
+file changed on disk meanwhile. A file that an agent changes reloads in its tab
+with the smallest edit, so the cursor and the undo stay; a tab with unsaved
+edits is marked instead, and a bar asks whose text stays.
+
 Notes are the Operator's ideas, written down while using what is being built,
 for an agent to do. Ctrl+Shift+N opens a box anywhere in the window: the note
 is for the Project on the screen, and booster adds what the window showed (the
@@ -109,15 +124,17 @@ the same with a Cyrillic layout; every other key goes to the program.
 | Key | What it does |
 |---|---|
 | Ctrl+Shift+P | Open a Project by name |
-| Ctrl+Shift+T, Ctrl+Shift+W | Start a session, end it (an agent that works or waits is asked about) |
+| Ctrl+Shift+Space | The other room of the Project |
+| Ctrl+Shift+T, Ctrl+Shift+W | Start a session, end it (an agent that works or waits is asked about); in the code room Ctrl+Shift+W closes the file |
 | Ctrl+Shift+R | Name the session |
 | Ctrl+Shift+J | The next session that waits for the Operator |
 | Ctrl+Shift+B | The Board, and back to the Project |
-| Ctrl+Shift+1 | Show or hide the Project rail |
+| Ctrl+Shift+1, Ctrl+Shift+2 | Show or hide the Project rail, Files |
 | Ctrl+Shift+N | Write a note |
 | Ctrl+Shift+F | Search the scrollback |
 | Ctrl+Shift+C, Ctrl+Shift+V | Copy, paste |
-| Alt+1 to Alt+9, Ctrl+Tab, Ctrl+Shift+Tab | The tabs |
+| Ctrl+S | Save the files now, in the code room; in a terminal it is the program's |
+| Alt+1 to Alt+9, Ctrl+Tab, Ctrl+Shift+Tab | The tabs: the sessions, or the files in the code room |
 | Alt+Shift+Up, Alt+Shift+Down | Move the focused rail row |
 
 Ctrl and a click open a link in the browser (`http` and `https` only). A
@@ -190,6 +207,7 @@ status, so the extension reports it.
 | `internal/cli` | The commands |
 | `internal/core` | The core: the HTTP/WebSocket API on a Unix socket (mode 0600) and on loopback TCP with a token, the client, the detached start |
 | `internal/project` | The Project registry, the worktrees from git, the kalfa project key, the import |
+| `internal/files` | A checkout's files for the code room: a folder's entries with git's ignored marks, a file's text with its version, a save only over that version, and the watch of the folders the window shows |
 | `internal/feed` | What is open now, the Projects and the sessions in them, pushed at each change |
 | `internal/attention` | What the Operator is told, and when |
 | `internal/desktop` | The desktop notifications, over D-Bus |
@@ -205,7 +223,7 @@ status, so the extension reports it.
 | `internal/session/ptyhost` | The PTY session host: each program on its own PTY, its output fed to an emulator (`charmbracelet/x/vt`) so a window that attaches later gets the screen; the saved session list and the resume after a core restart |
 | `internal/window` | The Wails window, one per instance; its page talks to the core directly |
 | `internal/webviewgpu` | Draws the webview on the integrated GPU of a hybrid laptop |
-| `frontend` | The page: React and xterm.js in the tosak theme (`src/theme/tokens.css`); `model.ts`, `ui.ts`, `keys.ts`, `rail.ts` and `board.ts` hold its logic, with no DOM |
+| `frontend` | The page: React, xterm.js and Monaco in the tosak theme (`src/theme/tokens.css`); `model.ts`, `ui.ts`, `keys.ts`, `rail.ts`, `board.ts` and `code.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco |
 | `packaging` | The desktop entry and the icon |
 | `spikes` | The platform and session spikes, kept as the record of Parts 1 and 2 |
 
@@ -227,6 +245,9 @@ SessionStart hook fires before it reads its input.
 
 The emulator takes about 0.3 MB of output a second once the scrollback is full
 (10,000 lines), so a program that prints faster than that is slowed down.
+
+The window does not save when it closes: an edit made in the last 15 seconds,
+with the keys still in the editor, can be lost.
 
 A pi extension that asks with its own UI and does not mark it as blocking
 shows as working while it asks; only rpiv-ask-user-question's question is

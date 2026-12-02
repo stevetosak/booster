@@ -14,8 +14,9 @@ export interface NoteGroup {
  * What the window shows, in words an agent reads: the frame of a note says
  * where the Operator was when they wrote it.
  */
-export function contextOf(view: View, shown: Session | null, home: string): string {
+export function contextOf(view: View, shown: Session | null, home: string, file?: { path: string; dir: string }): string {
   if (view === "board") return "the Board";
+  if (file) return `the file "${file.path}" (in ${shortDir(file.dir, home)})`;
   if (!shown) return "";
   return `the session "${tabTitle(shown)}" (${kindNames[shown.kind]} in ${shortDir(shown.worktree ?? shown.dir, home)})`;
 }
