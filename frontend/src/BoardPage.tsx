@@ -18,6 +18,9 @@ interface Props {
   /** The group the Operator came from. */
   current: string;
   notes: Note[] | null;
+  /** The Notes pane is open; it folds to a strip. */
+  notesOpen: boolean;
+  onNotesToggle(): void;
   home: string;
   onShow(session: string): void;
   onOpen(group: string): void;
@@ -111,6 +114,8 @@ export function BoardPage(p: Props) {
           projects={ordered}
           sessions={live}
           now={now}
+          open={p.notesOpen}
+          onToggle={p.onNotesToggle}
           onNew={p.onNewNote}
           onEdit={p.onEditNote}
           onSend={p.onSendNote}

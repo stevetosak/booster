@@ -108,6 +108,15 @@ test("the rail shows and hides, and keeps what it was told", () => {
   expect(initial("", "", false).rail).toBe(false);
 });
 
+test("the Notes pane starts folded, and opens and folds", () => {
+  const ui = start("a@p");
+  expect(ui.notesPane).toBe(false);
+  expect(run(ui, { type: "notesPane" }).notesPane).toBe(true);
+  expect(run(ui, { type: "notesPane" }, { type: "notesPane" }).notesPane).toBe(false);
+  expect(run(ui, { type: "notesPane", shown: false }).notesPane).toBe(false);
+  expect(run(ui, { type: "notesPane" }, { type: "view", view: "board" }, { type: "view", view: "board" }).notesPane).toBe(true);
+});
+
 test("a moved Project takes its place at once, until the next feed", () => {
   const order = (ui: UI) => ui.feed?.projects.map((p) => p.name).join("");
   const three: Action = { type: "feed", feed: { projects: ["p", "q", "r"].map((n) => project(n)), sessions: [] } };

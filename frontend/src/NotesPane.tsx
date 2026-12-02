@@ -1,4 +1,4 @@
-import { Plus, Send } from "lucide-react";
+import { NotebookPen, PanelRightClose, Plus, Send } from "lucide-react";
 import { useState } from "react";
 import { dayTime, plural } from "./board";
 import type { Note, Project, Session } from "./core";
@@ -11,6 +11,9 @@ interface Props {
   projects: Project[];
   sessions: Session[];
   now: Date;
+  /** Open, or folded to a strip at the right edge. */
+  open: boolean;
+  onToggle(): void;
   onNew(): void;
   onEdit(note: string): void;
   onSend(note: string): void;
@@ -20,12 +23,25 @@ interface Props {
 /**
  * The Operator's notes, apart from kalfa's items: the open ones per Project,
  * each with when it was written and what the window showed then, and its two
- * ways out. The sent ones fold under a count.
+ * ways out. The sent ones fold under a count. The pane folds sideways to a
+ * strip that counts the open notes.
  */
-export function NotesPane({ notes, projects, sessions, now, onNew, onEdit, onSend, onStart }: Props) {
+export function NotesPane({ notes, projects, sessions, now, open, onToggle, onNew, onEdit, onSend, onStart }: Props) {
   const [showSent, setShowSent] = useState(false);
   const groups = openByProject(notes ?? [], projects);
   const sent = sentNotes(notes ?? []);
+  if (!open) {
+    const count = groups.reduce((n, g) => n + g.notes.length, 0);
+    return (
+      <aside className="notes-pane folded" aria-label="Notes">
+        <button className="notes-strip" type="button" aria-expanded={false} title={`Open the notes: ${plural(count, "open note", "open notes")}`} onClick={onToggle}>
+          <NotebookPen />
+          {count > 0 && <span className="count">{count}</span>}
+          <span className="label">Notes</span>
+        </button>
+      </aside>
+    );
+  }
   return (
     <aside className="notes-pane" aria-label="Notes">
       <header>
@@ -34,6 +50,10 @@ export function NotesPane({ notes, projects, sessions, now, onNew, onEdit, onSen
         <button className="icon-btn" type="button" title="Write a note (Ctrl+Shift+N)" onClick={onNew}>
           <Plus />
           <span className="visually-hidden">Write a note</span>
+        </button>
+        <button className="icon-btn" type="button" aria-expanded={true} title="Fold the notes" onClick={onToggle}>
+          <PanelRightClose />
+          <span className="visually-hidden">Fold the notes</span>
         </button>
       </header>
       <div className="scroll">

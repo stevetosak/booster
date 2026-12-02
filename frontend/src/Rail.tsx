@@ -1,4 +1,4 @@
-import { GripVertical, NotebookPen, SquareKanban } from "lucide-react";
+import { GripVertical, NotebookPen, PanelLeftClose, SquareKanban } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { keepFocus } from "./input";
 import type { Group } from "./model";
@@ -17,6 +17,8 @@ interface Props {
   onSelect(key: string): void;
   /** Puts a Project at a place in the list, 0 the first. */
   onMove(name: string, to: number): void;
+  /** Folds the rail to its stripe. */
+  onFold(): void;
 }
 
 /** A press on a row that may become a drag. */
@@ -32,7 +34,7 @@ interface Press {
  * rule. A row moves by drag, or by Alt+Shift+Up and Down when it has the focus.
  * A click leaves the keys where they are.
  */
-export function Rail({ groups, current, notes, onBoard, onSelect, onMove }: Props) {
+export function Rail({ groups, current, notes, onBoard, onSelect, onMove, onFold }: Props) {
   const list = useRef<HTMLUListElement>(null);
   const press = useRef<Press | null>(null);
   /** A drag just ended: the click that follows it opens nothing. */
@@ -101,6 +103,10 @@ export function Rail({ groups, current, notes, onBoard, onSelect, onMove }: Prop
     <section className="rail-tool" aria-label="Projects" onMouseDown={keepFocus}>
       <header>
         <h2>Projects</h2>
+        <button className="icon-btn" type="button" aria-expanded={true} title="Fold the Projects (Ctrl+Shift+1)" onClick={onFold}>
+          <PanelLeftClose />
+          <span className="visually-hidden">Fold the Projects</span>
+        </button>
       </header>
       <div className="scroll">
         <ul className="rail">

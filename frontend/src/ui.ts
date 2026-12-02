@@ -26,6 +26,8 @@ export interface UI {
   view: View;
   /** The Project rail is shown. */
   rail: boolean;
+  /** The Notes pane on the Board is open; it starts folded. */
+  notesPane: boolean;
   search: boolean;
   dialog: Dialog | null;
   /** A session to show as soon as the feed has it. */
@@ -43,6 +45,8 @@ export type Action =
   | { type: "view"; view: "board"; open?: boolean }
   /** Shows or hides the rail; without shown, the other way. */
   | { type: "rail"; shown?: boolean }
+  /** Opens or folds the Notes pane; without shown, the other way. */
+  | { type: "notesPane"; shown?: boolean }
   /** Puts a Project at a place in the rail at once; the next feed has the core's order. */
   | { type: "move"; name: string; to: number }
   | { type: "search"; open?: boolean }
@@ -50,7 +54,7 @@ export type Action =
 
 /** The window's state before the first feed: the Board, or the wanted session. */
 export function initial(group: string, wanted: string, rail = true): UI {
-  return { feed: null, group, chosen: {}, view: wanted ? "sessions" : "board", rail, search: false, dialog: null, wanted };
+  return { feed: null, group, chosen: {}, view: wanted ? "sessions" : "board", rail, notesPane: false, search: false, dialog: null, wanted };
 }
 
 export function groups(ui: UI): Group[] {
@@ -98,6 +102,8 @@ export function reduce(ui: UI, a: Action): UI {
     }
     case "rail":
       return { ...ui, rail: a.shown ?? !ui.rail };
+    case "notesPane":
+      return { ...ui, notesPane: a.shown ?? !ui.notesPane };
     case "move": {
       const from = ui.feed?.projects.findIndex((p) => p.name === a.name) ?? -1;
       if (!ui.feed || from < 0) return ui;

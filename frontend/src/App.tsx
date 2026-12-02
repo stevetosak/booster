@@ -278,6 +278,7 @@ export function App() {
               onBoard={toBoard}
               onSelect={(key) => dispatch({ type: "group", key })}
               onMove={move}
+              onFold={() => dispatch({ type: "rail", shown: false })}
             />
           </aside>
         )}
@@ -295,6 +296,8 @@ export function App() {
               groups={ui.feed ? all : null}
               current={ui.group}
               notes={ui.feed ? notes : null}
+              notesOpen={ui.notesPane}
+              onNotesToggle={() => dispatch({ type: "notesPane" })}
               home={params.home}
               onShow={(id) => dispatch({ type: "session", id })}
               onOpen={(key) => dispatch({ type: "group", key })}

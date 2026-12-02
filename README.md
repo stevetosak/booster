@@ -71,20 +71,21 @@ steps, and the Task with its state and when it was last worked on, or "no
 Task". A block shows five lines and folds the rest; the Project the Operator
 came from comes first, and the Projects with nothing open share one line at the
 foot. A click on a Task goes to its session, or starts one in its worktree. The
-Operator's notes sit in a pane beside it.
+Operator's notes sit in a pane beside it, folded to a strip with the count of
+open notes until the Operator opens it.
 
-The rail on the left (Ctrl+Shift+1 hides it) lists the Board, then the Projects
-in the Operator's own order, each with the strongest state of its agents
-(waiting, working, idle) and its open notes, then Folders under a rule. A row
-moves by drag, or by Alt+Shift+Up and Down when it has the focus; the core
-keeps the order. Folders holds the sessions in a folder outside every Project,
-for work that belongs to no code base, and its tabs name their folder. A
-Project shows its sessions as tabs, those in its worktrees included; a tab
-outside the main checkout shows its branch. A tab shows what the Operator
-named it, else the program's title. The top bar names the place and its
-branch, and counts the agents that wait; the status bar counts the working and
-waiting ones and says when the core is lost, while a banner counts down to the
-next try to reach it.
+The rail on the left (Ctrl+Shift+1, or the button in its header, folds it to
+the stripe) lists the Board, then the Projects in the Operator's own order,
+each with the strongest state of its agents (waiting, working, idle) and its
+open notes, then Folders under a rule. A row moves by drag, or by Alt+Shift+Up
+and Down when it has the focus; the core keeps the order. Folders holds the
+sessions in a folder outside every Project, for work that belongs to no code
+base, and its tabs name their folder. A Project shows its sessions as tabs,
+those in its worktrees included; a tab outside the main checkout shows its
+branch. A tab shows what the Operator named it, else the program's title. The
+top bar names the place and its branch, and counts the agents that wait; the
+status bar counts the working and waiting ones and says when the core is lost,
+while a banner counts down to the next try to reach it.
 
 Notes are the Operator's ideas, written down while using what is being built,
 for an agent to do. Ctrl+Shift+N opens a box anywhere in the window: the note

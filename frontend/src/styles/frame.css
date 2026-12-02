@@ -50,6 +50,7 @@ button.widget:active { background: var(--color-paper-4); }
 .tool > section { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .tool header { display: flex; align-items: center; gap: var(--space-xs); height: var(--h-tabs); padding-inline: var(--space-sm) var(--space-xs); flex: none; }
 .tool header h2 { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); }
+.tool header .icon-btn { margin-left: auto; }
 .tool .scroll { overflow-y: auto; min-height: 0; flex: 1; padding: 0 var(--space-xs) var(--space-sm); }
 
 .row {
