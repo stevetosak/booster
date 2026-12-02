@@ -1,4 +1,4 @@
-import { Bot, ChevronDown, CodeXml, GitBranch, Hand, NotebookPen, SquareKanban } from "lucide-react";
+import { Bot, ChevronDown, CodeXml, GitBranch, Hand, NotebookPen, Search, SquareKanban } from "lucide-react";
 import { keepFocus } from "./input";
 import type { Group } from "./model";
 import type { Room } from "./ui";
@@ -20,15 +20,17 @@ interface Props {
   /** The room switch; none on the Board and in Folders. */
   rooms: Rooms | null;
   onSwitch(): void;
+  onSearch(): void;
   onNote(): void;
   onNextWaiting(): void;
 }
 
 /**
  * The top bar: where the window is (the Board, or a Project with its branch),
- * the Project's two rooms, and on the right a new note and the waiting agents.
+ * the Project's two rooms, and on the right Search Everywhere, a new note and
+ * the waiting agents.
  */
-export function TopBar({ group, branch, waiting, rooms, onSwitch, onNote, onNextWaiting }: Props) {
+export function TopBar({ group, branch, waiting, rooms, onSwitch, onSearch, onNote, onNextWaiting }: Props) {
   return (
     <header className="topbar" onMouseDown={keepFocus}>
       <div className="left">
@@ -55,6 +57,11 @@ export function TopBar({ group, branch, waiting, rooms, onSwitch, onNote, onNext
       </div>
       {rooms && <RoomSwitch {...rooms} />}
       <div className="right">
+        <button className="tool-btn" type="button" title="Search Everywhere (Shift Shift)" onClick={onSearch}>
+          <Search />
+          <span className="label">Search</span>
+          <kbd>Shift Shift</kbd>
+        </button>
         <button className="tool-btn" type="button" title="Write a note (Ctrl+Shift+N)" onClick={onNote}>
           <NotebookPen />
           <span className="label">Note</span>

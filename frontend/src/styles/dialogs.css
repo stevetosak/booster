@@ -1,4 +1,4 @@
-/* A box over the window: Switch Project, New session, a note, Send, Rename and End. */
+/* A small box over the window: a note, Send, Rename and End. The popups share its overlay. */
 .overlay { position: fixed; inset: 0; z-index: var(--z-modal); display: flex; justify-content: center; align-items: flex-start; padding-top: 12dvh; background: var(--color-scrim); }
 .dialog {
   width: min(560px, calc(100% - 2 * var(--space-lg))); max-height: 66dvh; display: flex; flex-direction: column; gap: var(--space-xs);
@@ -16,15 +16,9 @@
 .choices { overflow-y: auto; min-height: 0; }
 .choices li { display: flex; align-items: center; gap: var(--space-xs); min-height: var(--h-row); padding-inline: var(--space-xs); border-radius: var(--radius-ctl); color: var(--color-ink-2); cursor: pointer; }
 .choices li.selected { background: var(--color-paper-4); color: var(--color-ink); }
-.choices .none { color: var(--color-muted); cursor: default; }
 .choices .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .choices .muted { color: var(--color-muted); font-size: var(--text-xs); white-space: nowrap; }
-.choices .count { margin-left: auto; color: var(--color-muted); font-size: var(--text-xs); }
 .choices .path { margin-left: auto; color: var(--color-muted); font-size: var(--text-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; }
-.kinds { display: flex; gap: var(--space-3xs); }
-.kinds button { height: 28px; padding-inline: var(--space-sm); border-radius: var(--radius-ctl); color: var(--color-muted); }
-.kinds button:hover { color: var(--color-ink); background: var(--color-paper-3); }
-.kinds button.selected { color: var(--color-ink); background: var(--color-paper-4); box-shadow: inset 0 -2px var(--color-accent); }
 .buttons { display: flex; justify-content: flex-end; gap: var(--space-xs); }
 .dialog .hint { color: var(--color-muted); font-size: var(--text-xs); }
 .note-input { width: 100%; min-height: 140px; resize: vertical; padding: var(--space-sm); font-size: var(--text-md); line-height: 1.5; }

@@ -1,29 +1,37 @@
 import { CircleExclamationPoint, FolderTree, GitCompare, Layers, Plus } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
+import { actionsAt } from "./actions";
 import { BoardPage } from "./BoardPage";
 import { agentsIn, changesAt, firstToReview, totals } from "./changes";
 import { ChangesTool } from "./ChangesTool";
 import { useNow } from "./clock";
 import { checkoutOf, emptyCheckout, watchedFolders, type OpenFile } from "./code";
-import { CodeRoom } from "./codeRoom";
+import { CodeRoom, type Spot } from "./codeRoom";
 import { CodeView } from "./CodeView";
 import { Core, readParams, type Kind } from "./core";
-import { CloseDialog, CloseFileDialog, NewDialog, NoteDialog, RenameDialog, SendDialog, SwitchDialog } from "./dialogs";
+import { CloseDialog, CloseFileDialog, NoteDialog, RenameDialog, SendDialog } from "./dialogs";
 import { Events } from "./events";
+import type { Row } from "./everywhere";
 import { FilesTool } from "./FilesTool";
+import { noFind, type FindState } from "./find";
+import { FindInFiles } from "./FindInFiles";
 import { keepFocus } from "./input";
-import { commandOf, type Command } from "./keys";
-import { needsConfirm, placeOf, shortDir, stateCounts, type Group } from "./model";
+import { commandOf, DoubleShift, type Command } from "./keys";
+import { needsConfirm, placeOf, reachOf, shortDir, stateCounts, type Group } from "./model";
+import { NewSession } from "./NewSession";
 import { agentsFor, contextOf, openCounts, projectFor } from "./notes";
 import { wails } from "./platform";
 import { TerminalPool } from "./pool";
 import { Rail } from "./Rail";
+import { Recent, type FileAt } from "./Recent";
 import { SearchBar } from "./SearchBar";
+import { SearchEverywhere } from "./SearchEverywhere";
 import { StatusBar } from "./StatusBar";
+import { SwitchProject } from "./SwitchProject";
 import { Tabs } from "./Tabs";
 import type { AttachState } from "./terminal";
 import { TopBar } from "./TopBar";
-import { codePlace, currentGroup, currentSession, groups, initial, projectPlace, reduce, roomOf, shownSession, toolOf } from "./ui";
+import { chosenOf, codePlace, currentGroup, currentSession, groups, initial, projectPlace, reduce, roomOf, shownSession, toolOf } from "./ui";
 
 const params = readParams();
 const core = new Core(params.address, wails.locateCore);
@@ -93,6 +101,12 @@ export function App() {
   const editorHost = useRef<HTMLDivElement>(null);
   const [code] = useState(() => new CodeRoom(core));
   const codeState = useSyncExternalStore(code.subscribe, code.snapshot);
+  const [doubleShift] = useState(() => new DoubleShift());
+  /** The last find in files, which the next Ctrl+Shift+F shows again. */
+  const lastFind = useRef<FindState>(noFind);
+  const keepFind = useCallback((s: FindState) => {
+    lastFind.current = s;
+  }, []);
 
   const shown = shownSession(ui);
   const group = currentGroup(ui);
@@ -168,6 +182,12 @@ export function App() {
     };
   }, [code]);
 
+  // Recent keeps the files that the code room shows.
+  const shownFile = codeAt ? checkout.active : null;
+  useEffect(() => {
+    if (codeAt && shownFile) core.recordFile(codeAt.project, codeAt.dir, shownFile).catch((e: unknown) => console.warn("recent:", e));
+  }, [codeAt?.project, codeAt?.dir, shownFile]);
+
   // The core does not notify about the session that the Operator looks at.
   useEffect(() => {
     const tell = () => events.current?.focus(document.hasFocus() ? (shown?.id ?? "") : "");
@@ -229,6 +249,30 @@ export function App() {
       const dir = codePlace(ui)?.dir;
       if (!path || !dir) return;
       void code.close(path).then((r) => r === "unsaved" && dispatch({ type: "dialog", dialog: { kind: "closeFile", dir, path } }));
+    },
+    [ui, code],
+  );
+
+  /**
+   * Shows a file of any Project's checkout in the code room, as it is, at a
+   * spot, or as its review. The room reaches a checkout through a session in
+   * it, unless the room shows that checkout already.
+   */
+  const openFile = useCallback(
+    (f: FileAt, how: { review?: boolean; at?: Spot } = {}) => {
+      const group = groups(ui).find((g) => g.key === f.project);
+      const reach = group && reachOf(group, chosenOf(ui, group), f.dir);
+      if (!group || !reach) {
+        setError(
+          group
+            ? `${f.path} is in ${shortHome(f.dir)}, where no session works now: the code room shows the checkout of a session, or the Project's main one.`
+            : `The Project ${f.project} is not there any more.`,
+        );
+        return;
+      }
+      dispatch({ type: "code", group: group.key, session: reach.session });
+      code.show({ project: f.project, dir: f.dir }); // at once, so that the file opens in it
+      void (how.review ? code.review(f.path) : code.open(f.path, how.at));
     },
     [ui, code],
   );
@@ -299,8 +343,13 @@ export function App() {
           return dispatch({ type: "rail" });
         case "note":
           return openNote();
-        case "nextWaiting":
+        case "everywhere":
+        case "recent":
+          return dispatch({ type: "dialog", dialog: { kind: c.do } });
         case "search":
+          // Find in files in the code room; in the agents' room, the terminal's scrollback.
+          return inCode ? dispatch({ type: "dialog", dialog: { kind: "find" } }) : dispatch({ type: "search" });
+        case "nextWaiting":
           return dispatch({ type: c.do });
       }
     },
@@ -314,7 +363,9 @@ export function App() {
       // In a dialog's field the browser's own copy and paste work.
       if (ui.dialog && (c.do === "copy" || c.do === "paste")) return;
       // The terminal's keys belong to the editor in the code room, and Ctrl+S to the program in a terminal.
-      if (inCode ? ["copy", "paste", "search", "rename"].includes(c.do) : c.do === "save") return;
+      if (inCode ? ["copy", "paste", "rename"].includes(c.do) : c.do === "save") return;
+      // Ctrl+E is the program's in a terminal; in Recent the key that opened it moves down.
+      if (c.do === "recent" && ((!inCode && !ev.shiftKey) || ui.dialog?.kind === "recent")) return;
       // F7 is the window's only in a review.
       if (c.do === "change" && (ui.dialog || !inCode || !code.reviewing())) return;
       ev.preventDefault();
@@ -324,6 +375,15 @@ export function App() {
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [run, ui.dialog, inCode, code]);
+
+  // Shift pressed twice opens Search Everywhere, as in JetBrains.
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      if (doubleShift.down(ev, ev.timeStamp) && !ui.dialog) dispatch({ type: "dialog", dialog: { kind: "everywhere" } });
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [doubleShift, ui.dialog]);
 
   const all = groups(ui);
   const onBoard = ui.view === "board";
@@ -340,6 +400,26 @@ export function App() {
   const projectNames = ui.feed?.projects.map((p) => p.name) ?? [];
   const nextWaiting = () => dispatch({ type: "nextWaiting" });
   const toBoard = () => dispatch({ type: "view", view: "board", open: true });
+  const now = new Date();
+
+  /** Opens what Search Everywhere found. */
+  const choose = (row: Row) => {
+    dismiss();
+    switch (row.kind) {
+      case "project":
+        return dispatch({ type: "group", key: row.group });
+      case "file":
+        return projectAt && openFile({ project: projectAt.project, dir: projectAt.dir, path: row.path });
+      case "session":
+        return dispatch({ type: "session", id: row.session });
+      case "note":
+        if (!row.note.sent) return dispatch({ type: "dialog", dialog: { kind: "note", note: row.note.id } });
+        toBoard();
+        return dispatch({ type: "notesPane", shown: true });
+      case "action":
+        return run(row.command);
+    }
+  };
 
   return (
     <>
@@ -354,6 +434,7 @@ export function App() {
               : null
           }
           onSwitch={() => dispatch({ type: "dialog", dialog: { kind: "switch" } })}
+          onSearch={() => dispatch({ type: "dialog", dialog: { kind: "everywhere" } })}
           onNote={openNote}
           onNextWaiting={nextWaiting}
         />
@@ -503,13 +584,55 @@ export function App() {
           onNextWaiting={nextWaiting}
         />
       </div>
-      {dialog?.kind === "switch" && <SwitchDialog groups={all} onSelect={(key) => dispatch({ type: "group", key })} onDismiss={dismiss} />}
+      {dialog?.kind === "switch" && <SwitchProject groups={all} onSelect={(key) => dispatch({ type: "group", key })} onDismiss={dismiss} />}
+      {dialog?.kind === "everywhere" && (
+        <SearchEverywhere
+          sources={{
+            groups: all,
+            sessions,
+            notes,
+            actions: actionsAt({ group: !onBoard && !!group, project: !onBoard && !!group?.project, code: inCode, session: !!shown, file: inCode && !!checkout.active }),
+          }}
+          files={projectAt ? { project: projectAt.project, load: () => core.paths(projectAt.project, projectAt.dir) } : null}
+          now={now}
+          onChoose={choose}
+          onDismiss={dismiss}
+        />
+      )}
+      {dialog?.kind === "recent" && (
+        <Recent
+          core={core}
+          sessions={sessions}
+          projects={ui.feed?.projects ?? []}
+          here={{ session: shown?.id, file: codeAt && checkout.active ? { dir: codeAt.dir, path: checkout.active } : undefined }}
+          now={now}
+          onSession={(id) => dispatch({ type: "session", id })}
+          onFile={(f, review) => openFile(f, { review })}
+          onDismiss={dismiss}
+        />
+      )}
+      {dialog?.kind === "find" && codeAt && (
+        <FindInFiles
+          core={core}
+          room={code}
+          place={{ project: codeAt.project, dir: codeAt.dir, where: codeAt.branch ? `${codeAt.project} (${codeAt.branch})` : codeAt.project }}
+          last={lastFind.current}
+          onKeep={keepFind}
+          onOpen={(path, at) => {
+            dismiss();
+            void code.open(path, at);
+          }}
+          onDismiss={dismiss}
+        />
+      )}
       {dialog?.kind === "new" && (
-        <NewDialog
+        <NewSession
+          core={core}
           group={all.find((g) => g.key === dialog.group) ?? null}
           preferred={dialog.dir}
           home={params.home}
           forNote={dialog.note !== undefined}
+          now={now}
           onStart={create}
           onDismiss={dismiss}
         />

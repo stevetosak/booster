@@ -224,6 +224,17 @@ describe("the rooms", () => {
     expect(run(start("x"), { type: "group", key: "" }, { type: "changes" }).room).toBe("agents");
   });
 
+  test("a file of another Project or checkout shows that Project's code room at the checkout", () => {
+    const wt = { ...session("c@q"), worktree: "/p/q-w", branch: "w" };
+    const ui = run(initial("", ""), { type: "feed", feed: { projects: [project("p"), project("q", "w")], sessions: [session("a@p"), session("b@q"), wt] } });
+    const there = run(ui, { type: "dialog", dialog: { kind: "recent" } }, { type: "code", group: "q", session: "c" });
+    expect(codePlace(there)).toEqual({ project: "q", dir: "/p/q-w", branch: "w" });
+    expect(there.dialog).toBeNull();
+    expect(codePlace(run(ui, { type: "code", group: "q" }))).toEqual({ project: "q", dir: "/p/q", branch: "main" });
+    expect(codePlace(run(ui, { type: "code", group: "q", session: "a" }))?.dir).toBe("/p/q"); // a session of another Project is not chosen
+    expect(run(ui, { type: "code", group: "" })).toBe(ui); // Folders has no code room
+  });
+
   test("the Project's checkout is the same in both rooms; Folders and the Board have none", () => {
     const agents = run(start("a@p", "b@p"), { type: "session", id: "b" });
     expect(projectPlace(agents)).toEqual({ project: "p", dir: "/p/p", branch: "main" });

@@ -63,12 +63,19 @@ export function matchItems<T>(items: readonly T[], query: string, fieldsOf: (ite
   };
   const cache: FuzzyScorerCache = {};
   const fuzzy = mode === "fuzzy";
-  const found = items.filter((item) => scoreItemFuzzy(item, q, fuzzy, accessor, cache).score > 0);
-  found.sort((a, b) => compareItemsByFuzzyScore(a, b, q, fuzzy, accessor, cache));
-  return found.slice(0, limit).map((item) => {
-    const s = scoreItemFuzzy(item, q, fuzzy, accessor, cache);
-    return { item, label: s.labelMatch ?? none, description: s.descriptionMatch ?? none };
-  });
+  const scored = items.map((item) => ({ item, score: scoreItemFuzzy(item, q, fuzzy, accessor, cache) })).filter((s) => s.score.score > 0);
+  // The scorer's order puts a higher score first and uses its other rules only
+  // between equal scores: the first rows are those at or above the limit's
+  // score, and only they need its sort. Thousands of paths stay fast so.
+  const least = scored.length > limit ? kthLargest(scored.map((s) => s.score.score), limit) : 0;
+  const top = least > 0 ? scored.filter((s) => s.score.score >= least) : scored;
+  top.sort((a, b) => compareItemsByFuzzyScore(a.item, b.item, q, fuzzy, accessor, cache));
+  return top.slice(0, limit).map(({ item, score }) => ({ item, label: score.labelMatch ?? none, description: score.descriptionMatch ?? none }));
+}
+
+/** The k-th largest of the numbers, from 1. */
+function kthLargest(numbers: number[], k: number): number {
+  return Float64Array.from(numbers).sort().reverse()[k - 1];
 }
 
 /** A file's fields: its name as the label, its folder as the description. */

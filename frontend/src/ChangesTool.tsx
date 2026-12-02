@@ -93,14 +93,14 @@ export function ChangesTool({ changes, agents, reviewing, onReview, onRefresh, o
   );
 }
 
-const statusNames: Record<ChangedFile["status"], string> = {
+export const statusNames: Record<ChangedFile["status"], string> = {
   modified: "Changed",
   added: "New, in git's index",
   untracked: "New, not in git's index yet",
   removed: "Removed",
 };
 
-function StatusIcon({ status }: { status: ChangedFile["status"] }) {
+export function StatusIcon({ status }: { status: ChangedFile["status"] }) {
   if (status === "removed") return <FileMinus />;
   if (status === "modified") return <FileCode />;
   return <FilePlus />;

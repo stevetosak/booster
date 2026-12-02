@@ -94,10 +94,10 @@ test.each([
 
 test.each([
   ["", ["tosak-docs", "docs", "kalfa", "Folders"]], ["docs", ["docs", "tosak-docs"]], ["KAL", ["kalfa"]], ["td", ["tosak-docs"]],
-  [" fo", ["Folders"]], ["zz", []], ["oo", ["tosak-docs"]],
+  [" fo", ["Folders"]], ["zz", []], ["oo", ["tosak-docs"]], ["s", ["docs", "tosak-docs", "Folders"]], ["f", ["kalfa", "Folders"]],
 ])("matchGroups %j", (query, want) => {
   const groups = groupsOf({ projects: ["tosak-docs", "docs", "kalfa"].map((p) => project(p)), sessions: [] });
-  expect(matchGroups(groups, query).map((g) => g.name)).toEqual(want);
+  expect(matchGroups(groups, query).map((m) => m.item.name)).toEqual(want);
 });
 
 test("placesOf: the checkouts that exist, the preferred one first", () => {

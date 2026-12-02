@@ -81,3 +81,10 @@ describe("parts", () => {
     expect(parts("abc", [])).toEqual([{ text: "abc", marked: false }]);
   });
 });
+
+test("a limit gives the first rows of the whole order, ties included", () => {
+  const paths = Array.from({ length: 300 }, (_, i) => `dir${i % 7}/notes${i % 13}/file${i}.ts`);
+  for (const q of ["n", "notes", "f1", "d3/n"]) {
+    expect(matchItems(paths, q, fileFields, 8)).toEqual(matchItems(paths, q, fileFields).slice(0, 8));
+  }
+});
