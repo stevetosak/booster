@@ -179,3 +179,24 @@ export function fullDir(text: string, home: string): string {
   if (dir === "~") return home;
   return dir.startsWith("~/") ? home + dir.slice(1) : dir;
 }
+
+/**
+ * How the code room reaches a checkout of a group: with the chosen session
+ * as it is ({}), by choosing a session in that checkout, or not at all (null)
+ * when no session is there and the chosen one shows another checkout.
+ */
+export function reachOf(group: Group, chosen: Session | null, dir: string): { session?: string } | null {
+  if (!group.project) return null;
+  if (placeOf(group, chosen).dir === dir) return {};
+  const there = group.sessions.find((s) => s.worktree === dir);
+  return there ? { session: there.id } : null;
+}
+
+/** What a group holds, as "3 sessions, 1 waits". */
+export function groupSummary(g: Group): string {
+  const n = g.sessions.length;
+  if (n === 0) return "no sessions";
+  const waiting = stateCounts(g.sessions).waiting;
+  const sessions = `${n} ${n === 1 ? "session" : "sessions"}`;
+  return [g.project ? sessions : `${sessions} outside every Project`, waiting ? `${waiting} ${waiting === 1 ? "waits" : "wait"}` : ""].filter(Boolean).join(", ");
+}

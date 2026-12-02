@@ -106,11 +106,28 @@ func TestFindMarksTheMatches(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []Hit{
-		{Path: "sub/notes.txt", Line: 1, Text: "Hello again", Ranges: [][2]int{{0, 5}}},
-		{Path: "sub/notes.txt", Line: 2, Text: "hello_world is one word", Ranges: [][2]int{{0, 5}}},
+		{Path: "sub/notes.txt", Line: 1, Text: "Hello again", Ranges: [][2]int{{0, 5}}, Columns: [][2]int{{0, 5}}},
+		{Path: "sub/notes.txt", Line: 2, Text: "hello_world is one word", Ranges: [][2]int{{0, 5}}, Columns: [][2]int{{0, 5}}},
 	}
 	if !hitsEqual(f.Hits, want) {
 		t.Errorf("hits = %+v, want %+v", f.Hits, want)
+	}
+}
+
+func TestFindGivesTheColumnsInTheWholeLine(t *testing.T) {
+	gittest.Isolate(t)
+	dir := gittest.Repo(t, filepath.Join(gittest.Dir(t), "repo"))
+	write(t, dir, map[string]string{"long.txt": "ж" + strings.Repeat("a", 900) + "needle\n"})
+	f, err := Find(context.Background(), dir, Query{Text: "needle"}, 10)
+	if err != nil || len(f.Hits) != 1 {
+		t.Fatalf("Find = %+v, %v; want one hit", f, err)
+	}
+	h := f.Hits[0]
+	if want := [][2]int{{901, 907}}; !slices.Equal(h.Columns, want) {
+		t.Errorf("columns = %v, want %v: UTF-16 offsets in the whole line", h.Columns, want)
+	}
+	if r := h.Ranges[0]; []rune(h.Text)[r[0]] != 'n' || r[0] == h.Columns[0][0] {
+		t.Errorf("ranges %v in the cut text %q…, want the cut text's own offsets", h.Ranges, h.Text[:10])
 	}
 }
 
@@ -186,6 +203,6 @@ func TestCutKeepsWholeCharacters(t *testing.T) {
 
 func hitsEqual(a, b []Hit) bool {
 	return slices.EqualFunc(a, b, func(x, y Hit) bool {
-		return x.Path == y.Path && x.Line == y.Line && x.Text == y.Text && slices.Equal(x.Ranges, y.Ranges)
+		return x.Path == y.Path && x.Line == y.Line && x.Text == y.Text && slices.Equal(x.Ranges, y.Ranges) && slices.Equal(x.Columns, y.Columns)
 	})
 }

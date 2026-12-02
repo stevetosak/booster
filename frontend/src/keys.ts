@@ -1,7 +1,7 @@
 /** The window's own keys. Every other key belongs to the program. */
 
 export type Command =
-  | { do: "switch" | "new" | "close" | "board" | "search" | "nextWaiting" | "copy" | "paste" | "rename" | "note" | "rail" | "files" | "changes" | "room" | "save" }
+  | { do: "switch" | "new" | "close" | "board" | "search" | "nextWaiting" | "copy" | "paste" | "rename" | "note" | "rail" | "files" | "changes" | "room" | "save" | "recent" | "everywhere" }
   | { do: "tab"; index: number }
   | { do: "step"; step: 1 | -1 }
   /** The next change of a review, or the one before. */
@@ -20,6 +20,7 @@ const withCtrlShift: Record<string, Command> = {
   KeyV: { do: "paste" },
   KeyR: { do: "rename" },
   KeyN: { do: "note" },
+  KeyE: { do: "recent" },
   Digit1: { do: "rail" },
   Digit2: { do: "files" },
   Digit3: { do: "changes" },
@@ -35,11 +36,34 @@ export function commandOf(k: Key): Command | null {
   if (k.metaKey) return null;
   if (k.ctrlKey && k.shiftKey && !k.altKey) return withCtrlShift[k.code] ?? null;
   if (k.ctrlKey && !k.shiftKey && !k.altKey && k.code === "Tab") return { do: "step", step: 1 };
-  // The window takes it only in the code room: in a terminal it belongs to the program.
+  // The window takes them only in the code room: in a terminal they belong to the program.
   if (k.ctrlKey && !k.shiftKey && !k.altKey && k.code === "KeyS") return { do: "save" };
+  if (k.ctrlKey && !k.shiftKey && !k.altKey && k.code === "KeyE") return { do: "recent" };
   // The window takes it only in a review: elsewhere it belongs to the program.
   if (k.code === "F7" && !k.ctrlKey && !k.altKey) return { do: "change", step: k.shiftKey ? -1 : 1 };
   const digit = /^Digit([1-9])$/.exec(k.code);
   if (digit && k.altKey && !k.ctrlKey && !k.shiftKey) return { do: "tab", index: Number(digit[1]) - 1 };
   return null;
+}
+
+/** How soon a second Shift must follow the first, in ms. */
+export const doubleShiftWithin = 400;
+
+/**
+ * Finds Shift pressed twice with no other key between, which opens Search
+ * Everywhere. It reads every key down and gives true on the second Shift.
+ */
+export class DoubleShift {
+  private last = -Infinity;
+
+  down(k: Pick<KeyboardEvent, "key" | "repeat" | "ctrlKey" | "altKey" | "metaKey">, now: number): boolean {
+    if (k.key !== "Shift" || k.ctrlKey || k.altKey || k.metaKey) {
+      this.last = -Infinity;
+      return false;
+    }
+    if (k.repeat) return false; // held down: still the same press
+    const twice = now - this.last <= doubleShiftWithin;
+    this.last = twice ? -Infinity : now;
+    return twice;
+  }
 }

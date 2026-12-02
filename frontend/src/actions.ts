@@ -1,0 +1,54 @@
+/**
+ * The window's actions, by name, for Search Everywhere: each one is a command
+ * of the key map, so an action and its keys do the same. No DOM, no React.
+ */
+
+import type { Command } from "./keys";
+
+/** Where the window is: it decides which actions work now. */
+export interface ActionPlace {
+  /** A Project or Folders is on the screen, not the Board. */
+  group: boolean;
+  /** A Project is on the screen, in either room. */
+  project: boolean;
+  /** The code room is on the screen. */
+  code: boolean;
+  /** A session is on the screen. */
+  session: boolean;
+  /** The code room shows a file. */
+  file: boolean;
+}
+
+export interface WindowAction {
+  name: string;
+  keys: string;
+  command: Command;
+}
+
+interface Entry extends WindowAction {
+  when?(p: ActionPlace): boolean;
+}
+
+const entries: Entry[] = [
+  { name: "Switch Project", keys: "Ctrl+Shift+P", command: { do: "switch" } },
+  { name: "The Board of every Project", keys: "Ctrl+Shift+B", command: { do: "board" } },
+  { name: "Recent sessions and files", keys: "Ctrl+Shift+E", command: { do: "recent" } },
+  { name: "Write a note", keys: "Ctrl+Shift+N", command: { do: "note" } },
+  { name: "Go to the next waiting agent", keys: "Ctrl+Shift+J", command: { do: "nextWaiting" } },
+  { name: "New session", keys: "Ctrl+Shift+T", command: { do: "new" }, when: (p) => p.group },
+  { name: "Switch the room", keys: "Ctrl+Shift+Space", command: { do: "room" }, when: (p) => p.project },
+  { name: "Projects tool window", keys: "Ctrl+Shift+1", command: { do: "rail" } },
+  { name: "Files tool window", keys: "Ctrl+Shift+2", command: { do: "files" }, when: (p) => p.project },
+  { name: "Changes tool window", keys: "Ctrl+Shift+3", command: { do: "changes" }, when: (p) => p.project },
+  { name: "Find in files", keys: "Ctrl+Shift+F", command: { do: "search" }, when: (p) => p.code },
+  { name: "Search the scrollback", keys: "Ctrl+Shift+F", command: { do: "search" }, when: (p) => p.session },
+  { name: "Save the files", keys: "Ctrl+S", command: { do: "save" }, when: (p) => p.code },
+  { name: "Rename the session", keys: "Ctrl+Shift+R", command: { do: "rename" }, when: (p) => p.session },
+  { name: "End the session", keys: "Ctrl+Shift+W", command: { do: "close" }, when: (p) => p.session },
+  { name: "Close the file", keys: "Ctrl+Shift+W", command: { do: "close" }, when: (p) => p.code && p.file },
+];
+
+/** The actions that work where the window is, in a fixed order. */
+export function actionsAt(p: ActionPlace): WindowAction[] {
+  return entries.filter((e) => e.when?.(p) ?? true).map(({ name, keys, command }) => ({ name, keys, command }));
+}

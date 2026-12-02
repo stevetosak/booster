@@ -54,6 +54,9 @@ type Hit struct {
 	// Ranges are the matches in Text as [start, end) in UTF-16 code units,
 	// the page's string offsets.
 	Ranges [][2]int `json:"ranges"`
+	// Columns are the matches in the whole line, the same way: where the
+	// editor puts the cursor.
+	Columns [][2]int `json:"columns"`
 }
 
 // Found are the hits in the order of their paths.
@@ -191,7 +194,11 @@ func hitOf(d match) Hit {
 		byteRanges = append(byteRanges, [2]int{min(s.Start, len(line)), min(s.End, len(line))})
 	}
 	shown, ranges := cut(line, byteRanges)
-	return Hit{Path: strings.TrimPrefix(*d.Path.Text, "./"), Line: d.LineNumber, Text: shown, Ranges: ranges}
+	columns := make([][2]int, 0, len(byteRanges))
+	for _, r := range byteRanges {
+		columns = append(columns, [2]int{utf16Len(line[:r[0]]), utf16Len(line[:r[1]])})
+	}
+	return Hit{Path: strings.TrimPrefix(*d.Path.Text, "./"), Line: d.LineNumber, Text: shown, Ranges: ranges, Columns: columns}
 }
 
 // cut gives a long line's part around its first match, with "…" where it was

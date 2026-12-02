@@ -190,6 +190,62 @@ export interface Changes {
   error?: string;
 }
 
+/** What find in files looks for. */
+export interface FindQuery {
+  text: string;
+  /** Match the case; else ignore it. */
+  case: boolean;
+  /** Whole words only. */
+  word: boolean;
+  /** text is a regular expression; else plain text. */
+  regex: boolean;
+  /** Globs split by commas, as "*.go, !*_test.go"; "" for every file. */
+  mask: string;
+}
+
+/** A line that holds the text. */
+export interface Hit {
+  path: string;
+  /** From 1. */
+  line: number;
+  /** The line, cut around its first match when it is long. */
+  text: string;
+  /** The matches in text, as [start, end) string offsets. */
+  ranges: [number, number][];
+  /** The matches in the whole line, the same way. */
+  columns: [number, number][];
+}
+
+/** The hits by path; more when the search stopped at its limit. */
+export interface Found {
+  hits: Hit[];
+  more: boolean;
+}
+
+/** What the Operator used last, each kind newest first. */
+export interface RecentList {
+  sessions: { id: string; at: string }[];
+  files: { project: string; dir: string; path: string; at: string }[];
+  folders: { dir: string; at: string }[];
+}
+
+/** A changed file of a checkout with a session, and when it last changed on disk. */
+export interface TouchedFile extends ChangedFile {
+  project: string;
+  dir: string;
+  branch?: string;
+  at: string;
+}
+
+/** A folder that New session offers. */
+export interface FolderChoice {
+  dir: string;
+  /** It holds a git repository. */
+  repo?: boolean;
+  /** The Project it is in. */
+  project?: string;
+}
+
 /** A call the core answered with an error, with its HTTP status. */
 export class CoreError extends Error {
   constructor(
@@ -302,6 +358,41 @@ export class Core {
     return this.call("GET", `${this.filePath("base", project, dir, path)}&${new URLSearchParams({ base })}`);
   }
 
+  /** The paths of a checkout's files, without what git ignores. */
+  paths(project: string, dir: string): Promise<string[]> {
+    return this.call("GET", `/api/projects/${encodeURIComponent(project)}/paths?${new URLSearchParams({ dir })}`);
+  }
+
+  /** The lines of a checkout's files that hold a text; a CoreError with status 400 for a query that does not parse. */
+  find(project: string, dir: string, q: FindQuery, signal?: AbortSignal): Promise<Found> {
+    const on = (b: boolean) => (b ? "1" : "");
+    const params = new URLSearchParams({ dir, text: q.text, case: on(q.case), word: on(q.word), regex: on(q.regex), mask: q.mask });
+    return this.call("GET", `/api/projects/${encodeURIComponent(project)}/find?${params}`, undefined, signal);
+  }
+
+  recent(): Promise<RecentList> {
+    return this.call("GET", "/api/recent");
+  }
+
+  /** Puts a file that the code room shows first in Recent. */
+  recordFile(project: string, dir: string, path: string): Promise<void> {
+    return this.call("POST", "/api/recent/files", { project, dir, path });
+  }
+
+  /** The changed files of every checkout with a session, the last changed first. */
+  changed(): Promise<TouchedFile[]> {
+    return this.call("GET", "/api/changed");
+  }
+
+  /** The folders whose path starts with prefix, an absolute path. */
+  folders(prefix: string, signal?: AbortSignal): Promise<FolderChoice[]> {
+    return this.call("GET", `/api/folders?${new URLSearchParams({ prefix })}`, undefined, signal);
+  }
+
+  addProject(dir: string): Promise<{ name: string; dir: string }> {
+    return this.call("POST", "/api/projects", { dir });
+  }
+
   private filePath(route: string, project: string, dir: string, path: string): string {
     return `/api/projects/${encodeURIComponent(project)}/${route}?${new URLSearchParams({ dir, path })}`;
   }
@@ -326,10 +417,11 @@ export class Core {
     return url.toString();
   }
 
-  private async call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  private async call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
     const { base, token } = this.address;
     const res = await fetch(new URL(path, base), {
       method,
+      signal,
       headers: {
         Authorization: `Bearer ${token}`,
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),

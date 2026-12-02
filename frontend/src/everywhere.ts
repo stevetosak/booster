@@ -1,0 +1,122 @@
+/**
+ * What Search Everywhere lists: the Projects, the current Project's files, the
+ * sessions, the notes and the window's actions, matched against the query and
+ * cut into sections. No DOM, no React.
+ */
+
+import type { WindowAction } from "./actions";
+import { dayTime } from "./board";
+import type { Note, Session } from "./core";
+import type { Command } from "./keys";
+import { fileFields, matchItems, type Fields, type Marks, type Mode } from "./match";
+import { groupSummary, sessionState, tabTitle, type Group } from "./model";
+
+export type Scope = "all" | "projects" | "files" | "sessions" | "notes" | "actions";
+
+export const scopeNames: Record<Scope, string> = {
+  all: "All",
+  projects: "Projects",
+  files: "Files",
+  sessions: "Sessions",
+  notes: "Notes",
+  actions: "Actions",
+};
+
+/** The scopes in their order; Files only with a Project's files. */
+export function scopesOf(files: boolean): Scope[] {
+  return (["all", "projects", "files", "sessions", "notes", "actions"] as Scope[]).filter((s) => files || s !== "files");
+}
+
+/** How many rows each section shows in All; one scope alone shows up to many. */
+const inAll: Record<Exclude<Scope, "all">, number> = { projects: 4, files: 8, sessions: 5, notes: 4, actions: 4 };
+const many = 200;
+
+interface Base {
+  /** Unique in the list. */
+  id: string;
+  label: string;
+  where: string;
+  labelMarks: Marks;
+  whereMarks: Marks;
+}
+
+export type Row = Base &
+  (
+    | { kind: "project"; group: string; state: string }
+    | { kind: "file"; path: string }
+    | { kind: "session"; session: string; state: string }
+    | { kind: "note"; note: Note }
+    | { kind: "action"; command: Command }
+  );
+
+export interface Section {
+  scope: Exclude<Scope, "all">;
+  title: string;
+  rows: Row[];
+}
+
+export interface Sources {
+  groups: Group[];
+  sessions: Session[];
+  notes: Note[];
+  actions: WindowAction[];
+  /** The current Project's files; null on the Board and in Folders. */
+  files: { project: string; paths: string[] } | null;
+}
+
+const said: Record<string, string> = { waiting: "waits for you", working: "works", starting: "starts", idle: "idle", shell: "a shell", none: "" };
+
+/** The sections for a query in a scope, with no empty section. */
+export function sectionsOf(src: Sources, query: string, scope: Scope, now = new Date()): Section[] {
+  const limit = (s: Exclude<Scope, "all">) => (scope === "all" ? inAll[s] : many);
+  const wanted = (s: Exclude<Scope, "all">) => scope === "all" || scope === s;
+  const out: Section[] = [];
+  const add = (s: Exclude<Scope, "all">, title: string, rows: () => Row[]) => {
+    if (!wanted(s)) return;
+    const r = rows();
+    if (r.length > 0) out.push({ scope: s, title, rows: r });
+  };
+  // Each row matches on its fields; it shows its own where, whose start is the matched description, if any.
+  const rows = <T>(items: readonly T[], s: Exclude<Scope, "all">, fields: (item: T) => Fields, row: (item: T) => Row, mode: Mode = "fuzzy") =>
+    matchItems(items, query, fields, limit(s), mode).map((m) => ({ ...row(m.item), labelMarks: m.label, whereMarks: m.description }));
+  const none: Marks = [];
+  const base = { labelMarks: none, whereMarks: none };
+
+  add("projects", "Projects", () =>
+    rows(src.groups, "projects", (g) => ({ label: g.name }), (g) => ({ ...base, kind: "project", id: `project:${g.key}`, group: g.key, state: g.state, label: g.name, where: groupSummary(g) })),
+  );
+  // A checkout's files show once something is typed: with no query they are only a long list.
+  const files = src.files;
+  if (files && (query.trim() || scope === "files")) {
+    add("files", `Files in ${files.project}`, () =>
+      rows(files.paths, "files", fileFields, (path) => {
+        const f = fileFields(path);
+        return { ...base, kind: "file", id: `file:${path}`, path, label: f.label, where: f.description ?? "" };
+      }),
+    );
+  }
+  const projectOf = (s: { project?: string }) => s.project ?? "Folders";
+  add("sessions", "Sessions", () =>
+    rows(src.sessions, "sessions", (s) => ({ label: tabTitle(s), description: projectOf(s) }), (s) => ({
+      ...base, kind: "session", id: `session:${s.id}`, session: s.id, state: sessionState(s), label: tabTitle(s),
+      where: [projectOf(s), said[sessionState(s)]].filter(Boolean).join(", "),
+    })),
+  );
+  add("notes", "Notes", () =>
+    rows(src.notes, "notes", (n) => ({ label: firstLine(n.text), description: n.project }), (n) => ({
+      ...base, kind: "note", id: `note:${n.id}`, note: n, label: firstLine(n.text),
+      where: `${n.project}, ${n.sent ? `sent ${dayTime(n.sent.at, now)}` : `written ${dayTime(n.created, now)}`}`,
+    }), "words"),
+  );
+  add("actions", "Actions", () =>
+    rows(src.actions, "actions", (a) => ({ label: a.name }), (a) => ({ ...base, kind: "action", id: `action:${a.name}`, command: a.command, label: a.name, where: a.keys }), "words"),
+  );
+  return out;
+}
+
+/** A note's first line that says something, on one line, at most 100 characters. */
+export function firstLine(text: string): string {
+  const line = text.split("\n").find((l) => l.trim()) ?? "";
+  const one = line.replace(/\s+/g, " ").trim();
+  return one.length > 100 ? `${one.slice(0, 99)}…` : one;
+}
