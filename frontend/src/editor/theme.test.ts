@@ -18,7 +18,7 @@ test("the editor's theme takes its colours from tokens.css", () => {
   expect(theme.colors["editor.background"]).toBe(cssToHex(read("color-paper")));
   expect(theme.colors["editorCursor.foreground"]).toBe(cssToHex(read("color-accent")));
   expect(theme.colors["diffEditor.insertedLineBackground"]).toBe(cssToHex(read("color-diff-add")));
-  expect(theme.colors["diffEditor.insertedLineBackground"]).toMatch(/^#[0-9a-f]{6}26$/); // 15% of the ok colour
+  expect(theme.colors["diffEditor.insertedLineBackground"]).toMatch(/^#[0-9a-f]{6}14$/); // 8% of the ok colour
   const keyword = theme.tokenColors.find((t) => t.scope.includes("keyword"));
   expect(keyword?.settings.foreground).toBe(cssToHex(read("syn-keyword")));
   for (const [id, value] of Object.entries(theme.colors)) expect(value, id).toMatch(/^#[0-9a-f]{6}([0-9a-f]{2})?$/);

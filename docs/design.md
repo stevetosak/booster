@@ -74,9 +74,12 @@ A **Project** fills the window with one of its two rooms, one key apart:
   mode of its own tab rather than a second tab, so a file has one text, one
   autosave and one conflict bar: a split diff of the base against the disk,
   whose right side edits as the editor does, with F7 and Shift+F7 between
-  changes and on to the next file. A file new or removed since the base shows
-  its one side alone, every line marked, rather than a split against one
-  empty line. Selected lines offer Ask why and Note.
+  changes and on to the next file. A changed line gets a light band, its
+  changed words a stronger ground and a bar beside its number, and the lines
+  no change touches recede, so the eye goes to the change while the syntax
+  stays readable. A file new or removed since the base shows its one side
+  alone, every line marked, rather than a split against one empty line.
+  Selected lines offer Ask why and Note.
   The editor edits and saves; a file that an agent changes on disk reloads
   in its tab, unless the tab holds unsaved edits, which it then marks.
   Go to definition, references, hover and the Symbols of Search Everywhere
@@ -152,7 +155,7 @@ and code in JetBrains Mono. The window is dark only.
 | `unsaved` | the dot on a file tab whose edits are not saved yet, a violet that no other mark uses |
 | `ok`, `stop` | done and added lines; a fault and removed lines |
 | `git-modified`, `git-added`, `git-untracked` | files in the tree and the changes |
-| `diff-add`, `diff-del` and their `-word` forms | the review's line and word grounds |
+| `diff-add`, `diff-del` and their `-word` and `-edge` forms | the review's light line band, the ground of the changed words and the bar by the code |
 | `syn-*` | code |
 
 The scale is dense and fixed for a desktop tool: rows 28 px, tabs 36 px, the

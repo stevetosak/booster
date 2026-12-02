@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { anchors, placeAt, placeText, stepTo } from "./diff";
+import { anchors, changedLines, contextLines, placeAt, placeText, stepTo } from "./diff";
 
 // Lines 3 to 4 changed, lines after 9 were removed, line 1 of the old text was removed.
 const changes = [
@@ -38,4 +38,15 @@ test("F7 goes to the next change, Shift+F7 to the one before, and none past the 
   expect(stepTo(a, 5, -1)).toBe(1); // the start of the change the cursor is in
   expect(stepTo(a, 1, -1)).toBeNull();
   expect(stepTo([], 1, 1)).toBeNull();
+});
+
+test("the context of a side is every line no change spans; a side a change does not reach has none of its lines", () => {
+  // On the right: lines 3 to 4 changed, nothing at the removal after 9; on the left: line 1, and 8 to 10.
+  const right: [number, number][] = [[3, 4], [9, 0]];
+  const left: [number, number][] = [[1, 1], [8, 10]];
+  expect(changedLines(right)).toEqual([[3, 4]]);
+  expect(contextLines(right, 12)).toEqual([[1, 2], [5, 12]]);
+  expect(contextLines(left, 10)).toEqual([[2, 7]]);
+  expect(contextLines([], 3)).toEqual([[1, 3]]);
+  expect(contextLines([[1, 3]], 3)).toEqual([]);
 });

@@ -92,8 +92,9 @@ export function themeOf(read: TokenReader): Theme {
       "diffEditor.removedLineBackground": diff.del,
       "diffEditor.insertedTextBackground": diff.addWord,
       "diffEditor.removedTextBackground": diff.delWord,
-      "diffEditorGutter.insertedLineBackground": diff.add,
-      "diffEditorGutter.removedLineBackground": diff.del,
+      // The gutter shows a bar by the code instead (styles/diff.css).
+      "diffEditorGutter.insertedLineBackground": none,
+      "diffEditorGutter.removedLineBackground": none,
       "diffEditorOverview.insertedForeground": alpha(ok, 0.6),
       "diffEditorOverview.removedForeground": alpha(stop, 0.6),
       "diffEditor.border": rule,

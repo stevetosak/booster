@@ -13,7 +13,7 @@
 import { getService, ILanguageService } from "@codingame/monaco-vscode-api/services";
 import * as monaco from "monaco-editor";
 import type { Cursor, Look, Stepped, TextEvents, Texts } from "../codeRoom";
-import { anchors, placeAt, stepTo, type ReviewPlace } from "./diff";
+import { anchors, changedLines, contextLines, placeAt, stepTo, type Lines, type ReviewPlace, type Span } from "./diff";
 import { textEdit } from "./edit";
 import { startEditor } from "./monaco";
 import { themeOf } from "./theme";
@@ -33,10 +33,14 @@ const keyOf = (dir: string, path: string) => `${dir}\n${path}`;
 /** How a text shows: alone, as a split review, or as the one side of a review. */
 type Mode = "editor" | "split" | "added" | "removed";
 
+/** The marks of a split review's sides: its context, which can recede, and the numbers of its changed lines. */
+const contextMark: monaco.editor.IModelDecorationOptions = { inlineClassName: "review-context" };
+const changedMark: monaco.editor.IModelDecorationOptions = { isWholeLine: true, lineNumberClassName: "review-number" };
+
 /** The marks of a one-sided review: a ground on each line and its number. */
 const sideMarks: Record<"added" | "removed", monaco.editor.IModelDecorationOptions> = {
-  added: { isWholeLine: true, className: "review-line add", marginClassName: "review-line add" },
-  removed: { isWholeLine: true, className: "review-line del", marginClassName: "review-line del" },
+  added: { isWholeLine: true, className: "review-line add", marginClassName: "review-gutter add", lineNumberClassName: "review-number" },
+  removed: { isWholeLine: true, className: "review-line del", marginClassName: "review-gutter del", lineNumberClassName: "review-number" },
 };
 
 /** Starts Monaco with booster's theme, from the page's tokens, and makes the editor in host. */
@@ -68,6 +72,8 @@ export class Editors implements Texts {
   private mode: Mode = "editor";
   /** The marks of the one-sided review on the screen. */
   private readonly marks: monaco.editor.IEditorDecorationsCollection;
+  /** The marks of the split review's sides. */
+  private readonly sides: { original: monaco.editor.IEditorDecorationsCollection; modified: monaco.editor.IEditorDecorationsCollection };
   /** Where the review on the screen goes once its diff is worked out. */
   private revealAt: "first" | "last" | null = null;
   /** A reload's own edit is no edit of the Operator's. */
@@ -105,6 +111,7 @@ export class Editors implements Texts {
     // The two sides scroll together, so the left one needs no scrollbar of its own.
     this.diff.getOriginalEditor().updateOptions({ scrollbar: { vertical: "hidden", verticalScrollbarSize: 0 } });
     const modified = this.diff.getModifiedEditor();
+    this.sides = { original: this.diff.getOriginalEditor().createDecorationsCollection(), modified: modified.createDecorationsCollection() };
     for (const ed of [this.editor, modified]) {
       ed.onDidBlurEditorText(() => events.blur());
       ed.onDidChangeCursorPosition(() => events.cursor());
@@ -113,6 +120,7 @@ export class Editors implements Texts {
     this.editor.onDidChangeModel(() => events.cursor());
     this.diff.onDidChangeModel(() => events.cursor());
     this.diff.onDidUpdateDiff(() => {
+      this.markSides();
       this.reveal();
       events.cursor();
     });
@@ -286,6 +294,27 @@ export class Editors implements Texts {
     if (this.mode !== "split") return [1];
     const changes = this.diff.getLineChanges();
     return changes && anchors(changes);
+  }
+
+  /** Marks the context and the changed lines of each side of the split review. */
+  private markSides(): void {
+    const changes = this.mode === "split" ? this.diff.getLineChanges() : null;
+    const original = this.diff.getOriginalEditor().getModel();
+    const modified = this.diff.getModifiedEditor().getModel();
+    if (!changes || !original || !modified) {
+      this.sides.original.clear();
+      this.sides.modified.clear();
+      return;
+    }
+    const mark = (spans: Span[], model: monaco.editor.ITextModel): monaco.editor.IModelDeltaDecoration[] => {
+      const range = ([from, to]: Lines) => new monaco.Range(from, 1, to, model.getLineMaxColumn(to));
+      return [
+        ...contextLines(spans, model.getLineCount()).map((l) => ({ range: range(l), options: contextMark })),
+        ...changedLines(spans).map((l) => ({ range: range(l), options: changedMark })),
+      ];
+    };
+    this.sides.original.set(mark(changes.map((c) => [c.originalStartLineNumber, c.originalEndLineNumber] as const), original));
+    this.sides.modified.set(mark(changes.map((c) => [c.modifiedStartLineNumber, c.modifiedEndLineNumber] as const), modified));
   }
 
   /** Marks every line of a one-sided review; nothing in any other mode. */

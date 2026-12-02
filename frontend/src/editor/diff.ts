@@ -10,6 +10,29 @@ export interface LineChange {
   modifiedEndLineNumber: number;
 }
 
+/** The lines a change spans on one side, first to last; an end of 0 means none on that side. */
+export type Span = readonly [start: number, end: number];
+
+/** A run of lines, first to last. */
+export type Lines = [from: number, to: number];
+
+/** The lines of one side that the changes span, as runs. */
+export function changedLines(spans: readonly Span[]): Lines[] {
+  return spans.filter(([start, end]) => end > 0).map(([start, end]): Lines => [start, end]);
+}
+
+/** The runs of lines of one side that no change spans: the context the review can let recede. */
+export function contextLines(spans: readonly Span[], lineCount: number): Lines[] {
+  const runs: Lines[] = [];
+  let next = 1;
+  for (const [start, end] of [...changedLines(spans)].sort((a, b) => a[0] - b[0])) {
+    if (start > next) runs.push([next, start - 1]);
+    next = Math.max(next, end + 1);
+  }
+  if (next <= lineCount) runs.push([next, lineCount]);
+  return runs;
+}
+
 /** Where the review on the screen is: the change at the cursor (0 above the first one), and how many there are. */
 export interface ReviewPlace {
   at: number;
