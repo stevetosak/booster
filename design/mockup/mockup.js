@@ -1,5 +1,6 @@
-// The mockup's behaviour: the Board of every Project, the Project rail, a
-// Project's two rooms, the tool windows, the overlays and the keys. Without it
+// The mockup's behaviour: the Board of every Project, the Project rail in the
+// Operator's own order, a Project's two rooms, the tool windows, the overlays
+// and the keys. Without it
 // the page shows the Board, as the window opens.
 (() => {
   const body = document.body;
@@ -48,6 +49,49 @@
     });
   }
 
+  // The rail is in the Operator's own order; the Board and Switch Project follow it.
+  const rail = document.querySelector(".rail[data-order]");
+  const railOrder = () => [...rail.querySelectorAll(".row")].map((r) => r.dataset.row);
+
+  function syncSwitch() {
+    const list = document.querySelector('.overlay[data-overlay="switch"] .results');
+    for (const name of railOrder()) list.append(list.querySelector(`[data-act="open:${name}"]`));
+  }
+
+  let dragged = null;
+  rail.addEventListener("dragstart", (ev) => {
+    dragged = ev.target.closest("li");
+    dragged.classList.add("dragging");
+    ev.dataTransfer.effectAllowed = "move";
+  });
+  rail.addEventListener("dragover", (ev) => {
+    const li = ev.target.closest("li");
+    if (!dragged || !li || li === dragged) return;
+    ev.preventDefault();
+    rail.querySelectorAll(".drop-before").forEach((x) => x.classList.remove("drop-before"));
+    li.classList.add("drop-before");
+  });
+  rail.addEventListener("drop", (ev) => {
+    const li = ev.target.closest("li");
+    ev.preventDefault();
+    if (dragged && li && li !== dragged) rail.insertBefore(dragged, li);
+  });
+  rail.addEventListener("dragend", () => {
+    dragged?.classList.remove("dragging");
+    rail.querySelectorAll(".drop-before").forEach((x) => x.classList.remove("drop-before"));
+    dragged = null;
+    syncSwitch();
+  });
+
+  // move shifts the focused rail row one place up or down, as a drag does.
+  function move(li, step) {
+    const to = step < 0 ? li.previousElementSibling : li.nextElementSibling?.nextElementSibling;
+    if (step < 0 && !to) return;
+    rail.insertBefore(li, to ?? null);
+    li.querySelector(".row").focus();
+    syncSwitch();
+  }
+
   // board shows the Board of every Project, the Project the Operator came from first.
   function board() {
     body.dataset.overlay = "";
@@ -55,9 +99,13 @@
     body.dataset.place = "board";
     body.dataset.tool = "projects";
     body.dataset.drawer = "";
+    // The Board keeps the rail's order, with the Project the Operator came from first.
     const tbody = document.querySelector(".btable tbody");
+    const order = railOrder();
+    [...tbody.querySelectorAll("tr")]
+      .sort((a, b) => order.indexOf(a.dataset.row) - order.indexOf(b.dataset.row))
+      .forEach((r) => { r.removeAttribute("aria-current"); tbody.append(r); });
     const row = tbody.querySelector(`tr[data-row="${before.project}"]`);
-    tbody.querySelectorAll("tr").forEach((r) => r.removeAttribute("aria-current"));
     if (row) { tbody.prepend(row); row.setAttribute("aria-current", "true"); }
     sync();
   }
@@ -154,6 +202,18 @@
 
   document.addEventListener("keydown", (ev) => {
     if (ev.key !== "Shift") clean = false;
+    // A focused rail row moves with Alt+Shift+Up and Down.
+    const li = document.activeElement?.closest(".rail[data-order] li");
+    if (li && ev.altKey && ev.shiftKey && !ev.ctrlKey && (ev.key === "ArrowUp" || ev.key === "ArrowDown")) {
+      ev.preventDefault();
+      return move(li, ev.key === "ArrowUp" ? -1 : 1);
+    }
+    // The editor takes JetBrains' editor keys while it has the focus: Ctrl+E is Recent.
+    const inEditor = body.dataset.place === "project" && body.dataset.room === "code" && body.dataset.view === "editor" && !body.dataset.overlay;
+    if (inEditor && ev.ctrlKey && !ev.shiftKey && !ev.altKey && ev.code === "KeyE") {
+      ev.preventDefault();
+      return overlay("recent");
+    }
     if (ev.key === "Escape") {
       if (body.dataset.overlay) set("overlay", "");
       else if (body.dataset.drawer) set("drawer", "");

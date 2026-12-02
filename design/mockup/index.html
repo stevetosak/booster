@@ -57,16 +57,16 @@
         <ul class="rail">
           <li><button class="row" type="button" data-act="board" data-row="board"><i data-lucide="square-kanban"></i><span class="name">Board</span><kbd class="end">Ctrl+Shift+B</kbd></button></li>
         </ul>
-        <ul class="rail" data-when="full error">
-          <li><button class="row" type="button" data-act="open:Authos" data-row="Authos"><span class="state none"></span><span class="name">Authos</span></button></li>
-          <li><button class="row" type="button" data-act="open:booster" data-row="booster" title="1 agent waits, 1 works"><span class="state waiting"></span><span class="name">booster</span><span class="end notes" title="2 open notes"><i data-lucide="notebook-pen"></i>2</span></button></li>
-          <li><button class="row" type="button" data-act="open:cloud-infra" data-row="cloud-infra" title="1 agent works"><span class="state working"></span><span class="name">cloud-infra</span></button></li>
-          <li><button class="row" type="button" data-act="open:doma" data-row="doma"><span class="state none"></span><span class="name">doma</span></button></li>
-          <li><button class="row" type="button" data-act="open:kalfa" data-row="kalfa" title="1 agent works, 1 is idle"><span class="state working"></span><span class="name">kalfa</span></button></li>
-          <li><button class="row" type="button" data-act="open:pult" data-row="pult"><span class="state none"></span><span class="name">pult</span></button></li>
-          <li><button class="row" type="button" data-act="open:symbiosis" data-row="symbiosis"><span class="state none"></span><span class="name">symbiosis</span></button></li>
-          <li><button class="row" type="button" data-act="open:tosak-docs" data-row="tosak-docs"><span class="state none"></span><span class="name">tosak-docs</span></button></li>
-          <li><button class="row" type="button" data-act="open:tosak-net" data-row="tosak-net"><span class="state none"></span><span class="name">tosak-net</span></button></li>
+        <ul class="rail" data-when="full error" data-order="own">
+          <li draggable="true"><button class="row" type="button" data-act="open:booster" data-row="booster" title="1 agent waits, 1 works"><span class="grip" title="Drag to move, or Alt+Shift+Up and Down"><i data-lucide="grip-vertical"></i></span><span class="state waiting"></span><span class="name">booster</span><span class="end notes" title="2 open notes"><i data-lucide="notebook-pen"></i>2</span></button></li>
+          <li draggable="true"><button class="row" type="button" data-act="open:kalfa" data-row="kalfa" title="1 agent works, 1 is idle"><span class="grip" title="Drag to move, or Alt+Shift+Up and Down"><i data-lucide="grip-vertical"></i></span><span class="state working"></span><span class="name">kalfa</span></button></li>
+          <li draggable="true"><button class="row" type="button" data-act="open:cloud-infra" data-row="cloud-infra" title="1 agent works"><span class="grip" title="Drag to move, or Alt+Shift+Up and Down"><i data-lucide="grip-vertical"></i></span><span class="state working"></span><span class="name">cloud-infra</span></button></li>
+          <li draggable="true"><button class="row" type="button" data-act="open:tosak-net" data-row="tosak-net"><span class="grip" title="Drag to move, or Alt+Shift+Up and Down"><i data-lucide="grip-vertical"></i></span><span class="state none"></span><span class="name">tosak-net</span></button></li>
+          <li draggable="true"><button class="row" type="button" data-act="open:pult" data-row="pult"><span class="grip" title="Drag to move, or Alt+Shift+Up and Down"><i data-lucide="grip-vertical"></i></span><span class="state none"></span><span class="name">pult</span></button></li>
+          <li draggable="true"><button class="row" type="button" data-act="open:Authos" data-row="Authos"><span class="grip" title="Drag to move, or Alt+Shift+Up and Down"><i data-lucide="grip-vertical"></i></span><span class="state none"></span><span class="name">Authos</span></button></li>
+          <li draggable="true"><button class="row" type="button" data-act="open:doma" data-row="doma"><span class="grip" title="Drag to move, or Alt+Shift+Up and Down"><i data-lucide="grip-vertical"></i></span><span class="state none"></span><span class="name">doma</span></button></li>
+          <li draggable="true"><button class="row" type="button" data-act="open:symbiosis" data-row="symbiosis"><span class="grip" title="Drag to move, or Alt+Shift+Up and Down"><i data-lucide="grip-vertical"></i></span><span class="state none"></span><span class="name">symbiosis</span></button></li>
+          <li draggable="true"><button class="row" type="button" data-act="open:tosak-docs" data-row="tosak-docs"><span class="grip" title="Drag to move, or Alt+Shift+Up and Down"><i data-lucide="grip-vertical"></i></span><span class="state none"></span><span class="name">tosak-docs</span></button></li>
         </ul>
         <div class="empty" data-when="empty"><strong>No Projects yet.</strong><span>Add a git repository you work in as a Project with the + above.</span></div>
         <div class="skeleton" data-when="loading"><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -439,12 +439,13 @@
         <p>So that a note goes out once. Two sends of one note at the same time would both find it open, and both would deliver it.</p>
         <p>With the lock, the second send waits, then finds the note sent and returns <code>ErrSent</code>. <code>TestANoteGoesOutOnce</code> starts 8 sends at once and expects one delivery.</p>
       </div>
+      <p class="a-src"><i data-lucide="bot"></i>Claude Code, read only, in the worktree of booster, 7 s. The sessions go on.</p>
       <div class="acts">
         <button class="btn primary" type="button"><i data-lucide="notebook-pen"></i>Keep as a note</button>
         <button class="btn" type="button" data-act="room:agents"><i data-lucide="bot"></i>Send to an agent</button>
       </div>
     </div>
-    <div class="ask-input"><i data-lucide="corner-down-left"></i><span>Ask more about the selected code</span></div>
+    <div class="ask-input"><i data-lucide="corner-down-left"></i><span>Ask more; the same run goes on</span></div>
   </aside>
 
   <nav class="stripe right" data-in="project" aria-label="Code tools">
@@ -494,15 +495,15 @@
   <div class="popup narrow">
     <label class="field"><i data-lucide="layout-grid"></i><span class="visually-hidden">Project</span><input type="text" name="project" placeholder="A Project’s name" autocomplete="off" spellcheck="false"></label>
     <div class="results">
-      <button class="row" type="button" data-act="open:Authos"><span class="state none"></span><span class="name">Authos</span><span class="where end">no sessions</span></button>
       <button class="row" type="button" aria-current="true" data-act="open:booster"><span class="state waiting"></span><span class="name">booster</span><span class="where end">3 sessions, 1 waits</span></button>
-      <button class="row" type="button" data-act="open:cloud-infra"><span class="state working"></span><span class="name">cloud-infra</span><span class="where end">1 session</span></button>
-      <button class="row" type="button" data-act="open:doma"><span class="state none"></span><span class="name">doma</span><span class="where end">no sessions</span></button>
       <button class="row" type="button" data-act="open:kalfa"><span class="state working"></span><span class="name">kalfa</span><span class="where end">2 sessions</span></button>
+      <button class="row" type="button" data-act="open:cloud-infra"><span class="state working"></span><span class="name">cloud-infra</span><span class="where end">1 session</span></button>
+      <button class="row" type="button" data-act="open:tosak-net"><span class="state none"></span><span class="name">tosak-net</span><span class="where end">no sessions</span></button>
       <button class="row" type="button" data-act="open:pult"><span class="state none"></span><span class="name">pult</span><span class="where end">no sessions</span></button>
+      <button class="row" type="button" data-act="open:Authos"><span class="state none"></span><span class="name">Authos</span><span class="where end">no sessions</span></button>
+      <button class="row" type="button" data-act="open:doma"><span class="state none"></span><span class="name">doma</span><span class="where end">no sessions</span></button>
       <button class="row" type="button" data-act="open:symbiosis"><span class="state none"></span><span class="name">symbiosis</span><span class="where end">no sessions</span></button>
       <button class="row" type="button" data-act="open:tosak-docs"><span class="state none"></span><span class="name">tosak-docs</span><span class="where end">no sessions</span></button>
-      <button class="row" type="button" data-act="open:tosak-net"><span class="state none"></span><span class="name">tosak-net</span><span class="where end">no sessions</span></button>
     </div>
     <footer><span>Enter opens</span><span>Ctrl+Shift+B shows the Board</span></footer>
   </div>
@@ -529,7 +530,7 @@
       <button class="row" type="button" data-act="session:test"><span class="state waiting"></span><span class="name">Booster notes test</span><span class="where end">booster, Claude Code</span></button>
       <button class="row" type="button" data-act="session:kpi"><span class="state working"></span><span class="name">Space form</span><span class="where end">kalfa, pi</span></button>
     </div>
-    <footer><span>Ctrl+Shift+E again moves down</span><span>Enter opens</span></footer>
+    <footer><span>Ctrl+Shift+E again moves down</span><span>Ctrl+E in the editor</span><span>Enter opens</span></footer>
   </div>
 </div>
 
