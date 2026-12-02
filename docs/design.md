@@ -98,7 +98,14 @@ on the left stripe, Ask about code on the right. Each side panel folds
 sideways to its edge. Overlays open over any
 place: **Search Everywhere** (Projects, Files, Symbols, Sessions, Notes,
 Actions), **Switch Project**, **Recent** (sessions and files together, with a
-Changed view) and the **note box**.
+Changed view) and the **note box**. Search Everywhere's Files are those of the
+checkout on the screen, so the Board and Folders have none, and every group
+matches with VS Code's fuzzyScorer, which the editor's packages carry. The
+Changed view is what the agents touched last: the changed files of every
+checkout with a session, newest first. **Find in files** is a popup as in
+JetBrains: the text with Match case, Words, Regex and a file mask, the hits as
+file and line with the match marked, and a preview of the selected one; Enter
+opens the file at the match, and the next Ctrl+Shift+F shows the last search.
 
 **Ask about code** answers in a drawer on the right of the code room. booster
 runs headless Claude Code (`claude -p`) once in the Project's worktree with
@@ -110,7 +117,10 @@ worktree are not touched. The answer is kept as a note or sent to an agent.
 Rejected on the way: a Projects home of live blocks with terminal previews
 (too much per Project, "unintuitive and cluttered"), Project tabs on top like
 Herdr workspaces, the Board and the notes as tool windows hidden on a stripe,
-and the notes as a Board column. For the Board itself: a table with Tasks and Plans in separate
+the notes as a Board column, and find in files as a tool window or as a popup
+that pins to one. For search: every Project's files in Search Everywhere
+(after the current one's), and Recent's Changed view cut to the shown
+checkout. For the Board itself: a table with Tasks and Plans in separate
 columns (a Task's Plan did not show), a card per Project with the Tasks under
 their Plans (clear, but tall), and every Task by when it was last worked on
 (Plans only as a fold).
@@ -227,7 +237,9 @@ Elsewhere under a new name. New in the core:
   agent's turn ends, while it works and after a save, for the room switch,
   the Changes tool window and the review; language servers, one per worktree and
   language, from a table that maps a language to its command;
-- for the overlays: text search through ripgrep, and the recent list of
+- for the overlays: a checkout's paths and text search through ripgrep, the
+  changed files of every checkout with a session, the folders on disk whose
+  path starts with what New session's field holds, and the recent list of
   sessions, files and folders, kept across a restart of the window;
 - for Ask: one headless Claude Code run per question in the worktree, with
   read-only tools, its output streamed to the page and resumed for a
