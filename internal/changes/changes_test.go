@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stevetosak/booster/internal/files"
 	"github.com/stevetosak/booster/internal/gittest"
@@ -191,6 +192,34 @@ func TestParseDiffRefusesWhatGitDoesNotPrint(t *testing.T) {
 	} {
 		if _, err := parseDiff(out); err == nil {
 			t.Errorf("%q: no error", out)
+		}
+	}
+}
+
+func TestLastChange(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "a", "b"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "a", "f.txt"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	file, folder := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC), time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC)
+	for name, at := range map[string]time.Time{"a/f.txt": file, "a/b": folder} {
+		if err := os.Chtimes(filepath.Join(dir, name), at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		path string
+		want time.Time
+	}{
+		{"a/f.txt", file},              // its own time
+		{"a/b/gone.txt", folder},       // removed: its folder's
+		{"a/b/c/gone/deep.go", folder}, // removed with its folders: the nearest one left
+	} {
+		if got := LastChange(dir, File{Path: tc.path}); !got.Equal(tc.want) {
+			t.Errorf("LastChange(%s) = %v, want %v", tc.path, got, tc.want)
 		}
 	}
 }

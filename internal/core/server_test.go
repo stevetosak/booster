@@ -20,6 +20,7 @@ import (
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/project"
+	"github.com/stevetosak/booster/internal/recent"
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/session/ptyhost"
 )
@@ -68,13 +69,17 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	if err != nil {
 		t.Fatal(err)
 	}
+	recents, err := recent.Open(filepath.Join(dir, "recent.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	f := feed.New(feed.Sources{Sessions: host.List, Projects: projects.Overview, Notes: store.List})
 	changed = f.Changed
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	go f.Run(ctx)
 	cfg := Config{
-		Paths: p, Backend: host, PageOrigin: testOrigin, Projects: projects, Feed: f, Notes: store, Focus: focus,
+		Paths: p, Backend: host, PageOrigin: testOrigin, Projects: projects, Feed: f, Notes: store, Recent: recents, Focus: focus,
 		Board: board.New(board.Sources{Kalfa: &kalfa.Client{Command: fakeKalfa(t, dir)}, Projects: projects.Overview, Sessions: host.List, Home: dir}),
 	}
 	for _, change := range set {

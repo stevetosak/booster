@@ -25,6 +25,7 @@ import (
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/project"
+	"github.com/stevetosak/booster/internal/recent"
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/session/ptyhost"
 	"github.com/stevetosak/booster/internal/shellenv"
@@ -93,6 +94,10 @@ func runCore(e env, args []string) error {
 	if err != nil {
 		return err
 	}
+	recents, err := recent.Open(filepath.Join(state, "recent.json"))
+	if err != nil {
+		return err
+	}
 	feeds = feed.New(feed.Sources{Sessions: func() []session.Info { return host.List() }, Projects: projects.Overview, Notes: inbox.List})
 	host = ptyhost.New(ptyhost.Options{
 		Programs:  programs(files),
@@ -115,6 +120,7 @@ func runCore(e env, args []string) error {
 		}),
 		Feed:       feeds,
 		Notes:      inbox,
+		Recent:     recents,
 		Focus:      watcher.Focus,
 		PageOrigin: window.PageOrigin,
 	})

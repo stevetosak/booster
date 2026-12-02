@@ -15,10 +15,12 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/stevetosak/booster/internal/files"
 	"github.com/stevetosak/booster/internal/gitcli"
@@ -256,4 +258,20 @@ func BaseText(dir, base, name string) (string, error) {
 		return "", files.ErrNotText
 	}
 	return string(b), nil
+}
+
+// LastChange is when a changed file last changed on disk: its own time, or
+// for a removed file the time of its nearest folder that is left, which its
+// removal changed. It is the zero time when neither can be read.
+func LastChange(dir string, f File) time.Time {
+	name := filepath.Join(dir, filepath.FromSlash(f.Path))
+	for {
+		if info, err := os.Lstat(name); err == nil {
+			return info.ModTime()
+		}
+		if name == dir || len(name) <= len(dir) {
+			return time.Time{}
+		}
+		name = filepath.Dir(name)
+	}
 }
