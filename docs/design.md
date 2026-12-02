@@ -141,6 +141,7 @@ and code in JetBrains Mono. The window is dark only.
 | `rule`, `rule-strong` | dividers; `edge` is the 3:1 edge of a field |
 | `accent` | the current place, the focus, a primary action |
 | `working`, `waiting`, `idle` | the agent states |
+| `unsaved` | the dot on a file tab whose edits are not saved yet, a violet that no other mark uses |
 | `ok`, `stop` | done and added lines; a fault and removed lines |
 | `git-modified`, `git-added`, `git-untracked` | files in the tree and the changes |
 | `diff-add`, `diff-del` and their `-word` forms | the review's line and word grounds |

@@ -30,7 +30,7 @@
 .code-room .tab[aria-selected="true"] { background: var(--color-paper); }
 .code-room .tab svg { flex: none; width: 15px; height: 15px; color: var(--color-muted); }
 .code-room .tab .trouble { color: var(--color-stop); }
-.code-room .tab .x .dot { display: none; width: 8px; height: 8px; border-radius: 50%; background: var(--color-ink-2); }
+.code-room .tab .x .dot { display: none; width: 8px; height: 8px; border-radius: 50%; background: var(--color-unsaved); }
 .code-room .tab.dirty .x { visibility: visible; }
 .code-room .tab.dirty .x svg { display: none; }
 .code-room .tab.dirty .x .dot { display: block; }
