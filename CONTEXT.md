@@ -14,9 +14,9 @@ _Avoid_: user (in design text), owner
 A code base the Operator works on, opened by name from booster, not by folder; it may span a main checkout and its worktrees.
 _Avoid_: folder, workspace, repo (when the unit of work is meant)
 
-**Elsewhere**:
-The place in booster of the sessions whose folder is in no Project.
-_Avoid_: other, home, default project
+**Folders**:
+The place in booster of the Agent sessions whose folder is in no Project; a new session there asks for its folder.
+_Avoid_: Elsewhere (its old name), other, home, default project
 
 **Agent session**:
 One running agent (Claude Code or pi) in its own PTY, owned by the session host and shown in an IDE terminal tab.
@@ -25,6 +25,10 @@ _Avoid_: pane, agent (when the running instance is meant)
 **Agent state**:
 What an Agent session does now, as the agent reports it: starting, working, waiting for the Operator (it asks something) or idle (its turn ended).
 _Avoid_: status (in design text), busy, blocked
+
+**Room**:
+One of a Project's two views that fill the window, one key apart: the agents' room (its Agent sessions as tabs and a terminal) and the code room (the editor and the review).
+_Avoid_: mode, workspace
 
 **Core**:
 The headless booster service that owns Projects, Agent sessions, Actions, agentic config, analytics and the Board; every UI talks to it.

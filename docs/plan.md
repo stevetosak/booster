@@ -33,7 +33,7 @@ no separate Herdr or ttt window.
 | 10 | UI framework | React with TypeScript; the editor and the terminal are imperative widgets inside it |
 | 11 | Wails on Ubuntu 22.04 | The GTK3 build tag (WebKitGTK 4.1): the default GTK4 backend needs GTK 4.10+, the laptop has 4.6.9 (2026-11-22) |
 | 12 | How clients reach the core | One HTTP/WebSocket API on two listeners: a Unix socket (mode 0600) for local tools, and loopback TCP with a token for the window's page, which talks to the core directly (2026-11-22) |
-| 13 | Scope of Part 3 | The core and a minimal window; Part 3 ends when booster replaces Herdr for a day of work, Part 4 when it replaces ttt; kalfa's herdr Module sees only Herdr until a later part (2026-11-22) |
+| 13 | Scope of Parts 3 and 4 | The core and a minimal window; Part 3 ends when booster replaces Herdr for a day of work; kalfa's herdr Module sees only Herdr until a later part (2026-11-22). Part 4 replaces ttt and ends when the Operator says so: booster is their main tool from 2026-12-02, and what they find while they use it is fixed as they go (2026-12-02) |
 | 14 | Agents across a core restart | The core owns the PTYs; each agent gets a session id at start and is started again with resume after a core restart; a development build runs as a separate instance; a holder process per session stays a later option behind `session.Backend` (2026-11-22) |
 | 15 | How booster knows a Project | An own registry (`$XDG_CONFIG_HOME/booster/projects.json`: name and main checkout), worktrees from `git worktree list`, the kalfa project key computed as kalfa does, a one-time import of `~/Projects/Active` (2026-11-22) |
 | 16 | How the Board reads kalfa | Through kalfa's CLI, with new `--json` output; booster does not read kalfa's files (2026-11-22) |
@@ -43,12 +43,15 @@ no separate Herdr or ttt window.
 | 20 | How fresh the Board is | The core keeps each Project's answer and runs kalfa again only when a client asks and the answer is older than 60 s or the client forces it, at most 4 kalfa at once, one read for all clients. A full read of 9 Projects took 1.1 s and 5.3 s of CPU, so the window's 2 s poll cannot carry it. Watching kalfa's folders would tie booster to its file layout; a batch command in kalfa may come later behind the same API (2026-12-01) |
 | 21 | The core's environment | A core not started through a terminal runs the login shell once and gives its environment to kalfa and the sessions: the desktop session's PATH has Node 14, on which kalfa does not start. Own code; `haroldadmin/pathfix` (last change 2020) appends the shell's PATH, so the old Node would still win (2026-12-01) |
 | 22 | The rules of the agent state | A single Esc ends waiting; Ctrl+C does not, since Claude Code 2.1.333 keeps a permission and a question open on it. A No by Enter stays waiting until the next prompt. A finished turn with background tasks is idle with their count. A new agent session id (`/clear`, `/new`) is saved for the resume. Rejected: the hooks alone (Esc fires none), the title alone (a question and a finished turn look the same), and reading the transcript or the screen (undocumented formats) (2026-12-01) |
-| 23 | The window's shape | The Projects on the left, each with its strongest agent state, and the sessions of the selected one as tabs on top, its worktrees included; Elsewhere holds the sessions of other folders. A tab has the program's title or the Operator's name, which the core saves; the order is the start order, and closing a working or waiting agent asks once. Direct keys (Ctrl+Shift+letter, which xterm.js sends nothing for) and no prefix. The Board shows the open Tasks and folds the rest, and a click on a Task goes to its session, or starts one in its worktree. Rejected: a tree without tabs, a Project drop-down (it may come in Part 4), a prefix key, a Board click that sends a prompt (an Action, a later part) (2026-12-01) |
+| 23 | The window's shape | The window opens on the Board of every Project. A rail on the left has the Board as its first row, then the Projects in the Operator's own order, each with its strongest agent state, and last Folders, the sessions of folders in no Project (once Elsewhere). The selected Project's sessions are tabs on top, its worktrees included, and its two rooms, agents and code, are one key apart. A tab has the program's title or the Operator's name, which the core saves; the order is the start order, and closing a working or waiting agent asks once. Direct keys (Ctrl+Shift+letter, which xterm.js sends nothing for) and no prefix. A click on a Task on the Board goes to its session, or starts one in its worktree. The full design is [design.md](design.md). Rejected: a tree without tabs, a prefix key, a Board click that sends a prompt (an Action, a later part), a Projects home with terminal previews, Project tabs on top as in Herdr (2026-12-01; the rail, the Board first and Folders 2026-12-02) |
 | 24 | Notifications | The core sends them over D-Bus (`godbus`, already in the build through Wails) when an agent starts to wait or ends its turn, unless the window shows that session in focus; sound only for waiting; a click opens the session. The core is the only part that sees each change when the window is closed, which Wails' notification service does not cover (2026-12-01) |
 | 25 | The window's terminals and state | Every session stays attached and only the shown terminal has the WebGL renderer, since WebKitGTK keeps 16 WebGL contexts per page; the core pushes the state over one WebSocket; the page's logic is tested with Vitest (2026-12-01) |
 | 26 | What else the day needs | In the window step: copy and paste, OSC 52 (write only), links in the browser, one window per instance, a desktop entry in `make install`. The Action prompt bar and the folder field leave the window, the prompt API stays. Splits, drag and drop and themes stay out (2026-12-01) |
 | 27 | Where the core runs | The window starts the core as its own transient systemd user service per instance (`booster-core`, `booster-<instance>-core`) through `systemd-run --user`, with the window's environment, and forks it only without a user systemd. A fork stayed in the cgroup of what started the window: GNOME moves only the window into its app scope, so the core and every agent sat in GNOME Shell's own service, which ends all its processes when the shell crashes, and from a terminal in Herdr they sat in Herdr's service (2026-12-01) |
-| 28 | Notes | The Operator writes an idea down with Ctrl+Shift+N, one note per idea, in their own words; the core keeps the notes as a raw inbox per instance, apart from kalfa's shaped deferred list, and shows them in their own view, not on the Board. A note reaches an agent through Send: typed into an agent session of its Project, or as the first prompt of a new one, in a frame that says where the Operator was; the core marks it sent only once it arrived. Rejected: notes as kalfa deferred items (raw text in a shaped list, no sent state), a running notepad per Project (no state per idea), an agent that pulls the notes by itself (2026-12-01) |
+| 28 | Notes | The Operator writes an idea down with Ctrl+Shift+N, one note per idea, in their own words; the core keeps the notes as a raw inbox per instance, apart from kalfa's shaped deferred list, and the window shows them in a pane of their own on the Board page, apart from kalfa's items, the current Project first (2026-12-02). A note reaches an agent through Send: typed into an agent session of its Project, or as the first prompt of a new one, in a frame that says where the Operator was; the core marks it sent only once it arrived. Rejected: notes as kalfa deferred items (raw text in a shaped list, no sent state), a running notepad per Project (no state per idea), an agent that pulls the notes by itself (2026-12-01) |
+| 29 | The full window | Shaped in three rounds of a clickable mockup ([design.md](design.md), `design/mockup/`): the Board as Now, then Projects (the live work as tiles, then one line per Plan in each Project); an agent's state with one mark and colour everywhere, amber only for waiting and magenta only for the current place and the focus; a tosak theme, dark only, at JetBrains' density; Ctrl+Shift+letter for booster's own commands in both rooms, and JetBrains' editor keys while the editor has the focus (2026-12-02) |
+| 30 | Code navigation | Language servers that the core starts, one per worktree and language from a table of languages, connected to Monaco through `monaco-languageclient`: gopls and typescript-language-server in Part 4, for the Go and TypeScript of the Operator's Projects. Rejected: TypeScript only (most of booster, cloud-infra and pult is Go), and tree-sitter outlines only (less than ttt has today) (2026-12-02) |
+| 31 | Ask about code | One headless Claude Code run (`claude -p`) per question in the Project's worktree, with read-only tools and the selected lines as the prompt; the answer streams into a drawer and a follow-up goes on in the same run. It is not an Agent session, and the sessions in the worktree are not touched. Rejected: the worktree's Agent session (the question interrupts its work or waits behind it, and the answer stays in the terminal), and a direct model API call (a paid call per question with an API key, and the model cannot read more of the code) (2026-12-02) |
 
 ## 1. Platform spike
 
@@ -84,7 +87,7 @@ every Project.
 
 The core leaves the spike and becomes `booster core`, the long-lived service
 in the booster binary. The window stays minimal; the IDE layout comes with the
-shell and the editor in Part 4, which ends when booster replaces ttt. During
+shell and the editor in Part 4, which replaces ttt. During
 this part kalfa's herdr Module (`kalfa board`, the successor tab, `kalfa
 space`) still sees only Herdr (see 13).
 
@@ -97,11 +100,30 @@ space`) still sees only Herdr (see 13).
 - [x] The minimal window: a Project switcher, session tabs per Project, the Board as a list (see 23 to 26). The Operator's check passed: Projects by name, Claude Code, pi and shell tabs started, switched, renamed and ended, each agent's state in every Project, the Board, the sessions across a restart of the window, and the notifications with a click that brings the window to the front. GNOME Shell 42 hands the program no activation token for that click, so the window raises itself with the X server's current time. Not proven yet: two monitors. Three older faults of the core were fixed on the way: a PTY that could open another terminal (creack/pty pinned after 1.1.24), a session's programs that outlived their tab, and windows that saw the sessions end in a stop.
 - [ ] The Operator's one-day check without Herdr.
 
+## 4. The shell and the editor
+
+**Done when:** the Operator says the window is done. booster is their main
+tool from 2026-12-02; what they find while they use it is fixed as they go
+(see 13).
+
+The full window of [design.md](design.md) replaces the minimal one of Part
+3, the frame first, so that the Operator works in the new frame while the
+code room grows behind the room switch. Each step reaches main and the main
+instance, and the core gets what each step needs with it (design.md, What
+the core needs).
+
+- [ ] The UI and UX design of the full window: the places, the attention model, the look and the keys ([design.md](design.md), the mockup in `design/mockup/`; see 29).
+- [ ] The frame: the rail in the Operator's own order (saved by the core) with Folders last (Elsewhere renamed in the core, the CLI and the README), the Board as Now, then Projects with each Task's last Section, the Notes pane, the top bar with the room switch, the status bar, the theme's tokens and its loading, empty and core-lost states.
+- [ ] The code room: Monaco with the chosen `monaco-vscode-api` services (see 7), open files as tabs, the breadcrumb and the Files tool window; the core serves a worktree's files (the tree, a file's text, a save) and reports the files the agents change.
+- [ ] Changes and the review: the git state of each worktree in the core, the Changes tool window, the counts on the room switch and the tab strip, and the review as a split diff with F7 and Shift+F7.
+- [ ] Search Everywhere, Recent and Switch Project: Projects, files, sessions, notes and actions; text search through ripgrep; the recent list of sessions, files and folders in the core.
+- [ ] Code navigation: gopls and typescript-language-server from the core (see 30), with go to definition, references, hover and the Symbols of Search Everywhere.
+- [ ] Ask about code: the run in the core and the drawer, with Note and Send to a session for its answer (see 31).
+
 ## Later parts
 
-Shaped after Part 3, each with its own Done when line: the shell and the
-editor (Part 4, done when booster replaces ttt), Actions with the first
-default Action ("Generate run configuration"), agentic config, usage
+Shaped after Part 4, each with its own Done when line: Actions with the
+first default Action ("Generate run configuration"), agentic config, usage
 analytics from kalfa's meter with optional Langfuse export, the classic IDE
-services, and a kalfa Module that reaches booster's sessions as the herdr
-Module reaches Herdr's.
+services (debugger, run configurations), and a kalfa Module that reaches
+booster's sessions as the herdr Module reaches Herdr's.

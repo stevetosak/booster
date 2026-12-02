@@ -20,8 +20,9 @@ sessions, Tasks and notes.
 The window opens on the **Board of every Project**, which answers two
 questions at a glance: what is being worked on now, and where each Project
 stands. **Now** shows the live work as tiles, one per session that works or
-waits: its Project, its Task and the Task's last Section (what was done
-last), or for a waiting agent what it asks; the waiting ones come first.
+waits: its Project (or its folder, for a session in Folders), its Task and
+the Task's last Section (what was done last), or for a waiting agent what it
+asks; the waiting ones come first.
 Below, each Project with open work has a block with one line per Plan: its
 title, a meter of done steps, and its Task with its state and when it was
 last worked on, or "no Task". Plans with a Task come first, by when the Task
@@ -45,16 +46,29 @@ end. Rows never move by themselves. Each row carries one mark, the strongest
 agent state of the Project, and a count of its open notes. Switch Project and
 the Board keep the same order, so there is one order to learn.
 
+Below the Projects, under a rule, the last row is **Folders**: the sessions
+whose folder is in no Project, for work that belongs to no code base (an
+upgrade of the laptop, a look into a folder). Its tabs name their folder, and
+it has the agents' room only, since it has no worktree to read. Its New
+session asks for the folder, completed as it is typed and with the folders
+used before; a folder that holds a repository offers to become a Project.
+
 A **Project** fills the window with one of its two rooms, one key apart:
 
 - The **agents' room** shows the Project's sessions as tabs (state mark, name,
-  close) and the selected session's terminal. A button at the end of the tab
+  close) and the selected session's terminal. New session (Ctrl+Shift+T or
+  the + after the tabs) picks what runs (Claude Code, pi or a shell) and the
+  checkout: the main one or a worktree. A button at the end of the tab
   strip counts the worktree's changes ("4 files +26 -6") and opens their
   review in the code room. The rail stays open here by default.
 - The **code room** shows open files as tabs, the editor with its breadcrumb
   and the session that changed the file, and the review as a split diff with
   F7 and Shift+F7 between changes. Files and Changes ("since main, by the
   session …") are its tool windows. Selected lines offer Ask why and Note.
+  The editor edits and saves; a file that an agent changes on disk reloads
+  in its tab, unless the tab holds unsaved edits, which it then marks.
+  Go to definition, references, hover and the Symbols of Search Everywhere
+  come from language servers (gopls and typescript-language-server first).
 
 The room switch in the middle of the top bar carries what the other room
 holds: the Agents side shows how many agents wait, the Code side how many
@@ -80,8 +94,7 @@ worktree are not touched. The answer is kept as a note or sent to an agent.
 Rejected on the way: a Projects home of live blocks with terminal previews
 (too much per Project, "unintuitive and cluttered"), Project tabs on top like
 Herdr workspaces, the Board and the notes as tool windows hidden on a stripe,
-the notes as a Board column, and the Elsewhere place for folders outside any
-Project. For the Board itself: a table with Tasks and Plans in separate
+and the notes as a Board column. For the Board itself: a table with Tasks and Plans in separate
 columns (a Task's Plan did not show), a card per Project with the Tasks under
 their Plans (clear, but tall), and every Task by when it was last worked on
 (Plans only as a fold).
@@ -182,16 +195,21 @@ shows Core lost; the sessions come back when the core does.
 
 ## What the core needs
 
-Most of the window reads what the core already serves: Projects, sessions and
-their state, the Board, notes and notifications. Five things are new:
+Most of the frame reads what the core already serves: Projects, sessions and
+their state, the Board, notes and notifications. Folders is Part 3's
+Elsewhere under a new name. New in the core:
 
-- the rail's order, saved in the Project registry and changed through the API;
-- each Task's last Section on the Board, which kalfa's JSON has
-  (`sectionTitles`) and the core's kalfa types drop today;
-- the git state of each worktree (changed files with their counts, the diff
-  against the main branch, the session that works in the worktree) for the room
-  switch, the Changes tool window and the review;
-- the Ask run: one headless Claude Code per question in the worktree, with
+- for the frame: the rail's order, saved in the Project registry and changed
+  through the API; each Task's last Section on the Board, which kalfa's JSON
+  has (`sectionTitles`) and the core's kalfa types drop today;
+- for the code room: a worktree's files (the tree, a file's text, a save) and
+  a watch that reports the files the agents change; the git state of each
+  worktree (changed files with their counts, the diff against the main
+  branch, the session that works in the worktree) for the room switch, the
+  Changes tool window and the review; language servers, one per worktree and
+  language, from a table that maps a language to its command;
+- for the overlays: text search through ripgrep, and the recent list of
+  sessions, files and folders, kept across a restart of the window;
+- for Ask: one headless Claude Code run per question in the worktree, with
   read-only tools, its output streamed to the page and resumed for a
-  follow-up;
-- the recent list of sessions and files, kept across a restart of the window.
+  follow-up.
