@@ -325,7 +325,11 @@ export function App() {
           )}
         </main>
         <StatusBar
-          place={onBoard ? { board: true, projects: ui.feed?.projects.length ?? 0, sessions: sessions.length } : { board: false, branch: place.branch, dir: shortHome(place.dir) }}
+          place={
+            onBoard
+              ? { board: true, counts: ui.feed && { projects: ui.feed.projects.length, sessions: sessions.length } }
+              : { board: false, branch: place.branch, dir: shortHome(place.dir) }
+          }
           working={counts.working}
           waiting={counts.waiting}
           lost={!connected}

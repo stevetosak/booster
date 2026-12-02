@@ -4,8 +4,8 @@ import { keepFocus } from "./input";
 import { StateMark } from "./StateMark";
 
 interface Props {
-  /** The Board, or a group with its branch and folder. */
-  place: { board: true; projects: number; sessions: number } | { board: false; branch: string; dir: string };
+  /** The Board with its counts (none before the first feed), or a group with its branch and folder. */
+  place: { board: true; counts: { projects: number; sessions: number } | null } | { board: false; branch: string; dir: string };
   working: number;
   waiting: number;
   lost: boolean;
@@ -18,9 +18,11 @@ export function StatusBar({ place, working, waiting, lost, onBoard, onNextWaitin
   return (
     <footer className="status" onMouseDown={keepFocus}>
       {place.board ? (
-        <span className="item">
-          {plural(place.projects, "Project", "Projects")}, {plural(place.sessions, "session", "sessions")}
-        </span>
+        place.counts && (
+          <span className="item">
+            {plural(place.counts.projects, "Project", "Projects")}, {plural(place.counts.sessions, "session", "sessions")}
+          </span>
+        )
       ) : (
         <>
           {place.branch && (

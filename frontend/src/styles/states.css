@@ -7,7 +7,8 @@
 .skeleton i:nth-child(3n) { width: 60%; }
 .skeleton i:nth-child(3n+1) { width: 85%; }
 .skeleton i:nth-child(3n+2) { width: 72%; }
-.banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); padding: var(--space-xs) var(--space-md); background: var(--color-stop-ground); color: var(--color-ink); flex: none; overflow-wrap: anywhere; }
-.banner svg { color: var(--color-stop); }
+.banner { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-xs) var(--space-md); background: var(--color-stop-ground); color: var(--color-ink); flex: none; overflow-wrap: anywhere; }
+.banner svg { flex: none; color: var(--color-stop); }
+.banner > span { flex: 1; min-width: 0; }
 .banner .btn { margin-left: auto; height: 28px; }
 .lost-note { position: absolute; right: var(--space-sm); top: var(--space-sm); z-index: var(--z-raised); padding: var(--space-2xs) var(--space-sm); border-radius: var(--radius-ctl); background: var(--color-paper-3); color: var(--color-ink-2); }
