@@ -1,6 +1,7 @@
 package changes
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -138,6 +139,20 @@ func TestDetachedMainCheckout(t *testing.T) {
 	}
 	if c.Base != at || c.Since != at[:7] || len(c.Files) != 0 {
 		t.Fatalf("got base %q since %q files %+v", c.Base, c.Since, c.Files)
+	}
+}
+
+// TestACleanCheckoutHasAnEmptyList encodes the files of a checkout with no
+// changes as [], which the window reads as a list.
+func TestACleanCheckoutHasAnEmptyList(t *testing.T) {
+	app, _ := repo(t)
+	c, err := Read(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := json.Marshal(c)
+	if err != nil || !strings.Contains(string(b), `"files":[]`) {
+		t.Fatalf("a clean checkout encodes as %s, %v; want \"files\":[]", b, err)
 	}
 }
 

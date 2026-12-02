@@ -77,6 +77,9 @@ func Read(dir string) (Changes, error) {
 		return Changes{}, err
 	}
 	list = append(list, news...)
+	if list == nil {
+		list = []File{} // the window reads a list: a clean checkout has an empty one, not null
+	}
 	slices.SortFunc(list, func(a, b File) int { return strings.Compare(a.Path, b.Path) })
 	return Changes{Dir: dir, Base: base, Since: since, Files: list}, nil
 }
