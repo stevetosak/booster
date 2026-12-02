@@ -112,7 +112,7 @@ code room grows behind the room switch. Each step reaches main and the main
 instance, and the core gets what each step needs with it (design.md, What
 the core needs).
 
-- [ ] The UI and UX design of the full window: the places, the attention model, the look and the keys ([design.md](design.md), the mockup in `design/mockup/`; see 29).
+- [x] The UI and UX design of the full window: the places, the attention model, the look and the keys ([design.md](design.md), the mockup in `design/mockup/`; see 29). Shaped in three rounds of the mockup; the Operator approved it with these steps.
 - [ ] The frame: the rail in the Operator's own order (saved by the core) with Folders last (Elsewhere renamed in the core, the CLI and the README), the Board as Now, then Projects with each Task's last Section, the Notes pane, the top bar with the room switch, the status bar, the theme's tokens and its loading, empty and core-lost states.
 - [ ] The code room: Monaco with the chosen `monaco-vscode-api` services (see 7), open files as tabs, the breadcrumb and the Files tool window; the core serves a worktree's files (the tree, a file's text, a save) and reports the files the agents change.
 - [ ] Changes and the review: the git state of each worktree in the core, the Changes tool window, the counts on the room switch and the tab strip, and the review as a split diff with F7 and Shift+F7.

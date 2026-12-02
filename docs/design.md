@@ -2,7 +2,7 @@
 title: "booster: the design of the window"
 description: "The places of booster's full window (the Board of every Project, a Project with its agents' room and code room), how an agent asks for attention, the look as a tosak theme, the keys, and what the core needs for it."
 type: design
-status: proposed
+status: active
 topics: [ide, ui]
 ---
 
