@@ -16,6 +16,8 @@
     pult: { branch: "main", dir: "~/Projects/Active/pult", sessions: [] },
     symbiosis: { branch: "main", dir: "~/Projects/Active/symbiosis", sessions: [] },
     "tosak-docs": { branch: "main", dir: "~/Projects/Active/tosak-docs", sessions: [] },
+    // The sessions in folders outside every Project; each tab names its folder.
+    Folders: { branch: "", dir: "~", sessions: ["upgrade", "dl"] },
   };
   const projectOf = {};
   for (const [name, p] of Object.entries(projects)) for (const s of p.sessions) projectOf[s] = name;
@@ -56,6 +58,7 @@
   function syncSwitch() {
     const list = document.querySelector('.overlay[data-overlay="switch"] .results');
     for (const name of railOrder()) list.append(list.querySelector(`[data-act="open:${name}"]`));
+    list.append(list.querySelector(".folders"));
   }
 
   let dragged = null;
@@ -132,6 +135,7 @@
   }
 
   function room(r) {
+    if (body.dataset.project === "Folders") r = "agents";
     if (body.dataset.room !== r) {
       toolOf[body.dataset.room] = body.dataset.tool;
       body.dataset.room = r;
@@ -177,7 +181,7 @@
       case "diff": open("booster"); room("code"); return set("view", "diff");
       case "editor": open("booster"); room("code"); return set("view", "editor");
       case "ask":
-        if (body.dataset.place !== "project") open("booster");
+        if (body.dataset.place !== "project" || body.dataset.project === "Folders") open("booster");
         room("code"); set("view", "editor");
         return set("drawer", body.dataset.drawer === "ask" ? "" : "ask");
       case "fold": {
@@ -249,6 +253,7 @@
     else if (ev.code === "KeyY") act("ask");
     else if (ev.code === "KeyJ") act("waiting");
     else if (ev.code === "KeyP") overlay("switch");
+    else if (ev.code === "KeyT") { if (inProject) overlay("new"); }
     else done = false;
     if (done) ev.preventDefault();
   }, true);

@@ -19,7 +19,7 @@
       <button class="widget" type="button" data-in="project" data-act="overlay:switch" title="Switch Project (Ctrl+Shift+P)">
         <strong data-bind="name">booster</strong><span class="chev"><i data-lucide="chevron-down"></i></span>
       </button>
-      <button class="widget" type="button" data-in="project" title="The worktree and its branch">
+      <button class="widget" type="button" data-in="project" data-git title="The worktree and its branch">
         <i data-lucide="git-branch"></i><span class="label" data-bind="branch">design/ui-ux</span><span class="chev"><i data-lucide="chevron-down"></i></span>
       </button>
     </div>
@@ -67,6 +67,9 @@
           <li draggable="true"><button class="row" type="button" data-act="open:doma" data-row="doma"><span class="grip" title="Drag to move, or Alt+Shift+Up and Down"><i data-lucide="grip-vertical"></i></span><span class="state none"></span><span class="name">doma</span></button></li>
           <li draggable="true"><button class="row" type="button" data-act="open:symbiosis" data-row="symbiosis"><span class="grip" title="Drag to move, or Alt+Shift+Up and Down"><i data-lucide="grip-vertical"></i></span><span class="state none"></span><span class="name">symbiosis</span></button></li>
           <li draggable="true"><button class="row" type="button" data-act="open:tosak-docs" data-row="tosak-docs"><span class="grip" title="Drag to move, or Alt+Shift+Up and Down"><i data-lucide="grip-vertical"></i></span><span class="state none"></span><span class="name">tosak-docs</span></button></li>
+        </ul>
+        <ul class="rail" data-when="full error">
+          <li><button class="row" type="button" data-act="open:Folders" data-row="Folders" title="Sessions in folders outside every Project: 1 idle, 1 shell"><span class="state idle"></span><span class="name">Folders</span><span class="end">2</span></button></li>
         </ul>
         <div class="empty" data-when="empty"><strong>No Projects yet.</strong><span>Add a git repository you work in as a Project with the + above.</span></div>
         <div class="skeleton" data-when="loading"><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -340,7 +343,9 @@
         <button class="tab" type="button" role="tab" aria-selected="false" data-session="kpi" data-for="kalfa"><span class="state working"></span><span class="name">Space form</span><span class="x"><i data-lucide="x"></i></span></button>
         <button class="tab" type="button" role="tab" aria-selected="false" data-session="kidle" data-for="kalfa"><span class="state idle"></span><span class="name">Infra layer rules</span><span class="x"><i data-lucide="x"></i></span></button>
         <button class="tab" type="button" role="tab" aria-selected="false" data-session="chart" data-for="cloud-infra"><span class="state working"></span><span class="name">Base layer chart</span><span class="x"><i data-lucide="x"></i></span></button>
-        <button class="new" type="button" title="Start a session (Ctrl+Shift+T)"><i data-lucide="plus"></i><span class="visually-hidden">Start a session</span></button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-session="upgrade" data-for="Folders"><span class="state idle"></span><span class="name">Kernel upgrade</span><span class="dir">~</span><span class="x"><i data-lucide="x"></i></span></button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-session="dl" data-for="Folders"><span class="state shell"></span><span class="name">bash</span><span class="dir">~/Projects/scratch</span><span class="x"><i data-lucide="x"></i></span></button>
+        <button class="new" type="button" data-act="overlay:new" title="Start a session (Ctrl+Shift+T)"><i data-lucide="plus"></i><span class="visually-hidden">Start a session</span></button>
         <span class="fill"></span>
         <button class="handoff" type="button" data-for="booster" data-act="review" title="Review in the code room"><i data-lucide="git-compare"></i>4 files<span class="add">+26</span><span class="del">-6</span></button>
       </div>
@@ -414,6 +419,18 @@
   <span class="dim">└ Wrote 96 lines to charts/platform/values.schema.json</span>
 
 <span class="acc">✻ </span><span class="acc">Checking the schema…</span> <span class="dim">(3m 05s, esc to interrupt)</span></pre>
+        <pre class="session" data-session="upgrade" data-when="full empty error"><span class="you">&gt; upgrade the packages, the kernel and the NVIDIA driver                          </span>
+<span class="ok">● </span>Bash(sudo apt full-upgrade -y)
+  <span class="dim">└ 14 upgraded, 0 newly installed, 0 to remove</span>
+
+<span class="b">● </span>The upgrade is done: 14 packages, no new kernel and no new driver, so
+  a reboot is not needed.
+
+<span class="dim">────────────────────────────────────────────────────────────────────────────────</span>
+&gt; <span class="dim">█</span>
+<span class="dim">────────────────────────────────────────────────────────────────────────────────</span>
+  <span class="dim">[~]   Opus 5.5</span></pre>
+        <pre class="session" data-session="dl" data-when="full empty error"><span class="link">~/Projects/scratch</span>$ <span class="dim">█</span></pre>
         <div class="empty whole" data-for="tosak-net Authos doma pult symbiosis tosak-docs" data-when="full empty error">
           <strong>No sessions in <span data-bind="name">tosak-net</span>.</strong>
           <span>Start one with Ctrl+Shift+T, or send a note to a new session.</span>
@@ -567,8 +584,8 @@
   </nav>
 
   <footer class="status">
-    <span class="item" data-in="board" data-when="full error">9 Projects, 6 sessions</span>
-    <button class="item" type="button" data-in="project"><i data-lucide="git-branch"></i><span data-bind="branch">design/ui-ux</span></button>
+    <span class="item" data-in="board" data-when="full error">9 Projects, 8 sessions</span>
+    <button class="item" type="button" data-in="project" data-git><i data-lucide="git-branch"></i><span data-bind="branch">design/ui-ux</span></button>
     <span class="item" data-in="project" data-bind="dir">~/Projects/Active/booster</span>
     <span class="fill"></span>
     <span class="item only-code num">Ln 161, Col 2</span>
@@ -618,6 +635,7 @@
       <button class="row" type="button" data-act="open:doma"><span class="state none"></span><span class="name">doma</span><span class="where end">no sessions</span></button>
       <button class="row" type="button" data-act="open:symbiosis"><span class="state none"></span><span class="name">symbiosis</span><span class="where end">no sessions</span></button>
       <button class="row" type="button" data-act="open:tosak-docs"><span class="state none"></span><span class="name">tosak-docs</span><span class="where end">no sessions</span></button>
+      <button class="row folders" type="button" data-act="open:Folders"><span class="state idle"></span><span class="name">Folders</span><span class="where end">2 sessions outside every Project</span></button>
     </div>
     <footer><span>Enter opens</span><span>Ctrl+Shift+B shows the Board</span></footer>
   </div>
@@ -630,6 +648,26 @@
     <textarea id="note-text" name="note" rows="5" placeholder="Write the idea in your own words, for an agent to do"></textarea>
     <p class="ctx">The note keeps what the window shows now: the session Stop the core.</p>
     <footer><span>Ctrl+Enter saves</span><span>Esc keeps the draft</span></footer>
+  </div>
+</div>
+
+<div class="overlay" data-overlay="new" role="dialog" aria-modal="true" aria-label="New session">
+  <div class="popup narrow new-box">
+    <div class="nb-head"><i data-lucide="plus"></i><span data-for="booster kalfa cloud-infra tosak-net Authos doma pult symbiosis tosak-docs">New session in <strong data-bind="name">booster</strong></span><span data-for="Folders">New session in a folder</span></div>
+    <div class="seg" role="group" aria-label="What runs"><button type="button" aria-pressed="true">Claude Code</button><button type="button" aria-pressed="false">pi</button><button type="button" aria-pressed="false">Shell</button><kbd>Tab</kbd></div>
+    <div class="results" data-for="booster kalfa cloud-infra tosak-net Authos doma pult symbiosis tosak-docs">
+      <h3>Checkout</h3>
+      <button class="row" type="button" aria-current="true"><i data-lucide="git-branch"></i><span class="name" data-bind="branch">design/ui-ux</span><span class="where end" data-bind="dir">~/Projects/Active/booster</span></button>
+    </div>
+    <label class="field" data-for="Folders"><i data-lucide="folder"></i><span class="visually-hidden">Folder</span><input type="text" name="folder" value="~/Projects/sc" autocomplete="off" spellcheck="false"></label>
+    <div class="results" data-for="Folders">
+      <h3>In ~/Projects</h3>
+      <button class="row" type="button" aria-current="true"><i data-lucide="folder"></i><span class="name">~/Projects/<mark>sc</mark>ratch</span><span class="where end">1 session</span></button>
+      <h3>Used before</h3>
+      <button class="row" type="button"><i data-lucide="folder"></i><span class="name">~</span><span class="where end">Kernel upgrade, today</span></button>
+      <button class="row" type="button"><i data-lucide="folder-git-2"></i><span class="name">~/Projects/Inactive/FastDTO</span><span class="where end">a repository: add it as a Project</span></button>
+    </div>
+    <footer><span>Tab changes what runs</span><span data-for="Folders">Up and Down pick a folder</span><span>Enter starts</span><span>Esc cancels</span></footer>
   </div>
 </div>
 
