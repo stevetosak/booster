@@ -118,8 +118,8 @@ func TestViewHoldsEveryProjectsWork(t *testing.T) {
 			{Name: "lib", Dir: "/src/lib", Tasks: []Task{{Task: kalfa.Task{ID: "l", Status: "open"}}}, Plans: []kalfa.Plan{}, Deferred: []kalfa.Deferred{{ID: "later"}}, Sessions: []Session{},
 				Reading: Reading{ReadAt: noon, Problems: []string{}, Errors: []string{}}},
 		},
-		Personal:  Personal{Deferred: []kalfa.Deferred{{ID: "quiz"}}, Reading: Reading{ReadAt: noon, Problems: []string{"y.md: broken"}, Errors: []string{}}},
-		Elsewhere: []Session{},
+		Personal: Personal{Deferred: []kalfa.Deferred{{ID: "quiz"}}, Reading: Reading{ReadAt: noon, Problems: []string{"y.md: broken"}, Errors: []string{}}},
+		Folders:  []Session{},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("View:\n got %+v\nwant %+v", got, want)
@@ -224,7 +224,7 @@ func TestSessionsByPlace(t *testing.T) {
 		{{ID: "lib", Kind: session.KindShell, Dir: "/src/app/vendor/lib"}},
 		{{ID: "home", Kind: session.KindShell, Dir: "/home/op"}},
 	}
-	if got := [][]Session{v.Projects[0].Sessions, v.Projects[1].Sessions, v.Elsewhere}; !reflect.DeepEqual(got, want) {
+	if got := [][]Session{v.Projects[0].Sessions, v.Projects[1].Sessions, v.Folders}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
 }

@@ -20,6 +20,9 @@ type Task struct {
 	Record  string    `json:"record"`           // the Task Record's absolute path
 	Updated time.Time `json:"updated"`
 	Next    string    `json:"next,omitempty"`
+	// SectionTitles are the titles of its closed Sections, the first first;
+	// the last one says what was done last.
+	SectionTitles []string `json:"sectionTitles,omitempty"`
 }
 
 const (

@@ -43,12 +43,12 @@ func TestPrintBoard(t *testing.T) {
 			{Name: "broken", Dir: "/src/broken", Reading: board.Reading{Errors: []string{"git failed"}}},
 			{Name: "silent", Dir: "/src/silent"},
 		},
-		Elsewhere: []board.Session{{ID: "d4", Kind: session.KindPi, Status: &agentstate.Status{State: agentstate.Waiting, Since: now.Add(-30 * time.Second), Detail: "Tea?"}}},
-		Personal:  board.Personal{Deferred: []kalfa.Deferred{{ID: "quiz", Created: "2026-11-12", Summary: "Quiz"}}},
+		Folders:  []board.Session{{ID: "d4", Kind: session.KindPi, Status: &agentstate.Status{State: agentstate.Waiting, Since: now.Add(-30 * time.Second), Detail: "Tea?"}}},
+		Personal: board.Personal{Deferred: []kalfa.Deferred{{ID: "quiz", Created: "2026-11-12", Summary: "Quiz"}}},
 	}
 	want := `waiting for you
   app  a1 claude waiting 3m: Bash
-  elsewhere  d4 pi waiting 30s: Tea?
+  folders  d4 pi waiting 30s: Tea?
 
 app
   session   a1 claude waiting 3m: Bash
@@ -70,7 +70,7 @@ app
 broken
   error     git failed
 
-elsewhere
+folders
   session   d4 pi waiting 30s: Tea?
 
 personal

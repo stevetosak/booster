@@ -61,8 +61,8 @@ func printBoard(w io.Writer, v board.View, now time.Time) {
 		}
 		printBlock(w, p.Name, lines)
 	}
-	if lines := sessionLines(v.Elsewhere, now); len(lines) > 0 {
-		printBlock(w, "elsewhere", lines)
+	if lines := sessionLines(v.Folders, now); len(lines) > 0 {
+		printBlock(w, "folders", lines)
 	}
 	if lines := append(deferredLines(v.Personal.Deferred), faultLines(v.Personal.Reading)...); len(lines) > 0 {
 		printBlock(w, "personal", lines)
@@ -89,7 +89,7 @@ func waitingLines(v board.View, now time.Time) []string {
 	for _, p := range v.Projects {
 		add(p.Name, p.Sessions)
 	}
-	add("elsewhere", v.Elsewhere)
+	add("folders", v.Folders)
 	return lines
 }
 

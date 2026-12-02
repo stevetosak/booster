@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"text/tabwriter"
 
 	"github.com/stevetosak/booster/internal/project"
@@ -16,6 +17,7 @@ func projectCommands() []command {
 		{"list", "[-json]", "list the Projects, each worktree with its branch and kalfa project key", runProjectList},
 		{"add", "[-name N] [folder]", "add the repository around a folder (the current one) by its main checkout", runProjectAdd},
 		{"remove", "<name>", "take a Project off the list; its files stay", runProjectRemove},
+		{"move", "<name> <place>", "put a Project at a place in the list, 1 the first", runProjectMove},
 		{"import", "[-dir D]", "add each repository in D (~/Projects/Active) once", runProjectImport},
 	}
 }
@@ -109,6 +111,17 @@ func runProjectRemove(e env, args []string) error {
 		return usageError("usage: booster project remove <name>")
 	}
 	return e.client().RemoveProject(args[0])
+}
+
+func runProjectMove(e env, args []string) error {
+	place, err := 0, error(nil)
+	if len(args) == 2 {
+		place, err = strconv.Atoi(args[1])
+	}
+	if len(args) != 2 || err != nil || place < 1 {
+		return usageError("usage: booster project move <name> <place>, the place 1 for the first")
+	}
+	return e.client().MoveProject(args[0], place-1)
 }
 
 func runProjectImport(e env, args []string) error {
