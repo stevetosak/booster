@@ -97,7 +97,7 @@ export function themeOf(read: TokenReader): Theme {
       "diffEditorOverview.insertedForeground": alpha(ok, 0.6),
       "diffEditorOverview.removedForeground": alpha(stop, 0.6),
       "diffEditor.border": rule,
-      "diffEditor.diagonalFill": alpha(ruleStrong, 0.5),
+      "diffEditor.diagonalFill": alpha(rule, 0.45),
       "diffEditor.unchangedRegionBackground": paper2,
       "diffEditor.unchangedRegionForeground": muted,
       "diffEditor.unchangedRegionShadow": "#00000066",

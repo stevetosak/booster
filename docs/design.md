@@ -74,7 +74,9 @@ A **Project** fills the window with one of its two rooms, one key apart:
   mode of its own tab rather than a second tab, so a file has one text, one
   autosave and one conflict bar: a split diff of the base against the disk,
   whose right side edits as the editor does, with F7 and Shift+F7 between
-  changes and on to the next file. Selected lines offer Ask why and Note.
+  changes and on to the next file. A file new or removed since the base shows
+  its one side alone, every line marked, rather than a split against one
+  empty line. Selected lines offer Ask why and Note.
   The editor edits and saves; a file that an agent changes on disk reloads
   in its tab, unless the tab holds unsaved edits, which it then marks.
   Go to definition, references, hover and the Symbols of Search Everywhere

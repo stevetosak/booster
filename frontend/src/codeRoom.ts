@@ -9,11 +9,12 @@
  *
  * A review is a mode of a file's tab: the file's text, editable and saved as
  * in the editor, beside its text at the base of the checkout's changes, which
- * the room reads again when the base moves. A removed file's review shows the
- * base beside an empty text that cannot be edited.
+ * the room reads again when the base moves. A file that is new or removed
+ * since the base shows on its one side alone: a removed file as its base text,
+ * which cannot be edited.
  */
 
-import { changesAt, fileAfter } from "./changes";
+import { changesAt, fileAfter, reviewSide } from "./changes";
 import { checkoutOf, reduceCode, toSave, type CheckoutState, type Code, type CodeAction, type OpenFile } from "./code";
 import { CoreError, type Changes, type Core, type FileChanges, type FileText } from "./core";
 import type { ReviewPlace } from "./editor/diff";
@@ -29,6 +30,8 @@ export interface Cursor {
 export interface Look {
   review: boolean;
   readOnly: boolean;
+  /** The one side a review shows alone, for a file new or removed since the base. */
+  side?: "added" | "removed";
 }
 
 /** What a step through a review's changes did: moved to a change, found none that way, or waits for the diff. */
@@ -543,7 +546,10 @@ export class CodeRoom {
     const c = place && checkoutOf(this.snap.code, place.dir);
     const f = c?.files.find((f) => f.path === c.active);
     const shows = f?.state === "ready" && (!f.review || (f.base !== "" && !f.baseError));
-    this.texts?.show(place?.dir ?? "", shows ? f.path : null, { review: !!f?.review, readOnly: f?.version === "" && !f.dirty });
+    const look: Look = { review: !!f?.review, readOnly: f?.version === "" && !f.dirty };
+    const side = f?.review && place ? reviewSide(changesAt(this.snap.changes, place.dir), f.path) : undefined;
+    if (side) look.side = side;
+    this.texts?.show(place?.dir ?? "", shows ? f.path : null, look);
   }
 }
 

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { agentsIn, changeRows, changesAt, fileAfter, firstToReview, reviewNote, totals } from "./changes";
+import { agentsIn, changeRows, changesAt, fileAfter, firstToReview, reviewNote, reviewSide, totals } from "./changes";
 import type { ChangedFile, Changes, Session } from "./core";
 
 const file = (path: string, more: Partial<ChangedFile> = {}): ChangedFile => ({ path, status: "modified", added: 1, removed: 0, ...more });
@@ -59,4 +59,14 @@ test("the review goes from file to file in the list's order, past binary files, 
   expect(fileAfter(c, "b.go", 1)).toBe("c.go");
   expect(fileAfter(c, "b.go", -1)).toBe("a.go");
   expect(firstToReview(list(file("logo.png", { binary: true })))).toBeNull();
+});
+
+test("a file new or removed since the base is reviewed on its one side, a changed one as a split", () => {
+  const c = list(file("a.go"), file("b.go", { status: "untracked" }), file("c.go", { status: "added" }), file("d.go", { status: "removed" }));
+  expect(reviewSide(c, "a.go")).toBeUndefined();
+  expect(reviewSide(c, "b.go")).toBe("added");
+  expect(reviewSide(c, "c.go")).toBe("added");
+  expect(reviewSide(c, "d.go")).toBe("removed");
+  expect(reviewSide(c, "e.go")).toBeUndefined();
+  expect(reviewSide(null, "a.go")).toBeUndefined();
 });

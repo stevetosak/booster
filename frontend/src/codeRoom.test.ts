@@ -402,7 +402,17 @@ describe("the review", () => {
     expect(texts.shown).toBeNull();
   });
 
-  test("a removed file's review: its base beside an empty text that cannot be edited, until the file comes back", async () => {
+  test("a new file's review shows its own text alone, as added", async () => {
+    const { r, disk, texts } = await room({ "new.go": "fresh\n" });
+    disk.bases = { b1: {} };
+    r.changes(list("b1", change("new.go", { status: "untracked", removed: 0 })));
+    await r.review("new.go");
+    await settle();
+    expect(texts.shown).toBe("new.go");
+    expect(texts.look).toEqual({ review: true, readOnly: false, side: "added" });
+  });
+
+  test("a removed file's review: its base alone, which cannot be edited, until the file comes back", async () => {
     const { r, disk, texts, file } = await room({});
     disk.bases = { b1: { "gone.go": "old\n" } };
     r.changes(list("b1", change("gone.go", { status: "removed", added: 0 })));
@@ -410,7 +420,7 @@ describe("the review", () => {
     await settle();
     expect(file("gone.go")).toMatchObject({ state: "ready", version: "", review: true });
     expect(texts.text(dir, "gone.go")?.text).toBe("");
-    expect(texts.look).toEqual({ review: true, readOnly: true });
+    expect(texts.look).toEqual({ review: true, readOnly: true, side: "removed" });
 
     r.changed({ dir, all: true }); // it is still not on disk: the tab stays
     await settle();

@@ -18,7 +18,6 @@
 }
 
 /* Files: every file on disk, the ones git ignores dimmed. */
-.tool header .place { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-muted); font-size: var(--text-xs); }
 .tool header .icon-btn + .icon-btn { margin-left: 0; }
 .icon-btn:disabled { opacity: 0.4; pointer-events: none; }
 .tree .row { min-height: 26px; }
@@ -79,5 +78,13 @@
 .code-host .monaco { position: absolute; inset: 0; }
 /* The editor and the review's diff editor: one shows at a time. */
 .code-host .monaco > .pane { position: absolute; inset: 0; }
+/* A one-sided review: every line of a new file as added, of a removed one as removed. */
+.code-host .monaco .review-line.add { background: var(--color-diff-add); }
+.code-host .monaco .review-line.del { background: var(--color-diff-del); }
+/* Monaco lays the word ground over a whole added or removed line too; the line's
+   own ground is enough there, and the word ground stays for the words that
+   changed inside a line. */
+.code-host .monaco .cdr.char-insert[style*="width:100%"],
+.code-host .monaco .cdr.char-delete[style*="width:100%"] { background: none; }
 .code-note { position: absolute; inset: 0; display: grid; place-items: start center; padding-top: 12dvh; background: var(--color-paper); color: var(--color-muted); }
 .code-note .empty.whole { margin: 0; }

@@ -114,7 +114,9 @@ of the first one. A review is a mode of the file's own tab: a split diff of the
 base against the disk, whose right side is the same text as the editor's, with
 the same autosave. F7 and Shift+F7 go to the next change and the one before;
 past the last change of a file F7 goes on to the next file of the list, and
-binary files are passed over. A removed file shows read-only.
+binary files are passed over. A file that is new or removed since the base has
+one side only, so its review shows that side alone with every line marked, as
+JetBrains does; a removed file shows read-only.
 
 Notes are the Operator's ideas, written down while using what is being built,
 for an agent to do. Ctrl+Shift+N opens a box anywhere in the window: the note

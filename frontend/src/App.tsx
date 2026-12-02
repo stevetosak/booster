@@ -380,7 +380,6 @@ export function App() {
           <aside className="tool">
             <FilesTool
               checkout={checkout}
-              place={codeAt.branch || shortHome(codeAt.dir)}
               onOpen={(path) => {
                 void code.open(path);
                 code.focus();

@@ -64,6 +64,17 @@ export function reviewNote(c: Changes | null, path: string): string {
   return c.since ? `${what} since ${c.since}` : `${what}, not committed`;
 }
 
+/**
+ * The one side a file's review shows alone, as JetBrains does: a file that is
+ * new since the base has no left side, and a removed one no right side; a
+ * split diff of either would set every line against one empty line.
+ */
+export function reviewSide(c: Changes | null, path: string): "added" | "removed" | undefined {
+  const status = c?.files.find((f) => f.path === path)?.status;
+  if (status === "removed") return "removed";
+  return status === "added" || status === "untracked" ? "added" : undefined;
+}
+
 /** The first file the review of the whole list opens; null when none can be reviewed. */
 export function firstToReview(c: Changes): string | null {
   return c.files.find((f) => !f.binary)?.path ?? null;
