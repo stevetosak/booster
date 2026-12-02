@@ -65,10 +65,16 @@ A **Project** fills the window with one of its two rooms, one key apart:
   checkout: the main one or a worktree. A button at the end of the tab
   strip counts the worktree's changes ("4 files +26 -6") and opens their
   review in the code room. The rail stays open here by default.
-- The **code room** shows open files as tabs, the editor with its breadcrumb
-  and the session that changed the file, and the review as a split diff with
-  F7 and Shift+F7 between changes. Files and Changes ("since main, by the
-  session …") are its tool windows. Selected lines offer Ask why and Note.
+- The **code room** shows open files as tabs and the editor with its
+  breadcrumb. Files and Changes are its tool windows. Changes runs from where
+  the checkout's branch left main to the disk, untracked files included (the
+  main checkout: what is not committed), and names the agent sessions of the
+  checkout ("since main, by the session …"), not one per file: the core
+  cannot tell which agent wrote a line. A file of Changes opens in review, a
+  mode of its own tab rather than a second tab, so a file has one text, one
+  autosave and one conflict bar: a split diff of the base against the disk,
+  whose right side edits as the editor does, with F7 and Shift+F7 between
+  changes and on to the next file. Selected lines offer Ask why and Note.
   The editor edits and saves; a file that an agent changes on disk reloads
   in its tab, unless the tab holds unsaved edits, which it then marks.
   Go to definition, references, hover and the Symbols of Search Everywhere
@@ -210,10 +216,11 @@ Elsewhere under a new name. New in the core:
   through the API; each Task's last Section on the Board, which kalfa's JSON
   has (`sectionTitles`) and the core's kalfa types drop today;
 - for the code room: a worktree's files (the tree, a file's text, a save) and
-  a watch that reports the files the agents change; the git state of each
-  worktree (changed files with their counts, the diff against the main
-  branch, the session that works in the worktree) for the room switch, the
-  Changes tool window and the review; language servers, one per worktree and
+  a watch that reports the files the agents change; the git state of the
+  checkout the window shows (changed files with their counts since the merge
+  base with main, and a file's text at that base), read again when an
+  agent's turn ends, while it works and after a save, for the room switch,
+  the Changes tool window and the review; language servers, one per worktree and
   language, from a table that maps a language to its command;
 - for the overlays: text search through ripgrep, and the recent list of
   sessions, files and folders, kept across a restart of the window;
