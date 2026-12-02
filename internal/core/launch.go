@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -131,7 +130,7 @@ func (l Launch) fork(logf *os.File) error {
 	cmd.Stdout, cmd.Stderr = logf, logf
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} // the core outlives the window and its terminal
 	if err := cmd.Start(); err != nil {
-		return errors.Join(errors.New("start the core"), err)
+		return fmt.Errorf("start the core: %w", err)
 	}
 	return cmd.Process.Release()
 }
