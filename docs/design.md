@@ -17,14 +17,21 @@ sessions, Tasks and notes.
 
 ## The places
 
-The window opens on the **Board of every Project**: one row per Project with
-its Tasks (each with its Next and the state of its session), its open Plans
-(each with a meter of done steps) and a count of deferred items. Long lists
-fold to "3 more Tasks"; Projects with nothing open share one line at the foot.
-The Project the Operator came from is the first row and is marked; the other
-rows keep the rail's order. A filter narrows the rows, and "Read again" forces
-a new read from kalfa past the core's 60 s cache. A click on a Task goes to
-its session, or starts one in its worktree.
+The window opens on the **Board of every Project**, which answers two
+questions at a glance: what is being worked on now, and where each Project
+stands. **Now** shows the live work as tiles, one per session that works or
+waits: its Project, its Task and the Task's last Section (what was done
+last), or for a waiting agent what it asks; the waiting ones come first.
+Below, each Project with open work has a block with one line per Plan: its
+title, a meter of done steps, and its Task with its state and when it was
+last worked on, or "no Task". Plans with a Task come first, by when the Task
+was last worked on, then active Plans with no Task; a block shows at most five
+lines and folds the rest, and proposed Plans fold under a count unless they
+are all the Project has. The deferred count sits on the Project's line, and
+Projects with nothing open share one line at the foot. The Project the Operator came from
+comes first and is marked; the others keep the rail's order. A filter narrows
+the Board, and "Read again" forces a new read from kalfa past the core's 60 s
+cache. A click on a Task goes to its session, or starts one in its worktree.
 
 The Operator's **notes** sit in a pane of their own at the right of the Board
 page, apart from kalfa's items: the current Project first, each note with its
@@ -74,7 +81,10 @@ Rejected on the way: a Projects home of live blocks with terminal previews
 (too much per Project, "unintuitive and cluttered"), Project tabs on top like
 Herdr workspaces, the Board and the notes as tool windows hidden on a stripe,
 the notes as a Board column, and the Elsewhere place for folders outside any
-Project.
+Project. For the Board itself: a table with Tasks and Plans in separate
+columns (a Task's Plan did not show), a card per Project with the Tasks under
+their Plans (clear, but tall), and every Task by when it was last worked on
+(Plans only as a fold).
 
 ## Attention
 
@@ -173,9 +183,11 @@ shows Core lost; the sessions come back when the core does.
 ## What the core needs
 
 Most of the window reads what the core already serves: Projects, sessions and
-their state, the Board, notes and notifications. Four things are new:
+their state, the Board, notes and notifications. Five things are new:
 
 - the rail's order, saved in the Project registry and changed through the API;
+- each Task's last Section on the Board, which kalfa's JSON has
+  (`sectionTitles`) and the core's kalfa types drop today;
 - the git state of each worktree (changed files with their counts, the diff
   against the main branch, the session that works in the worktree) for the room
   switch, the Changes tool window and the review;
