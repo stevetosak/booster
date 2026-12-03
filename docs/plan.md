@@ -52,6 +52,10 @@ no separate Herdr or ttt window.
 | 29 | The full window | Shaped in three rounds of a clickable mockup ([design.md](design.md), `design/mockup/`): the Board as Now, then Projects (the live work as tiles, then one line per Plan in each Project); an agent's state with one mark and colour everywhere, amber only for waiting and magenta only for the current place and the focus; a tosak theme, dark only, at JetBrains' density; Ctrl+Shift+letter for booster's own commands in both rooms, and JetBrains' editor keys while the editor has the focus (2026-12-02) |
 | 30 | Code navigation | Language servers that the core starts, one per worktree and language from a table of languages, connected to Monaco through `monaco-languageclient`: gopls and typescript-language-server in Part 4, for the Go and TypeScript of the Operator's Projects. Rejected: TypeScript only (most of booster, cloud-infra and pult is Go), and tree-sitter outlines only (less than ttt has today) (2026-12-02) |
 | 31 | Ask about code | One headless Claude Code run (`claude -p --restricted`) for the thread of a checkout, with Read, Grep, Glob and Claude Code's read-only commands (read-only git among them), Opus at medium effort, and the selected lines as the prompt; the answer streams into a drawer, a follow-up goes on in the same run, and after the run ends (ten minutes after its last answer, or at Stop) a follow-up resumes the conversation. An answer is kept as a note, or pasted as a draft, without Enter, into an agent of the checkout. It is not an Agent session, and the sessions in the worktree are not touched. Rejected: the worktree's Agent session (the question interrupts its work or waits behind it, and the answer stays in the terminal), and a direct model API call (a paid call per question with an API key, and the model cannot read more of the code) (2026-12-02; the tools, model, thread and Send 2026-12-03) |
+| 32 | The end of Part 4 | The Operator says the window is done; the faults found in daily use form Part 5's first step, as a fixed list. Rejected: a last step of Part 4, added after its finish line was set, and the deferred list (2026-12-03) |
+| 33 | Part 5 | Layout and settings, with the agents' panels as the first views in them: each panel a view, side bars with the sections the Operator chooses, settings and themes. Rejected: the agents' panels in today's fixed layout (they would move again) and customization with no new panels (a model without users) (2026-12-03) |
+| 34 | Plugins | A later part of their own; Part 5 builds the settings and the views so that a plugin can add a view, and sets what is a setting and what is a plugin. Rejected: the plugin API in Part 5 (2026-12-03) |
+| 35 | kalfa on booster | kalfa's auto flow (the successor tab, `kalfa board`, `kalfa space`) reaches booster through a Plan in the kalfa repository, on booster's socket API (`new`, `prompt`, `list`); booster adds only what kalfa lacks. Rejected: a step of Part 5, and waiting until after it (2026-12-03) |
 
 ## 1. Platform spike
 
@@ -120,10 +124,38 @@ the core needs).
 - [x] Code navigation: gopls and typescript-language-server from the core (see 30), with go to definition, references, hover and the Symbols of Search Everywhere.
 - [x] Ask about code: the run in the core and the drawer, with Note and Send to a session for its answer (see 31). A checkout has one thread, whose run goes on for a follow-up and resumes after it ended; Send pastes the answer as a draft, without Enter, into an agent of the checkout.
 
+The Operator said the window is done on 2026-12-03; the faults found in
+daily use moved to Part 5 (see 32).
+
+## 5. Layout, settings and the agents' panels
+
+**Done when:** the Operator arranges both side bars as they want and the
+core keeps that layout, sets booster through its settings and a theme, sees
+what each agent does from the agents' section, and says the part is done.
+
+The window keeps the places of [design.md](design.md), but they stop being
+fixed in code: each panel becomes a view, and each side bar holds the
+sections the Operator chooses (see 33). The first new views are those that
+daily use asked for: the agents' section and its details, what the agents
+wrote, and the notes. The settings and the views are built so that a plugin
+can add a view later (see 34). kalfa's booster Module is a Plan in the kalfa
+repository (see 35).
+
+- [ ] The faults of daily use (see 32): undo and redo in the editor, the code room opening on Files, an error boundary that shows a render error instead of a blank window, a save when the window closes, a review tab that the next file replaces until it is edited, a review that does not save a stray key unseen, and making and renaming tabs.
+- [ ] The design of this part in the mockup: the side bars' sections and how the Operator chooses them, settings, themes, the agents' section and its details, what the agents wrote and the notes view, and the rule for what is a setting and what is a plugin.
+- [ ] Views and sections: Projects, Files, Changes, Ask and the new panels as views; each side bar holds the sections the Operator chooses, and the core saves the layout.
+- [ ] Settings and themes: one settings file that the core keeps and the window follows, the settings in Search Everywhere, preset themes and a theme file.
+- [ ] The agents' section and its details: a Project's agents and shells in a section of their own, and for each agent what it does now, with the details the design chooses (its subagents, and data such as those of Claude Code's status line).
+- [ ] What the agents wrote: a mark on the file an agent wrote last and the order of the files it wrote, without the editor following it, and a search over an agent's whole output from its transcript.
+- [ ] The notes view and Search Everywhere in every place: a Project's notes with their whole text in a view of their own, with a key to open it, and Search Everywhere on the Board and in Folders too, with filters by kind.
+
 ## Later parts
 
-Shaped after Part 4, each with its own Done when line: Actions with the
+Shaped after Part 5, each with its own Done when line: Actions with the
 first default Action ("Generate run configuration"), agentic config, usage
 analytics from kalfa's meter with optional Langfuse export, the classic IDE
-services (debugger, run configurations), and a kalfa Module that reaches
-booster's sessions as the herdr Module reaches Herdr's.
+services (debugger, run configurations), the plugin API (see 34), version
+control beyond the review, MCP servers, a flow that makes a new Project,
+branding, and Windows and macOS. kalfa's booster Module, which reaches
+booster's sessions as the herdr Module reaches Herdr's, is a Plan in the
+kalfa repository (see 35).
