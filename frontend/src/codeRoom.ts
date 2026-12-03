@@ -18,12 +18,14 @@ import { changesAt, fileAfter, reviewSide } from "./changes";
 import { checkoutOf, isOutside, reduceCode, toSave, type CheckoutState, type Code, type CodeAction, type OpenFile } from "./code";
 import { CoreError, type Changes, type Core, type FileChanges, type FileText, type Hit } from "./core";
 import type { ReviewPlace } from "./editor/diff";
+import type { ServerState } from "./editor/servers";
 
-/** Where the cursor is, and the language of the file. */
+/** Where the cursor is, the language of the file and the state of its language server; null for a language with none. */
 export interface Cursor {
   line: number;
   column: number;
   language: string;
+  server: ServerState | null;
 }
 
 /** How a text shows: alone, or as a review beside its base; read-only for a file that is not on disk. */
@@ -156,6 +158,8 @@ export const idleSave = 15_000;
 type Files = Pick<Core, "listFiles" | "readFile" | "outsideFile" | "saveFile" | "baseText">;
 
 const keyOf = (dir: string, path: string) => `${dir}\n${path}`;
+
+const sameServer = (a: ServerState | null | undefined, b: ServerState | null | undefined) => JSON.stringify(a) === JSON.stringify(b);
 
 export class CodeRoom {
   private snap: CodeSnapshot = { code: {}, editor: "none", editorError: "", changes: null, usages: null };
@@ -415,7 +419,7 @@ export class CodeRoom {
       const c = this.texts?.cursor() ?? null;
       const r = this.texts?.reviewPlace() ?? null;
       const now = this.cursorNow;
-      const sameCursor = c?.line === now?.line && c?.column === now?.column && c?.language === now?.language;
+      const sameCursor = c?.line === now?.line && c?.column === now?.column && c?.language === now?.language && sameServer(c?.server, now?.server);
       const sameReview = r?.at === this.reviewNow?.at && r?.of === this.reviewNow?.of;
       if (sameCursor && sameReview) return;
       if (!sameCursor) this.cursorNow = c;

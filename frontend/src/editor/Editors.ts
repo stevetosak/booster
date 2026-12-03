@@ -378,7 +378,9 @@ export class Editors implements Texts {
     const model = ed.getModel();
     const at = ed.getPosition();
     if (!model || !at) return null;
-    return { line: at.lineNumber, column: at.column, language: this.languageName(model.getLanguageId()) };
+    const id = model.getLanguageId();
+    const dir = this.shown?.split("\n")[0];
+    return { line: at.lineNumber, column: at.column, language: this.languageName(id), server: dir === undefined ? null : this.services.servers.state(dir, id) };
   }
 
   reviewPlace(): ReviewPlace | null {

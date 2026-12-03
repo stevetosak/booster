@@ -13,7 +13,7 @@ import type { LanguageStatus } from "../core";
 /** How long a server runs after the last file of its language closes. */
 export const idleStop = 10 * 60_000;
 
-/** How a checkout's server for a file is: it runs, it is not installed, or it ended on its own. */
+/** How a checkout's server for a file is, by its program's name: it runs, it is not installed, or it ended on its own. */
 export type ServerState =
   | { name: string; kind: "running" }
   | { name: string; kind: "missing"; install: string }
@@ -92,7 +92,7 @@ export class LanguageServers {
     const langs = await this.languagesOf(project, dir);
     if (langs.length === 0) throw new Error("No language that booster has a server for is in this checkout.");
     const missing = langs.filter((l) => !l.installed);
-    if (missing.length === langs.length) throw new Error(`${missing.map((l) => `${l.name}'s server is not installed: ${l.install}`).join("; ")}.`);
+    if (missing.length === langs.length) throw new Error(`${missing.map((l) => `${l.server} is not installed: ${l.install}`).join("; ")}.`);
     const found = await Promise.allSettled(
       langs.map((status) => {
         const s = this.serverOf(project, dir, status);
@@ -100,7 +100,7 @@ export class LanguageServers {
         // A server that no file needs ends a while after its last search.
         if (s.files.size === 0) {
           clearTimeout(s.idle);
-          s.idle = setTimeout(() => this.stop(s), idleStop);
+          s.idle = setTimeout(() => this.retire(s), idleStop);
         }
         return s.connection ? s.connection.symbols(query, signal) : Promise.resolve([]);
       }),
@@ -119,7 +119,7 @@ export class LanguageServers {
     for (const s of this.servers.values()) {
       if (s.dir !== dir || !s.files.delete(path) || s.files.size > 0) continue;
       clearTimeout(s.idle);
-      s.idle = setTimeout(() => this.stop(s), idleStop);
+      s.idle = setTimeout(() => this.retire(s), idleStop);
     }
   }
 
@@ -141,7 +141,7 @@ export class LanguageServers {
     const key = keyOf(dir, status.name);
     let s = this.servers.get(key);
     if (!s) {
-      s = { project, dir, status, files: new Set(), connection: null, idle: undefined, state: { name: status.name, kind: "running" } };
+      s = { project, dir, status, files: new Set(), connection: null, idle: undefined, state: { name: status.server, kind: "running" } };
       this.servers.set(key, s);
       this.changed();
     }
@@ -166,15 +166,15 @@ export class LanguageServers {
     if (!status.installed) {
       // The Operator may install it: the next file asks the core again.
       this.languages.delete(s.dir);
-      return this.setState(s, { name: status.name, kind: "missing", install: status.install });
+      return this.setState(s, { name: status.server, kind: "missing", install: status.install });
     }
     const connection = this.connect(s.project, s.dir, status, (why) => {
       if (s.connection !== connection) return;
       s.connection = null;
-      this.setState(s, { name: status.name, kind: "ended", why });
+      this.setState(s, { name: status.server, kind: "ended", why });
     });
     s.connection = connection;
-    this.setState(s, { name: status.name, kind: "running" });
+    this.setState(s, { name: status.server, kind: "running" });
   }
 
   private stop(s: Server): void {
@@ -183,6 +183,13 @@ export class LanguageServers {
     const c = s.connection;
     s.connection = null;
     c?.stop();
+  }
+
+  /** Ends a server that no file needs: the checkout has none for its language until the next file or search. */
+  private retire(s: Server): void {
+    this.stop(s);
+    this.servers.delete(keyOf(s.dir, s.status.name));
+    this.changed();
   }
 
   private setState(s: Server, state: ServerState): void {

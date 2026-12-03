@@ -595,6 +595,7 @@ export function App() {
           waiting={counts.waiting}
           lost={!connected}
           code={inCode ? code : null}
+          onCopy={(text) => void wails.copy(text)}
           onBoard={toBoard}
           onNextWaiting={nextWaiting}
         />

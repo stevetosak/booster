@@ -250,6 +250,8 @@ export interface FolderChoice {
 /** A language of a checkout whose server the core starts. */
 export interface LanguageStatus {
   name: string;
+  /** The server's program, which names it to the Operator. */
+  server: string;
   /** The editor's languages that the server takes. */
   languageIds: string[];
   installed: boolean;

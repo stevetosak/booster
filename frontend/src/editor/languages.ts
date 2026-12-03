@@ -45,7 +45,8 @@ export function connectThrough(access: ServerAccess, schemes: Schemes): Connect 
     const running = new Promise<ReadingClient>((resolve, reject) => (started = { resolve, reject }));
     running.catch(() => {});
     const socket = new WebSocket(access.lspURL(project, dir, status.name));
-    socket.onopen = () => {
+    // Listeners, not onopen and onclose: the message reader sets the socket's onclose for its own.
+    socket.addEventListener("open", () => {
       if (stopped) return;
       const c = new ReadingClient({
         id: `booster-${status.name}`,
@@ -61,16 +62,16 @@ export function connectThrough(access: ServerAccess, schemes: Schemes): Connect 
           started.reject(e instanceof Error ? e : new Error(String(e)));
         },
       );
-    };
-    socket.onclose = (e) => {
+    });
+    socket.addEventListener("close", (e) => {
       void client?.dispose().catch(() => {});
       client = null;
-      const why = closedByServer.has(e.code) ? e.reason : `The ${status.name} language server's connection closed (${e.code}).`;
+      const why = closedByServer.has(e.code) ? e.reason : `${status.server}'s connection closed (${e.code}).`;
       started.reject(new Error(why));
       if (stopped) return;
       stopped = true;
       ended(why);
-    };
+    });
     return {
       async symbols(query, signal) {
         const c = await untilAborted(running, signal);
@@ -86,7 +87,7 @@ export function connectThrough(access: ServerAccess, schemes: Schemes): Connect 
       stop() {
         if (stopped) return;
         stopped = true;
-        started.reject(new Error(`The ${status.name} language server stopped.`));
+        started.reject(new Error(`${status.server} stopped.`));
         // The client says goodbye to the server; the closed socket ends it in any case.
         const bye = client ? client.stop(2000).catch(() => {}) : Promise.resolve();
         client = null;

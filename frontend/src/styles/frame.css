@@ -83,6 +83,7 @@ button.widget:active { background: var(--color-paper-4); }
 .statusbar .fill { flex: 1; }
 .statusbar .waiting { color: var(--color-waiting); }
 .statusbar .lost { color: var(--color-stop); }
+.statusbar .server-off { color: var(--color-waiting); }
 
 /* A desktop window; a narrow one keeps every control and drops the hints. */
 @media (max-width: 60rem) {

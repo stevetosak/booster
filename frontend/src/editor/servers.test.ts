@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LanguageStatus } from "../core";
 import { idleStop, LanguageServers, type ServerSymbol } from "./servers";
 
-const go: LanguageStatus = { name: "go", languageIds: ["go"], installed: true, install: "go install gopls" };
-const ts: LanguageStatus = { name: "typescript", languageIds: ["typescript"], installed: false, install: "npm i tls" };
+const go: LanguageStatus = { name: "go", server: "gopls", languageIds: ["go"], installed: true, install: "go install gopls" };
+const ts: LanguageStatus = { name: "typescript", server: "tls", languageIds: ["typescript"], installed: false, install: "npm i tls" };
 
 /** A fake core and connections: each connection records its stop, ends on its own when asked, and finds the symbols set for its language. */
 function setup(languages: LanguageStatus[] = [go, ts]) {
@@ -37,7 +37,7 @@ describe("language servers", () => {
     await servers.opened("app", "/a", "README.md", "markdown");
     await servers.opened("lib", "/b", "lib.go", "go");
     expect(connections.map((c) => `${c.dir} ${c.name}`)).toEqual(["/a go", "/b go"]);
-    expect(servers.state("/a", "go")).toEqual({ name: "go", kind: "running" });
+    expect(servers.state("/a", "go")).toEqual({ name: "gopls", kind: "running" });
     expect(servers.state("/a", "markdown")).toBeNull();
   });
 
@@ -56,6 +56,7 @@ describe("language servers", () => {
     servers.closed("/a", "main.go");
     vi.advanceTimersByTime(idleStop);
     expect(connections[0].stopped).toBe(true);
+    expect(servers.state("/a", "go")).toBeNull();
     // The next file starts it again.
     await servers.opened("app", "/a", "main.go", "go");
     expect(connections).toHaveLength(2);
@@ -66,7 +67,7 @@ describe("language servers", () => {
     await servers.opened("app", "/a", "main.go", "go");
     const before = changes();
     connections[0].end("gopls ended");
-    expect(servers.state("/a", "go")).toEqual({ name: "go", kind: "ended", why: "gopls ended" });
+    expect(servers.state("/a", "go")).toEqual({ name: "gopls", kind: "ended", why: "gopls ended" });
     expect(changes()).toBe(before + 1);
     await servers.opened("app", "/a", "util.go", "go");
     expect(connections).toHaveLength(2);
@@ -80,13 +81,13 @@ describe("language servers", () => {
     const { servers, connections, detect } = setup();
     await servers.opened("app", "/a", "main.ts", "typescript");
     expect(connections).toHaveLength(0);
-    expect(servers.state("/a", "typescript")).toEqual({ name: "typescript", kind: "missing", install: "npm i tls" });
+    expect(servers.state("/a", "typescript")).toEqual({ name: "tls", kind: "missing", install: "npm i tls" });
     // The Operator installs it.
     detect.mockResolvedValue([go, { ...ts, installed: true }]);
     await servers.opened("app", "/a", "util.ts", "typescript");
     expect(detect).toHaveBeenCalledTimes(2);
     expect(connections.map((c) => c.name)).toEqual(["typescript"]);
-    expect(servers.state("/a", "typescript")).toEqual({ name: "typescript", kind: "running" });
+    expect(servers.state("/a", "typescript")).toEqual({ name: "tls", kind: "running" });
   });
 
   it("start none for a file that closed while the core detected the languages", async () => {
@@ -130,7 +131,7 @@ describe("language servers", () => {
 
   it("say why a search finds nothing: no language, no installed server, or the server's error", async () => {
     await expect(setup([]).servers.symbols("app", "/a", "d", signal)).rejects.toThrow("No language that booster has a server for is in this checkout.");
-    await expect(setup([ts]).servers.symbols("app", "/a", "d", signal)).rejects.toThrow("typescript's server is not installed: npm i tls.");
+    await expect(setup([ts]).servers.symbols("app", "/a", "d", signal)).rejects.toThrow("tls is not installed: npm i tls.");
     const one = setup([go]);
     one.symbols.go = () => Promise.reject(new Error("gopls: no views"));
     await expect(one.servers.symbols("app", "/a", "d", signal)).rejects.toThrow("gopls: no views");

@@ -26,8 +26,9 @@ type Language struct {
 	// LanguageIDs are the editor's languages that the server takes.
 	LanguageIDs []string `json:"languageIds"`
 	// Install is the command that installs the server.
-	Install string   `json:"install"`
-	Command string   `json:"-"`
+	Install string `json:"install"`
+	// Command is the server's program; the page names the server by it.
+	Command string   `json:"server"`
 	Args    []string `json:"-"`
 	// Markers are files that show that a checkout uses the language.
 	Markers []string `json:"-"`
