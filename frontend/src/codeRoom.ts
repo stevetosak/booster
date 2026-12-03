@@ -16,7 +16,7 @@
 
 import { changesAt, fileAfter, reviewSide } from "./changes";
 import { checkoutOf, isOutside, reduceCode, toSave, type CheckoutState, type Code, type CodeAction, type OpenFile } from "./code";
-import { CoreError, type Changes, type Core, type FileChanges, type FileText } from "./core";
+import { CoreError, type Changes, type Core, type FileChanges, type FileText, type Hit } from "./core";
 import type { ReviewPlace } from "./editor/diff";
 
 /** Where the cursor is, and the language of the file. */
@@ -84,6 +84,19 @@ export interface Texts {
   dispose(): void;
 }
 
+/** The usages of a symbol, as their popup lists them: find in files' hits; null while the servers find them. */
+export interface Usages {
+  /** Each search of usages has its own. */
+  id: number;
+  /** The symbol. */
+  name: string;
+  /** The checkout whose files the hits' paths are in. */
+  dir: string;
+  hits: Hit[] | null;
+  /** Why they cannot be found. */
+  error: string;
+}
+
 /** What the editor tells the code room. */
 export interface TextEvents {
   /** The text of a file now holds, or no longer holds, edits that are not saved. */
@@ -94,6 +107,8 @@ export interface TextEvents {
   cursor(): void;
   /** A definition or a usage leads to a spot in a file that no editor shows, by its absolute path. */
   navigate(path: string, at: Spot): void;
+  /** A search of a symbol's usages starts (with no hits), or ends. */
+  usages(u: Usages): void;
 }
 
 /** A Project's checkout, by its folder. */
@@ -110,6 +125,8 @@ export interface CodeSnapshot {
   editorError: string;
   /** The last changes the core sent: of the checkout the window shows, or of the one it showed before. */
   changes: Changes | null;
+  /** The last search of usages. */
+  usages: Usages | null;
 }
 
 /** What closing a file did: closed, or kept because its edits cannot be saved now. */
@@ -123,7 +140,7 @@ type Files = Pick<Core, "listFiles" | "readFile" | "outsideFile" | "saveFile" | 
 const keyOf = (dir: string, path: string) => `${dir}\n${path}`;
 
 export class CodeRoom {
-  private snap: CodeSnapshot = { code: {}, editor: "none", editorError: "", changes: null };
+  private snap: CodeSnapshot = { code: {}, editor: "none", editorError: "", changes: null, usages: null };
   private readonly listeners = new Set<() => void>();
   private readonly cursorListeners = new Set<() => void>();
   private cursorNow: Cursor | null = null;
@@ -376,6 +393,10 @@ export class CodeRoom {
     navigate: (path, at) => {
       const place = this.place;
       if (place) void this.open(path.startsWith(`${place.dir}/`) ? path.slice(place.dir.length + 1) : path, at);
+    },
+    usages: (u) => {
+      // A search's end counts only while it is the last one.
+      if ((u.hits === null && !u.error) || this.snap.usages?.id === u.id) this.set({ usages: u });
     },
   };
 
