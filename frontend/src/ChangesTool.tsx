@@ -37,7 +37,7 @@ export function ChangesTool({ changes, agents, reviewing, onReview, onRefresh, o
           <span className="visually-hidden">Fold Changes</span>
         </button>
       </header>
-      <div className="scroll tree" onMouseDown={keepFocus}>
+      <div className="scroll file-tree" onMouseDown={keepFocus}>
         {changes === null ? (
           <p className="tree-note">Reading the changes…</p>
         ) : changes.error ? (
@@ -59,7 +59,7 @@ export function ChangesTool({ changes, agents, reviewing, onReview, onRefresh, o
               )}
             </p>
             {changes.files.length === 0 ? (
-              <div className="empty">
+              <div className="empty-state">
                 <strong>{main ? "Nothing that is not committed." : "No changes in this worktree."}</strong>
                 <span>When an agent edits a file, it shows here, ready to review.</span>
               </div>

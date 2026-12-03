@@ -102,7 +102,7 @@ export function BoardPage(p: Props) {
           )}
           <BoardRest rest={view.rest} />
           {nothing && !query.trim() && (
-            <div className="empty whole">
+            <div className="empty-state whole">
               <strong>The Board is empty.</strong>
               <span>kalfa’s Tasks, Plans and deferred items of each Project show here.</span>
             </div>

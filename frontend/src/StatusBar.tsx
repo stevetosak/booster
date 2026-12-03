@@ -20,7 +20,7 @@ interface Props {
 /** The status bar: the place on the left; the working and waiting agents and a lost core on the right. */
 export function StatusBar({ place, working, waiting, lost, code, onBoard, onNextWaiting }: Props) {
   return (
-    <footer className="status" onMouseDown={keepFocus}>
+    <footer className="statusbar" onMouseDown={keepFocus}>
       {place.board ? (
         place.counts && (
           <span className="item">

@@ -20,9 +20,9 @@
 /* Files: every file on disk, the ones git ignores dimmed. */
 .tool header .icon-btn + .icon-btn { margin-left: 0; }
 .icon-btn:disabled { opacity: 0.4; pointer-events: none; }
-.tree .row { min-height: 26px; }
-.tree .row .name.ignored { color: var(--color-faint); }
-.tree .row svg { flex: none; width: 15px; height: 15px; }
+.file-tree .row { min-height: 26px; }
+.file-tree .row .name.ignored { color: var(--color-faint); }
+.file-tree .row svg { flex: none; width: 15px; height: 15px; }
 .tree-note { padding: var(--space-2xs) var(--space-xs); color: var(--color-muted); font-size: var(--text-xs); }
 
 /* Changes: the files since the base, in git's colours, with the lines they add and remove. */
@@ -79,4 +79,4 @@
 /* The editor and the review's diff editor: one shows at a time. */
 .code-host .monaco > .pane { position: absolute; inset: 0; }
 .code-note { position: absolute; inset: 0; display: grid; place-items: start center; padding-top: 12dvh; background: var(--color-paper); color: var(--color-muted); }
-.code-note .empty.whole { margin: 0; }
+.code-note .empty-state.whole { margin: 0; }

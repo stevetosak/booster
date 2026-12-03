@@ -499,7 +499,7 @@ export function App() {
             />
           </aside>
         )}
-        <main className="main">
+        <main className="main-area">
           {!connected && <CoreLost retryAt={retryAt} why={unreachable} onTryNow={() => events.current?.retryNow()} />}
           {ui.feed?.error && <p className="banner">The Projects cannot be read: {ui.feed.error}</p>}
           {error && (
@@ -757,7 +757,7 @@ function CoreLost({ retryAt, why, onTryNow }: { retryAt: number | null; why: str
 /** A group with no sessions says how to start one. */
 function Empty({ group, hasProjects, onNew }: { group: Group; hasProjects: boolean; onNew(): void }) {
   return (
-    <div className="empty whole">
+    <div className="empty-state whole">
       <strong>No sessions in {group.name}.</strong>
       <span>{group.project ? "Ctrl+Shift+T starts an agent or a shell in one of its checkouts." : "Ctrl+Shift+T starts an agent or a shell in a folder outside every Project."}</span>
       {!hasProjects && (

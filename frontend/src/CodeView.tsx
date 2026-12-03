@@ -66,7 +66,7 @@ function noteFor(editor: Props["editor"], checkout: CheckoutState, active: OpenF
   if (editor.editorError) return <p>The editor cannot start: {editor.editorError}</p>;
   if (checkout.files.length === 0)
     return (
-      <div className="empty whole">
+      <div className="empty-state whole">
         <strong>No file is open.</strong>
         <span>Files (Ctrl+Shift+2) opens one, Changes (Ctrl+Shift+3) reviews one. Ctrl+Shift+Space goes back to the agents.</span>
       </div>
