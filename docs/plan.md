@@ -98,7 +98,7 @@ space`) still sees only Herdr (see 13).
 - [x] The Board: the Tasks of every Project, from kalfa's CLI (see 19, 20 and 21): `booster board` and `/api/board`. The Operator's check passed. A Task is joined to a worktree by its branch, so Tasks started on one branch share its worktree and sessions.
 - [x] Agent state: the agents report working, waiting for the Operator or idle to the core (see 18 and 22), and `booster list`, the Board and the window's session line show it. A live run of Claude Code and of pi with pi-status and rpiv-ask-user-question showed each state, and the Operator's check passed. A pi extension that asks with its own UI and does not mark it as blocking shows as working.
 - [x] The minimal window: a Project switcher, session tabs per Project, the Board as a list (see 23 to 26). The Operator's check passed: Projects by name, Claude Code, pi and shell tabs started, switched, renamed and ended, each agent's state in every Project, the Board, the sessions across a restart of the window, and the notifications with a click that brings the window to the front. GNOME Shell 42 hands the program no activation token for that click, so the window raises itself with the X server's current time. Not proven yet: two monitors. Three older faults of the core were fixed on the way: a PTY that could open another terminal (creack/pty pinned after 1.1.24), a session's programs that outlived their tab, and windows that saw the sessions end in a stop.
-- [ ] The Operator's one-day check without Herdr.
+- [x] The Operator's one-day check without Herdr. From 2026-12-01 the Operator worked in the main instance with no Herdr, writing faults and ideas down as notes in booster itself; the check passed on 2026-12-03.
 
 ## 4. The shell and the editor
 
