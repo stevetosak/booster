@@ -224,6 +224,19 @@ describe("the rooms", () => {
     expect(run(start("x"), { type: "group", key: "" }, { type: "changes" }).room).toBe("agents");
   });
 
+  test("the drawer of Ask about code opens in the code room, and from the agents' room goes there", () => {
+    const code = run(start("a@p"), { type: "room", room: "code" });
+    expect(code.ask).toBe(false);
+    expect(run(code, { type: "ask" }).ask).toBe(true);
+    expect(run(code, { type: "ask" }, { type: "ask" }).ask).toBe(false);
+    expect(run(code, { type: "ask", shown: true }, { type: "ask", shown: true }).ask).toBe(true);
+    const agents = run(start("a@p"), { type: "ask" });
+    expect(roomOf(agents)).toBe("code");
+    expect(agents.ask).toBe(true);
+    expect(run(start("a@p"), { type: "ask", shown: false }).room).toBe("agents");
+    expect(run(start("x"), { type: "group", key: "" }, { type: "ask" }).ask).toBe(false); // Folders has no code room
+  });
+
   test("a file of another Project or checkout shows that Project's code room at the checkout", () => {
     const wt = { ...session("c@q"), worktree: "/p/q-w", branch: "w" };
     const ui = run(initial("", ""), { type: "feed", feed: { projects: [project("p"), project("q", "w")], sessions: [session("a@p"), session("b@q"), wt] } });

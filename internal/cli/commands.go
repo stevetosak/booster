@@ -16,6 +16,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/agents"
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/ask"
 	"github.com/stevetosak/booster/internal/attention"
 	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/core"
@@ -125,6 +126,7 @@ func runCore(e env, args []string) error {
 		Focus:      watcher.Focus,
 		PageOrigin: window.PageOrigin,
 		Servers:    lsp.NewPool(lsp.Languages(), environ),
+		Asker:      ask.New(ask.Options{Env: environ}),
 	})
 	if err != nil {
 		return err

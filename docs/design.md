@@ -79,7 +79,7 @@ A **Project** fills the window with one of its two rooms, one key apart:
   no change touches recede, so the eye goes to the change while the syntax
   stays readable. A file new or removed since the base shows its one side
   alone, every line marked, rather than a split against one empty line.
-  Selected lines offer Ask why and Note.
+  Ctrl+Shift+Y asks about its selected lines, as in the editor.
   The editor edits and saves; a file that an agent changes on disk reloads
   in its tab, unless the tab holds unsaved edits, which it then marks.
   Go to definition, usages, hover, highlights, errors, completion and the
@@ -121,12 +121,19 @@ JetBrains: the text with Match case, Words, Regex and a file mask, the hits as
 file and line with the match marked, and a preview of the selected one; Enter
 opens the file at the match, and the next Ctrl+Shift+F shows the last search.
 
-**Ask about code** answers in a drawer on the right of the code room. booster
-runs headless Claude Code (`claude -p`) once in the Project's worktree with
-read-only tools and the selected lines as the prompt, and streams the answer
-into the drawer; a follow-up goes on in the same run. The run is not an Agent
-session: it has no tab and no mark, and the sessions that work in the
-worktree are not touched. The answer is kept as a note or sent to an agent.
+**Ask about code** answers in a drawer on the right of the code room.
+Ctrl+Shift+Y on a selection opens it with the selected code as a quote: a
+selection inside one line as it is, more lines whole. booster runs headless
+Claude Code (`claude -p --restricted`) in the checkout with Read, Grep, Glob
+and Claude Code's own read-only commands (read-only git among them), Opus at
+medium effort, and streams the answer into the drawer as markdown, with what
+it reads while it works. A checkout has one thread, which the core keeps: a
+follow-up goes on in the same run, the run ends ten minutes after its last
+answer or at Stop, and a later follow-up resumes the conversation; a new
+quote starts a new thread. The run is not an Agent session: it has no tab and
+no mark, and the sessions that work in the checkout are not touched. An
+answer is kept as a note, or sent to an agent of the checkout as a draft in
+its prompt, without Enter, and the window then shows that agent's tab.
 
 Rejected on the way: a Projects home of live blocks with terminal previews
 (too much per Project, "unintuitive and cluttered"), Project tabs on top like
@@ -260,6 +267,6 @@ Elsewhere under a new name. New in the core:
   changed files of every checkout with a session, the folders on disk whose
   path starts with what New session's field holds, and the recent list of
   sessions, files and folders, kept across a restart of the window;
-- for Ask: one headless Claude Code run per question in the worktree, with
-  read-only tools, its output streamed to the page and resumed for a
-  follow-up.
+- for Ask: one thread per checkout and one headless Claude Code run for it
+  at a time, read-only, its output streamed to the page over a WebSocket, and
+  resumed with `--resume` for a follow-up after the run ended.

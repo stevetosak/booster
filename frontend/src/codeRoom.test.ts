@@ -140,6 +140,9 @@ class FakeTexts implements Texts {
   cursor(): Cursor | null {
     return null;
   }
+  selection() {
+    return null;
+  }
   reviewPlace() {
     return null;
   }

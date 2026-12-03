@@ -119,3 +119,15 @@ func TestResolveFails(t *testing.T) {
 		}
 	}
 }
+
+func TestWithoutIdentity(t *testing.T) {
+	environ := []string{"PATH=/bin", "CLAUDECODE=1", "CLAUDE_CODE_BRIDGE_SESSION_ID=b", "CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS=5",
+		"BOOSTER_SESSION_ID=s1", "BOOSTER_SOCKET=/run/core.sock", "BOOSTER_INSTANCE=dev", "HERDR_PANE_ID=p", "TERM=screen"}
+	got := WithoutIdentity(environ)
+	if want := []string{"PATH=/bin", "CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS=5"}; !slices.Equal(got, want) {
+		t.Errorf("WithoutIdentity = %v, want %v", got, want)
+	}
+	if len(environ) != 9 || environ[1] != "CLAUDECODE=1" {
+		t.Errorf("WithoutIdentity changed its argument: %v", environ)
+	}
+}

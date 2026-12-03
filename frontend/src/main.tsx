@@ -14,6 +14,7 @@ import "./styles/popups.css";
 import "./styles/states.css";
 import "./styles/code.css";
 import "./styles/diff.css";
+import "./styles/ask.css";
 import { App } from "./App";
 
 createRoot(document.getElementById("root")!).render(<App />);

@@ -246,7 +246,6 @@ export interface FolderChoice {
   project?: string;
 }
 
-/** A call the core answered with an error, with its HTTP status. */
 /** A language of a checkout whose server the core starts. */
 export interface LanguageStatus {
   name: string;
@@ -261,6 +260,54 @@ export interface LanguageStatus {
   initializationOptions?: Record<string, unknown>;
 }
 
+/** The code a question of Ask about code is about. */
+export interface AskQuote {
+  /** The file's path in the checkout. */
+  path: string;
+  /** The first and the last line, from 1. */
+  from: number;
+  to: number;
+  text: string;
+  /** The editor's language id. */
+  language: string;
+}
+
+/** A tool use of a turn: what Claude Code read or ran. */
+export interface AskTool {
+  name: string;
+  detail: string;
+}
+
+/** A question and its answer. */
+export interface AskTurn {
+  question: string;
+  /** The answer's markdown, so far while the turn asks. */
+  answer: string;
+  tools: AskTool[];
+  state: "asking" | "done" | "stopped" | "failed";
+  /** Why the turn failed. */
+  error?: string;
+  /** How long it took, once it ended. */
+  seconds: number;
+}
+
+/** A checkout's conversation of Ask about code. */
+export interface AskThread {
+  /** A new thread has a new id. */
+  id: string;
+  project: string;
+  dir: string;
+  /** None for a thread that began with a question alone. */
+  quote: AskQuote | null;
+  turns: AskTurn[];
+  /** A run waits for a follow-up; when none does, a follow-up resumes the conversation. */
+  running: boolean;
+}
+
+/** A change of a checkout's thread: the whole thread (none when the checkout has none), or text an answer grows by. */
+export type AskEvent = { type: "thread"; thread?: AskThread } | { type: "text"; turn: number; text: string };
+
+/** A call the core answered with an error, with its HTTP status. */
 export class CoreError extends Error {
   constructor(
     message: string,
@@ -411,6 +458,26 @@ export class Core {
   /** The WebSocket of a checkout's language server. */
   lspURL(project: string, dir: string, language: string): string {
     return `${this.socketURL(`/api/projects/${encodeURIComponent(project)}/lsp`)}&${new URLSearchParams({ dir, language })}`;
+  }
+
+  /** Asks about the code of a checkout: a quote starts a new thread; without one the question follows up. A CoreError with status 409 while the last question is answered. */
+  ask(project: string, dir: string, quote: AskQuote | null, question: string): Promise<void> {
+    return this.call("POST", `/api/projects/${encodeURIComponent(project)}/ask?${new URLSearchParams({ dir })}`, { quote, question });
+  }
+
+  /** Stops the answer to a checkout's last question; the turn keeps what it has. */
+  stopAsk(project: string, dir: string): Promise<void> {
+    return this.call("POST", `/api/projects/${encodeURIComponent(project)}/ask/stop?${new URLSearchParams({ dir })}`);
+  }
+
+  /** The WebSocket of a checkout's thread of Ask about code. */
+  askURL(project: string, dir: string): string {
+    return `${this.socketURL(`/api/projects/${encodeURIComponent(project)}/ask`)}&${new URLSearchParams({ dir })}`;
+  }
+
+  /** Types text into a session's program as a paste; with submit, an Enter follows. */
+  prompt(id: string, text: string, submit: boolean): Promise<void> {
+    return this.call("POST", `/api/sessions/${id}/prompt`, { text, submit });
   }
 
   /** A file outside the checkouts, by its absolute path, for a read-only tab. */

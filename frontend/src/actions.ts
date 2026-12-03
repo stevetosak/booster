@@ -40,6 +40,7 @@ const entries: Entry[] = [
   { name: "Projects tool window", keys: "Ctrl+Shift+1", command: { do: "rail" } },
   { name: "Files tool window", keys: "Ctrl+Shift+2", command: { do: "files" }, when: (p) => p.project },
   { name: "Changes tool window", keys: "Ctrl+Shift+3", command: { do: "changes" }, when: (p) => p.project },
+  { name: "Ask about code", keys: "Ctrl+Shift+Y", command: { do: "ask" }, when: (p) => p.project },
   { name: "Find in files", keys: "Ctrl+Shift+F", command: { do: "search" }, when: (p) => p.code },
   { name: "Search the scrollback", keys: "Ctrl+Shift+F", command: { do: "search" }, when: (p) => p.session },
   { name: "Save the files", keys: "Ctrl+S", command: { do: "save" }, when: (p) => p.code },

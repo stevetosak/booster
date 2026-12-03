@@ -1,6 +1,8 @@
-import { CircleExclamationPoint, FolderTree, GitCompare, Layers, Plus } from "lucide-react";
+import { CircleExclamationPoint, FolderTree, GitCompare, Layers, MessageCircleQuestion, Plus } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { actionsAt } from "./actions";
+import { agentsOf, AskWatch, draftOf, noteOf, turnKey } from "./ask";
+import { AskDrawer } from "./AskDrawer";
 import { BoardPage } from "./BoardPage";
 import { agentsIn, changesAt, firstToReview, totals } from "./changes";
 import { ChangesTool } from "./ChangesTool";
@@ -8,7 +10,7 @@ import { useNow } from "./clock";
 import { checkoutOf, emptyCheckout, isOutside, watchedFolders, type OpenFile } from "./code";
 import { CodeRoom, monacoEditors, type Spot } from "./codeRoom";
 import { CodeView } from "./CodeView";
-import { Core, readParams, type Kind } from "./core";
+import { Core, readParams, type AskQuote, type Kind } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog, RenameDialog, SendDialog } from "./dialogs";
 import { Events } from "./events";
 import type { Row } from "./everywhere";
@@ -102,6 +104,14 @@ export function App() {
   const editorHost = useRef<HTMLDivElement>(null);
   const [code] = useState(() => new CodeRoom(core, monacoEditors(core)));
   const codeState = useSyncExternalStore(code.subscribe, code.snapshot);
+  const [ask] = useState(() => new AskWatch(core));
+  const askState = useSyncExternalStore(ask.subscribe, ask.snapshot);
+  /** Code that the next question asks about, in a new thread of its checkout. */
+  const [askQuote, setAskQuote] = useState<{ dir: string; quote: AskQuote } | null>(null);
+  /** Changes each time the drawer of Ask about code is to take the keys. */
+  const [askFocus, setAskFocus] = useState(0);
+  /** The answers kept as notes, by turnKey; the window keeps them while the drawer closes and opens. */
+  const [askKept, setAskKept] = useState<ReadonlySet<string>>(() => new Set());
   const [doubleShift] = useState(() => new DoubleShift());
   /** The last find in files, which the next Ctrl+Shift+F shows again. */
   const lastFind = useRef<FindState>(noFind);
@@ -169,6 +179,11 @@ export function App() {
   useEffect(() => {
     events.current?.watch(codeAt ? { project: codeAt.project, dir: codeAt.dir, folders: watching.split("\n") } : { project: "", dir: "", folders: [] });
   }, [codeAt?.project, codeAt?.dir, watching]);
+
+  // The drawer of Ask about code watches the thread of the checkout it shows.
+  const askAt = ui.ask && codeAt ? codeAt : null;
+  useEffect(() => ask.watch(askAt && { project: askAt.project, dir: askAt.dir }), [ask, askAt?.project, askAt?.dir]);
+  useEffect(() => () => ask.dispose(), [ask]);
 
   // The core sends the changes of the Project's checkout on the screen, in either room.
   useEffect(() => {
@@ -363,6 +378,18 @@ export function App() {
           return inCode ? dispatch({ type: "dialog", dialog: { kind: "find" } }) : dispatch({ type: "search" });
         case "nextWaiting":
           return dispatch({ type: c.do });
+        case "ask": {
+          // Selected code starts a new question about it; with none the drawer opens or closes.
+          const selected = inCode ? code.selection() : null;
+          const place = codePlace(ui);
+          if (selected && place) setAskQuote({ dir: place.dir, quote: selected });
+          if (!selected && ui.ask && inCode) {
+            dispatch({ type: "ask", shown: false });
+            return code.focus();
+          }
+          dispatch({ type: "ask", shown: true });
+          return setAskFocus((n) => n + 1);
+        }
       }
     },
     [ui, shown, close, openNew, openNote, inCode, code, closeFile],
@@ -410,6 +437,14 @@ export function App() {
   const openNoteOf = (id: string | undefined) => notes.find((n) => n.id === id && !n.sent);
   const editing = dialog?.kind === "note" ? openNoteOf(dialog.note) : undefined;
   const sending = dialog?.kind === "send" ? openNoteOf(dialog.note) : undefined;
+  /** The answer that the send dialog offers to an agent of the code room's checkout. */
+  const answer = dialog?.kind === "sendAnswer" && askState.thread ? askState.thread.turns[dialog.turn] : undefined;
+  const quote = askQuote && askAt && askQuote.dir === askAt.dir ? askQuote.quote : null;
+  // A send dialog whose answer is gone (the drawer closed, a new thread came) closes.
+  const answerGone = dialog?.kind === "sendAnswer" && !answer;
+  useEffect(() => {
+    if (answerGone) dispatch({ type: "dialog", dialog: null });
+  }, [answerGone]);
   const projectNames = ui.feed?.projects.map((p) => p.name) ?? [];
   const nextWaiting = () => dispatch({ type: "nextWaiting" });
   const toBoard = () => dispatch({ type: "view", view: "board", open: true });
@@ -585,6 +620,46 @@ export function App() {
             <SearchBar key={shown.id} terminal={pool.current.shown()!} onClose={() => dispatch({ type: "search", open: false })} />
           )}
         </main>
+        {askAt && (
+          <AskDrawer
+            state={askState}
+            quote={quote}
+            where={codeWhere}
+            agents={agentsOf(askAt.dir, sessions).length}
+            kept={askKept}
+            focusKey={askFocus}
+            onAsk={async (question) => {
+              await core.ask(askAt.project, askAt.dir, quote, question);
+              setAskQuote(null);
+            }}
+            onStop={() => attempt(core.stopAsk(askAt.project, askAt.dir))}
+            onDropQuote={() => setAskQuote(null)}
+            onKeep={async (i) => {
+              const thread = askState.thread;
+              const turn = thread?.turns[i];
+              if (!thread || !turn) return;
+              const n = noteOf(thread, turn, shortDir(askAt.dir, params.home));
+              const kept = core.addNote(askAt.project, n.text, n.context);
+              attempt(kept);
+              await kept;
+              setAskKept((s) => new Set(s).add(turnKey(thread, i)));
+            }}
+            onSend={(turn) => dispatch({ type: "dialog", dialog: { kind: "sendAnswer", turn } })}
+            onLink={(href) => void wails.openURL(href)}
+            onClose={() => {
+              dispatch({ type: "ask", shown: false });
+              code.focus();
+            }}
+          />
+        )}
+        {!onBoard && group?.project && (
+          <nav className="stripe right" aria-label="Code tools" onMouseDown={keepFocus}>
+            <button type="button" aria-pressed={!!askAt} data-tip="Ask about code  Ctrl+Shift+Y" onClick={() => dispatch({ type: "ask" })}>
+              <MessageCircleQuestion />
+              <span className="visually-hidden">Ask about code</span>
+            </button>
+          </nav>
+        )}
         <StatusBar
           place={
             onBoard
@@ -718,14 +793,33 @@ export function App() {
       )}
       {sending && (
         <SendDialog
-          note={sending}
+          what="the note"
+          to={`an agent of ${sending.project}`}
+          text={sending.text}
           sessions={agentsFor(sending, sessions)}
           home={params.home}
+          verb="send"
           onSend={(id) => {
             dismiss();
             attempt(core.sendNote(sending.id, id).then(() => dispatch({ type: "session", id })));
           }}
           onNew={() => dispatch({ type: "dialog", dialog: { kind: "new", group: sending.project, note: sending.id } })}
+          onDismiss={dismiss}
+        />
+      )}
+      {answer && askAt && askState.thread && (
+        <SendDialog
+          what="the answer"
+          to={`an agent in ${codeWhere}`}
+          text={draftOf(askState.thread, answer)}
+          sessions={agentsOf(askAt.dir, sessions)}
+          home={params.home}
+          verb="paste it as a draft"
+          onSend={(id) => {
+            const draft = draftOf(askState.thread!, answer);
+            dismiss();
+            attempt(core.prompt(id, draft, false).then(() => dispatch({ type: "session", id })));
+          }}
           onDismiss={dismiss}
         />
       )}
