@@ -287,6 +287,17 @@ Text the Operator has already typed there stays, and the prompt joins it.
   credentials behave as in a terminal; `gix` (0.90.0) only if status becomes
   slow on large repositories.
 - **Search:** ripgrep for text; a fuzzy matcher for Search Everywhere.
+- **Ask about code:** Claude Code's own headless mode, `claude -p` with JSON
+  lines both ways, rather than an API call: it reads the code with Claude
+  Code's tools and its read-only command set, runs on the Operator's own
+  login, and resumes a conversation with `--resume`. `--restricted` keeps the
+  Operator's and the checkout's settings files, and so their hooks, out of
+  the run. A run that the core starts takes an environment without the
+  variables that mark a Claude Code, Herdr or booster session, so it does not
+  take itself for a child of the session that started the window. The
+  answer's markdown goes through the editor's own renderer
+  (`vs/base/browser/markdownRenderer`, which sanitizes), loaded with the
+  drawer, so no markdown package is added.
 - **Run configurations:** an own model, with symbiosis's launch.json import.
 
 ## The UI framework
