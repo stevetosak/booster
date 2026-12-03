@@ -32,6 +32,7 @@ import { Tabs } from "./Tabs";
 import type { AttachState } from "./terminal";
 import { TopBar } from "./TopBar";
 import { chosenOf, codePlace, currentGroup, currentSession, groups, initial, projectPlace, reduce, roomOf, shownSession, toolOf } from "./ui";
+import { UsagesPopup } from "./UsagesPopup";
 
 const params = readParams();
 const core = new Core(params.address, wails.locateCore);
@@ -116,6 +117,8 @@ export function App() {
   /** The checkout the code room shows, while it is on the screen. */
   const codeAt = codePlace(ui);
   const checkout = codeAt ? checkoutOf(codeState.code, codeAt.dir) : emptyCheckout;
+  /** How the popups name the code room's checkout. */
+  const codeWhere = codeAt ? (codeAt.branch ? `${codeAt.project} (${codeAt.branch})` : codeAt.project) : "";
   const watching = codeAt ? watchedFolders(checkout).join("\n") : "";
   /** The checkout of the Project on the screen, in either room, and its changes once the core sent them. */
   const projectAt = projectPlace(ui);
@@ -204,6 +207,12 @@ export function App() {
       window.removeEventListener("blur", tell);
     };
   }, [shown?.id]);
+
+  // A search of usages, which the editor starts, shows its popup.
+  const usagesId = codeState.usages?.id;
+  useEffect(() => {
+    if (usagesId !== undefined) dispatch({ type: "dialog", dialog: { kind: "usages" } });
+  }, [usagesId]);
 
   // A dialog or the search that closes gives the keys back to the program, or to the editor.
   useEffect(() => {
@@ -616,9 +625,24 @@ export function App() {
         <FindInFiles
           core={core}
           room={code}
-          place={{ project: codeAt.project, dir: codeAt.dir, where: codeAt.branch ? `${codeAt.project} (${codeAt.branch})` : codeAt.project }}
+          place={{ project: codeAt.project, dir: codeAt.dir, where: codeWhere }}
           last={lastFind.current}
           onKeep={keepFind}
+          onOpen={(path, at) => {
+            dismiss();
+            void code.open(path, at);
+          }}
+          onDismiss={dismiss}
+        />
+      )}
+      {dialog?.kind === "usages" && codeAt && codeState.usages?.dir === codeAt.dir && (
+        <UsagesPopup
+          key={codeState.usages.id}
+          usages={codeState.usages}
+          core={core}
+          room={code}
+          project={codeAt.project}
+          where={codeWhere}
           onOpen={(path, at) => {
             dismiss();
             void code.open(path, at);

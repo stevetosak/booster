@@ -35,6 +35,7 @@ import getTextmateServiceOverride from "@codingame/monaco-vscode-textmate-servic
 import getThemeServiceOverride from "@codingame/monaco-vscode-theme-service-override";
 import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker.js?worker";
 import TextMateWorker from "@codingame/monaco-vscode-textmate-service-override/worker?worker";
+import { findUsagesId } from "./navigation";
 import { themeName, type Theme } from "./theme";
 
 const workers: Record<string, new () => Worker> = {
@@ -105,6 +106,8 @@ async function start({ theme, fontFamily, fontSize }: EditorLook): Promise<void>
       "editor.scrollbar.verticalScrollbarSize": 10,
       "editor.scrollbar.horizontalScrollbarSize": 10,
       "editor.padding.top": 6,
+      // Go to Definition on the definition itself shows its usages, as in JetBrains.
+      "editor.gotoLocation.alternativeDefinitionCommand": findUsagesId,
     }),
   );
   await initialize(

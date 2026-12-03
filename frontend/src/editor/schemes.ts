@@ -20,4 +20,10 @@ export class Schemes {
     }
     return scheme;
   }
+
+  /** The checkout whose outside files have a scheme; null for any other scheme. */
+  checkoutOf(scheme: string): string | null {
+    for (const [dir, s] of this.outside) if (s === scheme) return dir;
+    return null;
+  }
 }

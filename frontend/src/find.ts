@@ -47,8 +47,18 @@ export function reselect(before: Hit | undefined, hits: readonly Hit[]): number 
 
 /** "12 matches in 4 files", and that more are left out. */
 export function summaryOf(found: Found): string {
-  const files = new Set(found.hits.map((h) => h.path)).size;
-  const matches = found.hits.reduce((n, h) => n + Math.max(1, h.columns.length), 0);
-  const text = `${matches} ${matches === 1 ? "match" : "matches"} in ${files} ${files === 1 ? "file" : "files"}`;
+  const text = counted(found.hits, "match", "matches");
   return found.more ? `${text}; more lines are left out` : text;
+}
+
+/** "3 usages in 2 files". */
+export function usagesSummary(hits: readonly Hit[]): string {
+  return counted(hits, "usage", "usages");
+}
+
+/** The hits' matches and files, counted: a line with no columns is one match. */
+function counted(hits: readonly Hit[], one: string, many: string): string {
+  const files = new Set(hits.map((h) => h.path)).size;
+  const matches = hits.reduce((n, h) => n + Math.max(1, h.columns.length), 0);
+  return `${matches} ${matches === 1 ? one : many} in ${files} ${files === 1 ? "file" : "files"}`;
 }

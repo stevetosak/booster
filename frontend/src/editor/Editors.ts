@@ -10,7 +10,7 @@
  * it stays small.
  */
 
-import { getService, ILanguageService } from "@codingame/monaco-vscode-api/services";
+import { getService, ILanguageFeaturesService, ILanguageService, IModelService } from "@codingame/monaco-vscode-api/services";
 import type { ITextEditorOptions } from "@codingame/monaco-vscode-api/vscode/vs/platform/editor/common/editor";
 import * as monaco from "monaco-editor";
 import type { Cursor, Look, Place, Preview, Spot, Stepped, Target, TextEvents, Texts } from "../codeRoom";
@@ -21,11 +21,13 @@ import { FileTexts } from "./files";
 import { isOutside } from "../code";
 import { connectThrough, type ServerAccess } from "./languages";
 import { setOpener, startEditor } from "./monaco";
+import { setUsageFinder } from "./navigation";
 import { checkoutOf, spotOf } from "./places";
 import { FilePreview } from "./preview";
 import { fileScheme, Schemes } from "./schemes";
 import { LanguageServers } from "./servers";
 import { themeOf } from "./theme";
+import { UsageSearch } from "./usageSearch";
 
 interface Open {
   model: monaco.editor.ITextModel;
@@ -64,11 +66,13 @@ export async function createEditors(host: HTMLElement, events: TextEvents, core:
   await startEditor({ theme: themeOf(read), fontFamily: read("font-code"), fontSize: px(read("text-code")) });
   const languages = await getService(ILanguageService);
   const places = new Map<string, string>();
-  const texts = await FileTexts.start(async (path) => {
+  // A file by its absolute path: a checkout's through its Project, any other as a file outside.
+  const readFile = async (path: string) => {
     const dir = checkoutOf(places.keys(), path);
     if (dir === null) return (await core.outsideFile(path)).text;
     return (await core.readFile(places.get(dir)!, dir, path.slice(dir.length + 1))).text;
-  });
+  };
+  const texts = await FileTexts.start(readFile);
   // A definition in a file that no editor shows opens the file's tab there.
   setOpener(async (ref, options) => {
     const uri = ref.object.textEditorModel.uri;
@@ -78,7 +82,21 @@ export async function createEditors(host: HTMLElement, events: TextEvents, core:
   });
   const schemes = new Schemes();
   const servers = new LanguageServers((project, dir) => core.languages(project, dir), connectThrough(core, schemes), () => events.cursor());
-  return new Editors(host, events, (id) => languages.getLanguageName(id) ?? id, servers, texts, places, schemes);
+  const [features, models] = await Promise.all([getService(ILanguageFeaturesService), getService(IModelService)]);
+  const usages = new UsageSearch(
+    {
+      providers: (model) => features.referenceProvider.ordered(model),
+      lines: async (uri) => models.getModel(uri)?.getLinesContent() ?? (await readFile(uri.path)).split(/\r\n|\r|\n/),
+      checkout: (uri) => (uri.scheme === fileScheme ? checkoutOf(places.keys(), uri.path) : schemes.checkoutOf(uri.scheme)),
+    },
+    events,
+  );
+  setUsageFinder((ed) => {
+    const model = ed.getModel();
+    const at = ed.getPosition();
+    if (model && at) void usages.find(model, at);
+  });
+  return new Editors(host, events, (id) => languages.getLanguageName(id) ?? id, { servers, files: texts, usages }, places, schemes);
 }
 
 
@@ -108,14 +126,16 @@ export class Editors implements Texts {
   private revealAt: "first" | "last" | null = null;
   /** A reload's own edit is no edit of the Operator's. */
   private reloading = false;
+  /** The editor had the keys when it last showed nothing: the next text takes them. */
+  private keysWait = false;
 
   constructor(
     host: HTMLElement,
     private readonly events: TextEvents,
     /** A language's name, as people call it, by its id. */
     private readonly languageName: (id: string) => string,
-    private readonly servers: LanguageServers,
-    private readonly files: FileTexts,
+    /** The services behind the texts, which go with the editors. */
+    private readonly services: { servers: LanguageServers; files: FileTexts; usages: UsageSearch },
     /** The Project of each checkout whose files were loaded. */
     private readonly places: Map<string, string>,
     private readonly schemes: Schemes,
@@ -166,14 +186,14 @@ export class Editors implements Texts {
     this.drop(key);
     this.places.set(dir, project);
     // A definition in this checkout's files may lead outside it.
-    this.files.serve(this.schemes.outsideOf(dir));
+    this.services.files.serve(this.schemes.outsideOf(dir));
     const uri = this.modelUri(dir, path);
     // A definition that led here may have made the file's model already.
     let model = monaco.editor.getModel(uri);
     if (model) model.setValue(text);
     else model = monaco.editor.createModel(text, undefined, uri);
     const made = model;
-    const held = this.files.hold(uri).catch((e: unknown) => {
+    const held = this.services.files.hold(uri).catch((e: unknown) => {
       console.warn(`hold ${uri.path}:`, e);
       return made; // with no reference, the tab disposes its model itself
     });
@@ -182,7 +202,7 @@ export class Editors implements Texts {
       if (!this.reloading) this.events.dirty(dir, path, model.getAlternativeVersionId() !== entry.saved);
     });
     this.open.set(key, entry);
-    void this.servers.opened(project, dir, path, model.getLanguageId());
+    void this.services.servers.opened(project, dir, path, model.getLanguageId());
   }
 
   text(dir: string, path: string): { text: string; mark: number } | null {
@@ -245,6 +265,9 @@ export class Editors implements Texts {
       (mode === "split" ? this.diff : this.editor).updateOptions(readOnly);
       return;
     }
+    // A new model makes a new view, whose text area does not have the keys: they stay in the
+    // editor, also while a new tab loads, unless something else took them meanwhile.
+    const keys = this.hasKeys() || (this.keysWait && document.activeElement === document.body);
     this.leave();
     if (key && next && mode === "split" && base) {
       this.diff.updateOptions(readOnly);
@@ -269,6 +292,8 @@ export class Editors implements Texts {
     this.mark();
     this.reveal();
     if (next && spot) this.select(spot);
+    if (next && keys) this.shownEditor().focus();
+    this.keysWait = !next && keys;
     // The editor told of its new model before the mode was set: the head reads the place again.
     this.events.cursor();
   }
@@ -321,8 +346,9 @@ export class Editors implements Texts {
   }
 
   dispose(): void {
-    this.servers.dispose();
-    this.files.dispose();
+    this.services.servers.dispose();
+    this.services.files.dispose();
+    this.services.usages.dispose();
     for (const key of [...this.open.keys()]) this.drop(key);
     for (const base of this.bases.values()) base.dispose();
     this.editor.dispose();
@@ -333,6 +359,11 @@ export class Editors implements Texts {
   private modelUri(dir: string, path: string): monaco.Uri {
     if (isOutside(path)) return monaco.Uri.file(path).with({ scheme: this.schemes.outsideOf(dir) });
     return monaco.Uri.file(`${dir}/${path}`).with({ scheme: fileScheme });
+  }
+
+  /** Whether an editor of the room, or a side of the review, has the keys. */
+  private hasKeys(): boolean {
+    return [this.editor, this.diff.getOriginalEditor(), this.diff.getModifiedEditor()].some((ed) => ed.hasTextFocus());
   }
 
   /** Keeps where the Operator was in what shows, and shows nothing. */
@@ -421,6 +452,6 @@ export class Editors implements Texts {
     void entry.held.then((h) => h.dispose());
     this.open.delete(key);
     const [dir, path] = key.split("\n");
-    this.servers.closed(dir, path);
+    this.services.servers.closed(dir, path);
   }
 }
