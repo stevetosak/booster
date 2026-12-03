@@ -14,15 +14,8 @@ import { CloseAction, ErrorAction, type ClientCapabilities, type LanguageClientO
 import { WebSocketMessageReader, WebSocketMessageWriter } from "vscode-ws-jsonrpc";
 import type { LanguageStatus } from "../core";
 import { kept, type Feature } from "./reading";
+import { fileScheme, type Schemes } from "./schemes";
 import type { Connect } from "./servers";
-
-/** The scheme of the editor's models of files. */
-export const fileScheme = "booster-file";
-
-/** The model URI of a file by its absolute path. */
-export function fileUri(path: string): vscode.Uri {
-  return vscode.Uri.file(path).with({ scheme: fileScheme });
-}
 
 /** What the clients need of the core. */
 export interface ServerAccess {
@@ -34,7 +27,7 @@ export interface ServerAccess {
 const closedByServer = new Set([4000, 4001]);
 
 /** Connects a server's client through the core. */
-export function connectThrough(access: ServerAccess): Connect {
+export function connectThrough(access: ServerAccess, schemes: Schemes): Connect {
   return (project, dir, status, ended) => {
     let client: ReadingClient | null = null;
     let stopped = false;
@@ -44,7 +37,7 @@ export function connectThrough(access: ServerAccess): Connect {
       client = new ReadingClient({
         id: `booster-${status.name}`,
         name: `${status.name} (${dir})`,
-        clientOptions: clientOptions(dir, status),
+        clientOptions: clientOptions(dir, schemes.outsideOf(dir), status),
         messageTransports: { reader: new WebSocketMessageReader(socket), writer: new WebSocketMessageWriter(socket) },
       });
       client.start().catch((e: unknown) => console.warn(`${status.name} in ${dir}:`, e));
@@ -92,22 +85,26 @@ const noWorkspaceEdits: StaticFeature = {
   clear() {},
 };
 
-/** The client of a checkout's server: its files only, in the checkout as the workspace. */
-function clientOptions(dir: string, status: LanguageStatus): LanguageClientOptions {
+/**
+ * The client of a checkout's server: the checkout's files and the files outside
+ * it that it opened, with the checkout as the workspace. The server's file URIs
+ * are the editor's models of the one or the other.
+ */
+function clientOptions(dir: string, outside: string, status: LanguageStatus): LanguageClientOptions {
   const base = vscode.Uri.file(dir);
   return {
     initializationOptions: status.initializationOptions,
-    documentSelector: status.languageIds.map((language) => ({
-      scheme: fileScheme,
-      language,
-      pattern: { baseUri: base.toString(), pattern: "**/*" },
-    })),
+    documentSelector: status.languageIds.flatMap((language) => [
+      { scheme: fileScheme, language, pattern: { baseUri: base.toString(), pattern: "**/*" } },
+      { scheme: outside, language },
+    ]),
     workspaceFolder: { uri: base, name: dir.slice(dir.lastIndexOf("/") + 1), index: 0 },
     uriConverters: {
-      code2Protocol: (uri) => (uri.scheme === fileScheme ? uri.with({ scheme: "file" }) : uri).toString(),
+      code2Protocol: (uri) => (uri.scheme === fileScheme || uri.scheme === outside ? uri.with({ scheme: "file" }) : uri).toString(),
       protocol2Code: (value) => {
         const uri = vscode.Uri.parse(value);
-        return uri.scheme === "file" ? uri.with({ scheme: fileScheme }) : uri;
+        if (uri.scheme !== "file") return uri;
+        return uri.with({ scheme: uri.path.startsWith(`${dir}/`) ? fileScheme : outside });
       },
     },
     // The core ends the server with the socket; booster starts it again at the next open file.

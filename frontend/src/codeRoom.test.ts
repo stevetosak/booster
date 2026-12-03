@@ -28,6 +28,15 @@ class Disk {
     return [...new Set(names.map((n) => n.split("/")[0]))].map((name) => (names.includes(name) ? { name } : { name, dir: true }));
   };
 
+  /** Files outside the checkout, by their absolute paths. */
+  outside = new Map<string, string>();
+
+  outsideFile = async (path: string): Promise<FileText> => {
+    const text = this.outside.get(path);
+    if (text === undefined) throw new CoreError("no such file", 404);
+    return { text, version: version(text) };
+  };
+
   readFile = async (_p: string, _d: string, path: string): Promise<FileText> => {
     this.reads++;
     await this.readHold;
@@ -346,6 +355,35 @@ test("a file that cannot be opened says why, and opens once it can", async () =>
   r.changed({ dir, paths: ["gone.go"] });
   await settle();
   expect(file("gone.go")).toMatchObject({ state: "ready", version: version("now") });
+});
+
+test("a definition opens its file at the spot: by its path in the checkout, or read-only by its absolute path outside it", async () => {
+  const { r, disk, texts, file } = await room({ "main.go": "package main", "util.go": "package main" });
+  const lib = "/usr/lib/go/src/fmt/print.go";
+  disk.outside.set(lib, "package fmt");
+  texts.events.navigate(`${dir}/util.go`, { line: 4, column: 5, end: 11 });
+  await settle();
+  expect(texts.shown).toBe("util.go");
+  expect(texts.look.readOnly).toBe(false);
+  texts.events.navigate(lib, { line: 3, column: 5 });
+  await settle();
+  expect(file(lib)?.state).toBe("ready");
+  expect(texts.shown).toBe(lib);
+  expect(texts.look.readOnly).toBe(true);
+  expect(texts.goTos).toEqual([
+    ["util.go", { line: 4, column: 5, end: 11 }],
+    [lib, { line: 3, column: 5 }],
+  ]);
+  // A change on disk reloads it, as any tab.
+  disk.outside.set(lib, "package fmt // new");
+  r.changed({ dir, all: true });
+  await settle();
+  expect(texts.text(dir, lib)?.text).toBe("package fmt // new");
+  // It is never saved, should an edit get in.
+  texts.type(lib, "package fmt // mine");
+  await r.saveAll();
+  await r.close(lib);
+  expect(disk.saves).toEqual([]);
 });
 
 describe("the review", () => {

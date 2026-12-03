@@ -5,7 +5,7 @@ import { BoardPage } from "./BoardPage";
 import { agentsIn, changesAt, firstToReview, totals } from "./changes";
 import { ChangesTool } from "./ChangesTool";
 import { useNow } from "./clock";
-import { checkoutOf, emptyCheckout, watchedFolders, type OpenFile } from "./code";
+import { checkoutOf, emptyCheckout, isOutside, watchedFolders, type OpenFile } from "./code";
 import { CodeRoom, monacoEditors, type Spot } from "./codeRoom";
 import { CodeView } from "./CodeView";
 import { Core, readParams, type Kind } from "./core";
@@ -183,7 +183,8 @@ export function App() {
   }, [code]);
 
   // Recent keeps the files that the code room shows.
-  const shownFile = codeAt ? checkout.active : null;
+  // A file outside the checkout is a library's, as a definition leads to one: not the Operator's own.
+  const shownFile = codeAt && checkout.active && !isOutside(checkout.active) ? checkout.active : null;
   useEffect(() => {
     if (codeAt && shownFile) core.recordFile(codeAt.project, codeAt.dir, shownFile).catch((e: unknown) => console.warn("recent:", e));
   }, [codeAt?.project, codeAt?.dir, shownFile]);

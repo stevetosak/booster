@@ -15,7 +15,7 @@
  */
 
 import { changesAt, fileAfter, reviewSide } from "./changes";
-import { checkoutOf, reduceCode, toSave, type CheckoutState, type Code, type CodeAction, type OpenFile } from "./code";
+import { checkoutOf, isOutside, reduceCode, toSave, type CheckoutState, type Code, type CodeAction, type OpenFile } from "./code";
 import { CoreError, type Changes, type Core, type FileChanges, type FileText } from "./core";
 import type { ReviewPlace } from "./editor/diff";
 
@@ -118,7 +118,7 @@ export type Closed = "closed" | "unsaved";
 /** How long after the last edit an edit is saved, when nothing else saved it. */
 export const idleSave = 15_000;
 
-type Files = Pick<Core, "listFiles" | "readFile" | "saveFile" | "baseText">;
+type Files = Pick<Core, "listFiles" | "readFile" | "outsideFile" | "saveFile" | "baseText">;
 
 const keyOf = (dir: string, path: string) => `${dir}\n${path}`;
 
@@ -375,7 +375,7 @@ export class CodeRoom {
     },
     navigate: (path, at) => {
       const place = this.place;
-      if (place && path.startsWith(`${place.dir}/`)) void this.open(path.slice(place.dir.length + 1), at);
+      if (place) void this.open(path.startsWith(`${place.dir}/`) ? path.slice(place.dir.length + 1) : path, at);
     },
   };
 
@@ -387,7 +387,7 @@ export class CodeRoom {
     const f = this.file(dir, path);
     const project = this.projects.get(dir);
     const t = this.texts?.text(dir, path);
-    if (!f?.dirty) return Promise.resolve(true);
+    if (!f?.dirty || isOutside(path)) return Promise.resolve(true);
     if (f.state !== "ready" || f.conflict || !project || !t) return Promise.resolve(false);
     this.dispatch({ type: "saving", dir, path });
     const done = this.core.saveFile(project, dir, path, t.text, f.version).then(
@@ -420,7 +420,7 @@ export class CodeRoom {
   private async read(place: Place, path: string): Promise<void> {
     let disk: FileText;
     try {
-      disk = await this.core.readFile(place.project, place.dir, path);
+      disk = await this.readText(place, path);
     } catch (e) {
       if (e instanceof CoreError && e.status === 404 && this.file(place.dir, path)?.review) {
         disk = { text: "", version: "" };
@@ -436,10 +436,15 @@ export class CodeRoom {
     this.dispatch({ type: "loaded", dir: place.dir, path, version: disk.version });
   }
 
+  /** A file's text on disk, of the checkout or outside it. */
+  private readText(place: Place, path: string): Promise<FileText> {
+    return isOutside(path) ? this.core.outsideFile(path) : this.core.readFile(place.project, place.dir, path);
+  }
+
   /** A file's text on disk; null when it is gone, undefined when it cannot be read (the reason is on the tab). */
   private async readDisk(place: Place, path: string): Promise<FileText | null | undefined> {
     try {
-      return await this.core.readFile(place.project, place.dir, path);
+      return await this.readText(place, path);
     } catch (e) {
       if (e instanceof CoreError && e.status === 404) return null;
       this.dispatch({ type: "saveFailed", dir: place.dir, path, error: message(e) });
@@ -480,7 +485,7 @@ export class CodeRoom {
     if (before.state === "error") return this.read(place, path);
     let disk: FileText | null;
     try {
-      disk = await this.core.readFile(place.project, place.dir, path);
+      disk = await this.readText(place, path);
     } catch (e) {
       if (!(e instanceof CoreError && e.status === 404)) return;
       disk = null;
@@ -578,7 +583,7 @@ export class CodeRoom {
     const c = place && checkoutOf(this.snap.code, place.dir);
     const f = c?.files.find((f) => f.path === c.active);
     const shows = f?.state === "ready" && (!f.review || (f.base !== "" && !f.baseError));
-    const look: Look = { review: !!f?.review, readOnly: f?.version === "" && !f.dirty };
+    const look: Look = { review: !!f?.review, readOnly: !!f && ((f.version === "" && !f.dirty) || isOutside(f.path)) };
     const side = f?.review && place ? reviewSide(changesAt(this.snap.changes, place.dir), f.path) : undefined;
     if (side) look.side = side;
     this.texts?.show(place?.dir ?? "", shows ? f.path : null, look);

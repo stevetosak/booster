@@ -10,26 +10,31 @@
 import type { IReference } from "@codingame/monaco-vscode-api/vscode/vs/base/common/lifecycle";
 import { getService, ITextModelService } from "@codingame/monaco-vscode-api/services";
 import * as monaco from "monaco-editor";
-import { fileScheme } from "./languages";
+import { fileScheme } from "./schemes";
 
 /** Reads a file's text by its absolute path. */
 export type ReadText = (path: string) => Promise<string>;
 
 export class FileTexts {
-  private registration: monaco.IDisposable | null = null;
+  /** The registration of each scheme served. */
+  private readonly served = new Map<string, monaco.IDisposable>();
 
   private constructor(
     private readonly resolver: ITextModelService,
     private readonly read: ReadText,
   ) {}
 
-  /** Serves the editor's file scheme to the resolver. */
+  /** Serves the checkouts' file scheme to the resolver. */
   static async start(read: ReadText): Promise<FileTexts> {
     const f = new FileTexts(await getService(ITextModelService), read);
-    f.registration = f.resolver.registerTextModelContentProvider(fileScheme, {
-      provideTextContent: (uri) => f.provide(monaco.Uri.from(uri)),
-    });
+    f.serve(fileScheme);
     return f;
+  }
+
+  /** Serves a scheme of files by their absolute paths, once. */
+  serve(scheme: string): void {
+    if (this.served.has(scheme)) return;
+    this.served.set(scheme, this.resolver.registerTextModelContentProvider(scheme, { provideTextContent: (uri) => this.provide(monaco.Uri.from(uri)) }));
   }
 
   /** A reference that keeps a tab's model; disposing it destroys the model. */
@@ -38,7 +43,8 @@ export class FileTexts {
   }
 
   dispose(): void {
-    this.registration?.dispose();
+    for (const r of this.served.values()) r.dispose();
+    this.served.clear();
   }
 
   private async provide(uri: monaco.Uri): Promise<monaco.editor.ITextModel> {

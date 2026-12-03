@@ -18,10 +18,12 @@ import { anchors, changedLines, contextLines, placeAt, stepTo, type Lines, type 
 import type { Core } from "../core";
 import { textEdit } from "./edit";
 import { FileTexts } from "./files";
-import { connectThrough, fileScheme, type ServerAccess } from "./languages";
+import { isOutside } from "../code";
+import { connectThrough, type ServerAccess } from "./languages";
 import { setOpener, startEditor } from "./monaco";
 import { checkoutOf, spotOf } from "./places";
 import { FilePreview } from "./preview";
+import { fileScheme, Schemes } from "./schemes";
 import { LanguageServers } from "./servers";
 import { themeOf } from "./theme";
 
@@ -74,12 +76,11 @@ export async function createEditors(host: HTMLElement, events: TextEvents, core:
     events.navigate(uri.path, spotOf((options as ITextEditorOptions | undefined)?.selection));
     return undefined;
   });
-  const servers = new LanguageServers((project, dir) => core.languages(project, dir), connectThrough(core), () => events.cursor());
-  return new Editors(host, events, (id) => languages.getLanguageName(id) ?? id, servers, texts, places);
+  const schemes = new Schemes();
+  const servers = new LanguageServers((project, dir) => core.languages(project, dir), connectThrough(core, schemes), () => events.cursor());
+  return new Editors(host, events, (id) => languages.getLanguageName(id) ?? id, servers, texts, places, schemes);
 }
 
-/** The model URI of a checkout's file. */
-const modelUri = (dir: string, path: string) => monaco.Uri.file(`${dir}/${path}`).with({ scheme: fileScheme });
 
 /** A CSS length in px; rem counts the page's root font size. */
 function px(length: string): number {
@@ -117,6 +118,7 @@ export class Editors implements Texts {
     private readonly files: FileTexts,
     /** The Project of each checkout whose files were loaded. */
     private readonly places: Map<string, string>,
+    private readonly schemes: Schemes,
   ) {
     const pane = (hidden: boolean) => {
       const div = document.createElement("div");
@@ -163,7 +165,9 @@ export class Editors implements Texts {
     const key = keyOf(dir, path);
     this.drop(key);
     this.places.set(dir, project);
-    const uri = modelUri(dir, path);
+    // A definition in this checkout's files may lead outside it.
+    this.files.serve(this.schemes.outsideOf(dir));
+    const uri = this.modelUri(dir, path);
     // A definition that led here may have made the file's model already.
     let model = monaco.editor.getModel(uri);
     if (model) model.setValue(text);
@@ -323,6 +327,12 @@ export class Editors implements Texts {
     for (const base of this.bases.values()) base.dispose();
     this.editor.dispose();
     this.diff.dispose();
+  }
+
+  /** The model URI of a checkout's file, or of a file outside it by its absolute path. */
+  private modelUri(dir: string, path: string): monaco.Uri {
+    if (isOutside(path)) return monaco.Uri.file(path).with({ scheme: this.schemes.outsideOf(dir) });
+    return monaco.Uri.file(`${dir}/${path}`).with({ scheme: fileScheme });
   }
 
   /** Keeps where the Operator was in what shows, and shows nothing. */
