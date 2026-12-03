@@ -23,6 +23,7 @@ import (
 	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/gitcli"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/lsp"
 	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/recent"
@@ -123,6 +124,7 @@ func runCore(e env, args []string) error {
 		Recent:     recents,
 		Focus:      watcher.Focus,
 		PageOrigin: window.PageOrigin,
+		Servers:    lsp.NewPool(lsp.Languages(), environ),
 	})
 	if err != nil {
 		return err
