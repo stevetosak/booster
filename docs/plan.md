@@ -118,7 +118,7 @@ the core needs).
 - [x] Changes and the review: the git state of each worktree in the core, the Changes tool window, the counts on the room switch and the tab strip, and the review as a split diff with F7 and Shift+F7. The changes run from the merge base with main to the disk (the main checkout: what is not committed); Changes names the checkout's sessions; the review is a mode of the file's tab, editable with its autosave, and a new or removed file shows its one side alone.
 - [x] Search Everywhere, Recent and Switch Project: Projects, files, sessions, notes and actions; text search through ripgrep; the recent list of sessions, files and folders in the core, with folder completion in New session. Find in files is a popup with a preview, as in JetBrains; Recent's Changed view lists what the agents touched last in every checkout with a session; every list matches with VS Code's fuzzyScorer; Search Everywhere's Files are the shown checkout's. On the way, a checkout with no changes blanked the window, since the core sent its list as null (the code of the step before).
 - [x] Code navigation: gopls and typescript-language-server from the core (see 30), with go to definition, references, hover and the Symbols of Search Everywhere.
-- [ ] Ask about code: the run in the core and the drawer, with Note and Send to a session for its answer (see 31).
+- [x] Ask about code: the run in the core and the drawer, with Note and Send to a session for its answer (see 31). A checkout has one thread, whose run goes on for a follow-up and resumes after it ended; Send pastes the answer as a draft, without Enter, into an agent of the checkout.
 
 ## Later parts
 
