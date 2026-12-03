@@ -1,7 +1,7 @@
 import { CircleExclamationPoint, FolderTree, GitCompare, Layers, MessageCircleQuestion, Plus } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { actionsAt } from "./actions";
-import { agentsOf, AskWatch, draftOf, noteOf } from "./ask";
+import { agentsOf, AskWatch, draftOf, noteOf, turnKey } from "./ask";
 import { AskDrawer } from "./AskDrawer";
 import { BoardPage } from "./BoardPage";
 import { agentsIn, changesAt, firstToReview, totals } from "./changes";
@@ -110,6 +110,8 @@ export function App() {
   const [askQuote, setAskQuote] = useState<{ dir: string; quote: AskQuote } | null>(null);
   /** Changes each time the drawer of Ask about code is to take the keys. */
   const [askFocus, setAskFocus] = useState(0);
+  /** The answers kept as notes, by turnKey; the window keeps them while the drawer closes and opens. */
+  const [askKept, setAskKept] = useState<ReadonlySet<string>>(() => new Set());
   const [doubleShift] = useState(() => new DoubleShift());
   /** The last find in files, which the next Ctrl+Shift+F shows again. */
   const lastFind = useRef<FindState>(noFind);
@@ -624,6 +626,7 @@ export function App() {
             quote={quote}
             where={codeWhere}
             agents={agentsOf(askAt.dir, sessions).length}
+            kept={askKept}
             focusKey={askFocus}
             onAsk={async (question) => {
               await core.ask(askAt.project, askAt.dir, quote, question);
@@ -631,12 +634,15 @@ export function App() {
             }}
             onStop={() => attempt(core.stopAsk(askAt.project, askAt.dir))}
             onDropQuote={() => setAskQuote(null)}
-            onKeep={async (turn) => {
-              if (!askState.thread) return;
-              const n = noteOf(askState.thread, turn, shortDir(askAt.dir, params.home));
+            onKeep={async (i) => {
+              const thread = askState.thread;
+              const turn = thread?.turns[i];
+              if (!thread || !turn) return;
+              const n = noteOf(thread, turn, shortDir(askAt.dir, params.home));
               const kept = core.addNote(askAt.project, n.text, n.context);
               attempt(kept);
               await kept;
+              setAskKept((s) => new Set(s).add(turnKey(thread, i)));
             }}
             onSend={(turn) => dispatch({ type: "dialog", dialog: { kind: "sendAnswer", turn } })}
             onLink={(href) => void wails.openURL(href)}

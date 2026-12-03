@@ -21,6 +21,11 @@ export function asking(thread: AskThread | null): boolean {
   return thread?.turns[thread.turns.length - 1]?.state === "asking";
 }
 
+/** A turn of a thread, unique in the window: "<thread id>/<turn>". */
+export function turnKey(thread: AskThread, turn: number): string {
+  return `${thread.id}/${turn}`;
+}
+
 /** Where a quote is, as the drawer heads it: "notes.go 161 to 162". */
 export function quoteHead(q: AskQuote): string {
   const name = baseName(q.path);

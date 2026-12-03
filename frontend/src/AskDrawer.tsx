@@ -1,7 +1,7 @@
 import { Bot, Check, CircleAlert, MessageCircleQuestion, NotebookPen, Send, Square, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { asking, quoteHead, type AskState } from "./ask";
-import type { AskQuote, AskThread, AskTurn } from "./core";
+import { asking, quoteHead, turnKey, type AskState } from "./ask";
+import type { AskQuote, AskTurn } from "./core";
 
 type Renderer = typeof import("@codingame/monaco-vscode-api/vscode/vs/base/browser/markdownRenderer");
 
@@ -17,12 +17,14 @@ interface Props {
   where: string;
   /** The agents of the checkout, which can take an answer. */
   agents: number;
+  /** The turns kept as notes, by turnKey. */
+  kept: ReadonlySet<string>;
   /** Changes each time the drawer is to take the keys. */
   focusKey: number;
   onAsk(question: string): Promise<void>;
   onStop(): void;
   onDropQuote(): void;
-  onKeep(turn: AskTurn): Promise<void>;
+  onKeep(turn: number): Promise<void>;
   onSend(turn: number): void;
   onLink(href: string): void;
   onClose(): void;
@@ -32,7 +34,7 @@ interface Props {
  * The drawer of Ask about code: the checkout's thread, its quote and its turns,
  * the answer as it comes, and the field for the next question.
  */
-export function AskDrawer({ state, quote, where, agents, focusKey, onAsk, onStop, onDropQuote, onKeep, onSend, onLink, onClose }: Props) {
+export function AskDrawer({ state, quote, where, agents, kept, focusKey, onAsk, onStop, onDropQuote, onKeep, onSend, onLink, onClose }: Props) {
   const thread = quote ? null : state.thread;
   const busy = asking(state.thread);
   const [question, setQuestion] = useState("");
@@ -111,13 +113,13 @@ export function AskDrawer({ state, quote, where, agents, focusKey, onAsk, onStop
         )}
         {thread?.turns.map((t, i) => (
           <TurnView
-            key={`${thread.id}/${i}`}
-            thread={thread}
+            key={turnKey(thread, i)}
             turn={t}
             last={i === thread.turns.length - 1}
+            kept={kept.has(turnKey(thread, i))}
             where={where}
             agents={agents}
-            onKeep={() => onKeep(t)}
+            onKeep={() => onKeep(i)}
             onSend={() => onSend(i)}
             onLink={onLink}
           />
@@ -169,9 +171,9 @@ function Quote({ quote, onDrop }: { quote: AskQuote; onDrop?(): void }) {
 }
 
 interface TurnProps {
-  thread: AskThread;
   turn: AskTurn;
   last: boolean;
+  kept: boolean;
   where: string;
   agents: number;
   onKeep(): Promise<void>;
@@ -179,8 +181,8 @@ interface TurnProps {
   onLink(href: string): void;
 }
 
-function TurnView({ turn, last, where, agents, onKeep, onSend, onLink }: TurnProps) {
-  const [kept, setKept] = useState<"no" | "keeping" | "yes">("no");
+function TurnView({ turn, last, kept, where, agents, onKeep, onSend, onLink }: TurnProps) {
+  const [keeping, setKeeping] = useState(false);
   const answered = turn.answer.trim() !== "";
   const size = last ? "btn" : "btn sm";
   return (
@@ -205,7 +207,7 @@ function TurnView({ turn, last, where, agents, onKeep, onSend, onLink }: TurnPro
       {turn.state !== "asking" && (
         <p className="a-src">
           <Bot />
-          {turn.state === "stopped" ? `Stopped after ${turn.seconds} s.` : `Claude Code, read only, in ${where}, ${turn.seconds} s. The sessions go on.`}
+          {turn.state === "stopped" ? `Stopped after ${turn.seconds}\u00a0s.` : `Claude Code, read only, in ${where}, ${turn.seconds}\u00a0s. The sessions go on.`}
         </p>
       )}
       {turn.state !== "asking" && turn.state !== "failed" && answered && (
@@ -213,17 +215,15 @@ function TurnView({ turn, last, where, agents, onKeep, onSend, onLink }: TurnPro
           <button
             className={last ? `${size} primary` : size}
             type="button"
-            disabled={kept !== "no"}
+            disabled={kept || keeping}
             onClick={() => {
-              setKept("keeping");
-              onKeep().then(
-                () => setKept("yes"),
-                () => setKept("no"),
-              );
+              setKeeping(true);
+              const done = () => setKeeping(false);
+              onKeep().then(done, done);
             }}
           >
-            {kept === "yes" ? <Check /> : <NotebookPen />}
-            {kept === "yes" ? "Kept as a note" : "Keep as a note"}
+            {kept ? <Check /> : <NotebookPen />}
+            {kept ? "Kept as a note" : "Keep as a note"}
           </button>
           <button className={size} type="button" disabled={agents === 0} title={agents === 0 ? "No agent works in this checkout" : undefined} onClick={onSend}>
             <Bot />
