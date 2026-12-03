@@ -21,6 +21,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/ask"
 	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/changes"
 	"github.com/stevetosak/booster/internal/feed"
@@ -54,6 +55,8 @@ type Config struct {
 	BusyEvery time.Duration
 	// Servers starts the code room's language servers; nil for none.
 	Servers *lsp.Pool
+	// Asker answers questions about the code; nil for one that runs claude.
+	Asker *ask.Asker
 }
 
 // Server serves the API on both listeners.
@@ -67,6 +70,7 @@ type Server struct {
 	files    files.Files
 	changes  *changes.Tracker
 	servers  *lsp.Pool
+	asker    *ask.Asker
 	// busyEvery is how often the changes of a checkout in which an agent
 	// works are read again.
 	busyEvery time.Duration
@@ -131,7 +135,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 	}
 	s := &Server{
 		backend: cfg.Backend, projects: cfg.Projects, board: cfg.Board, feed: cfg.Feed, notes: cfg.Notes, recent: cfg.Recent, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p,
-		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)),
+		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})),
 		token: hex.EncodeToString(tok), lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
 	}
 	if err := writeInfo(p, Info{Addr: tcp.Addr().String(), Token: s.token, PID: os.Getpid()}); err != nil {
@@ -163,6 +167,7 @@ func (s *Server) Stop() {
 		close(s.stopping) // no window sees the sessions end, which the next core starts again
 		s.backend.Shutdown()
 		s.servers.Close()
+		s.asker.Close()
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 		_ = s.http.Shutdown(ctx)
@@ -198,6 +203,7 @@ func (s *Server) routes() http.Handler {
 	s.changeRoutes(mux)
 	s.searchRoutes(mux)
 	s.lspRoutes(mux)
+	s.askRoutes(mux)
 	return s.guard(mux)
 }
 
