@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { commandOf } from "./keys";
+import { commandOf, DoubleShift, doubleShiftWithin } from "./keys";
 
 /** A key as "ctrl+shift+KeyP". */
 function key(text: string) {
@@ -26,6 +26,8 @@ test.each([
   ["shift+F7", { do: "change", step: -1 }],
   ["ctrl+shift+Space", { do: "room" }],
   ["ctrl+KeyS", { do: "save" }],
+  ["ctrl+shift+KeyE", { do: "recent" }],
+  ["ctrl+KeyE", { do: "recent" }],
   ["ctrl+Tab", { do: "step", step: 1 }],
   ["ctrl+shift+Tab", { do: "step", step: -1 }],
   ["alt+Digit1", { do: "tab", index: 0 }],
@@ -34,5 +36,32 @@ test.each([
 
 test.each([
   "ctrl+KeyP", "ctrl+KeyC", "shift+KeyP", "KeyP", "alt+KeyP", "ctrl+alt+shift+KeyP", "meta+ctrl+shift+KeyP", "ctrl+shift+KeyX",
-  "Tab", "shift+Tab", "alt+Tab", "ctrl+alt+Tab", "alt+Digit0", "Digit1", "ctrl+alt+Digit1", "alt+shift+Digit1", "ctrl+shift+Digit4", "ctrl+F7", "alt+F7", "ctrl+Space", "ctrl+shift+KeyS", "ctrl+alt+KeyS", "alt+shift+ArrowUp", "alt+Numpad1", "meta+alt+Digit1",
+  "Tab", "shift+Tab", "alt+Tab", "ctrl+alt+Tab", "alt+Digit0", "Digit1", "ctrl+alt+Digit1", "alt+shift+Digit1", "ctrl+shift+Digit4", "ctrl+F7", "alt+F7", "ctrl+Space", "ctrl+shift+KeyS", "ctrl+alt+KeyS", "ctrl+alt+KeyE", "alt+KeyE", "alt+shift+ArrowUp", "alt+Numpad1", "meta+alt+Digit1",
 ])("%s belongs to the program", (text) => expect(commandOf(key(text))).toBeNull());
+
+/** A key down as the detector reads it. */
+const down = (key: string, mods: { repeat?: boolean; ctrlKey?: boolean } = {}) => ({ key, repeat: false, ctrlKey: false, altKey: false, metaKey: false, ...mods });
+
+test("Shift twice in time opens Search Everywhere once", () => {
+  const d = new DoubleShift();
+  expect(d.down(down("Shift"), 1000)).toBe(false);
+  expect(d.down(down("Shift"), 1000 + doubleShiftWithin)).toBe(true);
+  expect(d.down(down("Shift"), 1000 + doubleShiftWithin + 10)).toBe(false); // a third press starts again
+});
+
+test("Shift twice too slowly, or with a key between, does nothing", () => {
+  const d = new DoubleShift();
+  d.down(down("Shift"), 0);
+  expect(d.down(down("Shift"), doubleShiftWithin + 1)).toBe(false);
+  d.down(down("A"), doubleShiftWithin + 2); // a capital typed with the Shift before
+  expect(d.down(down("Shift"), doubleShiftWithin + 3)).toBe(false);
+  d.down(down("Shift", { ctrlKey: true }), 2000); // Ctrl+Shift is the start of a command
+  expect(d.down(down("Shift"), 2010)).toBe(false);
+});
+
+test("a held Shift is one press", () => {
+  const d = new DoubleShift();
+  d.down(down("Shift"), 0);
+  expect(d.down(down("Shift", { repeat: true }), 100)).toBe(false);
+  expect(d.down(down("Shift"), 200)).toBe(true);
+});

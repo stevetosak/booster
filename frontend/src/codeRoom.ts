@@ -34,6 +34,24 @@ export interface Look {
   side?: "added" | "removed";
 }
 
+/** A place in a file: a line from 1, and the columns of what to select there as string offsets in the line. */
+export interface Spot {
+  line: number;
+  column: number;
+  end?: number;
+}
+
+/** Where a file goes once it shows: a review's first or last change, or a spot. */
+export type Target = "first" | "last" | Spot;
+
+/** A read-only editor that shows a line of a file, with its matches marked. */
+export interface Preview {
+  show(dir: string, path: string, text: string, line: number, columns: readonly (readonly [number, number])[]): void;
+  /** Shows nothing. */
+  clear(): void;
+  dispose(): void;
+}
+
 /** What a step through a review's changes did: moved to a change, found none that way, or waits for the diff. */
 export type Stepped = "moved" | "end" | "pending";
 
@@ -53,14 +71,16 @@ export interface Texts {
   close(dir: string, path: string): void;
   /** Shows a text, or none. */
   show(dir: string, path: string | null, look: Look): void;
-  /** The review of a file goes to its first or last change once it shows. */
-  goTo(dir: string, path: string, at: "first" | "last"): void;
+  /** A file goes to a spot once it shows, or its review to its first or last change. */
+  goTo(dir: string, path: string, at: Target): void;
   /** Goes to the next change of the review on the screen, or with step -1 the one before. */
   step(step: 1 | -1): Stepped;
   focus(): void;
   cursor(): Cursor | null;
   /** Where the review on the screen is; null while none shows or its diff is not worked out. */
   reviewPlace(): ReviewPlace | null;
+  /** A preview editor in host, with the same look. */
+  preview(host: HTMLElement): Preview;
   dispose(): void;
 }
 
@@ -185,13 +205,19 @@ export class CodeRoom {
     if (changes.dir === this.place?.dir) void this.refresh();
   }
 
-  /** Opens a file as a tab, or shows its tab, in the editor. */
-  async open(path: string): Promise<void> {
+  /** Opens a file as a tab, or shows its tab, in the editor; at a spot when one is given. */
+  async open(path: string, at?: Spot): Promise<void> {
     const place = this.place;
     if (!place) return;
     const had = this.file(place.dir, path);
     this.switchTo({ type: "open", dir: place.dir, path });
+    if (at) void this.editor().then((t) => t.goTo(place.dir, path, at));
     if (!had) await this.read(place, path);
+  }
+
+  /** A preview editor in host, once the editor runs. */
+  preview(host: HTMLElement): Promise<Preview> {
+    return this.editor().then((t) => t.preview(host));
   }
 
   /** Opens a file's review, or shows it, at its first change or with at "last" its last. */

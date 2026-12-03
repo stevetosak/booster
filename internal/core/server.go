@@ -27,6 +27,7 @@ import (
 	"github.com/stevetosak/booster/internal/files"
 	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/project"
+	"github.com/stevetosak/booster/internal/recent"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -41,6 +42,7 @@ type Config struct {
 	Board    *board.Board
 	Feed     *feed.Feed
 	Notes    *notes.Store
+	Recent   *recent.Store
 	// Focus gets the session the Operator looks at in a window, "" for none.
 	Focus func(window any, session string)
 	// PageOrigin is the whole origin (scheme included) of the window's page,
@@ -58,6 +60,7 @@ type Server struct {
 	board    *board.Board
 	feed     *feed.Feed
 	notes    *notes.Store
+	recent   *recent.Store
 	files    files.Files
 	changes  *changes.Tracker
 	// busyEvery is how often the changes of a checkout in which an agent
@@ -123,7 +126,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 		return nil, err
 	}
 	s := &Server{
-		backend: cfg.Backend, projects: cfg.Projects, board: cfg.Board, feed: cfg.Feed, notes: cfg.Notes, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p,
+		backend: cfg.Backend, projects: cfg.Projects, board: cfg.Board, feed: cfg.Feed, notes: cfg.Notes, recent: cfg.Recent, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p,
 		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery),
 		token: hex.EncodeToString(tok), lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
 	}
@@ -188,6 +191,7 @@ func (s *Server) routes() http.Handler {
 	s.noteRoutes(mux)
 	s.fileRoutes(mux)
 	s.changeRoutes(mux)
+	s.searchRoutes(mux)
 	return s.guard(mux)
 }
 
@@ -236,6 +240,11 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	info, err := s.backend.Create(spec)
+	if err == nil {
+		if err := s.recent.Folder(info.Dir); err != nil {
+			log.Printf("recent: %v", err)
+		}
+	}
 	s.reply(w, err, info)
 }
 

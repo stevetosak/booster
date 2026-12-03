@@ -10,7 +10,9 @@ plan is in [docs/plan.md](docs/plan.md), the choice of each layer in
 
 The build needs Go 1.26, Node 24 and, on Ubuntu 22.04, the GTK3 and WebKitGTK
 4.1 headers (`libgtk-3-dev libwebkit2gtk-4.1-dev`): Wails' default GTK4
-backend needs GTK 4.10 or later.
+backend needs GTK 4.10 or later. The core runs ripgrep (`rg`) for the files of
+Search Everywhere and for find in files; without it, those two say so and the
+rest works.
 
 ```sh
 make            # bin/booster, the dev instance: the page built and embedded, the GTK3 window
@@ -134,6 +136,25 @@ commands. Sent notes stay folded for two weeks. The core keeps the notes in
 `$XDG_STATE_HOME/booster/notes.json`; a file it cannot read is kept beside it
 as `notes.json.bad-<time>`, and the list starts empty.
 
+Search Everywhere (Shift twice, or Search in the top bar) finds the Projects,
+the sessions, the notes and the window's commands by name, and in a Project
+also the files of the checkout on the screen; Tab narrows it to one group at a
+time. It matches with VS Code's quick-open scorer and marks the letters that
+matched. Find in files (Ctrl+Shift+F in the code room) runs ripgrep in that
+checkout with Match case, Words and Regex (Alt+C, Alt+W, Alt+X) and a file
+mask such as `*.go, !*_test.go`, lists at most 1000 lines, and previews the
+selected one in its file; Enter opens the file at the match, and the next
+Ctrl+Shift+F shows the last search. Both leave out what git ignores. Recent
+(Ctrl+Shift+E, Ctrl+E in the editor) lists the sessions and files shown last
+with the one before the current one selected, and the same key moves down the
+list; its Changed view lists the files the agents changed last in every
+checkout with a session, and Enter there opens the file's review. A file of
+another checkout opens in the code room through a session that runs there. The
+core keeps the recent list in `$XDG_STATE_HOME/booster/recent.json`: the last
+30 sessions, 50 files and 20 folders. In Folders, New session completes the
+folder as it is typed, lists the folders used before, and adds a repository as
+a Project with Alt+A.
+
 The window takes only these keys, by their place on the keyboard, so they are
 the same with a Cyrillic layout; every other key goes to the program.
 
@@ -147,7 +168,9 @@ the same with a Cyrillic layout; every other key goes to the program.
 | Ctrl+Shift+B | The Board, and back to the Project |
 | Ctrl+Shift+1 to Ctrl+Shift+3 | Show or hide the Project rail, Files, Changes |
 | Ctrl+Shift+N | Write a note |
-| Ctrl+Shift+F | Search the scrollback |
+| Ctrl+Shift+F | Search the scrollback; in the code room, find in files |
+| Ctrl+Shift+E | Recent, and again to move down the list; Ctrl+E in the editor |
+| Shift, Shift | Search Everywhere |
 | Ctrl+Shift+C, Ctrl+Shift+V | Copy, paste |
 | Ctrl+S | Save the files now, in the code room; in a terminal it is the program's |
 | F7, Shift+F7 | The next change of a review, the one before |

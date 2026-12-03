@@ -10,6 +10,7 @@ import "./styles/tabs.css";
 import "./styles/board.css";
 import "./styles/notes.css";
 import "./styles/dialogs.css";
+import "./styles/popups.css";
 import "./styles/states.css";
 import "./styles/code.css";
 import "./styles/diff.css";

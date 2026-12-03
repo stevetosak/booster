@@ -12,10 +12,11 @@
 
 import { getService, ILanguageService } from "@codingame/monaco-vscode-api/services";
 import * as monaco from "monaco-editor";
-import type { Cursor, Look, Stepped, TextEvents, Texts } from "../codeRoom";
+import type { Cursor, Look, Preview, Spot, Stepped, Target, TextEvents, Texts } from "../codeRoom";
 import { anchors, changedLines, contextLines, placeAt, stepTo, type Lines, type ReviewPlace, type Span } from "./diff";
 import { textEdit } from "./edit";
 import { startEditor } from "./monaco";
+import { FilePreview } from "./preview";
 import { themeOf } from "./theme";
 
 interface Open {
@@ -66,8 +67,8 @@ export class Editors implements Texts {
   private readonly open = new Map<string, Open>();
   /** The text at the base of each review, by the key of its file. */
   private readonly bases = new Map<string, monaco.editor.ITextModel>();
-  /** Where each review goes once it shows. */
-  private readonly goTos = new Map<string, "first" | "last">();
+  /** Where each file goes once it shows. */
+  private readonly goTos = new Map<string, Target>();
   private shown: string | null = null;
   private mode: Mode = "editor";
   /** The marks of the one-sided review on the screen. */
@@ -209,8 +210,11 @@ export class Editors implements Texts {
       this.editor.setModel(mode === "removed" && base ? base : next.model);
       if (next.view) this.editor.restoreViewState(next.view);
     }
-    if (key && mode !== "editor") {
-      this.revealAt = this.goTos.get(key) ?? null;
+    // A spot counts in any mode; a review's change waits until the review shows.
+    const go = key === null ? undefined : this.goTos.get(key);
+    const spot = typeof go === "object" ? go : undefined;
+    if (key && (spot || mode !== "editor")) {
+      this.revealAt = typeof go === "string" ? go : null;
       this.goTos.delete(key);
     }
     this.panes.editor.hidden = mode === "split";
@@ -219,18 +223,27 @@ export class Editors implements Texts {
     this.mode = next ? mode : "editor";
     this.mark();
     this.reveal();
+    if (next && spot) this.select(spot);
     // The editor told of its new model before the mode was set: the head reads the place again.
     this.events.cursor();
   }
 
-  goTo(dir: string, path: string, at: "first" | "last"): void {
+  goTo(dir: string, path: string, at: Target): void {
     const key = keyOf(dir, path);
-    if (key === this.shown && this.mode !== "editor") {
+    if (key !== this.shown) {
+      this.goTos.set(key, at);
+    } else if (typeof at === "object") {
+      this.select(at);
+    } else if (this.mode !== "editor") {
       this.revealAt = at;
       this.reveal();
     } else {
-      this.goTos.set(key, at);
+      this.goTos.set(key, at); // the review shows once its base is read
     }
+  }
+
+  preview(host: HTMLElement): Preview {
+    return new FilePreview(host);
   }
 
   step(step: 1 | -1): Stepped {
@@ -330,6 +343,14 @@ export class Editors implements Texts {
     if (!lines) return;
     if (lines.length > 0) this.moveTo(this.revealAt === "first" ? lines[0] : lines[lines.length - 1]);
     this.revealAt = null;
+  }
+
+  /** Selects a spot and puts it in the middle of the editor. */
+  private select(at: Spot): void {
+    const ed = this.shownEditor();
+    const range = new monaco.Range(at.line, at.column + 1, at.line, (at.end ?? at.column) + 1);
+    ed.setSelection(range);
+    ed.revealRangeInCenterIfOutsideViewport(range);
   }
 
   private moveTo(line: number): void {

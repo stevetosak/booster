@@ -14,7 +14,11 @@ export type Dialog =
   | { kind: "note"; note?: string }
   | { kind: "send"; note: string }
   /** A file tab whose edits cannot be saved now. */
-  | { kind: "closeFile"; dir: string; path: string };
+  | { kind: "closeFile"; dir: string; path: string }
+  | { kind: "everywhere" }
+  | { kind: "recent" }
+  /** Find in files, in the code room's checkout. */
+  | { kind: "find" };
 
 /** What the main area shows: the selected group's sessions, or the Board of every Project. */
 export type View = "sessions" | "board";
@@ -63,6 +67,8 @@ export type Action =
   | { type: "changes"; shown?: boolean }
   /** Goes to a room of the Project; without room, to the other one. */
   | { type: "room"; room?: Room }
+  /** Shows a Project's code room; with a session, that session's checkout. */
+  | { type: "code"; group: string; session?: string }
   /** Opens or folds the Notes pane; without shown, the other way. */
   | { type: "notesPane"; shown?: boolean }
   /** Puts a Project at a place in the rail at once; the next feed has the core's order. */
@@ -86,7 +92,12 @@ export function currentGroup(ui: UI): Group | null {
 /** The chosen session of the selected group. */
 export function currentSession(ui: UI): Session | null {
   const group = currentGroup(ui);
-  return group?.sessions.find((s) => s.id === ui.chosen[group.key]) ?? null;
+  return group ? chosenOf(ui, group) : null;
+}
+
+/** A group's chosen session. */
+export function chosenOf(ui: UI, group: Group): Session | null {
+  return group.sessions.find((s) => s.id === ui.chosen[group.key]) ?? null;
 }
 
 /** The room on the screen: none on the Board; Folders has only the agents' room. */
@@ -161,6 +172,12 @@ export function reduce(ui: UI, a: Action): UI {
       if (roomOf(ui) === null || !currentGroup(ui)?.project) return ui;
       const room = a.room ?? (ui.room === "code" ? "agents" : "code");
       return { ...ui, room, search: false };
+    }
+    case "code": {
+      const group = groups(ui).find((g) => g.key === a.group);
+      if (!group?.project) return ui;
+      const chosen = a.session && group.sessions.some((s) => s.id === a.session) ? { ...ui.chosen, [group.key]: a.session } : ui.chosen;
+      return { ...ui, group: group.key, chosen, view: "sessions", room: "code", search: false, dialog: null };
     }
     case "notesPane":
       return { ...ui, notesPane: a.shown ?? !ui.notesPane };

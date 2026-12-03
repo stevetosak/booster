@@ -1,6 +1,7 @@
 /** What the window shows, worked out from the feed. No DOM, no React. */
 
 import type { AgentStatus, Feed, Kind, Project, Session } from "./core";
+import { matchItems, type Matched } from "./match";
 
 /** The key of Folders: the group of the sessions in no Project. */
 export const folders = "";
@@ -118,33 +119,10 @@ export function afterClose(before: string[], now: string[], chosen: string | und
   return now[Math.min(Math.max(i, 0), now.length - 1)];
 }
 
-/**
- * The groups that a search names: those whose name starts with it, then those
- * that contain it, then those that have its letters in order.
- */
-export function matchGroups(groups: Group[], query: string): Group[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return groups;
-  const rank = (g: Group) => {
-    const name = g.name.toLowerCase();
-    if (name.startsWith(q)) return 0;
-    if (name.includes(q)) return 1;
-    return inOrder(name, q) ? 2 : 3;
-  };
-  return groups
-    .map((g) => ({ g, rank: rank(g) }))
-    .filter((x) => x.rank < 3)
-    .sort((a, b) => a.rank - b.rank)
-    .map((x) => x.g);
-}
-
-function inOrder(text: string, letters: string): boolean {
-  let at = 0;
-  for (const c of letters) {
-    at = text.indexOf(c, at) + 1;
-    if (at === 0) return false;
-  }
-  return true;
+/** The groups whose name matches a query, the best first; Folders stays last. */
+export function matchGroups(groups: Group[], query: string): Matched<Group>[] {
+  const found = matchItems(groups, query, (g) => ({ label: g.name }));
+  return [...found.filter((m) => m.item.project), ...found.filter((m) => !m.item.project)];
 }
 
 /** A place where a new session may start. */
@@ -178,4 +156,25 @@ export function fullDir(text: string, home: string): string {
   const dir = text.trim();
   if (dir === "~") return home;
   return dir.startsWith("~/") ? home + dir.slice(1) : dir;
+}
+
+/**
+ * How the code room reaches a checkout of a group: with the chosen session
+ * as it is ({}), by choosing a session in that checkout, or not at all (null)
+ * when no session is there and the chosen one shows another checkout.
+ */
+export function reachOf(group: Group, chosen: Session | null, dir: string): { session?: string } | null {
+  if (!group.project) return null;
+  if (placeOf(group, chosen).dir === dir) return {};
+  const there = group.sessions.find((s) => s.worktree === dir);
+  return there ? { session: there.id } : null;
+}
+
+/** What a group holds, as "3 sessions, 1 waits". */
+export function groupSummary(g: Group): string {
+  const n = g.sessions.length;
+  if (n === 0) return "no sessions";
+  const waiting = stateCounts(g.sessions).waiting;
+  const sessions = `${n} ${n === 1 ? "session" : "sessions"}`;
+  return [g.project ? sessions : `${sessions} outside every Project`, waiting ? `${waiting} ${waiting === 1 ? "waits" : "wait"}` : ""].filter(Boolean).join(", ");
 }

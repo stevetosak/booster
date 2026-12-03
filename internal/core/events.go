@@ -202,6 +202,11 @@ func (s *Server) readWindow(ctx context.Context, conn *websocket.Conn, win *wind
 		switch m.Type {
 		case "focus":
 			s.focus(win, m.Session)
+			if m.Session != "" {
+				if err := s.recent.Session(m.Session); err != nil {
+					log.Printf("recent: %v", err)
+				}
+			}
 		case "refresh":
 			s.feed.Refresh()
 		case "watch":

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { checkoutOf, type OpenFile } from "./code";
-import { CodeRoom, idleSave, type Cursor, type Look, type Stepped, type TextEvents, type Texts } from "./codeRoom";
+import { CodeRoom, idleSave, type Cursor, type Look, type Preview, type Stepped, type Target, type TextEvents, type Texts } from "./codeRoom";
 import { CoreError, type ChangedFile, type Changes, type Entry, type FileText } from "./core";
 
 const dir = "/w/app";
@@ -62,7 +62,7 @@ class FakeTexts implements Texts {
   bases = new Map<string, string>();
   shown: string | null = null;
   look: Look = { review: false, readOnly: false };
-  goTos: [string, "first" | "last"][] = [];
+  goTos: [string, Target][] = [];
   /** What the next step through the review's changes does. */
   stepped: Stepped = "end";
   private marks = 0;
@@ -106,9 +106,13 @@ class FakeTexts implements Texts {
     this.shown = path;
     this.look = look;
   }
-  goTo(_d: string, path: string, at: "first" | "last"): void {
+  goTo(_d: string, path: string, at: Target): void {
     this.goTos.push([path, at]);
   }
+  preview(): Preview {
+    return { show() {}, clear() {}, dispose() {} };
+  }
+
   step(): Stepped {
     return this.stepped;
   }

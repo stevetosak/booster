@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Session } from "./core";
 import {
-  afterClose, fullDir, groupsOf, matchGroups, needsConfirm, neighbor, nextWaiting, placeOf, placesOf, sessionState, shortDir, stateCounts, statusText, tabBranch, tabTitle,
+  afterClose, fullDir, groupSummary, groupsOf, matchGroups, needsConfirm, neighbor, nextWaiting, placeOf, placesOf, reachOf, sessionState, shortDir, stateCounts, statusText, tabBranch, tabTitle,
 } from "./model";
 import { project, session } from "./fixtures";
 
@@ -94,10 +94,10 @@ test.each([
 
 test.each([
   ["", ["tosak-docs", "docs", "kalfa", "Folders"]], ["docs", ["docs", "tosak-docs"]], ["KAL", ["kalfa"]], ["td", ["tosak-docs"]],
-  [" fo", ["Folders"]], ["zz", []], ["oo", ["tosak-docs"]],
+  [" fo", ["Folders"]], ["zz", []], ["oo", ["tosak-docs"]], ["s", ["docs", "tosak-docs", "Folders"]], ["f", ["kalfa", "Folders"]],
 ])("matchGroups %j", (query, want) => {
   const groups = groupsOf({ projects: ["tosak-docs", "docs", "kalfa"].map((p) => project(p)), sessions: [] });
-  expect(matchGroups(groups, query).map((g) => g.name)).toEqual(want);
+  expect(matchGroups(groups, query).map((m) => m.item.name)).toEqual(want);
 });
 
 test("placesOf: the checkouts that exist, the preferred one first", () => {
@@ -142,4 +142,37 @@ test("sessionState", () => {
   expect(sessionState(session("a:waiting"))).toBe("waiting");
   expect(sessionState(session("b"))).toBe("shell");
   expect(sessionState({ ...session("c:idle"), status: undefined })).toBe("none");
+});
+
+describe("reachOf", () => {
+  // Project p has its main checkout /p/p and a worktree /p/p-wt.
+  const withWorktree = (...sessions: Session[]) => groupsOf({ projects: [project("p", "wt")], sessions })[0];
+  const inWorktree = { ...session("w@p:idle"), worktree: "/p/p-wt", branch: "wt" };
+
+  test("the checkout on the screen keeps the chosen session", () => {
+    const g = withWorktree(session("m@p:idle"), inWorktree);
+    expect(reachOf(g, g.sessions[0], "/p/p")).toEqual({});
+    expect(reachOf(g, g.sessions[1], "/p/p-wt")).toEqual({});
+    expect(reachOf(withWorktree(), null, "/p/p")).toEqual({}); // no session: the main checkout
+  });
+
+  test("another checkout is reached through a session in it", () => {
+    const g = withWorktree(session("m@p:idle"), inWorktree);
+    expect(reachOf(g, g.sessions[0], "/p/p-wt")).toEqual({ session: "w" });
+    expect(reachOf(g, g.sessions[1], "/p/p")).toEqual({ session: "m" });
+  });
+
+  test("a checkout with no session, while another shows, is out of reach", () => {
+    const g = withWorktree(inWorktree);
+    expect(reachOf(g, g.sessions[0], "/p/p")).toBeNull();
+    expect(reachOf(groupsOf({ projects: [], sessions: [session("x")] })[0], null, "/p/x")).toBeNull(); // Folders has no code room
+  });
+});
+
+test("groupSummary", () => {
+  const [p, folders] = groupsOf(feed(["p"], "a@p:waiting", "b@p:working", "c@p:waiting", "x"));
+  expect(groupSummary(p)).toBe("3 sessions, 2 wait");
+  expect(groupSummary(folders)).toBe("1 session outside every Project");
+  expect(groupSummary(groupsOf(feed(["q"]))[0])).toBe("no sessions");
+  expect(groupSummary(groupsOf(feed(["q"], "a@q:waiting"))[0])).toBe("1 session, 1 waits");
 });
