@@ -6,7 +6,7 @@ import { agentsIn, changesAt, firstToReview, totals } from "./changes";
 import { ChangesTool } from "./ChangesTool";
 import { useNow } from "./clock";
 import { checkoutOf, emptyCheckout, watchedFolders, type OpenFile } from "./code";
-import { CodeRoom, type Spot } from "./codeRoom";
+import { CodeRoom, monacoEditors, type Spot } from "./codeRoom";
 import { CodeView } from "./CodeView";
 import { Core, readParams, type Kind } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog, RenameDialog, SendDialog } from "./dialogs";
@@ -99,7 +99,7 @@ export function App() {
   const pool = useRef<TerminalPool | null>(null);
   const events = useRef<Events | null>(null);
   const editorHost = useRef<HTMLDivElement>(null);
-  const [code] = useState(() => new CodeRoom(core));
+  const [code] = useState(() => new CodeRoom(core, monacoEditors(core)));
   const codeState = useSyncExternalStore(code.subscribe, code.snapshot);
   const [doubleShift] = useState(() => new DoubleShift());
   /** The last find in files, which the next Ctrl+Shift+F shows again. */

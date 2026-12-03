@@ -1,8 +1,9 @@
 /**
  * Monaco with the chosen VS Code services (see docs/stack.md, the editor):
- * TextMate grammars, VS Code themes and the language registry. The services
- * start once, before the first editor, with booster's theme as the colour
- * theme.
+ * TextMate grammars, VS Code themes and the language registry, and for the
+ * language servers VS Code's extension API in the page, its text model
+ * resolver and its editor service. The services start once, before the first
+ * editor, with booster's theme as the colour theme.
  */
 
 import "@codingame/monaco-vscode-theme-defaults-default-extension";
@@ -22,9 +23,13 @@ import "@codingame/monaco-vscode-sql-default-extension";
 import "@codingame/monaco-vscode-typescript-basics-default-extension";
 import "@codingame/monaco-vscode-xml-default-extension";
 import "@codingame/monaco-vscode-yaml-default-extension";
+import "vscode/localExtensionHost";
 import { initialize } from "@codingame/monaco-vscode-api";
 import { registerExtension, type RegisterLocalExtensionResult } from "@codingame/monaco-vscode-api/extensions";
 import getConfigurationServiceOverride, { initUserConfiguration } from "@codingame/monaco-vscode-configuration-service-override";
+import getEditorServiceOverride, { type OpenEditor } from "@codingame/monaco-vscode-editor-service-override";
+import getExtensionServiceOverride from "@codingame/monaco-vscode-extensions-service-override";
+import getModelServiceOverride from "@codingame/monaco-vscode-model-service-override";
 import getLanguagesServiceOverride from "@codingame/monaco-vscode-languages-service-override";
 import getTextmateServiceOverride from "@codingame/monaco-vscode-textmate-service-override";
 import getThemeServiceOverride from "@codingame/monaco-vscode-theme-service-override";
@@ -44,6 +49,17 @@ export interface EditorLook {
 }
 
 let started: Promise<void> | null = null;
+
+/**
+ * Opens a file that a definition or a usage leads to, when no editor shows
+ * it; the code room sets it. It returns the editor that shows the file, or
+ * undefined when the file opens later, in a tab of its own.
+ */
+let opener: OpenEditor = async () => undefined;
+
+export function setOpener(open: OpenEditor): void {
+  opener = open;
+}
 
 /** Starts the editor's services; every caller waits for the same start, with the first caller's look. */
 export function startEditor(look: EditorLook): Promise<void> {
@@ -91,10 +107,20 @@ async function start({ theme, fontFamily, fontSize }: EditorLook): Promise<void>
       "editor.padding.top": 6,
     }),
   );
-  await initialize({
-    ...getConfigurationServiceOverride(),
-    ...getThemeServiceOverride(),
-    ...getTextmateServiceOverride(),
-    ...getLanguagesServiceOverride(),
-  });
+  await initialize(
+    {
+      ...getConfigurationServiceOverride(),
+      ...getThemeServiceOverride(),
+      ...getTextmateServiceOverride(),
+      ...getLanguagesServiceOverride(),
+      ...getModelServiceOverride(),
+      ...getEditorServiceOverride((ref, options, side) => opener(ref, options, side)),
+      // The language clients run in the page, in its own extension host.
+      ...getExtensionServiceOverride({ enableWorkerExtensionHost: false }),
+    },
+    undefined,
+    // Each language client names its checkout as its workspace folder; the
+    // page's workspace is none of them.
+    { workspaceProvider: { trusted: true, workspace: undefined, open: async () => false } },
+  );
 }

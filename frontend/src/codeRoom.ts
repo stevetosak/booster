@@ -57,8 +57,8 @@ export type Stepped = "moved" | "end" | "pending";
 
 /** The editor's texts, one per checkout and path, as the code room uses them. */
 export interface Texts {
-  /** Puts a file's text in, as it was read from disk: it holds no edits. */
-  load(dir: string, path: string, text: string): void;
+  /** Puts a file of a checkout's in, with its text as it was read from disk: it holds no edits. */
+  load(place: Place, path: string, text: string): void;
   /** The text now, and its mark: the same mark is the same text, also after an undo. */
   text(dir: string, path: string): { text: string; mark: number } | null;
   /** The text at mark is on disk now; true when the text holds edits after it. */
@@ -92,6 +92,8 @@ export interface TextEvents {
   blur(): void;
   /** The cursor moved, the language changed, or the review's diff was worked out again. */
   cursor(): void;
+  /** A definition or a usage leads to a spot in a file that no editor shows, by its absolute path. */
+  navigate(path: string, at: Spot): void;
 }
 
 /** A Project's checkout, by its folder. */
@@ -140,7 +142,7 @@ export class CodeRoom {
 
   constructor(
     private readonly core: Files,
-    private readonly loadEditor: (host: HTMLElement, events: TextEvents) => Promise<Texts> = defaultEditor,
+    private readonly loadEditor: EditorLoader,
   ) {}
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -371,6 +373,10 @@ export class CodeRoom {
       if (!sameReview) this.reviewNow = r;
       for (const l of this.cursorListeners) l();
     },
+    navigate: (path, at) => {
+      const place = this.place;
+      if (place && path.startsWith(`${place.dir}/`)) void this.open(path.slice(place.dir.length + 1), at);
+    },
   };
 
   /** Saves a file; true when it holds no edits that are not saved afterwards. */
@@ -426,7 +432,7 @@ export class CodeRoom {
     const texts = await this.editor();
     const now = this.file(place.dir, path);
     if (!now || now.state === "ready") return; // closed, or read by another look meanwhile
-    texts.load(place.dir, path, disk.text);
+    texts.load(place, path, disk.text);
     this.dispatch({ type: "loaded", dir: place.dir, path, version: disk.version });
   }
 
@@ -579,10 +585,15 @@ export class CodeRoom {
   }
 }
 
-/** Monaco, loaded only now, so that a window that never opens the code room never loads it. */
-async function defaultEditor(host: HTMLElement, events: TextEvents): Promise<Texts> {
-  const { createEditors } = await import("./editor/Editors");
-  return createEditors(host, events);
+/** Makes the editor in host. */
+export type EditorLoader = (host: HTMLElement, events: TextEvents) => Promise<Texts>;
+
+/** Monaco, loaded only when the code room first shows, so that a window that never opens it never loads it. */
+export function monacoEditors(core: Pick<Core, "languages" | "lspURL" | "readFile" | "outsideFile">): EditorLoader {
+  return async (host, events) => {
+    const { createEditors } = await import("./editor/Editors");
+    return createEditors(host, events, core);
+  };
 }
 
 function message(e: unknown): string {

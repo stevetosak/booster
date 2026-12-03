@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { checkoutOf, type OpenFile } from "./code";
-import { CodeRoom, idleSave, type Cursor, type Look, type Preview, type Stepped, type Target, type TextEvents, type Texts } from "./codeRoom";
+import { CodeRoom, idleSave, type Cursor, type Look, type Place, type Preview, type Stepped, type Target, type TextEvents, type Texts } from "./codeRoom";
 import { CoreError, type ChangedFile, type Changes, type Entry, type FileText } from "./core";
 
 const dir = "/w/app";
@@ -76,7 +76,7 @@ class FakeTexts implements Texts {
     this.events.dirty(dir, path, t.mark !== t.saved);
   }
 
-  load(_d: string, path: string, text: string): void {
+  load(_p: Place, path: string, text: string): void {
     const mark = ++this.marks;
     this.texts.set(path, { text, mark, saved: mark });
   }

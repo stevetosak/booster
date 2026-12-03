@@ -11,16 +11,22 @@
  */
 
 import { getService, ILanguageService } from "@codingame/monaco-vscode-api/services";
+import type { ITextEditorOptions } from "@codingame/monaco-vscode-api/vscode/vs/platform/editor/common/editor";
 import * as monaco from "monaco-editor";
-import type { Cursor, Look, Preview, Spot, Stepped, Target, TextEvents, Texts } from "../codeRoom";
+import type { Cursor, Look, Place, Preview, Spot, Stepped, Target, TextEvents, Texts } from "../codeRoom";
 import { anchors, changedLines, contextLines, placeAt, stepTo, type Lines, type ReviewPlace, type Span } from "./diff";
+import type { Core } from "../core";
 import { textEdit } from "./edit";
-import { startEditor } from "./monaco";
+import { FileTexts } from "./files";
+import { fileScheme, LanguageClients, type ServerAccess } from "./languages";
+import { setOpener, startEditor } from "./monaco";
 import { FilePreview } from "./preview";
 import { themeOf } from "./theme";
 
 interface Open {
   model: monaco.editor.ITextModel;
+  /** The resolver's reference that keeps the model while the tab is open. */
+  held: Promise<monaco.IDisposable>;
   /** The alternative version id of the text on disk: the same id is the same text, also after an undo. */
   saved: number;
   view: monaco.editor.ICodeEditorViewState | null;
@@ -44,14 +50,45 @@ const sideMarks: Record<"added" | "removed", monaco.editor.IModelDecorationOptio
   removed: { isWholeLine: true, className: "review-line del", marginClassName: "review-gutter del", lineNumberClassName: "review-number" },
 };
 
+/** What the editor needs of the core: the language servers, and the files a definition leads to. */
+export type EditorCore = ServerAccess & Pick<Core, "readFile" | "outsideFile">;
+
 /** Starts Monaco with booster's theme, from the page's tokens, and makes the editor in host. */
-export async function createEditors(host: HTMLElement, events: TextEvents): Promise<Editors> {
+export async function createEditors(host: HTMLElement, events: TextEvents, core: EditorCore): Promise<Editors> {
   const style = getComputedStyle(document.documentElement);
   const read = (name: string) => style.getPropertyValue(`--${name}`).trim();
   await startEditor({ theme: themeOf(read), fontFamily: read("font-code"), fontSize: px(read("text-code")) });
   const languages = await getService(ILanguageService);
-  return new Editors(host, events, (id) => languages.getLanguageName(id) ?? id);
+  const places = new Map<string, string>();
+  const texts = await FileTexts.start(async (path) => {
+    const dir = checkoutOf(places, path);
+    if (dir === null) return (await core.outsideFile(path)).text;
+    return (await core.readFile(places.get(dir)!, dir, path.slice(dir.length + 1))).text;
+  });
+  // A definition in a file that no editor shows opens the file's tab there.
+  setOpener(async (ref, options) => {
+    const uri = ref.object.textEditorModel.uri;
+    ref.dispose();
+    const s = (options as ITextEditorOptions | undefined)?.selection;
+    const spot: Spot = s ? { line: s.startLineNumber, column: s.startColumn - 1 } : { line: 1, column: 0 };
+    if (s?.endLineNumber === s?.startLineNumber && s?.endColumn !== undefined) spot.end = s.endColumn - 1;
+    events.navigate(uri.path, spot);
+    return undefined;
+  });
+  return new Editors(host, events, (id) => languages.getLanguageName(id) ?? id, new LanguageClients(core), texts, places);
 }
+
+/** The checkout of places that holds a file, by the file's absolute path; null for none. */
+function checkoutOf(places: Map<string, string>, path: string): string | null {
+  let best: string | null = null;
+  for (const dir of places.keys()) {
+    if (path.startsWith(`${dir}/`) && (best === null || dir.length > best.length)) best = dir;
+  }
+  return best;
+}
+
+/** The model URI of a checkout's file. */
+const modelUri = (dir: string, path: string) => monaco.Uri.file(`${dir}/${path}`).with({ scheme: fileScheme });
 
 /** A CSS length in px; rem counts the page's root font size. */
 function px(length: string): number {
@@ -85,6 +122,10 @@ export class Editors implements Texts {
     private readonly events: TextEvents,
     /** A language's name, as people call it, by its id. */
     private readonly languageName: (id: string) => string,
+    private readonly servers: LanguageClients,
+    private readonly files: FileTexts,
+    /** The Project of each checkout whose files were loaded. */
+    private readonly places: Map<string, string>,
   ) {
     const pane = (hidden: boolean) => {
       const div = document.createElement("div");
@@ -127,17 +168,26 @@ export class Editors implements Texts {
     });
   }
 
-  load(dir: string, path: string, text: string): void {
+  load({ project, dir }: Place, path: string, text: string): void {
     const key = keyOf(dir, path);
     this.drop(key);
-    const uri = monaco.Uri.file(`${dir}/${path}`);
-    monaco.editor.getModel(uri)?.dispose();
-    const model = monaco.editor.createModel(text, undefined, uri);
-    const entry: Open = { model, saved: model.getAlternativeVersionId(), view: null, reviewView: null, changes: { dispose() {} } };
+    this.places.set(dir, project);
+    const uri = modelUri(dir, path);
+    // A definition that led here may have made the file's model already.
+    let model = monaco.editor.getModel(uri);
+    if (model) model.setValue(text);
+    else model = monaco.editor.createModel(text, undefined, uri);
+    const made = model;
+    const held = this.files.hold(uri).catch((e: unknown) => {
+      console.warn(`hold ${uri.path}:`, e);
+      return made; // with no reference, the tab disposes its model itself
+    });
+    const entry: Open = { model, held, saved: model.getAlternativeVersionId(), view: null, reviewView: null, changes: { dispose() {} } };
     entry.changes = model.onDidChangeContent(() => {
       if (!this.reloading) this.events.dirty(dir, path, model.getAlternativeVersionId() !== entry.saved);
     });
     this.open.set(key, entry);
+    void this.servers.opened(project, dir, path, model.getLanguageId());
   }
 
   text(dir: string, path: string): { text: string; mark: number } | null {
@@ -276,6 +326,8 @@ export class Editors implements Texts {
   }
 
   dispose(): void {
+    this.servers.dispose();
+    this.files.dispose();
     for (const key of [...this.open.keys()]) this.drop(key);
     for (const base of this.bases.values()) base.dispose();
     this.editor.dispose();
@@ -364,7 +416,10 @@ export class Editors implements Texts {
     if (!entry) return;
     if (this.shown === key) this.leave();
     entry.changes.dispose();
-    entry.model.dispose();
+    // The reference owns the model: the model goes with it.
+    void entry.held.then((h) => h.dispose());
     this.open.delete(key);
+    const [dir, path] = key.split("\n");
+    this.servers.closed(dir, path);
   }
 }
