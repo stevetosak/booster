@@ -50,8 +50,9 @@ func Languages() []Language {
 			// gopls learns of a change on disk from the client by default,
 			// and the page watches only the folders it shows; with this
 			// (experimental since v0.22) it watches the module itself.
-			// tsserver watches its files by default.
-			Options: map[string]any{"fileWatcher": "fsnotify"},
+			// tsserver watches its files by default. Search Everywhere's
+			// Symbols are the checkout's own, not those of every dependency.
+			Options: map[string]any{"fileWatcher": "fsnotify", "symbolScope": "workspace"},
 		},
 		{
 			Name: "typescript", LanguageIDs: []string{"typescript", "typescriptreact", "javascript", "javascriptreact"},

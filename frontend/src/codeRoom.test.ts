@@ -126,6 +126,9 @@ class FakeTexts implements Texts {
   travel() {
     return this.travelTo;
   }
+  symbols() {
+    return Promise.resolve([]);
+  }
   preview(): Preview {
     return { show() {}, clear() {}, dispose() {} };
   }

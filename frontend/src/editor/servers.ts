@@ -1,11 +1,13 @@
 /**
  * When the code room's language servers run. A server runs per checkout and
- * language while the page needs it: the first open file of its language
- * starts it, and it ends idleStop after the last one closes. A server that
+ * language while the page needs it: the first open file of its language, or
+ * a search of the checkout's symbols, starts it, and it ends idleStop after
+ * the last file closes, or after the search with none open. A server that
  * ended on its own, or was not installed, is tried again at the next file of
- * its language that opens.
+ * its language that opens, or at the next search.
  */
 
+import type { FoundSymbol } from "../codeRoom";
 import type { LanguageStatus } from "../core";
 
 /** How long a server runs after the last file of its language closes. */
@@ -17,8 +19,21 @@ export type ServerState =
   | { name: string; kind: "missing"; install: string }
   | { name: string; kind: "ended"; why: string };
 
+/** A symbol a server found: its file by absolute path, a line from 1 and a column from 0. */
+export interface ServerSymbol {
+  name: string;
+  /** The protocol's SymbolKind. */
+  kind: number;
+  container: string;
+  file: string;
+  line: number;
+  column: number;
+}
+
 /** A running server's client. */
 export interface Connection {
+  /** The workspace's symbols that match a query, once the client runs. */
+  symbols(query: string, signal: AbortSignal): Promise<ServerSymbol[]>;
   stop(): void;
 }
 
@@ -62,17 +77,40 @@ export class LanguageServers {
     const status = (await this.languagesOf(project, dir)).find((l) => l.languageIds.includes(languageId));
     // It closed, or opened again as another language, while the languages were read.
     if (!status || this.open.get(file) !== languageId) return;
-    const key = keyOf(dir, status.name);
-    let s = this.servers.get(key);
-    if (!s) {
-      s = { project, dir, status, files: new Set(), connection: null, idle: undefined, state: { name: status.name, kind: "running" } };
-      this.servers.set(key, s);
-      this.changed();
-    }
+    const s = this.serverOf(project, dir, status);
     s.files.add(path);
     clearTimeout(s.idle);
     s.idle = undefined;
     if (!s.connection) this.start(s, status);
+  }
+
+  /**
+   * The checkout's symbols that match a query, from the servers of each of its
+   * languages, in the checkout's files only, with their paths in the checkout.
+   */
+  async symbols(project: string, dir: string, query: string, signal: AbortSignal): Promise<FoundSymbol[]> {
+    const langs = await this.languagesOf(project, dir);
+    if (langs.length === 0) throw new Error("No language that booster has a server for is in this checkout.");
+    const missing = langs.filter((l) => !l.installed);
+    if (missing.length === langs.length) throw new Error(`${missing.map((l) => `${l.name}'s server is not installed: ${l.install}`).join("; ")}.`);
+    const found = await Promise.allSettled(
+      langs.map((status) => {
+        const s = this.serverOf(project, dir, status);
+        if (!s.connection) this.start(s, status);
+        // A server that no file needs ends a while after its last search.
+        if (s.files.size === 0) {
+          clearTimeout(s.idle);
+          s.idle = setTimeout(() => this.stop(s), idleStop);
+        }
+        return s.connection ? s.connection.symbols(query, signal) : Promise.resolve([]);
+      }),
+    );
+    const symbols = found.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+    const failed = found.find((r) => r.status === "rejected");
+    if (symbols.length === 0 && failed) throw failed.reason;
+    return symbols
+      .filter((sym) => sym.file.startsWith(`${dir}/`))
+      .map((sym) => ({ name: sym.name, kind: sym.kind, container: sym.container, path: sym.file.slice(dir.length + 1), at: { line: sym.line, column: sym.column } }));
   }
 
   /** A file closed; the server ends idleStop after its checkout's last file of the language. */
@@ -96,6 +134,18 @@ export class LanguageServers {
   dispose(): void {
     for (const s of this.servers.values()) this.stop(s);
     this.servers.clear();
+  }
+
+  /** The server of a checkout's language, made when there is none. */
+  private serverOf(project: string, dir: string, status: LanguageStatus): Server {
+    const key = keyOf(dir, status.name);
+    let s = this.servers.get(key);
+    if (!s) {
+      s = { project, dir, status, files: new Set(), connection: null, idle: undefined, state: { name: status.name, kind: "running" } };
+      this.servers.set(key, s);
+      this.changed();
+    }
+    return s;
   }
 
   private languagesOf(project: string, dir: string): Promise<LanguageStatus[]> {

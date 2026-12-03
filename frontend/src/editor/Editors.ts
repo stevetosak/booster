@@ -13,7 +13,7 @@
 import { getService, ILanguageFeaturesService, ILanguageService, IModelService } from "@codingame/monaco-vscode-api/services";
 import type { ITextEditorOptions } from "@codingame/monaco-vscode-api/vscode/vs/platform/editor/common/editor";
 import * as monaco from "monaco-editor";
-import type { Cursor, Look, Place, Preview, Spot, Stepped, Target, TextEvents, Texts } from "../codeRoom";
+import type { Cursor, FoundSymbol, Look, Place, Preview, Spot, Stepped, Target, TextEvents, Texts } from "../codeRoom";
 import { anchors, changedLines, contextLines, placeAt, stepTo, type Lines, type ReviewPlace, type Span } from "./diff";
 import type { Core } from "../core";
 import { textEdit } from "./edit";
@@ -352,6 +352,10 @@ export class Editors implements Texts {
 
   preview(host: HTMLElement): Preview {
     return new FilePreview(host);
+  }
+
+  symbols({ project, dir }: Place, query: string, signal: AbortSignal): Promise<FoundSymbol[]> {
+    return this.services.servers.symbols(project, dir, query, signal);
   }
 
   step(step: 1 | -1): Stepped {

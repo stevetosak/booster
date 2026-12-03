@@ -423,6 +423,8 @@ export function App() {
         return dispatch({ type: "group", key: row.group });
       case "file":
         return projectAt && openFile({ project: projectAt.project, dir: projectAt.dir, path: row.path });
+      case "symbol":
+        return projectAt && openFile({ project: projectAt.project, dir: projectAt.dir, path: row.symbol.path }, { at: row.symbol.at });
       case "session":
         return dispatch({ type: "session", id: row.session });
       case "note":
@@ -607,6 +609,18 @@ export function App() {
             actions: actionsAt({ group: !onBoard && !!group, project: !onBoard && !!group?.project, code: inCode, session: !!shown, file: inCode && !!checkout.active }),
           }}
           files={projectAt ? { project: projectAt.project, load: () => core.paths(projectAt.project, projectAt.dir) } : null}
+          symbols={
+            projectAt
+              ? {
+                  project: projectAt.project,
+                  find: (query, signal) => {
+                    // The servers live in the code room's editor, which starts for them in either room.
+                    if (editorHost.current) code.start(editorHost.current);
+                    return code.symbols({ project: projectAt.project, dir: projectAt.dir }, query, signal);
+                  },
+                }
+              : null
+          }
           now={now}
           onChoose={choose}
           onDismiss={dismiss}

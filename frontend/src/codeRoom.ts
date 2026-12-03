@@ -86,6 +86,8 @@ export interface Texts {
   reviewPlace(): ReviewPlace | null;
   /** A preview editor in host, with the same look. */
   preview(host: HTMLElement): Preview;
+  /** A checkout's symbols that match a query, from its language servers, which start for it. */
+  symbols(place: Place, query: string, signal: AbortSignal): Promise<FoundSymbol[]>;
   dispose(): void;
 }
 
@@ -100,6 +102,17 @@ export interface Usages {
   hits: Hit[] | null;
   /** Why they cannot be found. */
   error: string;
+}
+
+/** A symbol of a checkout, as Search Everywhere lists it: its file by its path in the checkout, and its spot there. */
+export interface FoundSymbol {
+  name: string;
+  /** The language server protocol's SymbolKind. */
+  kind: number;
+  /** What holds it, as a type or a package; may be empty. */
+  container: string;
+  path: string;
+  at: Spot;
 }
 
 /** What the editor tells the code room. */
@@ -251,6 +264,11 @@ export class CodeRoom {
   /** A preview editor in host, once the editor runs. */
   preview(host: HTMLElement): Promise<Preview> {
     return this.editor().then((t) => t.preview(host));
+  }
+
+  /** A checkout's symbols that match a query, once the editor runs. */
+  async symbols(place: Place, query: string, signal: AbortSignal): Promise<FoundSymbol[]> {
+    return (await this.editor()).symbols(place, query, signal);
   }
 
   /** Opens a file's review, or shows it, at its first change or with at "last" its last. */

@@ -10,12 +10,21 @@
 
 import { MonacoLanguageClient } from "monaco-languageclient";
 import * as vscode from "vscode";
-import { CloseAction, ErrorAction, type ClientCapabilities, type LanguageClientOptions, type StaticFeature } from "vscode-languageclient/browser";
+import {
+  CloseAction,
+  ErrorAction,
+  WorkspaceSymbolRequest,
+  type ClientCapabilities,
+  type LanguageClientOptions,
+  type StaticFeature,
+  type SymbolInformation,
+  type WorkspaceSymbol,
+} from "vscode-languageclient/browser";
 import { WebSocketMessageReader, WebSocketMessageWriter } from "vscode-ws-jsonrpc";
 import type { LanguageStatus } from "../core";
 import { kept, type Feature } from "./reading";
 import { fileScheme, type Schemes } from "./schemes";
-import type { Connect } from "./servers";
+import type { Connect, ServerSymbol } from "./servers";
 
 /** What the clients need of the core. */
 export interface ServerAccess {
@@ -31,28 +40,53 @@ export function connectThrough(access: ServerAccess, schemes: Schemes): Connect 
   return (project, dir, status, ended) => {
     let client: ReadingClient | null = null;
     let stopped = false;
+    // The client once it runs, for a request; it fails when the connection ends first.
+    let started!: { resolve(c: ReadingClient): void; reject(e: Error): void };
+    const running = new Promise<ReadingClient>((resolve, reject) => (started = { resolve, reject }));
+    running.catch(() => {});
     const socket = new WebSocket(access.lspURL(project, dir, status.name));
     socket.onopen = () => {
       if (stopped) return;
-      client = new ReadingClient({
+      const c = new ReadingClient({
         id: `booster-${status.name}`,
         name: `${status.name} (${dir})`,
         clientOptions: clientOptions(dir, schemes.outsideOf(dir), status),
         messageTransports: { reader: new WebSocketMessageReader(socket), writer: new WebSocketMessageWriter(socket) },
       });
-      client.start().catch((e: unknown) => console.warn(`${status.name} in ${dir}:`, e));
+      client = c;
+      c.start().then(
+        () => started.resolve(c),
+        (e: unknown) => {
+          console.warn(`${status.name} in ${dir}:`, e);
+          started.reject(e instanceof Error ? e : new Error(String(e)));
+        },
+      );
     };
     socket.onclose = (e) => {
       void client?.dispose().catch(() => {});
       client = null;
+      const why = closedByServer.has(e.code) ? e.reason : `The ${status.name} language server's connection closed (${e.code}).`;
+      started.reject(new Error(why));
       if (stopped) return;
       stopped = true;
-      ended(closedByServer.has(e.code) ? e.reason : `The ${status.name} language server's connection closed (${e.code}).`);
+      ended(why);
     };
     return {
+      async symbols(query, signal) {
+        const c = await untilAborted(running, signal);
+        const cancel = new vscode.CancellationTokenSource();
+        signal.addEventListener("abort", () => cancel.cancel(), { once: true });
+        try {
+          const found = await c.sendRequest(WorkspaceSymbolRequest.type, { query }, cancel.token);
+          return (found ?? []).map(serverSymbol);
+        } finally {
+          cancel.dispose();
+        }
+      },
       stop() {
         if (stopped) return;
         stopped = true;
+        started.reject(new Error(`The ${status.name} language server stopped.`));
         // The client says goodbye to the server; the closed socket ends it in any case.
         const bye = client ? client.stop(2000).catch(() => {}) : Promise.resolve();
         client = null;
@@ -60,6 +94,21 @@ export function connectThrough(access: ServerAccess, schemes: Schemes): Connect 
       },
     };
   };
+}
+
+/** A promise that fails as the signal aborts. */
+function untilAborted<T>(p: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(new DOMException("aborted", "AbortError"));
+  return new Promise((resolve, reject) => {
+    signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), { once: true });
+    p.then(resolve, reject);
+  });
+}
+
+/** A symbol of the protocol, in booster's terms; a workspace symbol with no range is at its file's start. */
+function serverSymbol(s: SymbolInformation | WorkspaceSymbol): ServerSymbol {
+  const start = "range" in s.location ? s.location.range.start : undefined;
+  return { name: s.name, kind: s.kind, container: s.containerName ?? "", file: vscode.Uri.parse(s.location.uri).path, line: (start?.line ?? 0) + 1, column: start?.character ?? 0 };
 }
 
 /** A client with the reading features only, which applies no edit a server asks for. */
