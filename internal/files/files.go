@@ -181,12 +181,39 @@ func clean(p string, folder bool) (string, error) {
 	return p, nil
 }
 
+// ReadAbsolute gives the text and version of any file by its absolute path,
+// for a read-only tab: a definition outside the checkouts, such as Go's
+// standard library or the module cache.
+func ReadAbsolute(name string) (File, error) {
+	if !filepath.IsAbs(name) || filepath.Clean(name) != name {
+		return File{}, fmt.Errorf("%w: %q is not a clean absolute path", ErrInvalid, name)
+	}
+	r, err := os.Open(name)
+	if err != nil {
+		return File{}, err
+	}
+	defer r.Close()
+	b, err := readOpen(r)
+	if err != nil {
+		return File{}, err
+	}
+	if !IsText(b) {
+		return File{}, ErrNotText
+	}
+	return File{Text: string(b), Version: version(b)}, nil
+}
+
 func readFile(root *os.Root, name string) ([]byte, error) {
 	r, err := root.Open(name)
 	if err != nil {
 		return nil, err
 	}
 	defer r.Close()
+	return readOpen(r)
+}
+
+// readOpen reads an open regular file of at most MaxSize.
+func readOpen(r *os.File) ([]byte, error) {
 	fi, err := r.Stat()
 	if err != nil {
 		return nil, err

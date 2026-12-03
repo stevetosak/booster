@@ -32,11 +32,14 @@ test.each([
   ["ctrl+shift+Tab", { do: "step", step: -1 }],
   ["alt+Digit1", { do: "tab", index: 0 }],
   ["alt+Digit9", { do: "tab", index: 8 }],
+  ["ctrl+alt+ArrowLeft", { do: "travel", step: -1 }],
+  ["ctrl+alt+ArrowRight", { do: "travel", step: 1 }],
 ])("%s is the window's", (text, want) => expect(commandOf(key(text))).toEqual(want));
 
 test.each([
   "ctrl+KeyP", "ctrl+KeyC", "shift+KeyP", "KeyP", "alt+KeyP", "ctrl+alt+shift+KeyP", "meta+ctrl+shift+KeyP", "ctrl+shift+KeyX",
   "Tab", "shift+Tab", "alt+Tab", "ctrl+alt+Tab", "alt+Digit0", "Digit1", "ctrl+alt+Digit1", "alt+shift+Digit1", "ctrl+shift+Digit4", "ctrl+F7", "alt+F7", "ctrl+Space", "ctrl+shift+KeyS", "ctrl+alt+KeyS", "ctrl+alt+KeyE", "alt+KeyE", "alt+shift+ArrowUp", "alt+Numpad1", "meta+alt+Digit1",
+  "ctrl+ArrowLeft", "alt+ArrowLeft", "ctrl+alt+shift+ArrowLeft", "ctrl+alt+ArrowUp",
 ])("%s belongs to the program", (text) => expect(commandOf(key(text))).toBeNull());
 
 /** A key down as the detector reads it. */

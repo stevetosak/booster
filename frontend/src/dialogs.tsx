@@ -41,7 +41,7 @@ export function CloseDialog({ session, onClose, onDismiss }: { session: Session;
       <p>
         {kindNames[session.kind]} is {statusText(session.status)}.
       </p>
-      <div className="buttons">
+      <div className="dialog-actions">
         <button tabIndex={-1} className="btn" onClick={onDismiss}>
           Keep it (Esc)
         </button>
@@ -65,7 +65,7 @@ export function CloseFileDialog({ path, why, onClose, onDismiss }: { path: strin
     >
       <h3>Close {path.slice(path.lastIndexOf("/") + 1)} and lose its edits?</h3>
       <p>booster cannot save them: {why}</p>
-      <div className="buttons">
+      <div className="dialog-actions">
         <button tabIndex={-1} className="btn" onClick={onDismiss}>
           Keep it (Esc)
         </button>
@@ -133,7 +133,7 @@ export function NoteDialog({ note, initial, projects, onChange, onSave, onDelete
         <span className="hint">Ctrl+Enter: save. Esc: {note ? "cancel" : "close, the draft stays"}.</span>
       </div>
       {projects.length === 0 && <p className="hint">A note needs a Project; booster has none yet.</p>}
-      <div className="buttons">
+      <div className="dialog-actions">
         {onDelete && (
           <button tabIndex={-1} className="btn danger" onClick={onDelete}>
             Delete

@@ -18,7 +18,9 @@ export type Dialog =
   | { kind: "everywhere" }
   | { kind: "recent" }
   /** Find in files, in the code room's checkout. */
-  | { kind: "find" };
+  | { kind: "find" }
+  /** The usages of a symbol, from the code room's editor. */
+  | { kind: "usages" };
 
 /** What the main area shows: the selected group's sessions, or the Board of every Project. */
 export type View = "sessions" | "board";

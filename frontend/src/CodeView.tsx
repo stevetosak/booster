@@ -1,7 +1,7 @@
-import { ArrowDown, ArrowUp, ChevronRight, FileCode, GitCompare, TriangleAlert, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, FileCode, GitCompare, Lock, TriangleAlert, X } from "lucide-react";
 import { Fragment, useSyncExternalStore, type RefObject } from "react";
 import { reviewNote } from "./changes";
-import { foldersAround, parentOf, type CheckoutState, type OpenFile } from "./code";
+import { foldersAround, isOutside, parentOf, type CheckoutState, type OpenFile } from "./code";
 import type { CodeRoom, CodeSnapshot } from "./codeRoom";
 import type { Changes } from "./core";
 import { placeText } from "./editor/diff";
@@ -42,7 +42,7 @@ export function CodeView({ checkout, editor, changes, room, host, onSelect, onCl
   return (
     <>
       {checkout.files.length > 0 && <FileTabs files={checkout.files} active={checkout.active} onSelect={onSelect} onClose={onClose} />}
-      {active && !active.review && <Crumbs path={active.path} onFolder={onFolder} />}
+      {active && !active.review && (isOutside(active.path) ? <OutsidePath path={active.path} /> : <Crumbs path={active.path} onFolder={onFolder} />)}
       {active?.review && <ReviewHead file={active} note={reviewNote(changes, active.path)} room={room} onStep={onStep} onEdit={() => onEdit(active.path)} />}
       {active?.conflict && <ConflictBar file={active} onTakeDisk={() => onTakeDisk(active.path)} onKeepMine={() => onKeepMine(active.path)} onDiscard={() => onDiscard(active.path)} />}
       {active?.state === "ready" && active.error && !active.conflict && (
@@ -66,7 +66,7 @@ function noteFor(editor: Props["editor"], checkout: CheckoutState, active: OpenF
   if (editor.editorError) return <p>The editor cannot start: {editor.editorError}</p>;
   if (checkout.files.length === 0)
     return (
-      <div className="empty whole">
+      <div className="empty-state whole">
         <strong>No file is open.</strong>
         <span>Files (Ctrl+Shift+2) opens one, Changes (Ctrl+Shift+3) reviews one. Ctrl+Shift+Space goes back to the agents.</span>
       </div>
@@ -85,6 +85,7 @@ function FileTabs({ files, active, onSelect, onClose }: { files: OpenFile[]; act
     <div className="tabs" role="tablist" aria-label="Open files" onMouseDown={keepFocus}>
       {files.map((f, i) => {
         const trouble = f.conflict !== "" || f.state === "error" || f.error !== "";
+        const outside = isOutside(f.path);
         // Two files of one name show their folders.
         const twin = names.indexOf(names[i]) !== names.lastIndexOf(names[i]);
         return (
@@ -93,13 +94,13 @@ function FileTabs({ files, active, onSelect, onClose }: { files: OpenFile[]; act
             role="tab"
             aria-selected={f.path === active}
             className={f.dirty ? "tab file dirty" : "tab file"}
-            title={[f.review ? `The review of ${f.path}` : f.path, f.dirty && "Edits not saved yet", f.conflict && `It ${f.conflict === "removed" ? "was removed" : "changed"} on disk`, f.error].filter(Boolean).join("\n")}
+            title={[f.review ? `The review of ${f.path}` : f.path, outside && "Outside the checkout: read-only", f.dirty && "Edits not saved yet", f.conflict && `It ${f.conflict === "removed" ? "was removed" : "changed"} on disk`, f.error].filter(Boolean).join("\n")}
             onMouseDown={(ev) => {
               if (ev.button === 0) onSelect(f.path);
               if (ev.button === 1) onClose(f.path);
             }}
           >
-            {trouble ? <TriangleAlert className="trouble" /> : f.review ? <GitCompare /> : <FileCode />}
+            {trouble ? <TriangleAlert className="trouble" /> : f.review ? <GitCompare /> : outside ? <Lock /> : <FileCode />}
             <span className="name">{names[i]}</span>
             {twin && <span className="dir">{parentOf(f.path) || "/"}</span>}
             <button className="x" title="Close (Ctrl+Shift+W)" onMouseDown={(ev) => ev.stopPropagation()} onClick={() => onClose(f.path)}>
@@ -127,6 +128,19 @@ function Crumbs({ path, onFolder }: { path: string; onFolder(folder: string): vo
         </Fragment>
       ))}
       <span className="here">{baseName(path)}</span>
+    </nav>
+  );
+}
+
+/** The place of a file outside the checkout: its whole path, which Files does not show. */
+function OutsidePath({ path }: { path: string }) {
+  return (
+    <nav className="crumbs" aria-label="The file's place">
+      <span className="here">{path}</span>
+      <span className="read-only">
+        <Lock />
+        read-only
+      </span>
     </nav>
   );
 }

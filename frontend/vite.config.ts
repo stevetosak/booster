@@ -10,6 +10,7 @@ export default defineConfig({
     strictPort: true,
   },
   plugins: [react()],
-  // The editor's theme test reads the tokens as text.
-  test: { css: { include: [/tokens\.css/] } },
+  // The editor's theme test reads the tokens as text, and the styles test
+  // the page's styles and the editor's.
+  test: { css: { include: [/tokens\.css/, /src\/styles\/[\w-]+\.css/, /monaco-vscode-api\/vscode\/src\/vs\/.*\.css/] } },
 });

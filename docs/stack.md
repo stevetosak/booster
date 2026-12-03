@@ -148,8 +148,9 @@ whole workbench.
 
 booster takes the 37.6 line, the one that `monaco-languageclient` 11 supports,
 so that the language servers of Part 4 connect without a second upgrade
-(2026-12-02). The code room uses four services (configuration, theme, TextMate
-and languages) and VS Code's default grammar extensions, one package each; its
+(2026-12-02). The code room uses seven services (configuration, theme,
+TextMate and languages; model, editor and extensions for the language
+clients) and VS Code's default grammar extensions, one package each; its
 theme is a VS Code theme made at start from `tokens.css`, registered as an
 extension's file. The editor is one 7.3 MB chunk that the page loads only when
 the code room first shows; in the spike the services started in 49 ms, and
@@ -256,8 +257,30 @@ Text the Operator has already typed there stays, and the prompt joins it.
 ## The classic IDE services
 
 - **Go to definition and code intelligence:** language servers started by the
-  core, wired to Monaco through `monaco-languageclient`; the symbiosis
-  tree-sitter outlines serve as a fallback where no server runs.
+  core, one per checkout and language from a table that maps a language to
+  its command, and bridged from their stdio to a WebSocket; the page's
+  clients are `monaco-languageclient` (11.0.3, with `vscode-languageclient`
+  10.1.2 and `vscode-ws-jsonrpc` 4.0.3) with the reading features only. gopls
+  runs with `fileWatcher: fsnotify`, since by default it learns of changes on
+  disk from the client, which watches only the folders the page shows, and
+  `symbolScope: workspace`, so that Symbols are the checkout's and not every
+  dependency's. The symbiosis tree-sitter outlines serve as a fallback where
+  no server runs.
+
+  Three things in the packages shape the page's code. VS Code's layout
+  actions come with the services and hold Ctrl+B (Toggle Side Bar), so
+  booster's editor keys are registered with an extension's weight, which
+  wins. Go to definition on the definition itself runs its alternative
+  command only when that is a symbol navigation action, so Find Usages is
+  one. `vscode-ws-jsonrpc` sets the socket's `onclose` for itself, so the
+  page listens to the socket's events instead.
+
+  `npm audit` (2026-12-03) finds six advisories in the clients' tree, three
+  low and three moderate: KaTeX, through the workbench service package
+  that `monaco-languageclient` 11 needs, and minimatch, through
+  `vscode-languageclient` 10. Their fixes are a downgrade to
+  `monaco-languageclient` 10 or a major of `vscode-languageclient` that 11
+  does not take, so they wait for the next `monaco-languageclient`.
 - **Debugger:** the Debug Adapter Protocol, with the adapters VS Code uses
   (js-debug, debugpy, CodeLLDB, netcoredbg), and an own debugger tool window.
 - **Git:** the `git` CLI, as JetBrains and VS Code use it, so hooks, config and

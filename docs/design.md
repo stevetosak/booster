@@ -82,16 +82,28 @@ A **Project** fills the window with one of its two rooms, one key apart:
   Selected lines offer Ask why and Note.
   The editor edits and saves; a file that an agent changes on disk reloads
   in its tab, unless the tab holds unsaved edits, which it then marks.
-  Go to definition, references, hover and the Symbols of Search Everywhere
-  come from language servers (gopls and typescript-language-server first).
+  Go to definition, usages, hover, highlights, errors, completion and the
+  Symbols of Search Everywhere come from language servers (gopls and
+  typescript-language-server first), one per checkout and language. A server
+  starts with the first file of its language, or with a search of Symbols,
+  and ends ten minutes after the last such tab closes. Only the reading
+  features are on: nothing lets a server edit files (rename, code actions,
+  formatting), since the agents write the code. A definition outside the
+  checkout, in the module cache or the standard library, opens in a
+  read-only tab that the same server follows. The usages of a symbol show
+  in find in files' popup, its list and its preview. Back and forward walk
+  the checkout's jumps, to a definition, a usage, a hit or another file, as
+  the cursor was when it left.
 
 The room switch in the middle of the top bar carries what the other room
 holds: the Agents side shows how many agents wait, the Code side how many
 files changed. The rest of the top bar is the Project widget (Switch
 Project), the branch, Search, Note and a chip that counts the waiting agents
 and goes to the next one. The status bar names the branch and folder, the
-cursor and language in the code room, and the counts of working and waiting
-agents.
+cursor, language and language server in the code room, and the counts of
+working and waiting agents. A server that is not installed shows so, and a
+click copies the command that installs it; one that ended shows why, and the
+next file of its language starts it again.
 
 Tool windows sit on the edges, as in JetBrains: Projects, Files and Changes
 on the left stripe, Ask about code on the right. Each side panel folds
@@ -100,7 +112,9 @@ place: **Search Everywhere** (Projects, Files, Symbols, Sessions, Notes,
 Actions), **Switch Project**, **Recent** (sessions and files together, with a
 Changed view) and the **note box**. Search Everywhere's Files are those of the
 checkout on the screen, so the Board and Folders have none, and every group
-matches with VS Code's fuzzyScorer, which the editor's packages carry. The
+matches with VS Code's fuzzyScorer, which the editor's packages carry.
+Symbols are the checkout's own, from its language servers; they show only in
+their own tab, since a search starts the servers it asks. The
 Changed view is what the agents touched last: the changed files of every
 checkout with a session, newest first. **Find in files** is a popup as in
 JetBrains: the text with Match case, Words, Regex and a file mask, the hits as
@@ -202,7 +216,9 @@ JetBrains' editor keys; the terminal keeps all of its own.
 
 | Keys, in the editor | Command |
 |---|---|
-| Ctrl+B, Ctrl+click | go to the definition |
+| Ctrl+B, Ctrl+click | go to the definition; on the definition itself, its usages |
+| Alt+F7 | the usages |
+| Ctrl+Q | the documentation |
 | Ctrl+F, Ctrl+G | find in the file, go to a line |
 | Ctrl+S | save the files now; they also save on their own, as in JetBrains |
 | Ctrl+E | Recent |
@@ -210,7 +226,10 @@ JetBrains' editor keys; the terminal keeps all of its own.
 | F7, Shift+F7 | the next change, the one before, in a review |
 
 The full JetBrains keymap in the code room was rejected: Alt+1 would open a
-tab in one room and a tool window in the other.
+tab in one room and a tool window in the other. GNOME takes Ctrl+Alt+Left
+and Right for its workspaces, so back and forward need that pair removed
+from GNOME's keys; the mouse's side buttons wait for the shell, since
+WebKitGTK gives them to the page as the left button.
 
 ## States
 

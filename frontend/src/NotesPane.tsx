@@ -58,7 +58,7 @@ export function NotesPane({ notes, projects, sessions, now, open, onToggle, onNe
       </header>
       <div className="scroll">
         {groups.length === 0 && notes !== null && (
-          <div className="empty">
+          <div className="empty-state">
             <strong>No open notes.</strong>
             <span>Ctrl+Shift+N writes one from anywhere, with what the window shows.</span>
           </div>

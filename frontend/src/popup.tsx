@@ -22,7 +22,7 @@ export function Overlay({ label, className, onDismiss, onKeyDown, children }: Ov
   }, []);
   return (
     <div
-      className="overlay"
+      className="modal-overlay"
       onMouseDown={(ev) => {
         keepFocus(ev);
         onDismiss();

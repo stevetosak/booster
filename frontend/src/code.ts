@@ -9,7 +9,7 @@ import { afterClose, neighbor } from "./model";
 
 /** An open file. */
 export interface OpenFile {
-  /** Its path in the checkout, slash-separated. */
+  /** Its path in the checkout, slash-separated; absolute for a file outside the checkout. */
   path: string;
   /** The version on disk that the editor's text was read or saved as; "" until it is read. */
   version: string;
@@ -93,6 +93,14 @@ export type CodeAction =
   /** The window looks at what changed: these files and folders are no longer stale. */
   | { type: "looked"; dir: string; files: string[]; folders: string[] };
 
+/**
+ * A file outside the checkout, as a definition in a library leads to one: its
+ * path is absolute. It is read-only, and neither watched nor in the tree.
+ */
+export function isOutside(path: string): boolean {
+  return path.startsWith("/");
+}
+
 export const emptyCheckout: CheckoutState = { files: [], active: null, tree: { entries: {}, errors: {}, open: [] }, stale: { files: [], folders: [] } };
 
 export function checkoutOf(code: Code, dir: string): CheckoutState {
@@ -170,6 +178,7 @@ function change(c: CheckoutState, a: CodeAction): CheckoutState {
       return { ...c, tree: { ...c.tree, open: open && a.folder ? [...rest, a.folder] : rest } };
     }
     case "reveal": {
+      if (isOutside(a.path)) return c;
       const around = foldersAround(a.path).filter((f) => f && !c.tree.open.includes(f));
       return around.length ? { ...c, tree: { ...c.tree, open: [...c.tree.open, ...around] } } : c;
     }
@@ -215,7 +224,7 @@ export function shownFolders(tree: Tree): string[] {
 
 /** The folders whose changes the window wants: those the tree shows, and those of the open files. */
 export function watchedFolders(c: CheckoutState): string[] {
-  const all = [...shownFolders(c.tree), ...c.files.map((f) => parentOf(f.path))];
+  const all = [...shownFolders(c.tree), ...c.files.filter((f) => !isOutside(f.path)).map((f) => parentOf(f.path))];
   return [...new Set(all)].sort();
 }
 
@@ -260,5 +269,5 @@ export function unsaved(c: CheckoutState): OpenFile[] {
 
 /** The open files the window may save now: with edits, read, not saving and not in a conflict. */
 export function toSave(c: CheckoutState): OpenFile[] {
-  return c.files.filter((f) => f.dirty && f.state === "ready" && !f.saving && !f.conflict);
+  return c.files.filter((f) => f.dirty && f.state === "ready" && !f.saving && !f.conflict && !isOutside(f.path));
 }

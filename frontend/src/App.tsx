@@ -5,8 +5,8 @@ import { BoardPage } from "./BoardPage";
 import { agentsIn, changesAt, firstToReview, totals } from "./changes";
 import { ChangesTool } from "./ChangesTool";
 import { useNow } from "./clock";
-import { checkoutOf, emptyCheckout, watchedFolders, type OpenFile } from "./code";
-import { CodeRoom, type Spot } from "./codeRoom";
+import { checkoutOf, emptyCheckout, isOutside, watchedFolders, type OpenFile } from "./code";
+import { CodeRoom, monacoEditors, type Spot } from "./codeRoom";
 import { CodeView } from "./CodeView";
 import { Core, readParams, type Kind } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog, RenameDialog, SendDialog } from "./dialogs";
@@ -32,6 +32,7 @@ import { Tabs } from "./Tabs";
 import type { AttachState } from "./terminal";
 import { TopBar } from "./TopBar";
 import { chosenOf, codePlace, currentGroup, currentSession, groups, initial, projectPlace, reduce, roomOf, shownSession, toolOf } from "./ui";
+import { UsagesPopup } from "./UsagesPopup";
 
 const params = readParams();
 const core = new Core(params.address, wails.locateCore);
@@ -99,7 +100,7 @@ export function App() {
   const pool = useRef<TerminalPool | null>(null);
   const events = useRef<Events | null>(null);
   const editorHost = useRef<HTMLDivElement>(null);
-  const [code] = useState(() => new CodeRoom(core));
+  const [code] = useState(() => new CodeRoom(core, monacoEditors(core)));
   const codeState = useSyncExternalStore(code.subscribe, code.snapshot);
   const [doubleShift] = useState(() => new DoubleShift());
   /** The last find in files, which the next Ctrl+Shift+F shows again. */
@@ -116,6 +117,8 @@ export function App() {
   /** The checkout the code room shows, while it is on the screen. */
   const codeAt = codePlace(ui);
   const checkout = codeAt ? checkoutOf(codeState.code, codeAt.dir) : emptyCheckout;
+  /** How the popups name the code room's checkout. */
+  const codeWhere = codeAt ? (codeAt.branch ? `${codeAt.project} (${codeAt.branch})` : codeAt.project) : "";
   const watching = codeAt ? watchedFolders(checkout).join("\n") : "";
   /** The checkout of the Project on the screen, in either room, and its changes once the core sent them. */
   const projectAt = projectPlace(ui);
@@ -183,7 +186,8 @@ export function App() {
   }, [code]);
 
   // Recent keeps the files that the code room shows.
-  const shownFile = codeAt ? checkout.active : null;
+  // A file outside the checkout is a library's, as a definition leads to one: not the Operator's own.
+  const shownFile = codeAt && checkout.active && !isOutside(checkout.active) ? checkout.active : null;
   useEffect(() => {
     if (codeAt && shownFile) core.recordFile(codeAt.project, codeAt.dir, shownFile).catch((e: unknown) => console.warn("recent:", e));
   }, [codeAt?.project, codeAt?.dir, shownFile]);
@@ -203,6 +207,12 @@ export function App() {
       window.removeEventListener("blur", tell);
     };
   }, [shown?.id]);
+
+  // A search of usages, which the editor starts, shows its popup.
+  const usagesId = codeState.usages?.id;
+  useEffect(() => {
+    if (usagesId !== undefined) dispatch({ type: "dialog", dialog: { kind: "usages" } });
+  }, [usagesId]);
 
   // A dialog or the search that closes gives the keys back to the program, or to the editor.
   useEffect(() => {
@@ -327,6 +337,8 @@ export function App() {
           return inCode ? code.tab(c.index) : dispatch({ type: "tab", index: c.index });
         case "step":
           return inCode ? code.step(c.step) : dispatch({ type: "step", step: c.step });
+        case "travel":
+          return code.travel(c.step);
         case "save":
           return void code.saveAll();
         case "room":
@@ -366,11 +378,12 @@ export function App() {
       if (inCode ? ["copy", "paste", "rename"].includes(c.do) : c.do === "save") return;
       // Ctrl+E is the program's in a terminal; in Recent the key that opened it moves down.
       if (c.do === "recent" && ((!inCode && !ev.shiftKey) || ui.dialog?.kind === "recent")) return;
-      // F7 is the window's only in a review.
+      // F7 is the window's only in a review, back and forward only in the code room.
       if (c.do === "change" && (ui.dialog || !inCode || !code.reviewing())) return;
+      if (c.do === "travel" && (ui.dialog || !inCode)) return;
       ev.preventDefault();
       ev.stopPropagation(); // before the terminal sends it to the program
-      if (!ev.repeat || c.do === "step" || c.do === "change") run(c);
+      if (!ev.repeat || c.do === "step" || c.do === "change" || c.do === "travel") run(c);
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
@@ -410,6 +423,8 @@ export function App() {
         return dispatch({ type: "group", key: row.group });
       case "file":
         return projectAt && openFile({ project: projectAt.project, dir: projectAt.dir, path: row.path });
+      case "symbol":
+        return projectAt && openFile({ project: projectAt.project, dir: projectAt.dir, path: row.symbol.path }, { at: row.symbol.at });
       case "session":
         return dispatch({ type: "session", id: row.session });
       case "note":
@@ -499,7 +514,7 @@ export function App() {
             />
           </aside>
         )}
-        <main className="main">
+        <main className="main-area">
           {!connected && <CoreLost retryAt={retryAt} why={unreachable} onTryNow={() => events.current?.retryNow()} />}
           {ui.feed?.error && <p className="banner">The Projects cannot be read: {ui.feed.error}</p>}
           {error && (
@@ -580,6 +595,7 @@ export function App() {
           waiting={counts.waiting}
           lost={!connected}
           code={inCode ? code : null}
+          onCopy={(text) => void wails.copy(text)}
           onBoard={toBoard}
           onNextWaiting={nextWaiting}
         />
@@ -594,6 +610,18 @@ export function App() {
             actions: actionsAt({ group: !onBoard && !!group, project: !onBoard && !!group?.project, code: inCode, session: !!shown, file: inCode && !!checkout.active }),
           }}
           files={projectAt ? { project: projectAt.project, load: () => core.paths(projectAt.project, projectAt.dir) } : null}
+          symbols={
+            projectAt
+              ? {
+                  project: projectAt.project,
+                  find: (query, signal) => {
+                    // The servers live in the code room's editor, which starts for them in either room.
+                    if (editorHost.current) code.start(editorHost.current);
+                    return code.symbols({ project: projectAt.project, dir: projectAt.dir }, query, signal);
+                  },
+                }
+              : null
+          }
           now={now}
           onChoose={choose}
           onDismiss={dismiss}
@@ -615,9 +643,24 @@ export function App() {
         <FindInFiles
           core={core}
           room={code}
-          place={{ project: codeAt.project, dir: codeAt.dir, where: codeAt.branch ? `${codeAt.project} (${codeAt.branch})` : codeAt.project }}
+          place={{ project: codeAt.project, dir: codeAt.dir, where: codeWhere }}
           last={lastFind.current}
           onKeep={keepFind}
+          onOpen={(path, at) => {
+            dismiss();
+            void code.open(path, at);
+          }}
+          onDismiss={dismiss}
+        />
+      )}
+      {dialog?.kind === "usages" && codeAt && codeState.usages?.dir === codeAt.dir && (
+        <UsagesPopup
+          key={codeState.usages.id}
+          usages={codeState.usages}
+          core={core}
+          room={code}
+          project={codeAt.project}
+          where={codeWhere}
           onOpen={(path, at) => {
             dismiss();
             void code.open(path, at);
@@ -757,7 +800,7 @@ function CoreLost({ retryAt, why, onTryNow }: { retryAt: number | null; why: str
 /** A group with no sessions says how to start one. */
 function Empty({ group, hasProjects, onNew }: { group: Group; hasProjects: boolean; onNew(): void }) {
   return (
-    <div className="empty whole">
+    <div className="empty-state whole">
       <strong>No sessions in {group.name}.</strong>
       <span>{group.project ? "Ctrl+Shift+T starts an agent or a shell in one of its checkouts." : "Ctrl+Shift+T starts an agent or a shell in a folder outside every Project."}</span>
       {!hasProjects && (

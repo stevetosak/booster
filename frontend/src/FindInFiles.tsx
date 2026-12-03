@@ -1,10 +1,11 @@
 import { Filter, Search } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import type { CodeRoom, Preview, Spot } from "./codeRoom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { CodeRoom, Spot } from "./codeRoom";
 import type { Core, FindQuery, Found, Hit } from "./core";
-import { optionKeys, reselect, shownLine, spotOf, summaryOf, type FindOption, type FindState } from "./find";
+import { optionKeys, reselect, spotOf, summaryOf, type FindOption, type FindState } from "./find";
+import { HitList, HitPreview } from "./Hits";
 import { keepFocus, takeKey } from "./input";
-import { Marked, moved, Overlay, useSelectedInView } from "./popup";
+import { moved, Overlay } from "./popup";
 
 /** How long the typing pauses before the search runs, in ms. */
 const typingPause = 150;
@@ -40,17 +41,13 @@ export function FindInFiles({ core, room, place, last, onKeep, onOpen, onDismiss
   const [at, setAt] = useState(same ? last.at : 0);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [preview, setPreview] = useState<Preview | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const list = useRef<HTMLDivElement>(null);
-  const host = useRef<HTMLDivElement>(null);
-  const texts = useRef(new Map<string, Promise<string>>());
   const hits = found?.hits ?? [];
   const sel = Math.min(at, hits.length - 1);
   const hit: Hit | undefined = hits[sel];
   const selected = useRef(hit);
   selected.current = hit;
-  useSelectedInView(list, sel);
+  const read = useCallback((path: string) => core.readFile(place.project, place.dir, path).then((f) => f.text), [core, place.project, place.dir]);
 
   // The last text is selected, so that typing replaces it.
   useEffect(() => input.current?.select(), []);
@@ -87,42 +84,6 @@ export function FindInFiles({ core, room, place, last, onKeep, onOpen, onDismiss
       stop.abort();
     };
   }, [core, place.project, place.dir, query]);
-
-  useEffect(() => {
-    let alive = true;
-    let made: Preview | null = null;
-    room.preview(host.current!).then(
-      (p) => {
-        made = p;
-        if (alive) setPreview(p);
-        else p.dispose();
-      },
-      () => {}, // no editor: the list still works
-    );
-    return () => {
-      alive = false;
-      made?.dispose();
-    };
-  }, [room]);
-
-  useEffect(() => {
-    if (!preview) return;
-    if (!hit) return preview.clear();
-    let alive = true;
-    let text = texts.current.get(hit.path);
-    if (!text) {
-      text = core.readFile(place.project, place.dir, hit.path).then((f) => f.text);
-      texts.current.set(hit.path, text);
-      text.catch(() => texts.current.delete(hit.path));
-    }
-    text.then(
-      (t) => alive && preview.show(place.dir, hit.path, t, hit.line, hit.columns),
-      () => alive && preview.clear(),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [core, preview, place.project, place.dir, hit]);
 
   const change = (q: Partial<FindQuery>) => setQuery((old) => ({ ...old, ...q }));
   const open = (i: number) => hits[i] && onOpen(hits[i].path, spotOf(hits[i]));
@@ -162,26 +123,12 @@ export function FindInFiles({ core, room, place, last, onKeep, onOpen, onDismiss
         <span className="visually-hidden">File mask</span>
         <input placeholder="File mask, as *.go, !*_test.go" value={query.mask} spellCheck={false} autoComplete="off" onChange={(ev) => change({ mask: ev.target.value })} />
       </label>
-      <div className="results hits" ref={list} onMouseDown={keepFocus}>
-        {hits.map((h, i) => {
-          const line = shownLine(h);
-          return (
-            <button key={`${h.path}:${h.line}`} type="button" tabIndex={-1} className="row hit" aria-current={i === sel} title={`${h.path}:${h.line}`} onClick={() => setAt(i)} onDoubleClick={() => open(i)}>
-              <span className="text">
-                <Marked text={line.text} marks={line.marks} />
-              </span>
-              <span className="where">
-                {h.path.slice(h.path.lastIndexOf("/") + 1)}:{h.line}
-              </span>
-            </button>
-          );
-        })}
+      <HitList hits={hits} selected={sel} onSelect={setAt} onOpen={open}>
         {error && <p className="nothing error">{error}</p>}
         {!error && !busy && found && hits.length === 0 && <p className="nothing">No line holds this text.</p>}
         {!query.text && <p className="nothing">Type the text to find in the files of {place.where}.</p>}
-      </div>
-      <div className="preview-title">{hit ? `${hit.path}:${hit.line}` : " "}</div>
-      <div className="preview" ref={host} />
+      </HitList>
+      <HitPreview room={room} dir={place.dir} hit={hit} read={read} />
       <footer>
         <span>Enter opens the file at the match</span>
         <span>Alt+C, Alt+W, Alt+X: the options</span>

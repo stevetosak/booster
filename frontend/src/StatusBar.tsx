@@ -1,7 +1,8 @@
-import { GitBranch, Unplug } from "lucide-react";
+import { CircleAlert, GitBranch, Unplug } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { plural } from "./board";
 import type { CodeRoom } from "./codeRoom";
+import type { ServerState } from "./editor/servers";
 import { keepFocus } from "./input";
 import { StateMark } from "./StateMark";
 
@@ -11,16 +12,18 @@ interface Props {
   working: number;
   waiting: number;
   lost: boolean;
-  /** The code room on the screen, for the cursor's place. */
+  /** The code room on the screen, for the cursor's place and the file's language server. */
   code: CodeRoom | null;
+  /** Puts text on the clipboard: a server's install command. */
+  onCopy(text: string): void;
   onBoard(): void;
   onNextWaiting(): void;
 }
 
 /** The status bar: the place on the left; the working and waiting agents and a lost core on the right. */
-export function StatusBar({ place, working, waiting, lost, code, onBoard, onNextWaiting }: Props) {
+export function StatusBar({ place, working, waiting, lost, code, onCopy, onBoard, onNextWaiting }: Props) {
   return (
-    <footer className="status" onMouseDown={keepFocus}>
+    <footer className="statusbar" onMouseDown={keepFocus}>
       {place.board ? (
         place.counts && (
           <span className="item">
@@ -43,7 +46,7 @@ export function StatusBar({ place, working, waiting, lost, code, onBoard, onNext
         </>
       )}
       <span className="fill" />
-      {code && <CursorPlace code={code} />}
+      {code && <CursorPlace code={code} onCopy={onCopy} />}
       {working > 0 && (
         <button className="item" type="button" title="The Board (Ctrl+Shift+B)" onClick={onBoard}>
           <StateMark state="working" />
@@ -66,8 +69,8 @@ export function StatusBar({ place, working, waiting, lost, code, onBoard, onNext
   );
 }
 
-/** The line and column of the cursor, and the file's language; it renders alone at each move. */
-function CursorPlace({ code }: { code: CodeRoom }) {
+/** The line and column of the cursor, the file's language and its server; it renders alone at each move. */
+function CursorPlace({ code, onCopy }: { code: CodeRoom; onCopy(text: string): void }) {
   const cursor = useSyncExternalStore(code.subscribeCursor, code.cursor);
   if (!cursor) return null;
   return (
@@ -76,6 +79,33 @@ function CursorPlace({ code }: { code: CodeRoom }) {
         {cursor.line}:{cursor.column}
       </span>
       <span className="item">{cursor.language}</span>
+      {cursor.server && <Server state={cursor.server} onCopy={onCopy} />}
     </>
   );
+}
+
+/** The language server of the file on the screen: its name while it runs; else why it does not, and how to mend that. */
+function Server({ state, onCopy }: { state: ServerState; onCopy(text: string): void }) {
+  switch (state.kind) {
+    case "running":
+      return (
+        <span className="item" title={`${state.name}, the language server, runs for this checkout`}>
+          {state.name}
+        </span>
+      );
+    case "missing":
+      return (
+        <button className="item server-off" type="button" title={`Copies the command that installs it: ${state.install}`} onClick={() => onCopy(state.install)}>
+          <CircleAlert />
+          {state.name} is not installed
+        </button>
+      );
+    case "ended":
+      return (
+        <span className="item server-off" title={`${state.why}\nThe next file of its language that opens starts it again.`}>
+          <CircleAlert />
+          {state.name} ended
+        </span>
+      );
+  }
 }

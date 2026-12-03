@@ -32,7 +32,8 @@ export class FilePreview implements Preview {
   }
 
   show(dir: string, path: string, text: string, line: number, columns: readonly (readonly [number, number])[]): void {
-    const uri = monaco.Uri.from({ scheme: "booster-preview", path: `${dir}/${path}` });
+    // A file outside the checkout has its absolute path.
+    const uri = monaco.Uri.from({ scheme: "booster-preview", path: path.startsWith("/") ? path : `${dir}/${path}` });
     if (this.model?.uri.toString() !== uri.toString()) {
       this.clear();
       monaco.editor.getModel(uri)?.dispose();

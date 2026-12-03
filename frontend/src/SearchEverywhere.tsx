@@ -1,6 +1,7 @@
-import { FileCode, NotebookPen, Search, Zap } from "lucide-react";
+import { Box, Braces, FileCode, NotebookPen, Search, SquareFunction, Variable, Zap } from "lucide-react";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { scopeNames, scopesOf, sectionsOf, type Row, type Scope, type Sources } from "./everywhere";
+import type { FoundSymbol } from "./codeRoom";
+import { scopeNames, scopesOf, sectionsOf, symbolMark, type Row, type Scope, type Sources } from "./everywhere";
 import { keepFocus, takeKey } from "./input";
 import { Marked, moved, Overlay, useSelectedInView } from "./popup";
 import { StateMark } from "./StateMark";
@@ -11,23 +12,39 @@ export interface FileSource {
   load(): Promise<string[]>;
 }
 
+/** The current Project's symbols, which its language servers find per query. */
+export interface SymbolSource {
+  project: string;
+  find(query: string, signal: AbortSignal): Promise<FoundSymbol[]>;
+}
+
+/** How long the typing pauses before the servers are asked, in ms. */
+const typingPause = 150;
+
 interface Props {
-  sources: Omit<Sources, "files">;
+  sources: Omit<Sources, "files" | "symbols">;
   /** Null on the Board and in Folders. */
   files: FileSource | null;
+  symbols: SymbolSource | null;
   now: Date;
   onChoose(row: Row): void;
   onDismiss(): void;
 }
 
 /** Search Everywhere: the Projects, the current Project's files, the sessions, the notes and the actions. */
-export function SearchEverywhere({ sources, files, now, onChoose, onDismiss }: Props) {
+export function SearchEverywhere({ sources, files, symbols, now, onChoose, onDismiss }: Props) {
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<Scope>("all");
   const [at, setAt] = useState(0);
   const [paths, setPaths] = useState<string[] | null>(null);
   const [pathsError, setPathsError] = useState("");
   const list = useRef<HTMLDivElement>(null);
+  const [found, setFound] = useState<FoundSymbol[] | null>(null);
+  const [symbolsError, setSymbolsError] = useState("");
+  const [asking, setAsking] = useState(false);
+  const finder = useRef(symbols?.find);
+  finder.current = symbols?.find;
+  const symbolsOf = symbols?.project ?? "";
 
   // Once, as the popup opens: a list of thousands of paths is not read again per letter.
   useEffect(() => {
@@ -42,14 +59,46 @@ export function SearchEverywhere({ sources, files, now, onChoose, onDismiss }: P
     };
   }, []);
 
+  // In Symbols, the servers find the symbols once the typing pauses; a new query cancels the last.
+  useEffect(() => {
+    const find = finder.current;
+    if (!find || scope !== "symbols" || !query.trim()) {
+      setFound(null);
+      setSymbolsError("");
+      setAsking(false);
+      return;
+    }
+    const stop = new AbortController();
+    setAsking(true);
+    const timer = setTimeout(() => {
+      find(query.trim(), stop.signal).then(
+        (f) => {
+          setFound(f);
+          setSymbolsError("");
+          setAsking(false);
+        },
+        (e: unknown) => {
+          if (stop.signal.aborted) return;
+          setFound(null);
+          setSymbolsError(e instanceof Error ? e.message : String(e));
+          setAsking(false);
+        },
+      );
+    }, typingPause);
+    return () => {
+      clearTimeout(timer);
+      stop.abort();
+    };
+  }, [symbolsOf, scope, query]);
+
   const scopes = scopesOf(files !== null);
   // Matching thousands of paths takes time: the field shows each letter first
   // and the rows follow; they are not matched again as the mouse moves.
   const matched = useDeferredValue(query);
   const project = files?.project ?? "";
   const sections = useMemo(
-    () => sectionsOf({ ...sources, files: project && paths ? { project, paths } : null }, matched, scope, now),
-    [sources, project, paths, matched, scope, now],
+    () => sectionsOf({ ...sources, files: project && paths ? { project, paths } : null, symbols: symbolsOf && found ? { project: symbolsOf, found } : null }, matched, scope, now),
+    [sources, project, paths, symbolsOf, found, matched, scope, now],
   );
   const rows = sections.flatMap((s) => s.rows);
   const sel = Math.min(at, rows.length - 1);
@@ -90,7 +139,7 @@ export function SearchEverywhere({ sources, files, now, onChoose, onDismiss }: P
           value={query}
           spellCheck={false}
           autoComplete="off"
-          placeholder={files ? `Projects, files of ${files.project}, sessions, notes, actions` : "Projects, sessions, notes, actions"}
+          placeholder={scope === "symbols" ? `Symbols of ${symbolsOf}` : files ? `Projects, files of ${files.project}, sessions, notes, actions` : "Projects, sessions, notes, actions"}
           onChange={(ev) => {
             setQuery(ev.target.value);
             setAt(0);
@@ -118,7 +167,10 @@ export function SearchEverywhere({ sources, files, now, onChoose, onDismiss }: P
           </section>
         ))}
         {files && scope === "files" && !paths && <p className={`nothing${pathsError ? " error" : ""}`}>{pathsError ? `The files cannot be read: ${pathsError}` : "Reading the files…"}</p>}
-        {rows.length === 0 && (paths || scope !== "files") && <p className="nothing">{matched.trim() ? `Nothing matches “${matched.trim()}”.` : "Nothing to show."}</p>}
+        {scope === "symbols" && !query.trim() && <p className="nothing">Type a symbol's name: the language servers of {symbolsOf} find it.</p>}
+        {scope === "symbols" && query.trim() && asking && !found && <p className="nothing">Asking the language servers…</p>}
+        {scope === "symbols" && symbolsError && <p className="nothing error">{symbolsError}</p>}
+        {rows.length === 0 && (scope === "files" ? paths : scope === "symbols" ? found && !asking : true) && <p className="nothing">{matched.trim() ? `Nothing matches “${matched.trim()}”.` : "Nothing to show."}</p>}
       </div>
       <footer>
         <span>Enter opens</span>
@@ -136,9 +188,24 @@ function RowMark({ row }: { row: Row }) {
       return <StateMark state={row.state} />;
     case "file":
       return <FileCode />;
+    case "symbol":
+      return <SymbolIcon kind={row.symbol.kind} />;
     case "note":
       return <NotebookPen />;
     case "action":
       return <Zap />;
+  }
+}
+
+function SymbolIcon({ kind }: { kind: number }) {
+  switch (symbolMark(kind)) {
+    case "function":
+      return <SquareFunction />;
+    case "type":
+      return <Box />;
+    case "value":
+      return <Variable />;
+    case "other":
+      return <Braces />;
   }
 }

@@ -120,7 +120,7 @@ export function Rail({ groups, current, notes, onBoard, onSelect, onMove, onFold
         </ul>
         {groups === null && <Skeleton />}
         {groups !== null && projects.length === 0 && (
-          <div className="empty">
+          <div className="empty-state">
             <strong>No Projects yet.</strong>
             <span>
               <code>booster project import ~/Projects/Active</code> adds each repository of a folder.

@@ -1,34 +1,39 @@
 /**
- * What Search Everywhere lists: the Projects, the current Project's files, the
- * sessions, the notes and the window's actions, matched against the query and
- * cut into sections. No DOM, no React.
+ * What Search Everywhere lists: the Projects, the current Project's files and
+ * symbols, the sessions, the notes and the window's actions, matched against
+ * the query and cut into sections. No DOM, no React.
  */
 
 import type { WindowAction } from "./actions";
 import { dayTime } from "./board";
+import type { FoundSymbol } from "./codeRoom";
 import type { Note, Session } from "./core";
 import type { Command } from "./keys";
 import { fileFields, matchItems, type Fields, type Marks, type Mode } from "./match";
 import { groupSummary, sessionState, tabTitle, type Group } from "./model";
 
-export type Scope = "all" | "projects" | "files" | "sessions" | "notes" | "actions";
+export type Scope = "all" | "projects" | "files" | "symbols" | "sessions" | "notes" | "actions";
 
 export const scopeNames: Record<Scope, string> = {
   all: "All",
   projects: "Projects",
   files: "Files",
+  symbols: "Symbols",
   sessions: "Sessions",
   notes: "Notes",
   actions: "Actions",
 };
 
-/** The scopes in their order; Files only with a Project's files. */
-export function scopesOf(files: boolean): Scope[] {
-  return (["all", "projects", "files", "sessions", "notes", "actions"] as Scope[]).filter((s) => files || s !== "files");
+/** The scopes in their order; Files and Symbols only with a Project. */
+export function scopesOf(project: boolean): Scope[] {
+  return (["all", "projects", "files", "symbols", "sessions", "notes", "actions"] as Scope[]).filter((s) => project || (s !== "files" && s !== "symbols"));
 }
 
-/** How many rows each section shows in All; one scope alone shows up to many. */
-const inAll: Record<Exclude<Scope, "all">, number> = { projects: 4, files: 8, sessions: 5, notes: 4, actions: 4 };
+/**
+ * How many rows each section shows in All; one scope alone shows up to many.
+ * Symbols ask the language servers, which start for them: only their own scope shows them.
+ */
+const inAll: Record<Exclude<Scope, "all" | "symbols">, number> = { projects: 4, files: 8, sessions: 5, notes: 4, actions: 4 };
 const many = 200;
 
 interface Base {
@@ -44,6 +49,7 @@ export type Row = Base &
   (
     | { kind: "project"; group: string; state: string }
     | { kind: "file"; path: string }
+    | { kind: "symbol"; symbol: FoundSymbol }
     | { kind: "session"; session: string; state: string }
     | { kind: "note"; note: Note }
     | { kind: "action"; command: Command }
@@ -62,13 +68,25 @@ export interface Sources {
   actions: WindowAction[];
   /** The current Project's files; null on the Board and in Folders. */
   files: { project: string; paths: string[] } | null;
+  /** The current Project's symbols that its language servers found for the query; null while none were asked. */
+  symbols?: { project: string; found: FoundSymbol[] } | null;
+}
+
+/** How a symbol's kind shows, by the protocol's SymbolKind. */
+export type SymbolMark = "function" | "type" | "value" | "other";
+
+export function symbolMark(kind: number): SymbolMark {
+  if ([6, 9, 12, 24].includes(kind)) return "function"; // method, constructor, function, operator
+  if ([5, 10, 11, 23, 26].includes(kind)) return "type"; // class, enum, interface, struct, type parameter
+  if ([7, 8, 13, 14, 22].includes(kind)) return "value"; // property, field, variable, constant, enum member
+  return "other";
 }
 
 const said: Record<string, string> = { waiting: "waits for you", working: "works", starting: "starts", idle: "idle", shell: "a shell", none: "" };
 
 /** The sections for a query in a scope, with no empty section. */
 export function sectionsOf(src: Sources, query: string, scope: Scope, now = new Date()): Section[] {
-  const limit = (s: Exclude<Scope, "all">) => (scope === "all" ? inAll[s] : many);
+  const limit = (s: Exclude<Scope, "all">) => (scope === "all" && s !== "symbols" ? inAll[s] : many);
   const wanted = (s: Exclude<Scope, "all">) => scope === "all" || scope === s;
   const out: Section[] = [];
   const add = (s: Exclude<Scope, "all">, title: string, rows: () => Row[]) => {
@@ -93,6 +111,15 @@ export function sectionsOf(src: Sources, query: string, scope: Scope, now = new 
         const f = fileFields(path);
         return { ...base, kind: "file", id: `file:${path}`, path, label: f.label, where: f.description ?? "" };
       }),
+    );
+  }
+  const symbols = src.symbols;
+  if (symbols && scope === "symbols") {
+    add("symbols", `Symbols in ${symbols.project}`, () =>
+      rows(symbols.found, "symbols", (sym) => ({ label: sym.name, description: sym.container || undefined }), (sym) => ({
+        ...base, kind: "symbol", id: `symbol:${sym.path}:${sym.at.line}:${sym.at.column}:${sym.name}`, symbol: sym, label: sym.name,
+        where: [sym.container, `${sym.path}:${sym.at.line}`].filter(Boolean).join(" · "),
+      })),
     );
   }
   const projectOf = (s: { project?: string }) => s.project ?? "Folders";

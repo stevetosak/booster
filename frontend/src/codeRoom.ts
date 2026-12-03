@@ -15,15 +15,17 @@
  */
 
 import { changesAt, fileAfter, reviewSide } from "./changes";
-import { checkoutOf, reduceCode, toSave, type CheckoutState, type Code, type CodeAction, type OpenFile } from "./code";
-import { CoreError, type Changes, type Core, type FileChanges, type FileText } from "./core";
+import { checkoutOf, isOutside, reduceCode, toSave, type CheckoutState, type Code, type CodeAction, type OpenFile } from "./code";
+import { CoreError, type Changes, type Core, type FileChanges, type FileText, type Hit } from "./core";
 import type { ReviewPlace } from "./editor/diff";
+import type { ServerState } from "./editor/servers";
 
-/** Where the cursor is, and the language of the file. */
+/** Where the cursor is, the language of the file and the state of its language server; null for a language with none. */
 export interface Cursor {
   line: number;
   column: number;
   language: string;
+  server: ServerState | null;
 }
 
 /** How a text shows: alone, or as a review beside its base; read-only for a file that is not on disk. */
@@ -57,8 +59,8 @@ export type Stepped = "moved" | "end" | "pending";
 
 /** The editor's texts, one per checkout and path, as the code room uses them. */
 export interface Texts {
-  /** Puts a file's text in, as it was read from disk: it holds no edits. */
-  load(dir: string, path: string, text: string): void;
+  /** Puts a file of a checkout's in, with its text as it was read from disk: it holds no edits. */
+  load(place: Place, path: string, text: string): void;
   /** The text now, and its mark: the same mark is the same text, also after an undo. */
   text(dir: string, path: string): { text: string; mark: number } | null;
   /** The text at mark is on disk now; true when the text holds edits after it. */
@@ -75,13 +77,44 @@ export interface Texts {
   goTo(dir: string, path: string, at: Target): void;
   /** Goes to the next change of the review on the screen, or with step -1 the one before. */
   step(step: 1 | -1): Stepped;
+  /**
+   * The place before the last jump in a checkout, or with step 1 the place
+   * after it, which the next show of its file is at; null when there is none.
+   */
+  travel(dir: string, step: 1 | -1): { path: string; at: Spot } | null;
   focus(): void;
   cursor(): Cursor | null;
   /** Where the review on the screen is; null while none shows or its diff is not worked out. */
   reviewPlace(): ReviewPlace | null;
   /** A preview editor in host, with the same look. */
   preview(host: HTMLElement): Preview;
+  /** A checkout's symbols that match a query, from its language servers, which start for it. */
+  symbols(place: Place, query: string, signal: AbortSignal): Promise<FoundSymbol[]>;
   dispose(): void;
+}
+
+/** The usages of a symbol, as their popup lists them: find in files' hits; null while the servers find them. */
+export interface Usages {
+  /** Each search of usages has its own. */
+  id: number;
+  /** The symbol. */
+  name: string;
+  /** The checkout whose files the hits' paths are in. */
+  dir: string;
+  hits: Hit[] | null;
+  /** Why they cannot be found. */
+  error: string;
+}
+
+/** A symbol of a checkout, as Search Everywhere lists it: its file by its path in the checkout, and its spot there. */
+export interface FoundSymbol {
+  name: string;
+  /** The language server protocol's SymbolKind. */
+  kind: number;
+  /** What holds it, as a type or a package; may be empty. */
+  container: string;
+  path: string;
+  at: Spot;
 }
 
 /** What the editor tells the code room. */
@@ -92,6 +125,10 @@ export interface TextEvents {
   blur(): void;
   /** The cursor moved, the language changed, or the review's diff was worked out again. */
   cursor(): void;
+  /** A definition or a usage leads to a spot in a file that no editor shows, by its absolute path. */
+  navigate(path: string, at: Spot): void;
+  /** A search of a symbol's usages starts (with no hits), or ends. */
+  usages(u: Usages): void;
 }
 
 /** A Project's checkout, by its folder. */
@@ -108,6 +145,8 @@ export interface CodeSnapshot {
   editorError: string;
   /** The last changes the core sent: of the checkout the window shows, or of the one it showed before. */
   changes: Changes | null;
+  /** The last search of usages. */
+  usages: Usages | null;
 }
 
 /** What closing a file did: closed, or kept because its edits cannot be saved now. */
@@ -116,12 +155,14 @@ export type Closed = "closed" | "unsaved";
 /** How long after the last edit an edit is saved, when nothing else saved it. */
 export const idleSave = 15_000;
 
-type Files = Pick<Core, "listFiles" | "readFile" | "saveFile" | "baseText">;
+type Files = Pick<Core, "listFiles" | "readFile" | "outsideFile" | "saveFile" | "baseText">;
 
 const keyOf = (dir: string, path: string) => `${dir}\n${path}`;
 
+const sameServer = (a: ServerState | null | undefined, b: ServerState | null | undefined) => JSON.stringify(a) === JSON.stringify(b);
+
 export class CodeRoom {
-  private snap: CodeSnapshot = { code: {}, editor: "none", editorError: "", changes: null };
+  private snap: CodeSnapshot = { code: {}, editor: "none", editorError: "", changes: null, usages: null };
   private readonly listeners = new Set<() => void>();
   private readonly cursorListeners = new Set<() => void>();
   private cursorNow: Cursor | null = null;
@@ -140,7 +181,7 @@ export class CodeRoom {
 
   constructor(
     private readonly core: Files,
-    private readonly loadEditor: (host: HTMLElement, events: TextEvents) => Promise<Texts> = defaultEditor,
+    private readonly loadEditor: EditorLoader,
   ) {}
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -210,14 +251,28 @@ export class CodeRoom {
     const place = this.place;
     if (!place) return;
     const had = this.file(place.dir, path);
+    // The spot goes first, so that a file whose text is in shows at it at once: one jump, not two.
+    if (at && this.texts) this.texts.goTo(place.dir, path, at);
+    else if (at) void this.editor().then((t) => t.goTo(place.dir, path, at));
     this.switchTo({ type: "open", dir: place.dir, path });
-    if (at) void this.editor().then((t) => t.goTo(place.dir, path, at));
     if (!had) await this.read(place, path);
+  }
+
+  /** Goes back to the place before the last jump in the checkout, or with step 1 forward again; a closed file opens again. */
+  travel(step: 1 | -1): void {
+    const place = this.place;
+    const to = place && this.texts?.travel(place.dir, step);
+    if (to) void this.open(to.path, to.at);
   }
 
   /** A preview editor in host, once the editor runs. */
   preview(host: HTMLElement): Promise<Preview> {
     return this.editor().then((t) => t.preview(host));
+  }
+
+  /** A checkout's symbols that match a query, once the editor runs. */
+  async symbols(place: Place, query: string, signal: AbortSignal): Promise<FoundSymbol[]> {
+    return (await this.editor()).symbols(place, query, signal);
   }
 
   /** Opens a file's review, or shows it, at its first change or with at "last" its last. */
@@ -364,12 +419,20 @@ export class CodeRoom {
       const c = this.texts?.cursor() ?? null;
       const r = this.texts?.reviewPlace() ?? null;
       const now = this.cursorNow;
-      const sameCursor = c?.line === now?.line && c?.column === now?.column && c?.language === now?.language;
+      const sameCursor = c?.line === now?.line && c?.column === now?.column && c?.language === now?.language && sameServer(c?.server, now?.server);
       const sameReview = r?.at === this.reviewNow?.at && r?.of === this.reviewNow?.of;
       if (sameCursor && sameReview) return;
       if (!sameCursor) this.cursorNow = c;
       if (!sameReview) this.reviewNow = r;
       for (const l of this.cursorListeners) l();
+    },
+    navigate: (path, at) => {
+      const place = this.place;
+      if (place) void this.open(path.startsWith(`${place.dir}/`) ? path.slice(place.dir.length + 1) : path, at);
+    },
+    usages: (u) => {
+      // A search's end counts only while it is the last one.
+      if ((u.hits === null && !u.error) || this.snap.usages?.id === u.id) this.set({ usages: u });
     },
   };
 
@@ -381,7 +444,7 @@ export class CodeRoom {
     const f = this.file(dir, path);
     const project = this.projects.get(dir);
     const t = this.texts?.text(dir, path);
-    if (!f?.dirty) return Promise.resolve(true);
+    if (!f?.dirty || isOutside(path)) return Promise.resolve(true);
     if (f.state !== "ready" || f.conflict || !project || !t) return Promise.resolve(false);
     this.dispatch({ type: "saving", dir, path });
     const done = this.core.saveFile(project, dir, path, t.text, f.version).then(
@@ -414,7 +477,7 @@ export class CodeRoom {
   private async read(place: Place, path: string): Promise<void> {
     let disk: FileText;
     try {
-      disk = await this.core.readFile(place.project, place.dir, path);
+      disk = await this.readText(place, path);
     } catch (e) {
       if (e instanceof CoreError && e.status === 404 && this.file(place.dir, path)?.review) {
         disk = { text: "", version: "" };
@@ -426,14 +489,19 @@ export class CodeRoom {
     const texts = await this.editor();
     const now = this.file(place.dir, path);
     if (!now || now.state === "ready") return; // closed, or read by another look meanwhile
-    texts.load(place.dir, path, disk.text);
+    texts.load(place, path, disk.text);
     this.dispatch({ type: "loaded", dir: place.dir, path, version: disk.version });
+  }
+
+  /** A file's text on disk, of the checkout or outside it. */
+  private readText(place: Place, path: string): Promise<FileText> {
+    return isOutside(path) ? this.core.outsideFile(path) : this.core.readFile(place.project, place.dir, path);
   }
 
   /** A file's text on disk; null when it is gone, undefined when it cannot be read (the reason is on the tab). */
   private async readDisk(place: Place, path: string): Promise<FileText | null | undefined> {
     try {
-      return await this.core.readFile(place.project, place.dir, path);
+      return await this.readText(place, path);
     } catch (e) {
       if (e instanceof CoreError && e.status === 404) return null;
       this.dispatch({ type: "saveFailed", dir: place.dir, path, error: message(e) });
@@ -474,7 +542,7 @@ export class CodeRoom {
     if (before.state === "error") return this.read(place, path);
     let disk: FileText | null;
     try {
-      disk = await this.core.readFile(place.project, place.dir, path);
+      disk = await this.readText(place, path);
     } catch (e) {
       if (!(e instanceof CoreError && e.status === 404)) return;
       disk = null;
@@ -572,17 +640,22 @@ export class CodeRoom {
     const c = place && checkoutOf(this.snap.code, place.dir);
     const f = c?.files.find((f) => f.path === c.active);
     const shows = f?.state === "ready" && (!f.review || (f.base !== "" && !f.baseError));
-    const look: Look = { review: !!f?.review, readOnly: f?.version === "" && !f.dirty };
+    const look: Look = { review: !!f?.review, readOnly: !!f && ((f.version === "" && !f.dirty) || isOutside(f.path)) };
     const side = f?.review && place ? reviewSide(changesAt(this.snap.changes, place.dir), f.path) : undefined;
     if (side) look.side = side;
     this.texts?.show(place?.dir ?? "", shows ? f.path : null, look);
   }
 }
 
-/** Monaco, loaded only now, so that a window that never opens the code room never loads it. */
-async function defaultEditor(host: HTMLElement, events: TextEvents): Promise<Texts> {
-  const { createEditors } = await import("./editor/Editors");
-  return createEditors(host, events);
+/** Makes the editor in host. */
+export type EditorLoader = (host: HTMLElement, events: TextEvents) => Promise<Texts>;
+
+/** Monaco, loaded only when the code room first shows, so that a window that never opens it never loads it. */
+export function monacoEditors(core: Pick<Core, "languages" | "lspURL" | "readFile" | "outsideFile">): EditorLoader {
+  return async (host, events) => {
+    const { createEditors } = await import("./editor/Editors");
+    return createEditors(host, events, core);
+  };
 }
 
 function message(e: unknown): string {

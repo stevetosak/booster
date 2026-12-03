@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { actionsAt } from "./actions";
 import type { Note } from "./core";
-import { firstLine, scopesOf, sectionsOf, type Sources } from "./everywhere";
+import { firstLine, scopesOf, sectionsOf, symbolMark, type Sources } from "./everywhere";
 import { project, session } from "./fixtures";
 import { groupsOf } from "./model";
 
@@ -67,9 +67,30 @@ describe("sectionsOf", () => {
   });
 });
 
-test("scopesOf leaves Files out without a Project", () => {
+describe("symbols", () => {
+  const found = [
+    { name: "Double", kind: 12, container: "main", path: "util.go", at: { line: 4, column: 5 } },
+    { name: "Notes", kind: 23, container: "", path: "internal/notes/notes.go", at: { line: 9, column: 5 } },
+  ];
+  const withSymbols = (): Sources => ({ ...sources(), symbols: { project: "booster", found } });
+
+  test("show only in their own scope, matched, with their container and place", () => {
+    expect(sectionsOf(withSymbols(), "notes", "all", now).map((s) => s.title)).not.toContain("Symbols in booster");
+    const [sec] = sectionsOf(withSymbols(), "dbl", "symbols", now);
+    expect(sec.title).toBe("Symbols in booster");
+    expect(sec.rows).toHaveLength(1);
+    expect(sec.rows[0]).toMatchObject({ kind: "symbol", label: "Double", where: "main · util.go:4", symbol: found[0] });
+    expect(sectionsOf(withSymbols(), "notes", "symbols", now)[0].rows[0].where).toBe("internal/notes/notes.go:9");
+  });
+
+  test("a symbol's kind gives its mark", () => {
+    expect([12, 6, 23, 11, 13, 8, 2].map(symbolMark)).toEqual(["function", "function", "type", "type", "value", "value", "other"]);
+  });
+});
+
+test("scopesOf leaves Files and Symbols out without a Project", () => {
   expect(scopesOf(false)).toEqual(["all", "projects", "sessions", "notes", "actions"]);
-  expect(scopesOf(true)).toContain("files");
+  expect(scopesOf(true)).toEqual(["all", "projects", "files", "symbols", "sessions", "notes", "actions"]);
 });
 
 test("firstLine", () => {

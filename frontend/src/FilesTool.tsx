@@ -33,7 +33,7 @@ export function FilesTool({ checkout, onOpen, onFolder, onReveal, onFold }: Prop
           <span className="visually-hidden">Fold Files</span>
         </button>
       </header>
-      <div className="scroll tree" onMouseDown={keepFocus}>
+      <div className="scroll file-tree" onMouseDown={keepFocus}>
         {tree.errors[""] ? (
           <p className="tree-note">The files cannot be read: {tree.errors[""]}</p>
         ) : !top ? (

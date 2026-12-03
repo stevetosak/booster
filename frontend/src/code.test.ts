@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { checkoutOf, reduceCode, toSave, treeRows, watchedFolders, type Code, type CodeAction } from "./code";
+import { checkoutOf, isOutside, reduceCode, toSave, treeRows, watchedFolders, type Code, type CodeAction } from "./code";
 
 const dir = "/p/app";
 /** An action without its checkout, which the tests give. */
@@ -92,6 +92,17 @@ describe("the Files tree", () => {
   });
   test("reveal opens the folders around a file", () => {
     expect(at(run({ type: "reveal", path: "a/b/c.go" })).tree.open).toEqual(["a", "a/b"]);
+  });
+  test("a path outside the checkout is absolute", () => {
+    expect([isOutside("/usr/lib/go/src/fmt/print.go"), isOutside("src/a.go"), isOutside("a.go")]).toEqual([true, false, false]);
+  });
+  test("a file outside the checkout is a tab, but neither watched, in the tree, nor saved", () => {
+    const lib = "/usr/lib/go/src/fmt/print.go";
+    const code = run(...listed, { type: "open", path: lib }, { type: "loaded", path: lib, version: "v" }, { type: "dirty", path: lib, dirty: true }, { type: "reveal", path: lib });
+    expect(files(code)).toEqual([lib]);
+    expect(watchedFolders(at(code))).toEqual(["", "src"]);
+    expect(at(code).tree.open).toEqual(["src"]);
+    expect(toSave(at(code))).toEqual([]);
   });
 });
 

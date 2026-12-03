@@ -247,6 +247,20 @@ export interface FolderChoice {
 }
 
 /** A call the core answered with an error, with its HTTP status. */
+/** A language of a checkout whose server the core starts. */
+export interface LanguageStatus {
+  name: string;
+  /** The server's program, which names it to the Operator. */
+  server: string;
+  /** The editor's languages that the server takes. */
+  languageIds: string[];
+  installed: boolean;
+  /** The command that installs the server. */
+  install: string;
+  /** The server's initializationOptions. */
+  initializationOptions?: Record<string, unknown>;
+}
+
 export class CoreError extends Error {
   constructor(
     message: string,
@@ -387,6 +401,21 @@ export class Core {
   /** The folders whose path starts with prefix, an absolute path. */
   folders(prefix: string, signal?: AbortSignal): Promise<FolderChoice[]> {
     return this.call("GET", `/api/folders?${new URLSearchParams({ prefix })}`, undefined, signal);
+  }
+
+  /** The languages of a checkout whose language servers the core starts, and whether each is installed. */
+  languages(project: string, dir: string): Promise<LanguageStatus[]> {
+    return this.call("GET", `/api/projects/${encodeURIComponent(project)}/languages?${new URLSearchParams({ dir })}`);
+  }
+
+  /** The WebSocket of a checkout's language server. */
+  lspURL(project: string, dir: string, language: string): string {
+    return `${this.socketURL(`/api/projects/${encodeURIComponent(project)}/lsp`)}&${new URLSearchParams({ dir, language })}`;
+  }
+
+  /** A file outside the checkouts, by its absolute path, for a read-only tab. */
+  outsideFile(path: string): Promise<FileText> {
+    return this.call("GET", `/api/file?${new URLSearchParams({ path })}`);
   }
 
   addProject(dir: string): Promise<{ name: string; dir: string }> {
