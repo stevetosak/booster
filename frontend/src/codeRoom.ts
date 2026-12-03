@@ -75,6 +75,11 @@ export interface Texts {
   goTo(dir: string, path: string, at: Target): void;
   /** Goes to the next change of the review on the screen, or with step -1 the one before. */
   step(step: 1 | -1): Stepped;
+  /**
+   * The place before the last jump in a checkout, or with step 1 the place
+   * after it, which the next show of its file is at; null when there is none.
+   */
+  travel(dir: string, step: 1 | -1): { path: string; at: Spot } | null;
   focus(): void;
   cursor(): Cursor | null;
   /** Where the review on the screen is; null while none shows or its diff is not worked out. */
@@ -229,9 +234,18 @@ export class CodeRoom {
     const place = this.place;
     if (!place) return;
     const had = this.file(place.dir, path);
+    // The spot goes first, so that a file whose text is in shows at it at once: one jump, not two.
+    if (at && this.texts) this.texts.goTo(place.dir, path, at);
+    else if (at) void this.editor().then((t) => t.goTo(place.dir, path, at));
     this.switchTo({ type: "open", dir: place.dir, path });
-    if (at) void this.editor().then((t) => t.goTo(place.dir, path, at));
     if (!had) await this.read(place, path);
+  }
+
+  /** Goes back to the place before the last jump in the checkout, or with step 1 forward again; a closed file opens again. */
+  travel(step: 1 | -1): void {
+    const place = this.place;
+    const to = place && this.texts?.travel(place.dir, step);
+    if (to) void this.open(to.path, to.at);
   }
 
   /** A preview editor in host, once the editor runs. */

@@ -23,6 +23,7 @@ import { connectThrough, type ServerAccess } from "./languages";
 import { setOpener, startEditor } from "./monaco";
 import { setUsageFinder } from "./navigation";
 import { checkoutOf, spotOf } from "./places";
+import { JumpHistory, type Point } from "./jumps";
 import { FilePreview } from "./preview";
 import { fileScheme, Schemes } from "./schemes";
 import { LanguageServers } from "./servers";
@@ -42,6 +43,12 @@ interface Open {
 }
 
 const keyOf = (dir: string, path: string) => `${dir}\n${path}`;
+
+/** A place in a checkout's file. */
+interface Here {
+  dir: string;
+  point: Point;
+}
 
 /** How a text shows: alone, as a split review, or as the one side of a review. */
 type Mode = "editor" | "split" | "added" | "removed";
@@ -128,6 +135,12 @@ export class Editors implements Texts {
   private reloading = false;
   /** The editor had the keys when it last showed nothing: the next text takes them. */
   private keysWait = false;
+  /** Each checkout's jumps, for back and forward. */
+  private readonly jumps = new Map<string, JumpHistory>();
+  /** Where the Operator was when the editor last showed nothing: a jump to the next text leaves it. */
+  private left: Here | null = null;
+  /** The file that back or forward goes to: its arrival is no jump. */
+  private travelling: string | null = null;
 
   constructor(
     host: HTMLElement,
@@ -168,6 +181,14 @@ export class Editors implements Texts {
     const modified = this.diff.getModifiedEditor();
     this.sides = { original: this.diff.getOriginalEditor().createDecorationsCollection(), modified: modified.createDecorationsCollection() };
     for (const ed of [this.editor, modified]) {
+      // A definition in the same file is a jump; one in another file shows that file.
+      ed.onDidChangeCursorSelection((e) => {
+        const from = e.oldSelections?.[0];
+        const here = this.here();
+        if (e.source === "code.jump" && from && here && ed === this.shownEditor()) {
+          this.jump({ dir: here.dir, point: { path: here.point.path, line: from.positionLineNumber, column: from.positionColumn - 1 } }, here);
+        }
+      });
       ed.onDidBlurEditorText(() => events.blur());
       ed.onDidChangeCursorPosition(() => events.cursor());
       ed.onDidChangeModelLanguage(() => events.cursor());
@@ -268,6 +289,7 @@ export class Editors implements Texts {
     // A new model makes a new view, whose text area does not have the keys: they stay in the
     // editor, also while a new tab loads, unless something else took them meanwhile.
     const keys = this.hasKeys() || (this.keysWait && document.activeElement === document.body);
+    const from = this.here() ?? this.left;
     this.leave();
     if (key && next && mode === "split" && base) {
       this.diff.updateOptions(readOnly);
@@ -294,6 +316,9 @@ export class Editors implements Texts {
     if (next && spot) this.select(spot);
     if (next && keys) this.shownEditor().focus();
     this.keysWait = !next && keys;
+    const to = this.here();
+    if (from && to && from.point.path !== to.point.path) this.jump(from, to);
+    this.left = next ? null : from;
     // The editor told of its new model before the mode was set: the head reads the place again.
     this.events.cursor();
   }
@@ -303,13 +328,26 @@ export class Editors implements Texts {
     if (key !== this.shown) {
       this.goTos.set(key, at);
     } else if (typeof at === "object") {
+      const from = this.here();
       this.select(at);
+      const to = this.here();
+      if (from && to) this.jump(from, to);
     } else if (this.mode !== "editor") {
       this.revealAt = at;
       this.reveal();
     } else {
       this.goTos.set(key, at); // the review shows once its base is read
     }
+  }
+
+  travel(dir: string, step: 1 | -1): { path: string; at: Spot } | null {
+    const here = this.here() ?? this.left;
+    const history = this.jumps.get(dir);
+    if (!here || here.dir !== dir || !history) return null;
+    const to = step < 0 ? history.back(here.point) : history.forward(here.point);
+    if (!to) return null;
+    this.travelling = keyOf(dir, to.path);
+    return { path: to.path, at: { line: to.line, column: to.column } };
   }
 
   preview(host: HTMLElement): Preview {
@@ -359,6 +397,26 @@ export class Editors implements Texts {
   private modelUri(dir: string, path: string): monaco.Uri {
     if (isOutside(path)) return monaco.Uri.file(path).with({ scheme: this.schemes.outsideOf(dir) });
     return monaco.Uri.file(`${dir}/${path}`).with({ scheme: fileScheme });
+  }
+
+  /** Where the cursor is in the text on the screen; null while none shows. */
+  private here(): Here | null {
+    const at = this.shown === null ? null : this.shownEditor().getPosition();
+    if (this.shown === null || !at) return null;
+    const [dir, path] = this.shown.split("\n");
+    return { dir, point: { path, line: at.lineNumber, column: at.column - 1 } };
+  }
+
+  /** Keeps a jump in its checkout's history; the arrival of back or forward is none, nor a jump between checkouts. */
+  private jump(from: Here, to: Here): void {
+    if (this.travelling === keyOf(to.dir, to.point.path)) {
+      this.travelling = null;
+      return;
+    }
+    if (from.dir !== to.dir) return;
+    let history = this.jumps.get(to.dir);
+    if (!history) this.jumps.set(to.dir, (history = new JumpHistory()));
+    history.jumped(from.point, to.point);
   }
 
   /** Whether an editor of the room, or a side of the review, has the keys. */

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { checkoutOf, type OpenFile } from "./code";
-import { CodeRoom, idleSave, type Cursor, type Look, type Place, type Preview, type Stepped, type Target, type TextEvents, type Texts } from "./codeRoom";
+import { CodeRoom, idleSave, type Cursor, type Look, type Place, type Preview, type Spot, type Stepped, type Target, type TextEvents, type Texts } from "./codeRoom";
 import { CoreError, type ChangedFile, type Changes, type Entry, type FileText } from "./core";
 
 const dir = "/w/app";
@@ -74,6 +74,10 @@ class FakeTexts implements Texts {
   goTos: [string, Target][] = [];
   /** What the next step through the review's changes does. */
   stepped: Stepped = "end";
+  /** Where back or forward goes next. */
+  travelTo: { path: string; at: Spot } | null = null;
+  /** What showed as each goTo came. */
+  shownAtGoTo: (string | null)[] = [];
   private marks = 0;
 
   constructor(readonly events: TextEvents) {}
@@ -117,6 +121,10 @@ class FakeTexts implements Texts {
   }
   goTo(_d: string, path: string, at: Target): void {
     this.goTos.push([path, at]);
+    this.shownAtGoTo.push(this.shown);
+  }
+  travel() {
+    return this.travelTo;
   }
   preview(): Preview {
     return { show() {}, clear() {}, dispose() {} };
@@ -355,6 +363,32 @@ test("a file that cannot be opened says why, and opens once it can", async () =>
   r.changed({ dir, paths: ["gone.go"] });
   await settle();
   expect(file("gone.go")).toMatchObject({ state: "ready", version: version("now") });
+});
+
+test("the spot of a file whose text is in reaches the editor before the file shows, so that it shows there at once", async () => {
+  const { r, texts } = await room({ "a.go": "a", "b.go": "b" });
+  await r.open("a.go");
+  await r.open("b.go");
+  await r.open("a.go", { line: 3, column: 1 });
+  expect(texts.shown).toBe("a.go");
+  expect(texts.goTos).toEqual([["a.go", { line: 3, column: 1 }]]);
+  expect(texts.shownAtGoTo).toEqual(["b.go"]);
+});
+
+test("back and forward open the place the editor gives, also in a tab that was closed", async () => {
+  const { r, texts, file } = await room({ "a.go": "a", "b.go": "b" });
+  await r.open("a.go");
+  await r.open("b.go");
+  await r.close("a.go");
+  r.travel(-1); // the editor has no place to go to
+  await settle();
+  expect(texts.shown).toBe("b.go");
+  texts.travelTo = { path: "a.go", at: { line: 7, column: 2 } };
+  r.travel(-1);
+  await settle();
+  expect(file("a.go")?.state).toBe("ready");
+  expect(texts.shown).toBe("a.go");
+  expect(texts.goTos).toEqual([["a.go", { line: 7, column: 2 }]]);
 });
 
 test("a definition opens its file at the spot: by its path in the checkout, or read-only by its absolute path outside it", async () => {

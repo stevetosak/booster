@@ -5,7 +5,9 @@ export type Command =
   | { do: "tab"; index: number }
   | { do: "step"; step: 1 | -1 }
   /** The next change of a review, or the one before. */
-  | { do: "change"; step: 1 | -1 };
+  | { do: "change"; step: 1 | -1 }
+  /** Back to the place before the last jump in the code, or forward again. */
+  | { do: "travel"; step: 1 | -1 };
 
 export type Key = Pick<KeyboardEvent, "code" | "ctrlKey" | "shiftKey" | "altKey" | "metaKey">;
 
@@ -41,6 +43,8 @@ export function commandOf(k: Key): Command | null {
   if (k.ctrlKey && !k.shiftKey && !k.altKey && k.code === "KeyE") return { do: "recent" };
   // The window takes it only in a review: elsewhere it belongs to the program.
   if (k.code === "F7" && !k.ctrlKey && !k.altKey) return { do: "change", step: k.shiftKey ? -1 : 1 };
+  // The window takes them only in the code room.
+  if (k.ctrlKey && k.altKey && !k.shiftKey && (k.code === "ArrowLeft" || k.code === "ArrowRight")) return { do: "travel", step: k.code === "ArrowLeft" ? -1 : 1 };
   const digit = /^Digit([1-9])$/.exec(k.code);
   if (digit && k.altKey && !k.ctrlKey && !k.shiftKey) return { do: "tab", index: Number(digit[1]) - 1 };
   return null;

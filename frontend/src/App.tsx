@@ -337,6 +337,8 @@ export function App() {
           return inCode ? code.tab(c.index) : dispatch({ type: "tab", index: c.index });
         case "step":
           return inCode ? code.step(c.step) : dispatch({ type: "step", step: c.step });
+        case "travel":
+          return code.travel(c.step);
         case "save":
           return void code.saveAll();
         case "room":
@@ -376,11 +378,12 @@ export function App() {
       if (inCode ? ["copy", "paste", "rename"].includes(c.do) : c.do === "save") return;
       // Ctrl+E is the program's in a terminal; in Recent the key that opened it moves down.
       if (c.do === "recent" && ((!inCode && !ev.shiftKey) || ui.dialog?.kind === "recent")) return;
-      // F7 is the window's only in a review.
+      // F7 is the window's only in a review, back and forward only in the code room.
       if (c.do === "change" && (ui.dialog || !inCode || !code.reviewing())) return;
+      if (c.do === "travel" && (ui.dialog || !inCode)) return;
       ev.preventDefault();
       ev.stopPropagation(); // before the terminal sends it to the program
-      if (!ev.repeat || c.do === "step" || c.do === "change") run(c);
+      if (!ev.repeat || c.do === "step" || c.do === "change" || c.do === "travel") run(c);
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
