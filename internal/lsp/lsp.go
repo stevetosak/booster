@@ -34,6 +34,9 @@ type Language struct {
 	// GoTool is set for a server that go install puts in GOBIN, which is
 	// often not on PATH.
 	GoTool bool `json:"-"`
+	// Options are the server's initializationOptions, which the page's
+	// client sends.
+	Options map[string]any `json:"initializationOptions,omitempty"`
 }
 
 // Languages is the table of languages.
@@ -44,6 +47,11 @@ func Languages() []Language {
 			Command: "gopls", GoTool: true,
 			Markers: []string{"go.mod", "go.work"},
 			Install: "go install golang.org/x/tools/gopls@latest",
+			// gopls learns of a change on disk from the client by default,
+			// and the page watches only the folders it shows; with this
+			// (experimental since v0.22) it watches the module itself.
+			// tsserver watches its files by default.
+			Options: map[string]any{"fileWatcher": "fsnotify"},
 		},
 		{
 			Name: "typescript", LanguageIDs: []string{"typescript", "typescriptreact", "javascript", "javascriptreact"},

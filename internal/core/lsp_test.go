@@ -22,7 +22,7 @@ import (
 // testLanguages are an echo server (cat answers each message with itself) and
 // one that is not installed.
 var testLanguages = []lsp.Language{
-	{Name: "echo", LanguageIDs: []string{"plaintext"}, Command: "cat", Markers: []string{"echo.marker"}},
+	{Name: "echo", LanguageIDs: []string{"plaintext"}, Command: "cat", Markers: []string{"echo.marker"}, Options: map[string]any{"watch": "yes"}},
 	{Name: "missing", Command: "no-such-server-anywhere", Markers: []string{"missing.marker"}, Install: "install it"},
 }
 
@@ -32,8 +32,9 @@ func dialLSP(ctx context.Context, info Info, project, dir, language string) (*we
 		&websocket.DialOptions{HTTPHeader: http.Header{"Origin": {testOrigin}}})
 }
 
-// TestLanguageServer lists a checkout's languages, relays messages to a
-// server and back, and ends the server with the connection.
+// TestLanguageServer lists a checkout's languages with their servers' options,
+// relays messages to a server and back, and ends the server with the
+// connection.
 func TestLanguageServer(t *testing.T) {
 	gittest.Isolate(t)
 	app := gittest.Repo(t, filepath.Join(gittest.Dir(t), "app"))
@@ -48,7 +49,7 @@ func TestLanguageServer(t *testing.T) {
 
 	code, body := pageCall(t, info, "GET", "/api/projects/app/languages?dir="+url.QueryEscape(app), nil)
 	var langs []lsp.Status
-	if code != http.StatusOK || json.Unmarshal(body, &langs) != nil || len(langs) != 1 || langs[0].Name != "echo" || !langs[0].Installed || langs[0].LanguageIDs[0] != "plaintext" {
+	if code != http.StatusOK || json.Unmarshal(body, &langs) != nil || len(langs) != 1 || langs[0].Name != "echo" || !langs[0].Installed || langs[0].LanguageIDs[0] != "plaintext" || langs[0].Options["watch"] != "yes" {
 		t.Fatalf("languages: %d %s", code, body)
 	}
 

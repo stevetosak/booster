@@ -18,9 +18,11 @@ import { anchors, changedLines, contextLines, placeAt, stepTo, type Lines, type 
 import type { Core } from "../core";
 import { textEdit } from "./edit";
 import { FileTexts } from "./files";
-import { fileScheme, LanguageClients, type ServerAccess } from "./languages";
+import { connectThrough, fileScheme, type ServerAccess } from "./languages";
 import { setOpener, startEditor } from "./monaco";
+import { checkoutOf, spotOf } from "./places";
 import { FilePreview } from "./preview";
+import { LanguageServers } from "./servers";
 import { themeOf } from "./theme";
 
 interface Open {
@@ -61,7 +63,7 @@ export async function createEditors(host: HTMLElement, events: TextEvents, core:
   const languages = await getService(ILanguageService);
   const places = new Map<string, string>();
   const texts = await FileTexts.start(async (path) => {
-    const dir = checkoutOf(places, path);
+    const dir = checkoutOf(places.keys(), path);
     if (dir === null) return (await core.outsideFile(path)).text;
     return (await core.readFile(places.get(dir)!, dir, path.slice(dir.length + 1))).text;
   });
@@ -69,22 +71,11 @@ export async function createEditors(host: HTMLElement, events: TextEvents, core:
   setOpener(async (ref, options) => {
     const uri = ref.object.textEditorModel.uri;
     ref.dispose();
-    const s = (options as ITextEditorOptions | undefined)?.selection;
-    const spot: Spot = s ? { line: s.startLineNumber, column: s.startColumn - 1 } : { line: 1, column: 0 };
-    if (s?.endLineNumber === s?.startLineNumber && s?.endColumn !== undefined) spot.end = s.endColumn - 1;
-    events.navigate(uri.path, spot);
+    events.navigate(uri.path, spotOf((options as ITextEditorOptions | undefined)?.selection));
     return undefined;
   });
-  return new Editors(host, events, (id) => languages.getLanguageName(id) ?? id, new LanguageClients(core), texts, places);
-}
-
-/** The checkout of places that holds a file, by the file's absolute path; null for none. */
-function checkoutOf(places: Map<string, string>, path: string): string | null {
-  let best: string | null = null;
-  for (const dir of places.keys()) {
-    if (path.startsWith(`${dir}/`) && (best === null || dir.length > best.length)) best = dir;
-  }
-  return best;
+  const servers = new LanguageServers((project, dir) => core.languages(project, dir), connectThrough(core), () => events.cursor());
+  return new Editors(host, events, (id) => languages.getLanguageName(id) ?? id, servers, texts, places);
 }
 
 /** The model URI of a checkout's file. */
@@ -122,7 +113,7 @@ export class Editors implements Texts {
     private readonly events: TextEvents,
     /** A language's name, as people call it, by its id. */
     private readonly languageName: (id: string) => string,
-    private readonly servers: LanguageClients,
+    private readonly servers: LanguageServers,
     private readonly files: FileTexts,
     /** The Project of each checkout whose files were loaded. */
     private readonly places: Map<string, string>,

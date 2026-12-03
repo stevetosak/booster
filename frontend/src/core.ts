@@ -255,6 +255,8 @@ export interface LanguageStatus {
   installed: boolean;
   /** The command that installs the server. */
   install: string;
+  /** The server's initializationOptions. */
+  initializationOptions?: Record<string, unknown>;
 }
 
 export class CoreError extends Error {

@@ -1,9 +1,7 @@
 /**
- * The code room's language servers. A server runs per checkout and language
- * while the page needs it: its client connects a WebSocket to the core, which
- * starts the server in the checkout and ends it when the socket closes. The
- * first open file of a language starts it; it ends ten minutes after the last
- * one closes.
+ * The code room's language clients. A client connects a WebSocket to the
+ * core, which starts its server in the checkout and ends it when the socket
+ * closes; servers.ts says when.
  *
  * The editor's models have a scheme of their own, so that VS Code's text file
  * service, which reads a file from disk into a model of the same name, never
@@ -12,9 +10,11 @@
 
 import { MonacoLanguageClient } from "monaco-languageclient";
 import * as vscode from "vscode";
-import { CloseAction, ErrorAction, type LanguageClientOptions } from "vscode-languageclient/browser";
+import { CloseAction, ErrorAction, type ClientCapabilities, type LanguageClientOptions, type StaticFeature } from "vscode-languageclient/browser";
 import { WebSocketMessageReader, WebSocketMessageWriter } from "vscode-ws-jsonrpc";
 import type { LanguageStatus } from "../core";
+import { kept, type Feature } from "./reading";
+import type { Connect } from "./servers";
 
 /** The scheme of the editor's models of files. */
 export const fileScheme = "booster-file";
@@ -30,125 +30,73 @@ export interface ServerAccess {
   lspURL(project: string, dir: string, language: string): string;
 }
 
-/** How long a server runs after the last file of its language closes. */
-export const idleStop = 10 * 60_000;
+/** The core's close codes for a server that cannot start, and for one that ended. */
+const closedByServer = new Set([4000, 4001]);
 
-/** Why a server does not run, for the Operator. */
-export type ServerNotice = { dir: string; language: string; text: string };
-
-interface Server {
-  project: string;
-  dir: string;
-  status: LanguageStatus;
-  /** The open files of its language in the checkout. */
-  files: Set<string>;
-  client: MonacoLanguageClient | null;
-  socket: WebSocket | null;
-  idle: ReturnType<typeof setTimeout> | undefined;
-  /** It ended, or never started: the next open file starts it again. */
-  ended: boolean;
-}
-
-const keyOf = (dir: string, language: string) => `${dir}\n${language}`;
-
-export class LanguageClients {
-  private readonly servers = new Map<string, Server>();
-  private readonly languages = new Map<string, Promise<LanguageStatus[]>>();
-
-  constructor(
-    private readonly access: ServerAccess,
-    private readonly notice: (n: ServerNotice) => void = () => {},
-  ) {}
-
-  /** A file of the editor's language languageId opened in a checkout. */
-  async opened(project: string, dir: string, path: string, languageId: string): Promise<void> {
-    const status = (await this.languagesOf(project, dir)).find((l) => l.languageIds.includes(languageId));
-    if (!status) return;
-    const key = keyOf(dir, status.name);
-    let s = this.servers.get(key);
-    if (!s) {
-      s = { project, dir, status, files: new Set(), client: null, socket: null, idle: undefined, ended: true };
-      this.servers.set(key, s);
-    }
-    s.files.add(path);
-    clearTimeout(s.idle);
-    s.idle = undefined;
-    if (s.ended) this.start(s);
-  }
-
-  /** A file closed; the server ends idleStop after its checkout's last file of the language. */
-  closed(dir: string, path: string): void {
-    for (const s of this.servers.values()) {
-      if (s.dir !== dir || !s.files.delete(path) || s.files.size > 0) continue;
-      clearTimeout(s.idle);
-      s.idle = setTimeout(() => this.stop(s), idleStop);
-    }
-  }
-
-  dispose(): void {
-    for (const s of this.servers.values()) this.stop(s);
-    this.servers.clear();
-  }
-
-  private languagesOf(project: string, dir: string): Promise<LanguageStatus[]> {
-    let langs = this.languages.get(dir);
-    if (!langs) {
-      langs = this.access.languages(project, dir).catch((e: unknown) => {
-        this.languages.delete(dir); // the next file asks again
-        console.warn(`languages of ${dir}:`, e);
-        return [];
-      });
-      this.languages.set(dir, langs);
-    }
-    return langs;
-  }
-
-  private start(s: Server): void {
-    s.ended = false;
-    if (!s.status.installed) {
-      s.ended = true;
-      this.notice({ dir: s.dir, language: s.status.name, text: `The ${s.status.name} language server is not installed: ${s.status.install}` });
-      return;
-    }
-    const socket = new WebSocket(this.access.lspURL(s.project, s.dir, s.status.name));
-    s.socket = socket;
-    socket.onclose = (e) => {
-      if (s.socket !== socket) return;
-      s.socket = null;
-      s.ended = true;
-      void s.client?.dispose().catch(() => {});
-      s.client = null;
-      if (e.code === 4000 || e.code === 4001) this.notice({ dir: s.dir, language: s.status.name, text: e.reason });
-    };
+/** Connects a server's client through the core. */
+export function connectThrough(access: ServerAccess): Connect {
+  return (project, dir, status, ended) => {
+    let client: ReadingClient | null = null;
+    let stopped = false;
+    const socket = new WebSocket(access.lspURL(project, dir, status.name));
     socket.onopen = () => {
-      if (s.socket !== socket) return;
-      const client = new MonacoLanguageClient({
-        id: `booster-${s.status.name}`,
-        name: `${s.status.name} (${s.dir})`,
-        clientOptions: clientOptions(s.dir, s.status),
+      if (stopped) return;
+      client = new ReadingClient({
+        id: `booster-${status.name}`,
+        name: `${status.name} (${dir})`,
+        clientOptions: clientOptions(dir, status),
         messageTransports: { reader: new WebSocketMessageReader(socket), writer: new WebSocketMessageWriter(socket) },
       });
-      s.client = client;
-      client.start().catch((e: unknown) => console.warn(`${s.status.name} in ${s.dir}:`, e));
+      client.start().catch((e: unknown) => console.warn(`${status.name} in ${dir}:`, e));
     };
+    socket.onclose = (e) => {
+      void client?.dispose().catch(() => {});
+      client = null;
+      if (stopped) return;
+      stopped = true;
+      ended(closedByServer.has(e.code) ? e.reason : `The ${status.name} language server's connection closed (${e.code}).`);
+    };
+    return {
+      stop() {
+        if (stopped) return;
+        stopped = true;
+        // The client says goodbye to the server; the closed socket ends it in any case.
+        const bye = client ? client.stop(2000).catch(() => {}) : Promise.resolve();
+        client = null;
+        void bye.finally(() => socket.close());
+      },
+    };
+  };
+}
+
+/** A client with the reading features only, which applies no edit a server asks for. */
+class ReadingClient extends MonacoLanguageClient {
+  constructor(options: ConstructorParameters<typeof MonacoLanguageClient>[0]) {
+    super(options);
+    this.registerFeature(noWorkspaceEdits);
   }
 
-  private stop(s: Server): void {
-    clearTimeout(s.idle);
-    s.idle = undefined;
-    const { client, socket } = s;
-    s.client = null;
-    s.socket = null;
-    s.ended = true;
-    // The client says goodbye to the server; the closed socket ends it in any case.
-    void (client ? client.stop(2000).catch(() => {}) : Promise.resolve()).finally(() => socket?.close());
+  // The base class registers its features from its constructor.
+  override registerFeature(feature: Feature): void {
+    if (kept(feature)) super.registerFeature(feature);
   }
 }
+
+/** Says that the client applies no edit a server asks for; it fills the capabilities after the base class. */
+const noWorkspaceEdits: StaticFeature = {
+  fillClientCapabilities(capabilities: ClientCapabilities) {
+    capabilities.workspace = { ...capabilities.workspace, applyEdit: false };
+  },
+  initialize() {},
+  getState: () => ({ kind: "static" }),
+  clear() {},
+};
 
 /** The client of a checkout's server: its files only, in the checkout as the workspace. */
 function clientOptions(dir: string, status: LanguageStatus): LanguageClientOptions {
   const base = vscode.Uri.file(dir);
   return {
+    initializationOptions: status.initializationOptions,
     documentSelector: status.languageIds.map((language) => ({
       scheme: fileScheme,
       language,
