@@ -13,6 +13,8 @@ export type Dialog =
   /** A new note, or the open one to edit. */
   | { kind: "note"; note?: string }
   | { kind: "send"; note: string }
+  /** A turn's answer of the code room's thread of Ask about code, as a draft for an agent. */
+  | { kind: "sendAnswer"; turn: number }
   /** A file tab whose edits cannot be saved now. */
   | { kind: "closeFile"; dir: string; path: string }
   | { kind: "everywhere" }
@@ -46,6 +48,8 @@ export interface UI {
   codeTool: Tool | null;
   /** The Notes pane on the Board is open; it starts folded. */
   notesPane: boolean;
+  /** The drawer of Ask about code is open, in the code room. */
+  ask: boolean;
   search: boolean;
   dialog: Dialog | null;
   /** A session to show as soon as the feed has it. */
@@ -73,6 +77,8 @@ export type Action =
   | { type: "code"; group: string; session?: string }
   /** Opens or folds the Notes pane; without shown, the other way. */
   | { type: "notesPane"; shown?: boolean }
+  /** Opens or closes the drawer of Ask about code; without shown, the other way. From the agents' room it goes to the code room to open it. */
+  | { type: "ask"; shown?: boolean }
   /** Puts a Project at a place in the rail at once; the next feed has the core's order. */
   | { type: "move"; name: string; to: number }
   | { type: "search"; open?: boolean }
@@ -80,7 +86,7 @@ export type Action =
 
 /** The window's state before the first feed: the Board, or the wanted session. */
 export function initial(group: string, wanted: string, rail = true): UI {
-  return { feed: null, group, chosen: {}, view: wanted ? "sessions" : "board", room: "agents", rail, codeTool: "files", notesPane: false, search: false, dialog: null, wanted };
+  return { feed: null, group, chosen: {}, view: wanted ? "sessions" : "board", room: "agents", rail, codeTool: "files", notesPane: false, ask: false, search: false, dialog: null, wanted };
 }
 
 export function groups(ui: UI): Group[] {
@@ -183,6 +189,12 @@ export function reduce(ui: UI, a: Action): UI {
     }
     case "notesPane":
       return { ...ui, notesPane: a.shown ?? !ui.notesPane };
+    case "ask": {
+      const room = roomOf(ui);
+      if (room === null || !currentGroup(ui)?.project) return ui;
+      if (room === "agents") return a.shown === false ? ui : { ...ui, room: "code", ask: true, search: false };
+      return { ...ui, ask: a.shown ?? !ui.ask };
+    }
     case "move": {
       const from = ui.feed?.projects.findIndex((p) => p.name === a.name) ?? -1;
       if (!ui.feed || from < 0) return ui;

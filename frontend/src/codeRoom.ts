@@ -84,6 +84,8 @@ export interface Texts {
   travel(dir: string, step: 1 | -1): { path: string; at: Spot } | null;
   focus(): void;
   cursor(): Cursor | null;
+  /** The selected code of the text on the screen (the right side of a review); null for none. */
+  selection(): Selected | null;
   /** Where the review on the screen is; null while none shows or its diff is not worked out. */
   reviewPlace(): ReviewPlace | null;
   /** A preview editor in host, with the same look. */
@@ -91,6 +93,19 @@ export interface Texts {
   /** A checkout's symbols that match a query, from its language servers, which start for it. */
   symbols(place: Place, query: string, signal: AbortSignal): Promise<FoundSymbol[]>;
   dispose(): void;
+}
+
+/** Selected code, as Ask about code quotes it. */
+export interface Selected {
+  /** The file's path in the checkout. */
+  path: string;
+  /** The first and the last line, from 1. */
+  from: number;
+  to: number;
+  /** The selected lines, whole; a selection inside one line, as it is. */
+  text: string;
+  /** The editor's language id. */
+  language: string;
 }
 
 /** The usages of a symbol, as their popup lists them: find in files' hits; null while the servers find them. */
@@ -399,6 +414,11 @@ export class CodeRoom {
 
   focus(): void {
     this.texts?.focus();
+  }
+
+  /** The selected code of the text on the screen; null for none. */
+  selection(): Selected | null {
+    return this.texts?.selection() ?? null;
   }
 
   dispose(): void {

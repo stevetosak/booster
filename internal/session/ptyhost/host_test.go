@@ -131,8 +131,10 @@ func TestPromptPastesInBrackets(t *testing.T) {
 func TestPromptRefusesMultilineWithoutBrackets(t *testing.T) {
 	h, info := newTestHost(t, `printf 'ready'; sleep 30`)
 	waitSnapshot(t, h, info.ID, "ready").Detach()
-	if err := h.Prompt(info.ID, "a\nb", true); err == nil {
-		t.Fatal("a multi-line prompt without bracketed paste was sent")
+	for _, submit := range []bool{true, false} {
+		if err := h.Prompt(info.ID, "a\nb", submit); err == nil {
+			t.Fatalf("a multi-line prompt without bracketed paste was sent (submit %v)", submit)
+		}
 	}
 }
 

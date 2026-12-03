@@ -148,31 +148,41 @@ export function NoteDialog({ note, initial, projects, onChange, onSave, onDelete
 }
 
 interface SendProps {
-  note: Note;
-  /** The agent sessions of the note's Project. */
+  /** What is sent, as the dialog's label says it: "the note". */
+  what: string;
+  /** To whom, as the heading says it: "an agent of booster". */
+  to: string;
+  text: string;
+  /** The agent sessions that can take it. */
   sessions: Session[];
   home: string;
+  /** What Enter does with it: "send". */
+  verb: string;
   onSend(session: string): void;
-  onNew(): void;
+  /** Starts a new session for it; none for text that only an agent at work takes. */
+  onNew?(): void;
   onDismiss(): void;
 }
 
-/** Sends a note to an agent session of its Project, or to a new one. */
-export function SendDialog({ note, sessions, home, onSend, onNew, onDismiss }: SendProps) {
+/** Sends a note or an answer to an agent session, or to a new one. */
+export function SendDialog({ what, to, text, sessions, home, verb, onSend, onNew, onDismiss }: SendProps) {
   const [at, setAt] = useState(0);
-  const choose = (i: number) => (i < sessions.length ? onSend(sessions[i].id) : onNew());
+  const count = sessions.length + (onNew ? 1 : 0);
+  const choose = (i: number) => (i < sessions.length ? onSend(sessions[i].id) : onNew?.());
   return (
     <Dialog
-      label="Send the note"
+      label={`Send ${what}`}
       onDismiss={onDismiss}
       onKeyDown={(ev) => {
-        const next = moved(ev, at, sessions.length + 1, "ArrowUp", "ArrowDown");
+        const next = moved(ev, at, count, "ArrowUp", "ArrowDown");
         if (next !== null) setAt(next);
         else if (ev.key === "Enter") choose(at);
       }}
     >
-      <h3>Send the note to an agent of {note.project}</h3>
-      <p className="note-quote">{note.text}</p>
+      <h3>
+        Send {what} to {to}
+      </h3>
+      <p className="note-quote">{text}</p>
       <ul className="choices">
         {sessions.map((s, i) => (
           <li key={s.id} className={i === at ? "selected" : ""} onMouseEnter={() => setAt(i)} onClick={() => choose(i)}>
@@ -184,11 +194,13 @@ export function SendDialog({ note, sessions, home, onSend, onNew, onDismiss }: S
             </span>
           </li>
         ))}
-        <li className={at === sessions.length ? "selected" : ""} onMouseEnter={() => setAt(sessions.length)} onClick={() => choose(sessions.length)}>
-          <span className="name">New session…</span>
-        </li>
+        {onNew && (
+          <li className={at === sessions.length ? "selected" : ""} onMouseEnter={() => setAt(sessions.length)} onClick={() => choose(sessions.length)}>
+            <span className="name">New session…</span>
+          </li>
+        )}
       </ul>
-      <p className="hint">↑ ↓: the session. Enter: send. Esc: cancel.</p>
+      <p className="hint">↑ ↓: the session. Enter: {verb}. Esc: cancel.</p>
     </Dialog>
   );
 }

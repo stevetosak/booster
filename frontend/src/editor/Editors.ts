@@ -13,7 +13,7 @@
 import { getService, ILanguageFeaturesService, ILanguageService, IModelService } from "@codingame/monaco-vscode-api/services";
 import type { ITextEditorOptions } from "@codingame/monaco-vscode-api/vscode/vs/platform/editor/common/editor";
 import * as monaco from "monaco-editor";
-import type { Cursor, FoundSymbol, Look, Place, Preview, Spot, Stepped, Target, TextEvents, Texts } from "../codeRoom";
+import type { Cursor, FoundSymbol, Look, Place, Preview, Selected, Spot, Stepped, Target, TextEvents, Texts } from "../codeRoom";
 import { anchors, changedLines, contextLines, placeAt, stepTo, type Lines, type ReviewPlace, type Span } from "./diff";
 import type { Core } from "../core";
 import { textEdit } from "./edit";
@@ -381,6 +381,20 @@ export class Editors implements Texts {
     const id = model.getLanguageId();
     const dir = this.shown?.split("\n")[0];
     return { line: at.lineNumber, column: at.column, language: this.languageName(id), server: dir === undefined ? null : this.services.servers.state(dir, id) };
+  }
+
+  selection(): Selected | null {
+    const ed = this.shownEditor();
+    const model = ed.getModel();
+    const sel = ed.getSelection();
+    if (!model || !sel || sel.isEmpty() || this.shown === null) return null;
+    const path = this.shown.split("\n")[1];
+    const language = model.getLanguageId();
+    const from = sel.startLineNumber;
+    if (sel.endLineNumber === from) return { path, from, to: from, text: model.getValueInRange(sel), language };
+    // Lines selected down to the start of the next one end at the line before.
+    const to = sel.endColumn === 1 ? sel.endLineNumber - 1 : sel.endLineNumber;
+    return { path, from, to, text: model.getValueInRange(new monaco.Range(from, 1, to, model.getLineMaxColumn(to))), language };
   }
 
   reviewPlace(): ReviewPlace | null {

@@ -183,7 +183,8 @@ func (s *ptySession) prompt(text string, submit bool) error {
 	s.mu.Lock()
 	bracketed := s.scr.bracketedPaste()
 	s.mu.Unlock()
-	if !bracketed && submit && containsNewline(text) {
+	// A newline that is typed is an Enter, in a draft too.
+	if !bracketed && containsNewline(text) {
 		return errors.New("the program did not turn on bracketed paste, so a multi-line prompt would submit at its first line")
 	}
 	paste := text

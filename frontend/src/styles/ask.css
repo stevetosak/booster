@@ -1,0 +1,51 @@
+/* The drawer of Ask about code, on the right of the code room. */
+.drawer { grid-column: 4; grid-row: 2; width: var(--w-drawer); display: flex; flex-direction: column; min-height: 0; background: var(--color-paper-2); border-left: var(--rule-hair) solid var(--color-rule); }
+.drawer header { display: flex; align-items: center; gap: var(--space-xs); height: var(--h-tabs); padding-inline: var(--space-sm) var(--space-xs); flex: none; color: var(--color-muted); }
+.drawer header svg { width: 15px; height: 15px; }
+.drawer header h2 { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); }
+.drawer header .icon-btn { margin-left: auto; }
+.drawer .body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-xs) var(--space-sm) var(--space-md); display: flex; flex-direction: column; gap: var(--space-sm); }
+
+.drawer .quote { margin: 0; border-radius: var(--radius-ctl); background: var(--color-paper-deep); font-family: var(--font-code); font-size: var(--text-xs); color: var(--color-muted); }
+.drawer .quote figcaption { display: flex; align-items: center; gap: var(--space-xs); min-height: 26px; padding: var(--space-2xs) var(--space-2xs) 0 var(--space-xs); }
+.drawer .quote figcaption span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drawer .quote figcaption .icon-btn { margin-left: auto; width: 22px; height: 22px; }
+.drawer .quote pre { margin: 0; padding: var(--space-2xs) var(--space-xs) var(--space-xs); max-height: 220px; overflow: auto; white-space: pre; tab-size: 4; }
+
+.drawer .turn { display: flex; flex-direction: column; gap: var(--space-xs); }
+.drawer .turn + .turn { padding-top: var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); }
+.drawer .q { color: var(--color-ink); font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* The answer: the editor's markdown renderer writes its elements. */
+.drawer .a { color: var(--color-ink-2); line-height: 1.5; user-select: text; overflow-wrap: anywhere; }
+.drawer .a > :first-child { margin-top: 0; }
+.drawer .a p, .drawer .a ul, .drawer .a ol, .drawer .a pre, .drawer .a blockquote, .drawer .a table { margin: var(--space-xs) 0 0; }
+.drawer .a ul, .drawer .a ol { padding-left: var(--space-md); }
+.drawer .a li + li { margin-top: var(--space-3xs); }
+.drawer .a h1, .drawer .a h2, .drawer .a h3, .drawer .a h4 { margin: var(--space-sm) 0 0; font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); }
+.drawer .a code { font-family: var(--font-code); font-size: var(--text-xs); color: var(--color-ink); }
+.drawer .a pre { padding: var(--space-xs); border-radius: var(--radius-ctl); background: var(--color-paper-deep); overflow-x: auto; white-space: pre; }
+.drawer .a blockquote { padding-left: var(--space-xs); border-left: 2px solid var(--color-rule-strong); color: var(--color-muted); }
+.drawer .a a { color: var(--color-accent); text-decoration: underline; cursor: pointer; }
+.drawer .a table { border-collapse: collapse; font-size: var(--text-xs); }
+.drawer .a th, .drawer .a td { padding: var(--space-3xs) var(--space-xs); border: var(--rule-hair) solid var(--color-rule); }
+
+.drawer .tools { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0; list-style: none; font-size: var(--text-xs); color: var(--color-muted); }
+.drawer .tools li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-code); }
+.drawer .tools .name { color: var(--color-ink-2); font-family: var(--font-body); }
+.drawer .a-tools summary { cursor: pointer; font-size: var(--text-xs); color: var(--color-muted); width: fit-content; }
+.drawer .a-tools summary:hover { color: var(--color-ink); }
+.drawer .a-tools[open] summary { margin-bottom: var(--space-2xs); }
+.drawer .a-src { display: flex; align-items: center; gap: var(--space-2xs); color: var(--color-muted); font-size: var(--text-xs); }
+.drawer .a-src svg, .drawer .ask-error svg { width: 13px; height: 13px; flex: none; }
+.drawer .acts { display: flex; gap: var(--space-xs); flex-wrap: wrap; }
+.drawer .acts .btn:disabled { opacity: 0.6; pointer-events: none; }
+.drawer .ask-empty, .drawer .ask-note { color: var(--color-muted); font-size: var(--text-xs); line-height: 1.5; }
+.drawer .ask-error { display: flex; align-items: flex-start; gap: var(--space-2xs); color: var(--color-stop); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.drawer > .ask-error { margin: 0 var(--space-sm) var(--space-sm); }
+
+.drawer .ask-input { display: flex; align-items: flex-end; gap: var(--space-2xs); margin: var(--space-xs) var(--space-sm) var(--space-sm); padding: var(--space-2xs) var(--space-2xs) var(--space-2xs) var(--space-xs); border-radius: var(--radius-ctl); background: var(--color-paper-deep); box-shadow: inset 0 0 0 1px var(--color-rule); flex: none; }
+.drawer .ask-input:focus-within { box-shadow: inset 0 0 0 1px var(--color-accent); }
+.drawer .ask-input textarea { flex: 1; min-width: 0; max-height: 160px; resize: none; field-sizing: content; padding: var(--space-2xs) 0; border: 0; background: none; color: var(--color-ink); font: inherit; line-height: 1.45; user-select: text; }
+.drawer .ask-input textarea:focus-visible { outline: none; }
+.drawer .ask-input textarea::placeholder { color: var(--color-faint); }
