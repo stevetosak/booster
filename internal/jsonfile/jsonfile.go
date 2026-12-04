@@ -18,6 +18,11 @@ func Write(path string, v any) error {
 	if err != nil {
 		return err
 	}
+	return WriteBytes(path, append(b, '\n'))
+}
+
+// WriteBytes saves b at path as Write does.
+func WriteBytes(path string, b []byte) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
@@ -27,7 +32,7 @@ func Write(path string, v any) error {
 		return err
 	}
 	defer os.Remove(tmp.Name()) // fails once the rename has moved it
-	_, err = tmp.Write(append(b, '\n'))
+	_, err = tmp.Write(b)
 	if cerr := tmp.Close(); err == nil {
 		err = cerr
 	}

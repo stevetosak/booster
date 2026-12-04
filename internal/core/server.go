@@ -31,6 +31,7 @@ import (
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/recent"
 	"github.com/stevetosak/booster/internal/session"
+	"github.com/stevetosak/booster/internal/settings"
 )
 
 // ErrRunning means another core holds the lock.
@@ -45,6 +46,7 @@ type Config struct {
 	Feed     *feed.Feed
 	Notes    *notes.Store
 	Recent   *recent.Store
+	Settings *settings.Store
 	// Focus gets the session the Operator looks at in a window, "" for none.
 	Focus func(window any, session string)
 	// PageOrigin is the whole origin (scheme included) of the window's page,
@@ -67,6 +69,7 @@ type Server struct {
 	feed     *feed.Feed
 	notes    *notes.Store
 	recent   *recent.Store
+	settings *settings.Store
 	files    files.Files
 	changes  *changes.Tracker
 	servers  *lsp.Pool
@@ -134,7 +137,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 		return nil, err
 	}
 	s := &Server{
-		backend: cfg.Backend, projects: cfg.Projects, board: cfg.Board, feed: cfg.Feed, notes: cfg.Notes, recent: cfg.Recent, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p,
+		backend: cfg.Backend, projects: cfg.Projects, board: cfg.Board, feed: cfg.Feed, notes: cfg.Notes, recent: cfg.Recent, settings: cfg.Settings, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p,
 		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})),
 		token: hex.EncodeToString(tok), lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
 	}
@@ -199,6 +202,7 @@ func (s *Server) routes() http.Handler {
 	s.projectRoutes(mux)
 	s.boardRoutes(mux)
 	s.noteRoutes(mux)
+	s.settingRoutes(mux)
 	s.fileRoutes(mux)
 	s.changeRoutes(mux)
 	s.searchRoutes(mux)
@@ -298,9 +302,9 @@ func (s *Server) reply(w http.ResponseWriter, err error, v any) {
 	case errors.Is(err, session.ErrNoSession), errors.Is(err, project.ErrNotFound), errors.Is(err, notes.ErrNotFound):
 		http.Error(w, err.Error(), http.StatusNotFound)
 	case errors.Is(err, session.ErrUnknownKind), errors.Is(err, session.ErrBadReport), errors.Is(err, session.ErrNoPrompt),
-		errors.Is(err, project.ErrInvalid), errors.Is(err, notes.ErrInvalid):
+		errors.Is(err, project.ErrInvalid), errors.Is(err, notes.ErrInvalid), errors.Is(err, settings.ErrInvalid):
 		http.Error(w, err.Error(), http.StatusBadRequest)
-	case errors.Is(err, project.ErrConflict), errors.Is(err, notes.ErrSent):
+	case errors.Is(err, project.ErrConflict), errors.Is(err, notes.ErrSent), errors.Is(err, settings.ErrFaulty):
 		http.Error(w, err.Error(), http.StatusConflict)
 	case err != nil:
 		http.Error(w, err.Error(), http.StatusUnprocessableEntity)

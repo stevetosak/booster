@@ -1,0 +1,245 @@
+package settings
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func open(t *testing.T) (*Store, string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "settings.json")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	return s, path
+}
+
+func write(t *testing.T, path, text string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func readFile(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// next waits for the next State, or fails.
+func next(t *testing.T, states <-chan State) State {
+	t.Helper()
+	select {
+	case st := <-states:
+		return st
+	case <-time.After(3 * time.Second):
+		t.Fatal("no State came")
+		return State{}
+	}
+}
+
+// quiet checks that no State comes for a while.
+func quiet(t *testing.T, states <-chan State) {
+	t.Helper()
+	select {
+	case st := <-states:
+		t.Fatalf("a State came: %s %q", st.Settings, st.Fault)
+	case <-time.After(3 * settle):
+	}
+}
+
+const layout = `{"slots":{"rightTop":["files"]},"size":{"left":300}}`
+
+func TestNoFileIsEmpty(t *testing.T) {
+	s, path := open(t)
+	if st := s.State(); string(st.Settings) != "{}" || st.Fault != "" {
+		t.Fatalf("State = %s %q", st.Settings, st.Fault)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("a file was made before the first change: %v", err)
+	}
+}
+
+func TestSetKeepsTheOtherKeysAndTheirOrder(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	write(t, path, `{"$schema": "./x.json",   "layout": {"size": {"left": 250}}}`)
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err := s.Set("layout", json.RawMessage(layout)); err != nil {
+		t.Fatal(err)
+	}
+	want := `{
+  "$schema": "./x.json",
+  "layout": {
+    "slots": {
+      "rightTop": [
+        "files"
+      ]
+    },
+    "size": {
+      "left": 300
+    }
+  }
+}
+`
+	if got := readFile(t, path); got != want {
+		t.Fatalf("file =\n%s\nwant\n%s", got, want)
+	}
+	if err := s.Remove("layout"); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, path); got != "{\n  \"$schema\": \"./x.json\"\n}\n" {
+		t.Fatalf("after Remove the file = %q", got)
+	}
+}
+
+func TestSetRefusesWhatTheSchemaRefuses(t *testing.T) {
+	s, path := open(t)
+	for _, c := range []struct{ key, value, says string }{
+		{"layout", `{"size":{"left":900}}`, "at '/layout/size/left'"},
+		{"layout", `{"slots":{"middle":["files"]}}`, "middle"},
+		{"layout", `{"open":{"agents":{"leftTop":7}}}`, "/layout/open/agents/leftTop"},
+		{"layuot", `{}`, "layuot"},
+		{"layout", `{"slots":`, "not JSON"},
+	} {
+		err := s.Set(c.key, json.RawMessage(c.value))
+		if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), c.says) {
+			t.Errorf("Set(%s, %s) = %v; want ErrInvalid that says %q", c.key, c.value, err, c.says)
+		}
+	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("a refused change was written: %v", err)
+	}
+}
+
+func TestHandEditIsTaken(t *testing.T) {
+	s, path := open(t)
+	states, stop := s.Subscribe()
+	defer stop()
+	next(t, states) // the State at once
+	write(t, path, `{"layout":`+layout+`}`)
+	st := next(t, states)
+	if st.Fault != "" || string(st.Settings) != `{"layout":`+layout+`}` {
+		t.Fatalf("State = %s %q", st.Settings, st.Fault)
+	}
+}
+
+func TestFaultyHandEditKeepsTheLastGoodSettings(t *testing.T) {
+	s, path := open(t)
+	if err := s.Set("layout", json.RawMessage(layout)); err != nil {
+		t.Fatal(err)
+	}
+	states, stop := s.Subscribe()
+	defer stop()
+	good := next(t, states)
+
+	write(t, path, "{\n  \"layout\": {\"size\": {\"left\": 300,}}\n}\n")
+	st := next(t, states)
+	if string(st.Settings) != string(good.Settings) {
+		t.Fatalf("a faulty file moved the settings to %s", st.Settings)
+	}
+	if !strings.Contains(st.Fault, "settings.json: line 2, column 35") {
+		t.Fatalf("fault = %q; want its line and column", st.Fault)
+	}
+
+	write(t, path, `{"layout": {"size": {"left": 9000}}}`)
+	if st = next(t, states); !strings.Contains(st.Fault, "maximum") || string(st.Settings) != string(good.Settings) {
+		t.Fatalf("State = %s %q; want the schema's fault and the last good settings", st.Settings, st.Fault)
+	}
+
+	err := s.Set("layout", json.RawMessage(`{}`))
+	if !errors.Is(err, ErrFaulty) {
+		t.Fatalf("Set over a faulty file = %v; want ErrFaulty", err)
+	}
+	if got := readFile(t, path); got != `{"layout": {"size": {"left": 9000}}}` {
+		t.Fatalf("the faulty file was written over: %q", got)
+	}
+
+	write(t, path, `{"layout": {"size": {"left": 400}}}`)
+	if st = next(t, states); st.Fault != "" || string(st.Settings) != `{"layout":{"size":{"left":400}}}` {
+		t.Fatalf("after the fix State = %s %q", st.Settings, st.Fault)
+	}
+}
+
+// A hand edit just before a change from a window, which the watch has not
+// reported yet, is not lost: the change starts from the file as it is.
+func TestChangeStartsFromTheFileOnTheDisk(t *testing.T) {
+	s, path := open(t)
+	write(t, path, `{"$schema": "x"}`)
+	if err := s.Set("layout", json.RawMessage(`{}`)); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(s.State().Settings); got != `{"$schema":"x","layout":{}}` {
+		t.Fatalf("Settings = %s", got)
+	}
+}
+
+func TestOwnWriteSendsOneState(t *testing.T) {
+	s, _ := open(t)
+	states, stop := s.Subscribe()
+	defer stop()
+	next(t, states)
+	if err := s.Set("layout", json.RawMessage(layout)); err != nil {
+		t.Fatal(err)
+	}
+	next(t, states)
+	quiet(t, states) // the watch sees the write, and the same content
+}
+
+func TestRemovedFileIsEmpty(t *testing.T) {
+	s, path := open(t)
+	if err := s.Set("layout", json.RawMessage(layout)); err != nil {
+		t.Fatal(err)
+	}
+	states, stop := s.Subscribe()
+	defer stop()
+	next(t, states)
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if st := next(t, states); string(st.Settings) != "{}" || st.Fault != "" {
+		t.Fatalf("State = %s %q", st.Settings, st.Fault)
+	}
+}
+
+func TestOpenWithAFaultyFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	write(t, path, `[1, 2]`)
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if st := s.State(); string(st.Settings) != "{}" || !strings.Contains(st.Fault, "not a JSON object") {
+		t.Fatalf("State = %s %q", st.Settings, st.Fault)
+	}
+}
+
+func TestParseKeepsOrderAndValues(t *testing.T) {
+	o, err := parse([]byte(` {"b": [1, 2], "a": {"x": "<&>"}, "b": 3} `))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(o.compact()); got != `{"b":3,"a":{"x":"<&>"}}` {
+		t.Fatalf("compact = %s", got)
+	}
+	for _, bad := range []string{`{"a": 1} {}`, `"text"`, `{"a" 1}`} {
+		if _, err := parse([]byte(bad)); err == nil {
+			t.Errorf("parse(%s) took it", bad)
+		}
+	}
+}
