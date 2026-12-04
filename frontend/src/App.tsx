@@ -10,7 +10,7 @@ import { useNow } from "./clock";
 import { checkoutOf, emptyCheckout, isOutside, watchedFolders, type OpenFile } from "./code";
 import { CodeRoom, monacoEditors, type Spot } from "./codeRoom";
 import { CodeView } from "./CodeView";
-import { Core, readParams, type AskQuote, type Kind, type Session } from "./core";
+import { Core, CoreError, readParams, type AskQuote, type Kind, type Session } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog, SendDialog } from "./dialogs";
 import { Events } from "./events";
 import type { Row } from "./everywhere";
@@ -277,12 +277,22 @@ export function App() {
     what.catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   }, []);
 
+  /** Writes a setting. A settings file with a fault refuses it, which the file's own banner says. */
+  const writeSetting = useCallback(
+    (what: Promise<unknown>) =>
+      attempt(
+        what.catch((e: unknown) => {
+          if (!(e instanceof CoreError && e.status === 409)) throw e;
+        }),
+      ),
+    [attempt],
+  );
   /** Writes the layout; the window shows it at once. */
   const changeLayout = useCallback(
     (next: Layout) => {
-      if (next !== layout) attempt(settings.set("layout", layoutSetting(next)));
+      if (next !== layout) writeSetting(settings.set("layout", layoutSetting(next)));
     },
-    [layout, settings, attempt],
+    [layout, settings, writeSetting],
   );
   /** Opens a view in the place on the screen, or folds it; without shown, the other way. */
   const toggleView = useCallback(
@@ -291,7 +301,7 @@ export function App() {
     },
     [layout, slotPlace, projectAt, changeLayout],
   );
-  const resetLayout = useCallback(() => attempt(settings.remove("layout")), [settings, attempt]);
+  const resetLayout = useCallback(() => writeSetting(settings.remove("layout")), [settings, writeSetting]);
   /** The + of the tab strip, which New session drops from while it is on the screen. */
   const newButton = useRef<HTMLButtonElement>(null);
   const openNew = useCallback((groupName: string, dir?: string) => {
@@ -736,7 +746,7 @@ export function App() {
               {ui.feed?.error && <p className="banner">The Projects cannot be read: {ui.feed.error}</p>}
             {prefs.fault && (
               <p className="banner settings-fault" role="alert">
-                The settings file has a fault, so the window keeps the last good settings until it is fixed. {prefs.fault}
+                The settings file has a fault, so the window keeps the last good settings and saves no change until it is fixed. {prefs.fault}
               </p>
             )}
               {error && (
