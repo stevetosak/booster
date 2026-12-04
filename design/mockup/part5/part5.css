@@ -15,8 +15,6 @@ body { user-select: text; background: var(--color-paper-deep); }
 .jump button { height: 28px; padding-inline: var(--space-sm); border-radius: var(--radius-ctl); color: var(--color-ink-2); }
 .jump button:hover { background: var(--color-paper-3); color: var(--color-ink); }
 .jump button:active { background: var(--color-paper-4); }
-.jump button[aria-pressed="true"] { background: var(--color-accent-soft); color: var(--color-accent); }
-.jump + .jump { margin-top: var(--space-sm); }
 .frame { position: relative; width: 1400px; height: 900px; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 1px var(--color-rule-strong); }
 body[data-only] .page { padding: 0; margin: 0; max-width: none; }
 body[data-only] .intro { display: none; }
@@ -80,7 +78,7 @@ body[data-only] .frame { border-radius: 0; box-shadow: none; }
 .meter { display: inline-block; flex: none; width: 72px; height: 4px; border-radius: var(--radius-pill); background: var(--color-paper-4); overflow: hidden; vertical-align: middle; }
 .meter i { display: block; height: 100%; width: var(--p, 0%); background: var(--color-ink-2); }
 
-/* A: the context ring, and the running subagents under their agent. */
+/* The context ring, the running subagents under their agent, and the card on hover. */
 .agent .ring { flex: none; display: grid; width: 14px; height: 14px; }
 .agent .ring svg { width: 14px; height: 14px; }
 .agent .ring circle { fill: none; stroke: var(--color-paper-4); stroke-width: 3; }
@@ -95,24 +93,13 @@ body[data-only] .frame { border-radius: 0; box-shadow: none; }
 .hovercard .hc-head strong { font-weight: 600; }
 .hovercard .hc-head .br { margin-left: auto; color: var(--color-muted); font-size: var(--text-xs); }
 
-/* A's card and B's foot: the facts of one session. */
-.agent-foot { flex: none; padding: var(--space-xs) var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-xs); }
-.agent-foot dl, .hovercard dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2xs) var(--space-sm); }
-.agent-foot dt, .hovercard dt { color: var(--color-faint); }
-.agent-foot dd, .hovercard dd { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-ink-2); }
-.hovercard dd { white-space: normal; overflow-wrap: anywhere; }
-.agent-foot dd .m, .hovercard dd .m { color: var(--color-muted); }
-.agent-foot dd .meter, .hovercard dd .meter { width: 56px; }
-.agent-foot dd .state, .hovercard dd .state { display: inline-block; width: 6px; height: 6px; margin-right: var(--space-2xs); vertical-align: middle; }
-
-/* C: a second line per agent, like its status line. */
-.agent .facts { display: flex; align-items: center; gap: var(--space-xs); min-height: 18px; padding-left: var(--space-md); font-size: var(--text-xs); color: var(--color-muted); white-space: nowrap; }
-.agent .facts .meter { width: 40px; }
-.agent .facts .mo { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.agent .facts .n { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; }
-.agent .facts .cx { display: inline-flex; align-items: center; gap: var(--space-2xs); width: 76px; flex: none; justify-content: flex-end; }
-.agent .facts .mo + .cx { margin-left: auto; }
-.agent .facts .n svg { width: 12px; height: 12px; }
+/* The card's facts. */
+.hovercard dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2xs) var(--space-sm); }
+.hovercard dt { color: var(--color-faint); }
+.hovercard dd { min-width: 0; overflow-wrap: anywhere; color: var(--color-ink-2); }
+.hovercard dd .m { color: var(--color-muted); }
+.hovercard dd .meter { width: 56px; }
+.hovercard dd .state { display: inline-block; width: 6px; height: 6px; margin-right: var(--space-2xs); vertical-align: middle; }
 
 /* The account's limits, in the status bar. */
 .statusbar .sb-limits { gap: var(--space-2xs); color: var(--color-muted); }

@@ -166,7 +166,6 @@
     split: { left: 0.55, right: 0.5 },
     bottomH: 200,
     session: "s1",
-    look: "a",
     card: null,
     transcript: null,
     order_on: false,
@@ -420,10 +419,8 @@
     return `${orderBar()}<p class="changes-head">Since <strong>main</strong>, by the sessions Part 5 design and Theme presets</p><div class="scroll"><ul>${rows}</ul></div>`;
   }
 
-  // Agents and shells in three looks to compare. A: one row per session, its running subagents under
-  // it, a context ring at its end, the details in a card on hover. B: one row per session, the details
-  // of the session on the screen at the view's foot. C: two lines per session, like a status line.
-  const LOOKS = ["a", "b", "c"];
+  // Agents and shells: one quiet row per session, a ring of the context it used at its end, its running
+  // subagents under it; the details sit in a card beside the side bar on hover or focus.
   const isAgent = (s) => s.kind !== "shell";
   const meter = (p) => `<span class="meter" style="--p:${p}%"><i></i></span>`;
   const ring = (s) =>
@@ -436,47 +433,33 @@
       const groups = [...new Set(SESSIONS.map((s) => s.project))];
       body = groups.map((p) => `<h3>${p}</h3>${SESSIONS.filter((s) => s.project === p).map(agentRow).join("")}`).join("");
     }
-    const foot = S.look === "b" && inProject() ? agentFoot(shown()) : "";
-    return `<div class="scroll agents look-${S.look}">${body}</div>${foot}`;
+    return `<div class="scroll agents">${body}</div>`;
   }
 
   function agentRow(s) {
     const kind = s.kind === "pi" ? ic("pi") : s.kind === "shell" ? ic("squareTerminal") : "";
     const mark = s.kind === "shell" ? "shell" : s.state;
     const current = inProject() && s.id === S.session;
-    let end = "";
-    let below = "";
-    if (S.look === "a") {
-      end = isAgent(s) ? ring(s) : "";
-      if (S.values["agents.subagents"] !== false)
-        below = (s.subs ?? []).map((x) => `<span class="sub"><span class="state ${x.state}"></span><span class="t">${esc(x.type)}</span><span class="w">${esc(x.what)}</span></span>`).join("");
-    } else if (S.look === "c" && isAgent(s)) {
-      const subs = s.subs.length ? `<span class="n" title="${s.subs.length} subagent running">${ic("bot")}${s.subs.length}</span>` : "";
-      below = `<span class="facts"><span class="mo">${esc(s.model)}${s.effort ? `, ${s.effort}` : ""}</span>${subs}<span class="cx" title="Context ${s.ctx}%, ${s.ctxOf}">${meter(s.ctx)}<span>${s.ctx}%</span></span></span>`;
-    }
-    return `<div class="agent ${s.state}" role="button" tabindex="0" data-session="${s.id}" aria-current="${current}"${S.look === "a" ? " data-card" : ' title="Go to the session"'}>
+    const end = isAgent(s) ? ring(s) : "";
+    const subs = S.values["agents.subagents"] === false ? [] : s.subs ?? [];
+    const below = subs.map((x) => `<span class="sub"><span class="state ${x.state}"></span><span class="t">${esc(x.type)}</span><span class="w">${esc(x.what)}</span></span>`).join("");
+    return `<div class="agent ${s.state}" role="button" tabindex="0" data-session="${s.id}" aria-current="${current}">
       <span class="top"><span class="state ${mark}"></span><span class="name">${esc(s.name)}</span>${kind}<span class="br">${esc(s.branch)}</span>${end}</span>${below}
     </div>`;
   }
 
-  // The facts of one session: whole in A's card, short in B's foot, which is as narrow as the side.
-  function facts(s, short) {
+  // The facts of one session, for its card.
+  function facts(s) {
     if (!isAgent(s)) return `<dt>Shell</dt><dd>zsh in ~/Projects/Active/${esc(s.project)}</dd><dt>Now</dt><dd>${s.now}${s.time ? `<span class="m">, for ${s.time}</span>` : ""}</dd>`;
     const subs = s.subs.length || s.subsDone
       ? `<dt>Subagents</dt><dd>${s.subs.map((x) => `<span class="state ${x.state}"></span>${esc(x.type)}`).join(", ")}${s.subsDone ? `<span class="m">${s.subs.length ? ", " : ""}${s.subsDone} finished</span>` : ""}</dd>`
       : "";
     const n = s.wrote.length;
-    const wrote = !n ? "" : short
-      ? `<dt>Wrote</dt><dd>${n} ${n === 1 ? "file" : "files"}</dd>`
-      : `<dt>Wrote</dt><dd>${n} ${n === 1 ? "file" : "files"}<span class="m">, the last <code>${esc(s.wrote[0][0].split("/").pop())}</code></span></dd>`;
+    const wrote = n ? `<dt>Wrote</dt><dd>${n} ${n === 1 ? "file" : "files"}<span class="m">, the last <code>${esc(s.wrote[0][0].split("/").pop())}</code></span></dd>` : "";
     return `<dt>Now</dt><dd>${s.now}</dd>
       <dt>Model</dt><dd>${esc(s.model)}${s.effort ? `<span class="m">, ${s.effort} effort</span>` : ""}</dd>
-      <dt>Context</dt><dd>${meter(s.ctx)} ${s.ctx}%${short ? "" : `<span class="m">, ${s.ctxOf}</span>`}</dd>
+      <dt>Context</dt><dd>${meter(s.ctx)} ${s.ctx}%<span class="m">, ${s.ctxOf}</span></dd>
       ${subs}${wrote}`;
-  }
-
-  function agentFoot(s) {
-    return `<div class="agent-foot"><dl>${facts(s, true)}</dl></div>`;
   }
 
   function card(s) {
@@ -484,10 +467,10 @@
     return `<div class="hovercard" role="tooltip"><div class="hc-head"><span class="state ${mark}"></span><strong>${esc(s.name)}</strong><span class="br">${esc(s.branch)}</span></div><dl>${facts(s)}</dl></div>`;
   }
 
-  // A's card sits beside the row, outside the side bar, so the list keeps its place.
+  // The card sits beside the row, outside the side bar, so the list keeps its place.
   function placeCard() {
     frame.querySelector(".hovercard")?.remove();
-    if (!S.card || S.look !== "a") return;
+    if (!S.card) return;
     const row = frame.querySelector(`.agent[data-session="${S.card}"]`);
     if (!row) return;
     const win = frame.querySelector(".p5win");
@@ -1006,7 +989,7 @@ A theme names only what it changes; the rest comes from "from".`;
   }
 
   function resetLayout() {
-    const keep = { place: S.place, theme: S.theme, session: S.session, look: S.look, note: S.note, values: S.values, setGroup: S.setGroup };
+    const keep = { place: S.place, theme: S.theme, session: S.session, note: S.note, values: S.values, setGroup: S.setGroup };
     S = { ...fresh(), ...keep };
     render();
   }
@@ -1119,8 +1102,7 @@ A theme names only what it changes; the rest comes from "from".`;
   });
 
   function cardFor(target) {
-    if (S.look !== "a") return;
-    const id = target.closest(".agent[data-card]")?.dataset.session ?? null;
+    const id = target.closest(".agent[data-session]")?.dataset.session ?? null;
     if (id === S.card || (!id && target.closest(".hovercard"))) return;
     S.card = id;
     placeCard();
@@ -1318,17 +1300,13 @@ A theme names only what it changes; the rest comes from "from".`;
 
   // ---------------------------------------------------------------- The page's own buttons, and ?do= for a shot
 
-  for (const nav of document.querySelectorAll(".jump"))
-    nav.addEventListener("click", (ev) => {
-      const b = ev.target.closest("[data-go]");
-      if (!b) return;
-      act(b.dataset.go);
-      frame.scrollIntoView({ block: "nearest" });
-    });
+  document.querySelector(".jump").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-go]");
+    if (!b) return;
+    act(b.dataset.go);
+    frame.scrollIntoView({ block: "nearest" });
+  });
 
-  function showLook() {
-    for (const b of document.querySelectorAll("[data-go^='look:']")) b.setAttribute("aria-pressed", String(b.dataset.go === `look:${S.look}`));
-  }
 
   function act(a) {
     const [what, arg] = a.split(":");
@@ -1383,14 +1361,6 @@ A theme names only what it changes; the rest comes from "from".`;
         S.session = arg;
         render();
         return;
-      case "look":
-        S.look = LOOKS.includes(arg) ? arg : "a";
-        S.card = null;
-        if (S.place !== "board" && !inProject()) S.place = "agents";
-        S.open[S.place][slotOf("agents")] = "agents";
-        showLook();
-        render();
-        return;
       case "card":
         S.card = arg;
         render();
@@ -1404,6 +1374,5 @@ A theme names only what it changes; the rest comes from "from".`;
   const params = new URLSearchParams(location.search);
   if (params.has("only")) document.body.dataset.only = "1";
   render();
-  showLook();
   for (const a of (params.get("do") ?? "").split(",").filter(Boolean)) act(a);
 })();
