@@ -8,8 +8,12 @@ export type Dialog =
   | { kind: "switch" }
   /** With a note, the new agent gets it as its first prompt. */
   | { kind: "new"; group: string; dir?: string; note?: string }
+  /** The name of a session's tab, as a field in the tab. */
   | { kind: "rename"; session: string }
-  | { kind: "close"; session: string }
+  /** The menu of a session's tab, at the point of the right click. */
+  | { kind: "tabMenu"; session: string; x: number; y: number }
+  /** Ends sessions after a yes: one, or the others of a tab strip. */
+  | { kind: "close"; sessions: string[] }
   /** A new note, or the open one to edit. */
   | { kind: "note"; note?: string }
   | { kind: "send"; note: string }
@@ -82,7 +86,8 @@ export type Action =
   /** Puts a Project at a place in the rail at once; the next feed has the core's order. */
   | { type: "move"; name: string; to: number }
   | { type: "search"; open?: boolean }
-  | { type: "dialog"; dialog: Dialog | null };
+  /** With only, it changes the dialog only while one of that kind is open. */
+  | { type: "dialog"; dialog: Dialog | null; only?: Dialog["kind"] };
 
 /** The window's state before the first feed: the Board, or the wanted session. */
 export function initial(group: string, wanted: string, rail = true): UI {
@@ -145,6 +150,18 @@ export function toolOf(ui: UI): Tool | null {
 }
 
 export function reduce(ui: UI, a: Action): UI {
+  const next = change(ui, a);
+  return tabShown(next) ? next : { ...next, dialog: null };
+}
+
+/** The rename and the menu of a tab live while the tab is on the screen. */
+function tabShown(ui: UI): boolean {
+  const d = ui.dialog;
+  if (d?.kind !== "rename" && d?.kind !== "tabMenu") return true;
+  return roomOf(ui) === "agents" && !!currentGroup(ui)?.sessions.some((s) => s.id === d.session);
+}
+
+function change(ui: UI, a: Action): UI {
   switch (a.type) {
     case "feed":
       return takeFeed(ui, a.feed);
@@ -203,7 +220,7 @@ export function reduce(ui: UI, a: Action): UI {
     case "search":
       return { ...ui, search: shownSession(ui) !== null && (a.open ?? !ui.search) };
     case "dialog":
-      return { ...ui, dialog: a.dialog };
+      return a.only && ui.dialog?.kind !== a.only ? ui : { ...ui, dialog: a.dialog };
   }
 }
 
@@ -251,9 +268,13 @@ function takeFeed(ui: UI, feed: Feed): UI {
 
 const idsOf = (sessions: Session[] | undefined) => sessions?.map((s) => s.id) ?? [];
 
-/** A dialog about a session that is gone, or about a note that is gone or sent, closes. */
+/** A dialog about sessions that are gone, or about a note that is gone or sent, closes. */
 function keepDialog(d: Dialog | null, feed: Feed): Dialog | null {
-  if (d && (d.kind === "rename" || d.kind === "close") && !feed.sessions.some((s) => s.id === d.session)) return null;
+  if (d?.kind === "close") {
+    const sessions = d.sessions.filter((id) => feed.sessions.some((s) => s.id === id));
+    if (sessions.length === 0) return null;
+    return sessions.length === d.sessions.length ? d : { ...d, sessions };
+  }
   const note = d && "note" in d ? d.note : undefined;
   if (note && !feed.notes?.some((n) => n.id === note && !n.sent)) return null;
   return d;

@@ -10,8 +10,8 @@ import { useNow } from "./clock";
 import { checkoutOf, emptyCheckout, isOutside, watchedFolders, type OpenFile } from "./code";
 import { CodeRoom, monacoEditors, type Spot } from "./codeRoom";
 import { CodeView } from "./CodeView";
-import { Core, readParams, type AskQuote, type Kind } from "./core";
-import { CloseDialog, CloseFileDialog, NoteDialog, RenameDialog, SendDialog } from "./dialogs";
+import { Core, readParams, type AskQuote, type Kind, type Session } from "./core";
+import { CloseDialog, CloseFileDialog, NoteDialog, SendDialog } from "./dialogs";
 import { Events } from "./events";
 import type { Row } from "./everywhere";
 import { FilesTool } from "./FilesTool";
@@ -20,9 +20,9 @@ import { FindInFiles } from "./FindInFiles";
 import { keepFocus } from "./input";
 import { Kept, keptElement } from "./Kept";
 import { commandOf, DoubleShift, type Command } from "./keys";
-import { needsConfirm, placeOf, reachOf, shortDir, stateCounts, type Group } from "./model";
+import { needsConfirm, placeOf, reachOf, shortDir, stateCounts, tabTitle, type Group } from "./model";
 import { NewSession } from "./NewSession";
-import { Overlay } from "./popup";
+import { Menu, Overlay, type MenuItem } from "./popup";
 import { agentsFor, contextOf, openCounts, projectFor } from "./notes";
 import { wails } from "./platform";
 import { TerminalPool } from "./pool";
@@ -34,7 +34,7 @@ import { SearchBar } from "./SearchBar";
 import { SearchEverywhere } from "./SearchEverywhere";
 import { StatusBar } from "./StatusBar";
 import { SwitchProject } from "./SwitchProject";
-import { Tabs } from "./Tabs";
+import { beside, tabMenu, Tabs, type TabCommand } from "./Tabs";
 import type { AttachState } from "./terminal";
 import { TopBar } from "./TopBar";
 import { chosenOf, codePlace, currentGroup, currentSession, groups, initial, projectPlace, reduce, roomOf, shownSession, toolOf } from "./ui";
@@ -271,15 +271,34 @@ export function App() {
     dispatch({ type: "dialog", dialog: { kind: "new", group: groupName, dir } });
   }, []);
 
-  const close = useCallback(
-    (id: string) => {
-      const s = ui.feed?.sessions.find((s) => s.id === id);
-      if (!s) return;
-      if (needsConfirm(s)) dispatch({ type: "dialog", dialog: { kind: "close", session: id } });
-      else attempt(core.close(id));
+  /** Ends sessions; when an agent among them works or waits, after a yes. */
+  const closeAll = useCallback(
+    (ids: string[]) => {
+      const ending = ui.feed?.sessions.filter((s) => ids.includes(s.id)) ?? [];
+      if (ending.length === 0) return;
+      if (ending.some(needsConfirm)) dispatch({ type: "dialog", dialog: { kind: "close", sessions: ending.map((s) => s.id) } });
+      else attempt(Promise.all(ending.map((s) => core.close(s.id))));
     },
     [ui.feed, attempt],
   );
+  const close = useCallback((id: string) => closeAll([id]), [closeAll]);
+
+  /** The rename in a tab ends: a changed name goes to the core. */
+  const renamed = (id: string, name: string | null) => {
+    dispatch({ type: "dialog", dialog: null, only: "rename" });
+    const s = ui.feed?.sessions.find((s) => s.id === id);
+    const next = name?.trim();
+    if (s && next !== undefined && next !== (s.name ?? "")) attempt(core.rename(id, next));
+  };
+
+  /** The commands of a tab's menu. */
+  const tabCommand = (group: Group, s: Session, c: TabCommand) => {
+    if (c === "rename") return dispatch({ type: "dialog", dialog: { kind: "rename", session: s.id } });
+    dispatch({ type: "dialog", dialog: null });
+    if (c === "close") return close(s.id);
+    if (c === "closeOthers") return closeAll(group.sessions.filter((o) => o.id !== s.id).map((o) => o.id));
+    openNew(group.key, beside(group, s));
+  };
 
   /** Writes a new note: the draft as it was, or a new one about what the window shows now. */
   const openNote = useCallback(() => {
@@ -461,6 +480,7 @@ export function App() {
   const active = checkout.files.find((f) => f.path === checkout.active);
   const dialog = ui.dialog;
   const about = dialog && "session" in dialog ? ui.feed?.sessions.find((s) => s.id === dialog.session) : undefined;
+  const ending = dialog?.kind === "close" ? sessions.filter((s) => dialog.sessions.includes(s.id)) : [];
   const dismiss = () => dispatch({ type: "dialog", dialog: null });
   const openNoteOf = (id: string | undefined) => notes.find((n) => n.id === id && !n.sent);
   const editing = dialog?.kind === "note" ? openNoteOf(dialog.note) : undefined;
@@ -624,7 +644,10 @@ export function App() {
                 home={params.home}
                 onSelect={(id) => dispatch({ type: "session", id })}
                 onClose={close}
+                renaming={dialog?.kind === "rename" ? dialog.session : null}
                 onRename={(id) => dispatch({ type: "dialog", dialog: { kind: "rename", session: id } })}
+                onRenamed={renamed}
+                onMenu={(id, x, y) => dispatch({ type: "dialog", dialog: { kind: "tabMenu", session: id, x, y } })}
                 onNew={() => openNew(group.key, currentSession(ui)?.worktree)}
                 changes={group.project ? changeTotals : null}
                 onReview={reviewAll}
@@ -881,13 +904,11 @@ export function App() {
             onDismiss={dismiss}
           />
         )}
-        {dialog?.kind === "rename" && about && (
-          <RenameDialog
-            session={about}
-            onRename={(name) => {
-              dismiss();
-              attempt(core.rename(about.id, name));
-            }}
+        {dialog?.kind === "tabMenu" && about && group && (
+          <Menu
+            label={`The tab of ${tabTitle(about)}`}
+            at={{ x: dialog.x, y: dialog.y }}
+            items={tabMenu(group, about).map(({ command, ...entry }): MenuItem => ({ ...entry, run: () => tabCommand(group, about, command) }))}
             onDismiss={dismiss}
           />
         )}
@@ -902,12 +923,12 @@ export function App() {
             onDismiss={dismiss}
           />
         )}
-        {dialog?.kind === "close" && about && (
+        {dialog?.kind === "close" && ending.length > 0 && (
           <CloseDialog
-            session={about}
+            sessions={ending}
             onClose={() => {
               dismiss();
-              attempt(core.close(about.id));
+              attempt(Promise.all(ending.map((s) => core.close(s.id))));
             }}
             onDismiss={dismiss}
           />

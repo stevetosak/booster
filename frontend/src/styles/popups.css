@@ -62,3 +62,19 @@
 .find .preview-title { padding: var(--space-2xs) var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-xs); color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
 .find-line { background: var(--color-paper-3); }
 .find-hit { background: var(--color-accent-soft); box-shadow: 0 0 0 1px var(--color-accent); border-radius: 2px; }
+
+/* A menu at the point of a right click: the tab menu. Its overlay only catches the click beside it. */
+.menu-overlay { position: fixed; inset: 0; z-index: var(--z-modal); }
+.menu {
+  position: fixed; min-width: 232px; display: flex; flex-direction: column; padding: var(--space-3xs);
+  border-radius: var(--radius-pop); background: var(--color-paper-2); box-shadow: inset 0 0 0 1px var(--color-rule-strong); outline: none;
+}
+.menu [role="menuitem"] {
+  display: flex; align-items: center; gap: var(--space-md); height: var(--h-row); padding-inline: var(--space-xs);
+  border-radius: var(--radius-ctl); color: var(--color-ink-2); cursor: default; white-space: nowrap;
+}
+.menu [role="menuitem"].selected { background: var(--color-paper-4); color: var(--color-ink); }
+.menu [role="menuitem"][aria-disabled="true"] { color: var(--color-faint); }
+.menu [role="menuitem"] kbd { margin-left: auto; }
+.menu [role="menuitem"].rule { position: relative; margin-top: calc(var(--space-3xs) * 2 + 1px); }
+.menu [role="menuitem"].rule::before { content: ""; position: absolute; inset: auto 0 calc(100% + var(--space-3xs)); height: 1px; background: var(--color-rule); }

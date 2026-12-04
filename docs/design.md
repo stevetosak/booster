@@ -60,11 +60,13 @@ used before; a folder that holds a repository offers to become a Project.
 A **Project** fills the window with one of its two rooms, one key apart:
 
 - The **agents' room** shows the Project's sessions as tabs (state mark, name,
-  close) and the selected session's terminal. New session (Ctrl+Shift+T or
-  the + after the tabs) picks what runs (Claude Code, pi or a shell) and the
-  checkout: the main one or a worktree. A button at the end of the tab
-  strip counts the worktree's changes ("4 files +26 -6") and opens their
-  review in the code room. The rail stays open here by default.
+  close) and the selected session's terminal. A tab is renamed in place (a
+  double click or Ctrl+Shift+R), and a right click opens its menu: Rename,
+  Close, Close others, and a new session in the same checkout. New session
+  (Ctrl+Shift+T or the + after the tabs) picks what runs (Claude Code, pi or
+  a shell) and the checkout: the main one or a worktree. A button at the end
+  of the tab strip counts the worktree's changes ("4 files +26 -6") and opens
+  their review in the code room. The rail stays open here by default.
 - The **code room** shows open files as tabs and the editor with its
   breadcrumb. Files and Changes are its tool windows. Changes runs from where
   the checkout's branch left main to the disk, untracked files included (the
@@ -211,7 +213,7 @@ JetBrains' editor keys; the terminal keeps all of its own.
 | Ctrl+Shift+B | the Board, and back to the same Project and tool window |
 | Ctrl+Shift+P | Switch Project |
 | Ctrl+Shift+T, Ctrl+Shift+W | a new tab, close the tab |
-| Ctrl+Shift+R | rename the tab |
+| Ctrl+Shift+R | rename the tab, in the tab |
 | Alt+1 to 9, Ctrl+Tab, Ctrl+Shift+Tab | go to a tab, the next, the one before |
 | Ctrl+Shift+J | the next waiting agent |
 | Ctrl+Shift+N | write a note (Ctrl+Enter saves, Esc keeps the draft) |

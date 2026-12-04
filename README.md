@@ -84,7 +84,11 @@ and Down when it has the focus; the core keeps the order. Folders holds the
 sessions in a folder outside every Project, for work that belongs to no code
 base, and its tabs name their folder. A Project shows its sessions as tabs,
 those in its worktrees included; a tab outside the main checkout shows its
-branch. A tab shows what the Operator named it, else the program's title. The
+branch. A tab shows what the Operator named it, else the program's title; a
+double click or Ctrl+Shift+R names it in the tab (Enter or a click beside it
+keeps the name, Esc the old one). A right click opens the tab menu: Rename,
+Close, Close others (asked about once when an agent among them works or
+waits) and a new session in the same checkout. The
 top bar names the place and its branch, and counts the agents that wait; the
 status bar counts the working and waiting ones and says when the core is lost,
 while a banner counts down to the next try to reach it.
@@ -166,7 +170,7 @@ the same with a Cyrillic layout; every other key goes to the program.
 | Ctrl+Shift+P | Open a Project by name |
 | Ctrl+Shift+Space | The other room of the Project |
 | Ctrl+Shift+T, Ctrl+Shift+W | Start a session, end it (an agent that works or waits is asked about); in the code room Ctrl+Shift+W closes the file |
-| Ctrl+Shift+R | Name the session |
+| Ctrl+Shift+R | Name the session, in its tab |
 | Ctrl+Shift+J | The next session that waits for the Operator |
 | Ctrl+Shift+B | The Board, and back to the Project |
 | Ctrl+Shift+1 to Ctrl+Shift+3 | Show or hide the Project rail, Files, Changes |
