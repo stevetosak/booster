@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>booster: Part 5, views in slots, agents, notes, settings and themes</title>
+<meta name="description" content="The design of booster's Part 5 as a clickable window with the page's own styles: views in slots, the agents' section, what the agents wrote, the Notes place, Settings, themes and Search Everywhere's tabs.">
+<!-- The page's own fonts, tokens and styles: run npm ci in frontend/ first. -->
+<link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/rethink-sans/index.css">
+<link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/jetbrains-mono/index.css">
+<link rel="stylesheet" href="../../frontend/src/theme/tokens.css">
+<link rel="stylesheet" href="../../frontend/src/styles/base.css">
+<link rel="stylesheet" href="../../frontend/src/styles/frame.css">
+<link rel="stylesheet" href="../../frontend/src/styles/rail.css">
+<link rel="stylesheet" href="../../frontend/src/styles/tabs.css">
+<link rel="stylesheet" href="../../frontend/src/styles/board.css">
+<link rel="stylesheet" href="../../frontend/src/styles/code.css">
+<link rel="stylesheet" href="../../frontend/src/styles/popups.css">
+<link rel="stylesheet" href="../../frontend/src/styles/states.css">
+<link rel="stylesheet" href="part5/part5.css">
+</head>
+<body>
+<main class="page">
+  <header class="intro">
+    <h1>Part 5: views in slots</h1>
+    <p>The window as Part 5 would make it, drawn with the page's own styles. Every side panel is a view in a slot that you choose. The agents' section, the marks of what the agents wrote, the Notes place, Settings with three themes, and Search Everywhere's new tabs come from the answers of 4 December. A dashed tag marks the two views that a part after Part 5 builds.</p>
+    <div class="try">
+      <section>
+        <h2>Try</h2>
+        <ul>
+          <li>Drag a stripe button to another group, or right-click it for <em>Move to</em>. The status bar's left end is the bottom panel's group.</li>
+          <li>Drag the line between two views, or a side's inner edge.</li>
+          <li>Ctrl+Shift+1 to 5 open the views; Ctrl+Shift+Space switches the room; Ctrl+Shift+B goes to the Board.</li>
+          <li>Ctrl+Shift+M opens the Notes place; Ctrl+click picks several notes.</li>
+          <li>Ctrl+, opens Settings; a theme there changes the window at once.</li>
+          <li>Shift Shift opens Search Everywhere; Tab moves between its tabs. Enter on an Output hit opens the transcript.</li>
+          <li>In Files, <em>Written order</em> numbers the files that a session wrote.</li>
+        </ul>
+      </section>
+      <section>
+        <h2>A setting, or a plugin</h2>
+        <p>A setting chooses among what booster ships: a switch, a value, a choice, a path, a theme, the slot of a view. It brings no code, and its default works.</p>
+        <p>A plugin adds what booster does not ship: a view, a kind of Search Everywhere hit, a kind of agent, an Action, or data from outside the laptop's agents, such as a feedback inbox. A plugin brings code, and its settings sit under its name.</p>
+        <p>What daily work uses ships built in, from data that booster already has. So subagents come from Claude Code's hooks and are built in; an MCP view or a feedback inbox would be a plugin, or a later part.</p>
+      </section>
+    </div>
+    <nav class="jump" aria-label="Go to">
+      <span>Go to</span>
+      <button type="button" data-go="board">The Board</button>
+      <button type="button" data-go="agents">booster, agents</button>
+      <button type="button" data-go="code">booster, code</button>
+      <button type="button" data-go="notes">Notes</button>
+      <button type="button" data-go="settings">Settings</button>
+      <button type="button" data-go="search">Search: Output</button>
+      <button type="button" data-go="reset">Reset the layout</button>
+    </nav>
+  </header>
+  <div class="frame" id="frame"></div>
+</main>
+<script src="part5/icons.js"></script>
+<script src="part5/part5.js"></script>
+</body>
+</html>
