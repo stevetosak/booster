@@ -13,6 +13,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	"github.com/stevetosak/booster/internal/agents"
 	"github.com/stevetosak/booster/internal/core"
 	"github.com/stevetosak/booster/internal/instance"
 )
@@ -38,16 +39,24 @@ type env struct {
 // paths are the files of this instance's core.
 func (e env) paths() core.Paths { return core.PathsIn(e.inst.RuntimeDir()) }
 
-// client reaches this instance's core over its Unix socket.
-func (e env) client() *core.Client { return core.NewClient(e.paths()) }
+// client reaches this instance's core over its Unix socket. A program in one
+// of booster's sessions reaches the core that runs it, unless BOOSTER_INSTANCE
+// names another instance.
+func (e env) client() *core.Client {
+	if socket := os.Getenv(agents.EnvSocket); socket != "" && os.Getenv(instance.EnvName) == "" {
+		return core.NewClient(core.Paths{Socket: socket})
+	}
+	return core.NewClient(e.paths())
+}
 
 func commands() []command {
 	return []command{
 		{"window", "[-session ID] [-x X -y Y]", "open the window, or bring it to the front (the default); start the core if none runs", runWindow},
 		{"core", "", "run the core in the foreground", runCore},
-		{"list", "", "list the core's sessions", runList},
+		{"list", "[-json]", "list the core's sessions", runList},
 		{"new", "[-kind claude|pi|shell] [-dir D]", "start a session and print its id", runNew},
 		{"prompt", "[-submit=false] <id> <text | ->", "send an Action prompt to a session", runPrompt},
+		{"wait", "[-timeout D] <id>", "wait until the session's agent is idle with no background task (its turn ended)", runWait},
 		{"rename", "<id> <name>", "name a session; an empty name takes the name away", runRename},
 		{"close", "<id>", "end a session", runClose},
 		{"stop", "", "stop the core and every session", runStop},

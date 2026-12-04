@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -213,12 +214,20 @@ func programs(files agents.Files) map[session.Kind]ptyhost.Program {
 }
 
 func runList(e env, args []string) error {
-	if err := parse(flag.NewFlagSet("list", flag.ContinueOnError), args); err != nil {
+	flags := flag.NewFlagSet("list", flag.ContinueOnError)
+	asJSON := flags.Bool("json", false, "print the sessions as one JSON array, for other programs")
+	if err := parse(flags, args); err != nil {
 		return err
 	}
 	list, err := e.client().List()
 	if err != nil {
 		return err
+	}
+	if *asJSON {
+		if list == nil {
+			list = []session.Info{}
+		}
+		return json.NewEncoder(os.Stdout).Encode(list)
 	}
 	for _, s := range list {
 		fmt.Printf("%s  %-6s  %3dx%-3d  clients %d  %s  %q", s.ID, s.Kind, s.Size.Cols, s.Size.Rows, s.Clients, s.Dir, s.Title)
