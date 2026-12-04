@@ -134,7 +134,7 @@ export class Editors implements Texts {
   private revealAt: "first" | "last" | null = null;
   /** A reload's own edit is no edit of the Operator's. */
   private reloading = false;
-  /** The editor had the keys when it last showed nothing: the next text takes them. */
+  /** The editor had the keys, or was given them, while it showed nothing: the next text takes them. */
   private keysWait = false;
   /** Each checkout's jumps, for back and forward. */
   private readonly jumps = new Map<string, JumpHistory>();
@@ -374,8 +374,10 @@ export class Editors implements Texts {
     return "moved";
   }
 
+  /** Gives the editor the keys; while a tab loads, or none is open, the next text takes them. */
   focus(): void {
-    this.shownEditor().focus();
+    if (this.shown === null) this.keysWait = true;
+    else this.shownEditor().focus();
   }
 
   edit(key: ShellKey): boolean {
