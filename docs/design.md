@@ -1,6 +1,6 @@
 ---
 title: "booster: the design of the window"
-description: "The places of booster's full window (the Board of every Project, a Project with its agents' room and code room), how an agent asks for attention, the look as a tosak theme, the keys, and what the core needs for it."
+description: "The places of booster's full window (the Board of every Project, a Project with its agents' room and code room, Notes and Settings), the views in slots, Sessions and what the agents wrote, how an agent asks for attention, the look and its themes, settings and plugins, the keys, and what the core needs for it."
 type: design
 status: active
 topics: [ide, ui]
@@ -14,7 +14,10 @@ mockup in [`design/mockup/`](../design/mockup/index.html) is the reference for
 everything this page names, and
 [`frontend/src/theme/tokens.css`](../frontend/src/theme/tokens.css), which the
 mockup and the page share, holds the values of the theme. It shows real material: the Operator's Projects, booster's own
-sessions, Tasks and notes.
+sessions, Tasks and notes. Part 5's layout, Sessions, notes, settings and
+themes were shaped in a fourth round (2026-12-04), drawn in
+[`design/mockup/part5.html`](../design/mockup/part5.html) with the page's own
+styles.
 
 ## The places
 
@@ -35,16 +38,21 @@ comes first and is marked; the others keep the rail's order. A filter narrows
 the Board, and "Read again" forces a new read from kalfa past the core's 60 s
 cache. A click on a Task goes to its session, or starts one in its worktree.
 
-The Operator's **notes** sit in a pane of their own at the right of the Board
-page, apart from kalfa's items: the current Project first, each note with its
-text, when it was written and what the window showed then, and its two ways
-out, Send to a session and New session. Sent notes fold under a count. The
-pane folds sideways to a strip with the count of open notes, and the window
-opens with it folded, so the Board has the full width until the Operator
-wants the notes.
+The Operator's **notes** have a place of their own, **Notes**, apart from
+kalfa's items: the notes listed on the left, the current Project first, with
+chips that narrow the list to one Project and the sent notes folded under a
+count; the selected note whole on the right, with when it was written and what
+the window showed then, and its ways out: Send to a session, New session with
+it, Edit and Done. Ctrl+click picks several notes, which go to one new
+session, or to a running one, as one first prompt, for example to shape them
+into a Plan. The Notes view lists the open notes one line each beside any
+place, and a click opens the note in Notes; it replaces the Board's notes
+pane, and the Board opens with it folded, so the Board has the full width
+until the Operator wants the notes. Rejected: the notes as tabs of the main
+area, and a third room of a Project.
 
-On the left, the **Project rail** lists the Board as its first row and then
-every Project in the Operator's own order: a row moves by drag, or by
+On the left, the **Project rail** (the Projects view) lists the Board and
+Notes as its first rows and then every Project in the Operator's own order: a row moves by drag, or by
 Alt+Shift+Up and Down when it has the focus, and a new Project goes to the
 end. Rows never move by themselves. Each row carries one mark, the strongest
 agent state of the Project, and a count of its open notes. Switch Project and
@@ -82,7 +90,7 @@ A **Project** fills the window with one of its two rooms, one key apart:
   files +26 -6") and opens their review in the code room. The rail stays
   open here by default.
 - The **code room** shows open files as tabs and the editor with its
-  breadcrumb. Files and Changes are its tool windows. Changes runs from where
+  breadcrumb. Files and Changes are its views. Changes runs from where
   the checkout's branch left main to the disk, untracked files included (the
   main checkout: what is not committed), and names the agent sessions of the
   checkout ("since main, by the session …"), not one per file: the core
@@ -118,34 +126,38 @@ The room switch in the middle of the top bar carries what the other room
 holds: the Agents side shows how many agents wait, the Code side how many
 files changed. The rest of the top bar is the Project widget (Switch
 Project), the branch, Search, Note and a chip that counts the waiting agents
-and goes to the next one. The status bar names the branch and folder, the
-cursor, language and language server in the code room, and the counts of
-working and waiting agents. A server that is not installed shows so, and a
+and goes to the next one. The status bar holds the bottom panel's view
+buttons at its left end, then names the branch and folder, the cursor,
+language and language server in the code room, the Claude account's 5-hour
+and 7-day limits, and the counts of working and waiting agents. A server that is not installed shows so, and a
 click copies the command that installs it; one that ended shows why, and the
 next file of its language starts it again.
 
-Tool windows sit on the edges, as in JetBrains: Projects, Files and Changes
-on the left stripe, Ask about code on the right. Each side panel folds
-sideways to its edge. Overlays open over any
-place: **Search Everywhere** (Projects, Files, Symbols, Sessions, Notes,
-Actions), **Switch Project**, **Recent** (sessions and files together, with a
-Changed view) and the **note box**. Search Everywhere's Files are those of the
-checkout on the screen, so the Board and Folders have none, and every group
-matches with VS Code's fuzzyScorer, which the editor's packages carry.
-Symbols are the checkout's own, from its language servers; they show only in
-their own tab, since a search starts the servers it asks. The
+Overlays open over any place: **Search Everywhere**, **Switch Project**,
+**Recent** (sessions and files together, with a Changed view) and the **note
+box**. Search Everywhere has JetBrains' tabs (All, Projects, Files, Symbols,
+Sessions, Notes, Settings, Actions and Output), Tab moves to the next, and
+each place shows only the tabs it has: its Files are those of the checkout on
+the screen, so the Board and Folders have none. Every group matches with VS
+Code's fuzzyScorer, which the editor's packages carry. Symbols are the
+checkout's own, from its language servers; they show only in their own tab,
+since a search starts the servers it asks. Settings finds each setting, and
+Enter on a switch flips it there. Output searches what the place's sessions
+said, from their transcripts, since a fullscreen agent leaves no scrollback in
+its terminal, and Enter opens the transcript read-only at the hit. Prefixes in
+the field were rejected for the tabs. The
 Changed view is what the agents touched last: the changed files of every
 checkout with a session, newest first. **Find in files** is a popup as in
 JetBrains: the text with Match case, Words, Regex and a file mask, the hits as
 file and line with the match marked, and a preview of the selected one; Enter
 opens the file at the match, and the next Ctrl+Shift+F shows the last search.
 
-**Ask about code** answers in a drawer on the right of the code room.
-Ctrl+Shift+Y on a selection opens it with the selected code as a quote: a
+**Ask about code** answers in its view, at the right by default and narrow,
+since it is used less than the others. Ctrl+Shift+Y on a selection opens it with the selected code as a quote: a
 selection inside one line as it is, more lines whole. booster runs headless
 Claude Code (`claude -p --restricted`) in the checkout with Read, Grep, Glob
 and Claude Code's own read-only commands (read-only git among them), Opus at
-medium effort, and streams the answer into the drawer as markdown, with what
+medium effort, and streams the answer into its view as markdown, with what
 it reads while it works. A checkout has one thread, which the core keeps: a
 follow-up goes on in the same run, the run ends ten minutes after its last
 answer or at Stop, and a later follow-up resumes the conversation; a new
@@ -164,6 +176,70 @@ checkout. For the Board itself: a table with Tasks and Plans in separate
 columns (a Task's Plan did not show), a card per Project with the Tasks under
 their Plans (clear, but tall), and every Task by when it was last worked on
 (Plans only as a fold).
+
+## Views in slots
+
+Every side panel is a **view** in a **slot**, as in JetBrains. Each side has a
+top slot and a bottom slot, and a bottom panel lies under the main area. A
+slot shows one view at a time, so a side shows at most two views, split by a
+line that drags; a side's inner edge drags to its width. A view is a button on
+its side's stripe, and the bottom panel's buttons sit at the status bar's
+left end. A click opens or folds the view; a drag moves its button to another
+slot's group, and its menu (a right click, or the view's own menu) moves it to
+any of the five slots. A view keeps its slot in every place, and each place
+remembers which views are open: the agents' room opens with Projects and
+Sessions, the code room with Files and Sessions, the Board and Notes with
+Projects, Settings with none. A view that serves only a Project (Files,
+Changes, Ask about code) leaves the stripe on the Board, in Notes and in
+Settings. The layout is the `layout` key of the settings file: the window
+writes it when a view moves, a hand edit moves the view, and Reset the layout
+brings back the defaults.
+
+| Slot | Its views, at the start |
+|---|---|
+| Left, top | Projects, Files, Changes |
+| Left, bottom | Sessions, File system |
+| Right, top | Notes, Ask about code |
+| Right, bottom | none |
+| The bottom panel | Terminal |
+
+Two views of the mockup are built after Part 5: **File system**, a tree from
+`~` (its start folder a setting) for the folders that Folders' sessions work
+in, and **Terminal**, a shell in `~` in the bottom panel, on the Board too,
+for work that belongs to no Project. Rejected: VS Code's containers of stacked
+sections that fold, and fixed slots that only the settings file names.
+
+## Sessions and what the agents wrote
+
+**Sessions** is the overview of every session, in every place: the current
+Project's group first, then the rail's order, and a Project with no session is
+not listed. Each view has one job: Projects is where to go, with one mark per
+Project; the tabs switch inside a Project; Sessions shows what runs
+everywhere. A row holds the session's mark, name and branch and, for an agent,
+a small ring of the context it has used; the subagents that run sit under
+their agent as rows of their own, with their type and what they do. The
+details open in a card beside the side bar on hover or focus: what the
+session does now (the tool it runs, or what it waits for), its model and
+effort, its context in tokens, its subagents running and finished, and how
+many files it wrote and the last. The account's limits sit once, in the
+status bar. Claude Code gives the model, effort, context and limits only to
+its status line command, so booster puts a tap in front of the Operator's own
+command, whose line shows as before; the subagents and the files written come
+from the hooks booster already adds.
+
+What the agents wrote shows where the files are. In Files and Changes, the
+file an agent wrote last carries a small mark in the working colour. Written
+order, a switch in the view's header, numbers the files that a session wrote,
+1 the first, and dims the rest; a bar over the list names the session and
+changes it. The editor never follows an agent: the Operator reads what they
+choose.
+
+Rejected, after the first look was "too cluttered" (the session on the screen
+opened into five groups of details and pushed the other sessions out of
+sight): a fixed foot with one session's details, two lines per agent like a
+status line, the sessions as rows under their Project, and no list at all,
+with the card on the tabs and the Board's tiles. For what the agents wrote: a
+view of its own, and Changes sorted by time.
 
 ## Attention
 
@@ -208,10 +284,42 @@ and code in JetBrains Mono. The window is dark only.
 | `diff-add`, `diff-del` and their `-word` and `-edge` forms | the review's light line band, the ground of the changed words and the bar by the code |
 | `syn-*` | code |
 
+The colours come from a **theme**: booster's own theme file of the roles
+above, each keeping its meaning in every theme (amber is waiting, the cool hue
+is working), with the terminal's 16 colours and the editor's syntax colours,
+which follow the roles unless the file names them. Three dark presets ship:
+tosak Dark, the values here; tosak Dusk, a warm ground (hue 60) with a rosier
+accent; and tosak Contrast, a deeper ground with brighter text and states. A
+theme of the Operator's own is a file in `~/.config/booster/themes`, which
+Settings makes from the current theme, and an edit shows at once. A light
+preset waits for a design pass of its own, and VS Code themes are not read,
+since their colours have no map to booster's roles.
+
 The scale is dense and fixed for a desktop tool: rows 28 px, tabs 36 px, the
-top bar 44 px, tool windows 300 px, the drawer 360 px. Rows below the 32 px
+top bar 44 px, a side 300 px, and Ask about code 280 px. Rows below the 32 px
 that touch screens need are waived on purpose: booster runs with keys and a
 mouse at JetBrains' density.
+
+## Settings and plugins
+
+booster's settings live in one JSON file, `~/.config/booster/settings.json`,
+which the core keeps and watches: a change in the window writes it at once,
+and a hand edit shows in the window at once. **Settings** is a place of its
+own: its groups on the left (Appearance, Layout, Agents, Ask about code,
+Files, Editor, Terminal), a search field, and each setting with its name, a
+line that says what it does, and its control (a switch, a choice, a number, a
+path). Open the file shows the JSON in the editor, with completion and checks
+from its schema. Rejected: the file alone, and the page alone.
+
+A **setting** chooses among what booster ships: a switch, a value, a choice, a
+path, a theme, the slot of a view. It brings no code, and its default works. A
+**plugin** adds what booster does not ship: a view, a kind of Search
+Everywhere hit, a kind of agent, an Action, or data from outside the laptop's
+agents, such as a feedback inbox. A plugin brings code, and its settings sit
+under its name. What daily work uses ships built in, from data booster
+already has: so the subagents, from Claude Code's hooks, are built in, while
+an MCP view or a feedback inbox is a plugin or a later part. The plugin API is
+a part of its own, after Part 5.
 
 ## Keys
 
@@ -224,7 +332,7 @@ JetBrains' editor keys; the terminal keeps all of its own.
 | Keys | Command |
 |---|---|
 | Ctrl+Shift+Space | switch the room |
-| Ctrl+Shift+B | the Board, and back to the same Project and tool window |
+| Ctrl+Shift+B | the Board, and back to the same Project and room |
 | Ctrl+Shift+P | Switch Project |
 | Ctrl+Shift+T, Ctrl+Shift+W | a new tab, close the tab |
 | Ctrl+Shift+R | rename the tab, in the tab |
@@ -234,10 +342,12 @@ JetBrains' editor keys; the terminal keeps all of its own.
 | Ctrl+Shift+E | Recent; again moves down the list |
 | Ctrl+Shift+F | search here: the scrollback in a terminal, find in files in the code room |
 | Ctrl+Shift+Y | ask about the selected code |
-| Ctrl+Shift+1 to 3 | the Projects, Files and Changes tool windows |
+| Ctrl+Shift+1 to 5 | the views Projects, Files, Changes, Sessions and Notes |
+| Ctrl+Shift+M | Notes, at the current Project's notes |
+| Ctrl+, | Settings, GNOME's key for Preferences |
 | Ctrl+Shift+C, Ctrl+Shift+V | copy and paste in a terminal |
 | Shift Shift | Search Everywhere |
-| Esc | close the overlay, then the drawer |
+| Esc | close the overlay or the menu, then leave a transcript or Settings |
 | Alt+Shift+Up, Alt+Shift+Down | move the focused rail row |
 
 | Keys, in the editor | Command |
@@ -253,7 +363,7 @@ JetBrains' editor keys; the terminal keeps all of its own.
 | F4 | the review's file in the editor, at the same line |
 
 The full JetBrains keymap in the code room was rejected: Alt+1 would open a
-tab in one room and a tool window in the other. GNOME takes Ctrl+Alt+Left
+tab in one room and a view in the other. GNOME takes Ctrl+Alt+Left
 and Right for its workspaces, so back and forward need that pair removed
 from GNOME's keys; the mouse's side buttons wait for the shell, since
 WebKitGTK gives them to the page as the left button.
@@ -267,8 +377,8 @@ core does not answer, a banner over the main area says so, counts down to the
 window's next start of the core with a Try now button, and the status bar
 shows Core lost; the sessions come back when the core does.
 
-A part of the window that fails to draw (a tool window, the main area, the
-Ask drawer, a bar, a dialog, or the whole window) shows in its place what
+A part of the window that fails to draw (a view, the main area, a bar, a
+dialog, or the whole window) shows in its place what
 failed, with Try again and Reload the window, and the rest of the window goes
 on. Another place, such as another session or file, draws the part again. The
 terminals and the editor live in elements that outlive the part, so Try again
@@ -288,7 +398,7 @@ Elsewhere under a new name. New in the core:
   checkout the window shows (changed files with their counts since the merge
   base with main, and a file's text at that base), read again when an
   agent's turn ends, while it works and after a save, for the room switch,
-  the Changes tool window and the review; language servers, one per worktree and
+  the Changes view and the review; language servers, one per worktree and
   language, from a table that maps a language to its command;
 - for the overlays: a checkout's paths and text search through ripgrep, the
   changed files of every checkout with a session, the folders on disk whose
@@ -296,4 +406,12 @@ Elsewhere under a new name. New in the core:
   sessions, files and folders, kept across a restart of the window;
 - for Ask: one thread per checkout and one headless Claude Code run for it
   at a time, read-only, its output streamed to the page over a WebSocket, and
-  resumed with `--resume` for a follow-up after the run ended.
+  resumed with `--resume` for a follow-up after the run ended;
+- for Part 5: the settings file and its schema, with the layout under
+  `layout`, and the theme files, presets and the Operator's own, each written
+  on a change from the window and watched for a hand edit; a tap in front of
+  the Operator's Claude Code status line command that hands the core each
+  session's model, effort and context and the account's limits; each agent's
+  running subagents and the files it wrote, in order, from Claude Code's hooks
+  and booster's pi extension; and a search over the sessions' transcripts,
+  with a transcript served read-only at a hit.
