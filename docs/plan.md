@@ -141,7 +141,7 @@ wrote, and the notes. The settings and the views are built so that a plugin
 can add a view later (see 34). kalfa's booster Module is a Plan in the kalfa
 repository (see 35).
 
-- [ ] The faults of daily use (see 32): undo and redo in the editor, the code room opening on Files, an error boundary that shows a render error instead of a blank window, a save when the window closes, a review tab that the next file replaces until it is edited, a review that does not save a stray key unseen, and making and renaming tabs.
+- [x] The faults of daily use (see 32): undo and redo in the editor, the code room opening on Files, an error boundary that shows a render error instead of a blank window, a save when the window closes, a review tab that the next file replaces until it is edited, a review that does not save a stray key unseen, and making and renaming tabs.
 - [ ] The design of this part in the mockup: the side bars' sections and how the Operator chooses them, settings, themes, the agents' section and its details, what the agents wrote and the notes view, and the rule for what is a setting and what is a plugin.
 - [ ] Views and sections: Projects, Files, Changes, Ask and the new panels as views; each side bar holds the sections the Operator chooses, and the core saves the layout.
 - [ ] Settings and themes: one settings file that the core keeps and the window follows, the settings in Search Everywhere, preset themes and a theme file.
