@@ -19,6 +19,7 @@ import type { Core } from "../core";
 import { textEdit } from "./edit";
 import { FileTexts } from "./files";
 import { isOutside } from "../code";
+import type { ShellKey } from "../shellKeys";
 import { connectThrough, type ServerAccess } from "./languages";
 import { setOpener, startEditor } from "./monaco";
 import { setUsageFinder } from "./navigation";
@@ -373,6 +374,13 @@ export class Editors implements Texts {
     this.shownEditor().focus();
   }
 
+  edit(key: ShellKey): boolean {
+    const ed = this.withKeys();
+    // Monaco's own command, which keeps the undo stack and the saved mark.
+    ed?.trigger("keyboard", key, null);
+    return ed !== null;
+  }
+
   cursor(): Cursor | null {
     const ed = this.shownEditor();
     const model = ed.getModel();
@@ -441,7 +449,12 @@ export class Editors implements Texts {
 
   /** Whether an editor of the room, or a side of the review, has the keys. */
   private hasKeys(): boolean {
-    return [this.editor, this.diff.getOriginalEditor(), this.diff.getModifiedEditor()].some((ed) => ed.hasTextFocus());
+    return this.withKeys() !== null;
+  }
+
+  /** The editor of the room, or the side of the review, that has the keys. */
+  private withKeys(): monaco.editor.ICodeEditor | null {
+    return [this.editor, this.diff.getOriginalEditor(), this.diff.getModifiedEditor()].find((ed) => ed.hasTextFocus()) ?? null;
   }
 
   /** Keeps where the Operator was in what shows, and shows nothing. */

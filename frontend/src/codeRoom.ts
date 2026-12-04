@@ -19,6 +19,7 @@ import { checkoutOf, isOutside, reduceCode, toSave, type CheckoutState, type Cod
 import { CoreError, type Changes, type Core, type FileChanges, type FileText, type Hit } from "./core";
 import type { ReviewPlace } from "./editor/diff";
 import type { ServerState } from "./editor/servers";
+import type { ShellKey } from "./shellKeys";
 
 /** Where the cursor is, the language of the file and the state of its language server; null for a language with none. */
 export interface Cursor {
@@ -83,6 +84,8 @@ export interface Texts {
    */
   travel(dir: string, step: 1 | -1): { path: string; at: Spot } | null;
   focus(): void;
+  /** Undoes or redoes in the editor that has the keys; false when none has them. */
+  edit(key: ShellKey): boolean;
   cursor(): Cursor | null;
   /** The selected code of the text on the screen (the right side of a review); null for none. */
   selection(): Selected | null;
@@ -414,6 +417,11 @@ export class CodeRoom {
 
   focus(): void {
     this.texts?.focus();
+  }
+
+  /** Undoes or redoes in the editor that has the keys; false when none has them. */
+  edit(key: ShellKey): boolean {
+    return this.texts?.edit(key) ?? false;
   }
 
   /** The selected code of the text on the screen; null for none. */

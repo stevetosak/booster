@@ -137,6 +137,9 @@ class FakeTexts implements Texts {
     return this.stepped;
   }
   focus(): void {}
+  edit(): boolean {
+    return false;
+  }
   cursor(): Cursor | null {
     return null;
   }

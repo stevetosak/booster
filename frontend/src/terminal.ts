@@ -120,6 +120,15 @@ export class AttachedTerminal {
     this.term.focus();
   }
 
+  hasKeys(): boolean {
+    return document.activeElement === this.term.textarea;
+  }
+
+  /** Sends data to the program as if typed. */
+  input(data: string): void {
+    this.term.input(data);
+  }
+
   async copy(): Promise<void> {
     const text = this.term.getSelection();
     if (text) await this.platform.copy(text);

@@ -24,6 +24,7 @@ import { NewSession } from "./NewSession";
 import { agentsFor, contextOf, openCounts, projectFor } from "./notes";
 import { wails } from "./platform";
 import { TerminalPool } from "./pool";
+import { routeShellKey, terminalInput, type KeyOwner } from "./shellKeys";
 import { Rail } from "./Rail";
 import { Recent, type FileAt } from "./Recent";
 import { SearchBar } from "./SearchBar";
@@ -156,6 +157,21 @@ export function App() {
     pool.current = p;
     return () => p.dispose();
   }, []);
+
+  // Undo and redo, which the shell takes before the page: the editor's, the program's, or a text field's.
+  const shownKind = shown?.kind;
+  useEffect(() => {
+    const terminal: KeyOwner = {
+      take: (k) => {
+        const t = pool.current?.shown();
+        if (!t?.hasKeys() || !shownKind) return false;
+        const data = terminalInput(shownKind, k);
+        if (data) t.input(data);
+        return true;
+      },
+    };
+    return wails.onShellKey((key) => routeShellKey(key, [{ take: (k) => code.edit(k) }, terminal], (k) => document.execCommand(k)));
+  }, [code, shownKind]);
 
   useLayoutEffect(() => {
     pool.current?.sync(ui.feed?.sessions.map((s) => s.id) ?? [], shown?.id ?? null);

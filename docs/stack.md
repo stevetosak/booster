@@ -96,6 +96,17 @@ laptop it limits EGL to Mesa before Wails starts, so the integrated GPU draws
 and the discrete one stays idle (decision of 2026-11-22). Whether the WebGL
 canvas or Wails' window setup is the second condition is open.
 
+Wails 3.1's GTK3 window takes Ctrl+Z and Ctrl+Shift+Z before WebKit gives
+them to the page: its key handler consumes them and, when the app binds
+neither, runs `document.execCommand('undo')`, the web view's own undo of a
+text field. Monaco reads that as a new edit, so its undo stack and the saved
+mark do not go back, and a terminal's program never gets Ctrl+Z. booster binds
+both keys in the window and sends them to the page as an event; the page gives
+them to the editor's own undo and redo, Ctrl+Z to a shell, and the web view's
+undo to any other text field (2026-12-04). An agent gets no Ctrl+Z: the core
+runs it with no shell above it, and Claude Code takes it as a suspend and then
+waits for a SIGCONT that nothing sends.
+
 ## Tauri or Wails
 
 Wails is the Go counterpart of Tauri: a Go backend, the system webview, and
