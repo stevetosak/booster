@@ -63,3 +63,23 @@ export function startDir(text: string, home: string): string {
   const dir = fullDir(text, home);
   return dir.length > 1 ? dir.replace(/\/+$/, "") : dir;
 }
+
+/** The folder that holds the most Projects, where a new one most likely goes; the home folder when there are none. Of two that hold as many, the first Project's. */
+export function projectsHome(dirs: readonly string[], home: string): string {
+  const count = new Map<string, number>();
+  let best = home;
+  let most = 0;
+  for (const dir of dirs) {
+    const parent = dir.slice(0, dir.lastIndexOf("/")) || "/";
+    const n = (count.get(parent) ?? 0) + 1;
+    count.set(parent, n);
+    if (n > most) [best, most] = [parent, n];
+  }
+  return best;
+}
+
+/** What Add Project's field holds first: a typed path as it is, else the typed name in the folder of the most Projects. */
+export function addProjectText(typed: string, dirs: readonly string[], home: string): string {
+  const t = typed.trim();
+  return /^[~/]/.test(t) ? t : firstText(projectsHome(dirs, home), home) + t;
+}

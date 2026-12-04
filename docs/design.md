@@ -48,7 +48,13 @@ every Project in the Operator's own order: a row moves by drag, or by
 Alt+Shift+Up and Down when it has the focus, and a new Project goes to the
 end. Rows never move by themselves. Each row carries one mark, the strongest
 agent state of the Project, and a count of its open notes. Switch Project and
-the Board keep the same order, so there is one order to learn.
+the Board keep the same order, so there is one order to learn. A + in the
+rail's header, a last row of Switch Project and a command of Search Everywhere
+open **Add a Project**: a path field with New session's folder completion and,
+under it, a line that says what Enter does, from the core's plan before
+anything changes (add the repository, make a repository, make the folder and a
+repository, or open the Project the folder is in, or why it cannot be one).
+The new Project opens with New session under its +.
 
 Below the Projects, under a rule, the last row is **Folders**: the sessions
 whose folder is in no Project, for work that belongs to no code base (an

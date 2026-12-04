@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { firstText, foundRows, parentOf, startDir, usedRows } from "./folders";
+import { addProjectText, firstText, foundRows, parentOf, projectsHome, startDir, usedRows } from "./folders";
 
 const home = "/home/op";
 
@@ -57,4 +57,22 @@ test.each([
   ["/", "/"],
 ])("firstText %j", (dir, want) => {
   expect(firstText(dir, home)).toBe(want);
+});
+
+test("projectsHome is the folder of the most Projects, the first one's on a tie, else home", () => {
+  const home = "/home/op";
+  expect(projectsHome(["/home/op/work/a", "/home/op/Projects/Active/b", "/home/op/Projects/Active/c"], home)).toBe("/home/op/Projects/Active");
+  expect(projectsHome(["/srv/x", "/home/op/y"], home)).toBe("/srv");
+  expect(projectsHome(["/top"], home)).toBe("/");
+  expect(projectsHome([], home)).toBe(home);
+});
+
+test("addProjectText puts a typed name in the Projects' folder and keeps a typed path", () => {
+  const home = "/home/op";
+  const dirs = ["/home/op/Projects/Active/booster"];
+  expect(addProjectText("", dirs, home)).toBe("~/Projects/Active/");
+  expect(addProjectText(" new-tool ", dirs, home)).toBe("~/Projects/Active/new-tool");
+  expect(addProjectText("~/elsewhere/x", dirs, home)).toBe("~/elsewhere/x");
+  expect(addProjectText("/srv/x", dirs, home)).toBe("/srv/x");
+  expect(addProjectText("", [], home)).toBe("~/");
 });

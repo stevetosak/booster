@@ -246,6 +246,18 @@ export interface FolderChoice {
   project?: string;
 }
 
+/** What adding a folder as a Project does, as the core tells it before anything changes. */
+export interface ProjectPlan {
+  /** The main checkout, or the folder that gets a repository. */
+  dir: string;
+  /** The Project's name, or the name of the Project the folder is in. */
+  name: string;
+  /** open: it is in a Project; add: its repository becomes one; init: it gets a repository first; make: the folder and a repository are made first. */
+  way?: "open" | "add" | "init" | "make";
+  /** Why the folder cannot be a Project; way is then empty. */
+  refused?: string;
+}
+
 /** A language of a checkout whose server the core starts. */
 export interface LanguageStatus {
   name: string;
@@ -485,8 +497,19 @@ export class Core {
     return this.call("GET", `/api/file?${new URLSearchParams({ path })}`);
   }
 
+  /** Adds the repository around a folder as a Project. */
   addProject(dir: string): Promise<{ name: string; dir: string }> {
     return this.call("POST", "/api/projects", { dir });
+  }
+
+  /** Adds a folder as a Project as addProject does; in no repository, the core first makes the folder and a repository in it. */
+  createProject(dir: string): Promise<{ name: string; dir: string }> {
+    return this.call("POST", "/api/projects", { dir, init: true });
+  }
+
+  /** What adding a folder, an absolute path, as a Project would do. */
+  projectPlan(dir: string, signal?: AbortSignal): Promise<ProjectPlan> {
+    return this.call("GET", `/api/folders/project?${new URLSearchParams({ dir })}`, undefined, signal);
   }
 
   private filePath(route: string, project: string, dir: string, path: string): string {
