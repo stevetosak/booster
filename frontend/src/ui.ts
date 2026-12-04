@@ -44,7 +44,7 @@ export interface UI {
   room: Room;
   /** The Project rail is shown, on the Board and in the agents' room. */
   rail: boolean;
-  /** The tool window of the code room: Files unless the Operator chose otherwise. */
+  /** The tool window of the code room: Files each time it comes in, unless the way in or the Operator chose another. */
   codeTool: Tool | null;
   /** The Notes pane on the Board is open; it starts folded. */
   notesPane: boolean;
@@ -179,20 +179,20 @@ export function reduce(ui: UI, a: Action): UI {
     case "room": {
       if (roomOf(ui) === null || !currentGroup(ui)?.project) return ui;
       const room = a.room ?? (ui.room === "code" ? "agents" : "code");
-      return { ...ui, room, search: false };
+      return { ...intoCode(ui, room), search: false };
     }
     case "code": {
       const group = groups(ui).find((g) => g.key === a.group);
       if (!group?.project) return ui;
       const chosen = a.session && group.sessions.some((s) => s.id === a.session) ? { ...ui.chosen, [group.key]: a.session } : ui.chosen;
-      return { ...ui, group: group.key, chosen, view: "sessions", room: "code", search: false, dialog: null };
+      return { ...intoCode(ui, "code"), group: group.key, chosen, view: "sessions", search: false, dialog: null };
     }
     case "notesPane":
       return { ...ui, notesPane: a.shown ?? !ui.notesPane };
     case "ask": {
       const room = roomOf(ui);
       if (room === null || !currentGroup(ui)?.project) return ui;
-      if (room === "agents") return a.shown === false ? ui : { ...ui, room: "code", ask: true, search: false };
+      if (room === "agents") return a.shown === false ? ui : { ...intoCode(ui, "code"), ask: true, search: false };
       return { ...ui, ask: a.shown ?? !ui.ask };
     }
     case "move": {
@@ -211,9 +211,15 @@ export function reduce(ui: UI, a: Action): UI {
 function codeTool(ui: UI, tool: "files" | "changes", shown: boolean | undefined): UI {
   const room = roomOf(ui);
   if (room === null || !currentGroup(ui)?.project) return ui;
-  if (room === "agents") return shown === false ? ui : { ...ui, room: "code", codeTool: tool, search: false };
+  if (room === "agents") return shown === false ? ui : { ...intoCode(ui, "code"), codeTool: tool, search: false };
   const show = shown ?? ui.codeTool !== tool;
   return { ...ui, codeTool: show ? tool : ui.codeTool === tool ? null : ui.codeTool };
+}
+
+/** Goes to a room; the code room comes in with Files, and keeps its tool while it stays. */
+function intoCode(ui: UI, room: Room): UI {
+  if (room !== "code" || roomOf(ui) === "code") return { ...ui, room };
+  return { ...ui, room, codeTool: "files" };
 }
 
 /** Shows a session, at once or as soon as the feed has it. */

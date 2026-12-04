@@ -205,6 +205,18 @@ describe("the rooms", () => {
     expect(toolOf(run(code, { type: "files" }, { type: "room" }))).toBe("projects");
   });
 
+  test("the code room comes in with Files and keeps the Operator's tool while it stays", () => {
+    const changes = run(start("a@p"), { type: "room", room: "code" }, { type: "changes" });
+    expect(toolOf(run(changes, { type: "room" }, { type: "room" }))).toBe("files");
+    expect(toolOf(run(changes, { type: "room", room: "code" }))).toBe("changes");
+    const none = run(start("a@p"), { type: "room", room: "code" }, { type: "files" });
+    expect(toolOf(run(none, { type: "room" }, { type: "ask" }))).toBe("files");
+    expect(toolOf(run(none, { type: "room" }, { type: "code", group: "p" }))).toBe("files");
+    expect(toolOf(run(none, { type: "code", group: "p" }))).toBeNull(); // a file opened in the room
+    expect(toolOf(run(none, { type: "room" }, { type: "changes" }))).toBe("changes"); // the review's way in
+    expect(toolOf(run(none, { type: "view", view: "board" }, { type: "view", view: "board" }))).toBeNull(); // back from the Board
+  });
+
   test("Files from the agents' room goes to the code room", () => {
     const ui = run(start("a@p"), { type: "rail", shown: false }, { type: "files" });
     expect(roomOf(ui)).toBe("code");
