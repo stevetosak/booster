@@ -35,6 +35,7 @@
           <li>Ctrl+, opens Settings; a theme there changes the window at once.</li>
           <li>Shift Shift opens Search Everywhere; Tab moves between its tabs. Enter on an Output hit opens the transcript.</li>
           <li>In Files, <em>Written order</em> numbers the files that a session wrote.</li>
+          <li>Compare the three looks of Agents and shells with the buttons under <em>Go to</em>. In A, hover a session for its details.</li>
         </ul>
       </section>
       <section>
@@ -53,6 +54,12 @@
       <button type="button" data-go="settings">Settings</button>
       <button type="button" data-go="search">Search: Output</button>
       <button type="button" data-go="reset">Reset the layout</button>
+    </nav>
+    <nav class="jump looks" aria-label="Agents and shells, three looks">
+      <span>Agents and shells</span>
+      <button type="button" data-go="look:a" aria-pressed="true">A, a tree and a card on hover</button>
+      <button type="button" data-go="look:b" aria-pressed="false">B, a list and a foot</button>
+      <button type="button" data-go="look:c" aria-pressed="false">C, two lines a session</button>
     </nav>
   </header>
   <div class="frame" id="frame"></div>

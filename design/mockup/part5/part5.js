@@ -104,7 +104,7 @@
     { group: "Layout", key: "layout", name: "Where each view sits", ds: "Drag a view's button to another group, or use its menu; the window writes the slot here.", kind: "map" },
     { group: "Agents", key: "agents.statusLine", name: "Read Claude Code's status line", ds: "booster puts a tap in front of your status line command, to show the model, the context and the limits. Your status line shows as before.", kind: "switch", value: true },
     { group: "Agents", key: "agents.subagents", name: "Show subagents", ds: "The subagents that run, under their agent in Agents and shells.", kind: "switch", value: true },
-    { group: "Agents", key: "agents.limits", name: "Show the account's limits", ds: "The 5-hour and 7-day limits at the foot of Agents and shells.", kind: "switch", value: true },
+    { group: "Agents", key: "agents.limits", name: "Show the account's limits", ds: "The 5-hour and 7-day limits in the status bar.", kind: "switch", value: true },
     { group: "Agents", key: "sessions.kind", name: "New session starts", ds: "What runs first in New session's menu.", kind: "value", value: "Claude Code" },
     { group: "Ask about code", key: "ask.model", name: "Model", ds: "The model of the read-only run.", kind: "value", value: "Opus" },
     { group: "Ask about code", key: "ask.effort", name: "Effort", ds: "How long it thinks before it answers.", kind: "value", value: "medium" },
@@ -166,6 +166,8 @@
     split: { left: 0.55, right: 0.5 },
     bottomH: 200,
     session: "s1",
+    look: "a",
+    card: null,
     transcript: null,
     order_on: false,
     note: "n4",
@@ -211,6 +213,7 @@
       ${S.search ? search() : ""}
       ${S.menu ? menu() : ""}
     </div>`;
+    placeCard();
     if (S.search) {
       const f = frame.querySelector("#sq");
       f.focus();
@@ -301,7 +304,10 @@
     else if (S.place === "notes") items = `<span class="item">8 open notes, 1 sent</span>`;
     else items = `<span class="item">~/.config/booster/settings.json</span>`;
     const code = S.place === "code" ? `<span class="item">Ln 64, Col 2</span><span class="item">Go</span><span class="item">gopls</span>` : "";
-    return `<footer class="statusbar">${panel}${items}<span class="fill"></span>${code}
+    const limits = S.values["agents.limits"] !== false
+      ? `<span class="item sb-limits" title="The Claude account's limits, from Claude Code's status line: 31% of the 5 hours, which reset at 17:40; 58% of the 7 days">5h ${meter(31)} 31%<span class="gap"></span>7d ${meter(58)} 58%</span>`
+      : "";
+    return `<footer class="statusbar">${panel}${items}<span class="fill"></span>${code}${limits}
       <span class="item"><span class="state working"></span>2 working</span>
       <button class="item waiting" type="button" data-session="s2">${ic("hand")}1 waiting</button>
     </footer>`;
@@ -414,46 +420,92 @@
     return `${orderBar()}<p class="changes-head">Since <strong>main</strong>, by the sessions Part 5 design and Theme presets</p><div class="scroll"><ul>${rows}</ul></div>`;
   }
 
+  // Agents and shells in three looks to compare. A: one row per session, its running subagents under
+  // it, a context ring at its end, the details in a card on hover. B: one row per session, the details
+  // of the session on the screen at the view's foot. C: two lines per session, like a status line.
+  const LOOKS = ["a", "b", "c"];
+  const isAgent = (s) => s.kind !== "shell";
+  const meter = (p) => `<span class="meter" style="--p:${p}%"><i></i></span>`;
+  const ring = (s) =>
+    `<span class="ring${s.ctx >= 80 ? " high" : ""}" title="Context ${s.ctx}%, ${s.ctxOf}"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" pathLength="100"/><circle class="v" cx="8" cy="8" r="6" pathLength="100" stroke-dasharray="${s.ctx} 100" transform="rotate(-90 8 8)"/></svg></span>`;
+
   function agentsView() {
-    const limits = `<div class="limits" title="The Claude account's limits, from Claude Code's status line">
-      <span class="kv">5h <span class="meter" style="--p:31%"><i></i></span>31%, resets 17:40</span>
-      <span class="kv">7d <span class="meter" style="--p:58%"><i></i></span>58%</span></div>`;
-    if (inProject()) {
-      const mine = SESSIONS.filter((s) => s.project === "booster");
-      return `<div class="scroll agents">${mine.map((s) => agentRow(s, s.id === S.session)).join("")}</div>${limits}`;
+    let body;
+    if (inProject()) body = SESSIONS.filter((s) => s.project === "booster").map(agentRow).join("");
+    else {
+      const groups = [...new Set(SESSIONS.map((s) => s.project))];
+      body = groups.map((p) => `<h3>${p}</h3>${SESSIONS.filter((s) => s.project === p).map(agentRow).join("")}`).join("");
     }
-    const groups = [...new Set(SESSIONS.map((s) => s.project))];
-    return `<div class="scroll agents">${groups
-      .map((p) => `<h3>${p}</h3>${SESSIONS.filter((s) => s.project === p).map((s) => agentRow(s, false)).join("")}`)
-      .join("")}</div>${limits}`;
+    const foot = S.look === "b" && inProject() ? agentFoot(shown()) : "";
+    return `<div class="scroll agents look-${S.look}">${body}</div>${foot}`;
   }
 
-  function agentRow(s, open) {
+  function agentRow(s) {
     const kind = s.kind === "pi" ? ic("pi") : s.kind === "shell" ? ic("squareTerminal") : "";
     const mark = s.kind === "shell" ? "shell" : s.state;
-    return `<div class="agent ${s.state}" role="button" tabindex="0" data-session="${s.id}" aria-current="${open}" title="Go to the session">
-      <span class="top"><span class="state ${mark}"></span><span class="name">${esc(s.name)}</span>${kind}<span class="br">${esc(s.branch)}</span></span>
-      <span class="now">${s.now}</span>
-      ${open ? details(s) : ""}
+    const current = inProject() && s.id === S.session;
+    let end = "";
+    let below = "";
+    if (S.look === "a") {
+      end = isAgent(s) ? ring(s) : "";
+      if (S.values["agents.subagents"] !== false)
+        below = (s.subs ?? []).map((x) => `<span class="sub"><span class="state ${x.state}"></span><span class="t">${esc(x.type)}</span><span class="w">${esc(x.what)}</span></span>`).join("");
+    } else if (S.look === "c" && isAgent(s)) {
+      const subs = s.subs.length ? `<span class="n" title="${s.subs.length} subagent running">${ic("bot")}${s.subs.length}</span>` : "";
+      below = `<span class="facts"><span class="mo">${esc(s.model)}${s.effort ? `, ${s.effort}` : ""}</span>${subs}<span class="cx" title="Context ${s.ctx}%, ${s.ctxOf}">${meter(s.ctx)}<span>${s.ctx}%</span></span></span>`;
+    }
+    return `<div class="agent ${s.state}" role="button" tabindex="0" data-session="${s.id}" aria-current="${current}"${S.look === "a" ? " data-card" : ' title="Go to the session"'}>
+      <span class="top"><span class="state ${mark}"></span><span class="name">${esc(s.name)}</span>${kind}<span class="br">${esc(s.branch)}</span>${end}</span>${below}
     </div>`;
   }
 
-  function details(s) {
-    if (s.kind === "shell") return `<div class="details"><span class="line"><span class="v">zsh</span> in ~/Projects/Active/booster; the command has run for ${s.time}</span></div>`;
-    const effort = s.effort ? `, ${s.effort} effort` : "";
-    const time = s.time ? `; ${s.state === "working" ? "working for" : "ran"} ${s.time}` : "";
-    const subs = s.subs.length
-      ? `<span class="lbl">Subagents</span><ul class="subs">${s.subs.map((x) => `<li><span class="state ${x.state}"></span><span class="t">${esc(x.type)}</span><span class="w">${esc(x.what)}</span></li>`).join("")}${s.subsDone ? `<li class="lbl">${s.subsDone} more finished</li>` : ""}</ul>`
+  // The facts of one session: whole in A's card, short in B's foot, which is as narrow as the side.
+  function facts(s, short) {
+    if (!isAgent(s)) return `<dt>Shell</dt><dd>zsh in ~/Projects/Active/${esc(s.project)}</dd><dt>Now</dt><dd>${s.now}${s.time ? `<span class="m">, for ${s.time}</span>` : ""}</dd>`;
+    const subs = s.subs.length || s.subsDone
+      ? `<dt>Subagents</dt><dd>${s.subs.map((x) => `<span class="state ${x.state}"></span>${esc(x.type)}`).join(", ")}${s.subsDone ? `<span class="m">${s.subs.length ? ", " : ""}${s.subsDone} finished</span>` : ""}</dd>`
       : "";
-    const shown3 = s.wrote.slice(0, 3);
-    const wrote = s.wrote.length
-      ? `<span class="lbl">Wrote, newest first</span><ul class="wrote">${shown3.map(([f, t], i) => `<li>${i === 0 && s.id === "s1" ? '<span class="wmark"></span>' : ""}<span class="f" title="${esc(f)}">${esc(f.split("/").pop())}</span><span class="when">${t}</span></li>`).join("")}${s.wrote.length > 3 ? `<li class="lbl">${s.wrote.length - 3} more</li>` : ""}</ul>`
-      : "";
-    return `<div class="details">
-      <span class="line"><span class="v">${esc(s.model)}</span>${effort}${time}</span>
-      <span class="kv"><span class="lbl">Context</span><span class="meter" style="--p:${s.ctx}%"><i></i></span><span class="v">${s.ctx}%</span><span>${s.ctxOf}</span></span>
-      ${subs}${wrote}
-    </div>`;
+    const n = s.wrote.length;
+    const wrote = !n ? "" : short
+      ? `<dt>Wrote</dt><dd>${n} ${n === 1 ? "file" : "files"}</dd>`
+      : `<dt>Wrote</dt><dd>${n} ${n === 1 ? "file" : "files"}<span class="m">, the last <code>${esc(s.wrote[0][0].split("/").pop())}</code></span></dd>`;
+    return `<dt>Now</dt><dd>${s.now}</dd>
+      <dt>Model</dt><dd>${esc(s.model)}${s.effort ? `<span class="m">, ${s.effort} effort</span>` : ""}</dd>
+      <dt>Context</dt><dd>${meter(s.ctx)} ${s.ctx}%${short ? "" : `<span class="m">, ${s.ctxOf}</span>`}</dd>
+      ${subs}${wrote}`;
+  }
+
+  function agentFoot(s) {
+    return `<div class="agent-foot"><dl>${facts(s, true)}</dl></div>`;
+  }
+
+  function card(s) {
+    const mark = s.kind === "shell" ? "shell" : s.state;
+    return `<div class="hovercard" role="tooltip"><div class="hc-head"><span class="state ${mark}"></span><strong>${esc(s.name)}</strong><span class="br">${esc(s.branch)}</span></div><dl>${facts(s)}</dl></div>`;
+  }
+
+  // A's card sits beside the row, outside the side bar, so the list keeps its place.
+  function placeCard() {
+    frame.querySelector(".hovercard")?.remove();
+    if (!S.card || S.look !== "a") return;
+    const row = frame.querySelector(`.agent[data-session="${S.card}"]`);
+    if (!row) return;
+    const win = frame.querySelector(".p5win");
+    win.insertAdjacentHTML("beforeend", card(session(S.card)));
+    const c = win.lastElementChild;
+    const w = win.getBoundingClientRect();
+    const r = row.getBoundingClientRect();
+    const host = row.closest(".p5side, .p5view.bottom").getBoundingClientRect();
+    let x, y;
+    if (row.closest(".p5view.bottom")) {
+      x = r.left - w.left;
+      y = r.top - w.top - c.offsetHeight - 6;
+    } else {
+      x = row.closest(".p5side.right") ? host.left - w.left - c.offsetWidth - 6 : host.right - w.left + 6;
+      y = Math.min(r.top - w.top, w.height - c.offsetHeight - 36);
+    }
+    c.style.left = `${x}px`;
+    c.style.top = `${y}px`;
   }
 
   function notesView() {
@@ -954,7 +1006,7 @@ A theme names only what it changes; the rest comes from "from".`;
   }
 
   function resetLayout() {
-    const keep = { place: S.place, theme: S.theme, session: S.session, note: S.note, values: S.values, setGroup: S.setGroup };
+    const keep = { place: S.place, theme: S.theme, session: S.session, look: S.look, note: S.note, values: S.values, setGroup: S.setGroup };
     S = { ...fresh(), ...keep };
     render();
   }
@@ -1064,6 +1116,20 @@ A theme names only what it changes; the rest comes from "from".`;
       S.transcript = null;
       render();
     }
+  });
+
+  function cardFor(target) {
+    if (S.look !== "a") return;
+    const id = target.closest(".agent[data-card]")?.dataset.session ?? null;
+    if (id === S.card || (!id && target.closest(".hovercard"))) return;
+    S.card = id;
+    placeCard();
+  }
+  frame.addEventListener("mouseover", (ev) => cardFor(ev.target));
+  frame.addEventListener("focusin", (ev) => cardFor(ev.target));
+  frame.addEventListener("mouseleave", () => {
+    S.card = null;
+    placeCard();
   });
 
   frame.addEventListener("contextmenu", (ev) => {
@@ -1252,12 +1318,17 @@ A theme names only what it changes; the rest comes from "from".`;
 
   // ---------------------------------------------------------------- The page's own buttons, and ?do= for a shot
 
-  document.querySelector(".jump").addEventListener("click", (ev) => {
-    const b = ev.target.closest("[data-go]");
-    if (!b) return;
-    act(b.dataset.go);
-    frame.scrollIntoView({ block: "nearest" });
-  });
+  for (const nav of document.querySelectorAll(".jump"))
+    nav.addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-go]");
+      if (!b) return;
+      act(b.dataset.go);
+      frame.scrollIntoView({ block: "nearest" });
+    });
+
+  function showLook() {
+    for (const b of document.querySelectorAll("[data-go^='look:']")) b.setAttribute("aria-pressed", String(b.dataset.go === `look:${S.look}`));
+  }
 
   function act(a) {
     const [what, arg] = a.split(":");
@@ -1312,6 +1383,18 @@ A theme names only what it changes; the rest comes from "from".`;
         S.session = arg;
         render();
         return;
+      case "look":
+        S.look = LOOKS.includes(arg) ? arg : "a";
+        S.card = null;
+        if (S.place !== "board" && !inProject()) S.place = "agents";
+        S.open[S.place][slotOf("agents")] = "agents";
+        showLook();
+        render();
+        return;
+      case "card":
+        S.card = arg;
+        render();
+        return;
       default:
         S.transcript = null;
         go(what);
@@ -1321,5 +1404,6 @@ A theme names only what it changes; the rest comes from "from".`;
   const params = new URLSearchParams(location.search);
   if (params.has("only")) document.body.dataset.only = "1";
   render();
+  showLook();
   for (const a of (params.get("do") ?? "").split(",").filter(Boolean)) act(a);
 })();

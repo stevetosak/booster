@@ -15,6 +15,8 @@ body { user-select: text; background: var(--color-paper-deep); }
 .jump button { height: 28px; padding-inline: var(--space-sm); border-radius: var(--radius-ctl); color: var(--color-ink-2); }
 .jump button:hover { background: var(--color-paper-3); color: var(--color-ink); }
 .jump button:active { background: var(--color-paper-4); }
+.jump button[aria-pressed="true"] { background: var(--color-accent-soft); color: var(--color-accent); }
+.jump + .jump { margin-top: var(--space-sm); }
 .frame { position: relative; width: 1400px; height: 900px; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 1px var(--color-rule-strong); }
 body[data-only] .page { padding: 0; margin: 0; max-width: none; }
 body[data-only] .intro { display: none; }
@@ -68,32 +70,54 @@ body[data-only] .frame { border-radius: 0; box-shadow: none; }
 
 /* Agents and shells: a row per session; the one on the screen opens into its details. */
 .agents h3 { display: flex; align-items: baseline; gap: var(--space-xs); padding: var(--space-xs) var(--space-xs) var(--space-3xs); color: var(--color-muted); font-size: var(--text-xs); font-weight: 600; }
-.agent { display: flex; flex-direction: column; width: 100%; padding: var(--space-2xs) var(--space-xs); border-radius: var(--radius-ctl); color: var(--color-ink-2); transition: background-color var(--dur-micro) var(--ease-out); }
+.agent { display: flex; flex-direction: column; justify-content: center; width: 100%; min-height: var(--h-row); padding: var(--space-3xs) var(--space-xs); border-radius: var(--radius-ctl); color: var(--color-ink-2); transition: background-color var(--dur-micro) var(--ease-out); }
 .agent:hover { background: var(--color-paper-3); }
 .agent[aria-current="true"] { background: var(--color-paper); box-shadow: inset 2px 0 0 var(--color-accent); }
-.agent .top { display: flex; align-items: center; gap: var(--space-xs); min-height: 20px; }
+.agent .top { display: flex; align-items: center; gap: var(--space-xs); min-height: 22px; }
 .agent .top .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-ink); }
-.agent .top .br { margin-left: auto; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-muted); font-size: var(--text-xs); }
-.agent .top svg { width: 13px; height: 13px; color: var(--color-muted); }
-.agent .now { padding-left: var(--space-md); color: var(--color-muted); font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.agent .now code { color: var(--color-ink-2); }
-.agent.waiting .now { color: var(--color-waiting); }
-.agent .details { display: flex; flex-direction: column; gap: var(--space-2xs); padding: var(--space-2xs) 0 var(--space-3xs) var(--space-md); font-size: var(--text-xs); color: var(--color-muted); }
-.agent .kv { display: flex; align-items: center; gap: var(--space-xs); white-space: nowrap; }
-.agent .line { display: block; }
-.agent .kv .v { color: var(--color-ink-2); }
-.meter { display: inline-block; flex: none; width: 72px; height: 4px; border-radius: var(--radius-pill); background: var(--color-paper-4); overflow: hidden; }
+.agent .top .br { margin-left: auto; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-faint); font-size: var(--text-xs); }
+.agent .top > svg { width: 13px; height: 13px; flex: none; color: var(--color-muted); }
+.meter { display: inline-block; flex: none; width: 72px; height: 4px; border-radius: var(--radius-pill); background: var(--color-paper-4); overflow: hidden; vertical-align: middle; }
 .meter i { display: block; height: 100%; width: var(--p, 0%); background: var(--color-ink-2); }
-.agent .subs, .agent .wrote { display: flex; flex-direction: column; gap: var(--space-3xs); margin-left: 3px; padding-left: var(--space-xs); border-left: var(--rule-hair) solid var(--color-rule-strong); }
-.agent .subs li, .agent .wrote li { display: flex; align-items: center; gap: var(--space-xs); min-width: 0; }
-.agent .subs .t { color: var(--color-ink-2); }
-.agent .subs .w, .agent .wrote .f { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.agent .wrote .f { font-family: var(--font-code); color: var(--color-ink-2); }
-.agent .wrote .when { margin-left: auto; }
-.agent .lbl { color: var(--color-faint); }
-.limits { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-md); padding: var(--space-xs) var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); color: var(--color-muted); font-size: var(--text-xs); flex: none; }
-.limits .kv { display: inline-flex; align-items: center; gap: var(--space-xs); }
-.limits .meter { width: 48px; }
+
+/* A: the context ring, and the running subagents under their agent. */
+.agent .ring { flex: none; display: grid; width: 14px; height: 14px; }
+.agent .ring svg { width: 14px; height: 14px; }
+.agent .ring circle { fill: none; stroke: var(--color-paper-4); stroke-width: 3; }
+.agent .ring circle.v { stroke: var(--color-muted); }
+.agent .ring.high circle.v { stroke: var(--color-waiting); }
+.agent .sub { display: flex; align-items: center; gap: var(--space-xs); min-height: 22px; margin-left: 3px; padding-left: 13px; border-left: var(--rule-hair) solid var(--color-rule-strong); font-size: var(--text-xs); color: var(--color-muted); }
+.agent .sub .state { width: 6px; height: 6px; }
+.agent .sub .t { color: var(--color-ink-2); }
+.agent .sub .w { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hovercard { position: absolute; z-index: var(--z-dropdown); width: 320px; padding: var(--space-sm); border-radius: var(--radius-pop); background: var(--color-paper-2); box-shadow: inset 0 0 0 1px var(--color-rule-strong), 0 10px 28px oklch(0 0 0 / 0.4); font-size: var(--text-xs); pointer-events: auto; }
+.hovercard .hc-head { display: flex; align-items: center; gap: var(--space-xs); margin-bottom: var(--space-xs); font-size: var(--text-sm); }
+.hovercard .hc-head strong { font-weight: 600; }
+.hovercard .hc-head .br { margin-left: auto; color: var(--color-muted); font-size: var(--text-xs); }
+
+/* A's card and B's foot: the facts of one session. */
+.agent-foot { flex: none; padding: var(--space-xs) var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-xs); }
+.agent-foot dl, .hovercard dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2xs) var(--space-sm); }
+.agent-foot dt, .hovercard dt { color: var(--color-faint); }
+.agent-foot dd, .hovercard dd { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-ink-2); }
+.hovercard dd { white-space: normal; overflow-wrap: anywhere; }
+.agent-foot dd .m, .hovercard dd .m { color: var(--color-muted); }
+.agent-foot dd .meter, .hovercard dd .meter { width: 56px; }
+.agent-foot dd .state, .hovercard dd .state { display: inline-block; width: 6px; height: 6px; margin-right: var(--space-2xs); vertical-align: middle; }
+
+/* C: a second line per agent, like its status line. */
+.agent .facts { display: flex; align-items: center; gap: var(--space-xs); min-height: 18px; padding-left: var(--space-md); font-size: var(--text-xs); color: var(--color-muted); white-space: nowrap; }
+.agent .facts .meter { width: 40px; }
+.agent .facts .mo { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.agent .facts .n { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; }
+.agent .facts .cx { display: inline-flex; align-items: center; gap: var(--space-2xs); width: 76px; flex: none; justify-content: flex-end; }
+.agent .facts .mo + .cx { margin-left: auto; }
+.agent .facts .n svg { width: 12px; height: 12px; }
+
+/* The account's limits, in the status bar. */
+.statusbar .sb-limits { gap: var(--space-2xs); color: var(--color-muted); }
+.statusbar .sb-limits .meter { width: 28px; }
+.statusbar .sb-limits .gap { width: var(--space-xs); }
 
 /* What the agents wrote: the last file's mark, and the order on demand. */
 .wmark { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--color-working); }
