@@ -1,11 +1,12 @@
 import { ArrowDown, ArrowUp, ChevronRight, FileCode, GitCompare, Lock, TriangleAlert, X } from "lucide-react";
-import { Fragment, useSyncExternalStore, type RefObject } from "react";
+import { Fragment, useSyncExternalStore } from "react";
 import { reviewNote } from "./changes";
 import { foldersAround, isOutside, parentOf, type CheckoutState, type OpenFile } from "./code";
 import type { CodeRoom, CodeSnapshot } from "./codeRoom";
 import type { Changes } from "./core";
 import { placeText } from "./editor/diff";
 import { keepFocus } from "./input";
+import { Kept } from "./Kept";
 
 interface Props {
   /** The checkout on the screen. */
@@ -16,7 +17,7 @@ interface Props {
   /** Where the review on the screen is: it changes with the cursor. */
   room: Pick<CodeRoom, "subscribeCursor" | "reviewPlace">;
   /** Where Monaco lives: the same element for the window's life. */
-  host: RefObject<HTMLDivElement>;
+  host: HTMLElement;
   onSelect(path: string): void;
   onClose(path: string): void;
   /** Shows a folder of the breadcrumb in Files. */
@@ -53,10 +54,9 @@ export function CodeView({ checkout, editor, changes, room, host, onSelect, onCl
           </span>
         </div>
       )}
-      <div className="code-host">
-        <div className="monaco" ref={host} />
+      <Kept className="code-host" element={host}>
         {note && <div className="code-note">{note}</div>}
-      </div>
+      </Kept>
     </>
   );
 }

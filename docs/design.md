@@ -247,6 +247,13 @@ core does not answer, a banner over the main area says so, counts down to the
 window's next start of the core with a Try now button, and the status bar
 shows Core lost; the sessions come back when the core does.
 
+A part of the window that fails to draw (a tool window, the main area, the
+Ask drawer, a bar, a dialog, or the whole window) shows in its place what
+failed, with Try again and Reload the window, and the rest of the window goes
+on. Another place, such as another session or file, draws the part again. The
+terminals and the editor live in elements that outlive the part, so Try again
+gets them back as they were, and a reload saves the files with edits first.
+
 ## What the core needs
 
 Most of the frame reads what the core already serves: Projects, sessions and

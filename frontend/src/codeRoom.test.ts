@@ -182,6 +182,15 @@ test("a file opens, and an edit is saved when the editor loses the keys", async 
   expect(file("main.go")).toMatchObject({ dirty: false, saving: false, version: version("two\n") });
 });
 
+test("the room's end sends the edits it holds to the core", async () => {
+  const { r, disk, texts } = await room({ "main.go": "one\n" });
+  await r.open("main.go");
+  texts.type("main.go", "two\n");
+  r.dispose();
+  await settle();
+  expect(disk.saves).toEqual([{ path: "main.go", text: "two\n", base: version("one\n") }]);
+});
+
 test("the tree reads the top folder when the room shows, and a folder when it opens", async () => {
   const { r } = await room({ "a/b.go": "", "c.go": "" });
   expect(checkoutOf(r.snapshot().code, dir).tree.entries[""]).toEqual([{ name: "a", dir: true }, { name: "c.go" }]);

@@ -393,6 +393,11 @@ export class CodeRoom {
     await Promise.all(toSave(checkoutOf(this.snap.code, dir)).map((f) => this.save(dir, f.path)));
   }
 
+  /** Saves every checkout's files that hold edits and may be saved now. */
+  async saveEvery(): Promise<void> {
+    await Promise.all(Object.keys(this.snap.code).map((dir) => this.saveAll(dir)));
+  }
+
   /** The Operator takes the text on disk over the editor's edits. */
   async takeDisk(path: string): Promise<void> {
     const place = this.place;
@@ -429,9 +434,12 @@ export class CodeRoom {
     return this.texts?.selection() ?? null;
   }
 
+  /** Ends the editor; the edits it holds are sent to the core first. */
   dispose(): void {
+    void this.saveEvery();
     clearTimeout(this.idle);
     this.texts?.dispose();
+    this.texts = null;
   }
 
   private readonly events: TextEvents = {

@@ -12,3 +12,25 @@
 .banner > span { flex: 1; min-width: 0; }
 .banner .btn { margin-left: auto; height: 28px; }
 .lost-note { position: absolute; right: var(--space-sm); top: var(--space-sm); z-index: var(--z-raised); padding: var(--space-2xs) var(--space-sm); border-radius: var(--radius-ctl); background: var(--color-paper-3); color: var(--color-ink-2); }
+
+/* A part of the window that failed to draw: what failed, Try again and Reload the window. */
+.fault {
+  display: flex; flex-direction: column; align-items: center; gap: var(--space-xs); width: 100%; max-width: 520px; min-height: 0; overflow-y: auto;
+  margin: 12dvh auto 0; padding: 0 var(--space-md) var(--space-md); text-align: center; color: var(--color-muted);
+}
+.fault > svg.lucide { width: 22px; height: 22px; color: var(--color-stop); }
+.fault strong { color: var(--color-ink); font-weight: 600; }
+.fault .message { color: var(--color-ink-2); overflow-wrap: anywhere; }
+.fault .actions { display: flex; gap: var(--space-xs); margin-top: var(--space-xs); }
+.fault details { align-self: stretch; margin-top: var(--space-xs); text-align: left; }
+.fault summary { width: max-content; margin-inline: auto; cursor: pointer; font-size: var(--text-xs); }
+.fault pre {
+  max-height: 30dvh; overflow: auto; margin: var(--space-xs) 0 0; padding: var(--space-xs); border-radius: var(--radius-ctl);
+  background: var(--color-paper-deep); color: var(--color-ink-2); font-family: var(--font-code); font-size: var(--text-xs);
+  white-space: pre-wrap; overflow-wrap: anywhere; user-select: text;
+}
+.dialog .fault { margin: 0; max-width: none; padding: var(--space-xs) 0 0; }
+.fault.line { flex: 1; flex-direction: row; max-width: none; margin: 0; padding: 0 var(--space-xs); overflow: hidden; text-align: left; color: var(--color-ink-2); }
+.fault.line > svg.lucide { width: 16px; height: 16px; }
+.fault.line > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.statusbar .fault.line .btn.sm { height: 22px; }
