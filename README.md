@@ -158,9 +158,15 @@ list; its Changed view lists the files the agents changed last in every
 checkout with a session, and Enter there opens the file's review. A file of
 another checkout opens in the code room through a session that runs there. The
 core keeps the recent list in `$XDG_STATE_HOME/booster/recent.json`: the last
-30 sessions, 50 files and 20 folders. In Folders, New session completes the
-folder as it is typed, lists the folders used before, and adds a repository as
-a Project with Alt+A.
+30 sessions, 50 files and 20 folders.
+
+New session (Ctrl+Shift+T or the + after the tabs) drops a menu from the +: the
+checkouts as chips, the one on the screen first (Left and Right, or Tab, pick
+one), then what runs, each with how many of its sessions run there. 1, 2 and 3
+start Claude Code, pi or a shell at once; Up, Down and Enter, or a click, do
+too. In Folders a folder field takes the chips' place: it completes the folder
+as it is typed, lists the folders used before, and adds a repository as a
+Project with Alt+A; Tab turns what runs and Enter starts it.
 
 The window takes only these keys, by their place on the keyboard, so they are
 the same with a Cyrillic layout; every other key goes to the program.

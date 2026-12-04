@@ -266,9 +266,13 @@ export function App() {
     what.catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   }, []);
 
+  /** The + of the tab strip, which New session drops from while it is on the screen. */
+  const newButton = useRef<HTMLButtonElement>(null);
   const openNew = useCallback((groupName: string, dir?: string) => {
     events.current?.refresh(); // a worktree may be new
-    dispatch({ type: "dialog", dialog: { kind: "new", group: groupName, dir } });
+    const plus = newButton.current?.getBoundingClientRect();
+    const at = plus ? { x: plus.left, y: plus.bottom + 2 } : undefined;
+    dispatch({ type: "dialog", dialog: { kind: "new", group: groupName, dir, at } });
   }, []);
 
   /** Ends sessions; when an agent among them works or waits, after a yes. */
@@ -649,6 +653,8 @@ export function App() {
                 onRenamed={renamed}
                 onMenu={(id, x, y) => dispatch({ type: "dialog", dialog: { kind: "tabMenu", session: id, x, y } })}
                 onNew={() => openNew(group.key, currentSession(ui)?.worktree)}
+                newRef={newButton}
+                newOpen={dialog?.kind === "new"}
                 changes={group.project ? changeTotals : null}
                 onReview={reviewAll}
               />
@@ -829,6 +835,7 @@ export function App() {
             core={core}
             group={all.find((g) => g.key === dialog.group) ?? null}
             preferred={dialog.dir}
+            at={dialog.at}
             home={params.home}
             forNote={dialog.note !== undefined}
             now={now}

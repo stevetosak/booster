@@ -6,8 +6,8 @@ import { moveItem } from "./rail";
 
 export type Dialog =
   | { kind: "switch" }
-  /** With a note, the new agent gets it as its first prompt. */
-  | { kind: "new"; group: string; dir?: string; note?: string }
+  /** With a note, the new agent gets it as its first prompt. It drops from the point at, the + of the tab strip, if given. */
+  | { kind: "new"; group: string; dir?: string; note?: string; at?: { x: number; y: number } }
   /** The name of a session's tab, as a field in the tab. */
   | { kind: "rename"; session: string }
   /** The menu of a session's tab, at the point of the right click. */

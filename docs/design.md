@@ -63,10 +63,18 @@ A **Project** fills the window with one of its two rooms, one key apart:
   close) and the selected session's terminal. A tab is renamed in place (a
   double click or Ctrl+Shift+R), and a right click opens its menu: Rename,
   Close, Close others, and a new session in the same checkout. New session
-  (Ctrl+Shift+T or the + after the tabs) picks what runs (Claude Code, pi or
-  a shell) and the checkout: the main one or a worktree. A button at the end
-  of the tab strip counts the worktree's changes ("4 files +26 -6") and opens
-  their review in the code room. The rail stays open here by default.
+  (Ctrl+Shift+T or the + after the tabs) is a menu that drops from the +,
+  with nothing dimmed, since the tabs above it already name the sessions and
+  their branches: the checkouts as chips, the one on the screen first, then
+  what runs (Claude Code, pi or a shell), each with how many of its sessions
+  run in that checkout; a digit starts it at once, so the usual start is
+  Ctrl+Shift+T and 1. In Folders a folder field takes the chips' place, and
+  where no + shows (the Board, the code room) the menu stands at the top with
+  its title. It was chosen from four variants
+  ([`design/mockup/new-session.html`](../design/mockup/new-session.html)).
+  A button at the end of the tab strip counts the worktree's changes ("4
+  files +26 -6") and opens their review in the code room. The rail stays
+  open here by default.
 - The **code room** shows open files as tabs and the editor with its
   breadcrumb. Files and Changes are its tool windows. Changes runs from where
   the checkout's branch left main to the disk, untracked files included (the

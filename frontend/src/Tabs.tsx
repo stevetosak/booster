@@ -1,5 +1,5 @@
 import { GitCompare, Plus, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import type { Session } from "./core";
 import { keepFocus, takeKey } from "./input";
 import { kindNames, sessionState, shortDir, statusText, tabBranch, tabTitle, type Group } from "./model";
@@ -19,6 +19,10 @@ interface Props {
   /** A right click on a tab, at that point. */
   onMenu(id: string, x: number, y: number): void;
   onNew(): void;
+  /** The + button, which New session drops from. */
+  newRef?: Ref<HTMLButtonElement>;
+  /** New session is open under the +. */
+  newOpen?: boolean;
   /** The changes of the checkout on the screen, when it has any. */
   changes: { files: number; added: number; removed: number } | null;
   /** Opens their review in the code room. */
@@ -32,7 +36,7 @@ interface Props {
  * the terminal. At the end, the changes of the checkout on the screen open
  * their review.
  */
-export function Tabs({ group, current, home, renaming, onSelect, onClose, onRename, onRenamed, onMenu, onNew, changes, onReview }: Props) {
+export function Tabs({ group, current, home, renaming, onSelect, onClose, onRename, onRenamed, onMenu, onNew, newRef, newOpen, changes, onReview }: Props) {
   return (
     <div className="tabs" role="tablist" onMouseDown={keepFocus}>
       {group.sessions.map((s) => {
@@ -69,7 +73,7 @@ export function Tabs({ group, current, home, renaming, onSelect, onClose, onRena
           </div>
         );
       })}
-      <button className="new" title="New session (Ctrl+Shift+T)" onClick={onNew}>
+      <button ref={newRef} className="new" title="New session (Ctrl+Shift+T)" aria-haspopup="menu" aria-expanded={newOpen ?? false} onClick={onNew}>
         <Plus />
         <span className="visually-hidden">New session</span>
       </button>

@@ -25,7 +25,7 @@
 .tab .x:hover { background: var(--color-paper-4); color: var(--color-ink); }
 .tab .x svg { width: 13px; height: 13px; }
 .tabs .new { display: grid; place-items: center; flex: none; width: 36px; color: var(--color-muted); }
-.tabs .new:hover { color: var(--color-ink); background: var(--color-paper-3); }
+.tabs .new:hover, .tabs .new[aria-expanded="true"] { color: var(--color-ink); background: var(--color-paper-3); }
 .tabs .fill { flex: 1; }
 
 /* The changes of the checkout on the screen, which open their review. */
