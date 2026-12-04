@@ -1,7 +1,7 @@
 /** The window's own keys. Every other key belongs to the program. */
 
 export type Command =
-  | { do: "switch" | "new" | "close" | "board" | "search" | "nextWaiting" | "copy" | "paste" | "rename" | "note" | "rail" | "files" | "changes" | "room" | "save" | "recent" | "everywhere" | "ask" }
+  | { do: "switch" | "new" | "close" | "board" | "search" | "nextWaiting" | "copy" | "paste" | "rename" | "note" | "rail" | "files" | "changes" | "room" | "save" | "recent" | "everywhere" | "ask" | "addProject" }
   | { do: "tab"; index: number }
   | { do: "step"; step: 1 | -1 }
   /** The next change of a review, or the one before. */

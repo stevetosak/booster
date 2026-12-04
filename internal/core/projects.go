@@ -8,6 +8,9 @@ type (
 	addProjectRequest struct {
 		Dir  string `json:"dir"`
 		Name string `json:"name,omitempty"` // empty: the main checkout's folder name
+		// In no repository, the core makes the folder if it is not there
+		// and a repository in it first.
+		Init bool `json:"init,omitempty"`
 	}
 	importRequest struct {
 		Dir string `json:"dir"`
@@ -25,10 +28,19 @@ func (s *Server) projectRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/projects", func(w http.ResponseWriter, r *http.Request) {
 		var req addProjectRequest
 		if decode(w, r, &req) {
-			p, err := s.projects.Add(req.Dir, req.Name)
+			add := s.projects.Add
+			if req.Init {
+				add = s.projects.Create
+			}
+			p, err := add(req.Dir, req.Name)
 			s.feed.Refresh()
 			s.reply(w, err, p)
 		}
+	})
+	// What adding a folder as a Project would do, before the Operator says so.
+	mux.HandleFunc("GET /api/folders/project", func(w http.ResponseWriter, r *http.Request) {
+		plan, err := s.projects.PlanAdd(r.URL.Query().Get("dir"))
+		s.reply(w, err, plan)
 	})
 	mux.HandleFunc("GET /api/projects/{name}", func(w http.ResponseWriter, r *http.Request) {
 		d, err := s.projects.Get(r.PathValue("name"))

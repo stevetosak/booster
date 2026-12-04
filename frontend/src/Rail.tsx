@@ -1,4 +1,4 @@
-import { GripVertical, NotebookPen, PanelLeftClose, SquareKanban } from "lucide-react";
+import { FolderPlus, GripVertical, NotebookPen, PanelLeftClose, SquareKanban } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { keepFocus } from "./input";
 import type { Group } from "./model";
@@ -19,6 +19,8 @@ interface Props {
   onMove(name: string, to: number): void;
   /** Folds the rail to its stripe. */
   onFold(): void;
+  /** Opens Add Project. */
+  onAdd(): void;
 }
 
 /** A press on a row that may become a drag. */
@@ -34,7 +36,7 @@ interface Press {
  * rule. A row moves by drag, or by Alt+Shift+Up and Down when it has the focus.
  * A click leaves the keys where they are.
  */
-export function Rail({ groups, current, notes, onBoard, onSelect, onMove, onFold }: Props) {
+export function Rail({ groups, current, notes, onBoard, onSelect, onMove, onFold, onAdd }: Props) {
   const list = useRef<HTMLUListElement>(null);
   const press = useRef<Press | null>(null);
   /** A drag just ended: the click that follows it opens nothing. */
@@ -103,6 +105,10 @@ export function Rail({ groups, current, notes, onBoard, onSelect, onMove, onFold
     <section className="rail-tool" aria-label="Projects" onMouseDown={keepFocus}>
       <header>
         <h2>Projects</h2>
+        <button className="icon-btn" type="button" title="Add a Project" onClick={onAdd}>
+          <FolderPlus />
+          <span className="visually-hidden">Add a Project</span>
+        </button>
         <button className="icon-btn" type="button" aria-expanded={true} title="Fold the Projects (Ctrl+Shift+1)" onClick={onFold}>
           <PanelLeftClose />
           <span className="visually-hidden">Fold the Projects</span>
@@ -122,6 +128,10 @@ export function Rail({ groups, current, notes, onBoard, onSelect, onMove, onFold
         {groups !== null && projects.length === 0 && (
           <div className="empty-state">
             <strong>No Projects yet.</strong>
+            <button className="btn" type="button" onClick={onAdd}>
+              <FolderPlus />
+              Add a Project
+            </button>
             <span>
               <code>booster project import ~/Projects/Active</code> adds each repository of a folder.
             </span>

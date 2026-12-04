@@ -1,4 +1,4 @@
-import { LayoutGrid } from "lucide-react";
+import { FolderPlus, LayoutGrid } from "lucide-react";
 import { useRef, useState } from "react";
 import { keepFocus } from "./input";
 import { groupSummary, matchGroups, type Group } from "./model";
@@ -9,26 +9,30 @@ interface Props {
   /** The Projects in the Operator's order, then Folders. */
   groups: Group[];
   onSelect(key: string): void;
+  /** Opens Add Project with what was typed. */
+  onAdd(typed: string): void;
   onDismiss(): void;
 }
 
-/** Opens a Project by its name; Folders stays last. */
-export function SwitchProject({ groups, onSelect, onDismiss }: Props) {
+/** Opens a Project by its name; Folders stays last, and Add a Project after it, selected when no Project matches. */
+export function SwitchProject({ groups, onSelect, onAdd, onDismiss }: Props) {
   const [query, setQuery] = useState("");
   const [at, setAt] = useState(0);
   const list = useRef<HTMLDivElement>(null);
   const rows = matchGroups(groups, query);
-  const sel = Math.min(at, rows.length - 1);
+  const adding = rows.length; // the last row
+  const sel = Math.min(at, adding);
   useSelectedInView(list, sel);
+  const choose = (i: number) => (i === adding ? onAdd(query) : onSelect(rows[i].item.key));
   return (
     <Overlay
       label="Switch Project"
       className="popup narrow"
       onDismiss={onDismiss}
       onKeyDown={(ev) => {
-        const next = moved(ev, sel, rows.length, "ArrowUp", "ArrowDown");
+        const next = moved(ev, sel, rows.length + 1, "ArrowUp", "ArrowDown");
         if (next !== null) setAt(next);
-        else if (ev.key === "Enter" && rows[sel]) onSelect(rows[sel].item.key);
+        else if (ev.key === "Enter") choose(sel);
       }}
     >
       <label className="field">
@@ -54,7 +58,7 @@ export function SwitchProject({ groups, onSelect, onDismiss }: Props) {
             className={`row${!m.item.project && i > 0 ? " folders" : ""}`}
             aria-current={i === sel}
             onMouseMove={() => setAt(i)}
-            onClick={() => onSelect(m.item.key)}
+            onClick={() => choose(i)}
           >
             <StateMark state={m.item.state} />
             <span className="name">
@@ -64,6 +68,11 @@ export function SwitchProject({ groups, onSelect, onDismiss }: Props) {
           </button>
         ))}
         {rows.length === 0 && <p className="nothing">No Project has this name.</p>}
+        <button type="button" tabIndex={-1} className="row add" aria-current={sel === adding} onMouseMove={() => setAt(adding)} onClick={() => choose(adding)}>
+          <FolderPlus />
+          <span className="name">Add a Project…</span>
+          {query.trim() && <span className="where end">{query.trim()}</span>}
+        </button>
       </div>
       <footer>
         <span>Enter opens</span>

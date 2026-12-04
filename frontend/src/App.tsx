@@ -34,6 +34,8 @@ import { SearchBar } from "./SearchBar";
 import { SearchEverywhere } from "./SearchEverywhere";
 import { StatusBar } from "./StatusBar";
 import { SwitchProject } from "./SwitchProject";
+import { AddProject } from "./AddProject";
+import { addProjectText } from "./folders";
 import { beside, tabMenu, Tabs, type TabCommand } from "./Tabs";
 import type { AttachState } from "./terminal";
 import { TopBar } from "./TopBar";
@@ -275,6 +277,24 @@ export function App() {
     dispatch({ type: "dialog", dialog: { kind: "new", group: groupName, dir, at } });
   }, []);
 
+  /** Opens Add Project, its field on a typed name or path. */
+  const openAdd = useCallback(
+    (typed = "") => dispatch({ type: "dialog", dialog: { kind: "addProject", first: addProjectText(typed, ui.feed?.projects.map((p) => p.dir) ?? [], params.home) } }),
+    [ui.feed, params.home],
+  );
+  /** A Project just added: the window shows it and drops New session from its + as soon as the feed has it. */
+  const [added, setAdded] = useState("");
+  useEffect(() => {
+    if (!added || !ui.feed?.projects.some((p) => p.name === added)) return;
+    if (ui.group !== added || ui.view !== "sessions" || roomOf(ui) !== "agents") {
+      dispatch({ type: "group", key: added });
+      dispatch({ type: "room", room: "agents" });
+      return;
+    }
+    setAdded("");
+    openNew(added);
+  }, [added, ui, openNew]);
+
   /** Ends sessions; when an agent among them works or waits, after a yes. */
   const closeAll = useCallback(
     (ids: string[]) => {
@@ -384,6 +404,8 @@ export function App() {
   const run = useCallback(
     (c: Command) => {
       switch (c.do) {
+        case "addProject":
+          return openAdd();
         case "switch":
           return dispatch({ type: "dialog", dialog: { kind: "switch" } });
         case "new":
@@ -610,6 +632,7 @@ export function App() {
                 onSelect={(key) => dispatch({ type: "group", key })}
                 onMove={move}
                 onFold={() => dispatch({ type: "rail", shown: false })}
+                onAdd={() => openAdd()}
               />
             </Region>
           </aside>
@@ -762,7 +785,21 @@ export function App() {
         )}
         onReload={reload}
       >
-        {dialog?.kind === "switch" && <SwitchProject groups={all} onSelect={(key) => dispatch({ type: "group", key })} onDismiss={dismiss} />}
+        {dialog?.kind === "addProject" && (
+          <AddProject
+            core={core}
+            home={params.home}
+            first={dialog.first}
+            now={now}
+            onOpen={(key) => dispatch({ type: "group", key })}
+            onAdded={(name) => {
+              dismiss();
+              setAdded(name);
+            }}
+            onDismiss={dismiss}
+          />
+        )}
+        {dialog?.kind === "switch" && <SwitchProject groups={all} onSelect={(key) => dispatch({ type: "group", key })} onAdd={openAdd} onDismiss={dismiss} />}
         {dialog?.kind === "everywhere" && (
           <SearchEverywhere
             sources={{

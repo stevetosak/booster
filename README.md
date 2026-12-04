@@ -59,7 +59,7 @@ bin/booster close <id>
 bin/booster stop                    # ends the core and every session; an open window starts a core again
 bin/booster project import          # each repository in ~/Projects/Active once; -dir sets another folder
 bin/booster project list            # each Project's worktrees, branches and kalfa project keys; -json
-bin/booster project add [folder]    # the repository around a folder, by its main checkout; -name sets the name
+bin/booster project add [folder]    # the repository around a folder, by its main checkout; -name sets the name, -init makes the folder and a repository when there is none
 bin/booster project remove <name>   # off the list; the files stay
 bin/booster project move <name> <place>  # put it at a place in the rail, 1 the first
 bin/booster board                   # every Project's Tasks, Plans and deferred items; -refresh, -json
@@ -80,7 +80,14 @@ The rail on the left (Ctrl+Shift+1, or the button in its header, folds it to
 the stripe) lists the Board, then the Projects in the Operator's own order,
 each with the strongest state of its agents (waiting, working, idle) and its
 open notes, then Folders under a rule. A row moves by drag, or by Alt+Shift+Up
-and Down when it has the focus; the core keeps the order. Folders holds the
+and Down when it has the focus; the core keeps the order. Add a Project (the +
+in the rail's header, the last row of Switch Project, or Search Everywhere)
+takes a folder in a path field with the folder completion of New session; a
+line under the field says what Enter does before anything changes: add the
+repository around the folder, make a repository in it (git init, with git's
+own default branch), make the folder and a repository, or open the Project it
+is already in. A name in use, a file or a new folder inside another repository
+is refused there. The new Project opens with New session under its +. Folders holds the
 sessions in a folder outside every Project, for work that belongs to no code
 base, and its tabs name their folder. A Project shows its sessions as tabs,
 those in its worktrees included; a tab outside the main checkout shows its

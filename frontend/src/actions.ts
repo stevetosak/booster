@@ -31,6 +31,7 @@ interface Entry extends WindowAction {
 
 const entries: Entry[] = [
   { name: "Switch Project", keys: "Ctrl+Shift+P", command: { do: "switch" } },
+  { name: "Add a Project", keys: "", command: { do: "addProject" } },
   { name: "The Board of every Project", keys: "Ctrl+Shift+B", command: { do: "board" } },
   { name: "Recent sessions and files", keys: "Ctrl+Shift+E", command: { do: "recent" } },
   { name: "Write a note", keys: "Ctrl+Shift+N", command: { do: "note" } },

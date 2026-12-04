@@ -13,3 +13,4 @@
 .rail li.drop-before { box-shadow: inset 0 2px 0 var(--color-accent); }
 .rail li.drop-after { box-shadow: inset 0 -2px 0 var(--color-accent); }
 .rail.dragging, .rail.dragging * { cursor: grabbing; }
+.rail-tool .empty-state .btn { align-self: flex-start; }

@@ -6,6 +6,8 @@ import { moveItem } from "./rail";
 
 export type Dialog =
   | { kind: "switch" }
+  /** Adds a Project from a folder; first is what its field holds first. */
+  | { kind: "addProject"; first: string }
   /** With a note, the new agent gets it as its first prompt. It drops from the point at, the + of the tab strip, if given. */
   | { kind: "new"; group: string; dir?: string; note?: string; at?: { x: number; y: number } }
   /** The name of a session's tab, as a field in the tab. */

@@ -103,6 +103,7 @@ describe("actionsAt", () => {
   test("the Board has the actions that work everywhere", () => {
     const board = names({ group: false, project: false, code: false, session: false, file: false });
     expect(board).toContain("Switch Project");
+    expect(board).toContain("Add a Project");
     expect(board).not.toContain("New session");
     expect(board).not.toContain("Find in files");
   });

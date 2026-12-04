@@ -1,11 +1,14 @@
 package core
 
 import (
+	"net/http"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/stevetosak/booster/internal/gittest"
+	"github.com/stevetosak/booster/internal/project"
 )
 
 // TestProjectsOverSocket drives the Project API as the CLI does.
@@ -55,5 +58,31 @@ func TestProjectsOverSocket(t *testing.T) {
 	}
 	if _, err := c.Project("app"); err == nil || !strings.Contains(err.Error(), "no such Project") {
 		t.Fatalf("Project after RemoveProject: %v", err)
+	}
+}
+
+// TestCreateProjectOverSocket: the window asks what an add would do, then
+// makes the folder and its repository.
+func TestCreateProjectOverSocket(t *testing.T) {
+	gittest.Isolate(t)
+	dir := filepath.Join(gittest.Dir(t), "new-tool")
+	p, _, _ := startCore(t)
+	c := NewClient(p)
+
+	var plan project.Plan
+	if err := c.do(http.MethodGet, "/api/folders/project?"+url.Values{"dir": {dir}}.Encode(), nil, &plan); err != nil || plan != (project.Plan{Dir: dir, Name: "new-tool", Way: project.WayMake}) {
+		t.Fatalf("the plan of a path not there yet: %+v, %v", plan, err)
+	}
+	if err := c.do(http.MethodGet, "/api/folders/project?dir=relative", nil, &plan); err == nil || !strings.Contains(err.Error(), "not an absolute path") {
+		t.Fatalf("the plan of a relative path: %v", err)
+	}
+	if _, err := c.AddProject(dir, ""); err == nil || !strings.Contains(err.Error(), "not a git repository") {
+		t.Fatalf("AddProject without init: %v", err)
+	}
+	if got, err := c.CreateProject(dir, ""); err != nil || got.Dir != dir || got.Name != "new-tool" {
+		t.Fatalf("CreateProject: %+v, %v", got, err)
+	}
+	if err := c.do(http.MethodGet, "/api/folders/project?"+url.Values{"dir": {dir}}.Encode(), nil, &plan); err != nil || plan.Way != project.WayOpen {
+		t.Fatalf("the plan of the new Project's folder: %+v, %v", plan, err)
 	}
 }
