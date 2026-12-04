@@ -38,9 +38,9 @@ describe("Region", () => {
   });
 
   it("puts its error view in the box it is given", () => {
-    const region = new Region({ name: "Ask about code", frame: (v) => <aside className="drawer">{v}</aside> });
+    const region = new Region({ name: "Ask about code", frame: (v) => <div className="slot-box">{v}</div> });
     region.state = { fault: boom, place: undefined };
-    expect(renderToStaticMarkup(region.render() as ReactElement)).toMatch(/^<aside class="drawer"><div class="fault" role="alert">/);
+    expect(renderToStaticMarkup(region.render() as ReactElement)).toMatch(/^<div class="slot-box"><div class="fault" role="alert">/);
   });
 });
 

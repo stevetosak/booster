@@ -320,6 +320,12 @@ export interface AskThread {
 export type AskEvent = { type: "thread"; thread?: AskThread } | { type: "text"; turn: number; text: string };
 
 /** A call the core answered with an error, with its HTTP status. */
+/** The Operator's settings as the core keeps them, and why the file on the disk is not in use when it is not. */
+export interface SettingsState {
+  settings: Record<string, unknown>;
+  fault?: string;
+}
+
 export class CoreError extends Error {
   constructor(
     message: string,
@@ -410,6 +416,16 @@ export class Core {
   /** Puts a Project at a place in the rail, 0 the first. */
   moveProject(name: string, to: number): Promise<void> {
     return this.call("POST", `/api/projects/${encodeURIComponent(name)}/move`, { to });
+  }
+
+  /** Writes one key of the settings; a CoreError with status 400 for a value the schema refuses, 409 while the file has a fault. */
+  putSetting(key: string, value: unknown): Promise<void> {
+    return this.call("PUT", `/api/settings/${encodeURIComponent(key)}`, value);
+  }
+
+  /** Removes one key of the settings, so that its defaults hold again. */
+  removeSetting(key: string): Promise<void> {
+    return this.call("DELETE", `/api/settings/${encodeURIComponent(key)}`);
   }
 
   /** A folder's entries, "" for the top of the checkout. */

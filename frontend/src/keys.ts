@@ -1,7 +1,11 @@
 /** The window's own keys. Every other key belongs to the program. */
 
+import type { ViewId } from "./views";
+
 export type Command =
-  | { do: "switch" | "new" | "close" | "board" | "search" | "nextWaiting" | "copy" | "paste" | "rename" | "note" | "rail" | "files" | "changes" | "room" | "save" | "recent" | "everywhere" | "ask" | "addProject" }
+  | { do: "switch" | "new" | "close" | "board" | "search" | "nextWaiting" | "copy" | "paste" | "rename" | "note" | "room" | "save" | "recent" | "everywhere" | "addProject" | "resetLayout" }
+  /** Opens a view in the place, or folds it. */
+  | { do: "view"; view: ViewId }
   | { do: "tab"; index: number }
   | { do: "step"; step: 1 | -1 }
   /** The next change of a review, or the one before. */
@@ -25,10 +29,10 @@ const withCtrlShift: Record<string, Command> = {
   KeyR: { do: "rename" },
   KeyN: { do: "note" },
   KeyE: { do: "recent" },
-  Digit1: { do: "rail" },
-  Digit2: { do: "files" },
-  Digit3: { do: "changes" },
-  KeyY: { do: "ask" },
+  Digit1: { do: "view", view: "projects" },
+  Digit2: { do: "view", view: "files" },
+  Digit3: { do: "view", view: "changes" },
+  KeyY: { do: "view", view: "ask" },
   Space: { do: "room" },
   Tab: { do: "step", step: -1 },
 };

@@ -1,25 +1,27 @@
-import { Bot, Check, CircleAlert, MessageCircleQuestion, NotebookPen, Send, Square, X } from "lucide-react";
+import { Bot, Check, CircleAlert, NotebookPen, Send, Square, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { asking, quoteHead, turnKey, type AskState } from "./ask";
 import type { AskQuote, AskTurn } from "./core";
+import { ViewFrame, type FrameOf } from "./Slots";
 
 type Renderer = typeof import("@codingame/monaco-vscode-api/vscode/vs/base/browser/markdownRenderer");
 
-/** The editor's markdown renderer, which sanitizes; it loads with the drawer, not with the page. */
+/** The editor's markdown renderer, which sanitizes; it loads with the view, not with the page. */
 let renderer: Promise<Renderer> | null = null;
 const loadRenderer = () => (renderer ??= import("@codingame/monaco-vscode-api/vscode/vs/base/browser/markdownRenderer"));
 
 interface Props {
+  frame: FrameOf;
   state: AskState;
   /** A quote the next question asks about, in a new thread; null for a follow-up. */
   quote: AskQuote | null;
-  /** How the drawer names the checkout. */
+  /** How the view names the checkout. */
   where: string;
   /** The agents of the checkout, which can take an answer. */
   agents: number;
   /** The turns kept as notes, by turnKey. */
   kept: ReadonlySet<string>;
-  /** Changes each time the drawer is to take the keys. */
+  /** Changes each time the view is to take the keys. */
   focusKey: number;
   onAsk(question: string): Promise<void>;
   onStop(): void;
@@ -27,14 +29,13 @@ interface Props {
   onKeep(turn: number): Promise<void>;
   onSend(turn: number): void;
   onLink(href: string): void;
-  onClose(): void;
 }
 
 /**
- * The drawer of Ask about code: the checkout's thread, its quote and its turns,
- * the answer as it comes, and the field for the next question.
+ * The view of Ask about code: the checkout's thread, its quote and its turns,
+ * the answer as it comes, and the field for the next question. Esc folds it.
  */
-export function AskDrawer({ state, quote, where, agents, kept, focusKey, onAsk, onStop, onDropQuote, onKeep, onSend, onLink, onClose }: Props) {
+export function AskDrawer({ frame, state, quote, where, agents, kept, focusKey, onAsk, onStop, onDropQuote, onKeep, onSend, onLink }: Props) {
   const thread = quote ? null : state.thread;
   const busy = asking(state.thread);
   const [question, setQuestion] = useState("");
@@ -77,24 +78,17 @@ export function AskDrawer({ state, quote, where, agents, kept, focusKey, onAsk, 
         : "Ask more; the conversation resumes";
 
   return (
-    <aside
-      className="drawer"
-      aria-label="Ask about code"
+    <ViewFrame
+      view="ask"
+      frame={frame}
+      className="ask-view"
       onKeyDown={(ev) => {
         if (ev.key === "Escape") {
           ev.stopPropagation();
-          onClose();
+          frame.onFold();
         }
       }}
     >
-      <header>
-        <MessageCircleQuestion />
-        <h2>Ask about code</h2>
-        <button className="icon-btn" type="button" title="Close (Esc)" onClick={onClose}>
-          <X />
-          <span className="visually-hidden">Close</span>
-        </button>
-      </header>
       <div
         className="body"
         ref={body}
@@ -147,7 +141,7 @@ export function AskDrawer({ state, quote, where, agents, kept, focusKey, onAsk, 
         )}
       </form>
       {error && <p className="ask-error">{error}</p>}
-    </aside>
+    </ViewFrame>
   );
 }
 

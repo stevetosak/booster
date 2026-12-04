@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { keepFocus, takeKey } from "./input";
 import { parts, type Marks } from "./match";
@@ -66,6 +67,8 @@ export interface MenuItem {
   disabled?: boolean;
   /** A rule above it starts a new group. */
   ruleAbove?: boolean;
+  /** It is the one chosen now, as a tick shows. */
+  checked?: boolean;
   run(): void;
 }
 
@@ -149,7 +152,7 @@ export function Anchored({ label, at, role = "dialog", className, onDismiss, onK
  * Enter runs it, the arrows move between the commands, and Esc or a click
  * beside the menu dismisses it.
  */
-export function Menu({ label, at, items, onDismiss }: { label: string; at: Point; items: MenuItem[]; onDismiss(): void }) {
+export function Menu({ label, caption, at, items, onDismiss }: { label: string; caption?: string; at: Point; items: MenuItem[]; onDismiss(): void }) {
   const [selected, setSelected] = useState(-1);
   const usable = items.flatMap((it, i) => (it.disabled ? [] : [i]));
   const choose = (i: number) => {
@@ -170,11 +173,13 @@ export function Menu({ label, at, items, onDismiss }: { label: string; at: Point
         if (next !== null) setSelected(usable[next]);
       }}
     >
+      {caption && <div className="caption">{caption}</div>}
       {items.map((it, i) => (
         <button
           key={it.label}
           type="button"
-          role="menuitem"
+          role={it.checked === undefined ? "menuitem" : "menuitemradio"}
+          aria-checked={it.checked}
           tabIndex={-1}
           aria-disabled={it.disabled || undefined}
           className={[it.ruleAbove && "rule", i === selected && "selected"].filter(Boolean).join(" ") || undefined}
@@ -184,6 +189,7 @@ export function Menu({ label, at, items, onDismiss }: { label: string; at: Point
         >
           <span>{it.label}</span>
           {it.keys && <kbd>{it.keys}</kbd>}
+          {it.checked && <Check className="tick" />}
         </button>
       ))}
     </Anchored>

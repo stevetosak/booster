@@ -1,12 +1,14 @@
-import { FolderPlus, GripVertical, NotebookPen, PanelLeftClose, SquareKanban } from "lucide-react";
+import { FolderPlus, GripVertical, NotebookPen, SquareKanban } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { keepFocus } from "./input";
 import type { Group } from "./model";
 import { dragThreshold, dropAt, stepTo } from "./rail";
 import { Skeleton } from "./Skeleton";
+import { ViewFrame, type FrameOf } from "./Slots";
 import { StateMark } from "./StateMark";
 
 interface Props {
+  frame: FrameOf;
   /** The Projects in the Operator's order, then Folders; none before the first feed. */
   groups: Group[] | null;
   /** The row of the place on the screen: "board", or a group's key. */
@@ -17,8 +19,6 @@ interface Props {
   onSelect(key: string): void;
   /** Puts a Project at a place in the list, 0 the first. */
   onMove(name: string, to: number): void;
-  /** Folds the rail to its stripe. */
-  onFold(): void;
   /** Opens Add Project. */
   onAdd(): void;
 }
@@ -36,7 +36,7 @@ interface Press {
  * rule. A row moves by drag, or by Alt+Shift+Up and Down when it has the focus.
  * A click leaves the keys where they are.
  */
-export function Rail({ groups, current, notes, onBoard, onSelect, onMove, onFold, onAdd }: Props) {
+export function Rail({ frame, groups, current, notes, onBoard, onSelect, onMove, onAdd }: Props) {
   const list = useRef<HTMLUListElement>(null);
   const press = useRef<Press | null>(null);
   /** A drag just ended: the click that follows it opens nothing. */
@@ -102,19 +102,18 @@ export function Rail({ groups, current, notes, onBoard, onSelect, onMove, onFold
   };
 
   return (
-    <section className="rail-tool" aria-label="Projects" onMouseDown={keepFocus}>
-      <header>
-        <h2>Projects</h2>
+    <ViewFrame
+      view="projects"
+      frame={frame}
+      className="rail-tool"
+      acts={
         <button className="icon-btn" type="button" title="Add a Project" onClick={onAdd}>
           <FolderPlus />
           <span className="visually-hidden">Add a Project</span>
         </button>
-        <button className="icon-btn" type="button" aria-expanded={true} title="Fold the Projects (Ctrl+Shift+1)" onClick={onFold}>
-          <PanelLeftClose />
-          <span className="visually-hidden">Fold the Projects</span>
-        </button>
-      </header>
-      <div className="scroll">
+      }
+    >
+      <div className="scroll" onMouseDown={keepFocus}>
         <ul className="rail">
           <li>
             <button className="row" type="button" aria-current={current === "board"} onClick={onBoard}>
@@ -191,6 +190,6 @@ export function Rail({ groups, current, notes, onBoard, onSelect, onMove, onFold
           </ul>
         )}
       </div>
-    </section>
+    </ViewFrame>
   );
 }

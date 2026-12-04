@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { project, session } from "./fixtures";
 import type { Note } from "./core";
-import { codePlace, currentSession, initial, projectPlace, reduce, roomOf, shownSession, toolOf, type Action, type Dialog, type UI } from "./ui";
+import { codePlace, currentSession, initial, projectPlace, reduce, roomOf, shownSession, viewPlace, type Action, type Dialog, type UI } from "./ui";
 
 const feed = (...sessions: string[]): Action => ({ type: "feed", feed: { projects: ["p", "q"].map((n) => project(n)), sessions: sessions.map(session) } });
 const run = (ui: UI, ...actions: Action[]) => actions.reduce(reduce, ui);
@@ -99,15 +99,6 @@ test("the Board opens, closes and gives way", () => {
   expect(run(ui, feed("a@p", "b@p")).view).toBe(view);
 });
 
-test("the rail shows and hides, and keeps what it was told", () => {
-  const ui = start("a@p");
-  expect(ui.rail).toBe(true);
-  expect(run(ui, { type: "rail" }).rail).toBe(false);
-  expect(run(ui, { type: "rail" }, { type: "rail" }).rail).toBe(true);
-  expect(run(ui, { type: "rail", shown: true }).rail).toBe(true);
-  expect(initial("", "", false).rail).toBe(false);
-});
-
 test("the Notes pane starts folded, and opens and folds", () => {
   const ui = start("a@p");
   expect(ui.notesPane).toBe(false);
@@ -174,8 +165,8 @@ test("the rename and the menu of a tab live while the tab is on the screen", () 
   for (const dialog of [{ kind: "rename", session: "b" }, { kind: "tabMenu", session: "b", x: 1, y: 2 }] as const) {
     const ui = run(start("a@p", "b@p", "c@q"), { type: "dialog", dialog });
     expect(ui.dialog).toEqual(dialog);
-    expect(run(ui, { type: "rail" }).dialog).toEqual(dialog);
-    for (const away of [{ type: "room" }, { type: "files" }, { type: "ask" }, { type: "view", view: "board" }, { type: "group", key: "q" }, { type: "session", id: "c" }] as const) {
+    expect(run(ui, { type: "notesPane" }).dialog).toEqual(dialog);
+    for (const away of [{ type: "room" }, { type: "view", view: "board" }, { type: "group", key: "q" }, { type: "session", id: "c" }] as const) {
       expect(run(ui, away).dialog).toBeNull();
     }
     // A tab of another group, or one before the first feed, has no place on the screen.
@@ -219,59 +210,12 @@ describe("the rooms", () => {
     expect(at(run(code, { type: "session", id: "a" }))).toBe("p/a");
   });
 
-  test("the code room shows Files, or the Projects, or no tool", () => {
-    const code = run(start("a@p"), { type: "room", room: "code" });
-    expect(toolOf(code)).toBe("files");
-    expect(toolOf(run(code, { type: "rail" }))).toBe("projects");
-    expect(toolOf(run(code, { type: "rail" }, { type: "rail" }))).toBeNull();
-    expect(toolOf(run(code, { type: "files" }))).toBeNull();
-    expect(toolOf(run(code, { type: "rail", shown: false }))).toBe("files");
-    // The agents' room keeps its own.
-    expect(toolOf(run(code, { type: "files" }, { type: "room" }))).toBe("projects");
-  });
-
-  test("the code room comes in with Files and keeps the Operator's tool while it stays", () => {
-    const changes = run(start("a@p"), { type: "room", room: "code" }, { type: "changes" });
-    expect(toolOf(run(changes, { type: "room" }, { type: "room" }))).toBe("files");
-    expect(toolOf(run(changes, { type: "room", room: "code" }))).toBe("changes");
-    const none = run(start("a@p"), { type: "room", room: "code" }, { type: "files" });
-    expect(toolOf(run(none, { type: "room" }, { type: "ask" }))).toBe("files");
-    expect(toolOf(run(none, { type: "room" }, { type: "code", group: "p" }))).toBe("files");
-    expect(toolOf(run(none, { type: "code", group: "p" }))).toBeNull(); // a file opened in the room
-    expect(toolOf(run(none, { type: "room" }, { type: "changes" }))).toBe("changes"); // the review's way in
-    expect(toolOf(run(none, { type: "view", view: "board" }, { type: "view", view: "board" }))).toBeNull(); // back from the Board
-  });
-
-  test("Files from the agents' room goes to the code room", () => {
-    const ui = run(start("a@p"), { type: "rail", shown: false }, { type: "files" });
-    expect(roomOf(ui)).toBe("code");
-    expect(toolOf(ui)).toBe("files");
-    expect(toolOf(run(ui, { type: "room" }))).toBeNull();
-    expect(run(start("x"), { type: "group", key: "" }, { type: "files" }).room).toBe("agents");
-  });
-
-  test("Changes is a tool window of the code room, as Files is", () => {
-    const ui = run(start("a@p"), { type: "changes" });
-    expect(roomOf(ui)).toBe("code");
-    expect(toolOf(ui)).toBe("changes");
-    expect(toolOf(run(ui, { type: "files" }))).toBe("files");
-    expect(toolOf(run(ui, { type: "changes" }))).toBeNull();
-    expect(toolOf(run(ui, { type: "files", shown: false }))).toBe("changes");
-    expect(toolOf(run(ui, { type: "changes", shown: true }))).toBe("changes");
-    expect(run(start("x"), { type: "group", key: "" }, { type: "changes" }).room).toBe("agents");
-  });
-
-  test("the drawer of Ask about code opens in the code room, and from the agents' room goes there", () => {
-    const code = run(start("a@p"), { type: "room", room: "code" });
-    expect(code.ask).toBe(false);
-    expect(run(code, { type: "ask" }).ask).toBe(true);
-    expect(run(code, { type: "ask" }, { type: "ask" }).ask).toBe(false);
-    expect(run(code, { type: "ask", shown: true }, { type: "ask", shown: true }).ask).toBe(true);
-    const agents = run(start("a@p"), { type: "ask" });
-    expect(roomOf(agents)).toBe("code");
-    expect(agents.ask).toBe(true);
-    expect(run(start("a@p"), { type: "ask", shown: false }).room).toBe("agents");
-    expect(run(start("x"), { type: "group", key: "" }, { type: "ask" }).ask).toBe(false); // Folders has no code room
+  test("the open views are the Board's, or the room's on the screen; Folders has the agents' room's", () => {
+    const agents = start("a@p", "x");
+    expect(viewPlace(agents)).toBe("agents");
+    expect(viewPlace(run(agents, { type: "room" }))).toBe("code");
+    expect(viewPlace(run(agents, { type: "view", view: "board" }))).toBe("board");
+    expect(viewPlace(run(agents, { type: "room" }, { type: "group", key: "" }))).toBe("agents");
   });
 
   test("a file of another Project or checkout shows that Project's code room at the checkout", () => {
