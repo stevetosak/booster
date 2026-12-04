@@ -1,52 +1,54 @@
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Note, Session } from "./core";
-import { kindNames, sessionState, shortDir, statusText, tabTitle } from "./model";
+import { kindNames, needsConfirm, sessionState, shortDir, statusText, tabTitle } from "./model";
 import { moved, Overlay } from "./popup";
 import { StateMark } from "./StateMark";
 
-/** A small box over the window: Rename, End, a note and Send. */
+/** A small box over the window: End, a note and Send. */
 function Dialog(props: { label: string; onDismiss(): void; onKeyDown?(ev: KeyboardEvent): void; children: ReactNode }) {
   return <Overlay className="dialog" {...props} />;
 }
 
-/** Names a session. */
-export function RenameDialog({ session, onRename, onDismiss }: { session: Session; onRename(name: string): void; onDismiss(): void }) {
-  const [name, setName] = useState(session.name ?? "");
+/** Asks before agents that work or wait end: one session, or the others of a tab strip. */
+export function CloseDialog({ sessions, onClose, onDismiss }: { sessions: Session[]; onClose(): void; onDismiss(): void }) {
+  const one = sessions.length === 1 ? sessions[0] : null;
   return (
     <Dialog
-      label="Rename the session"
-      onDismiss={onDismiss}
-      onKeyDown={(ev) => {
-        if (ev.key === "Enter") onRename(name);
-      }}
-    >
-      <h3>Name of this session</h3>
-      <input value={name} maxLength={80} placeholder={session.title || kindNames[session.kind]} onChange={(ev) => setName(ev.target.value)} />
-      <p className="hint">Enter: save. An empty name shows the program's own title.</p>
-    </Dialog>
-  );
-}
-
-/** Asks before an agent that works or waits ends. */
-export function CloseDialog({ session, onClose, onDismiss }: { session: Session; onClose(): void; onDismiss(): void }) {
-  return (
-    <Dialog
-      label="End the session"
+      label={one ? "End the session" : "End the sessions"}
       onDismiss={onDismiss}
       onKeyDown={(ev) => {
         if (ev.key === "Enter") onClose();
       }}
     >
-      <h3>End “{tabTitle(session)}”?</h3>
-      <p>
-        {kindNames[session.kind]} is {statusText(session.status)}.
-      </p>
+      {one ? (
+        <>
+          <h3>End “{tabTitle(one)}”?</h3>
+          <p>
+            {kindNames[one.kind]} is {statusText(one.status)}.
+          </p>
+        </>
+      ) : (
+        <>
+          <h3>End {sessions.length} sessions?</h3>
+          <ul className="choices">
+            {sessions.filter(needsConfirm).map((s) => (
+              <li key={s.id}>
+                <StateMark state={sessionState(s)} />
+                <span className="name">{tabTitle(s)}</span>
+                <span className="muted">
+                  {kindNames[s.kind]} is {statusText(s.status)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       <div className="dialog-actions">
         <button tabIndex={-1} className="btn" onClick={onDismiss}>
-          Keep it (Esc)
+          {one ? "Keep it (Esc)" : "Keep them (Esc)"}
         </button>
         <button tabIndex={-1} className="btn danger" onClick={onClose}>
-          End it (Enter)
+          {one ? "End it (Enter)" : "End them (Enter)"}
         </button>
       </div>
     </Dialog>

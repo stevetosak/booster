@@ -10,27 +10,31 @@ import { useNow } from "./clock";
 import { checkoutOf, emptyCheckout, isOutside, watchedFolders, type OpenFile } from "./code";
 import { CodeRoom, monacoEditors, type Spot } from "./codeRoom";
 import { CodeView } from "./CodeView";
-import { Core, readParams, type AskQuote, type Kind } from "./core";
-import { CloseDialog, CloseFileDialog, NoteDialog, RenameDialog, SendDialog } from "./dialogs";
+import { Core, readParams, type AskQuote, type Kind, type Session } from "./core";
+import { CloseDialog, CloseFileDialog, NoteDialog, SendDialog } from "./dialogs";
 import { Events } from "./events";
 import type { Row } from "./everywhere";
 import { FilesTool } from "./FilesTool";
 import { noFind, type FindState } from "./find";
 import { FindInFiles } from "./FindInFiles";
 import { keepFocus } from "./input";
+import { Kept, keptElement } from "./Kept";
 import { commandOf, DoubleShift, type Command } from "./keys";
-import { needsConfirm, placeOf, reachOf, shortDir, stateCounts, type Group } from "./model";
+import { needsConfirm, placeOf, reachOf, shortDir, stateCounts, tabTitle, type Group } from "./model";
 import { NewSession } from "./NewSession";
+import { Menu, Overlay, type MenuItem } from "./popup";
 import { agentsFor, contextOf, openCounts, projectFor } from "./notes";
 import { wails } from "./platform";
 import { TerminalPool } from "./pool";
+import { routeShellKey, terminalInput, type KeyOwner } from "./shellKeys";
 import { Rail } from "./Rail";
 import { Recent, type FileAt } from "./Recent";
+import { Region } from "./Region";
 import { SearchBar } from "./SearchBar";
 import { SearchEverywhere } from "./SearchEverywhere";
 import { StatusBar } from "./StatusBar";
 import { SwitchProject } from "./SwitchProject";
-import { Tabs } from "./Tabs";
+import { beside, tabMenu, Tabs, type TabCommand } from "./Tabs";
 import type { AttachState } from "./terminal";
 import { TopBar } from "./TopBar";
 import { chosenOf, codePlace, currentGroup, currentSession, groups, initial, projectPlace, reduce, roomOf, shownSession, toolOf } from "./ui";
@@ -98,10 +102,11 @@ export function App() {
   const [attach, setAttach] = useState<Record<string, AttachState>>({});
   const [error, setError] = useState("");
   const [draft, setDraft] = useState(storedDraft);
-  const stage = useRef<HTMLDivElement>(null);
+  /** The terminals and the editor draw themselves in elements that outlive a region's fault. */
+  const [terminals] = useState(() => keptElement("terminals"));
+  const [editorHost] = useState(() => keptElement("monaco"));
   const pool = useRef<TerminalPool | null>(null);
   const events = useRef<Events | null>(null);
-  const editorHost = useRef<HTMLDivElement>(null);
   const [code] = useState(() => new CodeRoom(core, monacoEditors(core)));
   const codeState = useSyncExternalStore(code.subscribe, code.snapshot);
   const [ask] = useState(() => new AskWatch(core));
@@ -152,10 +157,25 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    const p = new TerminalPool(stage.current!, core, wails, (id, s) => setAttach((all) => ({ ...all, [id]: s })));
+    const p = new TerminalPool(terminals, core, wails, (id, s) => setAttach((all) => ({ ...all, [id]: s })));
     pool.current = p;
     return () => p.dispose();
   }, []);
+
+  // Undo and redo, which the shell takes before the page: the editor's, the program's, or a text field's.
+  const shownKind = shown?.kind;
+  useEffect(() => {
+    const terminal: KeyOwner = {
+      take: (k) => {
+        const t = pool.current?.shown();
+        if (!t?.hasKeys() || !shownKind) return false;
+        const data = terminalInput(shownKind, k);
+        if (data) t.input(data);
+        return true;
+      },
+    };
+    return wails.onShellKey((key) => routeShellKey(key, [{ take: (k) => code.edit(k) }, terminal], (k) => document.execCommand(k)));
+  }, [code, shownKind]);
 
   useLayoutEffect(() => {
     pool.current?.sync(ui.feed?.sessions.map((s) => s.id) ?? [], shown?.id ?? null);
@@ -172,8 +192,8 @@ export function App() {
 
   // Monaco loads the first time the code room shows.
   useEffect(() => {
-    if (inCode && editorHost.current) code.start(editorHost.current);
-  }, [code, inCode]);
+    if (inCode) code.start(editorHost);
+  }, [code, inCode, editorHost]);
 
   // The core reports changes only in the folders that the code room shows.
   useEffect(() => {
@@ -190,7 +210,8 @@ export function App() {
     events.current?.changes(projectAt ? { project: projectAt.project, dir: projectAt.dir } : null);
   }, [projectAt?.project, projectAt?.dir]);
 
-  // Edits are saved when the window loses the keys.
+  // Edits are saved before the window closes, and when it loses the keys.
+  useEffect(() => wails.onClosing(() => code.saveEvery()), [code]);
   useEffect(() => {
     const save = () => void code.saveAll();
     window.addEventListener("blur", save);
@@ -229,32 +250,59 @@ export function App() {
     if (usagesId !== undefined) dispatch({ type: "dialog", dialog: { kind: "usages" } });
   }, [usagesId]);
 
-  // A dialog or the search that closes gives the keys back to the program, or to the editor.
-  useEffect(() => {
-    if (ui.dialog || ui.search) return;
+  /** Gives the keys back to the program, or to the editor. */
+  const keysBack = useCallback(() => {
     if (inCode) code.focus();
     else pool.current?.shown()?.focus();
-  }, [ui.dialog, ui.search, shown?.id, inCode, code]);
+  }, [inCode, code]);
+
+  // A dialog or the search that closes gives the keys back.
+  useEffect(() => {
+    if (!ui.dialog && !ui.search) keysBack();
+  }, [ui.dialog, ui.search, shown?.id, keysBack]);
 
   const attempt = useCallback((what: Promise<unknown>) => {
     setError("");
     what.catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   }, []);
 
+  /** The + of the tab strip, which New session drops from while it is on the screen. */
+  const newButton = useRef<HTMLButtonElement>(null);
   const openNew = useCallback((groupName: string, dir?: string) => {
     events.current?.refresh(); // a worktree may be new
-    dispatch({ type: "dialog", dialog: { kind: "new", group: groupName, dir } });
+    const plus = newButton.current?.getBoundingClientRect();
+    const at = plus ? { x: plus.left, y: plus.bottom + 2 } : undefined;
+    dispatch({ type: "dialog", dialog: { kind: "new", group: groupName, dir, at } });
   }, []);
 
-  const close = useCallback(
-    (id: string) => {
-      const s = ui.feed?.sessions.find((s) => s.id === id);
-      if (!s) return;
-      if (needsConfirm(s)) dispatch({ type: "dialog", dialog: { kind: "close", session: id } });
-      else attempt(core.close(id));
+  /** Ends sessions; when an agent among them works or waits, after a yes. */
+  const closeAll = useCallback(
+    (ids: string[]) => {
+      const ending = ui.feed?.sessions.filter((s) => ids.includes(s.id)) ?? [];
+      if (ending.length === 0) return;
+      if (ending.some(needsConfirm)) dispatch({ type: "dialog", dialog: { kind: "close", sessions: ending.map((s) => s.id) } });
+      else attempt(Promise.all(ending.map((s) => core.close(s.id))));
     },
     [ui.feed, attempt],
   );
+  const close = useCallback((id: string) => closeAll([id]), [closeAll]);
+
+  /** The rename in a tab ends: a changed name goes to the core. */
+  const renamed = (id: string, name: string | null) => {
+    dispatch({ type: "dialog", dialog: null, only: "rename" });
+    const s = ui.feed?.sessions.find((s) => s.id === id);
+    const next = name?.trim();
+    if (s && next !== undefined && next !== (s.name ?? "")) attempt(core.rename(id, next));
+  };
+
+  /** The commands of a tab's menu. */
+  const tabCommand = (group: Group, s: Session, c: TabCommand) => {
+    if (c === "rename") return dispatch({ type: "dialog", dialog: { kind: "rename", session: s.id } });
+    dispatch({ type: "dialog", dialog: null });
+    if (c === "close") return close(s.id);
+    if (c === "closeOthers") return closeAll(group.sessions.filter((o) => o.id !== s.id).map((o) => o.id));
+    openNew(group.key, beside(group, s));
+  };
 
   /** Writes a new note: the draft as it was, or a new one about what the window shows now. */
   const openNote = useCallback(() => {
@@ -364,6 +412,9 @@ export function App() {
           return dispatch({ type: "changes" });
         case "change":
           return code.change(c.step);
+        case "edit":
+          code.editReview();
+          return code.focus();
         case "board":
           return dispatch({ type: "view", view: "board" });
         case "rail":
@@ -405,8 +456,8 @@ export function App() {
       if (inCode ? ["copy", "paste", "rename"].includes(c.do) : c.do === "save") return;
       // Ctrl+E is the program's in a terminal; in Recent the key that opened it moves down.
       if (c.do === "recent" && ((!inCode && !ev.shiftKey) || ui.dialog?.kind === "recent")) return;
-      // F7 is the window's only in a review, back and forward only in the code room.
-      if (c.do === "change" && (ui.dialog || !inCode || !code.reviewing())) return;
+      // F7 and F4 are the window's only in a review, back and forward only in the code room.
+      if ((c.do === "change" || c.do === "edit") && (ui.dialog || !inCode || !code.reviewing())) return;
       if (c.do === "travel" && (ui.dialog || !inCode)) return;
       ev.preventDefault();
       ev.stopPropagation(); // before the terminal sends it to the program
@@ -433,6 +484,7 @@ export function App() {
   const active = checkout.files.find((f) => f.path === checkout.active);
   const dialog = ui.dialog;
   const about = dialog && "session" in dialog ? ui.feed?.sessions.find((s) => s.id === dialog.session) : undefined;
+  const ending = dialog?.kind === "close" ? sessions.filter((s) => dialog.sessions.includes(s.id)) : [];
   const dismiss = () => dispatch({ type: "dialog", dialog: null });
   const openNoteOf = (id: string | undefined) => notes.find((n) => n.id === id && !n.sent);
   const editing = dialog?.kind === "note" ? openNoteOf(dialog.note) : undefined;
@@ -471,23 +523,30 @@ export function App() {
     }
   };
 
+  /** What the main area shows: another place draws it again after a fault. */
+  const mainPlace = [onBoard ? "board" : ui.group, ui.room, shown?.id ?? "", inCode ? (checkout.active ?? "") : ""].join("\n");
+  /** Reloads the page once the files with edits are saved, or after a short wait. */
+  const reload = () => void savedOrLate(code).finally(() => location.reload());
+
   return (
     <>
       <div className="window">
-        <TopBar
-          group={onBoard ? null : group}
-          branch={place.branch}
-          waiting={counts.waiting}
-          rooms={
-            !onBoard && group?.project
-              ? { room: ui.room, waiting: stateCounts(group.sessions).waiting, changed: changeTotals?.files ?? 0, onRoom: (room) => dispatch({ type: "room", room }) }
-              : null
-          }
-          onSwitch={() => dispatch({ type: "dialog", dialog: { kind: "switch" } })}
-          onSearch={() => dispatch({ type: "dialog", dialog: { kind: "everywhere" } })}
-          onNote={openNote}
-          onNextWaiting={nextWaiting}
-        />
+        <Region name="The top bar" line frame={(view) => <header className="topbar">{view}</header>}>
+          <TopBar
+            group={onBoard ? null : group}
+            branch={place.branch}
+            waiting={counts.waiting}
+            rooms={
+              !onBoard && group?.project
+                ? { room: ui.room, waiting: stateCounts(group.sessions).waiting, changed: changeTotals?.files ?? 0, onRoom: (room) => dispatch({ type: "room", room }) }
+                : null
+            }
+            onSwitch={() => dispatch({ type: "dialog", dialog: { kind: "switch" } })}
+            onSearch={() => dispatch({ type: "dialog", dialog: { kind: "everywhere" } })}
+            onNote={openNote}
+            onNextWaiting={nextWaiting}
+          />
+        </Region>
         <nav className="stripe" aria-label="Tool windows" onMouseDown={keepFocus}>
           <button type="button" aria-pressed={tool === "projects"} data-tip="Projects  Ctrl+Shift+1" onClick={() => dispatch({ type: "rail" })}>
             <Layers />
@@ -509,148 +568,164 @@ export function App() {
         </nav>
         {tool === "files" && codeAt && (
           <aside className="tool">
-            <FilesTool
-              checkout={checkout}
-              onOpen={(path) => {
-                void code.open(path);
-                code.focus();
-              }}
-              onFolder={(f) => code.folder(f)}
-              onReveal={() => code.reveal()}
-              onFold={() => dispatch({ type: "files", shown: false })}
-            />
+            <Region name="Files" place={codeAt.dir} onReload={reload}>
+              <FilesTool
+                checkout={checkout}
+                onOpen={(path) => {
+                  void code.open(path);
+                  code.focus();
+                }}
+                onFolder={(f) => code.folder(f)}
+                onReveal={() => code.reveal()}
+                onFold={() => dispatch({ type: "files", shown: false })}
+              />
+            </Region>
           </aside>
         )}
         {tool === "changes" && codeAt && (
           <aside className="tool">
-            <ChangesTool
-              changes={changes}
-              agents={agentsIn(codeAt.dir, sessions)}
-              reviewing={active?.review ? active.path : null}
-              onReview={(path) => {
-                void code.review(path);
-                code.focus();
-              }}
-              onRefresh={() => events.current?.changes({ project: codeAt.project, dir: codeAt.dir })}
-              onFold={() => dispatch({ type: "changes", shown: false })}
-            />
+            <Region name="Changes" place={codeAt.dir} onReload={reload}>
+              <ChangesTool
+                changes={changes}
+                agents={agentsIn(codeAt.dir, sessions)}
+                reviewing={active?.review ? active.path : null}
+                onReview={(path) => {
+                  void code.review(path);
+                  code.focus();
+                }}
+                onRefresh={() => events.current?.changes({ project: codeAt.project, dir: codeAt.dir })}
+                onFold={() => dispatch({ type: "changes", shown: false })}
+              />
+            </Region>
           </aside>
         )}
         {tool === "projects" && (
           <aside className="tool">
-            <Rail
-              groups={ui.feed ? all : null}
-              current={onBoard ? "board" : ui.group}
-              notes={openCounts(notes)}
-              onBoard={toBoard}
-              onSelect={(key) => dispatch({ type: "group", key })}
-              onMove={move}
-              onFold={() => dispatch({ type: "rail", shown: false })}
-            />
+            <Region name="Projects" onReload={reload}>
+              <Rail
+                groups={ui.feed ? all : null}
+                current={onBoard ? "board" : ui.group}
+                notes={openCounts(notes)}
+                onBoard={toBoard}
+                onSelect={(key) => dispatch({ type: "group", key })}
+                onMove={move}
+                onFold={() => dispatch({ type: "rail", shown: false })}
+              />
+            </Region>
           </aside>
         )}
         <main className="main-area">
-          {!connected && <CoreLost retryAt={retryAt} why={unreachable} onTryNow={() => events.current?.retryNow()} />}
-          {ui.feed?.error && <p className="banner">The Projects cannot be read: {ui.feed.error}</p>}
-          {error && (
-            <p className="banner" title="Click to dismiss" onMouseDown={keepFocus} onClick={() => setError("")}>
-              {error}
-            </p>
-          )}
-          {onBoard && (
-            <BoardPage
-              core={core}
-              groups={ui.feed ? all : null}
-              current={ui.group}
-              notes={ui.feed ? notes : null}
-              notesOpen={ui.notesPane}
-              onNotesToggle={() => dispatch({ type: "notesPane" })}
-              home={params.home}
-              onShow={(id) => dispatch({ type: "session", id })}
-              onOpen={(key) => dispatch({ type: "group", key })}
-              onStart={openNew}
-              onNewNote={openNote}
-              onEditNote={(note) => dispatch({ type: "dialog", dialog: { kind: "note", note } })}
-              onSendNote={(note) => dispatch({ type: "dialog", dialog: { kind: "send", note } })}
-              onStartNote={(note) => dispatch({ type: "dialog", dialog: { kind: "new", group: note.project, note: note.id } })}
-            />
-          )}
-          {!onBoard && !inCode && group && (
-            <Tabs
-              group={group}
-              current={shown?.id ?? null}
-              home={params.home}
-              onSelect={(id) => dispatch({ type: "session", id })}
-              onClose={close}
-              onRename={(id) => dispatch({ type: "dialog", dialog: { kind: "rename", session: id } })}
-              onNew={() => openNew(group.key, currentSession(ui)?.worktree)}
-              changes={group.project ? changeTotals : null}
-              onReview={reviewAll}
-            />
-          )}
-          <div className="stage" ref={stage} style={{ display: onBoard || inCode ? "none" : undefined }}>
-            {ui.feed && !onBoard && !shown && group && <Empty group={group} hasProjects={ui.feed.projects.length > 0} onNew={() => openNew(group.key)} />}
-            {shown && attach[shown.id] === "lost" && <p className="lost-note">The connection to this session is lost; attaching again…</p>}
-          </div>
-          <section className="code-room" aria-label="The code room" style={{ display: inCode ? undefined : "none" }}>
-            <CodeView
-              checkout={checkout}
-              editor={codeState}
-              changes={changes}
-              room={code}
-              host={editorHost}
-              onSelect={(path) => code.select(path)}
-              onClose={closeFile}
-              onFolder={(f) => {
-                dispatch({ type: "files", shown: true });
-                code.reveal(f);
-                code.folder(f, true);
+          <Region name="The main area" place={mainPlace} onAgain={keysBack} onReload={reload}>
+            {!connected && <CoreLost retryAt={retryAt} why={unreachable} onTryNow={() => events.current?.retryNow()} />}
+            {ui.feed?.error && <p className="banner">The Projects cannot be read: {ui.feed.error}</p>}
+            {error && (
+              <p className="banner" title="Click to dismiss" onMouseDown={keepFocus} onClick={() => setError("")}>
+                {error}
+              </p>
+            )}
+            {onBoard && (
+              <BoardPage
+                core={core}
+                groups={ui.feed ? all : null}
+                current={ui.group}
+                notes={ui.feed ? notes : null}
+                notesOpen={ui.notesPane}
+                onNotesToggle={() => dispatch({ type: "notesPane" })}
+                home={params.home}
+                onShow={(id) => dispatch({ type: "session", id })}
+                onOpen={(key) => dispatch({ type: "group", key })}
+                onStart={openNew}
+                onNewNote={openNote}
+                onEditNote={(note) => dispatch({ type: "dialog", dialog: { kind: "note", note } })}
+                onSendNote={(note) => dispatch({ type: "dialog", dialog: { kind: "send", note } })}
+                onStartNote={(note) => dispatch({ type: "dialog", dialog: { kind: "new", group: note.project, note: note.id } })}
+              />
+            )}
+            {!onBoard && !inCode && group && (
+              <Tabs
+                group={group}
+                current={shown?.id ?? null}
+                home={params.home}
+                onSelect={(id) => dispatch({ type: "session", id })}
+                onClose={close}
+                renaming={dialog?.kind === "rename" ? dialog.session : null}
+                onRename={(id) => dispatch({ type: "dialog", dialog: { kind: "rename", session: id } })}
+                onRenamed={renamed}
+                onMenu={(id, x, y) => dispatch({ type: "dialog", dialog: { kind: "tabMenu", session: id, x, y } })}
+                onNew={() => openNew(group.key, currentSession(ui)?.worktree)}
+                newRef={newButton}
+                newOpen={dialog?.kind === "new"}
+                changes={group.project ? changeTotals : null}
+                onReview={reviewAll}
+              />
+            )}
+            <Kept className="stage" element={terminals} style={{ display: onBoard || inCode ? "none" : undefined }}>
+              {ui.feed && !onBoard && !shown && group && <Empty group={group} hasProjects={ui.feed.projects.length > 0} onNew={() => openNew(group.key)} />}
+              {shown && attach[shown.id] === "lost" && <p className="lost-note">The connection to this session is lost; attaching again…</p>}
+            </Kept>
+            <section className="code-room" aria-label="The code room" style={{ display: inCode ? undefined : "none" }}>
+              <CodeView
+                checkout={checkout}
+                editor={codeState}
+                changes={changes}
+                room={code}
+                host={editorHost}
+                onSelect={(path) => code.select(path)}
+                onClose={closeFile}
+                onFolder={(f) => {
+                  dispatch({ type: "files", shown: true });
+                  code.reveal(f);
+                  code.folder(f, true);
+                }}
+                onTakeDisk={(path) => void code.takeDisk(path)}
+                onKeepMine={(path) => void code.keepMine(path)}
+                onDiscard={(path) => code.discard(path)}
+                onStep={(step) => code.change(step)}
+                onEdit={() => {
+                  code.editReview();
+                  code.focus();
+                }}
+                onKeep={(path) => code.keep(path)}
+              />
+            </section>
+            {ui.search && shown && pool.current?.shown() && (
+              <SearchBar key={shown.id} terminal={pool.current.shown()!} onClose={() => dispatch({ type: "search", open: false })} />
+            )}
+          </Region>
+        </main>
+        {askAt && (
+          <Region name="Ask about code" place={askAt.dir} frame={(view) => <aside className="drawer">{view}</aside>} onReload={reload}>
+            <AskDrawer
+              state={askState}
+              quote={quote}
+              where={codeWhere}
+              agents={agentsOf(askAt.dir, sessions).length}
+              kept={askKept}
+              focusKey={askFocus}
+              onAsk={async (question) => {
+                await core.ask(askAt.project, askAt.dir, quote, question);
+                setAskQuote(null);
               }}
-              onTakeDisk={(path) => void code.takeDisk(path)}
-              onKeepMine={(path) => void code.keepMine(path)}
-              onDiscard={(path) => code.discard(path)}
-              onStep={(step) => code.change(step)}
-              onEdit={(path) => {
-                void code.open(path);
+              onStop={() => attempt(core.stopAsk(askAt.project, askAt.dir))}
+              onDropQuote={() => setAskQuote(null)}
+              onKeep={async (i) => {
+                const thread = askState.thread;
+                const turn = thread?.turns[i];
+                if (!thread || !turn) return;
+                const n = noteOf(thread, turn, shortDir(askAt.dir, params.home));
+                const kept = core.addNote(askAt.project, n.text, n.context);
+                attempt(kept);
+                await kept;
+                setAskKept((s) => new Set(s).add(turnKey(thread, i)));
+              }}
+              onSend={(turn) => dispatch({ type: "dialog", dialog: { kind: "sendAnswer", turn } })}
+              onLink={(href) => void wails.openURL(href)}
+              onClose={() => {
+                dispatch({ type: "ask", shown: false });
                 code.focus();
               }}
             />
-          </section>
-          {ui.search && shown && pool.current?.shown() && (
-            <SearchBar key={shown.id} terminal={pool.current.shown()!} onClose={() => dispatch({ type: "search", open: false })} />
-          )}
-        </main>
-        {askAt && (
-          <AskDrawer
-            state={askState}
-            quote={quote}
-            where={codeWhere}
-            agents={agentsOf(askAt.dir, sessions).length}
-            kept={askKept}
-            focusKey={askFocus}
-            onAsk={async (question) => {
-              await core.ask(askAt.project, askAt.dir, quote, question);
-              setAskQuote(null);
-            }}
-            onStop={() => attempt(core.stopAsk(askAt.project, askAt.dir))}
-            onDropQuote={() => setAskQuote(null)}
-            onKeep={async (i) => {
-              const thread = askState.thread;
-              const turn = thread?.turns[i];
-              if (!thread || !turn) return;
-              const n = noteOf(thread, turn, shortDir(askAt.dir, params.home));
-              const kept = core.addNote(askAt.project, n.text, n.context);
-              attempt(kept);
-              await kept;
-              setAskKept((s) => new Set(s).add(turnKey(thread, i)));
-            }}
-            onSend={(turn) => dispatch({ type: "dialog", dialog: { kind: "sendAnswer", turn } })}
-            onLink={(href) => void wails.openURL(href)}
-            onClose={() => {
-              dispatch({ type: "ask", shown: false });
-              code.focus();
-            }}
-          />
+          </Region>
         )}
         {!onBoard && group?.project && (
           <nav className="stripe right" aria-label="Code tools" onMouseDown={keepFocus}>
@@ -660,202 +735,222 @@ export function App() {
             </button>
           </nav>
         )}
-        <StatusBar
-          place={
-            onBoard
-              ? { board: true, counts: ui.feed && { projects: ui.feed.projects.length, sessions: sessions.length } }
-              : { board: false, branch: place.branch, dir: shortHome(place.dir) }
-          }
-          working={counts.working}
-          waiting={counts.waiting}
-          lost={!connected}
-          code={inCode ? code : null}
-          onCopy={(text) => void wails.copy(text)}
-          onBoard={toBoard}
-          onNextWaiting={nextWaiting}
-        />
+        <Region name="The status bar" line frame={(view) => <footer className="statusbar">{view}</footer>}>
+          <StatusBar
+            place={
+              onBoard
+                ? { board: true, counts: ui.feed && { projects: ui.feed.projects.length, sessions: sessions.length } }
+                : { board: false, branch: place.branch, dir: shortHome(place.dir) }
+            }
+            working={counts.working}
+            waiting={counts.waiting}
+            lost={!connected}
+            code={inCode ? code : null}
+            onCopy={(text) => void wails.copy(text)}
+            onBoard={toBoard}
+            onNextWaiting={nextWaiting}
+          />
+        </Region>
       </div>
-      {dialog?.kind === "switch" && <SwitchProject groups={all} onSelect={(key) => dispatch({ type: "group", key })} onDismiss={dismiss} />}
-      {dialog?.kind === "everywhere" && (
-        <SearchEverywhere
-          sources={{
-            groups: all,
-            sessions,
-            notes,
-            actions: actionsAt({ group: !onBoard && !!group, project: !onBoard && !!group?.project, code: inCode, session: !!shown, file: inCode && !!checkout.active }),
-          }}
-          files={projectAt ? { project: projectAt.project, load: () => core.paths(projectAt.project, projectAt.dir) } : null}
-          symbols={
-            projectAt
-              ? {
-                  project: projectAt.project,
-                  find: (query, signal) => {
-                    // The servers live in the code room's editor, which starts for them in either room.
-                    if (editorHost.current) code.start(editorHost.current);
-                    return code.symbols({ project: projectAt.project, dir: projectAt.dir }, query, signal);
-                  },
-                }
-              : null
-          }
-          now={now}
-          onChoose={choose}
-          onDismiss={dismiss}
-        />
-      )}
-      {dialog?.kind === "recent" && (
-        <Recent
-          core={core}
-          sessions={sessions}
-          projects={ui.feed?.projects ?? []}
-          here={{ session: shown?.id, file: codeAt && checkout.active ? { dir: codeAt.dir, path: checkout.active } : undefined }}
-          now={now}
-          onSession={(id) => dispatch({ type: "session", id })}
-          onFile={(f, review) => openFile(f, { review })}
-          onDismiss={dismiss}
-        />
-      )}
-      {dialog?.kind === "find" && codeAt && (
-        <FindInFiles
-          core={core}
-          room={code}
-          place={{ project: codeAt.project, dir: codeAt.dir, where: codeWhere }}
-          last={lastFind.current}
-          onKeep={keepFind}
-          onOpen={(path, at) => {
-            dismiss();
-            void code.open(path, at);
-          }}
-          onDismiss={dismiss}
-        />
-      )}
-      {dialog?.kind === "usages" && codeAt && codeState.usages?.dir === codeAt.dir && (
-        <UsagesPopup
-          key={codeState.usages.id}
-          usages={codeState.usages}
-          core={core}
-          room={code}
-          project={codeAt.project}
-          where={codeWhere}
-          onOpen={(path, at) => {
-            dismiss();
-            void code.open(path, at);
-          }}
-          onDismiss={dismiss}
-        />
-      )}
-      {dialog?.kind === "new" && (
-        <NewSession
-          core={core}
-          group={all.find((g) => g.key === dialog.group) ?? null}
-          preferred={dialog.dir}
-          home={params.home}
-          forNote={dialog.note !== undefined}
-          now={now}
-          onStart={create}
-          onDismiss={dismiss}
-        />
-      )}
-      {dialog?.kind === "note" && !dialog.note && (
-        <NoteDialog
-          initial={draft}
-          projects={projectNames}
-          onChange={(d) => setDraft((old) => ({ ...old, ...d }))}
-          onSave={(d) => {
-            const saved = { ...draft, ...d };
-            dismiss();
-            setDraft(noDraft);
-            store(noteProjectKey, d.project);
-            attempt(
-              core.addNote(d.project, d.text, saved.context).catch((e: unknown) => {
-                setDraft(saved); // nothing is lost
-                throw e;
-              }),
-            );
-          }}
-          onDismiss={dismiss}
-        />
-      )}
-      {editing && (
-        <NoteDialog
-          note={editing}
-          initial={{ project: editing.project, text: editing.text }}
-          projects={projectNames}
-          onSave={(d) => {
-            dismiss();
-            attempt(core.editNote(editing.id, d.project, d.text));
-          }}
-          onDelete={() => {
-            dismiss();
-            attempt(core.removeNote(editing.id));
-          }}
-          onDismiss={dismiss}
-        />
-      )}
-      {sending && (
-        <SendDialog
-          what="the note"
-          to={`an agent of ${sending.project}`}
-          text={sending.text}
-          sessions={agentsFor(sending, sessions)}
-          home={params.home}
-          verb="send"
-          onSend={(id) => {
-            dismiss();
-            attempt(core.sendNote(sending.id, id).then(() => dispatch({ type: "session", id })));
-          }}
-          onNew={() => dispatch({ type: "dialog", dialog: { kind: "new", group: sending.project, note: sending.id } })}
-          onDismiss={dismiss}
-        />
-      )}
-      {answer && askAt && askState.thread && (
-        <SendDialog
-          what="the answer"
-          to={`an agent in ${codeWhere}`}
-          text={draftOf(askState.thread, answer)}
-          sessions={agentsOf(askAt.dir, sessions)}
-          home={params.home}
-          verb="paste it as a draft"
-          onSend={(id) => {
-            const draft = draftOf(askState.thread!, answer);
-            dismiss();
-            attempt(core.prompt(id, draft, false).then(() => dispatch({ type: "session", id })));
-          }}
-          onDismiss={dismiss}
-        />
-      )}
-      {dialog?.kind === "rename" && about && (
-        <RenameDialog
-          session={about}
-          onRename={(name) => {
-            dismiss();
-            attempt(core.rename(about.id, name));
-          }}
-          onDismiss={dismiss}
-        />
-      )}
-      {dialog?.kind === "closeFile" && (
-        <CloseFileDialog
-          path={dialog.path}
-          why={whyUnsaved(checkoutOf(codeState.code, dialog.dir).files.find((f) => f.path === dialog.path))}
-          onClose={() => {
-            dismiss();
-            code.discard(dialog.path, dialog.dir);
-          }}
-          onDismiss={dismiss}
-        />
-      )}
-      {dialog?.kind === "close" && about && (
-        <CloseDialog
-          session={about}
-          onClose={() => {
-            dismiss();
-            attempt(core.close(about.id));
-          }}
-          onDismiss={dismiss}
-        />
-      )}
+      <Region
+        name="The dialog"
+        place={dialog?.kind}
+        frame={(view) => (
+          <Overlay className="dialog" label="The dialog cannot be shown" onDismiss={dismiss}>
+            {view}
+          </Overlay>
+        )}
+        onReload={reload}
+      >
+        {dialog?.kind === "switch" && <SwitchProject groups={all} onSelect={(key) => dispatch({ type: "group", key })} onDismiss={dismiss} />}
+        {dialog?.kind === "everywhere" && (
+          <SearchEverywhere
+            sources={{
+              groups: all,
+              sessions,
+              notes,
+              actions: actionsAt({ group: !onBoard && !!group, project: !onBoard && !!group?.project, code: inCode, session: !!shown, file: inCode && !!checkout.active }),
+            }}
+            files={projectAt ? { project: projectAt.project, load: () => core.paths(projectAt.project, projectAt.dir) } : null}
+            symbols={
+              projectAt
+                ? {
+                    project: projectAt.project,
+                    find: (query, signal) => {
+                      // The servers live in the code room's editor, which starts for them in either room.
+                      code.start(editorHost);
+                      return code.symbols({ project: projectAt.project, dir: projectAt.dir }, query, signal);
+                    },
+                  }
+                : null
+            }
+            now={now}
+            onChoose={choose}
+            onDismiss={dismiss}
+          />
+        )}
+        {dialog?.kind === "recent" && (
+          <Recent
+            core={core}
+            sessions={sessions}
+            projects={ui.feed?.projects ?? []}
+            here={{ session: shown?.id, file: codeAt && checkout.active ? { dir: codeAt.dir, path: checkout.active } : undefined }}
+            now={now}
+            onSession={(id) => dispatch({ type: "session", id })}
+            onFile={(f, review) => openFile(f, { review })}
+            onDismiss={dismiss}
+          />
+        )}
+        {dialog?.kind === "find" && codeAt && (
+          <FindInFiles
+            core={core}
+            room={code}
+            place={{ project: codeAt.project, dir: codeAt.dir, where: codeWhere }}
+            last={lastFind.current}
+            onKeep={keepFind}
+            onOpen={(path, at) => {
+              dismiss();
+              void code.open(path, at);
+            }}
+            onDismiss={dismiss}
+          />
+        )}
+        {dialog?.kind === "usages" && codeAt && codeState.usages?.dir === codeAt.dir && (
+          <UsagesPopup
+            key={codeState.usages.id}
+            usages={codeState.usages}
+            core={core}
+            room={code}
+            project={codeAt.project}
+            where={codeWhere}
+            onOpen={(path, at) => {
+              dismiss();
+              void code.open(path, at);
+            }}
+            onDismiss={dismiss}
+          />
+        )}
+        {dialog?.kind === "new" && (
+          <NewSession
+            core={core}
+            group={all.find((g) => g.key === dialog.group) ?? null}
+            preferred={dialog.dir}
+            at={dialog.at}
+            home={params.home}
+            forNote={dialog.note !== undefined}
+            now={now}
+            onStart={create}
+            onDismiss={dismiss}
+          />
+        )}
+        {dialog?.kind === "note" && !dialog.note && (
+          <NoteDialog
+            initial={draft}
+            projects={projectNames}
+            onChange={(d) => setDraft((old) => ({ ...old, ...d }))}
+            onSave={(d) => {
+              const saved = { ...draft, ...d };
+              dismiss();
+              setDraft(noDraft);
+              store(noteProjectKey, d.project);
+              attempt(
+                core.addNote(d.project, d.text, saved.context).catch((e: unknown) => {
+                  setDraft(saved); // nothing is lost
+                  throw e;
+                }),
+              );
+            }}
+            onDismiss={dismiss}
+          />
+        )}
+        {editing && (
+          <NoteDialog
+            note={editing}
+            initial={{ project: editing.project, text: editing.text }}
+            projects={projectNames}
+            onSave={(d) => {
+              dismiss();
+              attempt(core.editNote(editing.id, d.project, d.text));
+            }}
+            onDelete={() => {
+              dismiss();
+              attempt(core.removeNote(editing.id));
+            }}
+            onDismiss={dismiss}
+          />
+        )}
+        {sending && (
+          <SendDialog
+            what="the note"
+            to={`an agent of ${sending.project}`}
+            text={sending.text}
+            sessions={agentsFor(sending, sessions)}
+            home={params.home}
+            verb="send"
+            onSend={(id) => {
+              dismiss();
+              attempt(core.sendNote(sending.id, id).then(() => dispatch({ type: "session", id })));
+            }}
+            onNew={() => dispatch({ type: "dialog", dialog: { kind: "new", group: sending.project, note: sending.id } })}
+            onDismiss={dismiss}
+          />
+        )}
+        {answer && askAt && askState.thread && (
+          <SendDialog
+            what="the answer"
+            to={`an agent in ${codeWhere}`}
+            text={draftOf(askState.thread, answer)}
+            sessions={agentsOf(askAt.dir, sessions)}
+            home={params.home}
+            verb="paste it as a draft"
+            onSend={(id) => {
+              const draft = draftOf(askState.thread!, answer);
+              dismiss();
+              attempt(core.prompt(id, draft, false).then(() => dispatch({ type: "session", id })));
+            }}
+            onDismiss={dismiss}
+          />
+        )}
+        {dialog?.kind === "tabMenu" && about && group && (
+          <Menu
+            label={`The tab of ${tabTitle(about)}`}
+            at={{ x: dialog.x, y: dialog.y }}
+            items={tabMenu(group, about).map(({ command, ...entry }): MenuItem => ({ ...entry, run: () => tabCommand(group, about, command) }))}
+            onDismiss={dismiss}
+          />
+        )}
+        {dialog?.kind === "closeFile" && (
+          <CloseFileDialog
+            path={dialog.path}
+            why={whyUnsaved(checkoutOf(codeState.code, dialog.dir).files.find((f) => f.path === dialog.path))}
+            onClose={() => {
+              dismiss();
+              code.discard(dialog.path, dialog.dir);
+            }}
+            onDismiss={dismiss}
+          />
+        )}
+        {dialog?.kind === "close" && ending.length > 0 && (
+          <CloseDialog
+            sessions={ending}
+            onClose={() => {
+              dismiss();
+              attempt(Promise.all(ending.map((s) => core.close(s.id))));
+            }}
+            onDismiss={dismiss}
+          />
+        )}
+      </Region>
     </>
   );
+}
+
+/** How long the window waits for the saves before it reloads. */
+const saveLimit = 2000;
+
+/** The saves of every file with edits, or the save limit, whichever comes first. */
+function savedOrLate(code: CodeRoom): Promise<void> {
+  return Promise.race([code.saveEvery(), new Promise<void>((done) => setTimeout(done, saveLimit))]);
 }
 
 /** Why a file's edits cannot be saved now. */

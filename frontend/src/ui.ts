@@ -6,10 +6,14 @@ import { moveItem } from "./rail";
 
 export type Dialog =
   | { kind: "switch" }
-  /** With a note, the new agent gets it as its first prompt. */
-  | { kind: "new"; group: string; dir?: string; note?: string }
+  /** With a note, the new agent gets it as its first prompt. It drops from the point at, the + of the tab strip, if given. */
+  | { kind: "new"; group: string; dir?: string; note?: string; at?: { x: number; y: number } }
+  /** The name of a session's tab, as a field in the tab. */
   | { kind: "rename"; session: string }
-  | { kind: "close"; session: string }
+  /** The menu of a session's tab, at the point of the right click. */
+  | { kind: "tabMenu"; session: string; x: number; y: number }
+  /** Ends sessions after a yes: one, or the others of a tab strip. */
+  | { kind: "close"; sessions: string[] }
   /** A new note, or the open one to edit. */
   | { kind: "note"; note?: string }
   | { kind: "send"; note: string }
@@ -44,7 +48,7 @@ export interface UI {
   room: Room;
   /** The Project rail is shown, on the Board and in the agents' room. */
   rail: boolean;
-  /** The tool window of the code room: Files unless the Operator chose otherwise. */
+  /** The tool window of the code room: Files each time it comes in, unless the way in or the Operator chose another. */
   codeTool: Tool | null;
   /** The Notes pane on the Board is open; it starts folded. */
   notesPane: boolean;
@@ -82,7 +86,8 @@ export type Action =
   /** Puts a Project at a place in the rail at once; the next feed has the core's order. */
   | { type: "move"; name: string; to: number }
   | { type: "search"; open?: boolean }
-  | { type: "dialog"; dialog: Dialog | null };
+  /** With only, it changes the dialog only while one of that kind is open. */
+  | { type: "dialog"; dialog: Dialog | null; only?: Dialog["kind"] };
 
 /** The window's state before the first feed: the Board, or the wanted session. */
 export function initial(group: string, wanted: string, rail = true): UI {
@@ -145,6 +150,18 @@ export function toolOf(ui: UI): Tool | null {
 }
 
 export function reduce(ui: UI, a: Action): UI {
+  const next = change(ui, a);
+  return tabShown(next) ? next : { ...next, dialog: null };
+}
+
+/** The rename and the menu of a tab live while the tab is on the screen. */
+function tabShown(ui: UI): boolean {
+  const d = ui.dialog;
+  if (d?.kind !== "rename" && d?.kind !== "tabMenu") return true;
+  return roomOf(ui) === "agents" && !!currentGroup(ui)?.sessions.some((s) => s.id === d.session);
+}
+
+function change(ui: UI, a: Action): UI {
   switch (a.type) {
     case "feed":
       return takeFeed(ui, a.feed);
@@ -179,20 +196,20 @@ export function reduce(ui: UI, a: Action): UI {
     case "room": {
       if (roomOf(ui) === null || !currentGroup(ui)?.project) return ui;
       const room = a.room ?? (ui.room === "code" ? "agents" : "code");
-      return { ...ui, room, search: false };
+      return { ...intoCode(ui, room), search: false };
     }
     case "code": {
       const group = groups(ui).find((g) => g.key === a.group);
       if (!group?.project) return ui;
       const chosen = a.session && group.sessions.some((s) => s.id === a.session) ? { ...ui.chosen, [group.key]: a.session } : ui.chosen;
-      return { ...ui, group: group.key, chosen, view: "sessions", room: "code", search: false, dialog: null };
+      return { ...intoCode(ui, "code"), group: group.key, chosen, view: "sessions", search: false, dialog: null };
     }
     case "notesPane":
       return { ...ui, notesPane: a.shown ?? !ui.notesPane };
     case "ask": {
       const room = roomOf(ui);
       if (room === null || !currentGroup(ui)?.project) return ui;
-      if (room === "agents") return a.shown === false ? ui : { ...ui, room: "code", ask: true, search: false };
+      if (room === "agents") return a.shown === false ? ui : { ...intoCode(ui, "code"), ask: true, search: false };
       return { ...ui, ask: a.shown ?? !ui.ask };
     }
     case "move": {
@@ -203,7 +220,7 @@ export function reduce(ui: UI, a: Action): UI {
     case "search":
       return { ...ui, search: shownSession(ui) !== null && (a.open ?? !ui.search) };
     case "dialog":
-      return { ...ui, dialog: a.dialog };
+      return a.only && ui.dialog?.kind !== a.only ? ui : { ...ui, dialog: a.dialog };
   }
 }
 
@@ -211,9 +228,15 @@ export function reduce(ui: UI, a: Action): UI {
 function codeTool(ui: UI, tool: "files" | "changes", shown: boolean | undefined): UI {
   const room = roomOf(ui);
   if (room === null || !currentGroup(ui)?.project) return ui;
-  if (room === "agents") return shown === false ? ui : { ...ui, room: "code", codeTool: tool, search: false };
+  if (room === "agents") return shown === false ? ui : { ...intoCode(ui, "code"), codeTool: tool, search: false };
   const show = shown ?? ui.codeTool !== tool;
   return { ...ui, codeTool: show ? tool : ui.codeTool === tool ? null : ui.codeTool };
+}
+
+/** Goes to a room; the code room comes in with Files, and keeps its tool while it stays. */
+function intoCode(ui: UI, room: Room): UI {
+  if (room !== "code" || roomOf(ui) === "code") return { ...ui, room };
+  return { ...ui, room, codeTool: "files" };
 }
 
 /** Shows a session, at once or as soon as the feed has it. */
@@ -245,9 +268,13 @@ function takeFeed(ui: UI, feed: Feed): UI {
 
 const idsOf = (sessions: Session[] | undefined) => sessions?.map((s) => s.id) ?? [];
 
-/** A dialog about a session that is gone, or about a note that is gone or sent, closes. */
+/** A dialog about sessions that are gone, or about a note that is gone or sent, closes. */
 function keepDialog(d: Dialog | null, feed: Feed): Dialog | null {
-  if (d && (d.kind === "rename" || d.kind === "close") && !feed.sessions.some((s) => s.id === d.session)) return null;
+  if (d?.kind === "close") {
+    const sessions = d.sessions.filter((id) => feed.sessions.some((s) => s.id === id));
+    if (sessions.length === 0) return null;
+    return sessions.length === d.sessions.length ? d : { ...d, sessions };
+  }
   const note = d && "note" in d ? d.note : undefined;
   if (note && !feed.notes?.some((n) => n.id === note && !n.sent)) return null;
   return d;

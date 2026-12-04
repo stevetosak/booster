@@ -7,18 +7,21 @@
  * the keys, after a while without typing, and on Ctrl+S. A save that the core
  * refuses, because the file changed on disk, waits for the Operator's choice.
  *
- * A review is a mode of a file's tab: the file's text, editable and saved as
- * in the editor, beside its text at the base of the checkout's changes, which
- * the room reads again when the base moves. A file that is new or removed
- * since the base shows on its one side alone: a removed file as its base text,
- * which cannot be edited.
+ * A review is a mode of a file's tab: the file's text beside its text at the
+ * base of the checkout's changes, which the room reads again when the base
+ * moves. It is read-only, so a stray key changes nothing; F4 turns it into
+ * the file's editor at the same line. A file that is new or removed since the
+ * base shows on its one side alone: a removed file as its base text. A review
+ * opens in the checkout's preview tab, which the next review takes, until the
+ * file is edited or the tab is kept.
  */
 
 import { changesAt, fileAfter, reviewSide } from "./changes";
-import { checkoutOf, isOutside, reduceCode, toSave, type CheckoutState, type Code, type CodeAction, type OpenFile } from "./code";
+import { checkoutOf, isOutside, previewTaken, reduceCode, toSave, type CheckoutState, type Code, type CodeAction, type OpenFile } from "./code";
 import { CoreError, type Changes, type Core, type FileChanges, type FileText, type Hit } from "./core";
 import type { ReviewPlace } from "./editor/diff";
 import type { ServerState } from "./editor/servers";
+import type { ShellKey } from "./shellKeys";
 
 /** Where the cursor is, the language of the file and the state of its language server; null for a language with none. */
 export interface Cursor {
@@ -83,6 +86,8 @@ export interface Texts {
    */
   travel(dir: string, step: 1 | -1): { path: string; at: Spot } | null;
   focus(): void;
+  /** Undoes or redoes in the editor that has the keys; false when none has them. */
+  edit(key: ShellKey): boolean;
   cursor(): Cursor | null;
   /** The selected code of the text on the screen (the right side of a review); null for none. */
   selection(): Selected | null;
@@ -290,12 +295,14 @@ export class CodeRoom {
     return (await this.editor()).symbols(place, query, signal);
   }
 
-  /** Opens a file's review, or shows it, at its first change or with at "last" its last. */
+  /** Opens a file's review, or shows it, at its first change or with at "last" its last; a new one takes the preview tab. */
   async review(path: string, at: "first" | "last" = "first"): Promise<void> {
     const place = this.place;
     if (!place) return;
     const had = this.file(place.dir, path);
+    const taken = previewTaken(checkoutOf(this.snap.code, place.dir), path);
     this.switchTo({ type: "review", dir: place.dir, path });
+    if (taken) this.texts?.close(place.dir, taken);
     void this.editor().then((t) => t.goTo(place.dir, path, at));
     this.readBases(place.dir);
     if (!had) await this.read(place, path);
@@ -309,8 +316,18 @@ export class CodeRoom {
 
   /** The tab on the screen is a review. */
   reviewing(): boolean {
-    const c = this.checkout();
-    return !!c?.files.find((f) => f.path === c.active)?.review;
+    return !!this.active()?.review;
+  }
+
+  /** Turns the review on the screen into the file's editor, which keeps the review's line (F4); a removed file has none. */
+  editReview(): void {
+    const f = this.active();
+    if (f?.review && f.version !== "") void this.open(f.path);
+  }
+
+  /** Keeps a preview tab: the next review opens a tab of its own. */
+  keep(path: string): void {
+    if (this.place) this.dispatch({ type: "keep", dir: this.place.dir, path });
   }
 
   /**
@@ -390,6 +407,11 @@ export class CodeRoom {
     await Promise.all(toSave(checkoutOf(this.snap.code, dir)).map((f) => this.save(dir, f.path)));
   }
 
+  /** Saves every checkout's files that hold edits and may be saved now. */
+  async saveEvery(): Promise<void> {
+    await Promise.all(Object.keys(this.snap.code).map((dir) => this.saveAll(dir)));
+  }
+
   /** The Operator takes the text on disk over the editor's edits. */
   async takeDisk(path: string): Promise<void> {
     const place = this.place;
@@ -416,14 +438,22 @@ export class CodeRoom {
     this.texts?.focus();
   }
 
+  /** Undoes or redoes in the editor that has the keys; false when none has them. */
+  edit(key: ShellKey): boolean {
+    return this.texts?.edit(key) ?? false;
+  }
+
   /** The selected code of the text on the screen; null for none. */
   selection(): Selected | null {
     return this.texts?.selection() ?? null;
   }
 
+  /** Ends the editor; the edits it holds are sent to the core first. */
   dispose(): void {
+    void this.saveEvery();
     clearTimeout(this.idle);
     this.texts?.dispose();
+    this.texts = null;
   }
 
   private readonly events: TextEvents = {
@@ -638,6 +668,12 @@ export class CodeRoom {
     return this.texts ? Promise.resolve(this.texts) : new Promise((resolve) => this.waiting.push(resolve));
   }
 
+  /** The file on the screen. */
+  private active(): OpenFile | undefined {
+    const c = this.checkout();
+    return c?.files.find((f) => f.path === c.active);
+  }
+
   private file(dir: string, path: string): OpenFile | undefined {
     return checkoutOf(this.snap.code, dir).files.find((f) => f.path === path);
   }
@@ -660,7 +696,7 @@ export class CodeRoom {
     const c = place && checkoutOf(this.snap.code, place.dir);
     const f = c?.files.find((f) => f.path === c.active);
     const shows = f?.state === "ready" && (!f.review || (f.base !== "" && !f.baseError));
-    const look: Look = { review: !!f?.review, readOnly: !!f && ((f.version === "" && !f.dirty) || isOutside(f.path)) };
+    const look: Look = { review: !!f?.review, readOnly: !!f && (f.review || (f.version === "" && !f.dirty) || isOutside(f.path)) };
     const side = f?.review && place ? reviewSide(changesAt(this.snap.changes, place.dir), f.path) : undefined;
     if (side) look.side = side;
     this.texts?.show(place?.dir ?? "", shows ? f.path : null, look);

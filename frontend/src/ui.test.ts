@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { project, session } from "./fixtures";
 import type { Note } from "./core";
-import { codePlace, currentSession, initial, projectPlace, reduce, roomOf, shownSession, toolOf, type Action, type UI } from "./ui";
+import { codePlace, currentSession, initial, projectPlace, reduce, roomOf, shownSession, toolOf, type Action, type Dialog, type UI } from "./ui";
 
 const feed = (...sessions: string[]): Action => ({ type: "feed", feed: { projects: ["p", "q"].map((n) => project(n)), sessions: sessions.map(session) } });
 const run = (ui: UI, ...actions: Action[]) => actions.reduce(reduce, ui);
@@ -154,16 +154,41 @@ test("a dialog about a note that is gone or sent closes", () => {
 });
 
 test("a dialog about a session that ended closes", () => {
-  for (const dialog of [{ kind: "close", session: "b" }, { kind: "rename", session: "b" }] as const) {
+  const dialogs: Dialog[] = [{ kind: "close", sessions: ["b"] }, { kind: "rename", session: "b" }, { kind: "tabMenu", session: "b", x: 1, y: 2 }];
+  for (const dialog of dialogs) {
     const ui = run(start("a@p", "b@p"), { type: "dialog", dialog });
     expect(run(ui, feed("a@p", "b@p")).dialog).toEqual(dialog);
     expect(run(ui, feed("a@p")).dialog).toBeNull();
   }
+  const others = run(start("a@p", "b@p", "c@p"), { type: "dialog", dialog: { kind: "close", sessions: ["b", "c"] } });
+  expect(run(others, feed("a@p", "b@p")).dialog).toEqual({ kind: "close", sessions: ["b"] });
+  expect(run(others, feed("a@p")).dialog).toBeNull();
   const ui = run(start("a@p"), { type: "dialog", dialog: { kind: "switch" } });
   expect(run(ui, feed()).dialog).toEqual({ kind: "switch" });
   expect(run(ui, { type: "group", key: "q" }).dialog).toBeNull();
   expect(run(ui, { type: "session", id: "a" }).dialog).toBeNull();
   expect(run(ui, { type: "dialog", dialog: null }).dialog).toBeNull();
+});
+
+test("the rename and the menu of a tab live while the tab is on the screen", () => {
+  for (const dialog of [{ kind: "rename", session: "b" }, { kind: "tabMenu", session: "b", x: 1, y: 2 }] as const) {
+    const ui = run(start("a@p", "b@p", "c@q"), { type: "dialog", dialog });
+    expect(ui.dialog).toEqual(dialog);
+    expect(run(ui, { type: "rail" }).dialog).toEqual(dialog);
+    for (const away of [{ type: "room" }, { type: "files" }, { type: "ask" }, { type: "view", view: "board" }, { type: "group", key: "q" }, { type: "session", id: "c" }] as const) {
+      expect(run(ui, away).dialog).toBeNull();
+    }
+    // A tab of another group, or one before the first feed, has no place on the screen.
+    expect(run(start("a@p", "c@q"), { type: "dialog", dialog: { ...dialog, session: "c" } }).dialog).toBeNull();
+    expect(run(initial("p", ""), { type: "dialog", dialog }).dialog).toBeNull();
+  }
+});
+
+test("a dialog closes only as the one of its kind", () => {
+  const renaming = run(start("a@p"), { type: "dialog", dialog: { kind: "rename", session: "a" } });
+  expect(run(renaming, { type: "dialog", dialog: null, only: "rename" }).dialog).toBeNull();
+  const switching = run(renaming, { type: "dialog", dialog: { kind: "switch" } });
+  expect(run(switching, { type: "dialog", dialog: null, only: "rename" }).dialog).toEqual({ kind: "switch" });
 });
 
 describe("the rooms", () => {
@@ -203,6 +228,18 @@ describe("the rooms", () => {
     expect(toolOf(run(code, { type: "rail", shown: false }))).toBe("files");
     // The agents' room keeps its own.
     expect(toolOf(run(code, { type: "files" }, { type: "room" }))).toBe("projects");
+  });
+
+  test("the code room comes in with Files and keeps the Operator's tool while it stays", () => {
+    const changes = run(start("a@p"), { type: "room", room: "code" }, { type: "changes" });
+    expect(toolOf(run(changes, { type: "room" }, { type: "room" }))).toBe("files");
+    expect(toolOf(run(changes, { type: "room", room: "code" }))).toBe("changes");
+    const none = run(start("a@p"), { type: "room", room: "code" }, { type: "files" });
+    expect(toolOf(run(none, { type: "room" }, { type: "ask" }))).toBe("files");
+    expect(toolOf(run(none, { type: "room" }, { type: "code", group: "p" }))).toBe("files");
+    expect(toolOf(run(none, { type: "code", group: "p" }))).toBeNull(); // a file opened in the room
+    expect(toolOf(run(none, { type: "room" }, { type: "changes" }))).toBe("changes"); // the review's way in
+    expect(toolOf(run(none, { type: "view", view: "board" }, { type: "view", view: "board" }))).toBeNull(); // back from the Board
   });
 
   test("Files from the agents' room goes to the code room", () => {

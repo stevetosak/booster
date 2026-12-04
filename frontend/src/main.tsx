@@ -16,5 +16,10 @@ import "./styles/code.css";
 import "./styles/diff.css";
 import "./styles/ask.css";
 import { App } from "./App";
+import { Region } from "./Region";
 
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  <Region name="The window">
+    <App />
+  </Region>,
+);

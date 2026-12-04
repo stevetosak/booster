@@ -1,15 +1,18 @@
 // Package window is booster's Wails window. The page talks to the core
 // directly over loopback TCP (see package core), so the window carries no
-// bindings and relays nothing; closing it leaves the core and its sessions
+// bindings and relays no data; closing it leaves the core and its sessions
 // running. A page that loses its core asks the window for core.json, and the
 // window finds the core, or starts one. An instance has one window: a second
-// start brings it to the front.
+// start brings it to the front. The keys the shell takes before the page sees
+// them reach the page as events (shellKeys), and a close waits for the page to
+// save its files (closeGate).
 package window
 
 import (
 	"io/fs"
 	"net/url"
 	"sync/atomic"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -64,11 +67,36 @@ func Run(opts Options) error {
 		DevToolsEnabled:  true,
 	})
 	current.Store(win)
+	for accelerator, key := range shellKeys {
+		win.RegisterKeyBinding(accelerator, func(application.Window) { win.EmitEvent(shellKeyEvent, key) })
+	}
+	gate := newCloseGate(func() { win.EmitEvent(closingEvent) }, win.Close, closeLimit)
+	win.RegisterHook(events.Common.WindowClosing, gate.closing)
+	app.Event.On(savedEvent, func(*application.CustomEvent) { gate.saved() })
 	if opts.X >= 0 && opts.Y >= 0 {
 		win.OnWindowEvent(events.Common.WindowShow, func(*application.WindowEvent) { win.SetPosition(opts.X, opts.Y) })
 	}
 	return app.Run()
 }
+
+// Wails' GTK window takes Ctrl+Z and Ctrl+Shift+Z before the page sees them
+// and, with no binding of its own for them, runs the web view's undo and redo
+// of a text field: the editor reads that as a new edit, and a terminal's
+// program never gets the key. booster binds them, and the page sends each to
+// what has the keys (frontend/src/shellKeys.ts).
+var shellKeys = map[string]string{"Ctrl+Z": "undo", "Ctrl+Shift+Z": "redo"}
+
+// shellKeyEvent is the event that carries a key the shell took to the page.
+const shellKeyEvent = "booster:key"
+
+// The window asks the page to save the files with edits before it closes,
+// and the page answers when the saves end (frontend/src/platform.ts); the
+// window closes after closeLimit without an answer.
+const (
+	closingEvent = "booster:closing"
+	savedEvent   = "booster:saved"
+	closeLimit   = 3 * time.Second
+)
 
 // pageURL hands the core's address and token to the page in its query.
 func pageURL(opts Options) string {

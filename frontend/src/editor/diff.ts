@@ -10,6 +10,30 @@ export interface LineChange {
   modifiedEndLineNumber: number;
 }
 
+/** A change of a diff on both sides: an end of 0 means no lines on that side, and the line above it as the start. */
+export interface BothSides extends LineChange {
+  originalStartLineNumber: number;
+  originalEndLineNumber: number;
+}
+
+/**
+ * The right side's line for a line of the left side: in a change, the
+ * change's first line on the right (for a removal, the line above it);
+ * elsewhere the same line, moved by the lines the changes above it add or
+ * remove.
+ */
+export function modifiedLine(changes: readonly BothSides[], line: number): number {
+  let moved = 0;
+  for (const c of changes) {
+    const count = (start: number, end: number) => (end === 0 ? 0 : end - start + 1);
+    if (c.originalEndLineNumber > 0 && line >= c.originalStartLineNumber && line <= c.originalEndLineNumber) return Math.max(c.modifiedStartLineNumber, 1);
+    const last = c.originalEndLineNumber > 0 ? c.originalEndLineNumber : c.originalStartLineNumber;
+    if (last >= line) break;
+    moved += count(c.modifiedStartLineNumber, c.modifiedEndLineNumber) - count(c.originalStartLineNumber, c.originalEndLineNumber);
+  }
+  return Math.max(line + moved, 1);
+}
+
 /** The lines a change spans on one side, first to last; an end of 0 means none on that side. */
 export type Span = readonly [start: number, end: number];
 

@@ -84,7 +84,11 @@ and Down when it has the focus; the core keeps the order. Folders holds the
 sessions in a folder outside every Project, for work that belongs to no code
 base, and its tabs name their folder. A Project shows its sessions as tabs,
 those in its worktrees included; a tab outside the main checkout shows its
-branch. A tab shows what the Operator named it, else the program's title. The
+branch. A tab shows what the Operator named it, else the program's title; a
+double click or Ctrl+Shift+R names it in the tab (Enter or a click beside it
+keeps the name, Esc the old one). A right click opens the tab menu: Rename,
+Close, Close others (asked about once when an agent among them works or
+waits) and a new session in the same checkout. The
 top bar names the place and its branch, and counts the agents that wait; the
 status bar counts the working and waiting ones and says when the core is lost,
 while a banner counts down to the next try to reach it.
@@ -98,11 +102,12 @@ Monaco, with VS Code's grammars and a theme made from `tokens.css`; each
 checkout keeps its own tabs while the window runs, and the editor loads only
 when the code room first shows. Edits save on their own, as in JetBrains: when
 the editor or the window loses the keys, at a switch of tab, room or checkout,
-when a tab closes, 15 seconds after the last edit, and on Ctrl+S. A save goes
-through only over the version the editor read, so the core refuses it when the
-file changed on disk meanwhile. A file that an agent changes reloads in its tab
-with the smallest edit, so the cursor and the undo stay; a tab with unsaved
-edits is marked instead, and a bar asks whose text stays.
+when a tab closes, when the window closes, 15 seconds after the last edit, and
+on Ctrl+S. A save goes through only over the version the editor read, so the
+core refuses it when the file changed on disk meanwhile. A file that an agent
+changes reloads in its tab with the smallest edit, so the cursor and the undo
+stay; a tab with unsaved edits is marked instead, and a bar asks whose text
+stays.
 
 Changes (Ctrl+Shift+3) lists the files of the checkout that differ from where
 its branch left the main one, untracked files included, with the lines each
@@ -113,12 +118,14 @@ seconds while one works, and after a save, and sends it only to a window that
 shows that checkout. The Code side of the room switch counts the files, and a
 button at the end of the agents' tab strip ("7 files +13 -8") opens the review
 of the first one. A review is a mode of the file's own tab: a split diff of the
-base against the disk, whose right side is the same text as the editor's, with
-the same autosave. F7 and Shift+F7 go to the next change and the one before;
-past the last change of a file F7 goes on to the next file of the list, and
-binary files are passed over. A file that is new or removed since the base has
-one side only, so its review shows that side alone with every line marked, as
-JetBrains does; a removed file shows read-only.
+base against the disk, read-only, so a stray key changes nothing; F4 turns it
+into the file's editor at the same line. F7 and Shift+F7 go to the next change
+and the one before; past the last change of a file F7 goes on to the next file
+of the list, and binary files are passed over. A review opens in a preview
+tab, its name in italics, which the next review takes, as in VS Code: the tab
+stays once the file is edited or the tab gets a double click. A file that is
+new or removed since the base has one side only, so its review shows that side
+alone with every line marked, as JetBrains does.
 
 Notes are the Operator's ideas, written down while using what is being built,
 for an agent to do. Ctrl+Shift+N opens a box anywhere in the window: the note
@@ -151,9 +158,15 @@ list; its Changed view lists the files the agents changed last in every
 checkout with a session, and Enter there opens the file's review. A file of
 another checkout opens in the code room through a session that runs there. The
 core keeps the recent list in `$XDG_STATE_HOME/booster/recent.json`: the last
-30 sessions, 50 files and 20 folders. In Folders, New session completes the
-folder as it is typed, lists the folders used before, and adds a repository as
-a Project with Alt+A.
+30 sessions, 50 files and 20 folders.
+
+New session (Ctrl+Shift+T or the + after the tabs) drops a menu from the +: the
+checkouts as chips, the one on the screen first (Left and Right, or Tab, pick
+one), then what runs, each with how many of its sessions run there. 1, 2 and 3
+start Claude Code, pi or a shell at once; Up, Down and Enter, or a click, do
+too. In Folders a folder field takes the chips' place: it completes the folder
+as it is typed, lists the folders used before, and adds a repository as a
+Project with Alt+A; Tab turns what runs and Enter starts it.
 
 The window takes only these keys, by their place on the keyboard, so they are
 the same with a Cyrillic layout; every other key goes to the program.
@@ -163,7 +176,7 @@ the same with a Cyrillic layout; every other key goes to the program.
 | Ctrl+Shift+P | Open a Project by name |
 | Ctrl+Shift+Space | The other room of the Project |
 | Ctrl+Shift+T, Ctrl+Shift+W | Start a session, end it (an agent that works or waits is asked about); in the code room Ctrl+Shift+W closes the file |
-| Ctrl+Shift+R | Name the session |
+| Ctrl+Shift+R | Name the session, in its tab |
 | Ctrl+Shift+J | The next session that waits for the Operator |
 | Ctrl+Shift+B | The Board, and back to the Project |
 | Ctrl+Shift+1 to Ctrl+Shift+3 | Show or hide the Project rail, Files, Changes |
@@ -174,6 +187,7 @@ the same with a Cyrillic layout; every other key goes to the program.
 | Ctrl+Shift+C, Ctrl+Shift+V | Copy, paste |
 | Ctrl+S | Save the files now, in the code room; in a terminal it is the program's |
 | F7, Shift+F7 | The next change of a review, the one before |
+| F4 | Edit the file of a review at the same line |
 | Alt+1 to Alt+9, Ctrl+Tab, Ctrl+Shift+Tab | The tabs: the sessions, or the files in the code room |
 | Alt+Shift+Up, Alt+Shift+Down | Move the focused rail row |
 
@@ -287,12 +301,6 @@ SessionStart hook fires before it reads its input.
 
 The emulator takes about 0.3 MB of output a second once the scrollback is full
 (10,000 lines), so a program that prints faster than that is slowed down.
-
-The window does not save when it closes: an edit made in the last 15 seconds,
-with the keys still in the editor, can be lost.
-
-Each file that F7 goes on to stays open as a tab, so a review of many files
-leaves many tabs.
 
 A pi extension that asks with its own UI and does not mark it as blocking
 shows as working while it asks; only rpiv-ask-user-question's question is

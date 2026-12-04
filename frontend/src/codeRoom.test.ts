@@ -137,6 +137,9 @@ class FakeTexts implements Texts {
     return this.stepped;
   }
   focus(): void {}
+  edit(): boolean {
+    return false;
+  }
   cursor(): Cursor | null {
     return null;
   }
@@ -177,6 +180,15 @@ test("a file opens, and an edit is saved when the editor loses the keys", async 
   await settle();
   expect(disk.saves).toEqual([{ path: "main.go", text: "two\n", base: version("one\n") }]);
   expect(file("main.go")).toMatchObject({ dirty: false, saving: false, version: version("two\n") });
+});
+
+test("the room's end sends the edits it holds to the core", async () => {
+  const { r, disk, texts } = await room({ "main.go": "one\n" });
+  await r.open("main.go");
+  texts.type("main.go", "two\n");
+  r.dispose();
+  await settle();
+  expect(disk.saves).toEqual([{ path: "main.go", text: "two\n", base: version("one\n") }]);
 });
 
 test("the tree reads the top folder when the room shows, and a folder when it opens", async () => {
@@ -430,28 +442,47 @@ describe("the review", () => {
   const change = (path: string, more: Partial<ChangedFile> = {}): ChangedFile => ({ path, status: "modified", added: 1, removed: 1, ...more });
   const list = (base: string, ...files: ChangedFile[]): Changes => ({ dir, base, since: "main", files });
 
-  test("a review shows the file's own text beside its text at the list's base, and saves as the editor does", async () => {
+  test("a review shows the file's own text beside its text at the list's base, read-only; F4 edits it in the same tab", async () => {
     const { r, disk, texts, file } = await room({ "a.go": "new\n" });
     disk.bases = { b1: { "a.go": "old\n" } };
     r.changes(list("b1", change("a.go")));
     await r.review("a.go");
     await settle();
-    expect(file("a.go")).toMatchObject({ review: true, state: "ready", base: "b1" });
+    expect(file("a.go")).toMatchObject({ review: true, preview: true, state: "ready", base: "b1" });
     expect(texts.bases.get("a.go")).toBe("old\n");
     expect(texts.shown).toBe("a.go");
-    expect(texts.look).toEqual({ review: true, readOnly: false });
+    expect(texts.look).toEqual({ review: true, readOnly: true });
     expect(texts.goTos).toEqual([["a.go", "first"]]);
 
+    r.editReview();
+    expect(file("a.go")).toMatchObject({ review: false, preview: false });
+    expect(texts.look).toEqual({ review: false, readOnly: false });
+    expect(checkoutOf(r.snapshot().code, dir).files).toHaveLength(1);
     texts.type("a.go", "newer\n");
     texts.events.blur();
     await settle();
     expect(disk.files.get("a.go")).toBe("newer\n");
+  });
 
-    // Files shows it in the editor: the same tab, the same text.
-    await r.open("a.go");
-    expect(file("a.go")).toMatchObject({ review: false });
-    expect(texts.look.review).toBe(false);
-    expect(checkoutOf(r.snapshot().code, dir).files).toHaveLength(1);
+  test("the next review takes the preview tab, and its text goes; a kept tab stays", async () => {
+    const { r, disk, texts } = await room({ "a.go": "a\n", "b.go": "b\n", "c.go": "c\n" });
+    disk.bases = { b1: {} };
+    r.changes(list("b1", change("a.go"), change("b.go"), change("c.go")));
+    await r.review("a.go");
+    await settle();
+    texts.stepped = "end";
+    r.change(1); // F7 past the last change: the next file
+    await settle();
+    expect(checkoutOf(r.snapshot().code, dir).files.map((f) => f.path)).toEqual(["b.go"]);
+    expect(texts.text(dir, "a.go")).toBeNull();
+
+    r.keep("b.go");
+    await r.review("c.go");
+    await settle();
+    expect(checkoutOf(r.snapshot().code, dir).files.map((f) => [f.path, f.preview])).toEqual([
+      ["b.go", false],
+      ["c.go", true],
+    ]);
   });
 
   test("the review shows nothing until its base is in, and reads it again when the base moves", async () => {
@@ -491,7 +522,7 @@ describe("the review", () => {
     await r.review("new.go");
     await settle();
     expect(texts.shown).toBe("new.go");
-    expect(texts.look).toEqual({ review: true, readOnly: false, side: "added" });
+    expect(texts.look).toEqual({ review: true, readOnly: true, side: "added" });
   });
 
   test("a removed file's review: its base alone, which cannot be edited, until the file comes back", async () => {
@@ -513,6 +544,7 @@ describe("the review", () => {
     await settle();
     expect(file("gone.go")).toMatchObject({ version: version("back\n") });
     expect(texts.text(dir, "gone.go")?.text).toBe("back\n");
+    r.editReview(); // on disk again: F4 edits it
     expect(texts.look.readOnly).toBe(false);
   });
 

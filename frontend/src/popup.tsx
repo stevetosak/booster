@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { keepFocus, takeKey } from "./input";
 import { parts, type Marks } from "./match";
 
@@ -46,6 +46,147 @@ export function Overlay({ label, className, onDismiss, onKeyDown, children }: Ov
         {children}
       </div>
     </div>
+  );
+}
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface Size {
+  width: number;
+  height: number;
+}
+
+/** A command of a menu. */
+export interface MenuItem {
+  label: string;
+  keys?: string;
+  disabled?: boolean;
+  /** A rule above it starts a new group. */
+  ruleAbove?: boolean;
+  run(): void;
+}
+
+/** Where a menu opened at a point goes: there, or moved in so that all of it stays in the window. */
+export function menuPlace(at: Point, size: Size, room: Size, margin = 4): Point {
+  return {
+    x: Math.max(margin, Math.min(at.x, room.width - size.width - margin)),
+    y: Math.max(margin, Math.min(at.y, room.height - size.height - margin)),
+  };
+}
+
+interface AnchoredProps {
+  label: string;
+  /** The point it drops from; none puts it at the top of the window, in the middle. */
+  at?: Point;
+  role?: string;
+  className: string;
+  onDismiss(): void;
+  onKeyDown?(ev: KeyboardEvent): void;
+  children: ReactNode;
+}
+
+/**
+ * A box that drops from a point, as a menu: nothing dims the window under it.
+ * Esc or a click beside it dismisses it, and its field, else the box, has the
+ * keys. It moves in so that all of it stays in the window.
+ */
+export function Anchored({ label, at, role = "dialog", className, onDismiss, onKeyDown, children }: AnchoredProps) {
+  const box = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState(at);
+  // A new point moves it; the same point in a new object does not.
+  const x = at?.x;
+  const y = at?.y;
+  useLayoutEffect(() => {
+    const b = box.current;
+    if (!b || x === undefined || y === undefined) return;
+    setPlace(menuPlace({ x, y }, { width: b.offsetWidth, height: b.offsetHeight }, { width: window.innerWidth, height: window.innerHeight }));
+  }, [x, y]);
+  useEffect(() => {
+    (box.current?.querySelector<HTMLElement>("[autofocus], input") ?? box.current)?.focus();
+  }, []);
+  return (
+    <div
+      className="menu-overlay"
+      onMouseDown={(ev) => {
+        keepFocus(ev);
+        onDismiss();
+      }}
+      onContextMenu={(ev) => {
+        ev.preventDefault();
+        onDismiss();
+      }}
+    >
+      <div
+        ref={box}
+        className={place ? `anchored ${className}` : `anchored centered ${className}`}
+        role={role}
+        aria-label={label}
+        tabIndex={-1}
+        style={place ? { left: place.x, top: place.y } : undefined}
+        onMouseDown={(ev) => {
+          ev.stopPropagation();
+          // A field keeps its own clicks; elsewhere the keys stay where they are.
+          if (!(ev.target instanceof HTMLInputElement)) keepFocus(ev);
+        }}
+        onContextMenu={(ev) => ev.stopPropagation()}
+        onKeyDown={(ev) => {
+          if (ev.key === "Escape" || ev.key === "Enter") takeKey(ev);
+          if (ev.key === "Escape") onDismiss();
+          else onKeyDown?.(ev);
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A menu at a point, where a right click opened it. A click on a command or
+ * Enter runs it, the arrows move between the commands, and Esc or a click
+ * beside the menu dismisses it.
+ */
+export function Menu({ label, at, items, onDismiss }: { label: string; at: Point; items: MenuItem[]; onDismiss(): void }) {
+  const [selected, setSelected] = useState(-1);
+  const usable = items.flatMap((it, i) => (it.disabled ? [] : [i]));
+  const choose = (i: number) => {
+    if (items[i] && !items[i].disabled) items[i].run();
+  };
+  return (
+    <Anchored
+      label={label}
+      at={at}
+      role="menu"
+      className="menu"
+      onDismiss={onDismiss}
+      onKeyDown={(ev) => {
+        if (ev.key === "Enter") return choose(selected);
+        // With none selected, Down goes to the first command and Up to the last.
+        const from = usable.indexOf(selected);
+        const next = moved(ev, from < 0 && ev.key === "ArrowUp" ? 0 : from, usable.length, "ArrowUp", "ArrowDown");
+        if (next !== null) setSelected(usable[next]);
+      }}
+    >
+      {items.map((it, i) => (
+        <button
+          key={it.label}
+          type="button"
+          role="menuitem"
+          tabIndex={-1}
+          aria-disabled={it.disabled || undefined}
+          className={[it.ruleAbove && "rule", i === selected && "selected"].filter(Boolean).join(" ") || undefined}
+          onMouseEnter={() => setSelected(it.disabled ? -1 : i)}
+          onMouseLeave={() => setSelected(-1)}
+          onClick={() => choose(i)}
+        >
+          <span>{it.label}</span>
+          {it.keys && <kbd>{it.keys}</kbd>}
+        </button>
+      ))}
+    </Anchored>
   );
 }
 

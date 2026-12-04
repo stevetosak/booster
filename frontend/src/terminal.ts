@@ -83,7 +83,7 @@ export class AttachedTerminal {
     this.term.onResize(({ cols, rows }) => {
       if (!this.restoring) this.sendResize({ cols, rows });
     });
-    this.observer = new ResizeObserver(() => requestAnimationFrame(() => this.fitToHost()));
+    this.observer = new ResizeObserver(() => requestAnimationFrame(() => this.redraw()));
     this.observer.observe(host);
     this.attach();
   }
@@ -118,6 +118,15 @@ export class AttachedTerminal {
 
   focus(): void {
     this.term.focus();
+  }
+
+  hasKeys(): boolean {
+    return document.activeElement === this.term.textarea;
+  }
+
+  /** Sends data to the program as if typed. */
+  input(data: string): void {
+    this.term.input(data);
   }
 
   async copy(): Promise<void> {
@@ -195,6 +204,16 @@ export class AttachedTerminal {
     this.restoring = false;
     this.onState("attached");
     this.fitToHost();
+  }
+
+  /**
+   * Fits the terminal to its element and draws it whole: the element may come
+   * back into the page after a fault of its region, and a WebGL canvas that
+   * left the page lost its picture.
+   */
+  private redraw(): void {
+    this.fitToHost();
+    if (this.shown && this.host.isConnected) this.term.refresh(0, this.term.rows - 1);
   }
 
   private fitToHost(): void {
