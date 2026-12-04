@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { checkoutOf, isOutside, reduceCode, toSave, treeRows, watchedFolders, type Code, type CodeAction } from "./code";
+import { checkoutOf, isOutside, previewTaken, reduceCode, toSave, treeRows, watchedFolders, type Code, type CodeAction } from "./code";
 
 const dir = "/p/app";
 /** An action without its checkout, which the tests give. */
@@ -39,6 +39,34 @@ describe("open files as tabs", () => {
       ["a.go", false, "loading"],
       ["b.go", true, "loading"],
     ]);
+  });
+  test("a review opens in the preview tab, which the next review takes until the tab is kept or the file edited", () => {
+    const tabs = (code: Code) => at(code).files.map((f) => [f.path, f.review, f.preview]);
+    const two = run({ type: "open", path: "main.go" }, { type: "review", path: "a.go" }, { type: "open", path: "z.go" }, { type: "review", path: "b.go" });
+    // b.go takes a.go's tab, in its place.
+    expect(tabs(two)).toEqual([
+      ["main.go", false, false],
+      ["b.go", true, true],
+      ["z.go", false, false],
+    ]);
+    expect(at(two).active).toBe("b.go");
+    // A file with a tab shows it as its review, and takes no preview tab.
+    expect(tabs(reduceCode(two, { type: "review", dir, path: "main.go" }))).toEqual([
+      ["main.go", true, false],
+      ["b.go", true, true],
+      ["z.go", false, false],
+    ]);
+    // A kept tab stays: the next review opens one of its own.
+    const kept = reduceCode(two, { type: "keep", dir, path: "b.go" });
+    expect(files(reduceCode(kept, { type: "review", dir, path: "c.go" }))).toEqual(["main.go", "b.go", "z.go", "c.go"]);
+    // The editor (F4) keeps it too.
+    const edited = reduceCode(two, { type: "open", dir, path: "b.go" });
+    expect(tabs(edited)[1]).toEqual(["b.go", false, false]);
+    expect(files(reduceCode(edited, { type: "review", dir, path: "c.go" }))).toEqual(["main.go", "b.go", "z.go", "c.go"]);
+  });
+  test("previewTaken names the preview tab a review takes", () => {
+    const one = at(run({ type: "review", path: "a.go" }));
+    expect([previewTaken(one, "b.go"), previewTaken(one, "a.go"), previewTaken(at(run({ type: "open", path: "a.go" })), "b.go")]).toEqual(["a.go", null, null]);
   });
   test("a review holds the base it read, or why it cannot", () => {
     const loaded = run({ type: "review", path: "a.go" }, { type: "baseLoaded", path: "a.go", base: "b1" });

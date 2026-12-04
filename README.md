@@ -114,12 +114,14 @@ seconds while one works, and after a save, and sends it only to a window that
 shows that checkout. The Code side of the room switch counts the files, and a
 button at the end of the agents' tab strip ("7 files +13 -8") opens the review
 of the first one. A review is a mode of the file's own tab: a split diff of the
-base against the disk, whose right side is the same text as the editor's, with
-the same autosave. F7 and Shift+F7 go to the next change and the one before;
-past the last change of a file F7 goes on to the next file of the list, and
-binary files are passed over. A file that is new or removed since the base has
-one side only, so its review shows that side alone with every line marked, as
-JetBrains does; a removed file shows read-only.
+base against the disk, read-only, so a stray key changes nothing; F4 turns it
+into the file's editor at the same line. F7 and Shift+F7 go to the next change
+and the one before; past the last change of a file F7 goes on to the next file
+of the list, and binary files are passed over. A review opens in a preview
+tab, its name in italics, which the next review takes, as in VS Code: the tab
+stays once the file is edited or the tab gets a double click. A file that is
+new or removed since the base has one side only, so its review shows that side
+alone with every line marked, as JetBrains does.
 
 Notes are the Operator's ideas, written down while using what is being built,
 for an agent to do. Ctrl+Shift+N opens a box anywhere in the window: the note
@@ -175,6 +177,7 @@ the same with a Cyrillic layout; every other key goes to the program.
 | Ctrl+Shift+C, Ctrl+Shift+V | Copy, paste |
 | Ctrl+S | Save the files now, in the code room; in a terminal it is the program's |
 | F7, Shift+F7 | The next change of a review, the one before |
+| F4 | Edit the file of a review at the same line |
 | Alt+1 to Alt+9, Ctrl+Tab, Ctrl+Shift+Tab | The tabs: the sessions, or the files in the code room |
 | Alt+Shift+Up, Alt+Shift+Down | Move the focused rail row |
 
@@ -288,9 +291,6 @@ SessionStart hook fires before it reads its input.
 
 The emulator takes about 0.3 MB of output a second once the scrollback is full
 (10,000 lines), so a program that prints faster than that is slowed down.
-
-Each file that F7 goes on to stays open as a tab, so a review of many files
-leaves many tabs.
 
 A pi extension that asks with its own UI and does not mark it as blocking
 shows as working while it asks; only rpiv-ask-user-question's question is

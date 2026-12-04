@@ -6,6 +6,8 @@
   transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
 }
 .tab .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The preview tab: the next review takes its place. */
+.tab.preview .name { font-style: italic; }
 .tab .dir { flex: none; max-width: 140px; overflow: hidden; text-overflow: ellipsis; color: var(--color-muted); font-size: var(--text-xs); white-space: nowrap; }
 .tab:hover { background: var(--color-paper-3); color: var(--color-ink); }
 .tab:active { background: var(--color-paper-4); }

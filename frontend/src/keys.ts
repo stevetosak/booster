@@ -6,6 +6,8 @@ export type Command =
   | { do: "step"; step: 1 | -1 }
   /** The next change of a review, or the one before. */
   | { do: "change"; step: 1 | -1 }
+  /** The review's file in the editor, at the same line. */
+  | { do: "edit" }
   /** Back to the place before the last jump in the code, or forward again. */
   | { do: "travel"; step: 1 | -1 };
 
@@ -44,6 +46,7 @@ export function commandOf(k: Key): Command | null {
   if (k.ctrlKey && !k.shiftKey && !k.altKey && k.code === "KeyE") return { do: "recent" };
   // The window takes it only in a review: elsewhere it belongs to the program.
   if (k.code === "F7" && !k.ctrlKey && !k.altKey) return { do: "change", step: k.shiftKey ? -1 : 1 };
+  if (k.code === "F4" && !k.ctrlKey && !k.altKey && !k.shiftKey) return { do: "edit" };
   // The window takes them only in the code room.
   if (k.ctrlKey && k.altKey && !k.shiftKey && (k.code === "ArrowLeft" || k.code === "ArrowRight")) return { do: "travel", step: k.code === "ArrowLeft" ? -1 : 1 };
   const digit = /^Digit([1-9])$/.exec(k.code);

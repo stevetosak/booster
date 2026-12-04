@@ -73,8 +73,11 @@ A **Project** fills the window with one of its two rooms, one key apart:
   cannot tell which agent wrote a line. A file of Changes opens in review, a
   mode of its own tab rather than a second tab, so a file has one text, one
   autosave and one conflict bar: a split diff of the base against the disk,
-  whose right side edits as the editor does, with F7 and Shift+F7 between
-  changes and on to the next file. A changed line gets a light band, its
+  read-only so that a stray key is never saved unseen, with F7 and Shift+F7
+  between changes and on to the next file, and F4 to the file's editor at the
+  same line, as JetBrains' Jump to Source. Reviews share one preview tab, as
+  in VS Code: the next review takes it until the file is edited or the tab is
+  kept with a double click. A changed line gets a light band, its
   changed words a stronger ground and a bar beside its number, and the lines
   no change touches recede, so the eye goes to the change while the syntax
   stays readable. A file new or removed since the base shows its one side
@@ -231,6 +234,7 @@ JetBrains' editor keys; the terminal keeps all of its own.
 | Ctrl+E | Recent |
 | Ctrl+Alt+Left, Ctrl+Alt+Right | back, forward |
 | F7, Shift+F7 | the next change, the one before, in a review |
+| F4 | the review's file in the editor, at the same line |
 
 The full JetBrains keymap in the code room was rejected: Alt+1 would open a
 tab in one room and a tool window in the other. GNOME takes Ctrl+Alt+Left

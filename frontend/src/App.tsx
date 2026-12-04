@@ -389,6 +389,9 @@ export function App() {
           return dispatch({ type: "changes" });
         case "change":
           return code.change(c.step);
+        case "edit":
+          code.editReview();
+          return code.focus();
         case "board":
           return dispatch({ type: "view", view: "board" });
         case "rail":
@@ -430,8 +433,8 @@ export function App() {
       if (inCode ? ["copy", "paste", "rename"].includes(c.do) : c.do === "save") return;
       // Ctrl+E is the program's in a terminal; in Recent the key that opened it moves down.
       if (c.do === "recent" && ((!inCode && !ev.shiftKey) || ui.dialog?.kind === "recent")) return;
-      // F7 is the window's only in a review, back and forward only in the code room.
-      if (c.do === "change" && (ui.dialog || !inCode || !code.reviewing())) return;
+      // F7 and F4 are the window's only in a review, back and forward only in the code room.
+      if ((c.do === "change" || c.do === "edit") && (ui.dialog || !inCode || !code.reviewing())) return;
       if (c.do === "travel" && (ui.dialog || !inCode)) return;
       ev.preventDefault();
       ev.stopPropagation(); // before the terminal sends it to the program
@@ -649,10 +652,11 @@ export function App() {
                 onKeepMine={(path) => void code.keepMine(path)}
                 onDiscard={(path) => code.discard(path)}
                 onStep={(step) => code.change(step)}
-                onEdit={(path) => {
-                  void code.open(path);
+                onEdit={() => {
+                  code.editReview();
                   code.focus();
                 }}
+                onKeep={(path) => code.keep(path)}
               />
             </section>
             {ui.search && shown && pool.current?.shown() && (

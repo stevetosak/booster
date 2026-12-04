@@ -28,8 +28,10 @@ interface Props {
   onDiscard(path: string): void;
   /** The next change of the review, or the one before. */
   onStep(step: 1 | -1): void;
-  /** Shows the file without its review. */
-  onEdit(path: string): void;
+  /** Turns the review on the screen into the file's editor, at the same line. */
+  onEdit(): void;
+  /** Keeps a preview tab. */
+  onKeep(path: string): void;
 }
 
 /**
@@ -37,14 +39,14 @@ interface Props {
  * screen (for a review, the way through its changes), a bar while its edits
  * wait for the Operator's choice, and the editor.
  */
-export function CodeView({ checkout, editor, changes, room, host, onSelect, onClose, onFolder, onTakeDisk, onKeepMine, onDiscard, onStep, onEdit }: Props) {
+export function CodeView({ checkout, editor, changes, room, host, onSelect, onClose, onFolder, onTakeDisk, onKeepMine, onDiscard, onStep, onEdit, onKeep }: Props) {
   const active = checkout.files.find((f) => f.path === checkout.active) ?? null;
   const note = noteFor(editor, checkout, active);
   return (
     <>
-      {checkout.files.length > 0 && <FileTabs files={checkout.files} active={checkout.active} onSelect={onSelect} onClose={onClose} />}
+      {checkout.files.length > 0 && <FileTabs files={checkout.files} active={checkout.active} onSelect={onSelect} onClose={onClose} onKeep={onKeep} />}
       {active && !active.review && (isOutside(active.path) ? <OutsidePath path={active.path} /> : <Crumbs path={active.path} onFolder={onFolder} />)}
-      {active?.review && <ReviewHead file={active} note={reviewNote(changes, active.path)} room={room} onStep={onStep} onEdit={() => onEdit(active.path)} />}
+      {active?.review && <ReviewHead file={active} note={reviewNote(changes, active.path)} room={room} onStep={onStep} onEdit={onEdit} />}
       {active?.conflict && <ConflictBar file={active} onTakeDisk={() => onTakeDisk(active.path)} onKeepMine={() => onKeepMine(active.path)} onDiscard={() => onDiscard(active.path)} />}
       {active?.state === "ready" && active.error && !active.conflict && (
         <div className="code-bar" role="alert">
@@ -78,8 +80,11 @@ function noteFor(editor: Props["editor"], checkout: CheckoutState, active: OpenF
   return null;
 }
 
-/** The open files; a file with edits not saved has a dot, a file that waits for a choice a warning. */
-function FileTabs({ files, active, onSelect, onClose }: { files: OpenFile[]; active: string | null; onSelect(path: string): void; onClose(path: string): void }) {
+/**
+ * The open files; a file with edits not saved has a dot, a file that waits
+ * for a choice a warning, and the preview tab an italic name.
+ */
+function FileTabs({ files, active, onSelect, onClose, onKeep }: { files: OpenFile[]; active: string | null; onSelect(path: string): void; onClose(path: string): void; onKeep(path: string): void }) {
   const names = files.map((f) => baseName(f.path));
   return (
     <div className="tabs" role="tablist" aria-label="Open files" onMouseDown={keepFocus}>
@@ -93,12 +98,22 @@ function FileTabs({ files, active, onSelect, onClose }: { files: OpenFile[]; act
             key={f.path}
             role="tab"
             aria-selected={f.path === active}
-            className={f.dirty ? "tab file dirty" : "tab file"}
-            title={[f.review ? `The review of ${f.path}` : f.path, outside && "Outside the checkout: read-only", f.dirty && "Edits not saved yet", f.conflict && `It ${f.conflict === "removed" ? "was removed" : "changed"} on disk`, f.error].filter(Boolean).join("\n")}
+            className={["tab file", f.dirty && "dirty", f.preview && "preview"].filter(Boolean).join(" ")}
+            title={[
+              f.review ? `The review of ${f.path}` : f.path,
+              f.preview && "A preview: the next review takes its place. A double click keeps it.",
+              outside && "Outside the checkout: read-only",
+              f.dirty && "Edits not saved yet",
+              f.conflict && `It ${f.conflict === "removed" ? "was removed" : "changed"} on disk`,
+              f.error,
+            ]
+              .filter(Boolean)
+              .join("\n")}
             onMouseDown={(ev) => {
               if (ev.button === 0) onSelect(f.path);
               if (ev.button === 1) onClose(f.path);
             }}
+            onDoubleClick={() => onKeep(f.path)}
           >
             {trouble ? <TriangleAlert className="trouble" /> : f.review ? <GitCompare /> : outside ? <Lock /> : <FileCode />}
             <span className="name">{names[i]}</span>
@@ -164,9 +179,9 @@ function ReviewHead({ file, note, room, onStep, onEdit }: { file: OpenFile; note
           F7
         </button>
         {file.version !== "" && (
-          <button type="button" title="Show the file without its review" onClick={onEdit}>
+          <button type="button" title="Edit the file at this line; the review is read-only" onClick={onEdit}>
             <FileCode />
-            Editor
+            Edit F4
           </button>
         )}
       </span>

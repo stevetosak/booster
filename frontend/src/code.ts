@@ -27,6 +27,11 @@ export interface OpenFile {
   conflict: "" | "changed" | "removed";
   /** The tab shows the file's review: its text beside the text at the base of the checkout's changes. */
   review: boolean;
+  /**
+   * A review in the checkout's preview tab, which the next review of another
+   * file takes, until the file is edited or the tab is kept.
+   */
+  preview: boolean;
   /** The base whose text the review holds; "" until one is read. */
   base: string;
   /** Why the text at that base cannot be read. */
@@ -58,8 +63,10 @@ export type Code = Record<string, CheckoutState>;
 export type CodeAction =
   /** Opens a file's tab, or shows it, in the editor. */
   | { type: "open"; dir: string; path: string }
-  /** Opens a file's tab, or shows it, as its review. */
+  /** Opens a file's tab, or shows it, as its review; a new tab is the preview tab. */
   | { type: "review"; dir: string; path: string }
+  /** The preview tab stays: the next review opens a tab of its own. */
+  | { type: "keep"; dir: string; path: string }
   | { type: "select"; dir: string; path: string }
   | { type: "tab"; dir: string; index: number }
   | { type: "step"; dir: string; step: number }
@@ -107,7 +114,25 @@ export function checkoutOf(code: Code, dir: string): CheckoutState {
   return code[dir] ?? emptyCheckout;
 }
 
-const newFile = (path: string, review = false): OpenFile => ({ path, version: "", state: "loading", error: "", dirty: false, saving: false, conflict: "", review, base: "", baseError: "" });
+const newFile = (path: string, review = false): OpenFile => ({
+  path,
+  version: "",
+  state: "loading",
+  error: "",
+  dirty: false,
+  saving: false,
+  conflict: "",
+  review,
+  preview: review,
+  base: "",
+  baseError: "",
+});
+
+/** The preview tab that a review of path takes the place of: another file's, when path has no tab of its own. */
+export function previewTaken(c: CheckoutState, path: string): string | null {
+  if (c.files.some((f) => f.path === path)) return null;
+  return c.files.find((f) => f.preview)?.path ?? null;
+}
 
 export function reduceCode(code: Code, a: CodeAction): Code {
   const c = checkoutOf(code, a.dir);
@@ -124,12 +149,19 @@ function change(c: CheckoutState, a: CodeAction): CheckoutState {
     return { ...c, files: c.files.map((x) => (x === f ? { ...f, ...changes } : x)) };
   };
   switch (a.type) {
-    case "open":
-    case "review": {
-      const review = a.type === "review";
-      const files = paths.includes(a.path) ? c.files.map((f) => (f.path === a.path && f.review !== review ? { ...f, review } : f)) : [...c.files, newFile(a.path, review)];
+    case "open": {
+      // The editor is no preview: the file is to be edited.
+      const files = paths.includes(a.path) ? c.files.map((f) => (f.path === a.path && (f.review || f.preview) ? { ...f, review: false, preview: false } : f)) : [...c.files, newFile(a.path)];
       return { ...c, files, active: a.path };
     }
+    case "review": {
+      if (paths.includes(a.path)) return { ...c, files: c.files.map((f) => (f.path === a.path && !f.review ? { ...f, review: true } : f)), active: a.path };
+      const taken = previewTaken(c, a.path);
+      const files = taken ? c.files.map((f) => (f.path === taken ? newFile(a.path, true) : f)) : [...c.files, newFile(a.path, true)];
+      return { ...c, files, active: a.path };
+    }
+    case "keep":
+      return file(a.path, (f) => (f.preview ? { preview: false } : {}));
     case "select":
       return paths.includes(a.path) ? { ...c, active: a.path } : c;
     case "tab":

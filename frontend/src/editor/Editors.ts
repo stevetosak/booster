@@ -14,7 +14,7 @@ import { getService, ILanguageFeaturesService, ILanguageService, IModelService }
 import type { ITextEditorOptions } from "@codingame/monaco-vscode-api/vscode/vs/platform/editor/common/editor";
 import * as monaco from "monaco-editor";
 import type { Cursor, FoundSymbol, Look, Place, Preview, Selected, Spot, Stepped, Target, TextEvents, Texts } from "../codeRoom";
-import { anchors, changedLines, contextLines, placeAt, stepTo, type Lines, type ReviewPlace, type Span } from "./diff";
+import { anchors, changedLines, contextLines, modifiedLine, placeAt, stepTo, type Lines, type ReviewPlace, type Span } from "./diff";
 import type { Core } from "../core";
 import { textEdit } from "./edit";
 import { FileTexts } from "./files";
@@ -282,7 +282,7 @@ export class Editors implements Texts {
     const base = key === null ? undefined : this.bases.get(key);
     const mode: Mode = next && look.review && base ? (look.side ?? "split") : "editor";
     // A removed file's review shows its base, which is never edited.
-    const readOnly = { readOnly: look.readOnly || mode === "removed" };
+    const readOnly = { readOnly: look.readOnly || mode === "removed", readOnlyMessage: { value: readOnlyWhy(mode, path) } };
     if (key === this.shown && mode === this.mode) {
       (mode === "split" ? this.diff : this.editor).updateOptions(readOnly);
       return;
@@ -291,6 +291,8 @@ export class Editors implements Texts {
     // editor, also while a new tab loads, unless something else took them meanwhile.
     const keys = this.hasKeys() || (this.keysWait && document.activeElement === document.body);
     const from = this.here() ?? this.left;
+    // A review that turns into its file's editor (F4) keeps its line.
+    const kept = key === this.shown && this.mode !== "editor" && mode === "editor" ? this.reviewSpot() : null;
     this.leave();
     if (key && next && mode === "split" && base) {
       this.diff.updateOptions(readOnly);
@@ -303,13 +305,15 @@ export class Editors implements Texts {
     }
     // A spot counts in any mode; a review's change waits until the review shows.
     const go = key === null ? undefined : this.goTos.get(key);
-    const spot = typeof go === "object" ? go : undefined;
+    const spot = typeof go === "object" ? go : (kept ?? undefined);
     if (key && (spot || mode !== "editor")) {
       this.revealAt = typeof go === "string" ? go : null;
       this.goTos.delete(key);
     }
     this.panes.editor.hidden = mode === "split";
     this.panes.diff.hidden = mode !== "split";
+    // A pane that was hidden has no size yet: a spot would be put in a view of no lines.
+    (mode === "split" ? this.diff : this.editor).layout();
     this.shown = next ? key : null;
     this.mode = next ? mode : "editor";
     this.mark();
@@ -470,6 +474,17 @@ export class Editors implements Texts {
     this.mark();
   }
 
+  /** Where the review on the screen is in its file: the cursor, on the right side; null for a removed file's. */
+  private reviewSpot(): Spot | null {
+    if (this.mode === "removed") return null;
+    const original = this.diff.getOriginalEditor();
+    const changes = this.diff.getLineChanges();
+    const left = this.mode === "split" && original.hasTextFocus() ? original.getPosition()?.lineNumber : undefined;
+    if (left !== undefined && changes) return { line: modifiedLine(changes, left), column: 0 };
+    const at = this.shownEditor().getPosition();
+    return at ? { line: at.lineNumber, column: at.column - 1 } : null;
+  }
+
   /** The editor the Operator types in: the plain one, or the right side of a split review. */
   private shownEditor(): monaco.editor.ICodeEditor {
     return this.mode === "split" ? this.diff.getModifiedEditor() : this.editor;
@@ -545,4 +560,11 @@ export class Editors implements Texts {
     const [dir, path] = key.split("\n");
     this.services.servers.closed(dir, path);
   }
+}
+
+/** What a key in a read-only text says: a review is edited in its file's editor (F4). */
+function readOnlyWhy(mode: Mode, path: string | null): string {
+  if (mode === "removed") return "The file was removed: its review shows the text it had.";
+  if (mode !== "editor") return "A review is read-only: F4 edits the file at this line.";
+  return path !== null && isOutside(path) ? "A file outside the checkout is read-only." : "This text is read-only.";
 }
