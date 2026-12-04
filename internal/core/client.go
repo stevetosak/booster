@@ -92,6 +92,14 @@ func (c *Client) AddProject(dir, name string) (project.Project, error) {
 	return out, c.do(http.MethodPost, "/api/projects", addProjectRequest{Dir: dir, Name: name}, &out)
 }
 
+// CreateProject registers the repository around dir, an absolute path, as
+// AddProject does; when dir is in no repository, the core first makes the
+// folder and a repository in it.
+func (c *Client) CreateProject(dir, name string) (project.Project, error) {
+	var out project.Project
+	return out, c.do(http.MethodPost, "/api/projects", addProjectRequest{Dir: dir, Name: name, Init: true}, &out)
+}
+
 func (c *Client) RemoveProject(name string) error {
 	return c.do(http.MethodDelete, "/api/projects/"+url.PathEscape(name), nil, nil)
 }

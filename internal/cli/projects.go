@@ -15,7 +15,7 @@ import (
 func projectCommands() []command {
 	return []command{
 		{"list", "[-json]", "list the Projects, each worktree with its branch and kalfa project key", runProjectList},
-		{"add", "[-name N] [folder]", "add the repository around a folder (the current one) by its main checkout", runProjectAdd},
+		{"add", "[-name N] [-init] [folder]", "add the repository around a folder (the current one) by its main checkout; -init makes the folder and a repository when there is none", runProjectAdd},
 		{"remove", "<name>", "take a Project off the list; its files stay", runProjectRemove},
 		{"move", "<name> <place>", "put a Project at a place in the list, 1 the first", runProjectMove},
 		{"import", "[-dir D]", "add each repository in D (~/Projects/Active) once", runProjectImport},
@@ -88,17 +88,22 @@ func branchOf(w project.Worktree) string {
 func runProjectAdd(e env, args []string) error {
 	flags := flag.NewFlagSet("project add", flag.ContinueOnError)
 	name := flags.String("name", "", "the Project's name (the main checkout's folder name)")
+	makeRepo := flags.Bool("init", false, "in no repository, make the folder and a repository (git init) first")
 	if err := parse(flags, args); err != nil {
 		return err
 	}
 	if flags.NArg() > 1 {
-		return usageError("usage: booster project add [-name N] [folder]")
+		return usageError("usage: booster project add [-name N] [-init] [folder]")
 	}
 	dir, err := filepath.Abs(flags.Arg(0)) // "" is the current folder
 	if err != nil {
 		return err
 	}
-	p, err := e.client().AddProject(dir, *name)
+	add := e.client().AddProject
+	if *makeRepo {
+		add = e.client().CreateProject
+	}
+	p, err := add(dir, *name)
 	if err != nil {
 		return err
 	}

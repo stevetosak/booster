@@ -115,8 +115,8 @@ func (r *Registry) Add(dir, name string) (Project, error) {
 	}
 	p := Project{Name: name, Dir: main}
 	err = r.change(func(f *registryFile) error {
-		if reason := f.conflict(p); reason != "" {
-			return fmt.Errorf("%w: %s", ErrConflict, reason)
+		if err := f.admits(p); err != nil {
+			return err
 		}
 		f.Projects = append(f.Projects, p)
 		return nil
