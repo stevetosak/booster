@@ -1,4 +1,4 @@
-/* booster Part 5, the mockup's window: views in slots, the agents' section, what the agents wrote,
+/* booster Part 5, the mockup's window: views in slots, the Sessions view, what the agents wrote,
    the Notes place, Settings with themes, and Search Everywhere's tabs. Plain script, no build;
    the whole window draws again after each change, as a small model of the page. */
 (() => {
@@ -19,7 +19,7 @@
     projects: { title: "Projects", icon: "layers", key: "Ctrl+Shift+1", slot: "leftTop" },
     files: { title: "Files", icon: "folderTree", key: "Ctrl+Shift+2", slot: "leftTop", project: true },
     changes: { title: "Changes", icon: "gitCompare", key: "Ctrl+Shift+3", slot: "leftTop", project: true },
-    agents: { title: "Agents and shells", icon: "bot", key: "Ctrl+Shift+4", slot: "leftBottom" },
+    agents: { title: "Sessions", icon: "bot", key: "Ctrl+Shift+4", slot: "leftBottom" },
     filesystem: { title: "File system", icon: "hardDrive", slot: "leftBottom", later: true },
     notes: { title: "Notes", icon: "notebookPen", key: "Ctrl+Shift+5", slot: "rightTop" },
     ask: { title: "Ask about code", icon: "msgQ", key: "Ctrl+Shift+Y", slot: "rightTop", project: true },
@@ -103,7 +103,7 @@
     { group: "Appearance", key: "appearance.textSize", name: "Text size", ds: "The size of the interface's text.", kind: "value", value: "13 px" },
     { group: "Layout", key: "layout", name: "Where each view sits", ds: "Drag a view's button to another group, or use its menu; the window writes the slot here.", kind: "map" },
     { group: "Agents", key: "agents.statusLine", name: "Read Claude Code's status line", ds: "booster puts a tap in front of your status line command, to show the model, the context and the limits. Your status line shows as before.", kind: "switch", value: true },
-    { group: "Agents", key: "agents.subagents", name: "Show subagents", ds: "The subagents that run, under their agent in Agents and shells.", kind: "switch", value: true },
+    { group: "Agents", key: "agents.subagents", name: "Show subagents", ds: "The subagents that run, under their agent in Sessions.", kind: "switch", value: true },
     { group: "Agents", key: "agents.limits", name: "Show the account's limits", ds: "The 5-hour and 7-day limits in the status bar.", kind: "switch", value: true },
     { group: "Agents", key: "sessions.kind", name: "New session starts", ds: "What runs first in New session's menu.", kind: "value", value: "Claude Code" },
     { group: "Ask about code", key: "ask.model", name: "Model", ds: "The model of the read-only run.", kind: "value", value: "Opus" },
@@ -335,7 +335,7 @@
       case "changes":
         return ["since main", `<button class="icon-btn" type="button" data-order aria-pressed="${S.order_on}" title="Written order: number the files a session wrote">${ic("listOrdered")}</button>`];
       case "agents":
-        return [inProject() ? "booster" : "every Project", ""];
+        return ["every Project", ""];
       case "notes":
         return ["", `<button class="icon-btn" type="button" title="Write a note (Ctrl+Shift+N)">${ic("plus")}</button>`];
       case "filesystem":
@@ -419,20 +419,22 @@
     return `${orderBar()}<p class="changes-head">Since <strong>main</strong>, by the sessions Part 5 design and Theme presets</p><div class="scroll"><ul>${rows}</ul></div>`;
   }
 
-  // Agents and shells: one quiet row per session, a ring of the context it used at its end, its running
-  // subagents under it; the details sit in a card beside the side bar on hover or focus.
+  // Sessions: the overview of every Project's sessions in every place, the current Project first, then
+  // the rail's order; a Project with no session is not listed. One quiet row per session, a ring of the
+  // context it used at its end, its running subagents under it; the details sit in a card beside the
+  // side bar on hover or focus.
   const isAgent = (s) => s.kind !== "shell";
   const meter = (p) => `<span class="meter" style="--p:${p}%"><i></i></span>`;
   const ring = (s) =>
     `<span class="ring${s.ctx >= 80 ? " high" : ""}" title="Context ${s.ctx}%, ${s.ctxOf}"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" pathLength="100"/><circle class="v" cx="8" cy="8" r="6" pathLength="100" stroke-dasharray="${s.ctx} 100" transform="rotate(-90 8 8)"/></svg></span>`;
 
   function agentsView() {
-    let body;
-    if (inProject()) body = SESSIONS.filter((s) => s.project === "booster").map(agentRow).join("");
-    else {
-      const groups = [...new Set(SESSIONS.map((s) => s.project))];
-      body = groups.map((p) => `<h3>${p}</h3>${SESSIONS.filter((s) => s.project === p).map(agentRow).join("")}`).join("");
-    }
+    const here = inProject() ? "booster" : null;
+    const order = PROJECTS.map((p) => p.name).filter((n) => n !== here);
+    const groups = (here ? [here, ...order] : order).filter((n) => SESSIONS.some((s) => s.project === n));
+    const body = groups
+      .map((p) => `<h3${p === here ? ' class="here" title="The current Project"' : ""}>${p}</h3>${SESSIONS.filter((s) => s.project === p).map(agentRow).join("")}`)
+      .join("");
     return `<div class="scroll agents">${body}</div>`;
   }
 
@@ -464,7 +466,7 @@
 
   function card(s) {
     const mark = s.kind === "shell" ? "shell" : s.state;
-    return `<div class="hovercard" role="tooltip"><div class="hc-head"><span class="state ${mark}"></span><strong>${esc(s.name)}</strong><span class="br">${esc(s.branch)}</span></div><dl>${facts(s)}</dl></div>`;
+    return `<div class="hovercard" role="tooltip"><div class="hc-head"><span class="state ${mark}"></span><strong>${esc(s.name)}</strong><span class="br">${s.project === "booster" && inProject() ? "" : `${esc(s.project)}, `}${esc(s.branch)}</span></div><dl>${facts(s)}</dl></div>`;
   }
 
   // The card sits beside the row, outside the side bar, so the list keeps its place.
@@ -1039,6 +1041,7 @@ A theme names only what it changes; the rest comes from "from".`;
         go(S.lastPlace === "code" ? "code" : "agents");
       }
     } else if (d.session) {
+      if (session(d.session).project !== "booster") return;
       S.session = d.session;
       S.transcript = null;
       go("agents");

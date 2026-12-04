@@ -66,8 +66,10 @@ body[data-only] .frame { border-radius: 0; box-shadow: none; }
 .panel-btns button:hover { background: var(--color-paper-3); color: var(--color-ink); }
 .panel-btns button[aria-pressed="true"] { background: var(--color-accent-soft); color: var(--color-accent); }
 
-/* Agents and shells: a row per session; the one on the screen opens into its details. */
+/* Sessions: a row per session of every Project, its details in a card on hover. */
 .agents h3 { display: flex; align-items: baseline; gap: var(--space-xs); padding: var(--space-xs) var(--space-xs) var(--space-3xs); color: var(--color-muted); font-size: var(--text-xs); font-weight: 600; }
+.agents h3:first-child { padding-top: var(--space-3xs); }
+.agents h3.here { color: var(--color-ink); }
 .agent { display: flex; flex-direction: column; justify-content: center; width: 100%; min-height: var(--h-row); padding: var(--space-3xs) var(--space-xs); border-radius: var(--radius-ctl); color: var(--color-ink-2); transition: background-color var(--dur-micro) var(--ease-out); }
 .agent:hover { background: var(--color-paper-3); }
 .agent[aria-current="true"] { background: var(--color-paper); box-shadow: inset 2px 0 0 var(--color-accent); }
