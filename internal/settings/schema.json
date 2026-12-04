@@ -14,44 +14,58 @@
   },
   "additionalProperties": false,
   "$defs": {
-    "slot": {
-      "description": "A slot of the window: the top or the bottom of a side, or the bottom panel.",
-      "enum": ["leftTop", "leftBottom", "rightTop", "rightBottom", "bottom"]
-    },
-    "place": {
-      "description": "A place of the window: the Board, or a Project's agents' room or code room.",
-      "enum": ["board", "agents", "code"]
-    },
     "view": {
       "description": "A view's id, such as projects, files, changes or ask. An id booster does not know is left out.",
       "type": "string",
       "minLength": 1
+    },
+    "views": {
+      "description": "The views of a slot, in the order of their buttons.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/view" },
+      "uniqueItems": true
+    },
+    "openView": {
+      "description": "The view open in a slot, or null for none.",
+      "anyOf": [{ "$ref": "#/$defs/view" }, { "type": "null" }]
+    },
+    "openViews": {
+      "description": "The open view of each slot in a place.",
+      "type": "object",
+      "properties": {
+        "leftTop": { "$ref": "#/$defs/openView" },
+        "leftBottom": { "$ref": "#/$defs/openView" },
+        "rightTop": { "$ref": "#/$defs/openView" },
+        "rightBottom": { "$ref": "#/$defs/openView" },
+        "bottom": { "$ref": "#/$defs/openView" }
+      },
+      "additionalProperties": false
     },
     "layout": {
       "description": "Where the views are, which are open in each place, and the sizes of the slots. Reset the layout removes it.",
       "type": "object",
       "properties": {
         "slots": {
-          "description": "The views of each slot, in the order of their buttons. A view that is in no slot goes to its own.",
+          "description": "The views of each slot: the top or the bottom of a side, or the bottom panel. A view that is in no slot goes to its own.",
           "type": "object",
-          "propertyNames": { "$ref": "#/$defs/slot" },
-          "additionalProperties": {
-            "type": "array",
-            "items": { "$ref": "#/$defs/view" },
-            "uniqueItems": true
-          }
+          "properties": {
+            "leftTop": { "$ref": "#/$defs/views" },
+            "leftBottom": { "$ref": "#/$defs/views" },
+            "rightTop": { "$ref": "#/$defs/views" },
+            "rightBottom": { "$ref": "#/$defs/views" },
+            "bottom": { "$ref": "#/$defs/views" }
+          },
+          "additionalProperties": false
         },
         "open": {
-          "description": "The open view of each slot, in each place; null for none.",
+          "description": "The open views of each place: the Board, and a Project's agents' room and code room.",
           "type": "object",
-          "propertyNames": { "$ref": "#/$defs/place" },
-          "additionalProperties": {
-            "type": "object",
-            "propertyNames": { "$ref": "#/$defs/slot" },
-            "additionalProperties": {
-              "anyOf": [{ "$ref": "#/$defs/view" }, { "type": "null" }]
-            }
-          }
+          "properties": {
+            "board": { "$ref": "#/$defs/openViews" },
+            "agents": { "$ref": "#/$defs/openViews" },
+            "code": { "$ref": "#/$defs/openViews" }
+          },
+          "additionalProperties": false
         },
         "size": {
           "description": "The widths of the sides and the height of the bottom panel in pixels, and where each side splits between its top and its bottom slot.",

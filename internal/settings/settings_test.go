@@ -126,6 +126,29 @@ func TestSetRefusesWhatTheSchemaRefuses(t *testing.T) {
 	}
 }
 
+// A key the schema refuses is named at its own place, with what it may be,
+// also when a fault of a later key follows.
+func TestUnknownKeyIsNamedWhereItIs(t *testing.T) {
+	s, _ := open(t)
+	for _, c := range []struct{ value, says string }{
+		{`{"slots":{"middle":["files"]},"size":{"left":900}}`,
+			"at '/layout/slots': additional properties 'middle' not allowed; a key here is one of 'leftTop', 'leftBottom', 'rightTop', 'rightBottom', 'bottom'"},
+		{`{"open":{"agents":{"middle":"files"}},"size":{"left":900}}`,
+			"at '/layout/open/agents': additional properties 'middle' not allowed; a key here is one of 'leftTop', 'leftBottom', 'rightTop', 'rightBottom', 'bottom'"},
+		{`{"open":{"desk":{}},"size":{"left":900}}`,
+			"at '/layout/open': additional properties 'desk' not allowed; a key here is one of 'board', 'agents', 'code'"},
+	} {
+		err := s.Set("layout", json.RawMessage(c.value))
+		if err == nil || !strings.Contains(err.Error(), c.says+"\n") {
+			t.Errorf("Set(layout, %s) = %v; want a line %q", c.value, err, c.says)
+		}
+	}
+	err := s.Set("layuot", json.RawMessage(`{}`))
+	if err == nil || !strings.Contains(err.Error(), "additional properties 'layuot' not allowed; a key here is one of '$schema', 'layout'") {
+		t.Errorf("Set(layuot) = %v; want the keys of the file", err)
+	}
+}
+
 func TestHandEditIsTaken(t *testing.T) {
 	s, path := open(t)
 	states, stop := s.Subscribe()

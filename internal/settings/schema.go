@@ -72,24 +72,45 @@ func where(b []byte, err error) string {
 // leaves are the faults at the ends of a validation error's tree, one line
 // each, such as "at '/layout/size/left': maximum: got 900, want 520". A key
 // that the schema refuses is named with what it may be.
+//
+// The schema names its keys under properties, not with propertyNames: the
+// library's propertyNames fault shares its place with the next key's and
+// names that key's place (jsonschema v6.0.3).
 func leaves(e *jsonschema.ValidationError, out []string) []string {
-	if _, ok := e.ErrorKind.(*kind.PropertyNames); ok {
-		// Its causes check the key as a value of its own, at no place.
-		own := line(e)
+	if len(e.Causes) > 0 {
 		for _, c := range e.Causes {
-			for _, why := range leaves(c, nil) {
-				out = append(out, own+": "+why)
-			}
+			out = leaves(c, out)
 		}
 		return out
 	}
-	if len(e.Causes) == 0 {
-		return append(out, line(e))
+	if _, ok := e.ErrorKind.(*kind.AdditionalProperties); ok {
+		if keys := keysAt(e.SchemaURL); len(keys) > 0 {
+			return append(out, line(e)+"; a key here is one of '"+strings.Join(keys, "', '")+"'")
+		}
 	}
-	for _, c := range e.Causes {
-		out = leaves(c, out)
+	return append(out, line(e))
+}
+
+// keysAt are the keys that the schema at url names, in their order.
+func keysAt(url string) []string {
+	_, pointer, _ := strings.Cut(url, "#")
+	node := json.RawMessage(schemaJSON)
+	for _, token := range strings.Split(pointer, "/")[1:] {
+		var o map[string]json.RawMessage
+		if json.Unmarshal(node, &o) != nil {
+			return nil
+		}
+		node = o[strings.NewReplacer("~1", "/", "~0", "~").Replace(token)]
 	}
-	return out
+	var o map[string]json.RawMessage
+	if json.Unmarshal(node, &o) != nil {
+		return nil
+	}
+	props, err := parse(o["properties"])
+	if err != nil {
+		return nil
+	}
+	return props.keys
 }
 
 // line is one node of the tree without its causes; a fault of the whole
