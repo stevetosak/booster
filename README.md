@@ -98,11 +98,12 @@ Monaco, with VS Code's grammars and a theme made from `tokens.css`; each
 checkout keeps its own tabs while the window runs, and the editor loads only
 when the code room first shows. Edits save on their own, as in JetBrains: when
 the editor or the window loses the keys, at a switch of tab, room or checkout,
-when a tab closes, 15 seconds after the last edit, and on Ctrl+S. A save goes
-through only over the version the editor read, so the core refuses it when the
-file changed on disk meanwhile. A file that an agent changes reloads in its tab
-with the smallest edit, so the cursor and the undo stay; a tab with unsaved
-edits is marked instead, and a bar asks whose text stays.
+when a tab closes, when the window closes, 15 seconds after the last edit, and
+on Ctrl+S. A save goes through only over the version the editor read, so the
+core refuses it when the file changed on disk meanwhile. A file that an agent
+changes reloads in its tab with the smallest edit, so the cursor and the undo
+stay; a tab with unsaved edits is marked instead, and a bar asks whose text
+stays.
 
 Changes (Ctrl+Shift+3) lists the files of the checkout that differ from where
 its branch left the main one, untracked files included, with the lines each
@@ -287,9 +288,6 @@ SessionStart hook fires before it reads its input.
 
 The emulator takes about 0.3 MB of output a second once the scrollback is full
 (10,000 lines), so a program that prints faster than that is slowed down.
-
-The window does not save when it closes: an edit made in the last 15 seconds,
-with the keys still in the editor, can be lost.
 
 Each file that F7 goes on to stays open as a tab, so a review of many files
 leaves many tabs.

@@ -4,13 +4,15 @@
 // running. A page that loses its core asks the window for core.json, and the
 // window finds the core, or starts one. An instance has one window: a second
 // start brings it to the front. The keys the shell takes before the page sees
-// them reach the page as events (shellKeys).
+// them reach the page as events (shellKeys), and a close waits for the page to
+// save its files (closeGate).
 package window
 
 import (
 	"io/fs"
 	"net/url"
 	"sync/atomic"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -68,6 +70,9 @@ func Run(opts Options) error {
 	for accelerator, key := range shellKeys {
 		win.RegisterKeyBinding(accelerator, func(application.Window) { win.EmitEvent(shellKeyEvent, key) })
 	}
+	gate := newCloseGate(func() { win.EmitEvent(closingEvent) }, win.Close, closeLimit)
+	win.RegisterHook(events.Common.WindowClosing, gate.closing)
+	app.Event.On(savedEvent, func(*application.CustomEvent) { gate.saved() })
 	if opts.X >= 0 && opts.Y >= 0 {
 		win.OnWindowEvent(events.Common.WindowShow, func(*application.WindowEvent) { win.SetPosition(opts.X, opts.Y) })
 	}
@@ -83,6 +88,15 @@ var shellKeys = map[string]string{"Ctrl+Z": "undo", "Ctrl+Shift+Z": "redo"}
 
 // shellKeyEvent is the event that carries a key the shell took to the page.
 const shellKeyEvent = "booster:key"
+
+// The window asks the page to save the files with edits before it closes,
+// and the page answers when the saves end (frontend/src/platform.ts); the
+// window closes after closeLimit without an answer.
+const (
+	closingEvent = "booster:closing"
+	savedEvent   = "booster:saved"
+	closeLimit   = 3 * time.Second
+)
 
 // pageURL hands the core's address and token to the page in its query.
 func pageURL(opts Options) string {

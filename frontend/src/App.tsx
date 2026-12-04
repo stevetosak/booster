@@ -210,7 +210,8 @@ export function App() {
     events.current?.changes(projectAt ? { project: projectAt.project, dir: projectAt.dir } : null);
   }, [projectAt?.project, projectAt?.dir]);
 
-  // Edits are saved when the window loses the keys.
+  // Edits are saved before the window closes, and when it loses the keys.
+  useEffect(() => wails.onClosing(() => code.saveEvery()), [code]);
   useEffect(() => {
     const save = () => void code.saveAll();
     window.addEventListener("blur", save);

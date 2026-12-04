@@ -13,10 +13,15 @@ export interface Platform {
   locateCore(): Promise<Address>;
   /** Hands on each key the shell takes before the page sees it; it returns the end of it. */
   onShellKey(take: (key: ShellKey) => void): () => void;
+  /** Runs save before the window closes; the window waits for its end, a few seconds at most. */
+  onClosing(save: () => Promise<void>): () => void;
 }
 
 /** The event the window sends a key the shell took in (internal/window). */
 export const shellKeyEvent = "booster:key";
+/** The window asks for the saves before it closes, and the page answers when they end (internal/window). */
+export const closingEvent = "booster:closing";
+export const savedEvent = "booster:saved";
 
 /** The Wails window. */
 export const wails: Platform = {
@@ -38,4 +43,5 @@ export const wails: Platform = {
       const key = shellKeys.find((k) => k === ev.data);
       if (key) take(key);
     }),
+  onClosing: (save) => Events.On(closingEvent, () => void save().finally(() => void Events.Emit(savedEvent))),
 };
