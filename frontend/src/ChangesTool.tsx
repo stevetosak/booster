@@ -1,10 +1,12 @@
-import { FileCode, FileMinus, FilePlus, PanelLeftClose, RotateCw } from "lucide-react";
+import { FileCode, FileMinus, FilePlus, RotateCw } from "lucide-react";
 import { Fragment } from "react";
 import { changeRows } from "./changes";
 import type { ChangedFile, Changes } from "./core";
 import { keepFocus } from "./input";
+import { ViewFrame, type FrameOf } from "./Slots";
 
 interface Props {
+  frame: FrameOf;
   /** The changes of the checkout on the screen; null until the core sent them. */
   changes: Changes | null;
   /** The agents that run in the checkout. */
@@ -13,30 +15,27 @@ interface Props {
   reviewing: string | null;
   onReview(path: string): void;
   onRefresh(): void;
-  onFold(): void;
 }
 
 /**
- * The Changes tool window: the files of the checkout that changed since its
+ * The Changes view: the files of the checkout that changed since its
  * base, with the lines they add and remove; a click opens the file's review.
  * In a worktree the base is where its branch left the main one; in the main
  * checkout the list holds what is not committed.
  */
-export function ChangesTool({ changes, agents, reviewing, onReview, onRefresh, onFold }: Props) {
+export function ChangesTool({ frame, changes, agents, reviewing, onReview, onRefresh }: Props) {
   const main = changes !== null && !changes.since;
   return (
-    <section aria-label="Changes">
-      <header>
-        <h2>Changes</h2>
+    <ViewFrame
+      view="changes"
+      frame={frame}
+      acts={
         <button className="icon-btn" type="button" title="Read the changes again" onClick={onRefresh}>
           <RotateCw />
           <span className="visually-hidden">Read the changes again</span>
         </button>
-        <button className="icon-btn" type="button" aria-expanded={true} title="Fold Changes (Ctrl+Shift+3)" onClick={onFold}>
-          <PanelLeftClose />
-          <span className="visually-hidden">Fold Changes</span>
-        </button>
-      </header>
+      }
+    >
       <div className="scroll file-tree" onMouseDown={keepFocus}>
         {changes === null ? (
           <p className="tree-note">Reading the changes…</p>
@@ -89,7 +88,7 @@ export function ChangesTool({ changes, agents, reviewing, onReview, onRefresh, o
           </>
         )}
       </div>
-    </section>
+    </ViewFrame>
   );
 }
 

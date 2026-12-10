@@ -185,7 +185,7 @@ slot shows one view at a time, so a side shows at most two views, split by a
 line that drags; a side's inner edge drags to its width. A view is a button on
 its side's stripe, and the bottom panel's buttons sit at the status bar's
 left end. A click opens or folds the view; a drag moves its button to another
-slot's group, and its menu (a right click, or the view's own menu) moves it to
+slot's group (each half of a stripe is its slot's drop zone), and its menu (a right click, or the view's own menu) moves it to
 any of the five slots. A view keeps its slot in every place, and each place
 remembers which views are open: the agents' room opens with Projects and
 Sessions, the code room with Files and Sessions, the Board and Notes with
@@ -193,7 +193,9 @@ Projects, Settings with none. A view that serves only a Project (Files,
 Changes, Ask about code) leaves the stripe on the Board, in Notes and in
 Settings. The layout is the `layout` key of the settings file: the window
 writes it when a view moves, a hand edit moves the view, and Reset the layout
-brings back the defaults.
+brings back the defaults. A faulty hand edit shows its fault in the window and
+moves nothing; until the file is fixed, the window saves no change to it, a
+move or Reset the layout included.
 
 | Slot | Its views, at the start |
 |---|---|

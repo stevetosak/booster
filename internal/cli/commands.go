@@ -31,6 +31,7 @@ import (
 	"github.com/stevetosak/booster/internal/recent"
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/session/ptyhost"
+	"github.com/stevetosak/booster/internal/settings"
 	"github.com/stevetosak/booster/internal/shellenv"
 	"github.com/stevetosak/booster/internal/window"
 
@@ -101,6 +102,11 @@ func runCore(e env, args []string) error {
 	if err != nil {
 		return err
 	}
+	prefs, err := settings.Open(filepath.Join(config, "settings.json"))
+	if err != nil {
+		return err
+	}
+	defer prefs.Close()
 	feeds = feed.New(feed.Sources{Sessions: func() []session.Info { return host.List() }, Projects: projects.Overview, Notes: inbox.List})
 	host = ptyhost.New(ptyhost.Options{
 		Programs:  programs(files),
@@ -124,6 +130,7 @@ func runCore(e env, args []string) error {
 		Feed:       feeds,
 		Notes:      inbox,
 		Recent:     recents,
+		Settings:   prefs,
 		Focus:      watcher.Focus,
 		PageOrigin: window.PageOrigin,
 		Servers:    lsp.NewPool(lsp.Languages(), environ),

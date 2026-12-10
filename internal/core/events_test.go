@@ -27,7 +27,10 @@ type event struct {
 	// changes
 	Base, Since, Error string
 	Files              []changes.File
-	Projects           []struct {
+	// settings
+	Settings json.RawMessage
+	Fault    string
+	Projects []struct {
 		Name      string
 		Worktrees []struct{ Branch string }
 	}

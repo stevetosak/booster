@@ -3,6 +3,7 @@
 import type { Feed, Session } from "./core";
 import { afterClose, folders, groupsOf, neighbor, nextWaiting, placeOf, type Group } from "./model";
 import { moveItem } from "./rail";
+import type { Place, ViewId } from "./views";
 
 export type Dialog =
   | { kind: "switch" }
@@ -28,16 +29,15 @@ export type Dialog =
   /** Find in files, in the code room's checkout. */
   | { kind: "find" }
   /** The usages of a symbol, from the code room's editor. */
-  | { kind: "usages" };
+  | { kind: "usages" }
+  /** The menu of a view: where it moves to. */
+  | { kind: "viewMenu"; view: ViewId; x: number; y: number };
 
 /** What the main area shows: the selected group's sessions, or the Board of every Project. */
 export type View = "sessions" | "board";
 
 /** A Project's two rooms: its agents' sessions, and the code of a checkout. */
 export type Room = "agents" | "code";
-
-/** A tool window beside the main area. */
-export type Tool = "projects" | "files" | "changes";
 
 export interface UI {
   feed: Feed | null;
@@ -48,14 +48,8 @@ export interface UI {
   view: View;
   /** The room a Project shows; Folders has only the agents' room. */
   room: Room;
-  /** The Project rail is shown, on the Board and in the agents' room. */
-  rail: boolean;
-  /** The tool window of the code room: Files each time it comes in, unless the way in or the Operator chose another. */
-  codeTool: Tool | null;
   /** The Notes pane on the Board is open; it starts folded. */
   notesPane: boolean;
-  /** The drawer of Ask about code is open, in the code room. */
-  ask: boolean;
   search: boolean;
   dialog: Dialog | null;
   /** A session to show as soon as the feed has it. */
@@ -71,20 +65,12 @@ export type Action =
   | { type: "nextWaiting" }
   /** Opens the Board, or closes it when open is not given and it is open. */
   | { type: "view"; view: "board"; open?: boolean }
-  /** Shows or hides the rail; without shown, the other way. */
-  | { type: "rail"; shown?: boolean }
-  /** Shows or hides Files, in the code room; without shown, the other way. */
-  | { type: "files"; shown?: boolean }
-  /** Shows or hides Changes, in the code room; without shown, the other way. */
-  | { type: "changes"; shown?: boolean }
   /** Goes to a room of the Project; without room, to the other one. */
   | { type: "room"; room?: Room }
   /** Shows a Project's code room; with a session, that session's checkout. */
   | { type: "code"; group: string; session?: string }
   /** Opens or folds the Notes pane; without shown, the other way. */
   | { type: "notesPane"; shown?: boolean }
-  /** Opens or closes the drawer of Ask about code; without shown, the other way. From the agents' room it goes to the code room to open it. */
-  | { type: "ask"; shown?: boolean }
   /** Puts a Project at a place in the rail at once; the next feed has the core's order. */
   | { type: "move"; name: string; to: number }
   | { type: "search"; open?: boolean }
@@ -92,8 +78,8 @@ export type Action =
   | { type: "dialog"; dialog: Dialog | null; only?: Dialog["kind"] };
 
 /** The window's state before the first feed: the Board, or the wanted session. */
-export function initial(group: string, wanted: string, rail = true): UI {
-  return { feed: null, group, chosen: {}, view: wanted ? "sessions" : "board", room: "agents", rail, codeTool: "files", notesPane: false, ask: false, search: false, dialog: null, wanted };
+export function initial(group: string, wanted: string): UI {
+  return { feed: null, group, chosen: {}, view: wanted ? "sessions" : "board", room: "agents", notesPane: false, search: false, dialog: null, wanted };
 }
 
 export function groups(ui: UI): Group[] {
@@ -121,6 +107,11 @@ export function roomOf(ui: UI): Room | null {
   return currentGroup(ui)?.project ? ui.room : "agents";
 }
 
+/** The place whose open views the window shows: the Board, or the room on the screen. */
+export function viewPlace(ui: UI): Place {
+  return roomOf(ui) ?? "board";
+}
+
 /** The session on the screen: none while the Board or the code room covers it. */
 export function shownSession(ui: UI): Session | null {
   return roomOf(ui) === "agents" ? currentSession(ui) : null;
@@ -143,12 +134,6 @@ export function projectPlace(ui: UI): ProjectPlace | null {
 /** The checkout the code room shows, while it is on the screen. */
 export function codePlace(ui: UI): ProjectPlace | null {
   return roomOf(ui) === "code" ? projectPlace(ui) : null;
-}
-
-/** The tool window beside the main area. */
-export function toolOf(ui: UI): Tool | null {
-  if (roomOf(ui) === "code") return ui.codeTool;
-  return ui.rail ? "projects" : null;
 }
 
 export function reduce(ui: UI, a: Action): UI {
@@ -187,33 +172,18 @@ function change(ui: UI, a: Action): UI {
       const open = a.open ?? ui.view !== a.view;
       return { ...ui, view: open ? a.view : "sessions", search: false, dialog: null };
     }
-    case "rail": {
-      if (roomOf(ui) !== "code") return { ...ui, rail: a.shown ?? !ui.rail };
-      const shown = a.shown ?? ui.codeTool !== "projects";
-      return { ...ui, codeTool: shown ? "projects" : ui.codeTool === "projects" ? null : ui.codeTool };
-    }
-    case "files":
-    case "changes":
-      return codeTool(ui, a.type, a.shown);
     case "room": {
       if (roomOf(ui) === null || !currentGroup(ui)?.project) return ui;
-      const room = a.room ?? (ui.room === "code" ? "agents" : "code");
-      return { ...intoCode(ui, room), search: false };
+      return { ...ui, room: a.room ?? (ui.room === "code" ? "agents" : "code"), search: false };
     }
     case "code": {
       const group = groups(ui).find((g) => g.key === a.group);
       if (!group?.project) return ui;
       const chosen = a.session && group.sessions.some((s) => s.id === a.session) ? { ...ui.chosen, [group.key]: a.session } : ui.chosen;
-      return { ...intoCode(ui, "code"), group: group.key, chosen, view: "sessions", search: false, dialog: null };
+      return { ...ui, room: "code", group: group.key, chosen, view: "sessions", search: false, dialog: null };
     }
     case "notesPane":
       return { ...ui, notesPane: a.shown ?? !ui.notesPane };
-    case "ask": {
-      const room = roomOf(ui);
-      if (room === null || !currentGroup(ui)?.project) return ui;
-      if (room === "agents") return a.shown === false ? ui : { ...intoCode(ui, "code"), ask: true, search: false };
-      return { ...ui, ask: a.shown ?? !ui.ask };
-    }
     case "move": {
       const from = ui.feed?.projects.findIndex((p) => p.name === a.name) ?? -1;
       if (!ui.feed || from < 0) return ui;
@@ -224,21 +194,6 @@ function change(ui: UI, a: Action): UI {
     case "dialog":
       return a.only && ui.dialog?.kind !== a.only ? ui : { ...ui, dialog: a.dialog };
   }
-}
-
-/** Shows or hides a tool window of the code room; from the agents' room it goes there to show it. */
-function codeTool(ui: UI, tool: "files" | "changes", shown: boolean | undefined): UI {
-  const room = roomOf(ui);
-  if (room === null || !currentGroup(ui)?.project) return ui;
-  if (room === "agents") return shown === false ? ui : { ...intoCode(ui, "code"), codeTool: tool, search: false };
-  const show = shown ?? ui.codeTool !== tool;
-  return { ...ui, codeTool: show ? tool : ui.codeTool === tool ? null : ui.codeTool };
-}
-
-/** Goes to a room; the code room comes in with Files, and keeps its tool while it stays. */
-function intoCode(ui: UI, room: Room): UI {
-  if (room !== "code" || roomOf(ui) === "code") return { ...ui, room };
-  return { ...ui, room, codeTool: "files" };
 }
 
 /** Shows a session, at once or as soon as the feed has it. */

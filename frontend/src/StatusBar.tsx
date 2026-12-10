@@ -1,5 +1,5 @@
 import { CircleAlert, GitBranch, Unplug } from "lucide-react";
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { plural } from "./board";
 import type { CodeRoom } from "./codeRoom";
 import type { ServerState } from "./editor/servers";
@@ -18,12 +18,15 @@ interface Props {
   onCopy(text: string): void;
   onBoard(): void;
   onNextWaiting(): void;
+  /** The bottom panel's buttons, at the left end. */
+  panel?: ReactNode;
 }
 
-/** The status bar: the place on the left; the working and waiting agents and a lost core on the right. */
-export function StatusBar({ place, working, waiting, lost, code, onCopy, onBoard, onNextWaiting }: Props) {
+/** The status bar: the bottom panel's buttons and the place on the left; the working and waiting agents and a lost core on the right. */
+export function StatusBar({ place, working, waiting, lost, code, onCopy, onBoard, onNextWaiting, panel }: Props) {
   return (
     <footer className="statusbar" onMouseDown={keepFocus}>
+      {panel}
       {place.board ? (
         place.counts && (
           <span className="item">

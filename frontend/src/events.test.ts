@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { Core, type Address, type Changes, type Feed, type FileChanges } from "./core";
+import { Core, type Address, type Changes, type Feed, type FileChanges, type SettingsState } from "./core";
 import { Events, type EventHandlers } from "./events";
 
 /** A WebSocket that the test opens and closes. */
@@ -41,6 +41,7 @@ function handlers() {
     show: () => {},
     files: () => {},
     changes: () => {},
+    settings: () => {},
     connected: (yes) => seen.connected.push(yes),
     retry: (at) => seen.retry.push(at),
     unreachable: (why) => seen.unreachable.push(why),
@@ -138,6 +139,16 @@ test("the feed reaches the window whole, notes included", () => {
   };
   last().onmessage?.({ data: JSON.stringify({ type: "feed", ...view }) });
   expect(got).toEqual([view]);
+});
+
+test("the settings reach the window with the file's fault", () => {
+  const got: SettingsState[] = [];
+  const { h } = handlers();
+  new Events(new Core({ base: "http://127.0.0.1:1", token: "t" }, async () => ({ base: "", token: "" })), { ...h, settings: (s) => got.push(s) });
+  last().open();
+  const state: SettingsState = { settings: { layout: { size: { left: 300 } } }, fault: "settings.json: line 2, column 3: invalid character" };
+  last().onmessage?.({ data: JSON.stringify({ type: "settings", ...state }) });
+  expect(got).toEqual([state]);
 });
 
 test("the window says when the next try starts, and Try now starts it at once", async () => {

@@ -1,38 +1,37 @@
-import { ChevronDown, ChevronRight, File, LocateFixed, PanelLeftClose } from "lucide-react";
+import { ChevronDown, ChevronRight, File, LocateFixed } from "lucide-react";
 import { treeRows, type CheckoutState } from "./code";
 import { keepFocus } from "./input";
+import { ViewFrame, type FrameOf } from "./Slots";
 
 interface Props {
+  frame: FrameOf;
   checkout: CheckoutState;
   onOpen(path: string): void;
   onFolder(folder: string): void;
   /** Shows the open file in the tree. */
   onReveal(): void;
-  onFold(): void;
 }
 
 /**
- * The Files tool window: every file of the checkout on disk, folders first,
- * with the ones git ignores dimmed. A click opens a file, or opens and folds
- * a folder; the keys stay with the editor.
+ * The Files view: every file of the checkout on disk, folders first, with the
+ * ones git ignores dimmed. A click opens a file in the code room, or opens and
+ * folds a folder; the keys stay where they are.
  */
-export function FilesTool({ checkout, onOpen, onFolder, onReveal, onFold }: Props) {
+export function FilesTool({ frame, checkout, onOpen, onFolder, onReveal }: Props) {
   const { tree, active } = checkout;
   const top = tree.entries[""];
   const rows = treeRows(tree);
   return (
-    <section aria-label="Files">
-      <header>
-        <h2>Files</h2>
+    <ViewFrame
+      view="files"
+      frame={frame}
+      acts={
         <button className="icon-btn" type="button" title="Show the open file" disabled={!active} onClick={onReveal}>
           <LocateFixed />
           <span className="visually-hidden">Show the open file</span>
         </button>
-        <button className="icon-btn" type="button" aria-expanded={true} title="Fold Files (Ctrl+Shift+2)" onClick={onFold}>
-          <PanelLeftClose />
-          <span className="visually-hidden">Fold Files</span>
-        </button>
-      </header>
+      }
+    >
       <div className="scroll file-tree" onMouseDown={keepFocus}>
         {tree.errors[""] ? (
           <p className="tree-note">The files cannot be read: {tree.errors[""]}</p>
@@ -67,6 +66,6 @@ export function FilesTool({ checkout, onOpen, onFolder, onReveal, onFold }: Prop
           </ul>
         )}
       </div>
-    </section>
+    </ViewFrame>
   );
 }

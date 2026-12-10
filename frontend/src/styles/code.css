@@ -18,7 +18,6 @@
 }
 
 /* Files: every file on disk, the ones git ignores dimmed. */
-.tool header .icon-btn + .icon-btn { margin-left: 0; }
 .icon-btn:disabled { opacity: 0.4; pointer-events: none; }
 .file-tree .row { min-height: 26px; }
 .file-tree .row .name.ignored { color: var(--color-faint); }

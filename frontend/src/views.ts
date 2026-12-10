@@ -1,0 +1,57 @@
+/** The views of the window's slots, the slots and the places. No DOM, no React. */
+
+/** The slots: the top and the bottom of each side, and the bottom panel under the main area. */
+export const slots = ["leftTop", "leftBottom", "rightTop", "rightBottom", "bottom"] as const;
+export type Slot = (typeof slots)[number];
+
+/** The places that remember which views are open: the Board, and a Project's two rooms. */
+export const places = ["board", "agents", "code"] as const;
+export type Place = (typeof places)[number];
+
+export type ViewId = "projects" | "files" | "changes" | "ask";
+
+export interface ViewInfo {
+  id: ViewId;
+  title: string;
+  /** The key that opens and folds it, as its tip names it. */
+  keys: string;
+  /** The slot it starts in, and goes back to when the layout puts it in none. */
+  home: Slot;
+  /** It serves only a Project's rooms: on the Board and in Folders it leaves the stripe. */
+  project: boolean;
+}
+
+/** Every view, in the order that their buttons start in. */
+export const views: readonly ViewInfo[] = [
+  { id: "projects", title: "Projects", keys: "Ctrl+Shift+1", home: "leftTop", project: false },
+  { id: "files", title: "Files", keys: "Ctrl+Shift+2", home: "leftTop", project: true },
+  { id: "changes", title: "Changes", keys: "Ctrl+Shift+3", home: "leftTop", project: true },
+  { id: "ask", title: "Ask about code", keys: "Ctrl+Shift+Y", home: "rightTop", project: true },
+];
+
+export function viewOf(id: ViewId): ViewInfo {
+  return views.find((v) => v.id === id)!;
+}
+
+export function isView(id: unknown): id is ViewId {
+  return views.some((v) => v.id === id);
+}
+
+export function isSlot(s: unknown): s is Slot {
+  return (slots as readonly unknown[]).includes(s);
+}
+
+export const slotNames: Record<Slot, string> = {
+  leftTop: "Left, top",
+  leftBottom: "Left, bottom",
+  rightTop: "Right, top",
+  rightBottom: "Right, bottom",
+  bottom: "The bottom panel",
+};
+
+/** The side a slot is on; the bottom panel is on none. */
+export function sideOf(slot: Slot): "left" | "right" | null {
+  if (slot === "leftTop" || slot === "leftBottom") return "left";
+  if (slot === "rightTop" || slot === "rightBottom") return "right";
+  return null;
+}
