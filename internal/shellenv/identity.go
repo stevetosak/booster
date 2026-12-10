@@ -8,8 +8,10 @@ import "strings"
 // must not reach them: a Claude Code that sees CLAUDECODE refuses to start, a
 // HERDR_PANE_ID would make Herdr tooling report into the wrong pane, a
 // BOOSTER_SESSION_ID would make booster's hook report for a session the
-// program is not, and a BOOSTER_INSTANCE would put a booster that an agent
-// builds into the core's own instance. Settings (for example
+// program is not, a BOOSTER_INSTANCE would put a booster that an agent
+// builds into the core's own instance, and a KALFA_AGENT would make every
+// session work for the kalfa Agent of the session that started the core.
+// Settings (for example
 // CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS) stay.
 var identity = []string{
 	"CLAUDECODE=",
@@ -25,6 +27,8 @@ var identity = []string{
 	"BOOSTER_INSTANCE=",
 	"BOOSTER_SESSION_ID=",
 	"BOOSTER_SOCKET=",
+	"KALFA_AGENT=",
+	"KALFA_AGENT_ROLE=",
 	"TERM=",
 	"TERM_PROGRAM=",
 	"TERM_PROGRAM_VERSION=",

@@ -31,6 +31,11 @@ type Spec struct {
 	// Prompt is the first prompt of a new agent. The host does not keep it,
 	// so an agent resumed after a core restart does not get it again.
 	Prompt string `json:"prompt,omitempty"`
+	// KalfaAgent names the kalfa Agent the session works for and KalfaRole
+	// its role (main or worker); the program gets both in its environment,
+	// also after a core restart. Only an agent takes them.
+	KalfaAgent string `json:"kalfaAgent,omitempty"`
+	KalfaRole  string `json:"kalfaRole,omitempty"`
 }
 
 // Size is a terminal size in cells.
@@ -50,6 +55,10 @@ type Info struct {
 	Size    Size      `json:"size"`
 	Started time.Time `json:"started"`
 	Clients int       `json:"clients"`
+	// KalfaAgent and KalfaRole are the kalfa Agent and role the session was
+	// started with (see Spec); `agent` already holds the agent's session id.
+	KalfaAgent string `json:"kalfaAgent,omitempty"`
+	KalfaRole  string `json:"kalfaRole,omitempty"`
 	// Status is what the agent does; nil for a program that is no agent.
 	Status *agentstate.Status `json:"status,omitempty"`
 }
@@ -112,6 +121,9 @@ var (
 	ErrUnknownKind = errors.New("unknown session kind")
 	// ErrNoPrompt refuses a first prompt for a program that takes none.
 	ErrNoPrompt = errors.New("this kind of session takes no first prompt")
+	// ErrBadAgent refuses a kalfa Agent or role that is malformed, or one
+	// for a program that is no agent.
+	ErrBadAgent = errors.New("bad kalfa Agent")
 	// ErrBadReport refuses a report that is malformed or from no agent.
 	ErrBadReport = errors.New("bad agent report")
 	// ErrEnded closes an Attachment whose program ended.

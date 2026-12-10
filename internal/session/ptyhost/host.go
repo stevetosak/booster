@@ -20,6 +20,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/agents"
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -79,7 +80,15 @@ func (h *Host) Create(spec session.Spec) (session.Info, error) {
 	if known && spec.Prompt != "" && len(prog.Prompt) == 0 {
 		return session.Info{}, fmt.Errorf("%w: %s", session.ErrNoPrompt, spec.Kind)
 	}
-	r := record{ID: newID(), Kind: spec.Kind, Dir: spec.Dir, Size: spec.Size, Started: time.Now()}
+	if spec.KalfaAgent != "" || spec.KalfaRole != "" {
+		if known && !prog.hasSession() {
+			return session.Info{}, fmt.Errorf("%w: %s runs no agent", session.ErrBadAgent, spec.Kind)
+		}
+		if err := kalfa.CheckAgent(spec.KalfaAgent, spec.KalfaRole); err != nil {
+			return session.Info{}, fmt.Errorf("%w: %v", session.ErrBadAgent, err)
+		}
+	}
+	r := record{ID: newID(), Kind: spec.Kind, Dir: spec.Dir, Size: spec.Size, Started: time.Now(), KalfaAgent: spec.KalfaAgent, KalfaRole: spec.KalfaRole}
 	if prog.hasSession() {
 		r.Agent = newAgentID()
 	}
@@ -131,7 +140,8 @@ func (h *Host) start(r record, resume bool, prompt string) (session.Info, error)
 	argv := prog.command(r.Agent, resume, prompt)
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = r.Dir
-	cmd.Env = childEnv(h.opts.Env, append(slices.Clone(prog.Env), agents.EnvSession+"="+r.ID, agents.EnvSocket+"="+h.opts.Socket)...)
+	extra := append(slices.Clone(prog.Env), agents.EnvSession+"="+r.ID, agents.EnvSocket+"="+h.opts.Socket)
+	cmd.Env = childEnv(h.opts.Env, append(extra, kalfa.AgentEnv(r.KalfaAgent, r.KalfaRole)...)...)
 	f, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: r.Size.Cols, Rows: r.Size.Rows})
 	if err != nil {
 		return session.Info{}, fmt.Errorf("start %s: %w", argv[0], err)
