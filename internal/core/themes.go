@@ -26,10 +26,6 @@ var errNotConfig = errors.New("not a file of the Settings place")
 
 func (s *Server) themeRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/themes", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.themes.State()) })
-	mux.HandleFunc("GET /api/themes/schema", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/schema+json")
-		_, _ = w.Write(theme.Schema())
-	})
 	mux.HandleFunc("POST /api/themes", func(w http.ResponseWriter, r *http.Request) {
 		var req makeThemeRequest
 		if !decode(w, r, &req) {

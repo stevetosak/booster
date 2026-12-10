@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { Core, type Address, type Changes, type Feed, type FileChanges, type SettingsState } from "./core";
+import { Core, type Address, type Changes, type Feed, type FileChanges, type SettingsState, type ThemesState } from "./core";
 import { Events, type EventHandlers } from "./events";
 
 /** A WebSocket that the test opens and closes. */
@@ -42,6 +42,7 @@ function handlers() {
     files: () => {},
     changes: () => {},
     settings: () => {},
+    themes: () => {},
     connected: (yes) => seen.connected.push(yes),
     retry: (at) => seen.retry.push(at),
     unreachable: (why) => seen.unreachable.push(why),
@@ -148,6 +149,19 @@ test("the settings reach the window with the file's fault", () => {
   last().open();
   const state: SettingsState = { settings: { layout: { size: { left: 300 } } }, fault: "settings.json: line 2, column 3: invalid character" };
   last().onmessage?.({ data: JSON.stringify({ type: "settings", ...state }) });
+  expect(got).toEqual([state]);
+});
+
+test("the themes reach the window with the faults of the files", () => {
+  const got: ThemesState[] = [];
+  const { h } = handlers();
+  new Events(new Core({ base: "http://127.0.0.1:1", token: "t" }, async () => ({ base: "", token: "" })), { ...h, themes: (s) => got.push(s) });
+  last().open();
+  const state: ThemesState = {
+    themes: [{ id: "tosak-dark", name: "tosak Dark", own: false, colors: { accent: "#f0f" }, terminal: { red: "#f00" }, syntax: { string: "#0f0" } }],
+    faults: [{ file: "mine.json", fault: "line 1, column 2" }],
+  };
+  last().onmessage?.({ data: JSON.stringify({ type: "themes", ...state }) });
   expect(got).toEqual([state]);
 });
 

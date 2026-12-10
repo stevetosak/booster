@@ -28,7 +28,7 @@ import { JumpHistory, type Point } from "./jumps";
 import { FilePreview } from "./preview";
 import { fileScheme, Schemes } from "./schemes";
 import { LanguageServers } from "./servers";
-import { themeOf } from "./theme";
+import { pageTheme } from "./theme";
 import { UsageSearch } from "./usageSearch";
 
 interface Open {
@@ -71,7 +71,7 @@ export type EditorCore = ServerAccess & Pick<Core, "readFile" | "outsideFile">;
 export async function createEditors(host: HTMLElement, events: TextEvents, core: EditorCore): Promise<Editors> {
   const style = getComputedStyle(document.documentElement);
   const read = (name: string) => style.getPropertyValue(`--${name}`).trim();
-  await startEditor({ theme: themeOf(read), fontFamily: read("font-code"), fontSize: px(read("text-code")) });
+  await startEditor({ theme: pageTheme(), fontFamily: read("font-code"), fontSize: px(read("text-code")) });
   const languages = await getService(ILanguageService);
   const places = new Map<string, string>();
   // A file by its absolute path: a checkout's through its Project, any other as a file outside.
@@ -415,6 +415,10 @@ export class Editors implements Texts {
     const lines = this.changeLines();
     const line = this.shownEditor().getPosition()?.lineNumber;
     return lines && line !== undefined ? placeAt(lines, line) : null;
+  }
+
+  setServerIdle(ms: number): void {
+    this.services.servers.setIdle(ms);
   }
 
   dispose(): void {

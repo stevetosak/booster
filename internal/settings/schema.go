@@ -47,10 +47,6 @@ func where(b []byte, err error) string {
 	return fmt.Sprintf("line %d, column %d: %v", line, col, err)
 }
 
-// Schema is the settings' schema, for a window that draws the settings and
-// for an editor's completion.
-func Schema() []byte { return schemaJSON }
-
 // defaults are the values that the schema gives the settings it names.
 var defaults = defaultsOf(schemaJSON)
 

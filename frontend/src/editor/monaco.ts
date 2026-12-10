@@ -14,6 +14,8 @@ import "@codingame/monaco-vscode-html-default-extension";
 import "@codingame/monaco-vscode-ini-default-extension";
 import "@codingame/monaco-vscode-javascript-default-extension";
 import "@codingame/monaco-vscode-json-default-extension";
+// JSON's completion, hover and checks from a schema, for the Settings place's files.
+import "@codingame/monaco-vscode-json-language-features-default-extension";
 import "@codingame/monaco-vscode-make-default-extension";
 import "@codingame/monaco-vscode-markdown-basics-default-extension";
 import "@codingame/monaco-vscode-python-default-extension";
@@ -26,7 +28,7 @@ import "@codingame/monaco-vscode-yaml-default-extension";
 import "vscode/localExtensionHost";
 import { initialize } from "@codingame/monaco-vscode-api";
 import { registerExtension, type RegisterLocalExtensionResult } from "@codingame/monaco-vscode-api/extensions";
-import getConfigurationServiceOverride, { initUserConfiguration } from "@codingame/monaco-vscode-configuration-service-override";
+import getConfigurationServiceOverride, { initUserConfiguration, updateUserConfiguration } from "@codingame/monaco-vscode-configuration-service-override";
 import getEditorServiceOverride, { type OpenEditor } from "@codingame/monaco-vscode-editor-service-override";
 import getExtensionServiceOverride from "@codingame/monaco-vscode-extensions-service-override";
 import getModelServiceOverride from "@codingame/monaco-vscode-model-service-override";
@@ -62,6 +64,58 @@ export function setOpener(open: OpenEditor): void {
   opener = open;
 }
 
+/** A schema that the JSON features check the files that fileMatch names against. */
+export interface JsonSchema {
+  fileMatch: string[];
+  schema: unknown;
+}
+
+/** The user configuration: written whole at each change, since the service takes a whole file. */
+const config: Record<string, unknown> = {};
+
+/** Each theme the editor had is an extension of its own; the one in use, to remove when the next one is in. */
+let themeExt: RegisterLocalExtensionResult | null = null;
+let themes = 0;
+
+/** Registers a theme under a new id, which the editor takes once the configuration names it. */
+function registerTheme(theme: Theme): { id: string; ext: RegisterLocalExtensionResult } {
+  const id = `${themeName}-${++themes}`;
+  const ext = registerExtension(
+    {
+      name: id,
+      publisher: "booster",
+      version: "1.0.0",
+      engines: { vscode: "*" },
+      contributes: { themes: [{ id, label: theme.name, uiTheme: "vs-dark", path: "./theme.json" }] },
+    },
+    undefined,
+    { system: true },
+  ) as RegisterLocalExtensionResult;
+  ext.registerFileUrl("theme.json", `data:application/json,${encodeURIComponent(JSON.stringify(theme))}`, "application/json");
+  return { id, ext };
+}
+
+/** The editor takes a new theme; before the services start, the start's look holds. */
+export async function setEditorTheme(theme: Theme): Promise<void> {
+  if (!started) return;
+  await started;
+  const { id, ext } = registerTheme(theme);
+  await ext.whenReady();
+  config["workbench.colorTheme"] = id;
+  await updateUserConfiguration(JSON.stringify(config));
+  const old = themeExt;
+  themeExt = ext;
+  await old?.dispose();
+}
+
+/** The schemas of the JSON features, in place of the ones before. */
+export async function setJsonSchemas(schemas: JsonSchema[]): Promise<void> {
+  config["json.schemas"] = schemas;
+  if (!started) return; // the start writes them
+  await started;
+  await updateUserConfiguration(JSON.stringify(config));
+}
+
 /** Starts the editor's services; every caller waits for the same start, with the first caller's look. */
 export function startEditor(look: EditorLook): Promise<void> {
   started ??= start(look);
@@ -77,39 +131,30 @@ async function start({ theme, fontFamily, fontSize }: EditorLook): Promise<void>
     },
   };
   // A theme comes as an extension's file, as VS Code's own themes do.
-  const ext = registerExtension(
-    {
-      name: "booster-theme",
-      publisher: "booster",
-      version: "1.0.0",
-      engines: { vscode: "*" },
-      contributes: { themes: [{ id: themeName, label: themeName, uiTheme: "vs-dark", path: "./booster.json" }] },
-    },
-    undefined,
-    { system: true },
-  ) as RegisterLocalExtensionResult;
-  ext.registerFileUrl("booster.json", `data:application/json,${encodeURIComponent(JSON.stringify(theme))}`, "application/json");
+  const { id, ext } = registerTheme(theme);
+  themeExt = ext;
   // The editor measures its font; one that is not loaded yet gives it wrong widths.
   const family = fontFamily.split(",")[0].trim();
   await document.fonts.load(`${fontSize}px ${family}`).catch(() => []);
-  await initUserConfiguration(
-    JSON.stringify({
-      "workbench.colorTheme": themeName,
-      "editor.fontFamily": fontFamily,
-      "editor.fontSize": fontSize,
-      "editor.fontLigatures": false,
-      "editor.minimap.enabled": false,
-      "editor.renderLineHighlight": "line",
-      // Its colours are VS Code's own, gold among them: amber stays the waiting agent's.
-      "editor.bracketPairColorization.enabled": false,
-      "editor.cursorBlinking": "solid",
-      "editor.scrollbar.verticalScrollbarSize": 10,
-      "editor.scrollbar.horizontalScrollbarSize": 10,
-      "editor.padding.top": 6,
-      // Go to Definition on the definition itself shows its usages, as in JetBrains.
-      "editor.gotoLocation.alternativeDefinitionCommand": findUsagesId,
-    }),
-  );
+  Object.assign(config, {
+    "workbench.colorTheme": id,
+    "editor.fontFamily": fontFamily,
+    "editor.fontSize": fontSize,
+    "editor.fontLigatures": false,
+    "editor.minimap.enabled": false,
+    "editor.renderLineHighlight": "line",
+    // Its colours are VS Code's own, gold among them: amber stays the waiting agent's.
+    "editor.bracketPairColorization.enabled": false,
+    "editor.cursorBlinking": "solid",
+    "editor.scrollbar.verticalScrollbarSize": 10,
+    "editor.scrollbar.horizontalScrollbarSize": 10,
+    "editor.padding.top": 6,
+    // Go to Definition on the definition itself shows its usages, as in JetBrains.
+    "editor.gotoLocation.alternativeDefinitionCommand": findUsagesId,
+    // The schemas come inline; the editor fetches none from the net.
+    "json.schemaDownload.enable": false,
+  });
+  await initUserConfiguration(JSON.stringify(config));
   await initialize(
     {
       ...getConfigurationServiceOverride(),

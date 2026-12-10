@@ -1,4 +1,4 @@
-import type { Changes, Core, Feed, FileChanges, SettingsState } from "./core";
+import type { Changes, Core, Feed, FileChanges, SettingsState, ThemesState } from "./core";
 
 /**
  * How long after a lost connection the page tries again. Each time in a row
@@ -23,6 +23,8 @@ export interface EventHandlers {
   changes(changes: Changes): void;
   /** The Operator's settings: at once, and again at each change of the file. */
   settings(state: SettingsState): void;
+  /** The themes: at once, and again at each change of the themes folder. */
+  themes(state: ThemesState): void;
 }
 
 /** A Project's checkout, by its folder. */
@@ -137,6 +139,9 @@ export class Events {
       } else if (msg.type === "settings") {
         const { type: _, ...state } = msg as SettingsState & { type: string };
         this.handlers.settings(state);
+      } else if (msg.type === "themes") {
+        const { type: _, ...state } = msg as ThemesState & { type: string };
+        this.handlers.themes(state);
       }
     };
     ws.onclose = () => {

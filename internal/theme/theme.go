@@ -358,6 +358,3 @@ func copyInto(dst, src map[string]string) {
 		dst[k] = v
 	}
 }
-
-// Schema is the theme files' schema, for an editor's completion.
-func Schema() []byte { return schemaJSON }

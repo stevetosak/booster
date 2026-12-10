@@ -55,15 +55,3 @@ func TestSettingsReachTheWindow(t *testing.T) {
 	}
 	l.until("the reset layout", isSettings(`{}`))
 }
-
-func TestTheSettingsSchemaIsServed(t *testing.T) {
-	p, _, _ := startCoreAt(t, coreDir(t), func(any, string) {})
-	var schema struct {
-		Properties map[string]struct {
-			Title string `json:"title"`
-		} `json:"properties"`
-	}
-	if code := call(t, p, http.MethodGet, "/api/settings/schema", nil, &schema); code != http.StatusOK || schema.Properties["theme"].Title != "Theme" {
-		t.Fatalf("GET the schema: %d %+v", code, schema.Properties["theme"])
-	}
-}

@@ -1,4 +1,4 @@
-import { Terminal, type ITerminalOptions, type ITheme } from "@xterm/xterm";
+import { Terminal, type ITheme } from "@xterm/xterm";
 import { ClipboardAddon, type IClipboardProvider } from "@xterm/addon-clipboard";
 import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon } from "@xterm/addon-search";
@@ -6,27 +6,54 @@ import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
 import type { Core, Size } from "./core";
 import type { Platform } from "./platform";
-import { tokenColor } from "./theme/colors";
+import { cssColor, tokenColor } from "./theme/colors";
 
-/** The terminal in the theme's colours: the agents' room's ground, its ink and the accent's cursor. */
-let theme: ITheme | undefined;
+/** How the terminals look: the theme's colours, the font's size and the lines they keep. */
+export interface TerminalLook {
+  theme: ITheme;
+  fontSize: number;
+  scrollback: number;
+}
 
-function themeOf(): ITheme {
-  theme ??= {
+/**
+ * The terminal in the theme's colours: the agents' room's ground, its ink and
+ * the accent's cursor, from the page's tokens, and the 16 colours the theme
+ * gives. Call it after the theme's tokens are on the page.
+ */
+export function terminalTheme(colors: Readonly<Record<string, string>>): ITheme {
+  const theme: ITheme = {
     background: tokenColor("--color-paper-deep", "#16181c"),
     foreground: tokenColor("--color-ink", "#e6e8eb"),
     cursor: tokenColor("--color-accent", "#f06bb0"),
     cursorAccent: tokenColor("--color-paper-deep", "#16181c"),
     selectionBackground: tokenColor("--color-accent", "#f06bb0", 0.3),
   };
+  const named = theme as Record<string, string | undefined>;
+  for (const [name, value] of Object.entries(colors)) {
+    if (ansiNames.has(name)) named[name] = cssColor(value, "#808080");
+  }
   return theme;
 }
 
+const ansiNames = new Set([
+  "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
+  "brightBlack", "brightRed", "brightGreen", "brightYellow", "brightBlue", "brightMagenta", "brightCyan", "brightWhite",
+]);
+
 /** The Nerd Font has the agents' icons; JetBrains Mono comes with the page. */
-const font: ITerminalOptions = {
-  fontFamily: '"JetBrainsMono Nerd Font Mono", "JetBrains Mono Variable", "DejaVu Sans Mono", monospace',
-  fontSize: 14,
-};
+const fontFamily = '"JetBrainsMono Nerd Font Mono", "JetBrains Mono Variable", "DejaVu Sans Mono", monospace';
+
+/** The look of a new terminal; the pool changes it with the theme and the settings. */
+let look: TerminalLook | undefined;
+
+export function currentLook(): TerminalLook {
+  look ??= { theme: terminalTheme({}), fontSize: 14, scrollback: 10_000 };
+  return look;
+}
+
+export function setCurrentLook(l: TerminalLook): void {
+  look = l;
+}
 
 /** How long after a lost connection the terminal attaches again. */
 const retryAfter = 1000;
@@ -67,10 +94,12 @@ export class AttachedTerminal {
     const open = (ev: MouseEvent, url: string) => {
       if (ev.ctrlKey) void platform.openURL(url);
     };
+    const l = currentLook();
     this.term = new Terminal({
-      ...font,
-      scrollback: 10_000,
-      theme: themeOf(),
+      fontFamily,
+      fontSize: l.fontSize,
+      scrollback: l.scrollback,
+      theme: l.theme,
       linkHandler: { activate: open }, // OSC 8; xterm's own handler asks with confirm()
     });
     this.term.loadAddon(this.fit);
@@ -90,7 +119,7 @@ export class AttachedTerminal {
 
   /** The size the terminal would have in its element. */
   static measure(host: HTMLElement): Size {
-    const t = new Terminal(font);
+    const t = new Terminal({ fontFamily, fontSize: currentLook().fontSize });
     const fit = new FitAddon();
     t.loadAddon(fit);
     t.open(host);
@@ -204,6 +233,17 @@ export class AttachedTerminal {
     this.restoring = false;
     this.onState("attached");
     this.fitToHost();
+  }
+
+  /** Takes a new look; a new font size changes the columns and rows, which the program gets. */
+  setLook(l: TerminalLook): void {
+    const o = this.term.options;
+    o.theme = l.theme;
+    if (o.scrollback !== l.scrollback) o.scrollback = l.scrollback;
+    if (o.fontSize !== l.fontSize) {
+      o.fontSize = l.fontSize;
+      this.redraw();
+    }
   }
 
   /**

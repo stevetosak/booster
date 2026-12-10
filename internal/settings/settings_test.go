@@ -300,7 +300,7 @@ func TestEachSettingOfTheSchemaHasATitleAGroupAndAValidDefault(t *testing.T) {
 			Default json.RawMessage `json:"default"`
 		} `json:"properties"`
 	}
-	if err := json.Unmarshal(Schema(), &doc); err != nil {
+	if err := json.Unmarshal(schemaJSON, &doc); err != nil {
 		t.Fatal(err)
 	}
 	for key, p := range doc.Properties {

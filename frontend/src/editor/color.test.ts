@@ -26,3 +26,10 @@ test("the theme reads the colours of tokens.css", () => {
   expect(cssToHex("color-mix(in oklab, oklch(1 0 0) 10%, blue)")).toBe("");
   expect(cssToHex("var(--x)")).toBe("");
 });
+
+test("the theme reads rgb() as a canvas gives back a theme's other colours", () => {
+  expect(cssToHex("rgb(255, 0, 16)")).toBe("#ff0010");
+  expect(cssToHex("rgba(0, 0, 0, 0.25)")).toBe("#00000040");
+  expect(cssToHex("rgba(1, 2, 3, 1)")).toBe("#010203");
+  expect(cssToHex("color-mix(in oklab, rgb(255, 255, 255) 50%, transparent)")).toBe("#ffffff80");
+});

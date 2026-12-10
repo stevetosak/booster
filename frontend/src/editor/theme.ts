@@ -4,6 +4,7 @@
  * magenta marks only the cursor and the focus.
  */
 
+import { cssColor } from "../theme/colors";
 import { cssToHex } from "./color";
 
 /** The theme's name, for workbench.colorTheme. */
@@ -24,6 +25,19 @@ export type TokenReader = (name: string) => string;
 /** "#rrggbb" with an alpha added. */
 function alpha(hex: string, a: number): string {
   return hex.slice(0, 7) + Math.round(a * 255).toString(16).padStart(2, "0");
+}
+
+/**
+ * The editor's theme from the page's tokens as they are now: the theme's
+ * colours once they are on the page. A colour the editor cannot read, such as
+ * "#fff" or hsl(), goes through the page's canvas first.
+ */
+export function pageTheme(): Theme {
+  const style = getComputedStyle(document.documentElement);
+  return themeOf((name) => {
+    const value = style.getPropertyValue(`--${name}`).trim();
+    return cssToHex(value) ? value : cssColor(value, "#000000");
+  });
 }
 
 export function themeOf(read: TokenReader): Theme {

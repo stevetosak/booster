@@ -20,7 +20,7 @@ import { changesAt, fileAfter, reviewSide } from "./changes";
 import { checkoutOf, isOutside, previewTaken, reduceCode, toSave, type CheckoutState, type Code, type CodeAction, type OpenFile } from "./code";
 import { CoreError, type Changes, type Core, type FileChanges, type FileText, type Hit } from "./core";
 import type { ReviewPlace } from "./editor/diff";
-import type { ServerState } from "./editor/servers";
+import { idleStop, type ServerState } from "./editor/servers";
 import type { ShellKey } from "./shellKeys";
 
 /** Where the cursor is, the language of the file and the state of its language server; null for a language with none. */
@@ -97,6 +97,8 @@ export interface Texts {
   preview(host: HTMLElement): Preview;
   /** A checkout's symbols that match a query, from its language servers, which start for it. */
   symbols(place: Place, query: string, signal: AbortSignal): Promise<FoundSymbol[]>;
+  /** How long a language server runs after the last file of its language closes. */
+  setServerIdle(ms: number): void;
   dispose(): void;
 }
 
@@ -198,6 +200,7 @@ export class CodeRoom {
   private refreshing = false;
   private again = false;
   private idle: ReturnType<typeof setTimeout> | undefined;
+  private prefs = { autosave: true, serverIdle: idleStop };
 
   constructor(
     private readonly core: Files,
@@ -231,9 +234,17 @@ export class CodeRoom {
     );
   }
 
+  /** Follows the settings: the save after an idle time and when the editor loses the keys, and the servers' idle time. */
+  setPrefs(prefs: { autosave: boolean; serverIdle: number }): void {
+    this.prefs = prefs;
+    if (!prefs.autosave) clearTimeout(this.idle);
+    this.texts?.setServerIdle(prefs.serverIdle);
+  }
+
   /** Takes the editor's texts; the tests give their own. */
   attach(texts: Texts): void {
     this.texts = texts;
+    texts.setServerIdle(this.prefs.serverIdle);
     this.set({ editor: "ready" });
     for (const w of this.waiting.splice(0)) w(texts);
     this.sync();
@@ -459,12 +470,14 @@ export class CodeRoom {
   private readonly events: TextEvents = {
     dirty: (dir, path, dirty) => {
       this.dispatch({ type: "dirty", dir, path, dirty });
-      if (dirty) {
+      if (dirty && this.prefs.autosave) {
         clearTimeout(this.idle);
         this.idle = setTimeout(() => void this.saveAll(), idleSave);
       }
     },
-    blur: () => void this.saveAll(),
+    blur: () => {
+      if (this.prefs.autosave) void this.saveAll();
+    },
     cursor: () => {
       const c = this.texts?.cursor() ?? null;
       const r = this.texts?.reviewPlace() ?? null;

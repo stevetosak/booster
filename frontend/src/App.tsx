@@ -10,7 +10,7 @@ import { useNow } from "./clock";
 import { checkoutOf, emptyCheckout, isOutside, watchedFolders, type OpenFile } from "./code";
 import { CodeRoom, monacoEditors, type Spot } from "./codeRoom";
 import { CodeView } from "./CodeView";
-import { Core, CoreError, readParams, type AskQuote, type Kind, type Session } from "./core";
+import { Core, CoreError, readParams, type AskQuote, type Kind, type Session, type ThemesState } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog, SendDialog } from "./dialogs";
 import { Events } from "./events";
 import type { Row } from "./everywhere";
@@ -34,13 +34,17 @@ import { Region } from "./Region";
 import { SearchBar } from "./SearchBar";
 import { SearchEverywhere } from "./SearchEverywhere";
 import { Settings } from "./settings";
+import { pageSettings } from "./pageSettings";
+import { applyTheme, chosenTheme } from "./theme/apply";
+import { pageTheme } from "./editor/theme";
+import { setEditorTheme } from "./editor/monaco";
 import { BottomPanel, PanelButtons, Side, Stripe, useSlotDrag, type FrameOf, type SlotPlace, type ViewCommands } from "./Slots";
 import { StatusBar } from "./StatusBar";
 import { SwitchProject } from "./SwitchProject";
 import { AddProject } from "./AddProject";
 import { addProjectText } from "./folders";
 import { beside, tabMenu, Tabs, type TabCommand } from "./Tabs";
-import type { AttachState } from "./terminal";
+import { setCurrentLook, terminalTheme, type AttachState, type TerminalLook } from "./terminal";
 import { TopBar } from "./TopBar";
 import { chosenOf, codePlace, currentGroup, currentSession, groups, initial, projectPlace, reduce, roomOf, shownSession, viewPlace, type ProjectPlace } from "./ui";
 import { UsagesPopup } from "./UsagesPopup";
@@ -125,6 +129,11 @@ export function App() {
   const [doubleShift] = useState(() => new DoubleShift());
   const [settings] = useState(() => new Settings({ put: (key, value) => core.putSetting(key, value), remove: (key) => core.removeSetting(key) }));
   const prefs = useSyncExternalStore(settings.subscribe, settings.snapshot);
+  /** The settings that the page itself follows. */
+  const page = useMemo(() => pageSettings(prefs.settings), [prefs.settings]);
+  /** The themes, once the core sent them. */
+  const [themes, setThemes] = useState<ThemesState | null>(null);
+  const theme = useMemo(() => chosenTheme(themes?.themes ?? [], page.theme), [themes, page.theme]);
   /** The last find in files, which the next Ctrl+Shift+F shows again. */
   const lastFind = useRef<FindState>(noFind);
   const keepFind = useCallback((s: FindState) => {
@@ -164,10 +173,25 @@ export function App() {
       files: (changes) => code.changed(changes),
       changes: (changes) => code.changes(changes),
       settings: (state) => settings.take(state),
+      themes: setThemes,
     });
     events.current = e;
     return () => e.close();
   }, []);
+
+  // The theme on the page, then in the editor and the terminals, which read it from the page.
+  useLayoutEffect(() => {
+    applyTheme(document.documentElement, theme);
+    setEditorTheme(pageTheme()).catch((e: unknown) => setError(`The editor cannot take the theme ${theme?.name ?? ""}: ${e instanceof Error ? e.message : String(e)}`));
+  }, [theme]);
+
+  useLayoutEffect(() => {
+    const look: TerminalLook = { theme: terminalTheme(theme?.terminal ?? {}), fontSize: page.terminalFontSize, scrollback: page.scrollback };
+    if (pool.current) pool.current.setLook(look);
+    else setCurrentLook(look);
+  }, [theme, page.terminalFontSize, page.scrollback]);
+
+  useEffect(() => code.setPrefs({ autosave: page.autosave, serverIdle: page.serverIdle }), [code, page.autosave, page.serverIdle]);
 
   useEffect(() => {
     const p = new TerminalPool(terminals, core, wails, (id, s) => setAttach((all) => ({ ...all, [id]: s })));
@@ -947,6 +971,7 @@ export function App() {
             at={dialog.at}
             home={params.home}
             forNote={dialog.note !== undefined}
+            firstKind={page.sessionKind}
             now={now}
             onStart={create}
             onDismiss={dismiss}
