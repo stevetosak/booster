@@ -30,7 +30,7 @@ type event struct {
 	// settings
 	Settings json.RawMessage
 	Fault    string
-	Projects           []struct {
+	Projects []struct {
 		Name      string
 		Worktrees []struct{ Branch string }
 	}
