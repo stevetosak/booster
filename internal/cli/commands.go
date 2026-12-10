@@ -33,6 +33,7 @@ import (
 	"github.com/stevetosak/booster/internal/session/ptyhost"
 	"github.com/stevetosak/booster/internal/settings"
 	"github.com/stevetosak/booster/internal/shellenv"
+	"github.com/stevetosak/booster/internal/theme"
 	"github.com/stevetosak/booster/internal/window"
 
 	// Its init chooses the integrated GPU before Wails reads the environment;
@@ -107,6 +108,11 @@ func runCore(e env, args []string) error {
 		return err
 	}
 	defer prefs.Close()
+	themes, err := theme.Open(filepath.Join(config, "themes"))
+	if err != nil {
+		return err
+	}
+	defer themes.Close()
 	feeds = feed.New(feed.Sources{Sessions: func() []session.Info { return host.List() }, Projects: projects.Overview, Notes: inbox.List})
 	host = ptyhost.New(ptyhost.Options{
 		Scrollback: func() int { return settings.Get[int](prefs, "terminal.scrollback") },
@@ -132,6 +138,8 @@ func runCore(e env, args []string) error {
 		Notes:      inbox,
 		Recent:     recents,
 		Settings:   prefs,
+		Themes:     themes,
+		ConfigDir:  config,
 		Focus:      watcher.Focus,
 		PageOrigin: window.PageOrigin,
 		Servers:    lsp.NewPool(lsp.Languages(), environ),

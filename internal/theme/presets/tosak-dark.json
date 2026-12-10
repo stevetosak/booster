@@ -1,0 +1,38 @@
+{
+  "name": "tosak Dark",
+  "colors": {
+    "paper-deep": "oklch(0.165 0.012 250)",
+    "paper": "oklch(0.195 0.010 250)",
+    "paper-2": "oklch(0.225 0.010 250)",
+    "paper-3": "oklch(0.275 0.011 250)",
+    "paper-4": "oklch(0.32 0.012 250)",
+    "ink": "oklch(0.93 0.006 250)",
+    "ink-2": "oklch(0.83 0.008 250)",
+    "muted": "oklch(0.70 0.012 250)",
+    "faint": "oklch(0.61 0.012 250)",
+    "rule": "oklch(0.31 0.012 250)",
+    "rule-strong": "oklch(0.40 0.012 250)",
+    "edge": "oklch(0.52 0.012 250)",
+    "accent": "oklch(0.72 0.19 354)",
+    "accent-ink": "oklch(0.18 0.015 250)",
+    "focus": "oklch(0.78 0.16 354)",
+    "working": "oklch(0.78 0.11 215)",
+    "waiting": "oklch(0.83 0.15 78)",
+    "waiting-ink": "oklch(0.2 0.02 78)",
+    "idle": "oklch(0.58 0.012 250)",
+    "ok": "oklch(0.77 0.14 152)",
+    "stop": "oklch(0.70 0.18 28)",
+    "stop-ground": "oklch(0.27 0.06 28)",
+    "unsaved": "oklch(0.74 0.15 300)",
+    "git-modified": "oklch(0.77 0.10 245)",
+    "git-untracked": "oklch(0.74 0.12 45)"
+  },
+  "syntax": {
+    "keyword": "oklch(0.77 0.13 330)",
+    "string": "oklch(0.80 0.11 145)",
+    "func": "oklch(0.80 0.09 235)",
+    "type": "oklch(0.82 0.08 195)",
+    "comment": "oklch(0.64 0.015 250)",
+    "number": "oklch(0.82 0.11 75)"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "tosak Dusk",
+  "from": "tosak-dark",
+  "colors": {
+    "paper-deep": "oklch(0.17 0.012 60)",
+    "paper": "oklch(0.2 0.012 60)",
+    "paper-2": "oklch(0.23 0.012 60)",
+    "paper-3": "oklch(0.28 0.013 60)",
+    "paper-4": "oklch(0.325 0.014 60)",
+    "ink": "oklch(0.93 0.008 70)",
+    "ink-2": "oklch(0.84 0.01 70)",
+    "muted": "oklch(0.71 0.014 65)",
+    "faint": "oklch(0.62 0.014 65)",
+    "rule": "oklch(0.315 0.014 60)",
+    "rule-strong": "oklch(0.405 0.014 60)",
+    "edge": "oklch(0.53 0.014 60)",
+    "accent": "oklch(0.72 0.17 0)",
+    "accent-ink": "oklch(0.18 0.015 60)",
+    "focus": "oklch(0.78 0.15 0)",
+    "idle": "oklch(0.59 0.014 60)",
+    "stop-ground": "oklch(0.28 0.06 28)"
+  },
+  "syntax": {
+    "comment": "oklch(0.65 0.018 65)"
+  }
+}

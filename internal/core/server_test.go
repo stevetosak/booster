@@ -24,6 +24,7 @@ import (
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/session/ptyhost"
 	"github.com/stevetosak/booster/internal/settings"
+	"github.com/stevetosak/booster/internal/theme"
 )
 
 const testOrigin = "wails://localhost"
@@ -79,13 +80,18 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 		t.Fatal(err)
 	}
 	t.Cleanup(prefs.Close)
+	themes, err := theme.Open(filepath.Join(dir, "themes"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(themes.Close)
 	f := feed.New(feed.Sources{Sessions: host.List, Projects: projects.Overview, Notes: store.List})
 	changed = f.Changed
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	go f.Run(ctx)
 	cfg := Config{
-		Paths: p, Backend: host, PageOrigin: testOrigin, Projects: projects, Feed: f, Notes: store, Recent: recents, Settings: prefs, Focus: focus,
+		Paths: p, Backend: host, PageOrigin: testOrigin, Projects: projects, Feed: f, Notes: store, Recent: recents, Settings: prefs, Themes: themes, ConfigDir: dir, Focus: focus,
 		Board: board.New(board.Sources{Kalfa: &kalfa.Client{Command: fakeKalfa(t, dir)}, Projects: projects.Overview, Sessions: host.List, Home: dir}),
 	}
 	for _, change := range set {
