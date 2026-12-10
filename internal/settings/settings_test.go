@@ -5,9 +5,12 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stevetosak/booster/internal/watch"
 )
 
 func open(t *testing.T) (*Store, string) {
@@ -55,7 +58,7 @@ func quiet(t *testing.T, states <-chan State) {
 	select {
 	case st := <-states:
 		t.Fatalf("a State came: %s %q", st.Settings, st.Fault)
-	case <-time.After(3 * settle):
+	case <-time.After(3 * watch.Settle):
 	}
 }
 
@@ -139,7 +142,7 @@ func TestUnknownKeyIsNamedWhereItIs(t *testing.T) {
 			"at '/layout/open': additional properties 'desk' not allowed; a key here is one of 'board', 'agents', 'code', 'settings'"},
 	} {
 		err := s.Set("layout", json.RawMessage(c.value))
-		if err == nil || !strings.Contains(err.Error(), c.says+"\n") {
+		if err == nil || !slices.ContainsFunc(strings.Split(err.Error(), "\n"), func(l string) bool { return strings.HasSuffix(l, c.says) }) {
 			t.Errorf("Set(layout, %s) = %v; want a line %q", c.value, err, c.says)
 		}
 	}

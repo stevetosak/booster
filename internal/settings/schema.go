@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -45,7 +46,9 @@ func read(b []byte) (object, error) {
 	if err := schema.Validate(v); err != nil {
 		var ve *jsonschema.ValidationError
 		if errors.As(err, &ve) {
-			return object{}, errors.New(strings.Join(leaves(ve, nil), "\n"))
+			lines := leaves(ve, nil)
+			slices.Sort(lines) // the library's order changes from run to run
+			return object{}, errors.New(strings.Join(lines, "\n"))
 		}
 		return object{}, err
 	}
