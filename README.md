@@ -53,7 +53,7 @@ bin/booster                         # the window; -session <id> shows that sessi
 bin/booster core                    # the core in the foreground
 bin/booster list                    # the core's sessions
 bin/booster new -kind claude -dir ~/Projects/Active/booster
-bin/booster new -kind claude -dir <store> -agent kalfa -role main   # a session of a kalfa Agent; it gets KALFA_AGENT and KALFA_AGENT_ROLE
+bin/booster new -kind claude -dir <store> -agent kalfa -role main -prompt 'text'   # a session of a kalfa Agent (KALFA_AGENT, KALFA_AGENT_ROLE), with its first prompt
 bin/booster prompt <id> 'text'      # an Action prompt; -submit=false types it only
 bin/booster rename <id> <name>      # an empty name takes it away
 bin/booster close <id>

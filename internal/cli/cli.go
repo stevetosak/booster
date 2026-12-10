@@ -54,7 +54,7 @@ func commands() []command {
 		{"window", "[-session ID] [-x X -y Y]", "open the window, or bring it to the front (the default); start the core if none runs", runWindow},
 		{"core", "", "run the core in the foreground", runCore},
 		{"list", "[-json]", "list the core's sessions", runList},
-		{"new", "[-kind claude|pi|shell] [-dir D] [-agent A]", "start a session and print its id; -agent A -role main|worker: its kalfa Agent", runNew},
+		{"new", "[-kind claude|pi|shell] [-dir D] [-agent A]", "start a session and print its id; -role main|worker with -agent; -prompt P: the agent's first", runNew},
 		{"prompt", "[-submit=false] <id> <text | ->", "send an Action prompt to a session", runPrompt},
 		{"wait", "[-timeout D] <id>", "wait until the session's agent is idle with no background task (its turn ended)", runWait},
 		{"rename", "<id> <name>", "name a session; an empty name takes the name away", runRename},
