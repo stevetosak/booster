@@ -15,11 +15,9 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
-	"time"
-
-	"github.com/fsnotify/fsnotify"
 
 	"github.com/stevetosak/booster/internal/jsonfile"
+	"github.com/stevetosak/booster/internal/watch"
 )
 
 var (
@@ -28,10 +26,6 @@ var (
 	// ErrFaulty means a change while the file on the disk has a fault.
 	ErrFaulty = errors.New("the settings file has a fault")
 )
-
-// settle is how long the watch gathers the events of one save: an editor
-// writes, renames and changes the mode of a file in a burst.
-const settle = 150 * time.Millisecond
 
 // State is what a window gets: the settings in use, and why the file on the
 // disk is not in use when it is not.
@@ -43,13 +37,12 @@ type State struct {
 // Store holds the settings of an instance and watches their file.
 type Store struct {
 	path  string
-	watch *fsnotify.Watcher // nil when the folder cannot be watched
+	watch *watch.Folder // nil when the folder cannot be watched
 
 	mu    sync.Mutex
 	disk  []byte // the file at the last read or write; nil when there is none
 	good  object // the settings in use: the last file without a fault
 	fault string // why the file on the disk is not in use; "" when it is
-	timer *time.Timer
 	subs  map[chan State]struct{}
 }
 
@@ -64,31 +57,20 @@ func Open(path string) (*Store, error) {
 	s.mu.Lock()
 	s.load(s.readFile())
 	s.mu.Unlock()
-	w, err := fsnotify.NewWatcher()
-	if err == nil {
-		err = w.Add(filepath.Dir(path)) // the folder: a save renames a new file over the old one
-	}
+	name := filepath.Base(path)
+	w, err := watch.New(filepath.Dir(path), func(n string) bool { return n == name }, s.reread)
 	if err != nil {
 		log.Printf("settings: a hand edit of %s is seen only at the next change: %v", path, err)
-		if w != nil {
-			_ = w.Close()
-		}
 		return s, nil
 	}
 	s.watch = w
-	go s.run()
 	return s, nil
 }
 
 // Close ends the watch.
 func (s *Store) Close() {
 	if s.watch != nil {
-		_ = s.watch.Close()
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.timer != nil {
-		s.timer.Stop()
+		s.watch.Close()
 	}
 }
 
@@ -238,40 +220,12 @@ func (s *Store) publish() {
 	}
 }
 
-func (s *Store) run() {
-	name := filepath.Base(s.path)
-	for {
-		select {
-		case e, ok := <-s.watch.Events:
-			if !ok {
-				return
-			}
-			if filepath.Base(e.Name) == name {
-				s.readSoon()
-			}
-		case _, ok := <-s.watch.Errors:
-			if !ok {
-				return
-			}
-			s.readSoon() // events were lost: read it again to be sure
-		}
-	}
-}
-
-// readSoon reads the file once the events of a save settle.
-func (s *Store) readSoon() {
+// reread takes the file again once the watch saw it change.
+func (s *Store) reread() {
+	f := s.readFile()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.timer != nil {
-		return
+	if s.load(f) {
+		s.publish()
 	}
-	s.timer = time.AfterFunc(settle, func() {
-		f := s.readFile()
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		s.timer = nil
-		if s.load(f) {
-			s.publish()
-		}
-	})
 }
