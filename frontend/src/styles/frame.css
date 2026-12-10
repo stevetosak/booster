@@ -32,10 +32,11 @@ button.widget:active { background: var(--color-paper-4); }
 .tool-btn:active { background: var(--color-paper-4); }
 .tool-btn.waiting { color: var(--color-waiting); }
 
-/* A side's stripe: the buttons of its top slot's views at its top, those of its bottom slot at its foot. */
+/* A side's stripe: the buttons of its top slot's views at its top, those of its bottom slot at its foot.
+   Each group fills its half of the stripe, so the whole half takes a drop for its slot. */
 .stripe { flex: none; width: var(--w-stripe); display: flex; flex-direction: column; align-items: center; padding-block: var(--space-xs); background: var(--color-paper-2); border-right: var(--rule-hair) solid var(--color-rule); }
-.stripe .group { display: flex; flex-direction: column; align-items: center; gap: var(--space-2xs); width: 100%; min-height: 36px; padding-block: var(--space-3xs); border-radius: var(--radius-ctl); }
-.stripe .group.bottom { margin-top: auto; }
+.stripe .group { display: flex; flex-direction: column; align-items: center; gap: var(--space-2xs); width: 100%; flex: 1 1 0; min-height: 36px; padding-block: var(--space-3xs); border-radius: var(--radius-ctl); }
+.stripe .group.bottom { justify-content: flex-end; }
 .stripe button {
   position: relative; display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-ctl); color: var(--color-muted);
   transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
