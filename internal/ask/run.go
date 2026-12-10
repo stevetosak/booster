@@ -25,7 +25,7 @@ const system = "You answer the Operator's questions about the code of this check
 
 // args are Claude Code's arguments for a run: headless, with the
 // conversation as JSON lines both ways, and read-only.
-func args(resume string) []string {
+func args(resume string, c Choice) []string {
 	a := []string{
 		"-p",
 		// No settings files of the Operator's or the checkout's (so no
@@ -36,7 +36,7 @@ func args(resume string) []string {
 		// No allow rule: Bash runs only Claude Code's own set of read-only
 		// commands (read-only git among them) and refuses every other.
 		"--permission-mode", "dontAsk",
-		"--model", "opus", "--effort", "medium",
+		"--model", c.Model, "--effort", c.Effort,
 		"--input-format", "stream-json", "--output-format", "stream-json", "--include-partial-messages", "--verbose",
 		"--append-system-prompt", system,
 	}
@@ -90,7 +90,7 @@ type run struct {
 // start starts a run in th's checkout, which resumes th's conversation when
 // it has one, and asks text. Called with a.mu held.
 func (a *Asker) start(th *thread, text string) error {
-	cmd := exec.Command(a.program, args(th.session)...)
+	cmd := exec.Command(a.program, args(th.session, a.opts.choice())...)
 	cmd.Dir, cmd.Env = th.Dir, a.env
 	// The commands it runs end with it.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}

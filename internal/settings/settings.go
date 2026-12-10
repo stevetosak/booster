@@ -99,6 +99,31 @@ func (s *Store) State() State {
 	return s.state()
 }
 
+// Value gives a setting in use, or the schema's default when the settings do
+// not name it; nil when neither does.
+func (s *Store) Value(key string) json.RawMessage {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if v, ok := s.good.values[key]; ok {
+		return v
+	}
+	return defaults[key]
+}
+
+// Get decodes a setting in use, or its default. A value that does not decode
+// into T gives the default; the schema has checked it, so that is a fault of
+// the caller's T.
+func Get[T any](s *Store, key string) T {
+	var v T
+	if err := json.Unmarshal(s.Value(key), &v); err != nil {
+		var d T
+		if json.Unmarshal(defaults[key], &d) == nil {
+			return d
+		}
+	}
+	return v
+}
+
 // Subscribe gives the State and then each new one; a subscriber that falls
 // behind gets only the newest. stop ends it.
 func (s *Store) Subscribe() (states <-chan State, stop func()) {

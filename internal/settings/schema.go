@@ -120,3 +120,28 @@ func line(e *jsonschema.ValidationError) string {
 	own.Causes = nil
 	return strings.TrimPrefix(own.Error(), "at '': ")
 }
+
+// Schema is the settings' schema, for a window that draws the settings and
+// for an editor's completion.
+func Schema() []byte { return schemaJSON }
+
+// defaults are the values that the schema gives the settings it names.
+var defaults = defaultsOf(schemaJSON)
+
+func defaultsOf(doc []byte) map[string]json.RawMessage {
+	var s struct {
+		Properties map[string]struct {
+			Default json.RawMessage `json:"default"`
+		} `json:"properties"`
+	}
+	if err := json.Unmarshal(doc, &s); err != nil {
+		panic(fmt.Sprintf("settings: the schema: %v", err))
+	}
+	out := map[string]json.RawMessage{}
+	for key, p := range s.Properties {
+		if p.Default != nil {
+			out[key] = p.Default
+		}
+	}
+	return out
+}

@@ -35,8 +35,9 @@ type Options struct {
 	// Socket is the core's Unix socket, for the agents' reports; "" when the
 	// agents cannot report.
 	Socket string
-	// Scrollback is how many lines each session keeps above its screen.
-	Scrollback int
+	// Scrollback is how many lines a new session keeps above its screen;
+	// nil, or a value of 0 or less, for 10,000.
+	Scrollback func() int
 	// StateFile keeps the session list for the next core; "" keeps none.
 	StateFile string
 	// OnChange, when set, runs after List may have changed, except for a
@@ -62,13 +63,23 @@ const resumeGrace = 10 * time.Second
 var _ session.Backend = (*Host)(nil)
 
 func New(opts Options) *Host {
-	if opts.Scrollback <= 0 {
-		opts.Scrollback = 10000
-	}
 	if opts.OnChange == nil {
 		opts.OnChange = func() {}
 	}
 	return &Host{opts: opts, sessions: map[string]*ptySession{}}
+}
+
+// defaultScrollback is how many lines a session keeps when the Options name none.
+const defaultScrollback = 10000
+
+// scrollback is how many lines a session that starts now keeps.
+func (h *Host) scrollback() int {
+	if h.opts.Scrollback != nil {
+		if n := h.opts.Scrollback(); n > 0 {
+			return n
+		}
+	}
+	return defaultScrollback
 }
 
 func (h *Host) Create(spec session.Spec) (session.Info, error) {
@@ -144,7 +155,7 @@ func (h *Host) start(r record, resume bool, prompt string) (session.Info, error)
 		cmd:      cmd,
 		resumed:  resume,
 		launched: time.Now(),
-		scr:      newScreen(int(r.Size.Cols), int(r.Size.Rows), h.opts.Scrollback),
+		scr:      newScreen(int(r.Size.Cols), int(r.Size.Rows), h.scrollback()),
 		clients:  map[*attachment]struct{}{},
 		done:     make(chan struct{}),
 	}

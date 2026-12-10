@@ -136,7 +136,7 @@ func TestUnknownKeyIsNamedWhereItIs(t *testing.T) {
 		{`{"open":{"agents":{"middle":"files"}},"size":{"left":900}}`,
 			"at '/layout/open/agents': additional properties 'middle' not allowed; a key here is one of 'leftTop', 'leftBottom', 'rightTop', 'rightBottom', 'bottom'"},
 		{`{"open":{"desk":{}},"size":{"left":900}}`,
-			"at '/layout/open': additional properties 'desk' not allowed; a key here is one of 'board', 'agents', 'code'"},
+			"at '/layout/open': additional properties 'desk' not allowed; a key here is one of 'board', 'agents', 'code', 'settings'"},
 	} {
 		err := s.Set("layout", json.RawMessage(c.value))
 		if err == nil || !strings.Contains(err.Error(), c.says+"\n") {
@@ -144,7 +144,7 @@ func TestUnknownKeyIsNamedWhereItIs(t *testing.T) {
 		}
 	}
 	err := s.Set("layuot", json.RawMessage(`{}`))
-	if err == nil || !strings.Contains(err.Error(), "additional properties 'layuot' not allowed; a key here is one of '$schema', 'layout'") {
+	if err == nil || !strings.Contains(err.Error(), "additional properties 'layuot' not allowed; a key here is one of '$schema', 'theme', 'layout', 'sessions.kind'") {
 		t.Errorf("Set(layuot) = %v; want the keys of the file", err)
 	}
 }
@@ -263,6 +263,64 @@ func TestParseKeepsOrderAndValues(t *testing.T) {
 	for _, bad := range []string{`{"a": 1} {}`, `"text"`, `{"a" 1}`} {
 		if _, err := parse([]byte(bad)); err == nil {
 			t.Errorf("parse(%s) took it", bad)
+		}
+	}
+}
+
+func TestGetGivesTheDefaultUntilASettingIsSet(t *testing.T) {
+	s, _ := open(t)
+	if got := Get[int](s, "terminal.scrollback"); got != 10000 {
+		t.Errorf("default scrollback = %d, want 10000", got)
+	}
+	if got := Get[string](s, "ask.effort"); got != "medium" {
+		t.Errorf("default effort = %q, want medium", got)
+	}
+	if err := s.Set("ask.effort", json.RawMessage(`"high"`)); err != nil {
+		t.Fatal(err)
+	}
+	if got := Get[string](s, "ask.effort"); got != "high" {
+		t.Errorf("effort = %q, want high", got)
+	}
+	if err := s.Remove("ask.effort"); err != nil {
+		t.Fatal(err)
+	}
+	if got := Get[string](s, "ask.effort"); got != "medium" {
+		t.Errorf("effort after Remove = %q, want medium", got)
+	}
+}
+
+func TestEachSettingOfTheSchemaHasATitleAGroupAndAValidDefault(t *testing.T) {
+	var doc struct {
+		Properties map[string]struct {
+			Title   string          `json:"title"`
+			Group   string          `json:"x-group"`
+			Default json.RawMessage `json:"default"`
+		} `json:"properties"`
+	}
+	if err := json.Unmarshal(Schema(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	for key, p := range doc.Properties {
+		if key == "$schema" {
+			continue
+		}
+		if p.Title == "" || p.Group == "" {
+			t.Errorf("%s: title %q, group %q", key, p.Title, p.Group)
+		}
+		if p.Default == nil {
+			continue // layout: its defaults are the window's
+		}
+		if _, err := read([]byte(`{"` + key + `": ` + string(p.Default) + `}`)); err != nil {
+			t.Errorf("%s: the default %s is refused: %v", key, p.Default, err)
+		}
+	}
+}
+
+func TestAValueOutOfItsChoicesIsRefused(t *testing.T) {
+	s, _ := open(t)
+	for key, v := range map[string]string{"ask.model": `"gpt"`, "terminal.fontSize": `90`, "editor.autosave": `"yes"`, "sessions.kind": `"bash"`} {
+		if err := s.Set(key, json.RawMessage(v)); !errors.Is(err, ErrInvalid) {
+			t.Errorf("Set(%s, %s) = %v, want ErrInvalid", key, v, err)
 		}
 	}
 }
