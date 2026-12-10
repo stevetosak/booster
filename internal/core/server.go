@@ -301,7 +301,7 @@ func (s *Server) reply(w http.ResponseWriter, err error, v any) {
 	switch {
 	case errors.Is(err, session.ErrNoSession), errors.Is(err, project.ErrNotFound), errors.Is(err, notes.ErrNotFound):
 		http.Error(w, err.Error(), http.StatusNotFound)
-	case errors.Is(err, session.ErrUnknownKind), errors.Is(err, session.ErrBadReport), errors.Is(err, session.ErrNoPrompt),
+	case errors.Is(err, session.ErrUnknownKind), errors.Is(err, session.ErrBadReport), errors.Is(err, session.ErrNoPrompt), errors.Is(err, session.ErrBadAgent),
 		errors.Is(err, project.ErrInvalid), errors.Is(err, notes.ErrInvalid), errors.Is(err, settings.ErrInvalid):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	case errors.Is(err, project.ErrConflict), errors.Is(err, notes.ErrSent), errors.Is(err, settings.ErrFaulty):

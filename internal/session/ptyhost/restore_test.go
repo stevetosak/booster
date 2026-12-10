@@ -250,3 +250,55 @@ func TestRestoreDropsWhatCannotStart(t *testing.T) {
 		t.Fatalf("saved %v, want none", got)
 	}
 }
+
+// TestAKalfaAgentReachesTheProgramAndStaysAfterARestart: the Agent and the
+// role are in the program's environment and in the list, and a session that
+// the next core restores keeps both.
+func TestAKalfaAgentReachesTheProgramAndStaysAfterARestart(t *testing.T) {
+	opts := restoreOptions(t)
+	opts.Programs[kindAgent] = Program{Argv: []string{"bash", "-c", `printf 'for:%s/%s\n' "$KALFA_AGENT" "$KALFA_AGENT_ROLE"; cat`, "agent"}, Start: []string{"start", idArg}, Resume: []string{"resume", idArg}}
+	first := New(opts)
+	info, err := first.Create(session.Spec{Kind: kindAgent, Dir: t.TempDir(), Size: testSize, KalfaAgent: "infra", KalfaRole: "main"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitSnapshot(t, first, info.ID, "for:infra/main").Detach()
+	if l := first.List(); len(l) != 1 || l[0].KalfaAgent != "infra" || l[0].KalfaRole != "main" {
+		t.Fatalf("List: %+v", l)
+	}
+	first.Shutdown()
+
+	next := New(opts)
+	t.Cleanup(next.Shutdown)
+	if _, errs := next.Restore(); len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	waitSnapshot(t, next, info.ID, "for:infra/main").Detach()
+	if l := next.List(); len(l) != 1 || l[0].KalfaAgent != "infra" || l[0].KalfaRole != "main" {
+		t.Fatalf("List after Restore: %+v", l)
+	}
+}
+
+func TestABadKalfaAgentIsRefused(t *testing.T) {
+	h := New(restoreOptions(t))
+	t.Cleanup(h.Shutdown)
+	dir := t.TempDir()
+	for _, c := range []struct {
+		name        string
+		kind        session.Kind
+		agent, role string
+	}{
+		{"an upper-case name", kindAgent, "Infra", ""},
+		{"an unknown role", kindAgent, "infra", "boss"},
+		{"a role with no Agent", kindAgent, "", "main"},
+		{"a program that is no agent", kindShell, "infra", "main"},
+	} {
+		_, err := h.Create(session.Spec{Kind: c.kind, Dir: dir, Size: testSize, KalfaAgent: c.agent, KalfaRole: c.role})
+		if !errors.Is(err, session.ErrBadAgent) {
+			t.Errorf("%s: %v, want ErrBadAgent", c.name, err)
+		}
+	}
+	if n := len(h.List()); n != 0 {
+		t.Fatalf("%d sessions started", n)
+	}
+}

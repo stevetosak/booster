@@ -178,9 +178,9 @@ func TestEndClosesAttachment(t *testing.T) {
 }
 
 func TestChildEnvDropsIdentity(t *testing.T) {
-	env := childEnv([]string{"PATH=/bin", "CLAUDECODE=1", "CLAUDE_CODE_SESSION_ID=x", "CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS=5", "HERDR_PANE_ID=p", "TERM=screen"})
+	env := childEnv([]string{"PATH=/bin", "CLAUDECODE=1", "CLAUDE_CODE_SESSION_ID=x", "CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS=5", "HERDR_PANE_ID=p", "TERM=screen", "KALFA_AGENT=kalfa", "KALFA_AGENT_ROLE=main"})
 	got := strings.Join(env, " ")
-	for _, gone := range []string{"CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "HERDR_PANE_ID", "TERM=screen"} {
+	for _, gone := range []string{"CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "HERDR_PANE_ID", "TERM=screen", "KALFA_AGENT"} {
 		if strings.Contains(got, gone) {
 			t.Errorf("%s reached the child: %s", gone, got)
 		}
