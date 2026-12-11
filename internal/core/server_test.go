@@ -304,3 +304,24 @@ func TestReportOverSocket(t *testing.T) {
 		t.Errorf("a good report: %d", got)
 	}
 }
+
+// TestPromptAsTheNextTurn: the API keeps a prompt sent with whenIdle while the
+// agent is not ready (this one never reports, so it is starting), and types a
+// prompt sent without it, as the window sends one, at once.
+func TestPromptAsTheNextTurn(t *testing.T) {
+	p, _, _ := startCore(t)
+	c := NewClient(p)
+	s, err := c.Create(session.Spec{Kind: "agent", Dir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d, err := c.Prompt(s.ID, session.Prompt{Text: "later", Submit: true, WhenIdle: true}); err != nil || !d.Queued {
+		t.Fatalf("a prompt as the next turn: %+v, %v; want it queued", d, err)
+	}
+	if d, err := c.Prompt(s.ID, session.Prompt{Text: "now", Submit: true}); err != nil || d.Queued {
+		t.Fatalf("a prompt for now: %+v, %v; want it typed", d, err)
+	}
+	if _, err := c.Prompt("none", session.Prompt{Text: "x", WhenIdle: true}); err == nil {
+		t.Fatal("a prompt to no session was taken")
+	}
+}

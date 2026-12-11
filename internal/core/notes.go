@@ -86,7 +86,7 @@ func (s *Server) handleSendNote(w http.ResponseWriter, r *http.Request) {
 		if info.Agent == "" {
 			return notes.Sent{}, fmt.Errorf("%w: session %s runs no agent", session.ErrNoPrompt, info.ID)
 		}
-		if err := s.backend.Prompt(info.ID, notes.Prompt(n), true); err != nil {
+		if _, err := s.backend.Prompt(info.ID, session.Prompt{Text: notes.Prompt(n), Submit: true}); err != nil {
 			return notes.Sent{}, err
 		}
 		return notes.Sent{Session: info.ID, Title: titleOf(info), At: time.Now()}, nil

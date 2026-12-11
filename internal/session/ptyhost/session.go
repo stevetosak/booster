@@ -31,7 +31,8 @@ type ptySession struct {
 	launched time.Time   // when this program started; Started keeps the session's first start
 	closed   atomic.Bool // Close ended it, not the program itself
 
-	agent *agentstate.Tracker // nil for a program that is no agent
+	agent    *agentstate.Tracker // nil for a program that is no agent
+	delivery delivery            // prompts that wait for the agent's next turn
 
 	mu      sync.Mutex
 	scr     *screen

@@ -113,7 +113,7 @@ func TestPromptPastesInBrackets(t *testing.T) {
 	h, info := newTestHost(t, `stty raw -echo; printf '\033[?2004hready'; head -c 40 | od -An -c | tr -s ' '; sleep 30`)
 	a := waitSnapshot(t, h, info.ID, "ready")
 	defer a.Detach()
-	if err := h.Prompt(info.ID, "line one\nline two", true); err != nil {
+	if _, err := h.Prompt(info.ID, session.Prompt{Text: "line one\nline two", Submit: true}); err != nil {
 		t.Fatal(err)
 	}
 	// 6 + 17 + 6 + 1 bytes; head waits for 40, so pad with input.
@@ -132,7 +132,7 @@ func TestPromptRefusesMultilineWithoutBrackets(t *testing.T) {
 	h, info := newTestHost(t, `printf 'ready'; sleep 30`)
 	waitSnapshot(t, h, info.ID, "ready").Detach()
 	for _, submit := range []bool{true, false} {
-		if err := h.Prompt(info.ID, "a\nb", submit); err == nil {
+		if _, err := h.Prompt(info.ID, session.Prompt{Text: "a\nb", Submit: submit}); err == nil {
 			t.Fatalf("a multi-line prompt without bracketed paste was sent (submit %v)", submit)
 		}
 	}
