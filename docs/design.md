@@ -38,6 +38,29 @@ comes first and is marked; the others keep the rail's order. A filter narrows
 the Board, and "Read again" forces a new read from kalfa past the core's 60 s
 cache. A click on a Task goes to its session, or starts one in its worktree.
 
+Above Now, when kalfa has Agents, the **Agents** band shows who owns what
+and what they ask each other. A head per Agent, in the Now tiles' box and in
+the registry's order, names what it owns (its store, then its systems or its
+repositories) and marks its live sessions: its main session first, then its
+workers, then the sessions in its repositories that name no Agent. Under the
+heads, each live request thread has one line, once, as a Project line has:
+its route (from → to), its summary, kalfa's status, what happened last with
+whose move it is, and how long ago. A thread that waits for the Operator's
+release comes first, with an amber pill and the command that releases it; the
+head of an Agent whose session or thread waits for the Operator gets the
+waiting tile's amber edge. Nothing guesses at a question in an agent's last
+text: an agent asks the Operator through its program's question, which booster
+already reports as waiting. A click on a mark goes to the session, and one on
+a thread to the session whose move it is (the one that took it or asked it,
+else the Agent's main session). The band is read with the Board, and in the
+core that keeps the main sessions each read first runs `kalfa request nudge`.
+It was chosen from three variants
+([`design/mockup/agents.html`](../design/mockup/agents.html)); rejected: a
+card per Agent with its sessions and threads (tall, each thread twice, and its
+session lines repeat Now), a block per Agent like a Project's (each thread
+twice), a place of its own in the rail, a view in a slot, and a waiting mark
+from the last line of a turn that ends in a question.
+
 The Operator's **notes** have a place of their own, **Notes**, apart from
 kalfa's items: the notes listed on the left, the current Project first, with
 chips that narrow the list to one Project and the sent notes folded under a

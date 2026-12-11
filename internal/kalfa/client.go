@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -70,8 +71,49 @@ func (c *Client) Agents(ctx context.Context, dir string) (agents []Agent, proble
 	return doc.Agents, doc.Problems, err
 }
 
+// Requests are the live request threads between the Agents, which are the
+// same from every folder, and the faults kalfa found in thread files.
+func (c *Client) Requests(ctx context.Context, dir string) (requests []Request, problems []string, err error) {
+	var doc struct {
+		Requests []Request `json:"requests"`
+		Problems []string  `json:"problems"`
+	}
+	err = c.run(ctx, dir, &doc, "request", "list")
+	return doc.Requests, doc.Problems, err
+}
+
+// Nudge has kalfa nudge again each Agent that has not taken its request for
+// a while, through the session host (booster on the PATH); out is what kalfa
+// says it reached.
+func (c *Client) Nudge(ctx context.Context, dir string) (out string, err error) {
+	stdout, err := c.exec(ctx, dir, "request", "nudge")
+	return strings.TrimSpace(string(stdout)), err
+}
+
 // run runs `kalfa <args> --json` in dir and reads its document into doc.
 func (c *Client) run(ctx context.Context, dir string, doc any, args ...string) error {
+	stdout, err := c.exec(ctx, dir, append(args, "--json")...)
+	if err != nil {
+		return err
+	}
+	what := strings.Join(args, " ")
+	var head struct {
+		Schema int `json:"schema"`
+	}
+	if err := json.Unmarshal(stdout, &head); err != nil {
+		return fmt.Errorf("kalfa %s printed no JSON document: %w", what, err)
+	}
+	if head.Schema != schema {
+		return fmt.Errorf("kalfa %s printed schema %d, this booster reads schema %d", what, head.Schema, schema)
+	}
+	if err := json.Unmarshal(stdout, doc); err != nil {
+		return fmt.Errorf("kalfa %s: %w", what, err)
+	}
+	return nil
+}
+
+// exec runs `kalfa <args>` in dir and returns what it printed.
+func (c *Client) exec(ctx context.Context, dir string, args ...string) ([]byte, error) {
 	command, timeout := c.Command, c.Timeout
 	if command == "" {
 		command = "kalfa"
@@ -81,11 +123,11 @@ func (c *Client) run(ctx context.Context, dir string, doc any, args ...string) e
 	}
 	// With no folder, exec would name the program as the missing file.
 	if _, err := os.Stat(dir); err != nil {
-		return err
+		return nil, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, command, append(args, "--json")...)
+	cmd := exec.CommandContext(ctx, command, args...)
 	cmd.Dir, cmd.Env = dir, c.Env
 	// kalfa runs git; on a timeout the whole group ends.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -94,28 +136,16 @@ func (c *Client) run(ctx context.Context, dir string, doc any, args ...string) e
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err := cmd.Run()
-	what := strings.Join(args, " ")
+	what := strings.Join(slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == "--json" }), " ")
 	switch {
 	case errors.Is(err, exec.ErrNotFound):
-		return ErrNotInstalled
+		return nil, ErrNotInstalled
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		return fmt.Errorf("kalfa %s did not answer within %s", what, timeout)
+		return nil, fmt.Errorf("kalfa %s did not answer within %s", what, timeout)
 	case err != nil:
-		return fmt.Errorf("kalfa %s: %s", what, reason(err, stderr.String(), args[0]))
+		return nil, fmt.Errorf("kalfa %s: %s", what, reason(err, stderr.String(), args[0]))
 	}
-	var head struct {
-		Schema int `json:"schema"`
-	}
-	if err := json.Unmarshal(stdout.Bytes(), &head); err != nil {
-		return fmt.Errorf("kalfa %s printed no JSON document: %w", what, err)
-	}
-	if head.Schema != schema {
-		return fmt.Errorf("kalfa %s printed schema %d, this booster reads schema %d", what, head.Schema, schema)
-	}
-	if err := json.Unmarshal(stdout.Bytes(), doc); err != nil {
-		return fmt.Errorf("kalfa %s: %w", what, err)
-	}
-	return nil
+	return stdout.Bytes(), nil
 }
 
 // nodeError is the line in which Node names the error that ended a program.

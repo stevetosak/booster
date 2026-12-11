@@ -104,8 +104,8 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	return p, srv, info
 }
 
-// fakeKalfa is a kalfa that has one open Task on main and nothing else; it
-// adds a dot to dir/kalfa-runs for each run.
+// fakeKalfa is a kalfa that has one open Task on main, one Agent and nothing
+// else; it adds a dot to dir/kalfa-runs for each run.
 func fakeKalfa(t *testing.T, dir string) string {
 	t.Helper()
 	path := filepath.Join(dir, "kalfa")
@@ -115,6 +115,8 @@ case "$1" in
 task) echo '{"schema":1,"tasks":[{"id":"build","goal":"Build it","status":"open","branch":"main","started":"2026-12-01","record":"/r","updated":"2026-12-01T10:00:00Z"}]}' ;;
 plan) echo '{"schema":1,"plans":[],"problems":[]}' ;;
 defer) echo '{"schema":1,"items":[],"problems":[]}' ;;
+agent) echo '{"schema":1,"agents":[{"name":"kalfa","repositories":[],"systems":[]}],"problems":[]}' ;;
+request) echo '{"schema":1,"requests":[],"problems":[]}' ;;
 esac
 `
 	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
