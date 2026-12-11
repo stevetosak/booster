@@ -138,6 +138,48 @@ export interface BoardProject extends Reading {
 export interface Board {
   projects: BoardProject[];
   personal: Reading & { deferred: BoardDeferred[] };
+  agents: BoardAgents;
+}
+
+/** kalfa's Agents with their live sessions, and the live request threads between them. */
+export interface BoardAgents extends Reading {
+  /** In the registry's order. */
+  agents: BoardAgent[];
+  threads: BoardThread[];
+}
+
+export interface BoardAgent {
+  name: string;
+  /** The project key of its own repository; none for an Agent with no store, and so no main session. */
+  store?: string;
+  repositories: string[];
+  systems: string[] | null;
+  /** Its main session first, then its workers, then the sessions in its repositories that name no Agent. */
+  sessions: { id: string; role?: "main" | "worker" }[];
+}
+
+/** A session in its host, as a request thread names it. */
+export interface HostSession {
+  host: string;
+  id: string;
+}
+
+/** A live request thread between two Agents (kalfa request list). */
+export interface BoardThread {
+  id: string;
+  summary: string;
+  from: { agent: string; session?: HostSession };
+  to: string;
+  /** open, taken, question or answered. */
+  status: string;
+  /** Its place in its chain of requests, 1 for the first. */
+  hops: number;
+  /** "operator" while it waits for the Operator's release. */
+  waits?: string;
+  /** The session that took it. */
+  taker?: HostSession;
+  /** What happened last: request, take, ask, reply, note, answer or release; by an Agent or "operator". */
+  last: { verb: string; by: string; at: string };
 }
 
 /** One entry of a folder of a checkout. */

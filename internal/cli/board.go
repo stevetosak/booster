@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"flag"
@@ -8,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -45,12 +47,16 @@ func runBoard(e env, args []string) error {
 	return nil
 }
 
-// printBoard prints what waits for the Operator, each Project that has
-// something to show, the sessions in no Project, the personal deferred items,
-// and the names of the Projects with nothing.
+// printBoard prints what waits for the Operator, the kalfa Agents and their
+// threads, each Project that has something to show, the sessions in no
+// Project, the personal deferred items, and the names of the Projects with
+// nothing.
 func printBoard(w io.Writer, v board.View, now time.Time) {
 	if lines := waitingLines(v, now); len(lines) > 0 {
 		printBlock(w, "waiting for you", lines)
+	}
+	if lines := agentLines(v.Agents, now); len(lines) > 0 {
+		printBlock(w, "agents", lines)
 	}
 	var quiet []string
 	for _, p := range v.Projects {
@@ -90,7 +96,56 @@ func waitingLines(v board.View, now time.Time) []string {
 		add(p.Name, p.Sessions)
 	}
 	add("folders", v.Folders)
+	for _, t := range v.Agents.Threads {
+		if t.Waits == kalfa.WaitsOperator {
+			lines = append(lines, fmt.Sprintf("thread  %s %s → %s (hop %d): %s", t.ID, t.From.Agent, t.To, t.Hops, releaseCommand(t)))
+		}
+	}
 	return lines
+}
+
+// agentLines name each kalfa Agent with its live sessions, main first, then
+// each live request thread, the ones that wait for the Operator first.
+func agentLines(a board.Agents, now time.Time) []string {
+	var lines []string
+	for _, agent := range a.Agents {
+		line := "agent     " + agent.Name + " (no store)"
+		if agent.Store != "" {
+			line = "agent     " + agent.Name + " (store " + agent.Store + ")"
+		}
+		var sessions []string
+		for _, s := range agent.Sessions {
+			sessions = append(sessions, strings.TrimSpace(s.ID+" "+s.Role))
+		}
+		if len(sessions) > 0 {
+			line += ": " + strings.Join(sessions, ", ")
+		}
+		lines = append(lines, line)
+	}
+	threads := slices.Clone(a.Threads)
+	slices.SortStableFunc(threads, func(x, y kalfa.Request) int {
+		return cmp.Compare(btoi(y.Waits == kalfa.WaitsOperator), btoi(x.Waits == kalfa.WaitsOperator))
+	})
+	for _, t := range threads {
+		head := fmt.Sprintf("thread    %s %s → %s ", t.ID, t.From.Agent, t.To)
+		if t.Waits == kalfa.WaitsOperator {
+			lines = append(lines, head+fmt.Sprintf("waits for you (hop %d, %s): %s", t.Hops, releaseCommand(t), clip(t.Summary)))
+			continue
+		}
+		lines = append(lines, head+fmt.Sprintf("%s, %s %s %s ago: %s", t.Status, t.Last.By, t.Last.Verb, age(now.Sub(t.Last.At)), clip(t.Summary)))
+	}
+	return append(lines, faultLines(a.Reading)...)
+}
+
+// releaseCommand is how the Operator lets a thread that waits past its
+// chain's hops go on.
+func releaseCommand(t kalfa.Request) string { return "kalfa request release " + t.ID }
+
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 func sessionLines(sessions []board.Session, now time.Time) []string {

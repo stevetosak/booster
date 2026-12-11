@@ -1,6 +1,6 @@
 // Package board makes the Board: the Tasks, Plans and deferred items of every
 // Project, as kalfa gives them, with the worktree and the live sessions of
-// each open Task.
+// each open Task; and kalfa's Agents with their sessions and request threads.
 //
 // A kalfa run costs about 0.12 s, so the Board keeps what it read. It reads
 // again only when a client asks and what it has is older than MaxAge, or when
@@ -30,11 +30,15 @@ const (
 	maxRuns = 4
 )
 
-// Kalfa reads one repository's work; *kalfa.Client is the one that runs kalfa.
+// Kalfa reads one repository's work, and the Agents and their threads;
+// *kalfa.Client is the one that runs kalfa.
 type Kalfa interface {
 	Tasks(ctx context.Context, dir string) ([]kalfa.Task, error)
 	Plans(ctx context.Context, dir string) ([]kalfa.Plan, []string, error)
 	Deferred(ctx context.Context, dir string, layer kalfa.Layer) ([]kalfa.Deferred, []string, error)
+	Agents(ctx context.Context, dir string) ([]kalfa.Agent, []string, error)
+	Requests(ctx context.Context, dir string) ([]kalfa.Request, []string, error)
+	Nudge(ctx context.Context, dir string) (string, error)
 }
 
 // Sources is what the Board is made from.
@@ -42,8 +46,13 @@ type Sources struct {
 	Kalfa    Kalfa
 	Projects func() (project.Overview, error)
 	Sessions func() []session.Info
-	// Home is the folder the personal deferred items are read in.
+	// Home is the folder the personal deferred items, the Agents and their
+	// threads are read in.
 	Home string
+	// Nudge has each read of the Agents first run kalfa request nudge, which
+	// may start an Agent's main session: on only in the core that keeps the
+	// main sessions, so that a dev core never starts a second one.
+	Nudge bool
 }
 
 // View is the Board at one moment.
@@ -52,6 +61,7 @@ type View struct {
 	Personal Personal  `json:"personal"`
 	// Folders are the live sessions in no Project's worktree.
 	Folders []Session `json:"folders"`
+	Agents  Agents    `json:"agents"`
 }
 
 // Project is one Project's work.
@@ -102,6 +112,7 @@ type Board struct {
 	mu       sync.Mutex
 	projects map[string]*read[work] // by main checkout
 	personal *read[work]
+	agents   *read[registry]
 }
 
 // work is what kalfa gives of one Project, or of the personal layer.
@@ -113,10 +124,15 @@ type work struct {
 }
 
 // read is one read of T, running or done.
-type read[T any] struct {
+type read[T dated] struct {
 	done  chan struct{} // closed once value is set
 	value T
 }
+
+// dated is what a read gives: it says when it was read.
+type dated interface{ readAt() time.Time }
+
+func (r Reading) readAt() time.Time { return r.ReadAt }
 
 func (r *read[T]) running() bool {
 	select {
@@ -140,21 +156,27 @@ func (b *Board) View(ctx context.Context, force bool) (View, error) {
 	if err != nil {
 		return View{}, err
 	}
-	reads, personal := b.start(overview.Projects, force)
-	for _, r := range append(reads, personal) {
+	reads, personal, agents := b.start(overview.Projects, force)
+	dones := []chan struct{}{personal.done, agents.done}
+	for _, r := range reads {
+		dones = append(dones, r.done)
+	}
+	for _, done := range dones {
 		select {
-		case <-r.done:
+		case <-done:
 		case <-ctx.Done():
 			return View{}, ctx.Err()
 		}
 	}
-	// Where a Task is worked on changes with each session, so it is joined
-	// now and not kept.
-	places := place(b.src.Sessions(), overview.Projects)
+	// Where a Task is worked on, and whose a session is, change with each
+	// session, so they are joined now and not kept.
+	sessions := b.src.Sessions()
+	places := place(sessions, overview.Projects)
 	v := View{
 		Projects: make([]Project, 0, len(reads)),
 		Personal: Personal{Deferred: list(personal.value.deferred), Reading: personal.value.Reading.lists()},
 		Folders:  list(places[worktreeID{-1, -1}]),
+		Agents:   agentsOf(agents.value, sessions, overview.Projects),
 	}
 	for i, r := range reads {
 		v.Projects = append(v.Projects, newProject(i, overview.Projects[i], r.value, places))
@@ -162,40 +184,43 @@ func (b *Board) View(ctx context.Context, force bool) (View, error) {
 	return v, nil
 }
 
-// start returns a read for each Project and one for the personal layer: the
-// one it has when that is fresh or still runs, else a new one. It forgets the
-// Projects that left the list.
-func (b *Board) start(projects []project.Detail, force bool) (reads []*read[work], personal *read[work]) {
+// start returns a read for each Project, one for the personal layer and one
+// for the Agents: the one it has when that is fresh or still runs, else a new
+// one. It forgets the Projects that left the list.
+func (b *Board) start(projects []project.Detail, force bool) (reads []*read[work], personal *read[work], agents *read[registry]) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	kept := make(map[string]*read[work], len(projects))
 	for _, p := range projects {
 		r := b.projects[p.Dir]
-		if b.stale(r, force) {
-			r = b.begin(func() work { return b.readProject(p) })
+		if stale(r, force, b.now()) {
+			r = begin(func() work { return b.readProject(p) })
 		}
 		kept[p.Dir] = r
 		reads = append(reads, r)
 	}
 	b.projects = kept
-	if b.stale(b.personal, force) {
-		b.personal = b.begin(b.readPersonal)
+	if stale(b.personal, force, b.now()) {
+		b.personal = begin(b.readPersonal)
 	}
-	return reads, b.personal
+	if stale(b.agents, force, b.now()) {
+		b.agents = begin(b.readAgents)
+	}
+	return reads, b.personal, b.agents
 }
 
-func (b *Board) stale(r *read[work], force bool) bool {
+func stale[T dated](r *read[T], force bool, now time.Time) bool {
 	if r == nil {
 		return true
 	}
 	if r.running() {
 		return false
 	}
-	return force || b.now().Sub(r.value.ReadAt) > MaxAge
+	return force || now.Sub(r.value.readAt()) > MaxAge
 }
 
-func (b *Board) begin(fn func() work) *read[work] {
-	r := &read[work]{done: make(chan struct{})}
+func begin[T dated](fn func() T) *read[T] {
+	r := &read[T]{done: make(chan struct{})}
 	go func() {
 		defer close(r.done)
 		r.value = fn()

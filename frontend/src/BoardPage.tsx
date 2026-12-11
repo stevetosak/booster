@@ -1,5 +1,7 @@
 import { RotateCw, Search } from "lucide-react";
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { agentsBand } from "./agents";
+import { AgentsBand } from "./AgentsBand";
 import { boardView, lastSection, plural, quietText, readAgo, sessionsOf, taskState, whenOf, type Block, type Line, type Rest, type Tile } from "./board";
 import { useNow } from "./clock";
 import type { Board, BoardDeferred, Core, Note, Session } from "./core";
@@ -33,8 +35,9 @@ interface Props {
 }
 
 /**
- * The Board of every Project: Now, the live work as tiles, then each Project
- * with open work, one line per Plan and Task; the notes in a pane beside it.
+ * The Board of every Project: kalfa's Agents with their sessions and request
+ * threads, Now, the live work as tiles, then each Project with open work, one
+ * line per Plan and Task; the notes in a pane beside it.
  */
 export function BoardPage(p: Props) {
   const { core, groups, current, home } = p;
@@ -69,9 +72,10 @@ export function BoardPage(p: Props) {
 
   const live = groups?.flatMap((g) => g.sessions) ?? [];
   const view = boardView(board, groups ?? [], current, home, query);
+  const band = groups === null ? null : agentsBand(board?.agents, live, home, now, query);
   const projects = groups?.flatMap((g) => (g.project ? [g.project] : [])) ?? [];
   const ordered = [...projects.filter((x) => x.name === current), ...projects.filter((x) => x.name !== current)];
-  const nothing = board !== null && view.blocks.length + view.rest.deferred.length + view.rest.quiet.length + view.rest.personal.length === 0;
+  const nothing = board !== null && band === null && view.blocks.length + view.rest.deferred.length + view.rest.quiet.length + view.rest.personal.length === 0;
 
   return (
     <section className="allboard" aria-label="The Board of every Project">
@@ -90,6 +94,12 @@ export function BoardPage(p: Props) {
       {error && <p className="banner">The Board cannot be read: {error}</p>}
       <div className="bsplit">
         <div className="bscroll">
+          {band && (
+            <>
+              <h3>Agents</h3>
+              <AgentsBand band={band} onShow={p.onShow} />
+            </>
+          )}
           <h3>Now</h3>
           <NowStrip tiles={view.tiles} loading={groups === null} onShow={p.onShow} />
           {board === null && !error && <Skeleton rows={8} />}

@@ -26,6 +26,10 @@ _Avoid_: pane, agent (when the running instance is meant)
 A named owner of repositories in kalfa's Agent registry (kalfa's ADR 0005); an Agent session may work for one, in the role main (the one that receives the Agent's requests) or worker. booster passes both to the session as KALFA_AGENT and KALFA_AGENT_ROLE, keeps them across a core restart and lists them as `kalfaAgent` and `kalfaRole`, since `agent` holds the agent's own session id.
 _Avoid_: Agent alone (an Agent session is meant), owner
 
+**Request thread**:
+One request from a kalfa Agent to another, with the messages that follow it (a question back, an answer), kept by kalfa; live while it is open, taken, asked back or answered. booster shows each live one on the Board and nudges an Agent that has not taken its own.
+_Avoid_: brief, ticket, message (one entry of a thread is meant)
+
 **Agent state**:
 What an Agent session does now, as the agent reports it: starting, working, waiting for the Operator (it asks something) or idle (its turn ended).
 _Avoid_: status (in design text), busy, blocked

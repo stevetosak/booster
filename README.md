@@ -63,10 +63,18 @@ bin/booster project list            # each Project's worktrees, branches and kal
 bin/booster project add [folder]    # the repository around a folder, by its main checkout; -name sets the name, -init makes the folder and a repository when there is none
 bin/booster project remove <name>   # off the list; the files stay
 bin/booster project move <name> <place>  # put it at a place in the rail, 1 the first
-bin/booster board                   # every Project's Tasks, Plans and deferred items; -refresh, -json
+bin/booster board                   # every Project's Tasks, Plans and deferred items, and the kalfa Agents; -refresh, -json
 ```
 
-The window opens on the Board of every Project. Now shows a tile for each
+The window opens on the Board of every Project. At its top, when kalfa has
+Agents, a head for each Agent names what it owns and marks its live sessions
+(its main session first, then its workers, then the sessions in its
+repositories), and under the heads each live request thread between Agents
+has one line: its route, its summary, kalfa's status, what happened last and
+whose move it is. A thread that waits for the Operator's release comes first,
+in amber with the command that releases it, and so does the head of an Agent
+whose session or thread waits for the Operator. A click on a mark goes to the
+session, and one on a thread to the session whose move it is. Now shows a tile for each
 agent that works or waits, the waiting ones first: its Project, its Task, and
 what it asks or the Task's last Section. Below, each Project with open work has
 a block with a line per Plan and Task: the Plan's title and meter of done
@@ -220,7 +228,10 @@ The Board comes from [kalfa](https://github.com/stevetosak/kalfa)'s `--json`
 output (schema 1). The core keeps what it read of each Project and runs kalfa
 again only when a client asks and the answer is older than 60 seconds, or
 with `-refresh`. What kalfa cannot read is named on the Board and hides
-nothing else.
+nothing else. The Agents and their threads (`kalfa agent list` and
+`kalfa request list`) are read the same way, and in the core that keeps the
+main sessions each of those reads first runs `kalfa request nudge`, which
+nudges again each Agent that has not taken its request for five minutes.
 
 A core that was not started through a terminal (no `TERM`) runs the login
 shell once and gives the environment it makes to the sessions and to kalfa,
@@ -247,7 +258,8 @@ sessions are resumed, when a main session's program ends by itself (a crash or
 that ended within a minute of its start waits for the next round. One the
 Operator closes stays closed until the next core start, or until a main
 session of that Agent lives again (kalfa starts one for a new request). Another
-instance keeps none unless its core runs with `-main-sessions`.
+instance keeps none and nudges no Agent unless its core runs with
+`-main-sessions`, since a nudge may start a main session.
 
 Each agent reports its state to the core: starting, working, waiting for the
 Operator (with what it asks) or idle (with the number of background tasks that
@@ -297,7 +309,7 @@ status, so the extension reports it.
 | `internal/feed` | What is open now, the Projects and the sessions in them, pushed at each change |
 | `internal/attention` | What the Operator is told, and when |
 | `internal/desktop` | The desktop notifications, over D-Bus |
-| `internal/board` | The Board: kalfa's answers kept per Project, joined with the worktrees and the live sessions |
+| `internal/board` | The Board: kalfa's answers kept per Project, joined with the worktrees and the live sessions; the Agents with their sessions and threads |
 | `internal/kalfa` | Runs kalfa and reads its JSON |
 | `internal/keeper` | Keeps a main session live for each kalfa Agent with a store |
 | `internal/agentstate` | An agent's state, from its reports, its title or program status, and the Operator's Esc; its activity (turns begun, the last thing it did) |
@@ -310,7 +322,7 @@ status, so the extension reports it.
 | `internal/session/ptyhost` | The PTY session host: each program on its own PTY, its output fed to an emulator (`charmbracelet/x/vt`) so a window that attaches later gets the screen; the saved session list and the resume after a core restart; the prompts that wait for an agent's next turn |
 | `internal/window` | The Wails window, one per instance; its page talks to the core directly |
 | `internal/webviewgpu` | Draws the webview on the integrated GPU of a hybrid laptop |
-| `frontend` | The page: React, xterm.js and Monaco in the tosak theme (`src/theme/tokens.css`); `model.ts`, `ui.ts`, `keys.ts`, `rail.ts`, `board.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
+| `frontend` | The page: React, xterm.js and Monaco in the tosak theme (`src/theme/tokens.css`); `model.ts`, `ui.ts`, `keys.ts`, `rail.ts`, `board.ts`, `agents.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
 | `packaging` | The desktop entry and the icon |
 | `spikes` | The platform and session spikes, kept as the record of Parts 1 and 2 |
 

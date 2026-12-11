@@ -74,7 +74,7 @@ func runWindow(e env, args []string) error {
 
 func runCore(e env, args []string) error {
 	flags := flag.NewFlagSet("core", flag.ContinueOnError)
-	mainSessions := flags.Bool("main-sessions", e.inst.Name == instance.Main, "keep a main session live for each kalfa Agent with a store (default: in the main instance only)")
+	mainSessions := flags.Bool("main-sessions", e.inst.Name == instance.Main, "keep a main session live for each kalfa Agent with a store, and nudge the Agents that have not taken a request when the Board is read (default: in the main instance only)")
 	if err := parse(flags, args); err != nil {
 		return err
 	}
@@ -145,6 +145,7 @@ func runCore(e env, args []string) error {
 			Projects: projects.Overview,
 			Sessions: host.List,
 			Home:     homeDir(),
+			Nudge:    *mainSessions, // a nudge may start a main session
 		}),
 		Feed:       feeds,
 		Notes:      inbox,

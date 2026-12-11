@@ -8,7 +8,7 @@ const task = (id: string, more: Partial<BoardTask> = {}): BoardTask => ({ id, go
 const plan = (path: string, status = "active"): BoardPlan => ({ path, title: `Plan ${path}`, status, progress: { done: 1, total: 4 } });
 const reading = { readAt: "2026-12-02T10:00:00Z", problems: [], errors: [] };
 const project = (name: string, more: Partial<BoardProject> = {}): BoardProject => ({ name, dir: "/p/" + name, tasks: [], plans: [], deferred: [], ...reading, ...more });
-const board = (...projects: BoardProject[]): Board => ({ projects, personal: { deferred: [], ...reading } });
+const board = (...projects: BoardProject[]): Board => ({ projects, personal: { deferred: [], ...reading }, agents: { agents: [], threads: [], ...reading } });
 const groups = (names: string[], ...sessions: string[]) => groupsOf({ projects: names.map((n) => feedProject(n)), sessions: sessions.map(session) });
 /** A line in short: the Plan's path when it is the first of its Plan, ">" for a later one, "-" for none; then the Task or "no Task". */
 const short = (l: Line) => `${l.plan ? (l.first ? l.plan.path : ">") : "-"} ${l.task?.id ?? "no Task"}`;

@@ -13,6 +13,17 @@ import (
 
 var now = time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 
+// thread is a request from work to infra, moved last five minutes ago.
+func thread(id, status, waits, by, verb string) kalfa.Request {
+	t := kalfa.Request{ID: id, Summary: "Summary of " + id, To: "infra", Status: status, Hops: 1, Waits: waits}
+	if waits != "" {
+		t.Hops = 4
+	}
+	t.From.Agent = "work"
+	t.Last.By, t.Last.Verb, t.Last.At = by, verb, now.Add(-5*time.Minute)
+	return t
+}
+
 func TestPrintBoard(t *testing.T) {
 	open := func(id, branch, next string) kalfa.Task {
 		return kalfa.Task{ID: id, Goal: "Goal of " + id, Status: kalfa.StatusOpen, Branch: branch, Next: next}
@@ -45,10 +56,26 @@ func TestPrintBoard(t *testing.T) {
 		},
 		Folders:  []board.Session{{ID: "d4", Kind: session.KindPi, Status: &agentstate.Status{State: agentstate.Waiting, Since: now.Add(-30 * time.Second), Detail: "Tea?"}}},
 		Personal: board.Personal{Deferred: []kalfa.Deferred{{ID: "quiz", Created: "2026-11-12", Summary: "Quiz"}}},
+		Agents: board.Agents{
+			Agents: []board.Agent{
+				{Agent: kalfa.Agent{Name: "infra", Store: "github.com/o/infra"}, Sessions: []board.AgentSession{{ID: "m1", Role: kalfa.RoleMain}, {ID: "a1"}}},
+				{Agent: kalfa.Agent{Name: "work"}, Sessions: []board.AgentSession{}},
+			},
+			Threads: []kalfa.Request{thread("r-1", "taken", "", "infra", "take"), thread("r-2", "open", kalfa.WaitsOperator, "work", "request")},
+			Reading: board.Reading{Errors: []string{"kalfa request nudge: no booster"}},
+		},
 	}
 	want := `waiting for you
   app  a1 claude waiting 3m: Bash
   folders  d4 pi waiting 30s: Tea?
+  thread  r-2 work → infra (hop 4): kalfa request release r-2
+
+agents
+  agent     infra (store github.com/o/infra): m1 main, a1
+  agent     work (no store)
+  thread    r-2 work → infra waits for you (hop 4, kalfa request release r-2): Summary of r-2
+  thread    r-1 work → infra taken, infra take 5m ago: Summary of r-1
+  error     kalfa request nudge: no booster
 
 app
   session   a1 claude waiting 3m: Bash
