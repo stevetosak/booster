@@ -50,7 +50,7 @@ daily core. `BOOSTER_INSTANCE=<name>` names another instance for one run.
 
 ```sh
 bin/booster                         # the window; -session <id> shows that session
-bin/booster core                    # the core in the foreground
+bin/booster core                    # the core in the foreground; -main-sessions keeps the kalfa Agents' main sessions (on in the main instance)
 bin/booster list                    # the core's sessions
 bin/booster new -kind claude -dir ~/Projects/Active/booster
 bin/booster new -kind claude -dir <store> -agent kalfa -role main -prompt 'text'   # a session of a kalfa Agent (KALFA_AGENT, KALFA_AGENT_ROLE), with its first prompt
@@ -238,6 +238,17 @@ another conversation the agent reports the new one. A Claude Code session that
 got no message has nothing to resume and starts new with the same id. A
 session the Operator closes, or whose program ends, leaves the list.
 
+The core of the main instance keeps a main session for each kalfa Agent that
+has a store (`kalfa agent list`): a Claude Code session with the Agent and the
+role `main`, in the store's main checkout from the Project list, where the
+Agent's requests arrive. It starts one when the Agent has none: once the saved
+sessions are resumed, when a main session's program ends by itself (a crash or
+`/exit`), and every five minutes for a change of the registry; a main session
+that ended within a minute of its start waits for the next round. One the
+Operator closes stays closed until the next core start, or until a main
+session of that Agent lives again (kalfa starts one for a new request). Another
+instance keeps none unless its core runs with `-main-sessions`.
+
 Each agent reports its state to the core: starting, working, waiting for the
 Operator (with what it asks) or idle (with the number of background tasks that
 run on). `booster list`, the Board and the window's tabs show it. The
@@ -288,6 +299,7 @@ status, so the extension reports it.
 | `internal/desktop` | The desktop notifications, over D-Bus |
 | `internal/board` | The Board: kalfa's answers kept per Project, joined with the worktrees and the live sessions |
 | `internal/kalfa` | Runs kalfa and reads its JSON |
+| `internal/keeper` | Keeps a main session live for each kalfa Agent with a store |
 | `internal/agentstate` | An agent's state, from its reports, its title or program status, and the Operator's Esc; its activity (turns begun, the last thing it did) |
 | `internal/agents` | What makes the agents report: Claude Code's hooks, pi's extension |
 | `internal/shellenv` | The login shell's environment, for a core the desktop started |

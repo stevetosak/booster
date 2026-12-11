@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/jsonfile"
@@ -192,4 +193,49 @@ func screenText(t *testing.T, h *Host, id string) string {
 	}
 	defer a.Detach()
 	return string(a.Snapshot())
+}
+
+// TestOnEndTellsAClose: OnEnd says whether Close ended a session or its
+// program ended by itself, and stays quiet during Shutdown.
+func TestOnEndTellsAClose(t *testing.T) {
+	type end struct {
+		id     string
+		closed bool
+	}
+	ends := make(chan end, 8)
+	o := restoreOptions(t)
+	o.OnEnd = func(info session.Info, closed bool) { ends <- end{info.ID, closed} }
+	h := New(o)
+	closing := create(t, h, kindAgent, t.TempDir())
+	exiting := create(t, h, kindAgent, t.TempDir())
+	staying := create(t, h, kindAgent, t.TempDir())
+	waitSnapshot(t, h, exiting.ID, "args:").Detach()
+	next := func() end {
+		t.Helper()
+		select {
+		case e := <-ends:
+			return e
+		case <-time.After(5 * time.Second):
+			t.Fatal("no OnEnd")
+			return end{}
+		}
+	}
+	if err := h.Close(closing.ID); err != nil {
+		t.Fatal(err)
+	}
+	if e := next(); e != (end{closing.ID, true}) {
+		t.Errorf("after Close: %+v", e)
+	}
+	if err := h.Write(exiting.ID, []byte("\x04")); err != nil { // Ctrl-D ends cat
+		t.Fatal(err)
+	}
+	if e := next(); e != (end{exiting.ID, false}) {
+		t.Errorf("after the program ended: %+v", e)
+	}
+	h.Shutdown()
+	select {
+	case e := <-ends:
+		t.Errorf("OnEnd during Shutdown: %+v (%s stayed)", e, staying.ID)
+	case <-time.After(300 * time.Millisecond):
+	}
 }
