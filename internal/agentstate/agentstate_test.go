@@ -326,3 +326,28 @@ func TestLabel(t *testing.T) {
 		}
 	}
 }
+
+// TestActivity: Begun counts the turns and conversations begun, so a prompt
+// typed shows also where the state stays idle (/clear); Last moves with each
+// report, change of status and input, and not with a title that changes
+// nothing.
+func TestActivity(t *testing.T) {
+	now := t0
+	tr := newTracker(Titles, nil, func() time.Time { return now })
+	step := func(what string, do func(), begun uint64, last time.Time) {
+		t.Helper()
+		now = now.Add(time.Second)
+		do()
+		if a := tr.Activity(); a.Begun != begun || !a.Last.Equal(last) {
+			t.Fatalf("%s: begun %d, last %s; want %d, %s", what, a.Begun, a.Last, begun, last)
+		}
+	}
+	step("a start", func() { tr.Report(Report{Event: Started}) }, 1, t0.Add(1*time.Second))
+	step("an idle title", func() { tr.Title("✳ Claude Code") }, 1, t0.Add(1*time.Second))
+	step("a turn", func() { tr.Report(Report{Event: Prompted}) }, 2, t0.Add(3*time.Second))
+	step("the spinner", func() { tr.Title("◐ Claude Code") }, 2, t0.Add(4*time.Second)) // working now
+	step("the end", func() { tr.Report(Report{Event: Finished}) }, 2, t0.Add(5*time.Second))
+	step("the still title", func() { tr.Title("✳ Claude Code") }, 2, t0.Add(6*time.Second))
+	step("a key", func() { tr.Input([]byte("a")) }, 2, t0.Add(7*time.Second))
+	step("/clear", func() { tr.Report(Report{Event: Started}) }, 3, t0.Add(8*time.Second))
+}

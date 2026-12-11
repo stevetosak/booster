@@ -54,7 +54,7 @@ bin/booster core                    # the core in the foreground
 bin/booster list                    # the core's sessions
 bin/booster new -kind claude -dir ~/Projects/Active/booster
 bin/booster new -kind claude -dir <store> -agent kalfa -role main -prompt 'text'   # a session of a kalfa Agent (KALFA_AGENT, KALFA_AGENT_ROLE), with its first prompt
-bin/booster prompt <id> 'text'      # an Action prompt; -submit=false types it only
+bin/booster prompt <id> 'text'      # an Action prompt as the agent's next turn; -now types it at once, -submit=false types it only
 bin/booster rename <id> <name>      # an empty name takes it away
 bin/booster close <id>
 bin/booster stop                    # ends the core and every session; an open window starts a core again
@@ -255,6 +255,17 @@ a single Esc ends a question. After a No the session stays waiting until the
 next prompt. A Claude Code that reported nothing for ten seconds is waiting at
 its start, most likely at the question whether it may trust the folder.
 
+A prompt that `booster prompt` sends becomes the agent's next turn. Typed
+while the agent works, it would land inside the turn, and typed while the agent
+asks, its Enter could answer the question; so it waits in the session until the
+agent is idle and has been quiet for a second (no report, no change of state,
+no key from the Operator), and the command says it was queued. Each prompt that
+waits follows only once the agent took the one before: it began a turn or a
+conversation (`/clear` keeps it idle, but reports a start), or it is busy, or
+15 seconds passed. At most 32 wait in one session; they are kept in memory, so
+they end with the session or the core. A program that is no agent, and a prompt
+with `-now` or from the window, gets it at once.
+
 pi says its state with the program status escape (OSC 7501), which the core
 takes out of its output. pi's own prompt events for extensions cannot say it:
 a panel that stays open, such as pi-status's sidebar, counts as a prompt there
@@ -277,14 +288,14 @@ status, so the extension reports it.
 | `internal/desktop` | The desktop notifications, over D-Bus |
 | `internal/board` | The Board: kalfa's answers kept per Project, joined with the worktrees and the live sessions |
 | `internal/kalfa` | Runs kalfa and reads its JSON |
-| `internal/agentstate` | An agent's state, from its reports, its title or program status, and the Operator's Esc |
+| `internal/agentstate` | An agent's state, from its reports, its title or program status, and the Operator's Esc; its activity (turns begun, the last thing it did) |
 | `internal/agents` | What makes the agents report: Claude Code's hooks, pi's extension |
 | `internal/shellenv` | The login shell's environment, for a core the desktop started |
 | `internal/gittest` | Git repositories for tests, with git cut off from the user's configuration |
 | `internal/instance` | The instance and its runtime, state and config folders |
 | `internal/jsonfile` | Small JSON files, written whole |
 | `internal/session` | `session.Backend`, what the core needs from a session host |
-| `internal/session/ptyhost` | The PTY session host: each program on its own PTY, its output fed to an emulator (`charmbracelet/x/vt`) so a window that attaches later gets the screen; the saved session list and the resume after a core restart |
+| `internal/session/ptyhost` | The PTY session host: each program on its own PTY, its output fed to an emulator (`charmbracelet/x/vt`) so a window that attaches later gets the screen; the saved session list and the resume after a core restart; the prompts that wait for an agent's next turn |
 | `internal/window` | The Wails window, one per instance; its page talks to the core directly |
 | `internal/webviewgpu` | Draws the webview on the integrated GPU of a hybrid laptop |
 | `frontend` | The page: React, xterm.js and Monaco in the tosak theme (`src/theme/tokens.css`); `model.ts`, `ui.ts`, `keys.ts`, `rail.ts`, `board.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |

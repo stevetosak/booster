@@ -43,6 +43,10 @@ type Options struct {
 	// OnChange, when set, runs after List may have changed, except for a
 	// session's size and clients. It must not block or call the Host.
 	OnChange func()
+
+	// timing paces the prompts that wait for an agent's next turn; the zero
+	// value takes defaultTiming. Only the tests change it.
+	timing deliveryTiming
 }
 
 // Host is the PTY session host.
@@ -68,6 +72,9 @@ func New(opts Options) *Host {
 	}
 	if opts.OnChange == nil {
 		opts.OnChange = func() {}
+	}
+	if opts.timing == (deliveryTiming{}) {
+		opts.timing = defaultTiming
 	}
 	return &Host{opts: opts, sessions: map[string]*ptySession{}}
 }
@@ -157,6 +164,7 @@ func (h *Host) start(r record, resume bool, prompt string) (session.Info, error)
 		scr:      newScreen(int(r.Size.Cols), int(r.Size.Rows), h.opts.Scrollback),
 		clients:  map[*attachment]struct{}{},
 		done:     make(chan struct{}),
+		delivery: delivery{timing: h.opts.timing},
 	}
 	if prog.hasSession() {
 		s.agent = agentstate.NewTracker(prog.Source, h.opts.OnChange)
@@ -253,12 +261,12 @@ func (h *Host) Resize(id string, size session.Size) error {
 	return s.resize(size)
 }
 
-func (h *Host) Prompt(id string, text string, submit bool) error {
+func (h *Host) Prompt(id string, p session.Prompt) (session.Delivery, error) {
 	s, err := h.get(id)
 	if err != nil {
-		return err
+		return session.Delivery{}, err
 	}
-	return s.prompt(text, submit)
+	return s.deliver(p)
 }
 
 // Report takes what the session's agent says about itself. An agent that

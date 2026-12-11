@@ -55,7 +55,7 @@ func commands() []command {
 		{"core", "", "run the core in the foreground", runCore},
 		{"list", "[-json]", "list the core's sessions", runList},
 		{"new", "[-kind claude|pi|shell] [-dir D] [-agent A]", "start a session and print its id; -role main|worker with -agent; -prompt P: the agent's first", runNew},
-		{"prompt", "[-submit=false] <id> <text | ->", "send an Action prompt to a session", runPrompt},
+		{"prompt", "[-submit=false] [-now] <id> <text | ->", "send an Action prompt to a session, as its agent's next turn unless -now", runPrompt},
 		{"wait", "[-timeout D] <id>", "wait until the session's agent is idle with no background task (its turn ended)", runWait},
 		{"rename", "<id> <name>", "name a session; an empty name takes the name away", runRename},
 		{"close", "<id>", "end a session", runClose},

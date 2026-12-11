@@ -280,11 +280,12 @@ func runNew(e env, args []string) error {
 func runPrompt(e env, args []string) error {
 	flags := flag.NewFlagSet("prompt", flag.ContinueOnError)
 	submit := flags.Bool("submit", true, "press Enter after the prompt")
+	now := flags.Bool("now", false, "type it at once, also while the agent works or asks")
 	if err := parse(flags, args); err != nil {
 		return err
 	}
 	if flags.NArg() != 2 {
-		return usageError("usage: booster prompt [-submit=false] <id> <text | ->")
+		return usageError("usage: booster prompt [-submit=false] [-now] <id> <text | ->")
 	}
 	text := flags.Arg(1)
 	if text == "-" {
@@ -294,7 +295,14 @@ func runPrompt(e env, args []string) error {
 		}
 		text = strings.TrimRight(string(b), "\n")
 	}
-	return e.client().Prompt(flags.Arg(0), text, *submit)
+	delivery, err := e.client().Prompt(flags.Arg(0), session.Prompt{Text: text, Submit: *submit, WhenIdle: !*now})
+	if err != nil {
+		return err
+	}
+	if delivery.Queued {
+		fmt.Println("queued: the agent gets it as its next turn")
+	}
+	return nil
 }
 
 func runRename(e env, args []string) error {

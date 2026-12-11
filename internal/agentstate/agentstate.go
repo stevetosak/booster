@@ -116,6 +116,8 @@ type Tracker struct {
 	detail     string
 	background int
 	status     Status
+	begun      uint64    // turns and conversations begun (Prompted, Started)
+	last       time.Time // the last report, change of status or input
 }
 
 type glyph int
@@ -148,18 +150,42 @@ func (t *Tracker) Status() Status {
 	return t.status
 }
 
+// Activity is what a prompt that waits for the agent's next turn must know
+// beside the state: whether the agent took the last prompt typed, and whether
+// it is quiet.
+type Activity struct {
+	Status Status
+	// Begun counts the turns and conversations the agent began. A typed prompt
+	// shows in it also where the state stays idle, as after /clear.
+	Begun uint64
+	// Last is when the agent last reported, its status changed, or the
+	// Operator typed into it.
+	Last time.Time
+}
+
+// Activity is the agent's activity now.
+func (t *Tracker) Activity() Activity {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.update()
+	return Activity{Status: t.status, Begun: t.begun, Last: t.last}
+}
+
 // Report takes an event of the agent; the caller has checked it.
 func (t *Tracker) Report(r Report) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.heard = true
+	t.last = t.now()
 	switch r.Event {
 	case Started:
 		t.turn, t.asks, t.background = false, 0, 0
+		t.begun++
 	case Renewed:
 		// The session id may be new; the state goes on.
 	case Prompted:
 		t.turn, t.background = true, 0
+		t.begun++
 		// A wake also reports a prompt, while a subagent's question is open;
 		// with a title, its spinner ends the question (see Title).
 		if t.glyph == noGlyph {
@@ -214,10 +240,14 @@ func (t *Tracker) Program(text string) {
 	t.changed()
 }
 
-// Input takes what the Operator typed. A single Esc dismisses a question, and
-// Claude Code reports nothing then; Ctrl+C leaves a question open. Both
-// interrupt a turn, which no hook says either.
+// Input takes what the Operator typed; any of it ends the agent's quiet (see
+// Activity). A single Esc dismisses a question, and Claude Code reports nothing
+// then; Ctrl+C leaves a question open. Both interrupt a turn, which no hook
+// says either.
 func (t *Tracker) Input(input []byte) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.last = t.now()
 	if t.source != Titles {
 		return
 	}
@@ -225,8 +255,6 @@ func (t *Tracker) Input(input []byte) {
 	if !esc && !ctrlCKey.Match(input) {
 		return
 	}
-	t.mu.Lock()
-	defer t.mu.Unlock()
 	if esc {
 		t.asks = 0
 	}
@@ -241,7 +269,11 @@ func (t *Tracker) Input(input []byte) {
 func (t *Tracker) changed() {
 	before := t.status
 	t.update()
-	if t.status != before && t.onChange != nil {
+	if t.status == before {
+		return
+	}
+	t.last = t.now()
+	if t.onChange != nil {
 		t.onChange()
 	}
 }
