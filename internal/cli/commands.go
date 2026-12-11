@@ -24,7 +24,9 @@ import (
 	"github.com/stevetosak/booster/internal/desktop"
 	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/gitcli"
+	"github.com/stevetosak/booster/internal/instance"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/keeper"
 	"github.com/stevetosak/booster/internal/lsp"
 	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/project"
@@ -71,7 +73,9 @@ func runWindow(e env, args []string) error {
 }
 
 func runCore(e env, args []string) error {
-	if err := parse(flag.NewFlagSet("core", flag.ContinueOnError), args); err != nil {
+	flags := flag.NewFlagSet("core", flag.ContinueOnError)
+	mainSessions := flags.Bool("main-sessions", e.inst.Name == instance.Main, "keep a main session live for each kalfa Agent with a store (default: in the main instance only)")
+	if err := parse(flags, args); err != nil {
 		return err
 	}
 	config, err := e.inst.ConfigDir()
@@ -108,13 +112,28 @@ func runCore(e env, args []string) error {
 	}
 	defer prefs.Close()
 	feeds = feed.New(feed.Sources{Sessions: func() []session.Info { return host.List() }, Projects: projects.Overview, Notes: inbox.List})
+	kalfaCLI := &kalfa.Client{Env: gitcli.WithoutRepoEnv(environ)}
+	var keep *keeper.Keeper // set before the first program starts
 	host = ptyhost.New(ptyhost.Options{
 		Programs:  programs(files),
 		Env:       environ,
 		Socket:    e.paths().Socket,
 		StateFile: filepath.Join(state, "sessions.json"),
 		OnChange:  feeds.Changed,
+		OnEnd: func(info session.Info, closed bool) {
+			if keep != nil {
+				keep.Ended(info, closed)
+			}
+		},
 	})
+	if *mainSessions {
+		keep = keeper.New(keeper.Sources{
+			Agents:   registry(kalfaCLI),
+			Projects: projects.Overview,
+			Sessions: host.List,
+			Start:    host.Create,
+		}, keeper.Options{})
+	}
 	notifications := desktop.New(e.inst.AppName(), func(id string) { openWindow(self, id) })
 	watcher := attention.New(notifications)
 	srv, err := core.Listen(core.Config{
@@ -122,7 +141,7 @@ func runCore(e env, args []string) error {
 		Backend:  host,
 		Projects: projects,
 		Board: board.New(board.Sources{
-			Kalfa:    &kalfa.Client{Env: gitcli.WithoutRepoEnv(environ)},
+			Kalfa:    kalfaCLI,
 			Projects: projects.Overview,
 			Sessions: host.List,
 			Home:     homeDir(),
@@ -153,6 +172,9 @@ func runCore(e env, args []string) error {
 	views, unsubscribe := feeds.Subscribe()
 	defer unsubscribe()
 	go feeds.Run(ctx)
+	if keep != nil {
+		go keep.Run(ctx) // after Restore: a resumed main session counts
+	}
 	go watcher.Run(ctx, views)
 	go notifications.Run(ctx)
 	sig := make(chan os.Signal, 1)
@@ -162,6 +184,18 @@ func runCore(e env, args []string) error {
 	srv.Serve()
 	log.Printf("core %d stopped", os.Getpid())
 	return nil
+}
+
+// registry reads kalfa's Agent registry for the keeper and logs the faults
+// kalfa found in it.
+func registry(c *kalfa.Client) func(context.Context) ([]kalfa.Agent, error) {
+	return func(ctx context.Context) ([]kalfa.Agent, error) {
+		agents, problems, err := c.Agents(ctx, homeDir())
+		for _, p := range problems {
+			log.Printf("keeper: kalfa's registry: %s", p)
+		}
+		return agents, err
+	}
 }
 
 // outliveTerminal keeps the core running when the terminal that started it

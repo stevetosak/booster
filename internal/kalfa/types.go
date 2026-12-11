@@ -67,3 +67,12 @@ const (
 	LayerProject  Layer = "project"
 	LayerPersonal Layer = "personal"
 )
+
+// Agent is one kalfa Agent of the registry (kalfa agent list).
+type Agent struct {
+	Name string `json:"name"`
+	// Store is the project key of the Agent's own repository, where its main
+	// session runs; empty for an Agent that has none yet.
+	Store        string   `json:"store,omitempty"`
+	Repositories []string `json:"repositories"`
+}

@@ -1,5 +1,5 @@
-// Package kalfa reads Tasks, Plans and deferred items from kalfa through its
-// command line. booster does not read kalfa's files.
+// Package kalfa reads Tasks, Plans, deferred items and the Agent registry from
+// kalfa through its command line. booster does not read kalfa's files.
 package kalfa
 
 import (
@@ -57,6 +57,17 @@ func (c *Client) Deferred(ctx context.Context, dir string, layer Layer) (items [
 	}
 	err = c.run(ctx, dir, &doc, "defer", "list", "--layer", string(layer))
 	return doc.Items, doc.Problems, err
+}
+
+// Agents are the Agents of kalfa's registry, which is the same from every
+// folder, and the faults kalfa found in it.
+func (c *Client) Agents(ctx context.Context, dir string) (agents []Agent, problems []string, err error) {
+	var doc struct {
+		Agents   []Agent  `json:"agents"`
+		Problems []string `json:"problems"`
+	}
+	err = c.run(ctx, dir, &doc, "agent", "list")
+	return doc.Agents, doc.Problems, err
 }
 
 // run runs `kalfa <args> --json` in dir and reads its document into doc.

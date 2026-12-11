@@ -68,6 +68,20 @@ func TestDeferred(t *testing.T) {
 	}
 }
 
+func TestAgents(t *testing.T) {
+	c := prints(t, "agent list --json", `{"schema":1,"registry":"/r/agents.yaml","problems":["x: no store"],"agents":[
+{"name":"infra","store":"github.com/o/infra","repositories":["github.com/o/infra"],"systems":["cluster"]},
+{"name":"work","repositories":["github.com/o/app"],"systems":[]}]}`)
+	agents, problems, err := c.Agents(ctx, t.TempDir())
+	want := []Agent{
+		{Name: "infra", Store: "github.com/o/infra", Repositories: []string{"github.com/o/infra"}},
+		{Name: "work", Repositories: []string{"github.com/o/app"}},
+	}
+	if err != nil || !reflect.DeepEqual(agents, want) || !reflect.DeepEqual(problems, []string{"x: no store"}) {
+		t.Fatalf("Agents: %+v, %q, %v", agents, problems, err)
+	}
+}
+
 func TestRunsInTheFolderWithItsEnvironment(t *testing.T) {
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
