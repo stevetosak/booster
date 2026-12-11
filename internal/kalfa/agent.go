@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
+	"strings"
 )
 
 // A kalfa Agent (kalfa's ADR 0005) owns repositories and has sessions; the
@@ -13,11 +15,17 @@ const (
 	EnvAgent = "KALFA_AGENT"
 	EnvRole  = "KALFA_AGENT_ROLE"
 
-	// RoleMain is the Agent's one main session, which receives its requests;
-	// RoleWorker is a session the main session starts for a Task.
-	RoleMain   = "main"
-	RoleWorker = "worker"
+	// RoleMain is the Agent's one main session, the Operator's way in to the
+	// Agent; RoleRequest is a session kalfa starts for one request thread,
+	// which works that thread only; RoleWorker is a session a request
+	// session starts for a Task.
+	RoleMain    = "main"
+	RoleRequest = "request"
+	RoleWorker  = "worker"
 )
+
+// roles are the roles a session may have, in the order booster shows them.
+var roles = []string{RoleMain, RoleRequest, RoleWorker}
 
 // agentName is the shape of a name in kalfa's Agent registry.
 var agentName = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
@@ -34,10 +42,20 @@ func CheckAgent(name, role string) error {
 	if !agentName.MatchString(name) {
 		return fmt.Errorf("%q is not an Agent name: lower-case letters, digits and dashes", name)
 	}
-	if role != "" && role != RoleMain && role != RoleWorker {
-		return fmt.Errorf("%q is not a role: %s or %s", role, RoleMain, RoleWorker)
+	if role != "" && !slices.Contains(roles, role) {
+		return fmt.Errorf("%q is not a role: %s", role, strings.Join(roles, ", "))
 	}
 	return nil
+}
+
+// RoleRank is a role's place in the order booster shows an Agent's sessions:
+// the main session, the request sessions, the workers, then the sessions with
+// no role.
+func RoleRank(role string) int {
+	if i := slices.Index(roles, role); i >= 0 {
+		return i
+	}
+	return len(roles)
 }
 
 // AgentEnv is the environment that names the Agent and the role; none when

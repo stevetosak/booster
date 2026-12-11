@@ -98,6 +98,12 @@ type Request struct {
 	Hops  int          `json:"hops"`
 	Waits string       `json:"waits,omitempty"` // WaitsOperator while the Operator must release it
 	Taker *HostSession `json:"taker,omitempty"` // the session that took it
+	// Sessions are the request sessions kalfa started for the thread, the
+	// last one of each side.
+	Sessions *struct {
+		Asker    *HostSession `json:"asker,omitempty"`
+		Receiver *HostSession `json:"receiver,omitempty"`
+	} `json:"sessions,omitempty"`
 	// Last is what happened last, by whom and when, without its text.
 	Last struct {
 		Verb string    `json:"verb"`

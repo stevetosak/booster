@@ -23,7 +23,7 @@ One running agent (Claude Code or pi) in its own PTY, owned by the session host 
 _Avoid_: pane, agent (when the running instance is meant)
 
 **kalfa Agent**:
-A named owner of repositories in kalfa's Agent registry (kalfa's ADR 0005); an Agent session may work for one, in the role main (the one that receives the Agent's requests) or worker. booster passes both to the session as KALFA_AGENT and KALFA_AGENT_ROLE, keeps them across a core restart and lists them as `kalfaAgent` and `kalfaRole`, since `agent` holds the agent's own session id.
+A named owner of repositories in kalfa's Agent registry (kalfa's ADR 0005); an Agent session may work for one, in the role main (the Operator's way in to the Agent, which booster keeps live), request (one session per request thread, which kalfa starts and which works that thread only) or worker. booster passes both to the session as KALFA_AGENT and KALFA_AGENT_ROLE, keeps them across a core restart and lists them as `kalfaAgent` and `kalfaRole`, since `agent` holds the agent's own session id.
 _Avoid_: Agent alone (an Agent session is meant), owner
 
 **Request thread**:

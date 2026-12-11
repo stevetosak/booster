@@ -187,6 +187,11 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/sessions", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.backend.List()) })
 	mux.HandleFunc("POST /api/sessions", s.handleCreate)
 	mux.HandleFunc("DELETE /api/sessions/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Has("whenIdle") {
+			delivery, err := s.backend.CloseWhenIdle(r.PathValue("id"))
+			s.reply(w, err, delivery)
+			return
+		}
 		s.reply(w, s.backend.Close(r.PathValue("id")), nil)
 	})
 	mux.HandleFunc("POST /api/sessions/{id}/name", s.handleRename)

@@ -322,6 +322,14 @@ func (h *Host) Close(id string) error {
 	return s.close()
 }
 
+func (h *Host) CloseWhenIdle(id string) (session.Delivery, error) {
+	s, err := h.get(id)
+	if err != nil {
+		return session.Delivery{}, err
+	}
+	return s.closeWhenIdle()
+}
+
 // Shutdown ends every session and keeps the saved list for the next core.
 func (h *Host) Shutdown() {
 	h.mu.Lock()

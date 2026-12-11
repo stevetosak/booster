@@ -58,7 +58,7 @@ func commands() []command {
 		{"prompt", "[-submit=false] [-now] <id> <text | ->", "send an Action prompt to a session, as its agent's next turn unless -now", runPrompt},
 		{"wait", "[-timeout D] <id>", "wait until the session's agent is idle with no background task (its turn ended)", runWait},
 		{"rename", "<id> <name>", "name a session; an empty name takes the name away", runRename},
-		{"close", "<id>", "end a session", runClose},
+		{"close", "[-idle] <id>", "end a session; with -idle once its agent's turn has ended", runClose},
 		{"stop", "", "stop the core and every session", runStop},
 		{"hook", "claude", "pass an agent's event on to the core (the agents run it)", runHook},
 		{"board", "[-refresh] [-json]", "print the Tasks, Plans and deferred items of every Project", runBoard},

@@ -193,3 +193,116 @@ func TestWaitingPromptsEndWithTheProgram(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+
+func closeWhenIdle(t *testing.T, h *Host, id string) session.Delivery {
+	t.Helper()
+	d, err := h.CloseWhenIdle(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+// endsWithin reports whether the session's program ends within d.
+func endsWithin(t *testing.T, h *Host, id string, d time.Duration) bool {
+	t.Helper()
+	s, err := h.get(id)
+	if err != nil {
+		return true
+	}
+	select {
+	case <-s.done:
+		return true
+	case <-time.After(d):
+		return false
+	}
+}
+
+// runsOn checks that the program does not end within a while; ends that it
+// ends soon.
+func runsOn(t *testing.T, h *Host, id string) bool {
+	t.Helper()
+	return !endsWithin(t, h, id, 300*time.Millisecond)
+}
+
+func ends(t *testing.T, h *Host, id string) bool {
+	t.Helper()
+	return endsWithin(t, h, id, 5*time.Second)
+}
+
+func TestCloseWhenIdleEndsAQuietAgentAtOnce(t *testing.T) {
+	h, id, _ := deliveryHost(t, fastTiming)
+	report(t, h, id, agentstate.Report{Event: agentstate.Started})
+	time.Sleep(2 * fastTiming.quiet)
+	if d := closeWhenIdle(t, h, id); d.Queued {
+		t.Fatal("the close of a quiet idle agent was queued")
+	}
+	if !ends(t, h, id) {
+		t.Fatal("the program runs on after the close")
+	}
+}
+
+// TestCloseWhenIdleWaitsForTheTurnToEnd: a session that closes itself from
+// inside its turn ends only once the turn has ended.
+func TestCloseWhenIdleWaitsForTheTurnToEnd(t *testing.T) {
+	h, id, _ := deliveryHost(t, fastTiming)
+	report(t, h, id, agentstate.Report{Event: agentstate.Prompted})
+	if d := closeWhenIdle(t, h, id); !d.Queued {
+		t.Fatal("the close of a working agent was not queued")
+	}
+	if !runsOn(t, h, id) {
+		t.Fatal("the program ended while its agent worked")
+	}
+	report(t, h, id, agentstate.Report{Event: agentstate.Finished})
+	if !ends(t, h, id) {
+		t.Fatal("the program runs on after the turn ended")
+	}
+}
+
+func TestCloseWhenIdleWaitsForBackgroundTasks(t *testing.T) {
+	h, id, _ := deliveryHost(t, fastTiming)
+	report(t, h, id, agentstate.Report{Event: agentstate.Prompted})
+	closeWhenIdle(t, h, id)
+	report(t, h, id, agentstate.Report{Event: agentstate.Finished, Background: 1})
+	if !runsOn(t, h, id) {
+		t.Fatal("the program ended while a background task ran")
+	}
+	report(t, h, id, agentstate.Report{Event: agentstate.Finished})
+	if !ends(t, h, id) {
+		t.Fatal("the program runs on after the background task ended")
+	}
+}
+
+// TestCloseWhenIdleFollowsTheWaitingPrompts: a prompt that waits before the
+// close is typed first, and the close waits for its turn to end.
+func TestCloseWhenIdleFollowsTheWaitingPrompts(t *testing.T) {
+	h, id, a := deliveryHost(t, fastTiming)
+	report(t, h, id, agentstate.Report{Event: agentstate.Prompted})
+	send(t, h, id, "last words")
+	closeWhenIdle(t, h, id)
+	report(t, h, id, agentstate.Report{Event: agentstate.Finished})
+	readUntil(t, a, "last words")
+	report(t, h, id, agentstate.Report{Event: agentstate.Prompted})
+	if !runsOn(t, h, id) {
+		t.Fatal("the program ended in the turn of the prompt before the close")
+	}
+	report(t, h, id, agentstate.Report{Event: agentstate.Finished})
+	if !ends(t, h, id) {
+		t.Fatal("the program runs on after the last turn ended")
+	}
+}
+
+func TestCloseWhenIdleOfAShellIsAtOnce(t *testing.T) {
+	o := restoreOptions(t)
+	o.timing = fastTiming
+	h := New(o)
+	t.Cleanup(h.Shutdown)
+	id := create(t, h, kindShell, t.TempDir()).ID
+	waitSnapshot(t, h, id, "shell").Detach()
+	if d := closeWhenIdle(t, h, id); d.Queued {
+		t.Fatal("the close of a shell was queued")
+	}
+	if !ends(t, h, id) {
+		t.Fatal("the shell runs on after the close")
+	}
+}
