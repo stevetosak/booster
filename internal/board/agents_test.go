@@ -28,6 +28,7 @@ func TestAnAgentHasItsSessionsMainFirst(t *testing.T) {
 		{ID: "plain", Kind: session.KindClaude, Dir: "/src/booster-feat/internal", Started: at(1)},
 		{ID: "worker", Kind: session.KindClaude, Dir: "/src/booster-feat", Started: at(2), KalfaAgent: "kalfa", KalfaRole: kalfa.RoleWorker},
 		{ID: "main", Kind: session.KindClaude, Dir: "/src/kalfa", Started: at(3), KalfaAgent: "kalfa", KalfaRole: kalfa.RoleMain},
+		{ID: "request", Kind: session.KindClaude, Dir: "/src/kalfa", Started: at(4), KalfaAgent: "kalfa", KalfaRole: kalfa.RoleRequest},
 		{ID: "pi", Kind: session.KindPi, Dir: "/src/kalfa", Started: at(0)},
 		{ID: "shell", Kind: session.KindShell, Dir: "/src/kalfa", Started: at(0)},
 		{ID: "named", Kind: session.KindClaude, Dir: "/tmp/elsewhere", Started: at(0), KalfaAgent: "infra"},
@@ -42,7 +43,7 @@ func TestAnAgentHasItsSessionsMainFirst(t *testing.T) {
 	}
 	want := map[string][]AgentSession{
 		"infra": {{ID: "named"}},
-		"kalfa": {{ID: "main", Role: kalfa.RoleMain}, {ID: "worker", Role: kalfa.RoleWorker}, {ID: "pi"}, {ID: "plain"}},
+		"kalfa": {{ID: "main", Role: kalfa.RoleMain}, {ID: "request", Role: kalfa.RoleRequest}, {ID: "worker", Role: kalfa.RoleWorker}, {ID: "pi"}, {ID: "plain"}},
 		"work":  {},
 	}
 	if !reflect.DeepEqual(got, want) || !slices.Equal(order, []string{"infra", "kalfa", "work"}) {

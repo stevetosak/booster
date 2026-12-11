@@ -148,14 +148,17 @@ export interface BoardAgents extends Reading {
   threads: BoardThread[];
 }
 
+/** A session's role for its Agent: its main session, a request session (one per thread) or a worker. */
+export type AgentRole = "main" | "request" | "worker";
+
 export interface BoardAgent {
   name: string;
   /** The project key of its own repository; none for an Agent with no store, and so no main session. */
   store?: string;
   repositories: string[];
   systems: string[] | null;
-  /** Its main session first, then its workers, then the sessions in its repositories that name no Agent. */
-  sessions: { id: string; role?: "main" | "worker" }[];
+  /** Its main session first, then its request sessions and workers, then the sessions in its repositories that name no Agent. */
+  sessions: { id: string; role?: AgentRole }[];
 }
 
 /** A session in its host, as a request thread names it. */
@@ -178,6 +181,8 @@ export interface BoardThread {
   waits?: string;
   /** The session that took it. */
   taker?: HostSession;
+  /** The request sessions kalfa started for it, the last one of each side. */
+  sessions?: { asker?: HostSession; receiver?: HostSession };
   /** What happened last: request, take, ask, reply, note, answer or release; by an Agent or "operator". */
   last: { verb: string; by: string; at: string };
 }

@@ -53,10 +53,10 @@ bin/booster                         # the window; -session <id> shows that sessi
 bin/booster core                    # the core in the foreground; -main-sessions keeps the kalfa Agents' main sessions (on in the main instance)
 bin/booster list                    # the core's sessions
 bin/booster new -kind claude -dir ~/Projects/Active/booster
-bin/booster new -kind claude -dir <store> -agent kalfa -role main -prompt 'text'   # a session of a kalfa Agent (KALFA_AGENT, KALFA_AGENT_ROLE), with its first prompt
+bin/booster new -kind claude -dir <store> -agent kalfa -role main -prompt 'text'   # a session of a kalfa Agent (KALFA_AGENT, KALFA_AGENT_ROLE: main, request or worker), with its first prompt
 bin/booster prompt <id> 'text'      # an Action prompt as the agent's next turn; -now types it at once, -submit=false types it only
 bin/booster rename <id> <name>      # an empty name takes it away
-bin/booster close <id>
+bin/booster close <id>              # -idle ends it once its agent's turn has ended, so a session can close itself
 bin/booster stop                    # ends the core and every session; an open window starts a core again
 bin/booster project import          # each repository in ~/Projects/Active once; -dir sets another folder
 bin/booster project list            # each Project's worktrees, branches and kalfa project keys; -json

@@ -348,10 +348,25 @@ func runRename(e env, args []string) error {
 }
 
 func runClose(e env, args []string) error {
-	if len(args) != 1 {
-		return usageError("usage: booster close <id>")
+	flags := flag.NewFlagSet("close", flag.ContinueOnError)
+	idle := flags.Bool("idle", false, "end it once its agent's turn has ended and no background task runs, also when the session closes itself")
+	if err := parse(flags, args); err != nil {
+		return err
 	}
-	return e.client().Close(args[0])
+	if flags.NArg() != 1 {
+		return usageError("usage: booster close [-idle] <id>")
+	}
+	if !*idle {
+		return e.client().Close(flags.Arg(0))
+	}
+	delivery, err := e.client().CloseWhenIdle(flags.Arg(0))
+	if err != nil {
+		return err
+	}
+	if delivery.Queued {
+		fmt.Println("queued: the session ends when its agent's turn has ended")
+	}
+	return nil
 }
 
 func runStop(e env, args []string) error {

@@ -56,13 +56,16 @@ describe("agentsBand", () => {
   test("a thread goes to the session whose move it is", () => {
     const from = { agent: "work", session: { host: "booster", id: "ws" } };
     const target = (t: BoardThread) => agentsBand(agents([infra, kalfa, work], [t]), live, "/home/me", now)!.lines[0].target?.id;
-    // The receiver's move: the session that took it, else its main session.
+    // The receiver's move: the session that took it, else its request session, else its main session.
     expect(target(thread("a", { from, status: "taken", taker: { host: "booster", id: "km" } }))).toBe("km");
     expect(target(thread("b", { from, status: "open" }))).toBe("im");
     expect(target(thread("c", { from, status: "taken", taker: { host: "booster", id: "ended" } }))).toBe("im");
-    // The asker's move: the asking session, else the asker's main session; work has none.
+    expect(target(thread("r", { from, status: "open", sessions: { receiver: { host: "booster", id: "kw" } } }))).toBe("kw");
+    expect(target(thread("s", { from, status: "taken", taker: { host: "booster", id: "ended" }, sessions: { receiver: { host: "booster", id: "kw" } } }))).toBe("kw");
+    // The asker's move: the asking session, else its request session, else the asker's main session; work has none.
     expect(target(thread("d", { from, status: "question" }))).toBe("ws");
     expect(target(thread("e", { from: { agent: "kalfa" }, status: "answered" }))).toBe("km");
+    expect(target(thread("q", { from: { agent: "kalfa", session: { host: "booster", id: "ended" } }, sessions: { asker: { host: "booster", id: "kw" } }, status: "answered" }))).toBe("kw");
     expect(target(thread("f", { from: { agent: "work", session: { host: "herdr", id: "ws" } }, status: "answered" }))).toBeUndefined();
     // One that waits for the Operator shows who asked.
     expect(target(thread("g", { from, waits: "operator" }))).toBe("ws");

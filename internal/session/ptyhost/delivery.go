@@ -13,7 +13,9 @@ import (
 // while it asks the Operator can answer the question. So a prompt sent as the
 // agent's next turn waits in its session until the agent is idle and quiet,
 // and each one typed must be taken (a turn or a conversation begun, or the
-// agent busy again) before the next one follows.
+// agent busy again) before the next one follows. A close may wait in the same
+// line: the program ends once its agent's turn has ended and no background
+// task runs, so a session can be closed from inside its own turn.
 
 // deliveryTiming is how a session paces the prompts that wait in it.
 type deliveryTiming struct {
@@ -47,6 +49,8 @@ type delivery struct {
 type waitingPrompt struct {
 	text   string
 	submit bool
+	// close ends the program in place of typing a prompt.
+	close bool
 }
 
 type typedPrompt struct {
@@ -80,6 +84,38 @@ func (s *ptySession) deliver(p session.Prompt) (session.Delivery, error) {
 		go s.deliverWaiting()
 	}
 	return session.Delivery{Queued: true}, nil
+}
+
+// closeWhenIdle ends the program once its agent is idle and quiet with no
+// background task, after the prompts that wait before it; a program that is
+// no agent, or an agent ready now, ends at once.
+func (s *ptySession) closeWhenIdle() (session.Delivery, error) {
+	if s.agent == nil {
+		return session.Delivery{}, s.close()
+	}
+	d := &s.delivery
+	d.mu.Lock()
+	if len(d.waiting) == 0 && d.closable(s.agent.Activity(), time.Now()) {
+		d.mu.Unlock()
+		return session.Delivery{}, s.close()
+	}
+	defer d.mu.Unlock()
+	if len(d.waiting) >= maxWaiting {
+		return session.Delivery{}, session.ErrQueueFull
+	}
+	d.waiting = append(d.waiting, waitingPrompt{close: true})
+	if !d.polling {
+		d.polling = true
+		go s.deliverWaiting()
+	}
+	return session.Delivery{Queued: true}, nil
+}
+
+// closable reports whether a waiting close may end the program now: a
+// prompt could be typed, and no background task would end with it. The
+// caller holds d.mu.
+func (d *delivery) closable(a agentstate.Activity, now time.Time) bool {
+	return d.ready(a, now) && a.Status.Background == 0
 }
 
 // ready reports whether a waiting prompt may be typed now: the agent took the
@@ -125,11 +161,29 @@ func (s *ptySession) deliverWaiting() {
 	}
 }
 
-// deliverNext types the first waiting prompt when the agent is ready, and
+// deliverNext types the first waiting prompt when the agent is ready, or
+// ends the program when a close is first and the agent may be closed, and
 // reports whether prompts still wait.
 func (s *ptySession) deliverNext(now time.Time) bool {
 	d := &s.delivery
 	d.mu.Lock()
+	if len(d.waiting) > 0 && d.waiting[0].close {
+		if !d.closable(s.agent.Activity(), now) {
+			d.mu.Unlock()
+			return true
+		}
+		// What waits after a close would go into a closed terminal.
+		if dropped := len(d.waiting) - 1; dropped > 0 {
+			log.Printf("session %s: closed when idle; %d waiting prompt(s) after the close dropped", s.info.ID, dropped)
+		}
+		d.waiting, d.polling = nil, false
+		d.mu.Unlock()
+		// Outside the lock: close waits for the program to end.
+		if err := s.close(); err != nil {
+			log.Printf("session %s: the close when idle failed: %v", s.info.ID, err)
+		}
+		return false
+	}
 	defer d.mu.Unlock()
 	if len(d.waiting) > 0 && d.ready(s.agent.Activity(), now) {
 		next := d.waiting[0]

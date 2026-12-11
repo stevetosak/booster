@@ -1,13 +1,13 @@
 /** The Agents band of the Board, worked out from kalfa's Agents and the feed. No DOM, no React. */
 
-import type { BoardAgent, BoardAgents, BoardThread, HostSession, Session } from "./core";
+import type { AgentRole, BoardAgent, BoardAgents, BoardThread, HostSession, Session } from "./core";
 import { plural } from "./board";
 import { shortDir, tabTitle } from "./model";
 
 /** A live session of an Agent, as a mark on its head. */
 export interface AgentMark {
   session: Session;
-  role?: "main" | "worker";
+  role?: AgentRole;
   state: "waiting" | "working" | "starting" | "idle" | "none";
   /** Its Project, or its folder for a session in Folders. */
   place: string;
@@ -109,7 +109,8 @@ function lineOf(t: BoardThread, agents: BoardAgent[], live: Map<string, Session>
   // checks an answer. A thread that waits for the Operator shows its asker.
   const askers = yours || t.status === "question" || t.status === "answered";
   const mover = askers ? t.from.agent : t.to;
-  const target = sessionOf(askers ? t.from.session : t.taker, live) ?? mainOf(agents.find((a) => a.name === mover), live);
+  const own = askers ? [t.from.session, t.sessions?.asker] : [t.taker, t.sessions?.receiver];
+  const target = own.map((ref) => sessionOf(ref, live)).find(Boolean) ?? mainOf(agents.find((a) => a.name === mover), live);
   return {
     thread: t,
     yours,

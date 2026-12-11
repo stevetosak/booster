@@ -100,6 +100,11 @@ type Backend interface {
 	Rename(id, name string) error
 	// Close ends the session's program.
 	Close(id string) error
+	// CloseWhenIdle ends the session's program once its agent's turn has
+	// ended and no background task runs, after the prompts that wait in it
+	// (see Prompt's WhenIdle); at once for a program that is no agent or an
+	// agent that is idle and quiet now. Delivery.Queued says it waits.
+	CloseWhenIdle(id string) (Delivery, error)
 	// Shutdown ends every session.
 	Shutdown()
 }

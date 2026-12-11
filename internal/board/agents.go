@@ -21,8 +21,8 @@ type Agents struct {
 }
 
 // Agent is an Agent with its live sessions: its main session first, then its
-// workers, then the sessions in its repositories that name no Agent; each in
-// the order they started.
+// request sessions and its workers, then the sessions in its repositories that
+// name no Agent; each in the order they started.
 type Agent struct {
 	kalfa.Agent
 	Sessions []AgentSession `json:"sessions"`
@@ -31,7 +31,7 @@ type Agent struct {
 // AgentSession is a live session of an Agent.
 type AgentSession struct {
 	ID string `json:"id"`
-	// Role is kalfa.RoleMain or kalfa.RoleWorker; none for a session that
+	// Role is kalfa.RoleMain, kalfa.RoleRequest or kalfa.RoleWorker; none for a session that
 	// works in one of the Agent's repositories and names no Agent.
 	Role string `json:"role,omitempty"`
 }
@@ -91,7 +91,7 @@ func agentsOf(r registry, sessions []session.Info, projects []project.Detail) Ag
 		}
 	}
 	for _, a := range out.Agents {
-		slices.SortStableFunc(a.Sessions, func(x, y AgentSession) int { return cmp.Compare(roleRank(x.Role), roleRank(y.Role)) })
+		slices.SortStableFunc(a.Sessions, func(x, y AgentSession) int { return cmp.Compare(kalfa.RoleRank(x.Role), kalfa.RoleRank(y.Role)) })
 	}
 	return out
 }
@@ -110,14 +110,4 @@ func agentOf(s session.Info, named, owner map[string]int, projects []project.Det
 	}
 	i, ok := owner[projects[p].Worktrees[w].Key]
 	return i, ok
-}
-
-func roleRank(role string) int {
-	switch role {
-	case kalfa.RoleMain:
-		return 0
-	case kalfa.RoleWorker:
-		return 1
-	}
-	return 2
 }

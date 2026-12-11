@@ -14,6 +14,7 @@ func TestCheckAgent(t *testing.T) {
 		{"infra", "", true},
 		{"work-2", RoleWorker, true},
 		{"kalfa", RoleMain, true},
+		{"infra", RoleRequest, true},
 		{"", RoleMain, false},
 		{"Infra", "", false},
 		{"2nd", "", false},
@@ -22,6 +23,13 @@ func TestCheckAgent(t *testing.T) {
 		if err := CheckAgent(c.name, c.role); (err == nil) != c.ok {
 			t.Errorf("CheckAgent(%q, %q) = %v, want ok %v", c.name, c.role, err, c.ok)
 		}
+	}
+}
+
+func TestRoleRank(t *testing.T) {
+	got := []int{RoleRank(RoleMain), RoleRank(RoleRequest), RoleRank(RoleWorker), RoleRank("")}
+	if !reflect.DeepEqual(got, []int{0, 1, 2, 3}) {
+		t.Errorf("RoleRank: %v, want main, request, worker, none", got)
 	}
 }
 
