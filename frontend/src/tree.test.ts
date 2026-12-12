@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vitest";
 import type { BoardTask, Session, TreeAgent, TreeNode } from "./core";
-import { agent, node, session, shell, thread, tree } from "./fixtures";
-import { agentMoves, changesText, footOf, nowOf, readDue, repositoryName, starterOf, subagentLines, taskText, threadText, tokensText, toolText, treeView, type TreeRow } from "./tree";
+import { agent, boardTask, node, session, shell, thread, tree } from "./fixtures";
+import { ageOf, agentMoves, changesText, footOf, lastMove, nowOf, readDue, repositoryName, starterOf, subagentLines, taskText, threadText, tokensText, toolText, treeView, type TreeRow } from "./tree";
 
 const now = new Date("2026-12-12T11:00:00Z");
-const task = (goal: string, more: Partial<BoardTask> = {}): BoardTask => ({ id: goal, goal, status: "open", updated: "", ...more });
+const task = (goal: string, more: Partial<BoardTask> = {}): BoardTask => boardTask(goal, { goal, updated: "", ...more });
 const ids = (rows: TreeRow[]) => rows.map((r) => `${r.session.id}${r.end ? ` ${r.end}` : ""}${r.done ? " done" : ""}`);
 
 describe("treeView", () => {
@@ -183,4 +183,14 @@ test("the foot names three repositories and counts the rest, but never only one"
   };
   expect([foot(2), foot(4), foot(5), foot(5, true)]).toEqual(["a b +0", "a b c d +0", "a b c +2", "a b c d e +0"]);
   expect(repositoryName({ key: "h/o/hetzner-cloud-infra", project: "cloud-infra" })).toBe("cloud-infra");
+});
+
+test("lastMove names the Operator as you", () => {
+  expect(lastMove(thread("t", { last: { verb: "release", by: "operator", at: "" } }))).toBe("you released it");
+  expect(lastMove(thread("t", { last: { verb: "drop", by: "kalfa", at: "" } }))).toBe("kalfa drop");
+});
+
+test("ageOf", () => {
+  expect(["2026-12-12T10:59:30Z", "2026-12-12T10:54:00Z", "2026-12-12T08:00:00Z", "2026-12-09T11:00:00Z", "2026-12-12T11:00:05Z"].map((t) => ageOf(t, now))).toEqual(["now", "6 min", "3 h", "3 d", "now"]);
+  expect(ageOf("", now)).toBe("");
 });

@@ -153,7 +153,11 @@ export interface BoardTask {
   branch?: string;
   /** The path of its Plan from the repository's root, as the Plan's path. */
   plan?: string;
+  /** The day it was closed, YYYY-MM-DD, and the moment, which kalfa knows only of the newer ones. */
   closed?: string;
+  closedAt?: string;
+  /** The path of its record, which no other Task has. */
+  record: string;
   /** When its record was last written. */
   updated: string;
   next?: string;
@@ -168,7 +172,7 @@ export interface BoardTask {
 export interface BoardPlan {
   path: string;
   title: string;
-  /** "active", "proposed", …: an open Plan. */
+  /** "active" or "proposed": an open Plan. */
   status: string;
   progress: { done: number; total: number };
   next?: Step;
@@ -192,60 +196,18 @@ export interface BoardProject extends Reading {
   dir: string;
   tasks: BoardTask[];
   plans: BoardPlan[];
+  /** The Plans that are done and that a closed Task here worked on; none from a core older than them. */
+  finished?: { path: string; title: string }[];
   deferred: BoardDeferred[];
 }
 
 export interface Board {
   projects: BoardProject[];
   personal: Reading & { deferred: BoardDeferred[] };
-  agents: BoardAgents;
-}
-
-/** kalfa's Agents with their live sessions, and the live request threads between them. */
-export interface BoardAgents extends Reading {
-  /** In the registry's order. */
-  agents: BoardAgent[];
-  threads: BoardThread[];
 }
 
 /** A session's role for its Agent: its main session, a request session (one per thread) or a worker. */
 export type AgentRole = "main" | "request" | "worker";
-
-export interface BoardAgent {
-  name: string;
-  /** The project key of its own repository; none for an Agent with no store, and so no main session. */
-  store?: string;
-  repositories: string[];
-  systems: string[] | null;
-  /** Its main session first, then its request sessions and workers, then the sessions in its repositories that name no Agent. */
-  sessions: { id: string; role?: AgentRole }[];
-}
-
-/** A session in its host, as a request thread names it. */
-export interface HostSession {
-  host: string;
-  id: string;
-}
-
-/** A live request thread between two Agents (kalfa request list). */
-export interface BoardThread {
-  id: string;
-  summary: string;
-  from: { agent: string; session?: HostSession };
-  to: string;
-  /** open, taken, question or answered. */
-  status: string;
-  /** Its place in its chain of requests, 1 for the first. */
-  hops: number;
-  /** "operator" while it waits for the Operator's release. */
-  waits?: string;
-  /** The session that took it. */
-  taker?: HostSession;
-  /** The request sessions kalfa started for it, the last one of each side. */
-  sessions?: { asker?: HostSession; receiver?: HostSession };
-  /** What happened last: request, take, ask, reply, note, answer or release; by an Agent or "operator". */
-  last: { verb: string; by: string; at: string };
-}
 
 /** kalfa's Agents with their sessions by who started what, then the sessions no Agent owns. It names sessions by id; the feed has what each does. */
 export interface AgentsTree extends Reading {
@@ -327,8 +289,20 @@ export interface TreeNode {
 /** A Task as kalfa lists it; the Board adds the checkout and its sessions. */
 export type TreeTask = Omit<BoardTask, "worktree" | "sessions">;
 
-/** A request thread with the live session on it and the workers that session started. */
-export interface TreeThread extends BoardThread {
+/** A live request thread between two Agents, with the live session on it and the workers that session started. */
+export interface TreeThread {
+  id: string;
+  summary: string;
+  from: { agent: string };
+  to: string;
+  /** open, taken, question or answered. */
+  status: string;
+  /** Its place in its chain of requests, 1 for the first. */
+  hops: number;
+  /** "operator" while it waits for the Operator's release. */
+  waits?: string;
+  /** What happened last: request, take, ask, reply, note, answer or release; by an Agent or "operator". */
+  last: { verb: string; by: string; at: string };
   session?: string;
   workers: TreeNode[];
 }

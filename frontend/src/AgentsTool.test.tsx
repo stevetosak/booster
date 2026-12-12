@@ -103,7 +103,7 @@ test("the card of a worker names who started it, what it does and what it used",
     ...live[1], usage: { model: "Opus 5.5", effort: "high", context: { tokens: 104_000, size: 1_000_000, percent: 13 } }, filesWritten: 2,
     status: { state: "waiting", since: "", detail: "Bash" }, tool: { name: "Bash", detail: "make check", since: "" }, subagents: [{ id: "s", type: "Explore", task: "reads", started: "" }],
   };
-  const of: CardOf = { row: { session: worker, node: { id: "w", role: "worker", started: [], task: { id: "t", goal: "read the reports", status: "open", updated: "", sectionTitles: ["the mailbox"] } }, end: "", done: false } };
+  const of: CardOf = { row: { session: worker, node: { id: "w", role: "worker", started: [], task: { id: "t", goal: "read the reports", status: "open", record: "/r/t.md", updated: "", sectionTitles: ["the mailbox"] } }, end: "", done: false } };
   const h = renderToStaticMarkup(<TreeCard id="c" of={of} at={{ top: 0 } as DOMRect} core={core} tree={tree} live={live} home="/home/me" />);
   const text = says(h).join(" ");
   for (const part of ["Started by infra's main session : Mail reports", "Checkout /p/infra , main", "Task read the reports last Section: the mailbox", "Now waits for you: Bash make check", "Changes …", "it wrote 2 files", "Model Opus 5.5 , high effort", "Context 104k tokens , 13%", "Subagents Explore: reads"]) expect(text).toContain(part);

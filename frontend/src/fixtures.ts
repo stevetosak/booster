@@ -1,6 +1,6 @@
 /** What the tests make the feed from. */
 
-import type { AgentsTree, AgentStatus, Project, Session, TreeAgent, TreeNode, TreeThread } from "./core";
+import type { AgentsTree, AgentStatus, BoardTask, Project, Session, TreeAgent, TreeNode, TreeThread } from "./core";
 
 /** An agent's session as "id@project:state"; with no state it has not reported yet. */
 export function session(text: string): Session {
@@ -22,6 +22,9 @@ export function project(name: string, ...worktrees: string[]): Project {
   const dirs = [`/p/${name}`, ...worktrees.map((w) => `/p/${name}-${w}`)];
   return { name, dir: dirs[0], worktrees: dirs.map((dir, i) => ({ dir, branch: i === 0 ? "main" : worktrees[i - 1] })) };
 }
+
+/** An open Task of kalfa's. */
+export const boardTask = (id: string, more: Partial<BoardTask> = {}): BoardTask => ({ id, goal: `goal ${id}`, status: "open", record: `/r/${id}.md`, updated: "2026-12-12T09:00:00Z", ...more });
 
 /** A session's place in the Agents tree. */
 export const node = (id: string, more: Partial<TreeNode> = {}): TreeNode => ({ id, started: [], ...more });

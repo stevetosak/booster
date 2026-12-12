@@ -1,6 +1,5 @@
 /** The Agents tree, worked out from the core's answer and the feed: what each group, row and card says. No DOM, no React. */
 
-import { ageOf, lastMove } from "./agents";
 import { lastSection, plural } from "./board";
 import type { AgentsTree, Changes, Session, Subagent, ToolNow, TreeAgent, TreeNode, TreeRepository, TreeTask, TreeThread } from "./core";
 import { baseName, shortDir, tabTitle } from "./model";
@@ -243,6 +242,32 @@ export function threadText(t: TreeThread, now: Date): { status: string; last: st
   const mover = t.status === "question" || t.status === "answered" ? t.from.agent : t.to;
   const age = ageOf(t.last.at, now);
   return { status: `${t.status}${hop}`, last: `${lastMove(t)}${age && age !== "now" ? ` ${age} ago` : ""}; ${mover}'s move` };
+}
+
+const moves: Record<string, string> = {
+  request: "asked",
+  take: "took it",
+  ask: "asked back",
+  reply: "replied",
+  note: "wrote a note",
+  answer: "answered",
+  release: "released it",
+};
+
+/** What happened last on a thread, in words: "infra took it", "you released it". */
+export function lastMove(t: Pick<TreeThread, "last">): string {
+  const who = t.last.by === "operator" ? "you" : t.last.by;
+  return `${who} ${moves[t.last.verb] ?? t.last.verb}`;
+}
+
+/** How long ago a time was, short: "now" under a minute, then "6 min", "2 h", "3 d". */
+export function ageOf(iso: string, now = new Date()): string {
+  const s = Math.max(0, Math.round((now.getTime() - Date.parse(iso)) / 1000));
+  if (Number.isNaN(s)) return "";
+  if (s < 60) return "now";
+  if (s < 3600) return `${Math.floor(s / 60)} min`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h`;
+  return `${Math.floor(s / 86400)} d`;
 }
 
 /** A repository's name: its Project in booster, else the last part of its key. */

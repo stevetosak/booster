@@ -86,6 +86,8 @@ interface AnchoredProps {
   at?: Point;
   role?: string;
   className: string;
+  /** Its text can be selected, so a press in it takes the keys from its controls. */
+  selectable?: boolean;
   onDismiss(): void;
   onKeyDown?(ev: KeyboardEvent): void;
   children: ReactNode;
@@ -96,7 +98,7 @@ interface AnchoredProps {
  * Esc or a click beside it dismisses it, and its field, else the box, has the
  * keys. It moves in so that all of it stays in the window.
  */
-export function Anchored({ label, at, role = "dialog", className, onDismiss, onKeyDown, children }: AnchoredProps) {
+export function Anchored({ label, at, role = "dialog", className, selectable, onDismiss, onKeyDown, children }: AnchoredProps) {
   const box = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState(at);
   // A new point moves it; the same point in a new object does not.
@@ -132,7 +134,7 @@ export function Anchored({ label, at, role = "dialog", className, onDismiss, onK
         onMouseDown={(ev) => {
           ev.stopPropagation();
           // A field keeps its own clicks; elsewhere the keys stay where they are.
-          if (!(ev.target instanceof HTMLInputElement)) keepFocus(ev);
+          if (!selectable && !(ev.target instanceof HTMLInputElement)) keepFocus(ev);
         }}
         onContextMenu={(ev) => ev.stopPropagation()}
         onKeyDown={(ev) => {

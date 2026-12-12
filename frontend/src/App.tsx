@@ -195,9 +195,13 @@ export function App() {
   /** The agents' sessions; the Operator's shells are in the Shells view. */
   const sessions = useMemo(() => ui.feed?.sessions ?? [], [ui.feed]);
   const everySession = useMemo(() => [...sessions, ...ui.shells], [sessions, ui.shells]);
-  /** The core's Agents tree, which the Agents and Activity views and the agents' room share. */
-  const agents = useAgentsTree(core, prefs.ready && (room === "agents" || shows("agents") || shows("activity")), connected, ui.feed);
+  /** The core's Agents tree, which the Agents and Activity views, the agents' room and the Board share. */
+  const agents = useAgentsTree(core, prefs.ready && (room === "agents" || onBoard || shows("agents") || shows("activity")), connected, ui.feed);
   const tree = useMemo(() => agents.tree && treeView(agents.tree, sessions), [agents.tree, sessions]);
+  /** The Board read kalfa again, so the core has the tree's part of it too. */
+  const readTree = useCallback(() => agents.read(false), [agents.read]);
+  /** What is unfolded on the Board, while the window runs. */
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set());
   /** The sessions of the Agent whose room it is, which stays the same on the Board and in the code room. */
   const crew = useMemo(() => crewOf(tree, agentsGroup(ui), agentsSession(ui)), [tree, ui]);
   const members = useMemo(() => membersOf(crew), [crew]);
@@ -1109,14 +1113,17 @@ export function App() {
                 <BoardPage
                   core={core}
                   groups={ui.feed ? all : null}
+                  tree={agents.tree}
                   current={ui.group}
+                  unfolded={unfolded}
+                  onUnfolded={setUnfolded}
                   notes={ui.feed ? notes : null}
                   notesOpen={ui.notesPane}
                   onNotesToggle={() => dispatch({ type: "notesPane" })}
-                  home={params.home}
                   onShow={(id) => dispatch({ type: "session", id })}
                   onOpen={(key) => dispatch({ type: "group", key })}
                   onStart={openNew}
+                  onReadAgain={readTree}
                   onNewNote={openNote}
                   onEditNote={(note) => dispatch({ type: "dialog", dialog: { kind: "note", note } })}
                   onSendNote={(note) => dispatch({ type: "dialog", dialog: { kind: "send", note } })}
