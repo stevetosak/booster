@@ -111,12 +111,13 @@ while a banner counts down to the next try to reach it.
 
 A Project has two rooms, one key apart (Ctrl+Shift+Space, or the switch in the
 top bar): the agents' room with its sessions, and the code room with the files
-of a checkout, the one of the session last chosen in the agents' room, else the
-main checkout. The code room's tool window is Files (Ctrl+Shift+2): every file
-on disk, folders first, the ones git ignores dimmed. A file opens as a tab in
-Monaco, with VS Code's grammars and a theme made from `tokens.css`; each
-checkout keeps its own tabs while the window runs, and the editor loads only
-when the code room first shows. Edits save on their own, as in JetBrains: when
+of a checkout, the one of the session last chosen in the agents' room, else
+the main checkout. The code room's tool window is Files (Ctrl+Shift+2): every
+file on disk, folders first, the ones git ignores dimmed. A file opens as a
+tab in Monaco, with VS Code's grammars and the window's theme; each checkout
+keeps its own tabs while the window runs, and the editor loads only when the
+code room first shows. Edits save on their own, as in JetBrains (a setting
+turns it off; then only Ctrl+S, a closing tab and a closing window save): when
 the editor or the window loses the keys, at a switch of tab, room or checkout,
 when a tab closes, when the window closes, 15 seconds after the last edit, and
 on Ctrl+S. A save goes through only over the version the editor read, so the
@@ -160,21 +161,33 @@ commands. Sent notes stay folded for two weeks. The core keeps the notes in
 as `notes.json.bad-<time>`, and the list starts empty.
 
 Search Everywhere (Shift twice, or Search in the top bar) finds the Projects,
-the sessions, the notes and the window's commands by name, and in a Project
-also the files of the checkout on the screen; Tab narrows it to one group at a
-time. It matches with VS Code's quick-open scorer and marks the letters that
-matched. Find in files (Ctrl+Shift+F in the code room) runs ripgrep in that
-checkout with Match case, Words and Regex (Alt+C, Alt+W, Alt+X) and a file
-mask such as `*.go, !*_test.go`, lists at most 1000 lines, and previews the
-selected one in its file; Enter opens the file at the match, and the next
-Ctrl+Shift+F shows the last search. Both leave out what git ignores. Recent
-(Ctrl+Shift+E, Ctrl+E in the editor) lists the sessions and files shown last
-with the one before the current one selected, and the same key moves down the
-list; its Changed view lists the files the agents changed last in every
-checkout with a session, and Enter there opens the file's review. A file of
-another checkout opens in the code room through a session that runs there. The
-core keeps the recent list in `$XDG_STATE_HOME/booster/recent.json`: the last
-30 sessions, 50 files and 20 folders.
+the sessions, the notes, the settings (Enter flips a switch there) and the
+window's commands by name, and in a Project also the files of the checkout on
+the screen; Tab narrows it to one group at a time. It matches with VS Code's
+quick-open scorer and marks the letters that matched. Find in files
+(Ctrl+Shift+F in the code room) runs ripgrep in that checkout with Match case,
+Words and Regex (Alt+C, Alt+W, Alt+X) and a file mask such as
+`*.go, !*_test.go`, lists at most 1000 lines, and previews the selected one in
+its file; Enter opens the file at the match, and the next Ctrl+Shift+F shows the
+last search. Both leave out what git ignores. Recent (Ctrl+Shift+E, Ctrl+E in
+the editor) lists the sessions and files shown last with the one before the
+current one selected, and the same key moves down the list; its Changed view
+lists the files the agents changed last in every checkout with a session, and
+Enter there opens the file's review. A file of another checkout opens in the
+code room through a session that runs there. The core keeps the recent list in
+`$XDG_STATE_HOME/booster/recent.json`: the last 30 sessions, 50 files and 20
+folders.
+
+Settings (Ctrl+, or the gear in the top bar) lists each setting with what it
+does and its control, and writes it at once to
+`~/.config/booster/settings.json`, which names only the settings that were
+set. A hand edit of that file shows in the window at once, too; a faulty
+one changes nothing, and the window names its place. Open the file edits it in
+Settings, with completion and checks from its schema. Three themes ship (tosak
+Dark, Dusk and Contrast), each for the window, the editor and the terminals.
+Make a theme writes a file in `~/.config/booster/themes` that starts from the
+theme in use and names only the colours that differ; each save of it shows at
+once.
 
 New session (Ctrl+Shift+T or the + after the tabs) drops a menu from the +: the
 checkouts as chips, the one on the screen first (Left and Right, or Tab, pick
@@ -197,6 +210,7 @@ the same with a Cyrillic layout; every other key goes to the program.
 | Ctrl+Shift+B | The Board, and back to the Project |
 | Ctrl+Shift+1 to Ctrl+Shift+3 | Show or hide the Project rail, Files, Changes |
 | Ctrl+Shift+N | Write a note |
+| Ctrl+, | Settings, and back |
 | Ctrl+Shift+F | Search the scrollback; in the code room, find in files |
 | Ctrl+Shift+E | Recent, and again to move down the list; Ctrl+E in the editor |
 | Shift, Shift | Search Everywhere |
@@ -318,11 +332,13 @@ status, so the extension reports it.
 | `internal/gittest` | Git repositories for tests, with git cut off from the user's configuration |
 | `internal/instance` | The instance and its runtime, state and config folders |
 | `internal/jsonfile` | Small JSON files, written whole |
+| `internal/settings` | The settings file: its schema, which Settings draws, a change of one key, and the hand edits |
+| `internal/theme` | The themes: the three that ship and the files of the themes folder, each colour resolved |
 | `internal/session` | `session.Backend`, what the core needs from a session host |
 | `internal/session/ptyhost` | The PTY session host: each program on its own PTY, its output fed to an emulator (`charmbracelet/x/vt`) so a window that attaches later gets the screen; the saved session list and the resume after a core restart; the prompts that wait for an agent's next turn |
 | `internal/window` | The Wails window, one per instance; its page talks to the core directly |
 | `internal/webviewgpu` | Draws the webview on the integrated GPU of a hybrid laptop |
-| `frontend` | The page: React, xterm.js and Monaco in the tosak theme (`src/theme/tokens.css`); `model.ts`, `ui.ts`, `keys.ts`, `rail.ts`, `board.ts`, `agents.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
+| `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `model.ts`, `ui.ts`, `keys.ts`, `rail.ts`, `board.ts`, `agents.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
 | `packaging` | The desktop entry and the icon |
 | `spikes` | The platform and session spikes, kept as the record of Parts 1 and 2 |
 
