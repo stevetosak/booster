@@ -57,6 +57,22 @@ describe("the Board's rows", () => {
     expect(row).toContain('<p class="board-fault">kalfa defer list: no</p>');
   });
 
+  test("a folded row with several Tasks on no Plan: one line under the Plans, with the mark of the Task that waits", () => {
+    const waits = task("fix-tab-arrows", { updated: at(3), next: "Try it on two screens" });
+    const b: Board = { ...board, projects: [{ ...app, tasks: [task("feat-index", { updated: at(12) }), task("feat-slots", { updated: at(11) }), waits] }] };
+    const view = boardView(b, groups, tree([agent("app", { workers: [node("w", { task: waits })] })]), "app", now);
+    const row = (open: string[]) => between(renderToStaticMarkup(<BoardRows view={view} filtered={false} unfolded={new Set(open)} onFlip={nothing} onProject={nothing} onCard={nothing} />), 'aria-label="app"', "</section>");
+
+    const folded = row([]);
+    expect(says(folded).slice(5, 11)).toEqual(["Layout", "30/33", "The narrow window", "3 Tasks: Tab arrows, Index, Slots", "waits for you", "Try it on two screens"]);
+    expect(folded).toContain('title="Tab arrows: waits for you\nIndex: today 09:00\nSlots: yesterday"><span class="state waiting" role="img" aria-label="waits for you">');
+    expect(folded).toContain('title="Tab arrows: Try it on two screens"');
+    expect(folded).not.toContain("What this Task is about");
+
+    expect(row([rowKey("app")]).match(/What this Task is about/g)).toHaveLength(3);
+    expect(row([rowKey("app")])).not.toContain("3 Tasks");
+  });
+
   test("an open row: every Task under its Plan, with its own step", () => {
     const row = between(drawn([rowKey("app")]), 'aria-label="app"', "</section>");
     expect(says(row)).toEqual(expect.arrayContaining(["Restart", "Index", "Slots", "Layout", "Second layout", "waits for you", "Draw the narrow one"]));

@@ -86,7 +86,7 @@ function ProjectRow({ row, view, filtered, unfolded, onFlip, onProject, onCard }
         <Pair
           key={l.key}
           className={words(l.first && "first", i === 0 && "start", i === count - 1 && "end")}
-          now={l.task ? <TaskLine task={l.task} onClick={card(l.task.task)} /> : <PlanLine line={l} onClick={open ? undefined : flip} />}
+          now={<NowLine line={l} onCard={card} onOpen={open ? undefined : flip} />}
           next={
             l.step && (
               <p className={words("board-step", l.under && "under")} title={l.tip}>
@@ -227,11 +227,20 @@ function DoneCell({ row, view, open, all, filtered, onMore, onTask }: DoneProps)
   );
 }
 
-function TaskLine({ task, onClick }: { task: OpenTask; onClick(from: HTMLElement): void }) {
+/** A Plan, a Task, or the Tasks that share a line: a click on one Task opens its card, and one on what a folded row cut short opens the row. */
+function NowLine({ line, onCard, onOpen }: { line: Line; onCard(task: BoardTask): (from: HTMLElement) => void; onOpen?(): void }) {
+  const { task, shared, tasks } = line;
+  if (!task) return <PlanLine line={line} onClick={onOpen} />;
+  if (shared) return <TaskLine task={task} text={shared} tip={tasks.join("\n")} onClick={() => onOpen?.()} />;
+  return <TaskLine task={task} text={task.name} tip="What this Task is about" onClick={onCard(task.task)} />;
+}
+
+/** A text with a Task's mark before it and its time after it. */
+function TaskLine({ task, text, tip, onClick }: { task: OpenTask; text: string; tip: string; onClick(from: HTMLElement): void }) {
   return (
-    <button className="board-line" type="button" title="What this Task is about" onClick={(ev) => onClick(ev.currentTarget)}>
+    <button className="board-line" type="button" title={tip} onClick={(ev) => onClick(ev.currentTarget)}>
       {task.state === "none" ? <span className="board-dot" /> : <StateMark state={task.state} bare />}
-      <span className="text">{task.name}</span>
+      <span className="text">{text}</span>
       <span className={words("end-word", task.state === "waiting" && "waits", task.still && "still")}>{task.when}</span>
     </button>
   );

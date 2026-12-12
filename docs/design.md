@@ -43,12 +43,18 @@ that Plan, then the Plans not begun and the deferred items.
 
 A row is short, so that every Project stands on one screen, and opens in place
 to all of it; one button opens or folds every row, and what is open stays so
-while the window runs. The Project the Operator came from is first and marked,
-the others keep the rail's order, the personal deferred items have a row at the
-end, and the Projects with nothing to tell share one line at the foot. A filter
-narrows every column and opens what it finds. "Read again" forces a new read
-from kalfa past the core's 60 s cache, and a read that failed stands in red
-under its Project.
+while the window runs. In a short row the Plans come first, and the Tasks on no
+Plan share its last line ("3 Tasks: Night mode, Print view, …") however many
+Plans there are, so that neither hides the other. The Task that waits or works
+stands first on that line, with its mark, its time and its next step, and a
+click on the line opens the row.
+
+The Project the Operator came from is first and marked, the others keep the
+rail's order, the personal deferred items have a row at the end, and the
+Projects with nothing to tell share one line at the foot. A filter narrows
+every column and opens what it finds. "Read again" forces a new read from kalfa
+past the core's 60 s cache, and a read that failed stands in red under its
+Project.
 
 A Task has its name from its id, since a goal is often a whole prompt. A click
 on one opens its **card**: what its Sections did, its next step and its goal,
