@@ -18,6 +18,7 @@ test.each([
   ["ctrl+shift+KeyC", { do: "copy" }],
   ["ctrl+shift+KeyV", { do: "paste" }],
   ["ctrl+shift+KeyR", { do: "rename" }],
+  ["ctrl+shift+KeyD", { do: "deliver" }],
   ["ctrl+shift+KeyN", { do: "note" }],
   ["ctrl+shift+KeyM", { do: "notes" }],
   ["ctrl+shift+KeyY", { do: "view", view: "ask" }],

@@ -13,6 +13,11 @@ test("ending one session names it and its state", () => {
   expect(html).toContain("End it (Enter)");
 });
 
+test("ending an agent says that the prompts that wait in it are lost", () => {
+  const asks = (count: number) => renderToStaticMarkup(<CloseDialog session={{ ...session("a@p:idle"), waiting: { count, reason: "draft", first: "look" } }} onClose={noop} onDismiss={noop} />);
+  expect(asks(1)).toContain("The prompt that waits in it is not delivered then.");
+  expect(asks(3)).toContain("The 3 prompts that wait in it are not delivered then.");
+});
 
 /** The question for a shell, without its tags. */
 const askFor = (commands: ShellCommand[] | null) =>

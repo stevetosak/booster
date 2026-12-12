@@ -73,6 +73,7 @@ import { useAgentsTree } from "./useAgentsTree";
 import { useConfigRoom } from "./useConfigRoom";
 import { UsagesPopup } from "./UsagesPopup";
 import { slotNames, slots, viewOf, type Slot, type ViewId } from "./views";
+import { heldOf } from "./waiting";
 
 const params = readParams();
 const core = new Core(params.address, wails.locateCore);
@@ -722,6 +723,9 @@ export function App() {
     };
   }, [noteList, attempt]);
 
+  /** Types the first prompt that waits in a session now. */
+  const deliver = useCallback((id: string) => attempt(core.deliverNow(id)), [attempt]);
+
   const run = useCallback(
     (c: Command) => {
       // With the keys in the Shells view, the terminal's commands are the shell's.
@@ -811,9 +815,11 @@ export function App() {
           return inCode ? dispatch({ type: "dialog", dialog: { kind: "find" } }) : dispatch({ type: "search" });
         case "nextWaiting":
           return dispatch({ type: c.do });
+        case "deliver":
+          return shown && heldOf(shown)?.deliverable && deliver(shown.id);
       }
     },
-    [ui, shown, crew, members, close, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, followShells, transcript, switchOrder, noteList, noteWays],
+    [ui, shown, crew, members, close, deliver, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, followShells, transcript, switchOrder, noteList, noteWays],
   );
 
   useEffect(() => {
@@ -1255,6 +1261,7 @@ export function App() {
                   renaming={renaming === shown.id && !renamedInTree}
                   onRenamed={(name) => renamed(shown.id, name)}
                   onMain={() => toSession(mainId)}
+                  onDeliver={() => deliver(shown.id)}
                   changes={changeTotals}
                   onReview={reviewAll}
                 />
@@ -1353,7 +1360,7 @@ export function App() {
               sessions: everySession,
               notes,
               settings: settingHits,
-              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode, session: !!shown, transcript: !!transcript, ordered: showsWrites && !!order?.session, notes: onNotes ? noteList.chosen.length : 0, doneNote: onNotes && !!(noteList.shown?.done ?? noteList.undo), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept }),
+              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode, session: !!shown, prompt: !!shown && !!heldOf(shown)?.deliverable, transcript: !!transcript, ordered: showsWrites && !!order?.session, notes: onNotes ? noteList.chosen.length : 0, doneNote: onNotes && !!(noteList.shown?.done ?? noteList.undo), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept }),
             }}
             files={projectAt ? { project: projectAt.project, load: () => core.paths(projectAt.project, projectAt.dir) } : null}
             symbols={

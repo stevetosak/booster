@@ -45,6 +45,16 @@ export interface SessionInfo {
   filesWritten?: number;
   /** When it wrote a file last; none before the first. */
   lastWrite?: string;
+  /** The prompts that wait for its next turn; none when none does. */
+  waiting?: WaitingPrompts;
+}
+
+export interface WaitingPrompts {
+  count: number;
+  /** Why the first one waits now: the agent works or asks, the Operator's unsent text or a menu is in the input's place, or the agent is not quiet yet. */
+  reason: "turn" | "question" | "draft" | "panel" | "quiet";
+  /** How the first one starts, on one line. */
+  first: string;
 }
 
 /** What the live agents wrote in a checkout, by paths in it, without the files that are gone. */
@@ -791,6 +801,11 @@ export class Core {
   /** The WebSocket of a checkout's thread of Ask about code. */
   askURL(project: string, dir: string): string {
     return `${this.socketURL(`/api/projects/${encodeURIComponent(project)}/ask`)}&${new URLSearchParams({ dir })}`;
+  }
+
+  /** Types the first prompt that waits in a session now; the Operator's unsent text stays in the input. */
+  deliverNow(id: string): Promise<void> {
+    return this.call("POST", `/api/sessions/${id}/deliver`);
   }
 
   /** Types text into a session's program as a paste; with submit, an Enter follows. */

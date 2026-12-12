@@ -15,6 +15,8 @@ export interface ActionPlace {
   code: boolean;
   /** A session is on the screen. */
   session: boolean;
+  /** A prompt waits in it that can be delivered now. */
+  prompt: boolean;
   /** Its transcript covers its terminal. */
   transcript: boolean;
   /** The agents' room is on the screen, of an Agent whose main session is live. */
@@ -81,6 +83,7 @@ const entries: Entry[] = [
   { name: "Go to the next session", keys: "Ctrl+Tab", command: { do: "step", step: 1 }, when: (p) => p.session },
   { name: "Go to the session before", keys: "Ctrl+Shift+Tab", command: { do: "step", step: -1 }, when: (p) => p.session },
   { name: "Rename the session", keys: "Ctrl+Shift+R", command: { do: "rename" }, when: (p) => p.session },
+  { name: "Deliver the waiting prompt now", keys: "Ctrl+Shift+D", command: { do: "deliver" }, when: (p) => p.prompt },
   { name: "End the session", keys: "Ctrl+Shift+W", command: { do: "close" }, when: (p) => p.session },
   { name: "Close the file", keys: "Ctrl+Shift+W", command: { do: "close" }, when: (p) => p.code && p.file },
 ];

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stevetosak/booster/internal/gittest"
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/gittest"
 	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/session"
 )

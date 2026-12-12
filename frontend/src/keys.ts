@@ -3,7 +3,7 @@
 import type { ViewId } from "./views";
 
 export type Command =
-  | { do: "switch" | "new" | "close" | "board" | "search" | "nextWaiting" | "copy" | "paste" | "rename" | "note" | "notes" | "room" | "save" | "recent" | "everywhere" | "addProject" | "resetLayout" | "settings" | "settingsFile" }
+  | { do: "switch" | "new" | "close" | "board" | "search" | "nextWaiting" | "copy" | "paste" | "rename" | "deliver" | "note" | "notes" | "room" | "save" | "recent" | "everywhere" | "addProject" | "resetLayout" | "settings" | "settingsFile" }
   /** In the Shells view: opens the shell of the checkout on the screen, or sets the view to follow the session again. */
   | { do: "shell" | "followSession" }
   /** In the code room: the list of checkouts. */
@@ -37,6 +37,7 @@ const withCtrlShift: Record<string, Command> = {
   KeyC: { do: "copy" },
   KeyV: { do: "paste" },
   KeyR: { do: "rename" },
+  KeyD: { do: "deliver" },
   KeyN: { do: "note" },
   KeyM: { do: "notes" },
   KeyE: { do: "recent" },
