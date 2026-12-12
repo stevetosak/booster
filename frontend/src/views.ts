@@ -8,7 +8,7 @@ export type Slot = (typeof slots)[number];
 export const places = ["board", "agents", "code", "settings"] as const;
 export type Place = (typeof places)[number];
 
-export type ViewId = "agents" | "projects" | "files" | "changes" | "ask";
+export type ViewId = "agents" | "projects" | "files" | "changes" | "activity" | "ask";
 
 export interface ViewInfo {
   id: ViewId;
@@ -27,6 +27,7 @@ export const views: readonly ViewInfo[] = [
   { id: "projects", title: "Projects", keys: "", home: "leftTop", project: false },
   { id: "files", title: "Files", keys: "Ctrl+Shift+2", home: "leftTop", project: true },
   { id: "changes", title: "Changes", keys: "Ctrl+Shift+3", home: "leftTop", project: true },
+  { id: "activity", title: "Activity", keys: "Ctrl+Shift+4", home: "rightTop", project: false },
   { id: "ask", title: "Ask about code", keys: "Ctrl+Shift+Y", home: "rightTop", project: true },
 ];
 

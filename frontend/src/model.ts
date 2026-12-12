@@ -6,7 +6,7 @@ import { matchItems, type Matched } from "./match";
 /** The key of Folders: the group of the sessions in no Project. */
 export const folders = "";
 
-/** A Project, or Folders, with its sessions as tabs. */
+/** A Project, or Folders, with its sessions. */
 export interface Group {
   key: string;
   name: string;
@@ -40,7 +40,7 @@ export function strongest(sessions: Session[]): GroupState {
 }
 
 /**
- * A tab's text: the Operator's name, else what the program calls itself. Of
+ * A session's name: the Operator's, else what the program calls itself. Of
  * the title that a shell's prompt sets ("user@host: folder") the folder's
  * name counts.
  */
@@ -101,17 +101,17 @@ export function nextWaiting(groups: Group[], current: string | null): string | n
   return after.find((s) => s.status?.state === "waiting")?.id ?? null;
 }
 
-/** The tab step tabs to the right of the current one, around the end; tabs by their ids. */
-export function neighbor(tabs: string[], current: string | null, step: number): string | null {
-  if (tabs.length === 0) return null;
-  const i = tabs.indexOf(current ?? "");
-  if (i < 0) return tabs[0];
-  return tabs[(i + step + tabs.length) % tabs.length];
+/** The one that is step places after the current one, around the end; by their ids. */
+export function neighbor(ids: string[], current: string | null, step: number): string | null {
+  if (ids.length === 0) return null;
+  const i = ids.indexOf(current ?? "");
+  if (i < 0) return ids[0];
+  return ids[(i + step + ids.length) % ids.length];
 }
 
 /**
- * What to show once the chosen tab is gone: the one that took its place, or
- * the one before it at the end.
+ * What to show once the chosen session is gone: the one that took its place in
+ * the list, or the one before it at the end.
  */
 export function afterClose(before: string[], now: string[], chosen: string | undefined): string | undefined {
   if (chosen !== undefined && now.includes(chosen)) return chosen;
@@ -129,6 +129,8 @@ export function matchGroups(groups: Group[], query: string): Matched<Group>[] {
 export interface Place {
   dir: string;
   label: string;
+  /** Its Project, where the places are of several. */
+  repository?: string;
 }
 
 /** A Project's checkouts, the preferred folder's one first. */

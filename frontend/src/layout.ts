@@ -35,13 +35,13 @@ export const limits: Record<keyof Sizes, { min: number; max: number }> = {
   bottom: { min: 100, max: 520 },
 };
 
-/** Ask about code is narrow on the right, since it is used less than the others. */
-const startSize: Sizes = { left: 276, right: 280, leftSplit: 0.55, rightSplit: 0.5, bottom: 200 };
+/** The right side is as wide as a line of the Activity feed needs to say what it is about. */
+const startSize: Sizes = { left: 276, right: 340, leftSplit: 0.55, rightSplit: 0.5, bottom: 200 };
 
 /** The views each place opens with, by the slot they start in. */
 const startOpen: Record<Place, Partial<Record<Slot, ViewId>>> = {
   board: { leftTop: "agents" },
-  agents: { leftTop: "agents" },
+  agents: { leftTop: "agents", rightTop: "activity" },
   code: { leftTop: "files" },
   settings: {},
 };
@@ -53,7 +53,7 @@ const startOpen: Record<Place, Partial<Record<Slot, ViewId>>> = {
  * booster does not know is left out.
  */
 export function readLayout(raw: unknown): Layout {
-  const r = withAgents(record(raw));
+  const r = withActivity(withAgents(record(raw)));
   const given = record(r.slots);
   const inSlots = noViews();
   const placed = new Set<ViewId>();
@@ -82,12 +82,33 @@ export function readLayout(raw: unknown): Layout {
  */
 function withAgents(r: Record<string, unknown>): Record<string, unknown> {
   const given = record(r.slots);
-  const named = (id: ViewId) => slots.find((s) => Array.isArray(given[s]) && (given[s] as unknown[]).includes(id));
-  const rail = named("projects");
-  if (!rail || named("agents")) return r;
+  const rail = namedIn(given, "projects");
+  if (!rail || namedIn(given, "agents")) return r;
   const list = (given[rail] as unknown[]).flatMap((id) => (id === "projects" ? ["agents", id] : [id]));
   const open = Object.entries(record(r.open)).map(([place, o]) => [place, isRecord(o) && o[rail] === "projects" ? { ...o, [rail]: "agents" } : o]);
   return { ...r, slots: { ...given, [rail]: list }, ...(isRecord(r.open) ? { open: Object.fromEntries(open) } : {}) };
+}
+
+/**
+ * A layout that a window wrote before there was an Activity view: it names
+ * every other view in a slot, Ask about code too, and Activity in none.
+ * Activity then goes first in its own slot, and opens in the agents' room
+ * unless the Operator has another view open there; the rest stays.
+ */
+function withActivity(r: Record<string, unknown>): Record<string, unknown> {
+  const given = record(r.slots);
+  if (!namedIn(given, "ask") || namedIn(given, "activity")) return r;
+  const { home } = viewOf("activity");
+  const slot = ["activity", ...(Array.isArray(given[home]) ? given[home] : [])];
+  const open = record(r.open);
+  const room = open.agents;
+  const opens = isRecord(room) && !room[home];
+  return { ...r, slots: { ...given, [home]: slot }, ...(opens ? { open: { ...open, agents: { ...room, [home]: "activity" } } } : {}) };
+}
+
+/** The slot that a layout's slots name a view in. */
+function namedIn(given: Record<string, unknown>, id: ViewId): Slot | undefined {
+  return slots.find((s) => Array.isArray(given[s]) && (given[s] as unknown[]).includes(id));
 }
 
 /** The layout as it starts, which Reset the layout brings back. */

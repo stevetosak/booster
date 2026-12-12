@@ -194,7 +194,7 @@ export function whenOf(task: BoardTask, live: Session[], now = new Date()): stri
   return state === "working" || state === "waiting" ? "now" : dayTime(task.updated, now);
 }
 
-const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** A time as the Board names it: "18:20" today, "yesterday 20:24", "23 Nov", or "23 Nov 2025" in another year. */
 export function dayTime(iso: string, now = new Date()): string {

@@ -65,7 +65,7 @@
 .find-line { background: var(--color-paper-3); }
 .find-hit { background: var(--color-accent-soft); box-shadow: 0 0 0 1px var(--color-accent); border-radius: 2px; }
 
-/* A box that drops from a point, as a menu: the tab menu and New session. Its overlay only catches the click beside it. */
+/* A box that drops from a point, as a menu: a menu of a session or a view, and New session. Its overlay only catches the click beside it. */
 .menu-overlay { position: fixed; inset: 0; z-index: var(--z-modal); }
 .anchored {
   position: fixed; display: flex; flex-direction: column; padding: var(--space-3xs); max-height: calc(100dvh - 2 * var(--space-lg));
@@ -86,12 +86,12 @@
 .menu [role^="menuitem"].rule { position: relative; margin-top: calc(var(--space-3xs) * 2 + 1px); }
 .menu [role^="menuitem"].rule::before { content: ""; position: absolute; inset: auto 0 calc(100% + var(--space-3xs)); height: 1px; background: var(--color-rule); }
 
-/* New session: drops from the + of the tab strip; the checkouts as chips, then what runs. */
-.new-session { width: 300px; }
-.new-session.wide { width: min(460px, calc(100vw - 2 * var(--space-lg))); }
+/* New session, at the top of the window: the checkouts as chips, then what runs. */
+.new-session { width: min(460px, calc(100vw - 2 * var(--space-lg))); }
 .new-session .title { display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-2xs) var(--space-xs); color: var(--color-muted); flex: none; }
 .new-session .title strong { color: var(--color-ink); font-weight: 600; }
-.new-session .where { display: flex; flex-wrap: wrap; gap: var(--space-3xs); padding: var(--space-2xs); flex: none; }
+.new-session .where { display: flex; flex-wrap: wrap; gap: var(--space-3xs); max-height: 30dvh; padding: var(--space-2xs); overflow-y: auto; flex: none; }
+.new-session .where .of { color: var(--color-faint); }
 .new-session .where button {
   display: inline-flex; align-items: center; gap: var(--space-2xs); max-width: 100%; height: 24px; padding-inline: var(--space-xs);
   border-radius: var(--radius-ctl); color: var(--color-muted); font-size: var(--text-xs);

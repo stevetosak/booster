@@ -1,7 +1,8 @@
 import { CircleExclamationPoint, Plus } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { actionsAt } from "./actions";
-import { AgentsTool, foldersGroup } from "./AgentsTool";
+import { ActivityTool } from "./ActivityTool";
+import { AgentsTool, foldersGroup, hasRow } from "./AgentsTool";
 import { agentsOf, AskWatch, draftOf, noteOf, turnKey } from "./ask";
 import { AskDrawer } from "./AskDrawer";
 import { BoardPage } from "./BoardPage";
@@ -12,6 +13,7 @@ import { checkoutOf, emptyCheckout, isOutside, watchedFolders, type OpenFile } f
 import { CodeRoom, monacoEditors, type Spot } from "./codeRoom";
 import { CodeView } from "./CodeView";
 import { configPlace, settingsFile } from "./configFiles";
+import { crewOf, membersOf, seatOf, startPlaces } from "./crew";
 import { Core, CoreError, readParams, type AskQuote, type Kind, type Session, type ThemesState } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog, SendDialog } from "./dialogs";
 import { Events } from "./events";
@@ -23,7 +25,7 @@ import { keepFocus } from "./input";
 import { Kept, keptElement } from "./Kept";
 import { commandOf, DoubleShift, type Command } from "./keys";
 import { isOpen, layoutSetting, move as moveView, readLayout, resize, serves, slotOf, toggle, type Layout, type Sizes } from "./layout";
-import { needsConfirm, placeOf, reachOf, shortDir, stateCounts, tabTitle, type Group } from "./model";
+import { needsConfirm, neighbor, placeOf, reachOf, shortDir, stateCounts, tabTitle, type Group } from "./model";
 import { NewSession } from "./NewSession";
 import { Menu, Overlay, type MenuItem } from "./popup";
 import { agentsFor, contextOf, openCounts, projectFor } from "./notes";
@@ -47,10 +49,12 @@ import { StatusBar } from "./StatusBar";
 import { SwitchProject } from "./SwitchProject";
 import { AddProject } from "./AddProject";
 import { addProjectText } from "./folders";
-import { beside, tabMenu, Tabs, type TabCommand } from "./Tabs";
+import { RoomBar } from "./RoomBar";
+import { beside, sessionMenu, type SessionCommand } from "./sessionMenu";
 import { setCurrentLook, terminalTheme, type AttachState, type TerminalLook } from "./terminal";
 import { TopBar } from "./TopBar";
-import { checkoutSession, chosenOf, codePlace, currentGroup, groups, initial, projectPlace, reduce, roomOf, shownSession, viewPlace, type ProjectPlace } from "./ui";
+import { treeView } from "./tree";
+import { checkoutSession, chosenOf, codePlace, currentGroup, currentSession, groups, initial, projectPlace, reduce, roomOf, shownSession, viewPlace, type ProjectPlace } from "./ui";
 import { useAgentsTree } from "./useAgentsTree";
 import { useConfigRoom } from "./useConfigRoom";
 import { UsagesPopup } from "./UsagesPopup";
@@ -117,10 +121,10 @@ function storedFolded(): ReadonlySet<string> {
 
 /**
  * The window: the top bar, the views in their slots on both sides and in the
- * bottom panel, and the Board of every Project, Settings, or a Project's room: its
- * sessions as tabs with the chosen session's terminal, or the code of that
- * session's checkout; the status bar below. Closing the window leaves the
- * sessions running in the core.
+ * bottom panel, and the Board of every Project, Settings, or one of two rooms:
+ * the terminal of the Agent's main session, or of the session in its place, or
+ * the code of that session's checkout; the status bar below. Closing the window
+ * leaves the sessions running in the core.
  */
 export function App() {
   const [ui, dispatch] = useReducer(reduce, undefined, () => initial(stored(groupKey), params.session));
@@ -177,8 +181,17 @@ export function App() {
   const layout = useMemo(() => readLayout(prefs.settings.layout), [prefs.settings.layout]);
   const slotPlace = viewPlace(ui);
   const shows = (id: ViewId) => isOpen(layout, slotPlace, id, !!projectAt);
-  /** The core's Agents tree, while the Agents view is open. */
-  const agents = useAgentsTree(core, prefs.ready && shows("agents"), connected, ui.feed);
+  const sessions = useMemo(() => ui.feed?.sessions ?? [], [ui.feed]);
+  /** The core's Agents tree, which the Agents and Activity views and the agents' room share. */
+  const agents = useAgentsTree(core, prefs.ready && (room === "agents" || shows("agents") || shows("activity")), connected, ui.feed);
+  const tree = useMemo(() => agents.tree && treeView(agents.tree, sessions), [agents.tree, sessions]);
+  /** The sessions of the Agent whose room it is, which stays the same on the Board and in the code room. */
+  const crew = useMemo(() => crewOf(tree, currentGroup(ui), currentSession(ui)), [tree, ui]);
+  const members = useMemo(() => membersOf(crew), [crew]);
+  /** Whose questions stand on top of the Activity feed: the Agent's sessions, or all that no Agent owns. */
+  const followed = useMemo(() => (crew.agent || !tree ? members : tree.folders.rows.map((r) => r.session)), [crew, tree, members]);
+  const mainId = crew.main?.id ?? "";
+  useEffect(() => dispatch({ type: "main", id: mainId }), [mainId]);
   const [folded, setFolded] = useState(storedFolded);
   /** The Agents view is to take the keys, once it is there. */
   const [treeKeys, setTreeKeys] = useState(false);
@@ -391,13 +404,9 @@ export function App() {
     void config.back();
     dispatch({ type: "settings", open: true, setting: key });
   };
-  /** The + of the tab strip, which New session drops from while it is on the screen. */
-  const newButton = useRef<HTMLButtonElement>(null);
   const openNew = useCallback((groupName: string, dir?: string) => {
     events.current?.refresh(); // a worktree may be new
-    const plus = newButton.current?.getBoundingClientRect();
-    const at = plus ? { x: plus.left, y: plus.bottom + 2 } : undefined;
-    dispatch({ type: "dialog", dialog: { kind: "new", group: groupName, dir, at } });
+    dispatch({ type: "dialog", dialog: { kind: "new", group: groupName, dir } });
   }, []);
 
   /** Opens Add Project, its field on a typed name or path. */
@@ -405,7 +414,7 @@ export function App() {
     (typed = "") => dispatch({ type: "dialog", dialog: { kind: "addProject", first: addProjectText(typed, ui.feed?.projects.map((p) => p.dir) ?? [], params.home) } }),
     [ui.feed, params.home],
   );
-  /** A Project just added: the window shows it and drops New session from its + as soon as the feed has it. */
+  /** A Project just added: the window shows it and opens New session as soon as the feed has it. */
   const [added, setAdded] = useState("");
   useEffect(() => {
     if (!added || !ui.feed?.projects.some((p) => p.name === added)) return;
@@ -418,33 +427,46 @@ export function App() {
     openNew(added);
   }, [added, ui, openNew]);
 
-  /** Ends sessions; when an agent among them works or waits, after a yes. */
-  const closeAll = useCallback(
-    (ids: string[]) => {
-      const ending = ui.feed?.sessions.filter((s) => ids.includes(s.id)) ?? [];
-      if (ending.length === 0) return;
-      if (ending.some(needsConfirm)) dispatch({ type: "dialog", dialog: { kind: "close", sessions: ending.map((s) => s.id) } });
-      else attempt(Promise.all(ending.map((s) => core.close(s.id))));
+  /** Ends a session; when its agent works or waits, after a yes. */
+  const close = useCallback(
+    (s: Session) => {
+      if (needsConfirm(s)) dispatch({ type: "dialog", dialog: { kind: "close", session: s.id } });
+      else attempt(core.close(s.id));
     },
-    [ui.feed, attempt],
+    [attempt],
   );
-  const close = useCallback((id: string) => closeAll([id]), [closeAll]);
 
-  /** The rename in a tab ends: a changed name goes to the core. */
+  /** The session whose name is a field now: in its row of the tree, else in the room's bar while it is on the screen. */
+  const renaming = ui.dialog?.kind === "rename" ? ui.dialog.session : null;
+  const inTree = useCallback((id: string) => isOpen(layout, slotPlace, "agents", false) && hasRow(tree, sessions, folded, id), [layout, slotPlace, tree, sessions, folded]);
+  const renamedInTree = renaming !== null && inTree(renaming);
+  const renameNowhere = renaming !== null && !renamedInTree && renaming !== shown?.id;
+  useEffect(() => {
+    if (renameNowhere) dispatch({ type: "dialog", dialog: null, only: "rename" });
+  }, [renameNowhere]);
+
+  /** The rename ends: a changed name goes to the core. */
   const renamed = (id: string, name: string | null) => {
     dispatch({ type: "dialog", dialog: null, only: "rename" });
-    const s = ui.feed?.sessions.find((s) => s.id === id);
+    const s = sessions.find((s) => s.id === id);
     const next = name?.trim();
     if (s && next !== undefined && next !== (s.name ?? "")) attempt(core.rename(id, next));
   };
 
-  /** The commands of a tab's menu. */
-  const tabCommand = (group: Group, s: Session, c: TabCommand) => {
-    if (c === "rename") return dispatch({ type: "dialog", dialog: { kind: "rename", session: s.id } });
+  /** The commands of a session's menu. */
+  const sessionCommand = (s: Session, c: SessionCommand) => {
     dispatch({ type: "dialog", dialog: null });
-    if (c === "close") return close(s.id);
-    if (c === "closeOthers") return closeAll(group.sessions.filter((o) => o.id !== s.id).map((o) => o.id));
-    openNew(group.key, beside(group, s));
+    switch (c) {
+      case "rename":
+        if (!inTree(s.id)) dispatch({ type: "session", id: s.id }); // the bar has the field
+        return dispatch({ type: "dialog", dialog: { kind: "rename", session: s.id } });
+      case "close":
+        return close(s);
+      case "new": {
+        const { group, dir } = beside(s);
+        return openNew(group, dir);
+      }
+    }
   };
 
   /** Writes a new note: the draft as it was, or a new one about what the window shows now. */
@@ -552,6 +574,8 @@ export function App() {
     setAskFocus((n) => n + 1);
   }, [projectAt, inCode, code, askAt, toggleView, keysBack]);
 
+  const toSession = (id: string | null | undefined) => id && dispatch({ type: "session", id });
+
   const run = useCallback(
     (c: Command) => {
       switch (c.do) {
@@ -565,15 +589,15 @@ export function App() {
           return shown && dispatch({ type: "dialog", dialog: { kind: "rename", session: shown.id } });
         case "close":
           if (editingConfig) return void config.back();
-          return inCode ? closeFile(code.checkout()?.active ?? null) : shown && close(shown.id);
+          return inCode ? closeFile(code.checkout()?.active ?? null) : shown && close(shown);
         case "copy":
           return void pool.current?.shown()?.copy();
         case "paste":
           return void pool.current?.shown()?.paste();
         case "tab":
-          return inCode ? code.tab(c.index) : dispatch({ type: "tab", index: c.index });
+          return inCode ? code.tab(c.index) : toSession(seatOf(crew, c.index)?.id);
         case "step":
-          return inCode ? code.step(c.step) : dispatch({ type: "step", step: c.step });
+          return inCode ? code.step(c.step) : toSession(neighbor(members.map((s) => s.id), currentSession(ui)?.id ?? null, c.step));
         case "travel":
           return code.travel(c.step);
         case "save":
@@ -607,7 +631,7 @@ export function App() {
           return dispatch({ type: c.do });
       }
     },
-    [ui, shown, close, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey],
+    [ui, shown, crew, members, close, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey],
   );
 
   useEffect(() => {
@@ -643,6 +667,17 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [onSettings, ui.dialog, editingConfig, config.back]);
 
+  // Esc outside the terminal goes back to the main session; a field, a view and the terminal take their own Esc first.
+  useEffect(() => {
+    if (room !== "agents" || !mainId || ui.dialog) return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key !== "Escape" || ev.defaultPrevented || (ev.target as Element).closest?.(".terminals, input, textarea")) return;
+      dispatch({ type: "session", id: mainId });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [room, mainId, ui.dialog]);
+
   // Shift pressed twice opens Search Everywhere, as in JetBrains.
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
@@ -653,14 +688,17 @@ export function App() {
   }, [doubleShift, ui.dialog]);
 
   const all = groups(ui);
-  const sessions = ui.feed?.sessions ?? [];
   const counts = stateCounts(sessions);
   const place = group && room ? placeOf(group, checkoutSession(ui)) : { branch: "", dir: "" };
   const active = checkout.files.find((f) => f.path === checkout.active);
   const dialog = ui.dialog;
-  const about = dialog && "session" in dialog ? ui.feed?.sessions.find((s) => s.id === dialog.session) : undefined;
-  const ending = dialog?.kind === "close" ? sessions.filter((s) => dialog.sessions.includes(s.id)) : [];
+  const about = dialog && "session" in dialog ? sessions.find((s) => s.id === dialog.session) : undefined;
   const dismiss = () => dispatch({ type: "dialog", dialog: null });
+  /** The checkouts that New session offers; a note goes to a session in its own Project. */
+  const startOf = (d: { group: string; dir?: string; note?: string }) => {
+    const to = all.find((g) => g.key === d.group) ?? null;
+    return startPlaces(to, d.note === undefined ? crewOf(tree, to, null).agent : undefined, ui.feed?.projects ?? [], d.dir);
+  };
   const openNoteOf = (id: string | undefined) => notes.find((n) => n.id === id && !n.sent);
   const editing = dialog?.kind === "note" ? openNoteOf(dialog.note) : undefined;
   const sending = dialog?.kind === "send" ? openNoteOf(dialog.note) : undefined;
@@ -762,6 +800,7 @@ export function App() {
               frame={frame}
               core={core}
               tree={agents.tree}
+              view={tree}
               error={agents.error}
               live={sessions}
               home={params.home}
@@ -777,6 +816,9 @@ export function App() {
                 dispatch({ type: "session", id });
                 if (id === shown?.id) keysBack(); // another session takes the keys when it shows
               }}
+              renaming={renamedInTree ? renaming : null}
+              onRenamed={renamed}
+              onMenu={(id, at) => dispatch({ type: "dialog", dialog: { kind: "sessionMenu", session: id, x: at.x, y: at.y } })}
               onRepository={(project) => {
                 dispatch({ type: "code", group: project, main: true });
                 code.focus();
@@ -838,6 +880,21 @@ export function App() {
             </Region>
           )
         );
+      case "activity":
+        return (
+          <Region name="Activity" onReload={reload}>
+            <ActivityTool
+              frame={frame}
+              tree={agents.tree}
+              error={agents.error}
+              agent={crew.agent?.name}
+              members={followed}
+              live={sessions}
+              home={params.home}
+              onSession={(id) => dispatch({ type: "session", id })}
+            />
+          </Region>
+        );
       case "ask":
         return askAt && <Region name="Ask about code" place={askAt.dir} onReload={reload}>{askView(frame, askAt)}</Region>;
     }
@@ -889,10 +946,11 @@ export function App() {
             waiting={counts.waiting}
             rooms={
               room && group?.project
-                ? { room: ui.room, waiting: stateCounts(group.sessions).waiting, changed: changeTotals?.files ?? 0, onRoom: (room) => dispatch({ type: "room", room }) }
+                ? { room: ui.room, waiting: stateCounts(members).waiting, changed: changeTotals?.files ?? 0, onRoom: (room) => dispatch({ type: "room", room }) }
                 : null
             }
             onSwitch={() => dispatch({ type: "dialog", dialog: { kind: "switch" } })}
+            onNew={() => run({ do: "new" })}
             onSearch={() => dispatch({ type: "dialog", dialog: { kind: "everywhere" } })}
             onNote={openNote}
             onNextWaiting={nextWaiting}
@@ -969,21 +1027,15 @@ export function App() {
                   onOpen={openConfig}
                 />
               )}
-              {room === "agents" && group && (
-                <Tabs
-                  group={group}
-                  current={shown?.id ?? null}
+              {shown && (
+                <RoomBar
+                  crew={crew}
+                  session={shown}
                   home={params.home}
-                  onSelect={(id) => dispatch({ type: "session", id })}
-                  onClose={close}
-                  renaming={dialog?.kind === "rename" ? dialog.session : null}
-                  onRename={(id) => dispatch({ type: "dialog", dialog: { kind: "rename", session: id } })}
-                  onRenamed={renamed}
-                  onMenu={(id, x, y) => dispatch({ type: "dialog", dialog: { kind: "tabMenu", session: id, x, y } })}
-                  onNew={() => openNew(group.key, checkoutSession(ui)?.worktree)}
-                  newRef={newButton}
-                  newOpen={dialog?.kind === "new"}
-                  changes={group.project ? changeTotals : null}
+                  renaming={renaming === shown.id && !renamedInTree}
+                  onRenamed={(name) => renamed(shown.id, name)}
+                  onMain={() => toSession(mainId)}
+                  changes={changeTotals}
                   onReview={reviewAll}
                 />
               )}
@@ -1077,7 +1129,7 @@ export function App() {
               sessions,
               notes,
               settings: settingHits,
-              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode, session: !!shown, file: inCode && !!checkout.active }),
+              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode, session: !!shown, agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active }),
             }}
             files={projectAt ? { project: projectAt.project, load: () => core.paths(projectAt.project, projectAt.dir) } : null}
             symbols={
@@ -1141,9 +1193,9 @@ export function App() {
         {dialog?.kind === "new" && (
           <NewSession
             core={core}
-            group={all.find((g) => g.key === dialog.group) ?? null}
+            from={startOf(dialog)}
+            sessions={sessions}
             preferred={dialog.dir}
-            at={dialog.at}
             home={params.home}
             forNote={dialog.note !== undefined}
             firstKind={page.sessionKind}
@@ -1223,11 +1275,11 @@ export function App() {
         {dialog?.kind === "viewMenu" && (
           <Menu label={`Move ${viewOf(dialog.view).title}`} caption={`Move ${viewOf(dialog.view).title} to`} at={{ x: dialog.x, y: dialog.y }} items={viewMenu(dialog.view)} onDismiss={dismiss} />
         )}
-        {dialog?.kind === "tabMenu" && about && group && (
+        {dialog?.kind === "sessionMenu" && about && (
           <Menu
-            label={`The tab of ${tabTitle(about)}`}
+            label={`The session ${tabTitle(about)}`}
             at={{ x: dialog.x, y: dialog.y }}
-            items={tabMenu(group, about).map(({ command, ...entry }): MenuItem => ({ ...entry, run: () => tabCommand(group, about, command) }))}
+            items={sessionMenu(about).map(({ command, ...entry }): MenuItem => ({ ...entry, run: () => sessionCommand(about, command) }))}
             onDismiss={dismiss}
           />
         )}
@@ -1242,12 +1294,12 @@ export function App() {
             onDismiss={dismiss}
           />
         )}
-        {dialog?.kind === "close" && ending.length > 0 && (
+        {dialog?.kind === "close" && about && (
           <CloseDialog
-            sessions={ending}
+            session={about}
             onClose={() => {
               dismiss();
-              attempt(Promise.all(ending.map((s) => core.close(s.id))));
+              attempt(core.close(about.id));
             }}
             onDismiss={dismiss}
           />

@@ -30,6 +30,8 @@
 .atree .gh:hover .gfold, .atree .to-main:focus-visible + .gfold, .atree .folded .gfold { opacity: 1; }
 .atree .gfold:hover { color: var(--color-ink); background: var(--color-paper-4); }
 .atree .gfold svg { width: 14px; height: 14px; }
+/* The main session's name as a field, over the header's second line. */
+.atree .gfield { position: absolute; left: 20px; right: 10px; bottom: 3px; display: flex; }
 
 /* A session: its mark, its name and at most one word. Each mark has a slot of 10 px, so a larger one moves no text. */
 .atree .grows { padding-top: 2px; }

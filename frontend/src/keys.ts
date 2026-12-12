@@ -6,7 +6,9 @@ export type Command =
   | { do: "switch" | "new" | "close" | "board" | "search" | "nextWaiting" | "copy" | "paste" | "rename" | "note" | "room" | "save" | "recent" | "everywhere" | "addProject" | "resetLayout" | "settings" | "settingsFile" }
   /** Opens a view in the place, or folds it. */
   | { do: "view"; view: ViewId }
+  /** The Agent's main session, or another of its sessions, by its place from 0; in the code room, a file's tab. */
   | { do: "tab"; index: number }
+  /** The session after the one on the screen, or before it; in the code room, the file. */
   | { do: "step"; step: 1 | -1 }
   /** The next change of a review, or the one before. */
   | { do: "change"; step: 1 | -1 }
@@ -32,6 +34,7 @@ const withCtrlShift: Record<string, Command> = {
   Digit1: { do: "view", view: "agents" },
   Digit2: { do: "view", view: "files" },
   Digit3: { do: "view", view: "changes" },
+  Digit4: { do: "view", view: "activity" },
   KeyY: { do: "view", view: "ask" },
   Space: { do: "room" },
   Tab: { do: "step", step: -1 },

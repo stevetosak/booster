@@ -1,11 +1,11 @@
-import { Ellipsis, FolderTree, GitCompare, Layers, MessageCircleQuestion, Network, PanelBottomClose, PanelLeftClose, PanelRightClose, type LucideIcon } from "lucide-react";
+import { Activity, Ellipsis, FolderTree, GitCompare, Layers, MessageCircleQuestion, Network, PanelBottomClose, PanelLeftClose, PanelRightClose, type LucideIcon } from "lucide-react";
 import { useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { keepFocus } from "./input";
 import { clampSize, openIn, serves, type Layout, type Sizes } from "./layout";
 import type { Point } from "./popup";
 import { sideOf, titled, viewOf, type Place, type Slot, type ViewId } from "./views";
 
-export const viewIcons: Record<ViewId, LucideIcon> = { agents: Network, projects: Layers, files: FolderTree, changes: GitCompare, ask: MessageCircleQuestion };
+export const viewIcons: Record<ViewId, LucideIcon> = { agents: Network, projects: Layers, files: FolderTree, changes: GitCompare, activity: Activity, ask: MessageCircleQuestion };
 
 const foldIcons: Record<"left" | "right" | "bottom", LucideIcon> = { left: PanelLeftClose, right: PanelRightClose, bottom: PanelBottomClose };
 
@@ -37,6 +37,7 @@ export interface FrameOf {
  */
 export function ViewFrame({
   view,
+  of,
   frame,
   acts,
   className,
@@ -44,6 +45,8 @@ export function ViewFrame({
   children,
 }: {
   view: ViewId;
+  /** Whose it is, beside the title. */
+  of?: string;
   frame: FrameOf;
   acts?: ReactNode;
   className?: string;
@@ -55,7 +58,10 @@ export function ViewFrame({
   return (
     <section className={className ? `slot-view ${className}` : "slot-view"} aria-label={v.title} onKeyDown={onKeyDown}>
       <header onMouseDown={keepFocus}>
-        <h2>{v.title}</h2>
+        <h2>
+          {v.title}
+          {of && <span className="of">{of}</span>}
+        </h2>
         <span className="acts">
           {acts}
           <button

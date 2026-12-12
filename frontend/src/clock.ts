@@ -9,3 +9,14 @@ export function useNow(period: number): Date {
   }, [period]);
   return now;
 }
+
+/** The time now, read again only when the day changes, for what names the days. */
+export function useToday(): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const t = setTimeout(() => setNow(new Date()), midnight.getTime() - Date.now() + 1000);
+    return () => clearTimeout(t);
+  }, [now]);
+  return now;
+}

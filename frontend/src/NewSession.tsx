@@ -1,11 +1,12 @@
 import { Bot, Folder, GitBranch, Pi, Plus, SquareTerminal, type LucideIcon } from "lucide-react";
+import type { StartPlaces } from "./crew";
 import { useRef, useState, type KeyboardEvent } from "react";
 import type { Core, Kind, Session } from "./core";
 import { FolderLine, useFolders } from "./FolderField";
 import { firstText, parentOf, startDir } from "./folders";
 import { keepFocus, takeKey } from "./input";
-import { kindNames, placesOf, shortDir, type Group } from "./model";
-import { Anchored, moved, useSelectedInView, type Point } from "./popup";
+import { kindNames, shortDir } from "./model";
+import { Anchored, moved, useSelectedInView } from "./popup";
 
 const allKinds: Kind[] = ["claude", "pi", "shell"];
 
@@ -13,8 +14,10 @@ const kindIcons: Record<Kind, LucideIcon> = { claude: Bot, pi: Pi, shell: Square
 
 interface Props {
   core: Pick<Core, "folders" | "recent" | "addProject">;
-  /** A Project offers its checkouts; Folders, or none, a folder to type. */
-  group: Group | null;
+  /** The checkouts to choose from, the one on the screen first; none asks for a folder. */
+  from: StartPlaces | null;
+  /** Every running session, for how many run where. */
+  sessions: Session[];
   /** The folder to offer first. */
   preferred?: string;
   home: string;
@@ -23,8 +26,6 @@ interface Props {
   /** What runs, chosen when the menu opens; the first kind when it cannot run here. */
   firstKind?: Kind;
   now: Date;
-  /** The point it drops from, under the + of the tab strip; none puts it at the top of the window with its title. */
-  at?: Point;
   onStart(kind: Kind, dir: string): void;
   onDismiss(): void;
 }
@@ -35,15 +36,16 @@ export function sessionsHere(sessions: Session[], kind: Kind, dir: string, inPro
 }
 
 /**
- * Starts a session: a menu that drops from the + of the tab strip. In a
- * Project the checkouts are chips on top, the one on the screen first, and a
- * digit starts what runs at once; in Folders a folder field with its
- * completion takes their place, Tab turns what runs and Enter starts it.
+ * Starts a session: a menu at the top of the window. The checkouts of the
+ * Agent's repositories, or of a Project that no Agent owns, are chips on top,
+ * the one on the screen first, and a digit starts what runs at once; in Folders
+ * a folder field with its completion takes their place, Tab turns what runs and
+ * Enter starts it.
  */
-export function NewSession({ core, group, preferred, home, forNote, firstKind, now, at, onStart, onDismiss }: Props) {
+export function NewSession({ core, from, sessions, preferred, home, forNote, firstKind, now, onStart, onDismiss }: Props) {
   const kinds = forNote ? allKinds.filter((k) => k !== "shell") : allKinds;
   const [kind, setKind] = useState(() => Math.max(0, firstKind ? kinds.indexOf(firstKind) : 0));
-  const places = group?.project ? placesOf(group.project, preferred) : null;
+  const places = from?.places;
   const folders = useFolders(core, home, firstText(preferred ?? home, home), !places);
   const [chosen, choose] = useState(0);
   const list = useRef<HTMLDivElement>(null);
@@ -53,7 +55,7 @@ export function NewSession({ core, group, preferred, home, forNote, firstKind, n
   const start = (k: number) => {
     if (dir && kinds[k]) onStart(kinds[k], dir);
   };
-  const here = (k: Kind) => (dir ? sessionsHere(group?.sessions ?? [], k, dir, !!places) : 0);
+  const here = (k: Kind) => (dir ? sessionsHere(sessions, k, dir, !!places) : 0);
   const turn = (n: number, step: number) => (n + step + kinds.length) % kinds.length;
   const repository = !places && folders.rows[folders.at]?.repo && !folders.rows[folders.at].project;
   const hint = places
@@ -83,21 +85,20 @@ export function NewSession({ core, group, preferred, home, forNote, firstKind, n
   };
 
   return (
-    <Anchored label="New session" at={at} className={places ? "new-session" : "new-session wide"} onDismiss={onDismiss} onKeyDown={key}>
-      {(!at || forNote) && (
-        <div className="title">
-          <Plus />
-          <span>
-            New session in <strong>{group?.project ? group.name : "a folder"}</strong>
-            {forNote ? ", with the note as its first prompt" : ""}
-          </span>
-        </div>
-      )}
+    <Anchored label="New session" className="new-session" onDismiss={onDismiss} onKeyDown={key}>
+      <div className="title">
+        <Plus />
+        <span>
+          New session in <strong>{from?.name ?? "a folder"}</strong>
+          {forNote ? ", with the note as its first prompt" : ""}
+        </span>
+      </div>
       {places ? (
         <div className="where" role="group" aria-label="Checkout" onMouseDown={keepFocus}>
           {places.map((p, i) => (
             <button key={p.dir} type="button" tabIndex={-1} aria-pressed={i === place} title={shortDir(p.dir, home)} onClick={() => choose(i)}>
               <GitBranch />
+              {p.repository && <span className="of">{p.repository}</span>}
               <span className="name">{p.label}</span>
             </button>
           ))}

@@ -1,6 +1,6 @@
 /** What the tests make the feed from. */
 
-import type { AgentStatus, Project, Session } from "./core";
+import type { AgentsTree, AgentStatus, Project, Session, TreeAgent, TreeNode, TreeThread } from "./core";
 
 /** A session as "id@project:state"; no state is a shell. */
 export function session(text: string): Session {
@@ -16,3 +16,18 @@ export function project(name: string, ...worktrees: string[]): Project {
   const dirs = [`/p/${name}`, ...worktrees.map((w) => `/p/${name}-${w}`)];
   return { name, dir: dirs[0], worktrees: dirs.map((dir, i) => ({ dir, branch: i === 0 ? "main" : worktrees[i - 1] })) };
 }
+
+/** A session's place in the Agents tree. */
+export const node = (id: string, more: Partial<TreeNode> = {}): TreeNode => ({ id, started: [], ...more });
+
+/** A thread that infra received from work and took at 10:20 UTC. */
+export const thread = (id: string, more: Partial<TreeThread> = {}): TreeThread => ({
+  id, summary: `summary ${id}`, from: { agent: "work" }, to: "infra", status: "taken", hops: 1, last: { verb: "take", by: "infra", at: "2026-12-12T10:20:00Z" }, workers: [], ...more,
+});
+
+/** An Agent that owns the Project of its name. */
+export const agent = (name: string, more: Partial<TreeAgent> = {}): TreeAgent => ({
+  name, store: `h/o/${name}`, systems: [], workers: [], threads: [], yours: [], repositories: [{ key: `h/o/${name}`, project: name, dir: `/p/${name}` }], activity: [], ...more,
+});
+
+export const tree = (agents: TreeAgent[], folders: TreeNode[] = [], more: Partial<AgentsTree> = {}): AgentsTree => ({ agents, folders, activity: [], readAt: "", problems: [], errors: [], ...more });

@@ -74,7 +74,7 @@ func TestStartsNameTheirStarterAlsoOfAnEndedSession(t *testing.T) {
 	expect(t, w.activity(t, "kalfa"), "01 12:30 start gone by m in kalfa", "01 12:01 start w by m in booster", "01 12:00 start m in kalfa")
 	expect(t, w.activity(t, "infra"))
 	expect(t, w.activity(t, "none"), "01 12:03 start f in elsewhere")
-	if e := w.tree(t).Agents[1].Activity[0]; e.Session.Name != "The nudge's wording" || e.Session.Role != kalfa.RoleWorker || e.By.Role != kalfa.RoleMain {
+	if e := w.tree(t).Agents[1].Activity[0]; e.Session.Name != "The nudge's wording" || e.Session.Role != kalfa.RoleWorker || e.By.Role != kalfa.RoleMain || e.By.Agent != "kalfa" {
 		t.Errorf("the start of the ended session: %+v by %+v", e.Session, e.By)
 	}
 }

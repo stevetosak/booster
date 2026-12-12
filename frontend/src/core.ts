@@ -243,6 +243,8 @@ export interface AgentsTree extends Reading {
   /** In the registry's order. */
   agents: TreeAgent[];
   folders: TreeNode[];
+  /** What the sessions that no Agent owns did. */
+  activity: ActivityEvent[];
 }
 
 export interface TreeAgent {
@@ -259,6 +261,47 @@ export interface TreeAgent {
   /** The sessions the Operator started. */
   yours: TreeNode[];
   repositories: TreeRepository[];
+  /** What its sessions did, the newest first. */
+  activity: ActivityEvent[];
+}
+
+/** One thing that an Agent's sessions did. */
+export interface ActivityEvent {
+  kind: "start" | "section" | "task" | "thread";
+  /** When it happened. kalfa may know only its day, or neither. */
+  at?: string;
+  /** YYYY-MM-DD, in place of at. */
+  day?: string;
+  /** The session that started, that did the Task's work, or that is on the thread for the Agent. */
+  session?: ActivityActor;
+  /** The session that started it. */
+  by?: ActivityActor;
+  /** Where it started: a Project, or a folder's name. */
+  place?: string;
+  /** The Task's goal, in short. */
+  task?: string;
+  section?: string;
+  thread?: ThreadEvent;
+}
+
+/** A session of an event, with what is known of one that ended. */
+export interface ActivityActor {
+  id: string;
+  kind?: Kind;
+  /** The Agent it works for. */
+  agent?: string;
+  role?: AgentRole;
+  name?: string;
+}
+
+/** One move of a request thread, by an Agent or "operator". */
+export interface ThreadEvent {
+  id: string;
+  summary: string;
+  from: string;
+  to: string;
+  verb: string;
+  by: string;
 }
 
 /** One session, and the sessions it started. */

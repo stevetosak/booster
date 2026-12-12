@@ -49,10 +49,11 @@ type Event struct {
 // Actor is a session in an Event. The feed names one that lives; of one that
 // ended, what is known is here.
 type Actor struct {
-	ID   string       `json:"id"`
-	Kind session.Kind `json:"kind,omitempty"`
-	Role string       `json:"role,omitempty"`
-	Name string       `json:"name,omitempty"`
+	ID    string       `json:"id"`
+	Kind  session.Kind `json:"kind,omitempty"`
+	Agent string       `json:"agent,omitempty"`
+	Role  string       `json:"role,omitempty"`
+	Name  string       `json:"name,omitempty"`
 }
 
 // ThreadEvent is one move of a request thread.
@@ -110,7 +111,7 @@ func newHistorian(p *placer, all []session.Info, past *activity.Log) *historian 
 }
 
 func actorOf(s session.Info) Actor {
-	return Actor{ID: s.ID, Kind: s.Kind, Role: s.KalfaRole, Name: cmp.Or(s.Name, s.Title)}
+	return Actor{ID: s.ID, Kind: s.Kind, Agent: s.KalfaAgent, Role: s.KalfaRole, Name: cmp.Or(s.Name, s.Title)}
 }
 
 func (h *historian) actor(id string) *Actor {

@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Note, Session } from "./core";
-import { kindNames, needsConfirm, sessionState, shortDir, statusText, tabTitle } from "./model";
+import { kindNames, sessionState, shortDir, statusText, tabTitle } from "./model";
 import { moved, Overlay } from "./popup";
 import { StateMark } from "./StateMark";
 
@@ -9,46 +9,26 @@ function Dialog(props: { label: string; onDismiss(): void; onKeyDown?(ev: Keyboa
   return <Overlay className="dialog" {...props} />;
 }
 
-/** Asks before agents that work or wait end: one session, or the others of a tab strip. */
-export function CloseDialog({ sessions, onClose, onDismiss }: { sessions: Session[]; onClose(): void; onDismiss(): void }) {
-  const one = sessions.length === 1 ? sessions[0] : null;
+/** Asks before an agent that works or waits ends. */
+export function CloseDialog({ session, onClose, onDismiss }: { session: Session; onClose(): void; onDismiss(): void }) {
   return (
     <Dialog
-      label={one ? "End the session" : "End the sessions"}
+      label="End the session"
       onDismiss={onDismiss}
       onKeyDown={(ev) => {
         if (ev.key === "Enter") onClose();
       }}
     >
-      {one ? (
-        <>
-          <h3>End “{tabTitle(one)}”?</h3>
-          <p>
-            {kindNames[one.kind]} is {statusText(one.status)}.
-          </p>
-        </>
-      ) : (
-        <>
-          <h3>End {sessions.length} sessions?</h3>
-          <ul className="choices">
-            {sessions.filter(needsConfirm).map((s) => (
-              <li key={s.id}>
-                <StateMark state={sessionState(s)} />
-                <span className="name">{tabTitle(s)}</span>
-                <span className="muted">
-                  {kindNames[s.kind]} is {statusText(s.status)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      <h3>End “{tabTitle(session)}”?</h3>
+      <p>
+        {kindNames[session.kind]} is {statusText(session.status)}.
+      </p>
       <div className="dialog-actions">
         <button tabIndex={-1} className="btn" onClick={onDismiss}>
-          {one ? "Keep it (Esc)" : "Keep them (Esc)"}
+          Keep it (Esc)
         </button>
         <button tabIndex={-1} className="btn danger" onClick={onClose}>
-          {one ? "End it (Enter)" : "End them (Enter)"}
+          End it (Enter)
         </button>
       </div>
     </Dialog>
