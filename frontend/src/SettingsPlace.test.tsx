@@ -1,0 +1,77 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, test } from "vitest";
+import type { Theme, ThemesState } from "./core";
+import { readLayout } from "./layout";
+import { settingDefs } from "./pageSettings";
+import { SettingsPlace } from "./SettingsPlace";
+
+const theme = (id: string, name: string, own = false): Theme => ({ id, name, own, colors: { paper: "#111" }, terminal: {}, syntax: {} });
+const dark = theme("tosak-dark", "tosak Dark");
+const noop = () => {};
+
+function html(settings: Record<string, unknown>, themes: ThemesState = { themes: [dark, theme("mine", "Mine", true)] }, shown = dark, at: { key: string } | null = null) {
+  return renderToStaticMarkup(
+    <SettingsPlace
+      defs={settingDefs}
+      settings={settings}
+      file="~/.config/booster/settings.json"
+      themes={themes}
+      theme={shown}
+      layout={readLayout(settings.layout)}
+      at={at}
+      onSet={noop}
+      onDefault={noop}
+      onViewMenu={noop}
+      onResetLayout={noop}
+      onMakeTheme={noop}
+      onOpen={noop}
+    />,
+  );
+}
+
+/** The row of a setting. */
+const row = (page: string, key: string) => page.split("data-setting=").find((part) => part.startsWith(`"${key}"`))!;
+
+test("every setting of the schema has a row with a control", () => {
+  const page = html({});
+  for (const d of settingDefs) expect(row(page, d.key), d.key).toMatch(/<button|<input/);
+  expect(page.match(/<h2>[^<]*/g)?.map((h) => h.slice(4))).toEqual(["Appearance", "Layout", "Agents", "Ask about code", "Editor", "Terminal"]);
+});
+
+test("each control shows the value in use, and Default only for a value the file names", () => {
+  const page = html({ "editor.autosave": false, "ask.effort": "high", "terminal.fontSize": 18 });
+  expect(row(page, "editor.autosave")).toContain('role="switch" aria-checked="false"');
+  expect(row(page, "ask.effort")).toContain('aria-pressed="true">high');
+  expect(row(page, "terminal.fontSize")).toContain('value="18"');
+  expect(row(page, "terminal.fontSize")).toContain("Back to the default: 14 px");
+  expect(row(page, "ask.model")).toContain('aria-pressed="true">Opus');
+  expect(row(page, "ask.model")).not.toContain("Back to the default");
+});
+
+describe("the themes", () => {
+  test("one card each, the chosen one pressed, and only the Operator's own with a button to edit it", () => {
+    const page = row(html({ theme: "mine" }, undefined, theme("mine", "Mine", true)), "theme");
+    expect(page.match(/aria-pressed="(true|false)"/g)).toEqual(['aria-pressed="false"', 'aria-pressed="true"']);
+    expect(page.match(/title="Edit [^"]*"/g)).toEqual(['title="Edit mine.json"']);
+    expect(page).toContain("Make a theme from Mine");
+  });
+  test("a theme that is gone and a file that is no theme say so", () => {
+    const page = row(html({ theme: "old" }, { themes: [dark], faults: [{ file: "old.json", fault: "line 2, column 1" }] }), "theme");
+    expect(page).toContain("The settings name old, which is no theme now, so tosak Dark is in use.");
+    expect(page).toContain("old.json is no theme: line 2, column 1");
+  });
+});
+
+test("each view shows the slot it is in", () => {
+  const page = row(html({ layout: { slots: { bottom: ["files"] } } }), "layout");
+  expect(page).toMatch(/Files<\/span><button[^>]*>The bottom panel/);
+  expect(page).toMatch(/Ask about code<\/span><button[^>]*>Right, top/);
+});
+
+test("the list of groups marks the first one, or the one of the setting to show", () => {
+  const marked = (page: string) => page.match(/aria-current="true">([^<]*)/)?.[1];
+  expect(marked(html({}))).toBe("Appearance");
+  const at = html({}, undefined, undefined, { key: "terminal.scrollback" });
+  expect(marked(at)).toBe("Terminal");
+  expect(at.match(/class="setting found" data-setting="([^"]*)"/)?.[1]).toBe("terminal.scrollback");
+});

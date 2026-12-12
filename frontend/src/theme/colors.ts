@@ -7,7 +7,11 @@
 let pixel: CanvasRenderingContext2D | null | undefined;
 
 export function tokenColor(token: string, fallback: string, alpha = 1): string {
-  const value = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+  return cssColor(getComputedStyle(document.documentElement).getPropertyValue(token).trim(), fallback, alpha);
+}
+
+/** A CSS colour, such as a theme's oklch(), as rgb() or rgba(). */
+export function cssColor(value: string, fallback: string, alpha = 1): string {
   pixel ??= document.createElement("canvas").getContext("2d", { willReadFrequently: true });
   if (!pixel) return fallback;
   pixel.clearRect(0, 0, 1, 1);

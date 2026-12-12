@@ -16,6 +16,7 @@ export interface NoteGroup {
  */
 export function contextOf(view: View, shown: Session | null, home: string, file?: { path: string; dir: string }): string {
   if (view === "board") return "the Board";
+  if (view === "settings") return "Settings";
   if (file) return `the file "${file.path}" (in ${shortDir(file.dir, home)})`;
   if (!shown) return "";
   return `the session "${tabTitle(shown)}" (${kindNames[shown.kind]} in ${shortDir(shown.worktree ?? shown.dir, home)})`;

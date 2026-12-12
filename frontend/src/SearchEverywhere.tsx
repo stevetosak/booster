@@ -1,7 +1,7 @@
-import { Box, Braces, FileCode, NotebookPen, Search, SquareFunction, Variable, Zap } from "lucide-react";
+import { Box, Braces, FileCode, NotebookPen, Search, Settings2, SquareFunction, Variable, Zap } from "lucide-react";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { FoundSymbol } from "./codeRoom";
-import { scopeNames, scopesOf, sectionsOf, symbolMark, type Row, type Scope, type Sources } from "./everywhere";
+import { scopeNames, scopesOf, sectionsOf, symbolMark, type Row, type Scope, type SettingHit, type Sources } from "./everywhere";
 import { keepFocus, takeKey } from "./input";
 import { Marked, moved, Overlay, useSelectedInView } from "./popup";
 import { StateMark } from "./StateMark";
@@ -27,11 +27,12 @@ interface Props {
   files: FileSource | null;
   symbols: SymbolSource | null;
   now: Date;
+  /** Opens a row; a switch of the settings flips, and the popup stays. */
   onChoose(row: Row): void;
   onDismiss(): void;
 }
 
-/** Search Everywhere: the Projects, the current Project's files, the sessions, the notes and the actions. */
+/** Search Everywhere: the Projects, the current Project's files, the sessions, the notes, the settings and the actions. */
 export function SearchEverywhere({ sources, files, symbols, now, onChoose, onDismiss }: Props) {
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<Scope>("all");
@@ -139,7 +140,7 @@ export function SearchEverywhere({ sources, files, symbols, now, onChoose, onDis
           value={query}
           spellCheck={false}
           autoComplete="off"
-          placeholder={scope === "symbols" ? `Symbols of ${symbolsOf}` : files ? `Projects, files of ${files.project}, sessions, notes, actions` : "Projects, sessions, notes, actions"}
+          placeholder={scope === "symbols" ? `Symbols of ${symbolsOf}` : files ? `Projects, files of ${files.project}, sessions, notes, settings, actions` : "Projects, sessions, notes, settings, actions"}
           onChange={(ev) => {
             setQuery(ev.target.value);
             setAt(0);
@@ -161,6 +162,7 @@ export function SearchEverywhere({ sources, files, symbols, now, onChoose, onDis
                   <span className="where end">
                     <Marked text={row.where} marks={row.whereMarks} />
                   </span>
+                  {row.kind === "setting" && <SettingValue setting={row.setting} />}
                 </button>
               );
             })}
@@ -173,11 +175,28 @@ export function SearchEverywhere({ sources, files, symbols, now, onChoose, onDis
         {rows.length === 0 && (scope === "files" ? paths : scope === "symbols" ? found && !asking : true) && <p className="nothing">{matched.trim() ? `Nothing matches “${matched.trim()}”.` : "Nothing to show."}</p>}
       </div>
       <footer>
-        <span>Enter opens</span>
+        <span>{enterOf(rows[sel])}</span>
         <span>Tab changes the scope</span>
         <span>Esc closes</span>
       </footer>
     </Overlay>
+  );
+}
+
+/** What Enter does with the selected row. */
+function enterOf(row: Row | undefined): string {
+  if (row?.kind !== "setting") return "Enter opens";
+  return row.setting.on === undefined ? "Enter opens Settings there" : "Enter flips the switch";
+}
+
+/** A setting's value now: a switch as its control shows it. */
+function SettingValue({ setting }: { setting: SettingHit }) {
+  if (setting.on === undefined) return setting.value ? <span className="value">{setting.value}</span> : null;
+  return (
+    <span className="value">
+      {setting.value}
+      <span className="switch" aria-hidden="true" aria-checked={setting.on} />
+    </span>
   );
 }
 
@@ -192,6 +211,8 @@ function RowMark({ row }: { row: Row }) {
       return <SymbolIcon kind={row.symbol.kind} />;
     case "note":
       return <NotebookPen />;
+    case "setting":
+      return <Settings2 />;
     case "action":
       return <Zap />;
   }

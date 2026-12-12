@@ -179,7 +179,7 @@ the screen, so the Board and Folders have none. Every group matches with VS
 Code's fuzzyScorer, which the editor's packages carry. Symbols are the
 checkout's own, from its language servers; they show only in their own tab,
 since a search starts the servers it asks. Settings finds each setting, and
-Enter on a switch flips it there. Output searches what the place's sessions
+Enter on a switch flips it there; All shows settings only for a query. Output searches what the place's sessions
 said, from their transcripts, since a fullscreen agent leaves no scrollback in
 its terminal, and Enter opens the transcript read-only at the hit. Prefixes in
 the field were rejected for the tabs. The
@@ -397,10 +397,14 @@ booster's settings live in one JSON file, `~/.config/booster/settings.json`,
 which the core keeps and watches: a change in the window writes it at once,
 and a hand edit shows in the window at once. **Settings** is a place of its
 own: its groups on the left (Appearance, Layout, Agents, Ask about code,
-Files, Editor, Terminal), a search field, and each setting with its name, a
-line that says what it does, and its control (a switch, a choice, a number, a
-path). Open the file shows the JSON in the editor, with completion and checks
-from its schema. Rejected: the file alone, and the page alone.
+Editor, Terminal, and a group only once a setting of it works), a search
+field, and each setting with its name, a line that says what it does, and its
+control (a switch, a choice, a number, a path). Open the file shows the JSON
+in an editor in the place of the list, with completion and checks from its
+schema, and a theme's file opens there too. Esc goes back one step, from the
+file to the list and from the list to the view before; inside the text Esc is
+the editor's own, as in the code room. Rejected: the file alone, and the page
+alone.
 
 A **setting** chooses among what booster ships: a switch, a value, a choice, a
 path, a theme, the slot of a view. It brings no code, and its default works. A

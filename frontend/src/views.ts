@@ -4,8 +4,8 @@
 export const slots = ["leftTop", "leftBottom", "rightTop", "rightBottom", "bottom"] as const;
 export type Slot = (typeof slots)[number];
 
-/** The places that remember which views are open: the Board, and a Project's two rooms. */
-export const places = ["board", "agents", "code"] as const;
+/** The places that remember which views are open: the Board, a Project's two rooms, and Settings. */
+export const places = ["board", "agents", "code", "settings"] as const;
 export type Place = (typeof places)[number];
 
 export type ViewId = "projects" | "files" | "changes" | "ask";
@@ -17,7 +17,7 @@ export interface ViewInfo {
   keys: string;
   /** The slot it starts in, and goes back to when the layout puts it in none. */
   home: Slot;
-  /** It serves only a Project's rooms: on the Board and in Folders it leaves the stripe. */
+  /** It serves only a Project's rooms: on the Board, in Folders and in Settings it leaves the stripe. */
   project: boolean;
 }
 

@@ -3,7 +3,7 @@
 import type { ViewId } from "./views";
 
 export type Command =
-  | { do: "switch" | "new" | "close" | "board" | "search" | "nextWaiting" | "copy" | "paste" | "rename" | "note" | "room" | "save" | "recent" | "everywhere" | "addProject" | "resetLayout" }
+  | { do: "switch" | "new" | "close" | "board" | "search" | "nextWaiting" | "copy" | "paste" | "rename" | "note" | "room" | "save" | "recent" | "everywhere" | "addProject" | "resetLayout" | "settings" | "settingsFile" }
   /** Opens a view in the place, or folds it. */
   | { do: "view"; view: ViewId }
   | { do: "tab"; index: number }
@@ -48,6 +48,8 @@ export function commandOf(k: Key): Command | null {
   // The window takes them only in the code room: in a terminal they belong to the program.
   if (k.ctrlKey && !k.shiftKey && !k.altKey && k.code === "KeyS") return { do: "save" };
   if (k.ctrlKey && !k.shiftKey && !k.altKey && k.code === "KeyE") return { do: "recent" };
+  // GNOME's key for Preferences; a terminal has no code for it.
+  if (k.ctrlKey && !k.shiftKey && !k.altKey && k.code === "Comma") return { do: "settings" };
   // The window takes it only in a review: elsewhere it belongs to the program.
   if (k.code === "F7" && !k.ctrlKey && !k.altKey) return { do: "change", step: k.shiftKey ? -1 : 1 };
   if (k.code === "F4" && !k.ctrlKey && !k.altKey && !k.shiftKey) return { do: "edit" };

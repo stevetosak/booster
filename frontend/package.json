@@ -22,6 +22,7 @@
     "@codingame/monaco-vscode-ini-default-extension": "37.6.1",
     "@codingame/monaco-vscode-javascript-default-extension": "37.6.1",
     "@codingame/monaco-vscode-json-default-extension": "37.6.1",
+    "@codingame/monaco-vscode-json-language-features-default-extension": "37.6.1",
     "@codingame/monaco-vscode-languages-service-override": "37.6.1",
     "@codingame/monaco-vscode-make-default-extension": "37.6.1",
     "@codingame/monaco-vscode-markdown-basics-default-extension": "37.6.1",

@@ -1,7 +1,7 @@
 /**
  * When the code room's language servers run. A server runs per checkout and
  * language while the page needs it: the first open file of its language, or
- * a search of the checkout's symbols, starts it, and it ends idleStop after
+ * a search of the checkout's symbols, starts it, and it ends its idle time after
  * the last file closes, or after the search with none open. A server that
  * ended on its own, or was not installed, is tried again at the next file of
  * its language that opens, or at the next search.
@@ -10,7 +10,7 @@
 import type { FoundSymbol } from "../codeRoom";
 import type { LanguageStatus } from "../core";
 
-/** How long a server runs after the last file of its language closes. */
+/** How long a server runs after the last file of its language closes, until the settings name another time. */
 export const idleStop = 10 * 60_000;
 
 /** How a checkout's server for a file is, by its program's name: it runs, it is not installed, or it ended on its own. */
@@ -62,6 +62,8 @@ export class LanguageServers {
   private readonly languages = new Map<string, Promise<LanguageStatus[]>>();
   /** The open files, by checkout and path, with their language. */
   private readonly open = new Map<string, string>();
+  /** How long a server runs after the last file of its language closes; a timer that runs keeps its own. */
+  private idle = idleStop;
 
   constructor(
     private readonly detect: (project: string, dir: string) => Promise<LanguageStatus[]>,
@@ -100,7 +102,7 @@ export class LanguageServers {
         // A server that no file needs ends a while after its last search.
         if (s.files.size === 0) {
           clearTimeout(s.idle);
-          s.idle = setTimeout(() => this.retire(s), idleStop);
+          s.idle = setTimeout(() => this.retire(s), this.idle);
         }
         return s.connection ? s.connection.symbols(query, signal) : Promise.resolve([]);
       }),
@@ -113,13 +115,18 @@ export class LanguageServers {
       .map((sym) => ({ name: sym.name, kind: sym.kind, container: sym.container, path: sym.file.slice(dir.length + 1), at: { line: sym.line, column: sym.column } }));
   }
 
-  /** A file closed; the server ends idleStop after its checkout's last file of the language. */
+  /** How long a server runs after the last file of its language closes, from the next close on. */
+  setIdle(ms: number): void {
+    this.idle = ms;
+  }
+
+  /** A file closed; the server ends its idle time after its checkout's last file of the language. */
   closed(dir: string, path: string): void {
     this.open.delete(keyOf(dir, path));
     for (const s of this.servers.values()) {
       if (s.dir !== dir || !s.files.delete(path) || s.files.size > 0) continue;
       clearTimeout(s.idle);
-      s.idle = setTimeout(() => this.retire(s), idleStop);
+      s.idle = setTimeout(() => this.retire(s), this.idle);
     }
   }
 

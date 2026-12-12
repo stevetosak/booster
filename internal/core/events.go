@@ -17,11 +17,12 @@ import (
 	"github.com/stevetosak/booster/internal/files"
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/settings"
+	"github.com/stevetosak/booster/internal/theme"
 )
 
 // The events protocol, over one WebSocket per window. The core sends the feed
-// (the Projects and the sessions, whole, at each change), the settings (at
-// once and at each change) and which session to show. The window says what the Operator looks at, and asks for the Projects
+// (the Projects and the sessions, whole, at each change), the settings and
+// the themes (at once and at each change) and which session to show. The window says what the Operator looks at, and asks for the Projects
 // to be read again.
 type (
 	feedMessage struct {
@@ -31,6 +32,10 @@ type (
 	settingsMessage struct {
 		Type string `json:"type"` // "settings"
 		settings.State
+	}
+	themesMessage struct {
+		Type string `json:"type"` // "themes"
+		theme.State
 	}
 	showMessage struct {
 		Type    string `json:"type"` // "show"
@@ -125,6 +130,8 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	defer stop()
 	states, stopSettings := s.settings.Subscribe()
 	defer stopSettings()
+	themes, stopThemes := s.themes.Subscribe()
+	defer stopThemes()
 	var changed <-chan struct{} // none without a watch
 	watch, err := files.NewWatch()
 	if err != nil {
@@ -169,6 +176,8 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 			msg = feedMessage{"feed", v}
 		case st := <-states:
 			msg = settingsMessage{"settings", st}
+		case st := <-themes:
+			msg = themesMessage{"themes", st}
 		case id := <-win.show:
 			msg = showMessage{"show", id}
 		case <-changed:

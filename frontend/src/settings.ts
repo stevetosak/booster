@@ -15,6 +15,8 @@ export interface SettingsWriter {
 export interface SettingsView {
   /** The settings in use, with the window's changes on them. */
   settings: Readonly<Record<string, unknown>>;
+  /** The settings file's path, "" until the core sent it. */
+  file: string;
   /** Why the file on the disk is not in use, "" when it is. */
   fault: string;
   /** The core sent its settings. */
@@ -33,7 +35,7 @@ interface Change {
 export class Settings {
   private core: SettingsState | null = null;
   private changes = new Map<string, Change>();
-  private snap: SettingsView = { settings: {}, fault: "", ready: false };
+  private snap: SettingsView = { settings: {}, file: "", fault: "", ready: false };
   private listeners = new Set<() => void>();
 
   constructor(private readonly writer: SettingsWriter) {}
@@ -86,7 +88,7 @@ export class Settings {
       if (c.value === removed) delete settings[key];
       else settings[key] = c.value;
     }
-    this.snap = { settings, fault: this.core?.fault ?? "", ready: this.core !== null };
+    this.snap = { settings, file: this.core?.file ?? "", fault: this.core?.fault ?? "", ready: this.core !== null };
     for (const l of this.listeners) l();
   }
 }

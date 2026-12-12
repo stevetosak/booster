@@ -49,6 +49,7 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 1.75; flex: none; }
 .icon-btn { display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--radius-ctl); color: var(--color-muted); transition: background-color var(--dur-micro) var(--ease-out); }
 .icon-btn:hover { background: var(--color-paper-3); color: var(--color-ink); }
 .icon-btn:active { background: var(--color-paper-4); }
+.icon-btn[aria-pressed="true"] { background: var(--color-accent-soft); color: var(--color-accent); }
 .icon-btn svg { width: 15px; height: 15px; }
 .more {
   display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

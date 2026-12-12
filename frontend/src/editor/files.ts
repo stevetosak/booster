@@ -24,10 +24,10 @@ export class FileTexts {
     private readonly read: ReadText,
   ) {}
 
-  /** Serves the checkouts' file scheme to the resolver. */
-  static async start(read: ReadText): Promise<FileTexts> {
+  /** Serves a scheme, at the start the checkouts' files, to the resolver. */
+  static async start(read: ReadText, scheme = fileScheme): Promise<FileTexts> {
     const f = new FileTexts(await getService(ITextModelService), read);
-    f.serve(fileScheme);
+    f.serve(scheme);
     return f;
   }
 

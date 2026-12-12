@@ -118,6 +118,31 @@ type Options struct {
 	Env []string
 	// Idle is how long a run waits for a follow-up; 0 for ten minutes.
 	Idle time.Duration
+	// Choice gives the model and the effort of a run that starts now; nil,
+	// or an empty field, for Opus at medium effort.
+	Choice func() Choice
+}
+
+// Choice is the model and the effort of a run, as Claude Code's --model and
+// --effort name them.
+type Choice struct {
+	Model  string
+	Effort string
+}
+
+// choice is the Choice of a run that starts now, with the defaults filled in.
+func (o Options) choice() Choice {
+	var c Choice
+	if o.Choice != nil {
+		c = o.Choice()
+	}
+	if c.Model == "" {
+		c.Model = "opus"
+	}
+	if c.Effort == "" {
+		c.Effort = "medium"
+	}
+	return c
 }
 
 // Asker holds the threads of the checkouts, by their folder.
@@ -125,6 +150,7 @@ type Asker struct {
 	program string
 	env     []string
 	idle    time.Duration
+	opts    Options
 
 	mu       sync.Mutex
 	threads  map[string]*thread
@@ -152,7 +178,7 @@ func New(opts Options) *Asker {
 		opts.Idle = idle
 	}
 	return &Asker{
-		program: opts.Program, env: shellenv.WithoutIdentity(opts.Env), idle: opts.Idle,
+		program: opts.Program, env: shellenv.WithoutIdentity(opts.Env), idle: opts.Idle, opts: opts,
 		threads: map[string]*thread{}, watchers: map[string]map[*watcher]struct{}{},
 	}
 }

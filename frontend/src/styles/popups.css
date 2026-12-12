@@ -36,6 +36,7 @@
 .results .row kbd { margin-left: var(--space-xs); }
 .results .row.folders, .results .row.add { margin-top: var(--space-2xs); box-shadow: 0 -1px 0 var(--color-rule); }
 .results .row.add > svg { color: var(--color-muted); }
+.results .row .value { display: inline-flex; align-items: center; gap: var(--space-xs); flex: none; min-width: 96px; justify-content: flex-end; color: var(--color-ink-2); font-size: var(--text-xs); }
 .results .row .path { direction: rtl; } /* a long path keeps its end */
 .results .row .where:not(.end) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .results .nothing { padding: var(--space-xs); color: var(--color-muted); }

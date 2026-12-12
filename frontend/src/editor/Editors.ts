@@ -16,7 +16,7 @@ import * as monaco from "monaco-editor";
 import type { Cursor, FoundSymbol, Look, Place, Preview, Selected, Spot, Stepped, Target, TextEvents, Texts } from "../codeRoom";
 import { anchors, changedLines, contextLines, modifiedLine, placeAt, stepTo, type Lines, type ReviewPlace, type Span } from "./diff";
 import type { Core } from "../core";
-import { textEdit } from "./edit";
+import { replaceText } from "./replace";
 import { FileTexts } from "./files";
 import { isOutside } from "../code";
 import type { ShellKey } from "../shellKeys";
@@ -28,7 +28,6 @@ import { JumpHistory, type Point } from "./jumps";
 import { FilePreview } from "./preview";
 import { fileScheme, Schemes } from "./schemes";
 import { LanguageServers } from "./servers";
-import { themeOf } from "./theme";
 import { UsageSearch } from "./usageSearch";
 
 interface Open {
@@ -67,11 +66,9 @@ const sideMarks: Record<"added" | "removed", monaco.editor.IModelDecorationOptio
 /** What the editor needs of the core: the language servers, and the files a definition leads to. */
 export type EditorCore = ServerAccess & Pick<Core, "readFile" | "outsideFile">;
 
-/** Starts Monaco with booster's theme, from the page's tokens, and makes the editor in host. */
+/** Starts Monaco and makes the editor in host. */
 export async function createEditors(host: HTMLElement, events: TextEvents, core: EditorCore): Promise<Editors> {
-  const style = getComputedStyle(document.documentElement);
-  const read = (name: string) => style.getPropertyValue(`--${name}`).trim();
-  await startEditor({ theme: themeOf(read), fontFamily: read("font-code"), fontSize: px(read("text-code")) });
+  await startEditor();
   const languages = await getService(ILanguageService);
   const places = new Map<string, string>();
   // A file by its absolute path: a checkout's through its Project, any other as a file outside.
@@ -105,14 +102,6 @@ export async function createEditors(host: HTMLElement, events: TextEvents, core:
     if (model && at) void usages.find(model, at);
   });
   return new Editors(host, events, (id) => languages.getLanguageName(id) ?? id, { servers, files: texts, usages }, places, schemes);
-}
-
-
-/** A CSS length in px; rem counts the page's root font size. */
-function px(length: string): number {
-  const n = parseFloat(length);
-  if (length.endsWith("rem")) return n * parseFloat(getComputedStyle(document.documentElement).fontSize);
-  return Number.isFinite(n) ? n : 14;
 }
 
 export class Editors implements Texts {
@@ -242,20 +231,13 @@ export class Editors implements Texts {
   reload(dir: string, path: string, text: string): void {
     const entry = this.open.get(keyOf(dir, path));
     if (!entry) return;
-    const m = entry.model;
-    const edit = textEdit(m.getValue(), text.replace(/\r\n|\r|\n/g, m.getEOL()));
-    if (edit) {
-      this.reloading = true;
-      try {
-        const range = monaco.Range.fromPositions(m.getPositionAt(edit.start), m.getPositionAt(edit.end));
-        m.pushStackElement();
-        m.pushEditOperations([], [{ range, text: edit.text }], () => null);
-        m.pushStackElement();
-      } finally {
-        this.reloading = false;
-      }
+    this.reloading = true;
+    try {
+      replaceText(entry.model, text);
+    } finally {
+      this.reloading = false;
     }
-    entry.saved = m.getAlternativeVersionId();
+    entry.saved = entry.model.getAlternativeVersionId();
   }
 
   base(dir: string, path: string, text: string): void {
@@ -415,6 +397,10 @@ export class Editors implements Texts {
     const lines = this.changeLines();
     const line = this.shownEditor().getPosition()?.lineNumber;
     return lines && line !== undefined ? placeAt(lines, line) : null;
+  }
+
+  setServerIdle(ms: number): void {
+    this.services.servers.setIdle(ms);
   }
 
   dispose(): void {

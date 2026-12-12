@@ -1,0 +1,88 @@
+/* Settings: the groups on the left, the settings with their controls, and a file of the config folder in their place. */
+.settings { flex: 1; min-height: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr); background: var(--color-paper); }
+.set-nav { display: flex; flex-direction: column; gap: var(--space-3xs); padding: var(--space-sm) var(--space-xs); background: var(--color-paper-2); border-right: var(--rule-hair) solid var(--color-rule); overflow-y: auto; }
+.set-nav .row { flex: none; }
+.set-nav .row[aria-current="true"] { box-shadow: inset 2px 0 0 var(--color-accent); }
+.set-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.set-head { display: flex; align-items: center; gap: var(--space-sm); flex: none; padding: var(--space-sm) var(--space-xl) var(--space-xs); max-width: calc(820px + 2 * var(--space-xl)); }
+.set-head .field { flex: 1; min-width: 120px; margin: 0; }
+.set-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--color-muted); font-size: var(--text-xs); white-space: nowrap; }
+.set-head .btn { flex: none; }
+.set-list { position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--space-xl) var(--space-xl); }
+.set-group { max-width: 820px; padding-top: var(--space-md); }
+.set-group h2 { margin-bottom: var(--space-2xs); font-size: var(--text-lg); font-weight: 600; }
+
+/* A setting: its name, what it does and its key on the left, its control on the right, more of it under both. */
+.setting { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-xs) var(--space-lg); padding: var(--space-sm) 0; border-bottom: var(--rule-hair) solid var(--color-rule); }
+.setting.found { box-shadow: -12px 0 0 var(--color-paper), -14px 0 0 var(--color-accent); }
+.setting .what { display: flex; flex-direction: column; gap: var(--space-3xs); min-width: 0; }
+.setting .nm { color: var(--color-ink); font-weight: 600; }
+.setting .ds { max-width: 64ch; color: var(--color-muted); font-size: var(--text-xs); text-wrap: pretty; }
+.setting .key { display: flex; align-items: center; gap: var(--space-xs); min-height: 20px; color: var(--color-faint); font-family: var(--font-code); font-size: var(--text-xs); }
+.setting .key button { padding-inline: var(--space-2xs); border-radius: 4px; color: var(--color-ink-2); font-family: var(--font-body); text-decoration: underline; text-decoration-color: var(--color-edge); text-underline-offset: 2px; }
+.setting .key button:hover { background: var(--color-paper-3); color: var(--color-ink); }
+.setting .ctl { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-xs); }
+.setting .extra { grid-column: 1 / -1; min-width: 0; }
+.set-fault { color: var(--color-stop); font-size: var(--text-xs); overflow-wrap: anywhere; white-space: pre-line; }
+.set-fault.file { display: flex; align-items: center; gap: var(--space-xs); margin-top: var(--space-xs); }
+.set-fault.file > span { flex: 1; min-width: 0; }
+.set-fault.file > svg { flex: none; width: 14px; height: 14px; }
+
+.switch { position: relative; width: 36px; height: 20px; border-radius: var(--radius-pill); background: var(--color-paper-4); box-shadow: inset 0 0 0 1px var(--color-edge); transition: background-color var(--dur-micro) var(--ease-out); }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--color-ink-2); transition: transform var(--dur-micro) var(--ease-out); }
+.switch[aria-checked="true"] { background: var(--color-accent); box-shadow: none; }
+.switch[aria-checked="true"]::after { transform: translateX(16px); background: var(--color-accent-ink); }
+
+.setting .seg-ctl { gap: var(--space-3xs); padding: var(--space-3xs); border-radius: var(--radius-ctl); background: var(--color-paper-deep); box-shadow: inset 0 0 0 1px var(--color-rule); }
+.seg-ctl button { height: 24px; padding-inline: var(--space-xs); border-radius: 4px; color: var(--color-muted); white-space: nowrap; }
+.seg-ctl button:hover { color: var(--color-ink); }
+.seg-ctl button:active { background: var(--color-paper-3); }
+.seg-ctl button[aria-pressed="true"] { background: var(--color-paper-4); color: var(--color-ink); box-shadow: inset 0 -2px var(--color-accent); }
+
+.val-field { display: inline-flex; align-items: center; gap: var(--space-2xs); width: 124px; height: 28px; padding-inline: var(--space-xs); border-radius: var(--radius-ctl); background: var(--color-paper-deep); box-shadow: inset 0 0 0 1px var(--color-edge); }
+.val-field.wide { width: 200px; }
+.val-field:focus-within { box-shadow: inset 0 0 0 1px var(--color-accent); }
+.val-field.faulty { box-shadow: inset 0 0 0 1px var(--color-stop); }
+.val-field input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; color: var(--color-ink); font-variant-numeric: tabular-nums; }
+.val-field input:focus-visible { outline: none; }
+.val-field .unit { flex: none; color: var(--color-muted); font-size: var(--text-xs); }
+.make-theme { display: flex; align-items: center; gap: var(--space-xs); }
+
+/* A theme's card is a small window in its own colours. */
+.theme-cards { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.theme-card { position: relative; }
+.theme-card > button:first-child { display: flex; flex-direction: column; gap: var(--space-3xs); width: 188px; padding: var(--space-xs); border-radius: var(--radius-pop); box-shadow: inset 0 0 0 1px var(--color-rule-strong); color: var(--color-ink-2); }
+.theme-card > button:first-child:hover { background: var(--color-paper-2); }
+.theme-card > button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--color-accent); color: var(--color-ink); }
+.theme-card .sw { display: grid; grid-template-columns: 14px 44px 1fr; grid-template-rows: 10px 1fr; height: 76px; margin-bottom: var(--space-2xs); border-radius: 6px; overflow: hidden; }
+.theme-card .sw > i { display: block; }
+.theme-card .sw .bar { grid-column: 1 / -1; }
+.theme-card .sw .page { display: flex; flex-direction: column; gap: 8px; padding: 10px 8px; }
+.theme-card .sw b { display: block; width: 60%; height: 4px; border-radius: 2px; }
+.theme-card .sw b:first-child { width: 40%; }
+.theme-card .sw b:last-child { width: 30%; }
+.theme-card .ds { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.theme-card .edit { position: absolute; right: var(--space-2xs); bottom: var(--space-2xs); }
+
+/* Each view, with the slot it is in. */
+.view-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--space-2xs) var(--space-lg); }
+.view-slot { display: flex; align-items: center; gap: var(--space-xs); min-height: 32px; }
+.view-slot > svg { width: 15px; height: 15px; color: var(--color-muted); }
+.view-slot .name { flex: 1; min-width: 0; }
+.slot-menu { display: inline-flex; align-items: center; justify-content: space-between; gap: var(--space-2xs); width: 148px; height: 28px; padding-inline: var(--space-xs); border-radius: var(--radius-ctl); background: var(--color-paper-deep); box-shadow: inset 0 0 0 1px var(--color-edge); color: var(--color-ink); }
+.slot-menu:hover { box-shadow: inset 0 0 0 1px var(--color-muted); }
+.slot-menu svg { width: 13px; height: 13px; color: var(--color-muted); }
+
+/* A file of the config folder, with the way back. */
+.settings-file { display: flex; flex-direction: column; flex: 1; min-height: 0; background: var(--color-paper); }
+.set-file-head { display: flex; align-items: center; gap: var(--space-xs); flex: none; height: var(--h-tabs); padding-inline: var(--space-xs); border-bottom: var(--rule-hair) solid var(--color-rule); color: var(--color-muted); font-size: var(--text-xs); white-space: nowrap; }
+.set-file-head > svg { flex: none; width: 15px; height: 15px; margin-left: var(--space-xs); }
+.set-file-head .path { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--color-ink-2); }
+.set-file-head .unsaved { margin-left: auto; padding-right: var(--space-xs); color: var(--color-unsaved); }
+
+@media (max-width: 60rem) {
+  .settings { grid-template-columns: 148px minmax(0, 1fr); }
+  .set-head { padding-inline: var(--space-md); }
+  .set-list { padding-inline: var(--space-md); }
+  .set-file { display: none; }
+}

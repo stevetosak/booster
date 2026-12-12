@@ -1,9 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { actionsAt } from "./actions";
 import type { Note } from "./core";
-import { firstLine, scopesOf, sectionsOf, symbolMark, type Sources } from "./everywhere";
+import { firstLine, scopesOf, sectionsOf, symbolMark, type SettingHit, type Sources } from "./everywhere";
 import { project, session } from "./fixtures";
 import { groupsOf } from "./model";
+import { settingDefs } from "./pageSettings";
+import { valueText } from "./settingDefs";
 
 const now = new Date(2026, 11, 2, 16, 0);
 const note = (id: string, text: string, sent?: string): Note => ({
@@ -16,6 +18,7 @@ function sources(): Sources {
   return {
     groups: groupsOf(feed),
     sessions: feed.sessions,
+    settings: settingDefs.map((def): SettingHit => ({ def, value: valueText(def, def.default), ...(def.control === "switch" ? { on: true } : {}) })),
     notes: [note("n1", "\n  make the notes   pane wider\nsecond line"), note("n2", "Board filter", new Date(2026, 11, 1, 21, 21).toISOString())],
     actions: actionsAt({ group: true, project: true, code: true, session: false, file: true }),
     files: { project: "booster", paths: ["internal/notes/notes.go", "frontend/src/NotesPane.tsx", "README.md"] },
@@ -88,9 +91,25 @@ describe("symbols", () => {
   });
 });
 
+describe("the settings", () => {
+  const found = (q: string, scope: Parameters<typeof sectionsOf>[2] = "settings") =>
+    sectionsOf(sources(), q, scope, now)
+      .filter((s) => s.scope === "settings")
+      .flatMap((s) => s.rows.map((r) => (r.kind === "setting" ? [r.label, r.where, r.setting.value, r.setting.on] : [])));
+  test("are found by their name or their key, with their value; only a switch has a state", () => {
+    expect(found("font size")).toEqual([["Font size", "terminal.fontSize", "14 px", undefined]]);
+    expect(found("autosave")).toEqual([["Save on its own", "editor.autosave", "On", true]]);
+  });
+  test("show with no query only in their own scope", () => {
+    expect(found("")).toHaveLength(9);
+    expect(found("", "all")).toEqual([]);
+    expect(found("font size", "all")).toHaveLength(1);
+  });
+});
+
 test("scopesOf leaves Files and Symbols out without a Project", () => {
-  expect(scopesOf(false)).toEqual(["all", "projects", "sessions", "notes", "actions"]);
-  expect(scopesOf(true)).toEqual(["all", "projects", "files", "symbols", "sessions", "notes", "actions"]);
+  expect(scopesOf(false)).toEqual(["all", "projects", "sessions", "notes", "settings", "actions"]);
+  expect(scopesOf(true)).toEqual(["all", "projects", "files", "symbols", "sessions", "notes", "settings", "actions"]);
 });
 
 test("firstLine", () => {

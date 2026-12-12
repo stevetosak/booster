@@ -20,7 +20,7 @@ import { changesAt, fileAfter, reviewSide } from "./changes";
 import { checkoutOf, isOutside, previewTaken, reduceCode, toSave, type CheckoutState, type Code, type CodeAction, type OpenFile } from "./code";
 import { CoreError, type Changes, type Core, type FileChanges, type FileText, type Hit } from "./core";
 import type { ReviewPlace } from "./editor/diff";
-import type { ServerState } from "./editor/servers";
+import { idleStop, type ServerState } from "./editor/servers";
 import type { ShellKey } from "./shellKeys";
 
 /** Where the cursor is, the language of the file and the state of its language server; null for a language with none. */
@@ -97,6 +97,8 @@ export interface Texts {
   preview(host: HTMLElement): Preview;
   /** A checkout's symbols that match a query, from its language servers, which start for it. */
   symbols(place: Place, query: string, signal: AbortSignal): Promise<FoundSymbol[]>;
+  /** How long a language server runs after the last file of its language closes. */
+  setServerIdle(ms: number): void;
   dispose(): void;
 }
 
@@ -175,7 +177,8 @@ export type Closed = "closed" | "unsaved";
 /** How long after the last edit an edit is saved, when nothing else saved it. */
 export const idleSave = 15_000;
 
-type Files = Pick<Core, "listFiles" | "readFile" | "outsideFile" | "saveFile" | "baseText">;
+/** A checkout's files, as the room reads and saves them. */
+export type CheckoutFiles = Pick<Core, "listFiles" | "readFile" | "outsideFile" | "saveFile" | "baseText">;
 
 const keyOf = (dir: string, path: string) => `${dir}\n${path}`;
 
@@ -198,9 +201,10 @@ export class CodeRoom {
   private refreshing = false;
   private again = false;
   private idle: ReturnType<typeof setTimeout> | undefined;
+  private prefs = { autosave: true, serverIdle: idleStop };
 
   constructor(
-    private readonly core: Files,
+    private readonly core: CheckoutFiles,
     private readonly loadEditor: EditorLoader,
   ) {}
 
@@ -231,21 +235,29 @@ export class CodeRoom {
     );
   }
 
+  /** Follows the settings: the save after an idle time and when the editor loses the keys, and the servers' idle time. */
+  setPrefs(prefs: { autosave: boolean; serverIdle: number }): void {
+    this.prefs = prefs;
+    if (!prefs.autosave) clearTimeout(this.idle);
+    this.texts?.setServerIdle(prefs.serverIdle);
+  }
+
   /** Takes the editor's texts; the tests give their own. */
   attach(texts: Texts): void {
     this.texts = texts;
+    texts.setServerIdle(this.prefs.serverIdle);
     this.set({ editor: "ready" });
     for (const w of this.waiting.splice(0)) w(texts);
     this.sync();
     if (this.place) texts.focus();
   }
 
-  /** The checkout on the screen, null when the code room is not; the one it leaves is saved. */
+  /** The checkout on the screen, null when the code room is not; the one it leaves is saved, as at a blur. */
   show(place: Place | null): void {
     const before = this.place;
     if (before?.dir === place?.dir && before?.project === place?.project) return;
     this.place = place;
-    if (before) void this.saveAll(before.dir);
+    if (before) this.autosave(before.dir);
     if (place) {
       this.projects.set(place.dir, place.project);
       // The room did not watch this checkout while it was away.
@@ -359,10 +371,10 @@ export class CodeRoom {
     this.switchTo({ type: "step", dir: "", step });
   }
 
-  /** Shows another tab, or another look of this one; the edits of the checkout are saved first. */
+  /** Shows another tab, or another look of this one; the edits of the checkout are saved first, as at a blur. */
   private switchTo(a: CodeAction): void {
     if (!this.place) return;
-    void this.saveAll(this.place.dir);
+    this.autosave(this.place.dir);
     this.dispatch({ ...a, dir: this.place.dir });
   }
 
@@ -398,6 +410,16 @@ export class CodeRoom {
     if (!place || !target) return;
     this.dispatch({ type: "reveal", dir: place.dir, path: target });
     this.readFolders(place);
+  }
+
+  /** The editor or the window lost the keys. */
+  blurred(): void {
+    this.autosave();
+  }
+
+  /** Saves the edits of a checkout on its own, unless the Operator saves them alone. */
+  private autosave(dir?: string): void {
+    if (this.prefs.autosave) void this.saveAll(dir);
   }
 
   /** Saves every file of a checkout that holds edits and may be saved now. */
@@ -459,12 +481,12 @@ export class CodeRoom {
   private readonly events: TextEvents = {
     dirty: (dir, path, dirty) => {
       this.dispatch({ type: "dirty", dir, path, dirty });
-      if (dirty) {
+      if (dirty && this.prefs.autosave) {
         clearTimeout(this.idle);
         this.idle = setTimeout(() => void this.saveAll(), idleSave);
       }
     },
-    blur: () => void this.saveAll(),
+    blur: () => this.blurred(),
     cursor: () => {
       const c = this.texts?.cursor() ?? null;
       const r = this.texts?.reviewPlace() ?? null;
@@ -711,6 +733,14 @@ export function monacoEditors(core: Pick<Core, "languages" | "lspURL" | "readFil
   return async (host, events) => {
     const { createEditors } = await import("./editor/Editors");
     return createEditors(host, events, core);
+  };
+}
+
+/** The editor of the Settings place's files, loaded as the code room's is; themes gives the ids of the themes there are. */
+export function configEditor(themes: () => readonly string[]): EditorLoader {
+  return async (host, events) => {
+    const { createConfigEditor } = await import("./editor/ConfigEditor");
+    return createConfigEditor(host, events, themes);
   };
 }
 

@@ -4,6 +4,7 @@
  * magenta marks only the cursor and the focus.
  */
 
+import { cssColor } from "../theme/colors";
 import { cssToHex } from "./color";
 
 /** The theme's name, for workbench.colorTheme. */
@@ -24,6 +25,32 @@ export type TokenReader = (name: string) => string;
 /** "#rrggbb" with an alpha added. */
 function alpha(hex: string, a: number): string {
   return hex.slice(0, 7) + Math.round(a * 255).toString(16).padStart(2, "0");
+}
+
+/**
+ * The editor's theme from the page's tokens as they are now: the theme's
+ * colours once they are on the page. A colour the editor cannot read, such as
+ * "#fff" or hsl(), goes through the page's canvas first.
+ */
+export function pageTheme(): Theme {
+  const style = getComputedStyle(document.documentElement);
+  return themeOf((name) => {
+    const value = style.getPropertyValue(`--${name}`).trim();
+    return cssToHex(value) ? value : cssColor(value, "#000000");
+  });
+}
+
+/** How the editor takes a new theme; none before its services start. */
+let take: ((theme: Theme) => Promise<void>) | null = null;
+
+/** The editor's services say how they take a theme, once they start: the page then needs no import of theirs, which are large. */
+export function onTheme(taker: (theme: Theme) => Promise<void>): void {
+  take = taker;
+}
+
+/** Gives the editor the page's theme as it is now; before it starts, its start reads the page. */
+export async function themeEditor(): Promise<void> {
+  await take?.(pageTheme());
 }
 
 export function themeOf(read: TokenReader): Theme {

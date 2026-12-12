@@ -8,8 +8,108 @@
       "description": "A schema for an editor's completion; booster does not read it.",
       "type": "string"
     },
+    "theme": {
+      "title": "Theme",
+      "description": "The colours of the window, the terminals and the editor: a preset (tosak-dark, tosak-dusk, tosak-contrast) or a theme of your own, a file in the themes folder beside this file, named without .json.",
+      "type": "string",
+      "minLength": 1,
+      "default": "tosak-dark",
+      "x-group": "Appearance",
+      "x-control": "theme"
+    },
     "layout": {
-      "$ref": "#/$defs/layout"
+      "title": "Where each view sits",
+      "description": "Drag a view's button to another group, or use its menu; the window writes the slots, the open views of each place and the sizes here. Reset the layout removes it.",
+      "$ref": "#/$defs/layout",
+      "x-group": "Layout",
+      "x-control": "layout"
+    },
+    "sessions.kind": {
+      "title": "New session starts",
+      "description": "What New session's menu has chosen when it opens, so that Enter starts it. A session for a note starts an agent: shell gives Claude Code there.",
+      "type": "string",
+      "enum": [
+        "claude",
+        "pi",
+        "shell"
+      ],
+      "enumItemLabels": [
+        "Claude Code",
+        "pi",
+        "shell"
+      ],
+      "default": "claude",
+      "x-group": "Agents"
+    },
+    "ask.model": {
+      "title": "Model",
+      "description": "The model of Ask about code's read-only run, as Claude Code's --model names it.",
+      "type": "string",
+      "enum": [
+        "opus",
+        "sonnet",
+        "fable",
+        "haiku"
+      ],
+      "enumItemLabels": [
+        "Opus",
+        "Sonnet",
+        "Fable",
+        "Haiku"
+      ],
+      "default": "opus",
+      "x-group": "Ask about code"
+    },
+    "ask.effort": {
+      "title": "Effort",
+      "description": "How long the run thinks before it answers, as Claude Code's --effort names it. A new run takes a change; a running one keeps its own.",
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "default": "medium",
+      "x-group": "Ask about code"
+    },
+    "editor.autosave": {
+      "title": "Save on its own",
+      "description": "A file saves 15 seconds after the last edit and when the editor loses the keys, as in JetBrains. Off: Ctrl+S saves; booster still saves when a tab or the window closes, so no edit is lost.",
+      "type": "boolean",
+      "default": true,
+      "x-group": "Editor"
+    },
+    "languageServers.idleMinutes": {
+      "title": "Language servers end after",
+      "description": "Minutes after a checkout's last tab of a language closes.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 120,
+      "default": 10,
+      "x-unit": "min",
+      "x-group": "Editor"
+    },
+    "terminal.fontSize": {
+      "title": "Font size",
+      "description": "The size of the terminals' text, in pixels.",
+      "type": "integer",
+      "minimum": 8,
+      "maximum": 32,
+      "default": 14,
+      "x-unit": "px",
+      "x-group": "Terminal"
+    },
+    "terminal.scrollback": {
+      "title": "Scrollback",
+      "description": "The lines a terminal keeps above its screen, in the window and in the core. A new session takes a change; a running one keeps its own in the core.",
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 100000,
+      "default": 10000,
+      "x-unit": "lines",
+      "x-group": "Terminal"
     }
   },
   "additionalProperties": false,
@@ -22,22 +122,41 @@
     "views": {
       "description": "The views of a slot, in the order of their buttons.",
       "type": "array",
-      "items": { "$ref": "#/$defs/view" },
+      "items": {
+        "$ref": "#/$defs/view"
+      },
       "uniqueItems": true
     },
     "openView": {
       "description": "The view open in a slot, or null for none.",
-      "anyOf": [{ "$ref": "#/$defs/view" }, { "type": "null" }]
+      "anyOf": [
+        {
+          "$ref": "#/$defs/view"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "openViews": {
       "description": "The open view of each slot in a place.",
       "type": "object",
       "properties": {
-        "leftTop": { "$ref": "#/$defs/openView" },
-        "leftBottom": { "$ref": "#/$defs/openView" },
-        "rightTop": { "$ref": "#/$defs/openView" },
-        "rightBottom": { "$ref": "#/$defs/openView" },
-        "bottom": { "$ref": "#/$defs/openView" }
+        "leftTop": {
+          "$ref": "#/$defs/openView"
+        },
+        "leftBottom": {
+          "$ref": "#/$defs/openView"
+        },
+        "rightTop": {
+          "$ref": "#/$defs/openView"
+        },
+        "rightBottom": {
+          "$ref": "#/$defs/openView"
+        },
+        "bottom": {
+          "$ref": "#/$defs/openView"
+        }
       },
       "additionalProperties": false
     },
@@ -49,21 +168,40 @@
           "description": "The views of each slot: the top or the bottom of a side, or the bottom panel. A view that is in no slot goes to its own.",
           "type": "object",
           "properties": {
-            "leftTop": { "$ref": "#/$defs/views" },
-            "leftBottom": { "$ref": "#/$defs/views" },
-            "rightTop": { "$ref": "#/$defs/views" },
-            "rightBottom": { "$ref": "#/$defs/views" },
-            "bottom": { "$ref": "#/$defs/views" }
+            "leftTop": {
+              "$ref": "#/$defs/views"
+            },
+            "leftBottom": {
+              "$ref": "#/$defs/views"
+            },
+            "rightTop": {
+              "$ref": "#/$defs/views"
+            },
+            "rightBottom": {
+              "$ref": "#/$defs/views"
+            },
+            "bottom": {
+              "$ref": "#/$defs/views"
+            }
           },
           "additionalProperties": false
         },
         "open": {
-          "description": "The open views of each place: the Board, and a Project's agents' room and code room.",
+          "description": "The open views of each place: the Board, a Project's agents' room and code room, and Settings.",
           "type": "object",
           "properties": {
-            "board": { "$ref": "#/$defs/openViews" },
-            "agents": { "$ref": "#/$defs/openViews" },
-            "code": { "$ref": "#/$defs/openViews" }
+            "board": {
+              "$ref": "#/$defs/openViews"
+            },
+            "agents": {
+              "$ref": "#/$defs/openViews"
+            },
+            "code": {
+              "$ref": "#/$defs/openViews"
+            },
+            "settings": {
+              "$ref": "#/$defs/openViews"
+            }
           },
           "additionalProperties": false
         },
@@ -71,11 +209,31 @@
           "description": "The widths of the sides and the height of the bottom panel in pixels, and where each side splits between its top and its bottom slot.",
           "type": "object",
           "properties": {
-            "left": { "type": "integer", "minimum": 200, "maximum": 520 },
-            "right": { "type": "integer", "minimum": 200, "maximum": 520 },
-            "leftSplit": { "type": "number", "minimum": 0.2, "maximum": 0.8 },
-            "rightSplit": { "type": "number", "minimum": 0.2, "maximum": 0.8 },
-            "bottom": { "type": "integer", "minimum": 100, "maximum": 520 }
+            "left": {
+              "type": "integer",
+              "minimum": 200,
+              "maximum": 520
+            },
+            "right": {
+              "type": "integer",
+              "minimum": 200,
+              "maximum": 520
+            },
+            "leftSplit": {
+              "type": "number",
+              "minimum": 0.2,
+              "maximum": 0.8
+            },
+            "rightSplit": {
+              "type": "number",
+              "minimum": 0.2,
+              "maximum": 0.8
+            },
+            "bottom": {
+              "type": "integer",
+              "minimum": 100,
+              "maximum": 520
+            }
           },
           "additionalProperties": false
         }

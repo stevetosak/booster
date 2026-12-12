@@ -20,6 +20,8 @@ interface Props {
   home: string;
   /** The session is for a note: only an agent can take it. */
   forNote?: boolean;
+  /** What runs, chosen when the menu opens; the first kind when it cannot run here. */
+  firstKind?: Kind;
   now: Date;
   /** The point it drops from, under the + of the tab strip; none puts it at the top of the window with its title. */
   at?: Point;
@@ -38,9 +40,9 @@ export function sessionsHere(sessions: Session[], kind: Kind, dir: string, inPro
  * digit starts what runs at once; in Folders a folder field with its
  * completion takes their place, Tab turns what runs and Enter starts it.
  */
-export function NewSession({ core, group, preferred, home, forNote, now, at, onStart, onDismiss }: Props) {
+export function NewSession({ core, group, preferred, home, forNote, firstKind, now, at, onStart, onDismiss }: Props) {
   const kinds = forNote ? allKinds.filter((k) => k !== "shell") : allKinds;
-  const [kind, setKind] = useState(0);
+  const [kind, setKind] = useState(() => Math.max(0, firstKind ? kinds.indexOf(firstKind) : 0));
   const places = group?.project ? placesOf(group.project, preferred) : null;
   const folders = useFolders(core, home, firstText(preferred ?? home, home), !places);
   const [chosen, choose] = useState(0);

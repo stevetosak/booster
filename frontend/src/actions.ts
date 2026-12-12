@@ -7,7 +7,7 @@ import type { Command } from "./keys";
 
 /** Where the window is: it decides which actions work now. */
 export interface ActionPlace {
-  /** A Project or Folders is on the screen, not the Board. */
+  /** A Project or Folders is on the screen, not the Board or Settings. */
   group: boolean;
   /** A Project is on the screen, in either room. */
   project: boolean;
@@ -42,6 +42,8 @@ const entries: Entry[] = [
   { name: "Files view", keys: "Ctrl+Shift+2", command: { do: "view", view: "files" }, when: (p) => p.project },
   { name: "Changes view", keys: "Ctrl+Shift+3", command: { do: "view", view: "changes" }, when: (p) => p.project },
   { name: "Ask about code", keys: "Ctrl+Shift+Y", command: { do: "view", view: "ask" }, when: (p) => p.project },
+  { name: "Settings", keys: "Ctrl+,", command: { do: "settings" } },
+  { name: "Open the settings file", keys: "", command: { do: "settingsFile" } },
   { name: "Reset the layout", keys: "", command: { do: "resetLayout" } },
   { name: "Find in files", keys: "Ctrl+Shift+F", command: { do: "search" }, when: (p) => p.code },
   { name: "Search the scrollback", keys: "Ctrl+Shift+F", command: { do: "search" }, when: (p) => p.session },

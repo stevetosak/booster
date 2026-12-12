@@ -33,6 +33,7 @@ import (
 	"github.com/stevetosak/booster/internal/recent"
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/settings"
+	"github.com/stevetosak/booster/internal/theme"
 )
 
 // ErrRunning means another core holds the lock.
@@ -48,6 +49,10 @@ type Config struct {
 	Notes    *notes.Store
 	Recent   *recent.Store
 	Settings *settings.Store
+	Themes   *theme.Store
+	// ConfigDir is the folder of the settings file and the themes folder,
+	// whose files the Settings place opens; "" for none.
+	ConfigDir string
 	// Focus gets the session the Operator looks at in a window, "" for none.
 	Focus func(window any, session string)
 	// PageOrigin is the whole origin (scheme included) of the window's page,
@@ -71,10 +76,13 @@ type Server struct {
 	notes    *notes.Store
 	recent   *recent.Store
 	settings *settings.Store
-	files    files.Files
-	changes  *changes.Tracker
-	servers  *lsp.Pool
-	asker    *ask.Asker
+	themes   *theme.Store
+	// configDir is the folder of the settings file and the themes folder.
+	configDir string
+	files     files.Files
+	changes   *changes.Tracker
+	servers   *lsp.Pool
+	asker     *ask.Asker
 	// busyEvery is how often the changes of a checkout in which an agent
 	// works are read again.
 	busyEvery time.Duration
@@ -138,7 +146,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 		return nil, err
 	}
 	s := &Server{
-		backend: cfg.Backend, projects: cfg.Projects, board: cfg.Board, feed: cfg.Feed, notes: cfg.Notes, recent: cfg.Recent, settings: cfg.Settings, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p,
+		backend: cfg.Backend, projects: cfg.Projects, board: cfg.Board, feed: cfg.Feed, notes: cfg.Notes, recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p,
 		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})),
 		token: hex.EncodeToString(tok), lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
 	}
@@ -214,6 +222,7 @@ func (s *Server) routes() http.Handler {
 	s.boardRoutes(mux)
 	s.noteRoutes(mux)
 	s.settingRoutes(mux)
+	s.themeRoutes(mux)
 	s.fileRoutes(mux)
 	s.changeRoutes(mux)
 	s.searchRoutes(mux)

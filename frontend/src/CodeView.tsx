@@ -47,15 +47,7 @@ export function CodeView({ checkout, editor, changes, room, host, onSelect, onCl
       {checkout.files.length > 0 && <FileTabs files={checkout.files} active={checkout.active} onSelect={onSelect} onClose={onClose} onKeep={onKeep} />}
       {active && !active.review && (isOutside(active.path) ? <OutsidePath path={active.path} /> : <Crumbs path={active.path} onFolder={onFolder} />)}
       {active?.review && <ReviewHead file={active} note={reviewNote(changes, active.path)} room={room} onStep={onStep} onEdit={onEdit} />}
-      {active?.conflict && <ConflictBar file={active} onTakeDisk={() => onTakeDisk(active.path)} onKeepMine={() => onKeepMine(active.path)} onDiscard={() => onDiscard(active.path)} />}
-      {active?.state === "ready" && active.error && !active.conflict && (
-        <div className="code-bar" role="alert">
-          <TriangleAlert />
-          <span>
-            The last save failed: {active.error}. booster tries again when the editor loses the keys, or on Ctrl+S.
-          </span>
-        </div>
-      )}
+      {active && <FileBars file={active} onTakeDisk={() => onTakeDisk(active.path)} onKeepMine={() => onKeepMine(active.path)} onDiscard={() => onDiscard(active.path)} />}
       <Kept className="code-host" element={host}>
         {note && <div className="code-note">{note}</div>}
       </Kept>
@@ -185,6 +177,18 @@ function ReviewHead({ file, note, room, onStep, onEdit }: { file: OpenFile; note
           </button>
         )}
       </span>
+    </div>
+  );
+}
+
+/** What a file's edits wait for: the Operator's choice in a conflict, or the next try after a save that failed. */
+export function FileBars({ file, onTakeDisk, onKeepMine, onDiscard }: { file: OpenFile; onTakeDisk(): void; onKeepMine(): void; onDiscard(): void }) {
+  if (file.conflict) return <ConflictBar file={file} onTakeDisk={onTakeDisk} onKeepMine={onKeepMine} onDiscard={onDiscard} />;
+  if (file.state !== "ready" || !file.error) return null;
+  return (
+    <div className="code-bar" role="alert">
+      <TriangleAlert />
+      <span>The last save failed: {file.error}. booster tries again when the editor loses the keys, or on Ctrl+S.</span>
     </div>
   );
 }

@@ -162,10 +162,19 @@ so that the language servers of Part 4 connect without a second upgrade
 (2026-12-02). The code room uses seven services (configuration, theme,
 TextMate and languages; model, editor and extensions for the language
 clients) and VS Code's default grammar extensions, one package each; its
-theme is a VS Code theme made at start from `tokens.css`, registered as an
-extension's file. The editor is one 7.3 MB chunk that the page loads only when
-the code room first shows; in the spike the services started in 49 ms, and
-WebKitGTK runs its workers and the Oniguruma wasm from `wails://`.
+theme is a VS Code theme made from the page's colours at each change of theme,
+registered as an extension's file. The editor is one chunk of 7.9 MB that the
+page loads only with the first editor; in the spike the services started in
+49 ms, and WebKitGTK runs its workers and the Oniguruma wasm from `wails://`.
+
+The settings file and the theme files get their completion and checks from VS
+Code's own JSON extension, with booster's schemas given inline and no schema
+fetched from the net. Two things in the packages shape that code (2026-12-12).
+The extension starts its server as a worker from an `extension-file:` address,
+which WebKitGTK refuses when the extension runs in the page, so booster gives
+such a worker the address that the page serves the script at. And the theme
+service answers the removal of the theme in use with its own default, so the
+theme before is removed only once the next one is in use.
 
 ## The terminal
 

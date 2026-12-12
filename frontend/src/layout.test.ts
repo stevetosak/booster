@@ -13,6 +13,7 @@ describe("the layout at the start", () => {
     expect(openIn(defaults, "board", "leftTop", false)).toBe("projects");
     expect(openIn(defaults, "agents", "leftTop", true)).toBe("projects");
     expect(openIn(defaults, "code", "leftTop", true)).toBe("files");
+    expect(Object.values(defaults.open.settings)).toEqual([null, null, null, null, null]);
     expect(isOpen(defaults, "code", "ask", true)).toBe(false);
     expect(defaults.size).toEqual({ left: 276, right: 280, leftSplit: 0.55, rightSplit: 0.5, bottom: 200 });
   });
@@ -101,6 +102,9 @@ describe("moving a view", () => {
   });
 
   test("goes before another view of the slot, also within its own slot", () => {
+    const nowhere = move(defaults, null, "ask", "leftBottom");
+    expect(slotOf(nowhere, "ask")).toBe("leftBottom");
+    expect(nowhere.open).toEqual(defaults.open); // moved in Settings, it opens in no place
     expect(slotsOf(move(defaults, "code", "ask", "leftTop", "files"))).toEqual(["leftTop: projects ask files changes"]);
     const within = move(defaults, "code", "changes", "leftTop", "projects");
     expect(slotsOf(within)).toEqual(["leftTop: changes projects files", "rightTop: ask"]);

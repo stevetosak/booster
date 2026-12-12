@@ -99,6 +99,43 @@ test("the Board opens, closes and gives way", () => {
   expect(run(ui, feed("a@p", "b@p")).view).toBe(view);
 });
 
+describe("Settings", () => {
+  const ui = start("a@p", "b@q:waiting");
+  const settings: Action = { type: "settings" };
+  test("opens over the view there is, and goes back to it", () => {
+    const board = run(ui, { type: "view", view: "board" });
+    for (const from of [ui, board, run(ui, { type: "room" })]) {
+      const open = run(from, settings);
+      expect(open.view).toBe("settings");
+      expect(shownSession(open)).toBeNull();
+      expect(roomOf(open)).toBeNull();
+      expect(viewPlace(open)).toBe("settings");
+      expect(projectPlace(open)).toBeNull();
+      expect(viewPlace(run(open, settings))).toBe(viewPlace(from));
+    }
+  });
+  test("opened again it stays, and still goes back to where it opened from", () => {
+    const again = run(ui, settings, { type: "settings", open: true, setting: "theme" });
+    expect(again.view).toBe("settings");
+    expect(run(again, { type: "settings", open: false }).view).toBe("sessions");
+  });
+  test("shows a setting each time one is asked for", () => {
+    const first = run(ui, { type: "settings", open: true, setting: "theme" });
+    expect(first.setting).toEqual({ key: "theme" });
+    const second = run(first, { type: "settings", open: true, setting: "theme" });
+    expect(second.setting).toEqual({ key: "theme" });
+    expect(second.setting).not.toBe(first.setting);
+    expect(run(second, settings, settings).setting).toBeNull();
+  });
+  test("gives way to the Board, a session and a Project", () => {
+    const open = run(ui, settings);
+    expect(run(open, { type: "view", view: "board" }).view).toBe("board");
+    expect(at(run(open, { type: "nextWaiting" }))).toBe("q/b");
+    expect(at(run(open, { type: "group", key: "p" }))).toBe("p/a");
+    expect(run(ui, { type: "settings", open: false })).toBe(ui);
+  });
+});
+
 test("the Notes pane starts folded, and opens and folds", () => {
   const ui = start("a@p");
   expect(ui.notesPane).toBe(false);

@@ -33,8 +33,8 @@ export type Dialog =
   /** The menu of a view: where it moves to. */
   | { kind: "viewMenu"; view: ViewId; x: number; y: number };
 
-/** What the main area shows: the selected group's sessions, or the Board of every Project. */
-export type View = "sessions" | "board";
+/** What the main area shows: the selected group's sessions, the Board of every Project, or Settings. */
+export type View = "sessions" | "board" | "settings";
 
 /** A Project's two rooms: its agents' sessions, and the code of a checkout. */
 export type Room = "agents" | "code";
@@ -46,6 +46,10 @@ export interface UI {
   /** The chosen session of each group. */
   chosen: Record<string, string | undefined>;
   view: View;
+  /** The view that Settings goes back to. */
+  back: Exclude<View, "settings">;
+  /** The setting that Settings opened at; a new object each time, so that the same one is found again. */
+  setting: { key: string } | null;
   /** The room a Project shows; Folders has only the agents' room. */
   room: Room;
   /** The Notes pane on the Board is open; it starts folded. */
@@ -65,6 +69,8 @@ export type Action =
   | { type: "nextWaiting" }
   /** Opens the Board, or closes it when open is not given and it is open. */
   | { type: "view"; view: "board"; open?: boolean }
+  /** Opens Settings, at a setting when one is given, or goes back to the view it opened over. */
+  | { type: "settings"; open?: boolean; setting?: string }
   /** Goes to a room of the Project; without room, to the other one. */
   | { type: "room"; room?: Room }
   /** Shows a Project's code room; with a session, that session's checkout. */
@@ -79,7 +85,7 @@ export type Action =
 
 /** The window's state before the first feed: the Board, or the wanted session. */
 export function initial(group: string, wanted: string): UI {
-  return { feed: null, group, chosen: {}, view: wanted ? "sessions" : "board", room: "agents", notesPane: false, search: false, dialog: null, wanted };
+  return { feed: null, group, chosen: {}, view: wanted ? "sessions" : "board", back: "board", setting: null, room: "agents", notesPane: false, search: false, dialog: null, wanted };
 }
 
 export function groups(ui: UI): Group[] {
@@ -101,18 +107,18 @@ export function chosenOf(ui: UI, group: Group): Session | null {
   return group.sessions.find((s) => s.id === ui.chosen[group.key]) ?? null;
 }
 
-/** The room on the screen: none on the Board; Folders has only the agents' room. */
+/** The room on the screen: none on the Board and in Settings; Folders has only the agents' room. */
 export function roomOf(ui: UI): Room | null {
-  if (ui.view === "board") return null;
+  if (ui.view !== "sessions") return null;
   return currentGroup(ui)?.project ? ui.room : "agents";
 }
 
-/** The place whose open views the window shows: the Board, or the room on the screen. */
+/** The place whose open views the window shows: the Board, Settings, or the room on the screen. */
 export function viewPlace(ui: UI): Place {
-  return roomOf(ui) ?? "board";
+  return roomOf(ui) ?? (ui.view === "settings" ? "settings" : "board");
 }
 
-/** The session on the screen: none while the Board or the code room covers it. */
+/** The session on the screen: none while the Board, Settings or the code room covers it. */
 export function shownSession(ui: UI): Session | null {
   return roomOf(ui) === "agents" ? currentSession(ui) : null;
 }
@@ -171,6 +177,14 @@ function change(ui: UI, a: Action): UI {
     case "view": {
       const open = a.open ?? ui.view !== a.view;
       return { ...ui, view: open ? a.view : "sessions", search: false, dialog: null };
+    }
+    case "settings": {
+      const here = ui.view === "settings";
+      if (a.open ?? !here) {
+        const back = ui.view === "settings" ? ui.back : ui.view;
+        return { ...ui, view: "settings", back, setting: a.setting ? { key: a.setting } : null, search: false, dialog: null };
+      }
+      return here ? { ...ui, view: ui.back, setting: null, dialog: null } : ui;
     }
     case "room": {
       if (roomOf(ui) === null || !currentGroup(ui)?.project) return ui;

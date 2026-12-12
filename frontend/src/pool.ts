@@ -1,6 +1,6 @@
 import type { Core, Size } from "./core";
 import type { Platform } from "./platform";
-import { AttachedTerminal, type AttachState } from "./terminal";
+import { AttachedTerminal, setCurrentLook, type AttachState, type TerminalLook } from "./terminal";
 
 /**
  * The terminals of the live sessions, in one element. Each session has one
@@ -51,6 +51,12 @@ export class TerminalPool {
     } finally {
       probe.remove();
     }
+  }
+
+  /** Gives every terminal, and each new one, a new look. */
+  setLook(look: TerminalLook): void {
+    setCurrentLook(look);
+    for (const t of this.terminals.values()) t.setLook(look);
   }
 
   dispose(): void {

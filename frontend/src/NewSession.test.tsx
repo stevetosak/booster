@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
-import type { Core, Feed } from "./core";
+import type { Core, Feed, Kind } from "./core";
 import { project, session } from "./fixtures";
 import { folders, groupsOf, type Group } from "./model";
 import { NewSession, sessionsHere } from "./NewSession";
@@ -10,7 +10,7 @@ const groupOf = (key: string, ...sessions: string[]): Group => {
   const feed: Feed = { projects: [project("p", "parser")], sessions: sessions.map(session) };
   return groupsOf(feed).find((g) => g.key === key)!;
 };
-const draw = (group: Group, more: { at?: { x: number; y: number }; forNote?: boolean; preferred?: string } = {}) =>
+const draw = (group: Group, more: { at?: { x: number; y: number }; forNote?: boolean; preferred?: string; firstKind?: Kind } = {}) =>
   renderToStaticMarkup(<NewSession core={core} group={group} home="/home" now={new Date(0)} onStart={() => {}} onDismiss={() => {}} {...more} />);
 
 test("a session counts where it runs: a checkout in a Project, a folder in Folders", () => {
@@ -33,6 +33,13 @@ test("in a Project the checkouts are chips, the preferred one first, and a digit
   // Dropped from the +, it needs no title; the tab strip says where it is.
   expect(html).not.toContain("New session in");
   expect(html).toContain("left:900px;top:82px");
+});
+
+test("the menu opens on the kind the settings name, or on the first one that can run", () => {
+  const chosen = (html: string) => /aria-current="true"[^>]*><svg[^]*?<span class="name">([^<]*)</.exec(html)?.[1];
+  expect(chosen(draw(groupOf("p"), { at: { x: 0, y: 0 } }))).toBe("Claude Code");
+  expect(chosen(draw(groupOf("p"), { at: { x: 0, y: 0 }, firstKind: "shell" }))).toBe("shell");
+  expect(chosen(draw(groupOf("p"), { at: { x: 0, y: 0 }, firstKind: "shell", forNote: true }))).toBe("Claude Code");
 });
 
 test("each kind says how many of its sessions run in the chosen checkout", () => {

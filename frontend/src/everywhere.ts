@@ -1,7 +1,7 @@
 /**
  * What Search Everywhere lists: the Projects, the current Project's files and
- * symbols, the sessions, the notes and the window's actions, matched against
- * the query and cut into sections. No DOM, no React.
+ * symbols, the sessions, the notes, the settings and the window's actions,
+ * matched against the query and cut into sections. No DOM, no React.
  */
 
 import type { WindowAction } from "./actions";
@@ -11,8 +11,9 @@ import type { Note, Session } from "./core";
 import type { Command } from "./keys";
 import { fileFields, matchItems, type Fields, type Marks, type Mode } from "./match";
 import { groupSummary, sessionState, tabTitle, type Group } from "./model";
+import type { SettingDef } from "./settingDefs";
 
-export type Scope = "all" | "projects" | "files" | "symbols" | "sessions" | "notes" | "actions";
+export type Scope = "all" | "projects" | "files" | "symbols" | "sessions" | "notes" | "settings" | "actions";
 
 export const scopeNames: Record<Scope, string> = {
   all: "All",
@@ -21,19 +22,20 @@ export const scopeNames: Record<Scope, string> = {
   symbols: "Symbols",
   sessions: "Sessions",
   notes: "Notes",
+  settings: "Settings",
   actions: "Actions",
 };
 
 /** The scopes in their order; Files and Symbols only with a Project. */
 export function scopesOf(project: boolean): Scope[] {
-  return (["all", "projects", "files", "symbols", "sessions", "notes", "actions"] as Scope[]).filter((s) => project || (s !== "files" && s !== "symbols"));
+  return (["all", "projects", "files", "symbols", "sessions", "notes", "settings", "actions"] as Scope[]).filter((s) => project || (s !== "files" && s !== "symbols"));
 }
 
 /**
  * How many rows each section shows in All; one scope alone shows up to many.
  * Symbols ask the language servers, which start for them: only their own scope shows them.
  */
-const inAll: Record<Exclude<Scope, "all" | "symbols">, number> = { projects: 4, files: 8, sessions: 5, notes: 4, actions: 4 };
+const inAll: Record<Exclude<Scope, "all" | "symbols">, number> = { projects: 4, files: 8, sessions: 5, notes: 4, settings: 4, actions: 4 };
 const many = 200;
 
 interface Base {
@@ -52,8 +54,18 @@ export type Row = Base &
     | { kind: "symbol"; symbol: FoundSymbol }
     | { kind: "session"; session: string; state: string }
     | { kind: "note"; note: Note }
+    | { kind: "setting"; setting: SettingHit }
     | { kind: "action"; command: Command }
   );
+
+/** A setting with its value now. */
+export interface SettingHit {
+  def: SettingDef;
+  /** The value, as Settings names it. */
+  value: string;
+  /** A switch's state; undefined for every other control. */
+  on?: boolean;
+}
 
 export interface Section {
   scope: Exclude<Scope, "all">;
@@ -65,6 +77,7 @@ export interface Sources {
   groups: Group[];
   sessions: Session[];
   notes: Note[];
+  settings: readonly SettingHit[];
   actions: WindowAction[];
   /** The current Project's files; null on the Board and in Folders. */
   files: { project: string; paths: string[] } | null;
@@ -135,6 +148,12 @@ export function sectionsOf(src: Sources, query: string, scope: Scope, now = new 
       where: `${n.project}, ${n.sent ? `sent ${dayTime(n.sent.at, now)}` : `written ${dayTime(n.created, now)}`}`,
     }), "words"),
   );
+  // The settings show once something is typed, as the files do: they are few, but not what an empty field is for.
+  if (query.trim() || scope === "settings") {
+    add("settings", "Settings", () =>
+      rows(src.settings, "settings", (s) => ({ label: s.def.title, description: s.def.key }), (s) => ({ ...base, kind: "setting", id: `setting:${s.def.key}`, setting: s, label: s.def.title, where: s.def.key }), "words"),
+    );
+  }
   add("actions", "Actions", () =>
     rows(src.actions, "actions", (a) => ({ label: a.name }), (a) => ({ ...base, kind: "action", id: `action:${a.name}`, command: a.command, label: a.name, where: a.keys }), "words"),
   );

@@ -36,6 +36,7 @@ import (
 	"github.com/stevetosak/booster/internal/session/ptyhost"
 	"github.com/stevetosak/booster/internal/settings"
 	"github.com/stevetosak/booster/internal/shellenv"
+	"github.com/stevetosak/booster/internal/theme"
 	"github.com/stevetosak/booster/internal/window"
 
 	// Its init chooses the integrated GPU before Wails reads the environment;
@@ -112,15 +113,21 @@ func runCore(e env, args []string) error {
 		return err
 	}
 	defer prefs.Close()
+	themes, err := theme.Open(filepath.Join(config, "themes"))
+	if err != nil {
+		return err
+	}
+	defer themes.Close()
 	feeds = feed.New(feed.Sources{Sessions: func() []session.Info { return host.List() }, Projects: projects.Overview, Notes: inbox.List, Limits: func() *agentwork.Limits { return host.Limits() }})
 	kalfaCLI := &kalfa.Client{Env: gitcli.WithoutRepoEnv(environ)}
 	var keep *keeper.Keeper // set before the first program starts
 	host = ptyhost.New(ptyhost.Options{
-		Programs:  programs(files),
-		Env:       environ,
-		Socket:    e.paths().Socket,
-		StateFile: filepath.Join(state, "sessions.json"),
-		OnChange:  feeds.Changed,
+		Scrollback: func() int { return settings.Get[int](prefs, "terminal.scrollback") },
+		Programs:   programs(files),
+		Env:        environ,
+		Socket:     e.paths().Socket,
+		StateFile:  filepath.Join(state, "sessions.json"),
+		OnChange:   feeds.Changed,
 		OnEnd: func(info session.Info, closed bool) {
 			if keep != nil {
 				keep.Ended(info, closed)
@@ -152,10 +159,14 @@ func runCore(e env, args []string) error {
 		Notes:      inbox,
 		Recent:     recents,
 		Settings:   prefs,
+		Themes:     themes,
+		ConfigDir:  config,
 		Focus:      watcher.Focus,
 		PageOrigin: window.PageOrigin,
 		Servers:    lsp.NewPool(lsp.Languages(), environ),
-		Asker:      ask.New(ask.Options{Env: environ}),
+		Asker: ask.New(ask.Options{Env: environ, Choice: func() ask.Choice {
+			return ask.Choice{Model: settings.Get[string](prefs, "ask.model"), Effort: settings.Get[string](prefs, "ask.effort")}
+		}}),
 	})
 	if err != nil {
 		return err

@@ -41,6 +41,17 @@ describe("language servers", () => {
     expect(servers.state("/a", "markdown")).toBeNull();
   });
 
+  it("end after the idle time the settings name, from the next close on", async () => {
+    const { servers, connections } = setup();
+    servers.setIdle(1000);
+    await servers.opened("app", "/a", "main.go", "go");
+    servers.closed("/a", "main.go");
+    vi.advanceTimersByTime(999);
+    expect(connections[0].stopped).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(connections[0].stopped).toBe(true);
+  });
+
   it("end idleStop after the last file of their language closes, unless one opens again", async () => {
     const { servers, connections } = setup();
     await servers.opened("app", "/a", "main.go", "go");

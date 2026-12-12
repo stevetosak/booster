@@ -1,0 +1,226 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "booster theme",
+  "description": "A theme names only what it changes; the rest comes from the theme that \"from\" names. Each colour keeps its meaning in every theme: amber is waiting, the cool hue is working.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "A schema for an editor's completion; booster does not read it.",
+      "type": "string"
+    },
+    "name": {
+      "description": "The theme's name in Settings.",
+      "type": "string",
+      "minLength": 1
+    },
+    "from": {
+      "description": "The theme this one changes: a preset (tosak-dark, tosak-dusk, tosak-contrast) or another of your themes, by its file's name without .json. tosak-dark when not named.",
+      "type": "string",
+      "minLength": 1
+    },
+    "colors": {
+      "description": "The window's colours, by their role.",
+      "type": "object",
+      "properties": {
+        "paper-deep": {
+          "$ref": "#/$defs/color",
+          "description": "The agents' room and the Board, one step darker than the code room."
+        },
+        "paper": {
+          "$ref": "#/$defs/color",
+          "description": "The code room and the editor's ground."
+        },
+        "paper-2": {
+          "$ref": "#/$defs/color",
+          "description": "Raised surfaces: the side panels, the bars, a popup."
+        },
+        "paper-3": {
+          "$ref": "#/$defs/color",
+          "description": "Hover."
+        },
+        "paper-4": {
+          "$ref": "#/$defs/color",
+          "description": "The selected row."
+        },
+        "ink": {
+          "$ref": "#/$defs/color",
+          "description": "The main text."
+        },
+        "ink-2": {
+          "$ref": "#/$defs/color",
+          "description": "Second text."
+        },
+        "muted": {
+          "$ref": "#/$defs/color",
+          "description": "Quiet text."
+        },
+        "faint": {
+          "$ref": "#/$defs/color",
+          "description": "Hints and line numbers."
+        },
+        "rule": {
+          "$ref": "#/$defs/color",
+          "description": "Dividers."
+        },
+        "rule-strong": {
+          "$ref": "#/$defs/color",
+          "description": "Strong dividers."
+        },
+        "edge": {
+          "$ref": "#/$defs/color",
+          "description": "The edge of a field: 3:1 against every ground."
+        },
+        "accent": {
+          "$ref": "#/$defs/color",
+          "description": "The current place, the focus and a primary action."
+        },
+        "accent-ink": {
+          "$ref": "#/$defs/color",
+          "description": "Text on the accent."
+        },
+        "focus": {
+          "$ref": "#/$defs/color",
+          "description": "The focus ring."
+        },
+        "working": {
+          "$ref": "#/$defs/color",
+          "description": "An agent that works."
+        },
+        "waiting": {
+          "$ref": "#/$defs/color",
+          "description": "An agent that waits for you: the one state that asks you to act."
+        },
+        "waiting-ink": {
+          "$ref": "#/$defs/color",
+          "description": "Text on the waiting colour."
+        },
+        "idle": {
+          "$ref": "#/$defs/color",
+          "description": "An idle agent."
+        },
+        "ok": {
+          "$ref": "#/$defs/color",
+          "description": "Done, and added lines."
+        },
+        "stop": {
+          "$ref": "#/$defs/color",
+          "description": "A fault, and removed lines."
+        },
+        "stop-ground": {
+          "$ref": "#/$defs/color",
+          "description": "The ground of a fault banner."
+        },
+        "unsaved": {
+          "$ref": "#/$defs/color",
+          "description": "The dot of a file whose edits are not saved: a hue no other mark uses."
+        },
+        "git-modified": {
+          "$ref": "#/$defs/color",
+          "description": "A changed file."
+        },
+        "git-untracked": {
+          "$ref": "#/$defs/color",
+          "description": "A new file that git does not track."
+        }
+      },
+      "additionalProperties": false
+    },
+    "terminal": {
+      "description": "The terminal's 16 colours. A colour not named follows the roles: red is stop, green ok, yellow waiting, blue git-modified, magenta accent, cyan working.",
+      "type": "object",
+      "properties": {
+        "black": {
+          "$ref": "#/$defs/color"
+        },
+        "red": {
+          "$ref": "#/$defs/color"
+        },
+        "green": {
+          "$ref": "#/$defs/color"
+        },
+        "yellow": {
+          "$ref": "#/$defs/color"
+        },
+        "blue": {
+          "$ref": "#/$defs/color"
+        },
+        "magenta": {
+          "$ref": "#/$defs/color"
+        },
+        "cyan": {
+          "$ref": "#/$defs/color"
+        },
+        "white": {
+          "$ref": "#/$defs/color"
+        },
+        "brightBlack": {
+          "$ref": "#/$defs/color"
+        },
+        "brightRed": {
+          "$ref": "#/$defs/color"
+        },
+        "brightGreen": {
+          "$ref": "#/$defs/color"
+        },
+        "brightYellow": {
+          "$ref": "#/$defs/color"
+        },
+        "brightBlue": {
+          "$ref": "#/$defs/color"
+        },
+        "brightMagenta": {
+          "$ref": "#/$defs/color"
+        },
+        "brightCyan": {
+          "$ref": "#/$defs/color"
+        },
+        "brightWhite": {
+          "$ref": "#/$defs/color"
+        }
+      },
+      "additionalProperties": false
+    },
+    "syntax": {
+      "description": "The editor's code colours.",
+      "type": "object",
+      "properties": {
+        "keyword": {
+          "$ref": "#/$defs/color",
+          "description": "Keywords."
+        },
+        "string": {
+          "$ref": "#/$defs/color",
+          "description": "Strings."
+        },
+        "func": {
+          "$ref": "#/$defs/color",
+          "description": "Functions."
+        },
+        "type": {
+          "$ref": "#/$defs/color",
+          "description": "Types."
+        },
+        "comment": {
+          "$ref": "#/$defs/color",
+          "description": "Comments."
+        },
+        "number": {
+          "$ref": "#/$defs/color",
+          "description": "Numbers and constants."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "color": {
+      "type": "string",
+      "pattern": "^(#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch)\\([^()]*\\))$",
+      "description": "A CSS colour: #rgb, #rrggbb, rgb(), hsl(), oklch() and the like."
+    }
+  }
+}

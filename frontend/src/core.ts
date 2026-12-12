@@ -366,13 +366,38 @@ export interface AskThread {
 /** A change of a checkout's thread: the whole thread (none when the checkout has none), or text an answer grows by. */
 export type AskEvent = { type: "thread"; thread?: AskThread } | { type: "text"; turn: number; text: string };
 
-/** A call the core answered with an error, with its HTTP status. */
 /** The Operator's settings as the core keeps them, and why the file on the disk is not in use when it is not. */
 export interface SettingsState {
   settings: Record<string, unknown>;
+  /** The settings file's path. */
+  file: string;
   fault?: string;
 }
 
+/** A theme with every colour resolved: the window's roles, the terminal's 16 colours and the code's. */
+export interface Theme {
+  id: string;
+  name: string;
+  /** A file of the Operator's, not a preset. */
+  own: boolean;
+  colors: Record<string, string>;
+  terminal: Record<string, string>;
+  syntax: Record<string, string>;
+}
+
+/** Why a file of the themes folder is not a theme. */
+export interface ThemeFault {
+  file: string;
+  fault: string;
+}
+
+/** The themes, the presets first, and the faults of the files that are not themes. */
+export interface ThemesState {
+  themes: Theme[];
+  faults?: ThemeFault[];
+}
+
+/** A call the core answered with an error, with its HTTP status. */
 export class CoreError extends Error {
   constructor(
     message: string,
@@ -473,6 +498,21 @@ export class Core {
   /** Removes one key of the settings, so that its defaults hold again. */
   removeSetting(key: string): Promise<void> {
     return this.call("DELETE", `/api/settings/${encodeURIComponent(key)}`);
+  }
+
+  /** Writes a new theme of the Operator's that changes nothing yet of from; its id and its file's path. */
+  makeTheme(from: string, name: string): Promise<{ id: string; path: string }> {
+    return this.call("POST", "/api/themes", { from, name });
+  }
+
+  /** A file of the Settings place: "settings.json" or "themes/<id>.json"; a CoreError with status 404 when there is none yet. */
+  readConfigFile(path: string): Promise<FileText> {
+    return this.call("GET", `/api/config/file?${new URLSearchParams({ path })}`);
+  }
+
+  /** Saves a file of the Settings place over the version base ("" for a file that is not there); 409 when the file is not that version any more. */
+  saveConfigFile(path: string, text: string, base: string): Promise<FileText> {
+    return this.call("PUT", `/api/config/file?${new URLSearchParams({ path })}`, { text, base });
   }
 
   /** A folder's entries, "" for the top of the checkout. */

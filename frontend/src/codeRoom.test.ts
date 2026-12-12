@@ -78,6 +78,7 @@ class FakeTexts implements Texts {
   travelTo: { path: string; at: Spot } | null = null;
   /** What showed as each goTo came. */
   shownAtGoTo: (string | null)[] = [];
+  serverIdle = 0;
   private marks = 0;
 
   constructor(readonly events: TextEvents) {}
@@ -148,6 +149,9 @@ class FakeTexts implements Texts {
   }
   reviewPlace() {
     return null;
+  }
+  setServerIdle(ms: number): void {
+    this.serverIdle = ms;
   }
   dispose(): void {}
 }
@@ -371,6 +375,30 @@ test("an edit is saved after a while without typing", async () => {
   await settle();
   expect(disk.files.get("a.go")).toBe("mine");
   void r;
+});
+
+test("with the autosave off, an edit waits for Ctrl+S, or for the end of its tab", async () => {
+  const { r, disk, texts } = await room({ "a.go": "one", "b.go": "two" });
+  r.setPrefs({ autosave: false, serverIdle: 60_000 });
+  expect(texts.serverIdle).toBe(60_000);
+  await r.open("a.go");
+  vi.useFakeTimers();
+  texts.type("a.go", "mine");
+  vi.advanceTimersByTime(idleSave * 2);
+  texts.events.blur();
+  r.blurred(); // the window lost the keys
+  vi.useRealTimers();
+  await settle();
+  await r.open("b.go"); // another tab
+  r.show(null); // and another room
+  r.show(place);
+  await settle();
+  expect(disk.saves).toEqual([]);
+  await r.saveAll();
+  expect(disk.files.get("a.go")).toBe("mine");
+  texts.type("a.go", "mine again");
+  await r.close("a.go");
+  expect(disk.files.get("a.go")).toBe("mine again");
 });
 
 test("a file that cannot be opened says why, and opens once it can", async () => {
