@@ -31,13 +31,21 @@ type fakeKalfa struct {
 	plans    map[string][]kalfa.Plan
 	deferred map[string][]kalfa.Deferred // by folder and layer, "dir layer"
 	problems map[string][]string
+	agents   []kalfa.Agent
+	requests []kalfa.Request
 	errs     map[string]error // by what is read and the folder, "tasks dir"
 	gate     chan struct{}    // when set, each run waits for it
 
 	runs, now, most atomic.Int32
+
+	mu  sync.Mutex
+	ran []string // what each run read, in order
 }
 
 func (f *fakeKalfa) run(what, dir string) error {
+	f.mu.Lock()
+	f.ran = append(f.ran, what)
+	f.mu.Unlock()
 	f.runs.Add(1)
 	n := f.now.Add(1)
 	defer f.now.Add(-1)
@@ -60,6 +68,30 @@ func (f *fakeKalfa) Plans(_ context.Context, dir string) ([]kalfa.Plan, []string
 func (f *fakeKalfa) Deferred(_ context.Context, dir string, layer kalfa.Layer) ([]kalfa.Deferred, []string, error) {
 	key := dir + " " + string(layer)
 	return f.deferred[key], f.problems["deferred "+key], f.run("deferred", key)
+}
+
+func (f *fakeKalfa) Agents(_ context.Context, dir string) ([]kalfa.Agent, []string, error) {
+	return f.agents, f.problems["agents "+dir], f.run("agents", dir)
+}
+
+func (f *fakeKalfa) Requests(_ context.Context, dir string) ([]kalfa.Request, []string, error) {
+	return f.requests, f.problems["requests "+dir], f.run("requests", dir)
+}
+
+func (f *fakeKalfa) Nudge(_ context.Context, dir string) (string, error) {
+	return "", f.run("nudge", dir)
+}
+
+// runsOf counts the runs that read what.
+func (f *fakeKalfa) runsOf(what string) (n int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, r := range f.ran {
+		if r == what {
+			n++
+		}
+	}
+	return n
 }
 
 // world is a Board over tables that a test changes.
@@ -120,12 +152,13 @@ func TestViewHoldsEveryProjectsWork(t *testing.T) {
 		},
 		Personal: Personal{Deferred: []kalfa.Deferred{{ID: "quiz"}}, Reading: Reading{ReadAt: noon, Problems: []string{"y.md: broken"}, Errors: []string{}}},
 		Folders:  []Session{},
+		Agents:   Agents{Agents: []Agent{}, Threads: []kalfa.Request{}, Reading: Reading{ReadAt: noon, Problems: []string{}, Errors: []string{}}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("View:\n got %+v\nwant %+v", got, want)
 	}
-	if n := w.kalfa.runs.Load(); n != 7 {
-		t.Errorf("%d kalfa runs, want 7: three per Project and the personal layer once", n)
+	if n := w.kalfa.runs.Load(); n != 9 {
+		t.Errorf("%d kalfa runs, want 9: three per Project, the personal layer once, the Agents and their threads once each", n)
 	}
 }
 
@@ -255,17 +288,17 @@ func TestReadsAgainOnlyWhenOldOrForced(t *testing.T) {
 		}
 	}
 	w.view(t, false)
-	runs("the first view", 4)
+	runs("the first view", 6)
 	w.now = noon.Add(MaxAge)
 	w.view(t, false)
 	runs("at MaxAge", 0)
 	w.now = noon.Add(MaxAge + time.Second)
-	if got := w.view(t, false); !got.Projects[0].ReadAt.Equal(w.now) || !got.Personal.ReadAt.Equal(w.now) {
+	if got := w.view(t, false); !got.Projects[0].ReadAt.Equal(w.now) || !got.Personal.ReadAt.Equal(w.now) || !got.Agents.ReadAt.Equal(w.now) {
 		t.Errorf("the view does not say when it was read: %+v", got)
 	}
-	runs("past MaxAge", 4)
+	runs("past MaxAge", 6)
 	w.view(t, true)
-	runs("forced", 4)
+	runs("forced", 6)
 	w.projects = append(w.projects, detail("new"))
 	w.view(t, false)
 	runs("a new Project", 3)
@@ -291,8 +324,8 @@ func TestClientsShareARead(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	close(w.kalfa.gate)
 	wg.Wait()
-	if n := w.kalfa.runs.Load(); n != 4 {
-		t.Errorf("%d kalfa runs for ten clients, want 4", n)
+	if n := w.kalfa.runs.Load(); n != 6 {
+		t.Errorf("%d kalfa runs for ten clients, want 6", n)
 	}
 }
 
@@ -308,8 +341,8 @@ func TestAtMostFourKalfaAtOnce(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	close(w.kalfa.gate)
 	<-done
-	if runs, most := w.kalfa.runs.Load(), w.kalfa.most.Load(); runs != 19 || most != 4 {
-		t.Errorf("%d runs, at most %d at once; want 19 and 4", runs, most)
+	if runs, most := w.kalfa.runs.Load(), w.kalfa.most.Load(); runs != 21 || most != 4 {
+		t.Errorf("%d runs, at most %d at once; want 21 and 4", runs, most)
 	}
 }
 
@@ -328,8 +361,8 @@ func TestAClientThatLeavesDoesNotEndTheRead(t *testing.T) {
 	}
 	close(w.kalfa.gate)
 	w.view(t, false)
-	if n := w.kalfa.runs.Load(); n != 4 {
-		t.Errorf("%d kalfa runs, want 4: the next client takes the read that ran", n)
+	if n := w.kalfa.runs.Load(); n != 6 {
+		t.Errorf("%d kalfa runs, want 6: the next client takes the read that ran", n)
 	}
 }
 
@@ -355,8 +388,8 @@ func TestAFaultHidesNothingElse(t *testing.T) {
 	if !slices.Equal(v.Personal.Errors, []string{"no home"}) {
 		t.Errorf("personal: %+v", v.Personal)
 	}
-	if n := w.kalfa.runs.Load(); n != 7 {
-		t.Errorf("%d kalfa runs, want 7: none in a checkout git cannot read", n)
+	if n := w.kalfa.runs.Load(); n != 9 {
+		t.Errorf("%d kalfa runs, want 9: none in a checkout git cannot read", n)
 	}
 
 	w.src.Projects = func() (project.Overview, error) { return project.Overview{}, errors.New("projects.json is broken") }

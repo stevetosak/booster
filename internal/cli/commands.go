@@ -24,7 +24,9 @@ import (
 	"github.com/stevetosak/booster/internal/desktop"
 	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/gitcli"
+	"github.com/stevetosak/booster/internal/instance"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/keeper"
 	"github.com/stevetosak/booster/internal/lsp"
 	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/project"
@@ -72,7 +74,9 @@ func runWindow(e env, args []string) error {
 }
 
 func runCore(e env, args []string) error {
-	if err := parse(flag.NewFlagSet("core", flag.ContinueOnError), args); err != nil {
+	flags := flag.NewFlagSet("core", flag.ContinueOnError)
+	mainSessions := flags.Bool("main-sessions", e.inst.Name == instance.Main, "keep a main session live for each kalfa Agent with a store, and nudge the Agents that have not taken a request when the Board is read (default: in the main instance only)")
+	if err := parse(flags, args); err != nil {
 		return err
 	}
 	config, err := e.inst.ConfigDir()
@@ -114,6 +118,8 @@ func runCore(e env, args []string) error {
 	}
 	defer themes.Close()
 	feeds = feed.New(feed.Sources{Sessions: func() []session.Info { return host.List() }, Projects: projects.Overview, Notes: inbox.List})
+	kalfaCLI := &kalfa.Client{Env: gitcli.WithoutRepoEnv(environ)}
+	var keep *keeper.Keeper // set before the first program starts
 	host = ptyhost.New(ptyhost.Options{
 		Scrollback: func() int { return settings.Get[int](prefs, "terminal.scrollback") },
 		Programs:   programs(files),
@@ -121,7 +127,20 @@ func runCore(e env, args []string) error {
 		Socket:     e.paths().Socket,
 		StateFile:  filepath.Join(state, "sessions.json"),
 		OnChange:   feeds.Changed,
+		OnEnd: func(info session.Info, closed bool) {
+			if keep != nil {
+				keep.Ended(info, closed)
+			}
+		},
 	})
+	if *mainSessions {
+		keep = keeper.New(keeper.Sources{
+			Agents:   registry(kalfaCLI),
+			Projects: projects.Overview,
+			Sessions: host.List,
+			Start:    host.Create,
+		}, keeper.Options{})
+	}
 	notifications := desktop.New(e.inst.AppName(), func(id string) { openWindow(self, id) })
 	watcher := attention.New(notifications)
 	srv, err := core.Listen(core.Config{
@@ -129,10 +148,11 @@ func runCore(e env, args []string) error {
 		Backend:  host,
 		Projects: projects,
 		Board: board.New(board.Sources{
-			Kalfa:    &kalfa.Client{Env: gitcli.WithoutRepoEnv(environ)},
+			Kalfa:    kalfaCLI,
 			Projects: projects.Overview,
 			Sessions: host.List,
 			Home:     homeDir(),
+			Nudge:    *mainSessions, // a nudge may start a main session
 		}),
 		Feed:       feeds,
 		Notes:      inbox,
@@ -164,6 +184,9 @@ func runCore(e env, args []string) error {
 	views, unsubscribe := feeds.Subscribe()
 	defer unsubscribe()
 	go feeds.Run(ctx)
+	if keep != nil {
+		go keep.Run(ctx) // after Restore: a resumed main session counts
+	}
 	go watcher.Run(ctx, views)
 	go notifications.Run(ctx)
 	sig := make(chan os.Signal, 1)
@@ -173,6 +196,18 @@ func runCore(e env, args []string) error {
 	srv.Serve()
 	log.Printf("core %d stopped", os.Getpid())
 	return nil
+}
+
+// registry reads kalfa's Agent registry for the keeper and logs the faults
+// kalfa found in it.
+func registry(c *kalfa.Client) func(context.Context) ([]kalfa.Agent, error) {
+	return func(ctx context.Context) ([]kalfa.Agent, error) {
+		agents, problems, err := c.Agents(ctx, homeDir())
+		for _, p := range problems {
+			log.Printf("keeper: kalfa's registry: %s", p)
+		}
+		return agents, err
+	}
 }
 
 // outliveTerminal keeps the core running when the terminal that started it
@@ -255,6 +290,12 @@ func runList(e env, args []string) error {
 		if s.Agent != "" {
 			fmt.Printf("  agent %s", s.Agent)
 		}
+		if s.KalfaAgent != "" {
+			fmt.Printf("  for %s", s.KalfaAgent)
+			if s.KalfaRole != "" {
+				fmt.Printf(" (%s)", s.KalfaRole)
+			}
+		}
 		fmt.Println()
 	}
 	return nil
@@ -264,6 +305,9 @@ func runNew(e env, args []string) error {
 	flags := flag.NewFlagSet("new", flag.ContinueOnError)
 	kind := flags.String("kind", string(session.KindShell), "claude, pi or shell")
 	dir := flags.String("dir", homeDir(), "working folder")
+	agent := flags.String("agent", "", "the kalfa Agent the session works for")
+	role := flags.String("role", "", "the session's role for its Agent: main or worker")
+	prompt := flags.String("prompt", "", "the agent's first prompt")
 	if err := parse(flags, args); err != nil {
 		return err
 	}
@@ -271,7 +315,7 @@ func runNew(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	info, err := e.client().Create(session.Spec{Kind: session.Kind(*kind), Dir: abs})
+	info, err := e.client().Create(session.Spec{Kind: session.Kind(*kind), Dir: abs, KalfaAgent: *agent, KalfaRole: *role, Prompt: *prompt})
 	if err != nil {
 		return err
 	}
@@ -282,11 +326,12 @@ func runNew(e env, args []string) error {
 func runPrompt(e env, args []string) error {
 	flags := flag.NewFlagSet("prompt", flag.ContinueOnError)
 	submit := flags.Bool("submit", true, "press Enter after the prompt")
+	now := flags.Bool("now", false, "type it at once, also while the agent works or asks")
 	if err := parse(flags, args); err != nil {
 		return err
 	}
 	if flags.NArg() != 2 {
-		return usageError("usage: booster prompt [-submit=false] <id> <text | ->")
+		return usageError("usage: booster prompt [-submit=false] [-now] <id> <text | ->")
 	}
 	text := flags.Arg(1)
 	if text == "-" {
@@ -296,7 +341,14 @@ func runPrompt(e env, args []string) error {
 		}
 		text = strings.TrimRight(string(b), "\n")
 	}
-	return e.client().Prompt(flags.Arg(0), text, *submit)
+	delivery, err := e.client().Prompt(flags.Arg(0), session.Prompt{Text: text, Submit: *submit, WhenIdle: !*now})
+	if err != nil {
+		return err
+	}
+	if delivery.Queued {
+		fmt.Println("queued: the agent gets it as its next turn")
+	}
+	return nil
 }
 
 func runRename(e env, args []string) error {
@@ -307,10 +359,25 @@ func runRename(e env, args []string) error {
 }
 
 func runClose(e env, args []string) error {
-	if len(args) != 1 {
-		return usageError("usage: booster close <id>")
+	flags := flag.NewFlagSet("close", flag.ContinueOnError)
+	idle := flags.Bool("idle", false, "end it once its agent's turn has ended and no background task runs, also when the session closes itself")
+	if err := parse(flags, args); err != nil {
+		return err
 	}
-	return e.client().Close(args[0])
+	if flags.NArg() != 1 {
+		return usageError("usage: booster close [-idle] <id>")
+	}
+	if !*idle {
+		return e.client().Close(flags.Arg(0))
+	}
+	delivery, err := e.client().CloseWhenIdle(flags.Arg(0))
+	if err != nil {
+		return err
+	}
+	if delivery.Queued {
+		fmt.Println("queued: the session ends when its agent's turn has ended")
+	}
+	return nil
 }
 
 func runStop(e env, args []string) error {

@@ -31,6 +31,11 @@ type Spec struct {
 	// Prompt is the first prompt of a new agent. The host does not keep it,
 	// so an agent resumed after a core restart does not get it again.
 	Prompt string `json:"prompt,omitempty"`
+	// KalfaAgent names the kalfa Agent the session works for and KalfaRole
+	// its role (main or worker); the program gets both in its environment,
+	// also after a core restart. Only an agent takes them.
+	KalfaAgent string `json:"kalfaAgent,omitempty"`
+	KalfaRole  string `json:"kalfaRole,omitempty"`
 }
 
 // Size is a terminal size in cells.
@@ -50,6 +55,10 @@ type Info struct {
 	Size    Size      `json:"size"`
 	Started time.Time `json:"started"`
 	Clients int       `json:"clients"`
+	// KalfaAgent and KalfaRole are the kalfa Agent and role the session was
+	// started with (see Spec); `agent` already holds the agent's session id.
+	KalfaAgent string `json:"kalfaAgent,omitempty"`
+	KalfaRole  string `json:"kalfaRole,omitempty"`
 	// Status is what the agent does; nil for a program that is no agent.
 	Status *agentstate.Status `json:"status,omitempty"`
 }
@@ -82,8 +91,8 @@ type Backend interface {
 	Write(id string, input []byte) error
 	Resize(id string, size Size) error
 	// Prompt delivers an Action prompt to the agent as if the Operator had
-	// pasted it, then submits it when submit is true.
-	Prompt(id string, text string, submit bool) error
+	// pasted it: at once, or as the agent's next turn (see Prompt).
+	Prompt(id string, p Prompt) (Delivery, error)
 	// Report takes what the session's agent says about itself.
 	Report(id string, r agentstate.Report) error
 	// Rename names the session (see CleanName); an empty name takes the
@@ -91,6 +100,11 @@ type Backend interface {
 	Rename(id, name string) error
 	// Close ends the session's program.
 	Close(id string) error
+	// CloseWhenIdle ends the session's program once its agent's turn has
+	// ended and no background task runs, after the prompts that wait in it
+	// (see Prompt's WhenIdle); at once for a program that is no agent or an
+	// agent that is idle and quiet now. Delivery.Queued says it waits.
+	CloseWhenIdle(id string) (Delivery, error)
 	// Shutdown ends every session.
 	Shutdown()
 }
@@ -107,11 +121,35 @@ func CleanName(name string) string {
 	return name
 }
 
+// Prompt is an Action prompt for a session's program.
+type Prompt struct {
+	Text string `json:"text"`
+	// Submit presses Enter after the text.
+	Submit bool `json:"submit"`
+	// WhenIdle makes the prompt the agent's next turn: it waits while the
+	// agent works or asks the Operator, and while it is not yet quiet, and
+	// each prompt that waits follows only once the agent took the one before.
+	// A program that is no agent takes it at once.
+	WhenIdle bool `json:"whenIdle,omitempty"`
+}
+
+// Delivery is what became of a prompt.
+type Delivery struct {
+	// Queued says the prompt waits for the agent's next turn; the core types
+	// it then, or drops it when the session or the core ends first.
+	Queued bool `json:"queued"`
+}
+
 var (
 	ErrNoSession   = errors.New("no such session")
 	ErrUnknownKind = errors.New("unknown session kind")
 	// ErrNoPrompt refuses a first prompt for a program that takes none.
 	ErrNoPrompt = errors.New("this kind of session takes no first prompt")
+	// ErrQueueFull refuses a prompt to a session that has too many waiting.
+	ErrQueueFull = errors.New("too many prompts wait for this session")
+	// ErrBadAgent refuses a kalfa Agent or role that is malformed, or one
+	// for a program that is no agent.
+	ErrBadAgent = errors.New("bad kalfa Agent")
 	// ErrBadReport refuses a report that is malformed or from no agent.
 	ErrBadReport = errors.New("bad agent report")
 	// ErrEnded closes an Attachment whose program ended.

@@ -20,6 +20,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/agents"
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -43,6 +44,14 @@ type Options struct {
 	// OnChange, when set, runs after List may have changed, except for a
 	// session's size and clients. It must not block or call the Host.
 	OnChange func()
+	// OnEnd, when set, runs after a session left the list because its
+	// program ended, with whether Close ended it; not during Shutdown. It
+	// must not block, and it may call the Host.
+	OnEnd func(info session.Info, closed bool)
+
+	// timing paces the prompts that wait for an agent's next turn; the zero
+	// value takes defaultTiming. Only the tests change it.
+	timing deliveryTiming
 }
 
 // Host is the PTY session host.
@@ -65,6 +74,12 @@ var _ session.Backend = (*Host)(nil)
 func New(opts Options) *Host {
 	if opts.OnChange == nil {
 		opts.OnChange = func() {}
+	}
+	if opts.OnEnd == nil {
+		opts.OnEnd = func(session.Info, bool) {}
+	}
+	if opts.timing == (deliveryTiming{}) {
+		opts.timing = defaultTiming
 	}
 	return &Host{opts: opts, sessions: map[string]*ptySession{}}
 }
@@ -90,7 +105,15 @@ func (h *Host) Create(spec session.Spec) (session.Info, error) {
 	if known && spec.Prompt != "" && len(prog.Prompt) == 0 {
 		return session.Info{}, fmt.Errorf("%w: %s", session.ErrNoPrompt, spec.Kind)
 	}
-	r := record{ID: newID(), Kind: spec.Kind, Dir: spec.Dir, Size: spec.Size, Started: time.Now()}
+	if spec.KalfaAgent != "" || spec.KalfaRole != "" {
+		if known && !prog.hasSession() {
+			return session.Info{}, fmt.Errorf("%w: %s runs no agent", session.ErrBadAgent, spec.Kind)
+		}
+		if err := kalfa.CheckAgent(spec.KalfaAgent, spec.KalfaRole); err != nil {
+			return session.Info{}, fmt.Errorf("%w: %v", session.ErrBadAgent, err)
+		}
+	}
+	r := record{ID: newID(), Kind: spec.Kind, Dir: spec.Dir, Size: spec.Size, Started: time.Now(), KalfaAgent: spec.KalfaAgent, KalfaRole: spec.KalfaRole}
 	if prog.hasSession() {
 		r.Agent = newAgentID()
 	}
@@ -142,7 +165,8 @@ func (h *Host) start(r record, resume bool, prompt string) (session.Info, error)
 	argv := prog.command(r.Agent, resume, prompt)
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = r.Dir
-	cmd.Env = childEnv(h.opts.Env, append(slices.Clone(prog.Env), agents.EnvSession+"="+r.ID, agents.EnvSocket+"="+h.opts.Socket)...)
+	extra := append(slices.Clone(prog.Env), agents.EnvSession+"="+r.ID, agents.EnvSocket+"="+h.opts.Socket)
+	cmd.Env = childEnv(h.opts.Env, append(extra, kalfa.AgentEnv(r.KalfaAgent, r.KalfaRole)...)...)
 	f, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: r.Size.Cols, Rows: r.Size.Rows})
 	if err != nil {
 		return session.Info{}, fmt.Errorf("start %s: %w", argv[0], err)
@@ -158,6 +182,7 @@ func (h *Host) start(r record, resume bool, prompt string) (session.Info, error)
 		scr:      newScreen(int(r.Size.Cols), int(r.Size.Rows), h.scrollback()),
 		clients:  map[*attachment]struct{}{},
 		done:     make(chan struct{}),
+		delivery: delivery{timing: h.opts.timing},
 	}
 	if prog.hasSession() {
 		s.agent = agentstate.NewTracker(prog.Source, h.opts.OnChange)
@@ -183,7 +208,7 @@ func (h *Host) start(r record, resume bool, prompt string) (session.Info, error)
 // save keeps the file as it was. An agent that could not resume starts new
 // with the same ids, in the same place in the list; a client attached to the
 // failed resume sees it end and attaches again. Close marks a session
-// closed, so a closed agent never starts new.
+// closed, so a closed agent never starts new, and OnEnd tells which.
 func (h *Host) ended(s *ptySession, exitErr error) {
 	info := s.snapshotInfo()
 	h.mu.Lock()
@@ -204,9 +229,13 @@ func (h *Host) ended(s *ptySession, exitErr error) {
 	if h.sessions[info.ID] == s {
 		delete(h.sessions, info.ID)
 	}
+	stopping := h.stopping
 	h.mu.Unlock()
 	h.opts.OnChange()
 	h.save()
+	if !stopping {
+		h.opts.OnEnd(info, s.closed.Load())
+	}
 }
 
 func (h *Host) List() []session.Info {
@@ -254,12 +283,12 @@ func (h *Host) Resize(id string, size session.Size) error {
 	return s.resize(size)
 }
 
-func (h *Host) Prompt(id string, text string, submit bool) error {
+func (h *Host) Prompt(id string, p session.Prompt) (session.Delivery, error) {
 	s, err := h.get(id)
 	if err != nil {
-		return err
+		return session.Delivery{}, err
 	}
-	return s.prompt(text, submit)
+	return s.deliver(p)
 }
 
 // Report takes what the session's agent says about itself. An agent that
@@ -302,6 +331,14 @@ func (h *Host) Close(id string) error {
 		return err
 	}
 	return s.close()
+}
+
+func (h *Host) CloseWhenIdle(id string) (session.Delivery, error) {
+	s, err := h.get(id)
+	if err != nil {
+		return session.Delivery{}, err
+	}
+	return s.closeWhenIdle()
 }
 
 // Shutdown ends every session and keeps the saved list for the next core.

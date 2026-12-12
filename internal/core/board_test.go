@@ -28,12 +28,17 @@ func TestBoardOverSocket(t *testing.T) {
 		if task := v.Projects[0].Tasks[0]; task.ID != "build" || task.Worktree != app {
 			t.Errorf("Task: %+v", task)
 		}
+		if a := v.Agents; len(a.Agents) != 1 || a.Agents[0].Name != "kalfa" || len(a.Errors) != 0 {
+			t.Errorf("Agents: %+v", a)
+		}
 		runs, err := os.ReadFile(filepath.Join(p.Dir, "kalfa-runs"))
 		if err != nil || string(runs) != wantRuns {
 			t.Errorf("kalfa runs %q, %v, want %q", runs, err, wantRuns)
 		}
 	}
-	view(false, "....")
-	view(false, "....")
-	view(true, "........")
+	// Three runs for the Project, one for the personal layer, two for the
+	// Agents and their threads; a test core does not nudge.
+	view(false, "......")
+	view(false, "......")
+	view(true, "............")
 }

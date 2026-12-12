@@ -68,6 +68,53 @@ func TestDeferred(t *testing.T) {
 	}
 }
 
+func TestAgents(t *testing.T) {
+	c := prints(t, "agent list --json", `{"schema":1,"registry":"/r/agents.yaml","problems":["x: no store"],"agents":[
+{"name":"infra","store":"github.com/o/infra","repositories":["github.com/o/infra"],"systems":["cluster"]},
+{"name":"work","repositories":["github.com/o/app"],"systems":[]}]}`)
+	agents, problems, err := c.Agents(ctx, t.TempDir())
+	want := []Agent{
+		{Name: "infra", Store: "github.com/o/infra", Repositories: []string{"github.com/o/infra"}, Systems: []string{"cluster"}},
+		{Name: "work", Repositories: []string{"github.com/o/app"}, Systems: []string{}},
+	}
+	if err != nil || !reflect.DeepEqual(agents, want) || !reflect.DeepEqual(problems, []string{"x: no store"}) {
+		t.Fatalf("Agents: %+v, %q, %v", agents, problems, err)
+	}
+}
+
+func TestRequests(t *testing.T) {
+	c := prints(t, "request list --json", `{"schema":1,"problems":["r-x.yaml: broken"],"requests":[
+{"id":"r-1","summary":"Open port 587","from":{"agent":"work","session":{"host":"booster","id":"s1"}},"to":"infra","status":"taken","hops":1,
+ "taker":{"host":"booster","id":"s2"},"created":"2026-12-11T10:00:00.000Z","nudged":"2026-12-11T10:00:01.000Z","last":{"verb":"take","by":"infra","at":"2026-12-11T10:05:00.000Z"}},
+{"id":"r-2","summary":"A DNS record","from":{"agent":"work"},"to":"infra","status":"open","hops":4,"parent":"r-1","waits":"operator",
+ "created":"2026-12-11T10:06:00.000Z","last":{"verb":"request","by":"work","at":"2026-12-11T10:06:00.000Z"}}]}`)
+	got, problems, err := c.Requests(ctx, t.TempDir())
+	if err != nil || len(got) != 2 || !reflect.DeepEqual(problems, []string{"r-x.yaml: broken"}) {
+		t.Fatalf("Requests: %+v, %q, %v", got, problems, err)
+	}
+	taken, waiting := got[0], got[1]
+	if taken.From.Agent != "work" || *taken.From.Session != (HostSession{Host: "booster", ID: "s1"}) || *taken.Taker != (HostSession{Host: "booster", ID: "s2"}) ||
+		taken.Status != "taken" || taken.Last.Verb != "take" || taken.Last.By != "infra" || !taken.Last.At.Equal(time.Date(2026, 12, 11, 10, 5, 0, 0, time.UTC)) {
+		t.Errorf("the taken thread: %+v", taken)
+	}
+	if waiting.From.Session != nil || waiting.Taker != nil || waiting.Hops != 4 || waiting.Waits != WaitsOperator {
+		t.Errorf("the thread that waits for the Operator: %+v", waiting)
+	}
+}
+
+func TestNudgeRunsWithoutJSONAndSaysWhatItReached(t *testing.T) {
+	c := fake(t, `[ "$*" = "request nudge" ] || { echo "kalfa request: got: $*" >&2; exit 2; }
+echo "r-1: typed into infra's main session s2"`)
+	out, err := c.Nudge(ctx, t.TempDir())
+	if err != nil || out != "r-1: typed into infra's main session s2" {
+		t.Fatalf("Nudge: %q, %v", out, err)
+	}
+	c = fake(t, `echo "kalfa request: no Agent registry" >&2; exit 1`)
+	if _, err := c.Nudge(ctx, t.TempDir()); err == nil || err.Error() != "kalfa request nudge: no Agent registry" {
+		t.Errorf("a failed nudge: %v", err)
+	}
+}
+
 func TestRunsInTheFolderWithItsEnvironment(t *testing.T) {
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {

@@ -110,8 +110,8 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	return p, srv, info
 }
 
-// fakeKalfa is a kalfa that has one open Task on main and nothing else; it
-// adds a dot to dir/kalfa-runs for each run.
+// fakeKalfa is a kalfa that has one open Task on main, one Agent and nothing
+// else; it adds a dot to dir/kalfa-runs for each run.
 func fakeKalfa(t *testing.T, dir string) string {
 	t.Helper()
 	path := filepath.Join(dir, "kalfa")
@@ -121,6 +121,8 @@ case "$1" in
 task) echo '{"schema":1,"tasks":[{"id":"build","goal":"Build it","status":"open","branch":"main","started":"2026-12-01","record":"/r","updated":"2026-12-01T10:00:00Z"}]}' ;;
 plan) echo '{"schema":1,"plans":[],"problems":[]}' ;;
 defer) echo '{"schema":1,"items":[],"problems":[]}' ;;
+agent) echo '{"schema":1,"agents":[{"name":"kalfa","repositories":[],"systems":[]}],"problems":[]}' ;;
+request) echo '{"schema":1,"requests":[],"problems":[]}' ;;
 esac
 `
 	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
@@ -308,5 +310,26 @@ func TestReportOverSocket(t *testing.T) {
 	}
 	if got := post(info.Token, `{"event":"finished"}`); got != http.StatusOK {
 		t.Errorf("a good report: %d", got)
+	}
+}
+
+// TestPromptAsTheNextTurn: the API keeps a prompt sent with whenIdle while the
+// agent is not ready (this one never reports, so it is starting), and types a
+// prompt sent without it, as the window sends one, at once.
+func TestPromptAsTheNextTurn(t *testing.T) {
+	p, _, _ := startCore(t)
+	c := NewClient(p)
+	s, err := c.Create(session.Spec{Kind: "agent", Dir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d, err := c.Prompt(s.ID, session.Prompt{Text: "later", Submit: true, WhenIdle: true}); err != nil || !d.Queued {
+		t.Fatalf("a prompt as the next turn: %+v, %v; want it queued", d, err)
+	}
+	if d, err := c.Prompt(s.ID, session.Prompt{Text: "now", Submit: true}); err != nil || d.Queued {
+		t.Fatalf("a prompt for now: %+v, %v; want it typed", d, err)
+	}
+	if _, err := c.Prompt("none", session.Prompt{Text: "x", WhenIdle: true}); err == nil {
+		t.Fatal("a prompt to no session was taken")
 	}
 }

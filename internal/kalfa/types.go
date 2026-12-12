@@ -67,3 +67,52 @@ const (
 	LayerProject  Layer = "project"
 	LayerPersonal Layer = "personal"
 )
+
+// Agent is one kalfa Agent of the registry (kalfa agent list).
+type Agent struct {
+	Name string `json:"name"`
+	// Store is the project key of the Agent's own repository, where its main
+	// session runs; empty for an Agent that has none yet.
+	Store        string   `json:"store,omitempty"`
+	Repositories []string `json:"repositories"`
+	Systems      []string `json:"systems"` // the live systems it owns
+}
+
+// HostSession is a session in its host, as a request thread names it.
+type HostSession struct {
+	Host string `json:"host"` // booster or herdr
+	ID   string `json:"id"`
+}
+
+// Request is one live request thread between two Agents (kalfa request list).
+type Request struct {
+	ID      string `json:"id"`
+	Summary string `json:"summary"`
+	From    struct {
+		Agent   string       `json:"agent"`
+		Session *HostSession `json:"session,omitempty"`
+	} `json:"from"`
+	To     string `json:"to"`
+	Status string `json:"status"` // open, taken, question or answered while it lives
+	// Hops is its place in its chain of requests, 1 for the first.
+	Hops  int          `json:"hops"`
+	Waits string       `json:"waits,omitempty"` // WaitsOperator while the Operator must release it
+	Taker *HostSession `json:"taker,omitempty"` // the session that took it
+	// Sessions are the request sessions kalfa started for the thread, the
+	// last one of each side.
+	Sessions *struct {
+		Asker    *HostSession `json:"asker,omitempty"`
+		Receiver *HostSession `json:"receiver,omitempty"`
+	} `json:"sessions,omitempty"`
+	// Last is what happened last, by whom and when, without its text.
+	Last struct {
+		Verb string    `json:"verb"`
+		By   string    `json:"by"` // an Agent's name, or ByOperator
+		At   time.Time `json:"at"`
+	} `json:"last"`
+}
+
+const (
+	WaitsOperator = "operator"
+	ByOperator    = "operator"
+)

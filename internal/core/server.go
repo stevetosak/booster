@@ -195,6 +195,11 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/sessions", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.backend.List()) })
 	mux.HandleFunc("POST /api/sessions", s.handleCreate)
 	mux.HandleFunc("DELETE /api/sessions/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Has("whenIdle") {
+			delivery, err := s.backend.CloseWhenIdle(r.PathValue("id"))
+			s.reply(w, err, delivery)
+			return
+		}
 		s.reply(w, s.backend.Close(r.PathValue("id")), nil)
 	})
 	mux.HandleFunc("POST /api/sessions/{id}/name", s.handleRename)
@@ -284,17 +289,13 @@ func (s *Server) handleRename(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-type promptRequest struct {
-	Text   string `json:"text"`
-	Submit bool   `json:"submit"`
-}
-
 func (s *Server) handlePrompt(w http.ResponseWriter, r *http.Request) {
-	var req promptRequest
+	var req session.Prompt
 	if !decode(w, r, &req) {
 		return
 	}
-	s.reply(w, s.backend.Prompt(r.PathValue("id"), req.Text, req.Submit), nil)
+	delivery, err := s.backend.Prompt(r.PathValue("id"), req)
+	s.reply(w, err, delivery)
 }
 
 // handleReport takes what a session's agent says about itself; booster's hook
@@ -310,10 +311,10 @@ func (s *Server) reply(w http.ResponseWriter, err error, v any) {
 	switch {
 	case errors.Is(err, session.ErrNoSession), errors.Is(err, project.ErrNotFound), errors.Is(err, notes.ErrNotFound):
 		http.Error(w, err.Error(), http.StatusNotFound)
-	case errors.Is(err, session.ErrUnknownKind), errors.Is(err, session.ErrBadReport), errors.Is(err, session.ErrNoPrompt),
+	case errors.Is(err, session.ErrUnknownKind), errors.Is(err, session.ErrBadReport), errors.Is(err, session.ErrNoPrompt), errors.Is(err, session.ErrBadAgent),
 		errors.Is(err, project.ErrInvalid), errors.Is(err, notes.ErrInvalid), errors.Is(err, settings.ErrInvalid):
 		http.Error(w, err.Error(), http.StatusBadRequest)
-	case errors.Is(err, project.ErrConflict), errors.Is(err, notes.ErrSent), errors.Is(err, settings.ErrFaulty):
+	case errors.Is(err, project.ErrConflict), errors.Is(err, notes.ErrSent), errors.Is(err, settings.ErrFaulty), errors.Is(err, session.ErrQueueFull):
 		http.Error(w, err.Error(), http.StatusConflict)
 	case err != nil:
 		http.Error(w, err.Error(), http.StatusUnprocessableEntity)

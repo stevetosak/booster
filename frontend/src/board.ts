@@ -211,7 +211,7 @@ export function dayTime(iso: string, now = new Date()): string {
 
 /** How long ago the oldest part of the Board was read from kalfa: "12 s ago", "3 min ago". */
 export function readAgo(board: Board, now = new Date()): string {
-  const times = [...board.projects, board.personal].map((r) => Date.parse(r.readAt)).filter((t) => !Number.isNaN(t));
+  const times = [...board.projects, board.personal, board.agents].map((r) => Date.parse(r.readAt)).filter((t) => !Number.isNaN(t));
   if (times.length === 0) return "";
   const s = Math.max(0, Math.round((now.getTime() - Math.min(...times)) / 1000));
   if (s < 60) return `${s} s ago`;

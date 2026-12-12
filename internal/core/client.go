@@ -53,8 +53,9 @@ func (c *Client) Create(spec session.Spec) (session.Info, error) {
 	return out, c.do(http.MethodPost, "/api/sessions", spec, &out)
 }
 
-func (c *Client) Prompt(id, text string, submit bool) error {
-	return c.do(http.MethodPost, "/api/sessions/"+id+"/prompt", promptRequest{Text: text, Submit: submit}, nil)
+func (c *Client) Prompt(id string, p session.Prompt) (session.Delivery, error) {
+	var out session.Delivery
+	return out, c.do(http.MethodPost, "/api/sessions/"+id+"/prompt", p, &out)
 }
 
 func (c *Client) Rename(id, name string) error {
@@ -68,6 +69,13 @@ func (c *Client) Show(id string) error {
 
 func (c *Client) Close(id string) error {
 	return c.do(http.MethodDelete, "/api/sessions/"+id, nil, nil)
+}
+
+// CloseWhenIdle ends the session once its agent's turn has ended; Queued
+// says it waits for that.
+func (c *Client) CloseWhenIdle(id string) (session.Delivery, error) {
+	var out session.Delivery
+	return out, c.do(http.MethodDelete, "/api/sessions/"+id+"?whenIdle", nil, &out)
 }
 
 func (c *Client) Projects() (project.Overview, error) {
