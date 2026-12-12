@@ -66,24 +66,21 @@ bin/booster project move <name> <place>  # put it at a place in the rail, 1 the 
 bin/booster board                   # every Project's Tasks, Plans and deferred items, and the kalfa Agents; -refresh, -json
 ```
 
-The window opens on the Board of every Project. At its top, when kalfa has
-Agents, a head for each Agent names what it owns and marks its live sessions
-(its main session first, then its workers, then the sessions in its
-repositories), and under the heads each live request thread between Agents
-has one line: its route, its summary, kalfa's status, what happened last and
-whose move it is. A thread that waits for the Operator's release comes first,
-in amber with the command that releases it, and so does the head of an Agent
-whose session or thread waits for the Operator. A click on a mark goes to the
-session, and one on a thread to the session whose move it is. Now shows a tile for each
-agent that works or waits, the waiting ones first: its Project, its Task, and
-what it asks or the Task's last Section. Below, each Project with open work has
-a block with a line per Plan and Task: the Plan's title and meter of done
-steps, and the Task with its state and when it was last worked on, or "no
-Task". A block shows five lines and folds the rest; the Project the Operator
-came from comes first, and the Projects with nothing open share one line at the
-foot. A click on a Task goes to its session, or starts one in its worktree. The
-Operator's notes sit in a pane beside it, folded to a strip with the count of
-open notes until the Operator opens it.
+The window opens on the Board of every Project: a row for each, with what was
+done in the last 14 days, what is under way now and what comes next. Done has a
+bar per day, the Plans that ended and the last closed Tasks. Now has the Plans
+under way with their meter of done steps, bold when a Task of the Plan moved in
+the last week, and the open Tasks; work that no one touched for longer says
+since when. Next has each Plan's next step beside it, then the Plans not begun
+and the deferred items. The arrow of a row opens it in place, and "Open or fold
+all" does so for every row. The Project the Operator came from comes first, and
+the Projects with nothing to show share one line at the foot. A click on a Task
+opens its card: what its Sections did, its next step, its goal and, while it is
+open, a button to its session or to a new one in its checkout. Tab reaches each
+of these, Enter presses it and Esc closes the card. The field at the top
+filters the Board, and what kalfa could not read stands in red under its
+Project. The Operator's notes sit in a pane beside it, folded to a strip with
+the count of open notes until the Operator opens it.
 
 On the left the Agents tree (Ctrl+Shift+1) has one group for each kalfa Agent.
 Its header is the Agent's main session, with the count of its sessions that
@@ -438,7 +435,7 @@ status, so the extension reports it.
 | `internal/session/ptyhost` | The PTY session host: each program on its own PTY, its output fed to an emulator (`charmbracelet/x/vt`) so a window that attaches later gets the screen; the saved session list and the resume after a core restart; the prompts that wait for an agent's next turn |
 | `internal/window` | The Wails window, one per instance; its page talks to the core directly |
 | `internal/webviewgpu` | Draws the webview on the integrated GPU of a hybrid laptop |
-| `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `model.ts`, `ui.ts`, `keys.ts`, `rail.ts`, `board.ts`, `agents.ts`, `shells.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
+| `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `model.ts`, `ui.ts`, `keys.ts`, `rail.ts`, `board.ts`, `tree.ts`, `shells.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
 | `packaging` | The desktop entry and the icon |
 | `spikes` | The platform and session spikes, kept as the record of Parts 1 and 2 |
 

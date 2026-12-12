@@ -19,49 +19,53 @@ themes were shaped in a fourth round (2026-12-04), drawn in
 [`design/mockup/part5.html`](../design/mockup/part5.html) with the page's own
 styles. The Agents tree, the agents' room with its Activity feed and the
 Shells panel were shaped in a fifth round (2026-12-12), drawn in
-[`design/mockup/agents-tree.html`](../design/mockup/agents-tree.html).
+[`design/mockup/agents-tree.html`](../design/mockup/agents-tree.html), and the
+Board in a sixth the same day, in
+[`design/mockup/board-overview.html`](../design/mockup/board-overview.html).
 
 ## The places
 
-The window opens on the **Board of every Project**, which answers two
-questions at a glance: what is being worked on now, and where each Project
-stands. **Now** shows the live work as tiles, one per session that works or
-waits: its Project (or its folder, for a session in Folders), its Task and
-the Task's last Section (what was done last), or for a waiting agent what it
-asks; the waiting ones come first.
-Below, each Project with open work has a block with one line per Plan: its
-title, a meter of done steps, and its Task with its state and when it was
-last worked on, or "no Task". Plans with a Task come first, by when the Task
-was last worked on, then active Plans with no Task; a block shows at most five
-lines and folds the rest, and proposed Plans fold under a count unless they
-are all the Project has. The deferred count sits on the Project's line, and
-Projects with nothing open share one line at the foot. The Project the Operator came from
-comes first and is marked; the others keep the rail's order. A filter narrows
-the Board, and "Read again" forces a new read from kalfa past the core's 60 s
-cache. A click on a Task goes to its session, or starts one in its worktree.
+The window opens on the **Board of every Project**, the big picture of the
+work: what was done, what is under way and what comes next. Who works and who
+waits is the Agents tree's to say, and the Board does not say it again.
 
-Above Now, when kalfa has Agents, the **Agents** band shows who owns what
-and what they ask each other. A head per Agent, in the Now tiles' box and in
-the registry's order, names what it owns (its store, then its systems or its
-repositories) and marks its live sessions: its main session first, then its
-workers, then the sessions in its repositories that name no Agent. Under the
-heads, each live request thread has one line, once, as a Project line has:
-its route (from → to), its summary, kalfa's status, what happened last with
-whose move it is, and how long ago. A thread that waits for the Operator's
-release comes first, with an amber pill and the command that releases it; the
-head of an Agent whose session or thread waits for the Operator gets the
-waiting tile's amber edge. Nothing guesses at a question in an agent's last
-text: an agent asks the Operator through its program's question, which booster
-already reports as waiting. A click on a mark goes to the session, and one on
-a thread to the session whose move it is (the one that took it or asked it,
-else the Agent's main session). The band is read with the Board, and in the
-core that keeps the main sessions each read first runs `kalfa request nudge`.
-It was chosen from three variants
-([`design/mockup/agents.html`](../design/mockup/agents.html)); rejected: a
-card per Agent with its sessions and threads (tall, each thread twice, and its
-session lines repeat Now), a block per Agent like a Project's (each thread
-twice), a place of its own in the rail, a view in a slot, and a waiting mark
-from the last line of a turn that ends in a question.
+Each Project has one row, and time runs through it from left to right in three
+columns whose headings stay at the top. The **Now** column is lit down the
+whole Board, so the eye finds the present first. **Done** covers fourteen days:
+a bar per day, on one scale for every Project, so that a quiet week and a busy
+one can be told apart; the Plans that ended; and the last closed Tasks. **Now**
+holds the Plans under way, each with its meter of done steps, and the open
+Tasks. A Plan is under way when a Task on it is open, a step of it is done or
+its status is active, since "proposed" stays on Plans that are nearly finished;
+it is bold when a Task of it moved in the last seven days, and work that no one
+touched for longer says since when. **Next** has each Plan's next step beside
+that Plan, then the Plans not begun and the deferred items.
+
+A row is short, so that every Project stands on one screen, and opens in place
+to all of it; one button opens or folds every row, and what is open stays so
+while the window runs. The Project the Operator came from is first and marked,
+the others keep the rail's order, the personal deferred items have a row at the
+end, and the Projects with nothing to tell share one line at the foot. A filter
+narrows every column and opens what it finds. "Read again" forces a new read
+from kalfa past the core's 60 s cache, and a read that failed stands in red
+under its Project.
+
+A Task has its name from its id, since a goal is often a whole prompt. A click
+on one opens its **card**: what its Sections did, its next step and its goal,
+and for an open Task the way to its session, or to a new one in its checkout.
+An agent's mark stands on the one Task that the Agents tree gives its session,
+not on every Task of its branch, since several Tasks on the default branch
+share it. Where the window is narrow, the Project's name and Done stand over
+Now and Next, and Done, which has no column there, says its own name.
+
+It was chosen in a sixth round of the mockup
+([`design/mockup/board-overview.html`](../design/mockup/board-overview.html)).
+The Board before it had a tile per live session, a band of the Agents with
+their request threads, and a block of Plans per Project; the tree had taken
+over the first two, and the third did not show what was done. Rejected for the
+new one: the tree's spine drawn through the Board (it repeats the tree and adds
+nothing), a time line per Plan, and the three columns once for all Projects
+together, which loses where each Project stands.
 
 The Operator's **notes** have a place of their own, **Notes**, apart from
 kalfa's items: the notes listed on the left, the current Project first, with
@@ -259,6 +263,11 @@ The tree takes the keys as a JetBrains tool window does: Ctrl+Shift+1 opens it
 on the row of the session on the screen, and pressed again there it folds and
 gives the keys back. A click does not take them, so the Operator types on in
 the session a click opened. The Projects view has no key of its own.
+
+A thread that waits for the Operator's release says so in amber, and its card
+has the command that releases it. Nothing guesses at a question in an agent's
+last text: an agent asks the Operator through its program's question, which
+booster already reports as waiting.
 
 A layout from before the tree names Projects and not Agents. The tree then
 takes the place of Projects in its slot, and opens where Projects was open;
@@ -563,10 +572,12 @@ Elsewhere under a new name. New in the core:
   running subagents and the files it wrote, in order, from Claude Code's hooks
   and booster's pi extension; and a search over the sessions' transcripts,
   with a transcript served read-only at a hit;
-- for the Agents tree: kalfa's registry and its live request threads, which the
-  Board's Agents band already reads, and for each session the one that started
-  it, joined into one answer that puts each session in one place
-  (`GET /api/agents`);
+- for the Board: the Plans that ended, each with its title, where a closed Task
+  that the Board still shows worked on it; kalfa keeps every Plan it ever had,
+  and the rest of them would only make the answer large;
+- for the Agents tree: kalfa's registry and its live request threads, read with
+  the Board, and for each session the one that started it, joined into one
+  answer that puts each session in one place (`GET /api/agents`);
 - for the Activity feed: one list of events per Agent, joined from the
   sessions' states and starts, which the core sees itself, and kalfa's
   Sections, Tasks and threads; pull requests come later, from GitHub;
