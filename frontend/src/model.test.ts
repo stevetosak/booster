@@ -162,9 +162,13 @@ describe("reachOf", () => {
     expect(reachOf(g, g.sessions[1], "/p/p")).toEqual({ session: "m" });
   });
 
-  test("a checkout with no session, while another shows, is out of reach", () => {
+  test("the main checkout needs no session", () => {
     const g = withWorktree(inWorktree);
-    expect(reachOf(g, g.sessions[0], "/p/p")).toBeNull();
+    expect(reachOf(g, g.sessions[0], "/p/p")).toEqual({ main: true });
+  });
+
+  test("a worktree with no session, while another checkout shows, is out of reach", () => {
+    expect(reachOf(withWorktree(session("m@p:idle")), null, "/p/p-wt")).toBeNull();
     expect(reachOf(groupsOf({ projects: [], sessions: [session("x")] })[0], null, "/p/x")).toBeNull(); // Folders has no code room
   });
 });

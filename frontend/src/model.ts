@@ -159,15 +159,17 @@ export function fullDir(text: string, home: string): string {
 }
 
 /**
- * How the code room reaches a checkout of a group: with the chosen session
- * as it is ({}), by choosing a session in that checkout, or not at all (null)
- * when no session is there and the chosen one shows another checkout.
+ * How the code room reaches a checkout of a group: as it is ({}), by choosing
+ * a session in that checkout, as the Project's main checkout, which needs no
+ * session, or not at all (null) for a worktree in which none is. shown is the
+ * session whose checkout it shows now.
  */
-export function reachOf(group: Group, chosen: Session | null, dir: string): { session?: string } | null {
+export function reachOf(group: Group, shown: Session | null, dir: string): { session?: string; main?: true } | null {
   if (!group.project) return null;
-  if (placeOf(group, chosen).dir === dir) return {};
+  if (placeOf(group, shown).dir === dir) return {};
   const there = group.sessions.find((s) => s.worktree === dir);
-  return there ? { session: there.id } : null;
+  if (there) return { session: there.id };
+  return dir === group.project.dir ? { main: true } : null;
 }
 
 /** What a group holds, as "3 sessions, 1 waits". */

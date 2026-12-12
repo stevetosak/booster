@@ -1,11 +1,11 @@
-import { Ellipsis, FolderTree, GitCompare, Layers, MessageCircleQuestion, PanelBottomClose, PanelLeftClose, PanelRightClose, type LucideIcon } from "lucide-react";
+import { Ellipsis, FolderTree, GitCompare, Layers, MessageCircleQuestion, Network, PanelBottomClose, PanelLeftClose, PanelRightClose, type LucideIcon } from "lucide-react";
 import { useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { keepFocus } from "./input";
 import { clampSize, openIn, serves, type Layout, type Sizes } from "./layout";
 import type { Point } from "./popup";
-import { sideOf, viewOf, type Place, type Slot, type ViewId } from "./views";
+import { sideOf, titled, viewOf, type Place, type Slot, type ViewId } from "./views";
 
-export const viewIcons: Record<ViewId, LucideIcon> = { projects: Layers, files: FolderTree, changes: GitCompare, ask: MessageCircleQuestion };
+export const viewIcons: Record<ViewId, LucideIcon> = { agents: Network, projects: Layers, files: FolderTree, changes: GitCompare, ask: MessageCircleQuestion };
 
 const foldIcons: Record<"left" | "right" | "bottom", LucideIcon> = { left: PanelLeftClose, right: PanelRightClose, bottom: PanelBottomClose };
 
@@ -70,7 +70,7 @@ export function ViewFrame({
             <Ellipsis />
             <span className="visually-hidden">Move {v.title}</span>
           </button>
-          <button className="icon-btn" type="button" aria-expanded={true} title={`Fold ${v.title} (${v.keys})`} onClick={frame.onFold}>
+          <button className="icon-btn" type="button" aria-expanded={true} title={titled(`Fold ${v.title}`, v.keys)} onClick={frame.onFold}>
             <Fold />
             <span className="visually-hidden">Fold {v.title}</span>
           </button>
@@ -110,7 +110,7 @@ export function Stripe({
               type="button"
               data-view={id}
               aria-pressed={openIn(at.layout, at.place, slot, at.project) === id}
-              data-tip={`${v.title}  ${v.keys}`}
+              data-tip={`${v.title}  ${v.keys}`.trim()}
               onClick={() => !drag.justEnded() && commands.onToggle(id)}
               onContextMenu={(ev) => {
                 ev.preventDefault();
@@ -148,7 +148,7 @@ export function PanelButtons({ at, commands, drag }: { at: SlotPlace | null; com
               type="button"
               data-view={id}
               aria-pressed={openIn(at.layout, at.place, "bottom", at.project) === id}
-              title={`${v.title} (${v.keys})`}
+              title={titled(v.title, v.keys)}
               onClick={() => !drag.justEnded() && commands.onToggle(id)}
               onContextMenu={(ev) => {
                 ev.preventDefault();

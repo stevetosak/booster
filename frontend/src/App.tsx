@@ -1,6 +1,7 @@
 import { CircleExclamationPoint, Plus } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { actionsAt } from "./actions";
+import { AgentsTool, foldersGroup } from "./AgentsTool";
 import { agentsOf, AskWatch, draftOf, noteOf, turnKey } from "./ask";
 import { AskDrawer } from "./AskDrawer";
 import { BoardPage } from "./BoardPage";
@@ -49,7 +50,8 @@ import { addProjectText } from "./folders";
 import { beside, tabMenu, Tabs, type TabCommand } from "./Tabs";
 import { setCurrentLook, terminalTheme, type AttachState, type TerminalLook } from "./terminal";
 import { TopBar } from "./TopBar";
-import { chosenOf, codePlace, currentGroup, currentSession, groups, initial, projectPlace, reduce, roomOf, shownSession, viewPlace, type ProjectPlace } from "./ui";
+import { checkoutSession, chosenOf, codePlace, currentGroup, groups, initial, projectPlace, reduce, roomOf, shownSession, viewPlace, type ProjectPlace } from "./ui";
+import { useAgentsTree } from "./useAgentsTree";
 import { useConfigRoom } from "./useConfigRoom";
 import { UsagesPopup } from "./UsagesPopup";
 import { slotNames, slots, viewOf, type Slot, type ViewId } from "./views";
@@ -62,6 +64,8 @@ const groupKey = "booster.group";
 /** Where the page keeps the draft of a new note, and the Project of the last one. */
 const draftKey = "booster.noteDraft";
 const noteProjectKey = "booster.noteProject";
+/** Where the page keeps the folded groups of the Agents tree. */
+const foldedKey = "booster.agentsFolded";
 
 /** A new note that is not saved yet, with what the window showed when it began. */
 interface Draft {
@@ -98,6 +102,17 @@ function storedDraft(): Draft {
     // a draft that cannot be read is no draft
   }
   return noDraft;
+}
+
+/** The folded groups of the Agents tree: Folders alone before the Operator folds one. */
+function storedFolded(): ReadonlySet<string> {
+  try {
+    const groups: unknown = JSON.parse(stored(foldedKey));
+    if (Array.isArray(groups)) return new Set(groups.map(String));
+  } catch {
+    // nothing kept yet
+  }
+  return new Set([foldersGroup]);
 }
 
 /**
@@ -162,6 +177,13 @@ export function App() {
   const layout = useMemo(() => readLayout(prefs.settings.layout), [prefs.settings.layout]);
   const slotPlace = viewPlace(ui);
   const shows = (id: ViewId) => isOpen(layout, slotPlace, id, !!projectAt);
+  /** The core's Agents tree, while the Agents view is open. */
+  const agents = useAgentsTree(core, prefs.ready && shows("agents"), connected, ui.feed);
+  const [folded, setFolded] = useState(storedFolded);
+  /** The Agents view is to take the keys, once it is there. */
+  const [treeKeys, setTreeKeys] = useState(false);
+  const treeKeysTaken = useCallback(() => setTreeKeys(false), []);
+  useEffect(() => store(foldedKey, JSON.stringify([...folded])), [folded]);
   /** The checkout whose files the window shows: the code room's, or the one of a Files or Changes view in the agents' room. */
   const treeAt = inCode || shows("files") || shows("changes") ? projectAt : null;
   const checkout = treeAt ? checkoutOf(codeState.code, treeAt.dir) : emptyCheckout;
@@ -455,7 +477,7 @@ export function App() {
   const openFile = useCallback(
     (f: FileAt, how: { review?: boolean; at?: Spot } = {}) => {
       const group = groups(ui).find((g) => g.key === f.project);
-      const reach = group && reachOf(group, chosenOf(ui, group), f.dir);
+      const reach = group && reachOf(group, ui.atMain === group.key ? null : chosenOf(ui, group), f.dir);
       if (!group || !reach) {
         setError(
           group
@@ -464,7 +486,7 @@ export function App() {
         );
         return;
       }
-      dispatch({ type: "code", group: group.key, session: reach.session });
+      dispatch({ type: "code", group: group.key, ...reach });
       code.show({ project: f.project, dir: f.dir }); // at once, so that the file opens in it
       void (how.review ? code.review(f.path) : code.open(f.path, how.at));
     },
@@ -503,6 +525,20 @@ export function App() {
     attempt(started.then((s) => dispatch({ type: "session", id: s.id })));
   };
 
+  /**
+   * The Agents view from its key, as JetBrains opens a tool window: folded, it
+   * opens with the keys; open, it takes them; with them, it folds and gives
+   * them back.
+   */
+  const agentsKey = useCallback(() => {
+    if (isOpen(layout, slotPlace, "agents", false) && document.activeElement?.closest(".agents-tool")) {
+      toggleView("agents", false);
+      return keysBack();
+    }
+    toggleView("agents", true);
+    setTreeKeys(true);
+  }, [layout, slotPlace, toggleView, keysBack]);
+
   /** Selected code in the code room starts a new question about it; with none, Ask about code opens and takes the keys, or folds. */
   const askAbout = useCallback(() => {
     if (!projectAt) return;
@@ -524,7 +560,7 @@ export function App() {
         case "switch":
           return dispatch({ type: "dialog", dialog: { kind: "switch" } });
         case "new":
-          return openNew(ui.group, currentSession(ui)?.worktree);
+          return openNew(ui.group, checkoutSession(ui)?.worktree);
         case "rename":
           return shown && dispatch({ type: "dialog", dialog: { kind: "rename", session: shown.id } });
         case "close":
@@ -545,7 +581,7 @@ export function App() {
         case "room":
           return dispatch({ type: "room" });
         case "view":
-          return c.view === "ask" ? askAbout() : toggleView(c.view);
+          return c.view === "ask" ? askAbout() : c.view === "agents" ? agentsKey() : toggleView(c.view);
         case "resetLayout":
           return resetLayout();
         case "settings":
@@ -571,7 +607,7 @@ export function App() {
           return dispatch({ type: c.do });
       }
     },
-    [ui, shown, close, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout],
+    [ui, shown, close, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey],
   );
 
   useEffect(() => {
@@ -619,7 +655,7 @@ export function App() {
   const all = groups(ui);
   const sessions = ui.feed?.sessions ?? [];
   const counts = stateCounts(sessions);
-  const place = group && room ? placeOf(group, currentSession(ui)) : { branch: "", dir: "" };
+  const place = group && room ? placeOf(group, checkoutSession(ui)) : { branch: "", dir: "" };
   const active = checkout.files.find((f) => f.path === checkout.active);
   const dialog = ui.dialog;
   const about = dialog && "session" in dialog ? ui.feed?.sessions.find((s) => s.id === dialog.session) : undefined;
@@ -719,6 +755,37 @@ export function App() {
       },
     };
     switch (id) {
+      case "agents":
+        return (
+          <Region name="Agents" onReload={reload}>
+            <AgentsTool
+              frame={frame}
+              core={core}
+              tree={agents.tree}
+              error={agents.error}
+              live={sessions}
+              home={params.home}
+              onBoard={onBoard}
+              current={shown?.id ?? null}
+              folded={folded}
+              onFolded={setFolded}
+              wantsKeys={treeKeys}
+              onKeysTaken={treeKeysTaken}
+              onLeave={keysBack}
+              onToBoard={toBoard}
+              onSession={(id) => {
+                dispatch({ type: "session", id });
+                if (id === shown?.id) keysBack(); // another session takes the keys when it shows
+              }}
+              onRepository={(project) => {
+                dispatch({ type: "code", group: project, main: true });
+                code.focus();
+              }}
+              onProjects={() => toggleView("projects", true)}
+              onRefresh={() => agents.read(true)}
+            />
+          </Region>
+        );
       case "projects":
         return (
           <Region name="Projects" onReload={reload}>
@@ -913,7 +980,7 @@ export function App() {
                   onRename={(id) => dispatch({ type: "dialog", dialog: { kind: "rename", session: id } })}
                   onRenamed={renamed}
                   onMenu={(id, x, y) => dispatch({ type: "dialog", dialog: { kind: "tabMenu", session: id, x, y } })}
-                  onNew={() => openNew(group.key, currentSession(ui)?.worktree)}
+                  onNew={() => openNew(group.key, checkoutSession(ui)?.worktree)}
                   newRef={newButton}
                   newOpen={dialog?.kind === "new"}
                   changes={group.project ? changeTotals : null}
@@ -966,6 +1033,7 @@ export function App() {
                 ? { board: true, counts: ui.feed && { projects: ui.feed.projects.length, sessions: sessions.length } }
                 : { board: false, branch: place.branch, dir: onSettings ? configPath(config.file?.path ?? settingsFile) : shortHome(place.dir) }
             }
+            limits={ui.feed?.limits}
             working={counts.working}
             waiting={counts.waiting}
             lost={!connected}

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { project, session } from "./fixtures";
 import type { Note } from "./core";
-import { codePlace, currentSession, initial, projectPlace, reduce, roomOf, shownSession, viewPlace, type Action, type Dialog, type UI } from "./ui";
+import { checkoutSession, codePlace, currentSession, initial, projectPlace, reduce, roomOf, shownSession, viewPlace, type Action, type Dialog, type UI } from "./ui";
 
 const feed = (...sessions: string[]): Action => ({ type: "feed", feed: { projects: ["p", "q"].map((n) => project(n)), sessions: sessions.map(session) } });
 const run = (ui: UI, ...actions: Action[]) => actions.reduce(reduce, ui);
@@ -264,6 +264,22 @@ describe("the rooms", () => {
     expect(codePlace(run(ui, { type: "code", group: "q" }))).toEqual({ project: "q", dir: "/p/q", branch: "main" });
     expect(codePlace(run(ui, { type: "code", group: "q", session: "a" }))?.dir).toBe("/p/q"); // a session of another Project is not chosen
     expect(run(ui, { type: "code", group: "" })).toBe(ui); // Folders has no code room
+  });
+
+  test("the main checkout shows with no session in it, until the room or the group changes", () => {
+    const wt = { ...session("c@q"), worktree: "/p/q-w", branch: "w" };
+    const ui = run(initial("", ""), { type: "feed", feed: { projects: [project("p"), project("q", "w")], sessions: [session("a@p"), wt] } });
+    const main = run(ui, { type: "code", group: "q", main: true });
+    expect(codePlace(main)).toEqual({ project: "q", dir: "/p/q", branch: "main" });
+    expect(projectPlace(main)).toEqual(codePlace(main));
+    expect(checkoutSession(main)).toBeNull();
+    expect(currentSession(main)?.id).toBe("c"); // the chosen session stays chosen
+    const dir = (...actions: Action[]) => codePlace(run(main, ...actions))?.dir;
+    expect(dir({ type: "view", view: "board" }, { type: "view", view: "board" })).toBe("/p/q"); // back from the Board
+    expect(dir({ type: "code", group: "q" })).toBe("/p/q"); // another file there
+    expect(dir({ type: "code", group: "q", session: "c" })).toBe("/p/q-w");
+    expect(dir({ type: "room" }, { type: "room" })).toBe("/p/q-w");
+    expect(dir({ type: "group", key: "p" }, { type: "group", key: "q" })).toBe("/p/q-w");
   });
 
   test("the Project's checkout is the same in both rooms; Folders and the Board have none", () => {

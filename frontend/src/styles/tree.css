@@ -1,0 +1,111 @@
+/* The Agents tree: one group per Agent, held by its spine. One grid for every row: the marks centre at
+   20 px in the groups, the text starts at 34 px, under the Board's icon and its name; a branch moves both
+   16 px right. Type: the Agent's name 15 px, sessions 13 px, headings and the foot 12 px. */
+.agents-tool > .scroll { padding-inline: 0; }
+.atree .rail { padding-inline: var(--space-xs); }
+.atree .ag-groups { --ground: var(--color-paper-2); --line: var(--color-rule-strong); margin-top: var(--space-sm); padding: 0 var(--space-xs) var(--space-md); }
+.atree .ag-group + .ag-group { margin-top: var(--space-lg); }
+.atree .gh, .atree .gr, .atree .gsub { position: relative; width: auto; margin-inline: 10px 0; border-radius: var(--radius-ctl); transition: background-color var(--dur-micro) var(--ease-out); }
+.atree .gh:hover, .atree .gr:hover, .atree .gsub.thread:hover { background: var(--color-paper-3); }
+.atree .gh.here, .atree .gr.here, .atree .gsub.here { background: var(--color-paper-4); }
+.atree :is(.to-main, .gr, .gsub, .rp):focus-visible { outline-offset: -2px; }
+
+/* The header: the Agent's name with what its sessions do, then its main session. */
+.atree .to-main {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; grid-template-rows: 22px 22px; align-items: center; column-gap: 4px;
+  width: 100%; padding: 4px 10px 4px 0; border-radius: var(--radius-ctl);
+}
+.atree .gname { grid-area: 1 / 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-md); font-weight: 600; line-height: 20px; color: var(--color-ink); }
+.atree .gsum, .atree .gwaits { grid-area: 1 / 3; font-size: var(--text-xs); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.atree .gsum { color: var(--color-muted); }
+.atree .gwaits { height: 18px; padding-inline: 7px; border-radius: var(--radius-pill); background: var(--color-waiting); color: var(--color-waiting-ink); font-weight: 600; line-height: 18px; }
+.atree .to-main > .state { grid-area: 2 / 1; justify-self: center; }
+.atree .gtopic { grid-area: 2 / 2 / 3 / 4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-ink-2); }
+.atree .gtopic.off { color: var(--color-faint); }
+.atree .state.off { background: none; box-shadow: inset 0 0 0 1.5px var(--color-rule-strong); }
+.atree .gh.single .to-main { grid-template-rows: 22px; }
+.atree .folders .gname { font-size: var(--text-sm); color: var(--color-ink-2); }
+/* The arrow that folds a group shows on hover, left of its name. */
+.atree .gfold { position: absolute; left: 1px; top: 6px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; color: var(--color-muted); opacity: 0; }
+.atree .gh:hover .gfold, .atree .to-main:focus-visible + .gfold, .atree .folded .gfold { opacity: 1; }
+.atree .gfold:hover { color: var(--color-ink); background: var(--color-paper-4); }
+.atree .gfold svg { width: 14px; height: 14px; }
+
+/* A session: its mark, its name and at most one word. Each mark has a slot of 10 px, so a larger one moves no text. */
+.atree .grows { padding-top: 2px; }
+.atree .gr { --pl: 5px; display: flex; align-items: center; gap: 9px; width: calc(100% - 10px); min-height: var(--h-row); padding: 0 10px 0 var(--pl); color: var(--color-ink-2); }
+.atree .gr.d1 { --pl: 21px; }
+.atree .gr .state { margin-inline: 1px; }
+.atree .gr .state.waiting { margin-inline: 0; }
+.atree .gr.here { color: var(--color-ink); }
+.atree .gr .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atree .gr .end, .atree .gsub .end { margin-left: auto; flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-faint); font-size: var(--text-xs); }
+.atree .gr.done .name, .atree .gr.done .state { opacity: 0.5; }
+
+/* A heading: a thread the Agent received, or the Operator's own sessions. */
+.atree .gsub { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 4px 10px 0 34px; color: var(--color-muted); font-size: var(--text-xs); }
+.atree .gsub.thread { width: calc(100% - 10px); }
+.atree .gsub .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atree .gsub b { margin-right: 2px; color: var(--color-ink-2); font-weight: 600; }
+.atree .gsub .end.held { color: var(--color-waiting); font-weight: 600; }
+.atree .gsub.here .t { color: var(--color-accent); }
+
+/* The repositories, on one line at the foot of the group. */
+.atree .grepos { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0 0 10px; padding: 0 10px 0 4px; color: var(--color-faint); font-size: var(--text-xs); line-height: 20px; }
+.atree .grepos > svg { width: 12px; height: 12px; margin-top: 4px; }
+.atree .rps { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; min-width: 0; margin-left: -4px; }
+.atree .rp { max-width: 100%; height: 20px; padding-inline: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 4px; color: var(--color-muted); line-height: 20px; }
+.atree .rp:not(:disabled):hover { background: var(--color-paper-3); color: var(--color-ink); }
+
+/* The spine, a metro line: it runs from station to station and stops short of each mark; a heading is a
+   junction that leads its branch off the main line. */
+.atree .gh .state, .atree .gr .state { position: relative; z-index: 1; }
+.atree .ag-group:not(.folders) { --stop: 7px; }
+.atree .ag-group.open:not(.folders, .bare) .gh::after { content: ""; position: absolute; left: 9px; top: 44px; bottom: -2px; width: 2px; background: var(--line); }
+.atree .ag-group:not(.folders) .gr::before {
+  content: ""; position: absolute; left: 9px; top: 0; bottom: 0; width: 2px;
+  background: linear-gradient(var(--line), var(--line)) top / 2px calc(50% - var(--stop)) no-repeat, linear-gradient(var(--line), var(--line)) bottom / 2px calc(50% - var(--stop)) no-repeat;
+}
+.atree .ag-group:not(.folders) .gr.last::before { background: linear-gradient(var(--line), var(--line)) top / 2px calc(50% - var(--stop)) no-repeat; }
+.atree .ag-group:not(.folders) .gr.d1::before { left: 25px; }
+.atree .ag-group:not(.folders) .gr:is(.waits, .here) { --stop: 9px; }
+.atree .gbranch { position: relative; }
+.atree .gbranch::before { content: ""; position: absolute; z-index: 1; left: 19px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+.atree .gbranch.last::before { bottom: auto; height: 18px; }
+.atree .gsub::before { content: ""; position: absolute; left: 10px; top: 16px; width: 17px; height: 2px; background: var(--line); }
+.atree .gsub:not(.alone)::after { content: ""; position: absolute; left: 25px; top: 16px; bottom: 0; width: 2px; background: var(--line); }
+/* The session on the screen has a ring round its mark. */
+.atree .gr.here::after, .atree .gh.here::before { content: ""; position: absolute; left: 2px; top: calc(50% - 8px); width: 16px; height: 16px; border: 2px solid var(--color-accent); border-radius: 50%; }
+.atree .gr.d1.here::after { left: 18px; }
+.atree .gh.here::before { top: 29px; }
+
+.atree .gfault { display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-xs) var(--space-sm); color: var(--color-muted); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.atree .gfault > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; min-width: 0; }
+.atree .gfault .btn { flex: none; margin-left: auto; }
+.atree .empty-state { padding-inline: var(--space-md); }
+.atree .empty-state .btn { align-self: flex-start; }
+
+/* The card beside a row: what the row leaves out. */
+.tree-card {
+  position: fixed; z-index: var(--z-dropdown); width: 360px; padding: var(--space-sm); border-radius: var(--radius-pop); background: var(--color-paper-2);
+  box-shadow: inset 0 0 0 1px var(--color-rule-strong), 0 10px 28px oklch(0 0 0 / 0.4); font-size: var(--text-xs); pointer-events: none;
+}
+.tree-card > header { display: flex; align-items: center; gap: var(--space-xs); margin-bottom: var(--space-xs); font-size: var(--text-sm); }
+.tree-card > header strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-ink); font-weight: 600; }
+.tree-card > header span:not(.state) { flex: none; margin-left: auto; color: var(--color-muted); font-size: var(--text-xs); }
+.tree-card dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2xs) var(--space-sm); margin: 0; }
+.tree-card dt { color: var(--color-faint); }
+.tree-card dd { min-width: 0; margin: 0; color: var(--color-ink-2); overflow-wrap: anywhere; }
+.tree-card dd.waits { color: var(--color-waiting); }
+.tree-card i { color: var(--color-muted); font-style: normal; }
+.tree-card .note { display: block; }
+.tree-card :is(.goal, code) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.tree-card li { display: flex; align-items: baseline; gap: var(--space-2xs); }
+.tree-card li .state { width: 6px; height: 6px; }
+.tree-card li.ended { color: var(--color-muted); }
+
+/* A used share: of the context in the card, of the account's limits in the status bar. */
+.use-meter { display: inline-block; flex: none; width: 56px; height: 4px; margin-right: var(--space-2xs); border-radius: var(--radius-pill); background: var(--color-paper-4); overflow: hidden; vertical-align: middle; }
+.use-meter i { display: block; height: 100%; background: var(--color-ink-2); }
+.statusbar .limit { gap: var(--space-2xs); font-variant-numeric: tabular-nums; }
+.statusbar .limit .use-meter { width: 28px; margin: 0; }

@@ -287,6 +287,21 @@ func TestTheTreeAndTheBoardShareTheReads(t *testing.T) {
 	}
 }
 
+func TestTheTreeIsAsOldAsItsOldestRead(t *testing.T) {
+	w := treeWorld()
+	w.tree(t)
+	late := noon.Add(MaxAge / 2)
+	w.now = late
+	w.projects = append(w.projects, detail("new"))
+	if got := w.tree(t); !got.ReadAt.Equal(noon) {
+		t.Errorf("read at %v with a Project read later, want %v", got.ReadAt, noon)
+	}
+	w.now = noon.Add(MaxAge + time.Second) // all but the new Project are read again
+	if got := w.tree(t); !got.ReadAt.Equal(late) {
+		t.Errorf("read at %v with a Project read earlier, want %v", got.ReadAt, late)
+	}
+}
+
 func TestAnEmptyTreeHasNoNullInJSON(t *testing.T) {
 	for _, w := range []*world{newWorld(), treeWorld(of("w", kalfa.RoleWorker, ""))} {
 		b, err := json.Marshal(w.tree(t))

@@ -1,0 +1,195 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useNow } from "./clock";
+import type { AgentsTree, Changes, Core, Session, TreeAgent, TreeThread } from "./core";
+import { Meter } from "./Meter";
+import { kindNames, sessionState, shortDir, tabTitle } from "./model";
+import { StateMark } from "./StateMark";
+import { changesText, nowOf, repositoryName, starterOf, subagentLines, taskText, threadText, tokensText, type TreeRow } from "./tree";
+
+/** What a card is of: a session, with its Agent when it is the main one, or a thread with the session on it. */
+export interface CardOf {
+  agent?: TreeAgent;
+  thread?: TreeThread;
+  row?: TreeRow;
+}
+
+interface Props {
+  id: string;
+  of: CardOf;
+  /** The row's box on the screen. */
+  at: DOMRect;
+  core: Core;
+  tree: AgentsTree;
+  live: Session[];
+  home: string;
+}
+
+/** The room between the card and the side bar, and the window's edges, in px. */
+const gap = 8;
+
+/**
+ * The card beside a row of the Agents tree: what the row leaves out. It only
+ * shows, so the pointer and the keys pass it by. Its ages count on while it
+ * is open.
+ */
+export function TreeCard({ id, of, at, core, tree, live, home }: Props) {
+  const card = useRef<HTMLDivElement>(null);
+  const now = useNow(10_000);
+
+  // Beside the view's box, on the side with room; as high as its row, and whole on the screen.
+  useLayoutEffect(() => {
+    const el = card.current;
+    const box = el?.closest(".slot-box")?.getBoundingClientRect();
+    if (!el || !box) return;
+    const right = box.right + gap;
+    el.style.left = `${right + el.offsetWidth + gap <= window.innerWidth ? right : Math.max(gap, box.left - gap - el.offsetWidth)}px`;
+    el.style.top = `${Math.max(gap, Math.min(at.top, window.innerHeight - el.offsetHeight - gap))}px`;
+  });
+
+  const { agent, thread, row } = of;
+  return (
+    <div className="tree-card" id={id} role="tooltip" ref={card}>
+      {thread ? <ThreadHead thread={thread} /> : row && <SessionHead agent={agent} row={row} />}
+      <dl>
+        {thread && <ThreadFacts thread={thread} now={now} />}
+        {agent && (
+          <Fact name="Owns">
+            {agent.repositories.map(repositoryName).join(", ") || "no repository"}
+            {agent.systems.length > 0 && <i>; live systems: {agent.systems.join(", ")}</i>}
+          </Fact>
+        )}
+        {row && <SessionFacts key={row.session.id} row={row} core={core} tree={tree} live={live} home={home} now={now} inThread={!!thread} />}
+      </dl>
+    </div>
+  );
+}
+
+function SessionHead({ agent, row }: { agent?: TreeAgent; row: TreeRow }) {
+  return (
+    <header>
+      <StateMark state={sessionState(row.session)} bare />
+      <strong>{tabTitle(row.session)}</strong>
+      <span>{agent ? `${agent.name}, main` : (row.node.role ?? (row.session.kalfaAgent ? "yours" : kindNames[row.session.kind]))}</span>
+    </header>
+  );
+}
+
+function ThreadHead({ thread }: { thread: TreeThread }) {
+  return (
+    <header>
+      <strong>
+        {thread.from.agent} → {thread.to}
+      </strong>
+      <span>request thread</span>
+    </header>
+  );
+}
+
+function ThreadFacts({ thread, now }: { thread: TreeThread; now: Date }) {
+  const { status, last } = threadText(thread, now);
+  return (
+    <>
+      <Fact name="Asks">{thread.summary}</Fact>
+      <Fact name="Status">{status}</Fact>
+      <Fact name="Last">{last}</Fact>
+    </>
+  );
+}
+
+function SessionFacts({ row, core, tree, live, home, now, inThread }: { row: TreeRow; core: Core; tree: AgentsTree; live: Session[]; home: string; now: Date; inThread: boolean }) {
+  const { session: s, node } = row;
+  const starter = starterOf(row, tree, live);
+  const doing = nowOf(s, home, now);
+  const task = node.task && taskText(node.task);
+  const changes = useChanges(core, s);
+  const { lines, more } = subagentLines(s.subagents, now);
+  return (
+    <>
+      {inThread ? (
+        <Fact name="Session">{tabTitle(s)}</Fact>
+      ) : (
+        <Fact name="Started by">
+          {starter.who}
+          {starter.what && <i>: {starter.what}</i>}
+        </Fact>
+      )}
+      <Fact name="Checkout">
+        {shortDir(s.worktree ?? s.dir, home)}
+        {s.branch && <i>, {s.branch}</i>}
+      </Fact>
+      {task && (
+        <Fact name="Task">
+          <span className="goal">{task.goal}</span>
+          {task.note && <i className="note">{task.note}</i>}
+        </Fact>
+      )}
+      <Fact name="Now" className={s.status?.state === "waiting" ? "waits" : undefined}>
+        {doing.words}
+        {doing.age && <i>, {doing.age}</i>}
+        {doing.code && <code>{doing.code}</code>}
+        {doing.text && <span className="goal">{doing.text}</span>}
+      </Fact>
+      {s.project && (
+        <Fact name="Changes">
+          {changes ? changesText(changes).text : "…"}
+          {changes && changesText(changes).since && <i> {changesText(changes).since}</i>}
+          {!!s.filesWritten && <i>; it wrote {s.filesWritten === 1 ? "1 file" : `${s.filesWritten} files`}</i>}
+        </Fact>
+      )}
+      {s.usage && (
+        <>
+          <Fact name="Model">
+            {s.usage.model}
+            {s.usage.effort && <i>, {s.usage.effort} effort</i>}
+          </Fact>
+          <Fact name="Context">
+            {s.usage.context.percent !== undefined && <Meter percent={s.usage.context.percent} />}
+            {tokensText(s.usage.context.tokens)}
+            {s.usage.context.percent !== undefined && <i>, {Math.round(s.usage.context.percent)}%</i>}
+          </Fact>
+        </>
+      )}
+      {lines.length > 0 && (
+        <Fact name="Subagents">
+          <ul>
+            {lines.map((l) => (
+              <li key={l.id} className={l.running ? undefined : "ended"}>
+                <StateMark state={l.running ? "working" : "idle"} bare />
+                <span>
+                  {l.type}
+                  {l.task && `: ${l.task}`}
+                  {l.age && <i>, {l.age}</i>}
+                </span>
+              </li>
+            ))}
+            {more > 0 && <li className="ended">{more} more ended</li>}
+          </ul>
+        </Fact>
+      )}
+    </>
+  );
+}
+
+function Fact({ name, className, children }: { name: string; className?: string; children: ReactNode }) {
+  return (
+    <>
+      <dt>{name}</dt>
+      <dd className={className}>{children}</dd>
+    </>
+  );
+}
+
+/** The changes of a session's checkout, read once for the open card; none until they are there. */
+function useChanges(core: Core, { project, worktree }: Session): Changes | null {
+  const [changes, setChanges] = useState<Changes | null>(null);
+  useEffect(() => {
+    if (!project || !worktree) return;
+    const stop = new AbortController();
+    core.changesOf(project, worktree, stop.signal).then(
+      (c) => !stop.signal.aborted && setChanges(c),
+      (e: unknown) => !stop.signal.aborted && setChanges({ dir: worktree, files: [], error: String(e) }),
+    );
+    return () => stop.abort();
+  }, [core, project, worktree]);
+  return changes;
+}

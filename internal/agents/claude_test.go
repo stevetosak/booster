@@ -19,6 +19,7 @@ func TestClaudeWork(t *testing.T) {
 		return &agentwork.Report{Subagent: &agentwork.SubagentReport{Event: e, ID: "a1", Type: kind, Task: task}}
 	}
 	files := func(by string, paths ...string) *agentwork.Report { return &agentwork.Report{Files: paths, By: by} }
+	turn := &agentwork.Report{Tool: &agentwork.ToolReport{Event: agentwork.Ended}} // a turn's start and its end: no tool runs
 	for input, want := range map[string]*agentwork.Report{
 		`{"hook_event_name":"SubagentStart","agent_id":"a1","agent_type":"Explore"}`:                                                                                                      sub(agentwork.Started, "Explore", ""),
 		`{"hook_event_name":"SubagentStop","agent_id":"a1","agent_type":"Explore","background_tasks":[]}`:                                                                                 sub(agentwork.Ended, "Explore", ""),
@@ -26,10 +27,10 @@ func TestClaudeWork(t *testing.T) {
 		`{"hook_event_name":"PostToolUse","tool_name":"Agent","tool_input":{"description":"reads"},"tool_response":{"status":"completed","agentId":"a1","agentType":"web-fetch"}}`:        sub(agentwork.Ended, "web-fetch", "reads"),
 		`{"hook_event_name":"PostToolUse","tool_name":"Agent","tool_input":{"description":"reads"},"tool_response":"refused"}`:                                                            nil,
 
-		`{"hook_event_name":"Stop","background_tasks":[]}`: {Running: []agentwork.Subagent{}},
-		`{"hook_event_name":"Stop","background_tasks":[{"id":"b1","type":"shell","description":"make"},{"id":"a1","type":"subagent","description":"reads","agent_type":"Explore"}]}`: {Running: []agentwork.Subagent{{ID: "a1", Type: "Explore", Task: "reads"}}},
-		`{"hook_event_name":"Stop"}`:        nil,
-		`{"hook_event_name":"StopFailure"}`: nil,
+		`{"hook_event_name":"Stop","background_tasks":[]}`: {Tool: turn.Tool, Running: []agentwork.Subagent{}},
+		`{"hook_event_name":"Stop","background_tasks":[{"id":"b1","type":"shell","description":"make"},{"id":"a1","type":"subagent","description":"reads","agent_type":"Explore"}]}`: {Tool: turn.Tool, Running: []agentwork.Subagent{{ID: "a1", Type: "Explore", Task: "reads"}}},
+		`{"hook_event_name":"Stop"}`:        turn,
+		`{"hook_event_name":"StopFailure"}`: turn,
 
 		`{"hook_event_name":"PostToolUse","tool_name":"Write","tool_input":{"file_path":"/src/a.go","content":"x"},"tool_response":{"type":"create"}}`:                                      files("", "/src/a.go"),
 		`{"hook_event_name":"PostToolUse","tool_name":"Edit","agent_id":"a1","agent_type":"Explore","tool_input":{"file_path":"/src/a.go"},"tool_response":{}}`:                             files("a1", "/src/a.go"),
@@ -38,7 +39,7 @@ func TestClaudeWork(t *testing.T) {
 		`{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"ls"},"tool_response":{"stdout":"a"}}`:                                                                 nil,
 		`{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"x"},"tool_response":{"bashEditDiff":{"changedFiles":["/src/a","/src/b"],"deletedFiles":["/src/b"]}}}`: files("", "/src/a"),
 		`{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"x"},"tool_response":{"bashEditDiff":{"changedFiles":["/src/b"],"deletedFiles":["/src/b"]}}}`:          nil,
-		`{"hook_event_name":"UserPromptSubmit","prompt":"hi"}`: nil,
+		`{"hook_event_name":"UserPromptSubmit","prompt":"hi"}`: turn,
 	} {
 		h, err := ReadClaudeHook(strings.NewReader(input))
 		if err != nil {
@@ -47,6 +48,41 @@ func TestClaudeWork(t *testing.T) {
 		got, ok := h.Work()
 		if ok != (want != nil) || ok && !reflect.DeepEqual(got, *want) {
 			t.Errorf("%s:\n got %+v, %v\nwant %+v", input, got, ok, want)
+		}
+	}
+}
+
+func TestClaudeToolNow(t *testing.T) {
+	started := func(name, detail string) *agentwork.ToolReport {
+		return &agentwork.ToolReport{Event: agentwork.Started, ID: "t1", Name: name, Detail: detail}
+	}
+	ended := &agentwork.ToolReport{Event: agentwork.Ended, ID: "t1"}
+	for input, want := range map[string]*agentwork.ToolReport{
+		`{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_use_id":"t1","tool_input":{"command":"go test ./...","description":"Run the tests"}}`:                started("Bash", "go test ./..."),
+		`{"hook_event_name":"PreToolUse","tool_name":"Edit","tool_use_id":"t1","tool_input":{"file_path":"/src/a.go","old_string":"x"}}`:                               started("Edit", "/src/a.go"),
+		`{"hook_event_name":"PreToolUse","tool_name":"NotebookEdit","tool_use_id":"t1","tool_input":{"notebook_path":"/src/n.ipynb"}}`:                                 started("NotebookEdit", "/src/n.ipynb"),
+		`{"hook_event_name":"PreToolUse","tool_name":"Agent","tool_use_id":"t1","tool_input":{"description":"reads the styles","prompt":"Read …"}}`:                    started("Agent", "reads the styles"),
+		`{"hook_event_name":"PreToolUse","tool_name":"WebFetch","tool_use_id":"t1","tool_input":{"url":"https://go.dev","prompt":"the version"}}`:                      started("WebFetch", "https://go.dev"),
+		`{"hook_event_name":"PreToolUse","tool_name":"WebSearch","tool_use_id":"t1","tool_input":{"query":"go 1.27"}}`:                                                 started("WebSearch", "go 1.27"),
+		`{"hook_event_name":"PreToolUse","tool_name":"AskUserQuestion","tool_use_id":"t1","tool_input":{"questions":[{"question":"Which one?"},{"question":"And?"}]}}`: started("AskUserQuestion", "Which one?"),
+		`{"hook_event_name":"PreToolUse","tool_name":"mcp__drive__list","tool_use_id":"t1","tool_input":{"page":2}}`:                                                   started("mcp__drive__list", ""),
+		`{"hook_event_name":"PreToolUse","tool_name":"mcp__drive__find","tool_use_id":"t1","tool_input":"text"}`:                                                       started("mcp__drive__find", ""),
+		`{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_use_id":"t1","agent_id":"a1","tool_input":{"command":"ls"}}`:                                         nil, // a subagent's
+		`{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}`:                                                                            nil, // no id to end it by
+		`{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_use_id":"t1","tool_response":{"stdout":""}}`:                                                        ended,
+		`{"hook_event_name":"PostToolUse","tool_name":"Write","tool_use_id":"t1","tool_input":{"file_path":"/src/a.go"}}`:                                              ended,
+		`{"hook_event_name":"PostToolUseFailure","tool_name":"Bash","tool_use_id":"t1","error":"exit 1"}`:                                                              ended,
+		`{"hook_event_name":"PermissionDenied","tool_name":"Bash","tool_use_id":"t1"}`:                                                                                 ended,
+		`{"hook_event_name":"PostToolUse","tool_name":"Bash"}`:                                                                                                         nil,
+		`{"hook_event_name":"Stop","agent_id":"a1"}`:                                                                                                                   nil,
+	} {
+		h, err := ReadClaudeHook(strings.NewReader(input))
+		if err != nil {
+			t.Fatalf("%s: %v", input, err)
+		}
+		got, ok := h.Work()
+		if ok != (want != nil) || ok && !reflect.DeepEqual(got.Tool, want) {
+			t.Errorf("%s:\n got %+v, %v\nwant %+v", input, got.Tool, ok, want)
 		}
 	}
 }

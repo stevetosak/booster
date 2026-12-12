@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/session"
 )
@@ -95,6 +96,35 @@ func TestTheWorkShowsInTheListAndStaysAfterARestart(t *testing.T) {
 		t.Fatal(errs)
 	}
 	check(next, false)
+}
+
+// TestTheToolShowsOnlyInATurn: after an Esc no hook says that the tool ended.
+func TestTheToolShowsOnlyInATurn(t *testing.T) {
+	h := New(restoreOptions(t))
+	t.Cleanup(h.Shutdown)
+	agent := create(t, h, kindAgent, t.TempDir())
+	tool := func() string {
+		if now := infoOf(t, h, agent.ID).Tool; now != nil {
+			return now.Name + " " + now.Detail
+		}
+		return ""
+	}
+	start := agentwork.Report{Tool: &agentwork.ToolReport{Event: agentwork.Started, ID: "t1", Name: "Bash", Detail: "make check"}}
+	report(t, h, agent.ID, agentstate.Report{Event: agentstate.Prompted})
+	if err := h.ReportWork(agent.ID, start); err != nil {
+		t.Fatal(err)
+	}
+	if got := tool(); got != "Bash make check" {
+		t.Errorf("while it works: %q", got)
+	}
+	report(t, h, agent.ID, agentstate.Report{Event: agentstate.Asked, Detail: "Bash"})
+	if got := tool(); got != "Bash make check" {
+		t.Errorf("while it asks for the tool: %q", got)
+	}
+	report(t, h, agent.ID, agentstate.Report{Event: agentstate.Finished})
+	if got := tool(); got != "" {
+		t.Errorf("after the turn: %q", got)
+	}
 }
 
 // TestTheWorkStaysWhenTheAgentStartsNew: an agent that could not resume keeps

@@ -85,8 +85,27 @@ foot. A click on a Task goes to its session, or starts one in its worktree. The
 Operator's notes sit in a pane beside it, folded to a strip with the count of
 open notes until the Operator opens it.
 
-The rail on the left (Ctrl+Shift+1, or the button in its header, folds it to
-the stripe) lists the Board, then the Projects in the Operator's own order,
+On the left the Agents tree (Ctrl+Shift+1) has one group for each kalfa Agent.
+Its header is the Agent's main session, with the count of its sessions that
+wait, work or are idle. A line runs from there through the sessions it started
+and branches off to each request thread the Agent received, with that thread's
+workers, and to Yours, the sessions the Operator started. A row names its
+repository when that is not the Agent's store, and a worker that closed its
+Task dims. The foot names the Agent's repositories, and a click on one opens
+its main checkout in the code room. Folders comes last, folded at first, with
+the sessions no Agent owns. A click on a row opens its session and leaves the
+keys where they are; a click on a thread goes to the session on it, else to
+the main one. A card beside a row says the rest, on hover and on focus: who
+started the session, its checkout, its Task and last Section, what it does
+now, its changes, its model, effort and context, and its subagents. pi
+reports only its state. Ctrl+Shift+1 gives the tree the keys (Up, Down, Home
+and End move, Left and Right fold and open a group, Enter opens, Esc goes
+back) and, pressed there, folds it. The status bar shows how much of the
+Claude account's 5-hour and 7-day limits is used, and each one's reset in its
+tip.
+
+The Projects view, the next button on the stripe, is the rail of Projects, and
+the way in where kalfa has no Agents. It lists the Board, then the Projects in the Operator's own order,
 each with the strongest state of its agents (waiting, working, idle) and its
 open notes, then Folders under a rule. A row moves by drag, or by Alt+Shift+Up
 and Down when it has the focus; the core keeps the order. Add a Project (the +
@@ -208,7 +227,8 @@ the same with a Cyrillic layout; every other key goes to the program.
 | Ctrl+Shift+R | Name the session, in its tab |
 | Ctrl+Shift+J | The next session that waits for the Operator |
 | Ctrl+Shift+B | The Board, and back to the Project |
-| Ctrl+Shift+1 to Ctrl+Shift+3 | Show or hide the Project rail, Files, Changes |
+| Ctrl+Shift+1 | The Agents tree: opens it with the keys, and folds it from there |
+| Ctrl+Shift+2, Ctrl+Shift+3 | Show or hide Files, Changes |
 | Ctrl+Shift+N | Write a note |
 | Ctrl+, | Settings, and back |
 | Ctrl+Shift+F | Search the scrollback; in the code room, find in files |
@@ -288,10 +308,13 @@ when no core runs.
 
 A Claude Code session also reports its work, which `booster list -json` and
 the feed show beside its state: `usage` (model, effort and context),
-`subagents` (the running ones and the last twenty that ended) and
-`filesWritten`, the count of the files at `GET /api/sessions/<id>/files`. The
-subagents and the files come from the hooks. The hook that reads a tool's
-result runs in the background, so no tool call waits for it. A file that a
+`subagents` (the running ones and the last twenty that ended),
+`filesWritten`, the count of the files at `GET /api/sessions/<id>/files`, and
+`tool`, what the agent runs now or asks about, with its command, file or
+question. These come from the hooks. The hooks around a tool run in the
+background, so no tool call waits for them, and only for the tools that can
+take a while or write a file: a Read or a Grep ends before its report would
+say anything. A file that a
 shell command wrote counts only when Claude Code names it in the command's
 result, which 2.1.346 does with Opus 5.5 and not with Sonnet 5.5.
 
@@ -315,7 +338,10 @@ the session on it and that session's workers, the sessions the Operator
 started themselves, and its repositories; last, the sessions no Agent owns.
 Each session is in one place, by its id, with the sessions it started under
 it; shells are left out. The tree uses the Board's reads of kalfa, and
-`?refresh=1` reads again.
+`?refresh=1` reads again; a window that shows it asks each minute while an
+agent works and every ten minutes at rest, since a read runs kalfa three times
+per Project. `GET /api/projects/<name>/changes?dir=` reads the
+changes of one checkout once, for a session's card.
 
 Claude Code fires no hook on Esc or when a permission is answered with No, so
 its terminal title says whether it works (a spinner glyph, `✳` otherwise), and

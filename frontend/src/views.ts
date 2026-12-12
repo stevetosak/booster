@@ -8,12 +8,12 @@ export type Slot = (typeof slots)[number];
 export const places = ["board", "agents", "code", "settings"] as const;
 export type Place = (typeof places)[number];
 
-export type ViewId = "projects" | "files" | "changes" | "ask";
+export type ViewId = "agents" | "projects" | "files" | "changes" | "ask";
 
 export interface ViewInfo {
   id: ViewId;
   title: string;
-  /** The key that opens and folds it, as its tip names it. */
+  /** The key that opens and folds it, as its tip names it; "" for none. */
   keys: string;
   /** The slot it starts in, and goes back to when the layout puts it in none. */
   home: Slot;
@@ -23,7 +23,8 @@ export interface ViewInfo {
 
 /** Every view, in the order that their buttons start in. */
 export const views: readonly ViewInfo[] = [
-  { id: "projects", title: "Projects", keys: "Ctrl+Shift+1", home: "leftTop", project: false },
+  { id: "agents", title: "Agents", keys: "Ctrl+Shift+1", home: "leftTop", project: false },
+  { id: "projects", title: "Projects", keys: "", home: "leftTop", project: false },
   { id: "files", title: "Files", keys: "Ctrl+Shift+2", home: "leftTop", project: true },
   { id: "changes", title: "Changes", keys: "Ctrl+Shift+3", home: "leftTop", project: true },
   { id: "ask", title: "Ask about code", keys: "Ctrl+Shift+Y", home: "rightTop", project: true },
@@ -31,6 +32,11 @@ export const views: readonly ViewInfo[] = [
 
 export function viewOf(id: ViewId): ViewInfo {
   return views.find((v) => v.id === id)!;
+}
+
+/** A view's title with its key, for a tip: "Files (Ctrl+Shift+2)". */
+export function titled(title: string, keys: string): string {
+  return keys ? `${title} (${keys})` : title;
 }
 
 export function isView(id: unknown): id is ViewId {

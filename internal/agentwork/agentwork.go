@@ -1,7 +1,7 @@
 // Package agentwork keeps what an agent's work shows beside its state (see
-// agentstate): the model, effort and context of its conversation, the
-// subagents it started and the files it wrote; and the account's usage limits,
-// which each agent of the account reports.
+// agentstate): the model, effort and context of its conversation, the tool it
+// runs now, the subagents it started and the files it wrote; and the account's
+// usage limits, which each agent of the account reports.
 package agentwork
 
 import (
@@ -88,6 +88,7 @@ type SubagentReport struct {
 type Report struct {
 	Usage    *Usage          `json:"usage,omitempty"`
 	Limits   *Limits         `json:"limits,omitempty"`
+	Tool     *ToolReport     `json:"tool,omitempty"`
 	Subagent *SubagentReport `json:"subagent,omitempty"`
 	// Running is every subagent that runs when the agent's turn ends, with no
 	// times; an empty list says that none does, and nil says nothing.
@@ -100,11 +101,19 @@ type Report struct {
 
 // Empty says that the report says nothing.
 func (r Report) Empty() bool {
-	return r.Usage == nil && r.Limits == nil && r.Subagent == nil && r.Running == nil && len(r.Files) == 0
+	return r.Usage == nil && r.Limits == nil && r.Tool == nil && r.Subagent == nil && r.Running == nil && len(r.Files) == 0
 }
 
 // Check refuses a report that a Log cannot take.
 func (r Report) Check() error {
+	if t := r.Tool; t != nil {
+		switch {
+		case t.Event != Started && t.Event != Ended:
+			return fmt.Errorf("unknown tool event %q", t.Event)
+		case t.Event == Started && (t.ID == "" || t.Name == ""):
+			return errors.New("a started tool with no id or no name")
+		}
+	}
 	if s := r.Subagent; s != nil {
 		switch s.Event {
 		case Started, Named, Ended:
@@ -139,6 +148,7 @@ type Log struct {
 
 	mu        sync.Mutex
 	usage     *Usage
+	tools     tools      // not saved: the program that ran them ends with the core
 	subagents []Subagent // the first started first
 	files     []File     // the first written first
 }
@@ -166,6 +176,9 @@ func (l *Log) Report(r Report) bool {
 	if r.Usage != nil && (l.usage == nil || *l.usage != *r.Usage) {
 		u := *r.Usage
 		l.usage, changed = &u, true
+	}
+	if r.Tool != nil {
+		changed = l.tools.take(*r.Tool, l.now()) || changed
 	}
 	if r.Subagent != nil {
 		changed = l.subagent(*r.Subagent) || changed
@@ -273,6 +286,14 @@ func (l *Log) Usage() *Usage {
 	}
 	u := *l.usage
 	return &u
+}
+
+// Tool is the tool that runs now, the last started of several; nil when none
+// does.
+func (l *Log) Tool() *Tool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.tools.last()
 }
 
 // Subagents are the running subagents and the last ones that ended, the first

@@ -1,14 +1,19 @@
 import { CircleAlert, GitBranch, Unplug } from "lucide-react";
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { plural } from "./board";
 import type { CodeRoom } from "./codeRoom";
+import type { Limits } from "./core";
 import type { ServerState } from "./editor/servers";
 import { keepFocus } from "./input";
+import { limitTexts, untilReset } from "./limits";
+import { Meter } from "./Meter";
 import { StateMark } from "./StateMark";
 
 interface Props {
   /** The Board with its counts (none before the first feed), or the branch and the path of what shows: a group's folder, or the settings file. */
   place: { board: true; counts: { projects: number; sessions: number } | null } | { board: false; branch: string; dir: string };
+  /** The Claude account's usage limits, once an agent reported them. */
+  limits?: Limits;
   working: number;
   waiting: number;
   lost: boolean;
@@ -22,8 +27,8 @@ interface Props {
   panel?: ReactNode;
 }
 
-/** The status bar: the bottom panel's buttons and the place on the left; the working and waiting agents and a lost core on the right. */
-export function StatusBar({ place, working, waiting, lost, code, onCopy, onBoard, onNextWaiting, panel }: Props) {
+/** The status bar: the bottom panel's buttons and the place on the left; the account's limits, the working and waiting agents and a lost core on the right. */
+export function StatusBar({ place, limits, working, waiting, lost, code, onCopy, onBoard, onNextWaiting, panel }: Props) {
   return (
     <footer className="statusbar" onMouseDown={keepFocus}>
       {panel}
@@ -50,6 +55,7 @@ export function StatusBar({ place, working, waiting, lost, code, onCopy, onBoard
       )}
       <span className="fill" />
       {code && <CursorPlace code={code} onCopy={onCopy} />}
+      <AccountLimits limits={limits} />
       {working > 0 && (
         <button className="item" type="button" title="The Board (Ctrl+Shift+B)" onClick={onBoard}>
           <StateMark state="working" />
@@ -71,6 +77,25 @@ export function StatusBar({ place, working, waiting, lost, code, onCopy, onBoard
     </footer>
   );
 }
+
+/** How much of the account's 5-hour and 7-day limits is used. A limit leaves the bar at its reset, with no news from the core. */
+function AccountLimits({ limits }: { limits?: Limits }) {
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    const ms = untilReset(limits, new Date());
+    if (ms === null) return;
+    const t = setTimeout(() => redraw((n) => n + 1), Math.min(ms + 1000, maxTimeout));
+    return () => clearTimeout(t);
+  });
+  return limitTexts(limits, new Date()).map((l) => (
+    <span key={l.name} className="item limit" title={`The Claude account's limit of ${l.tip}`}>
+      {l.name} <Meter percent={l.percent} /> {l.percent}%
+    </span>
+  ));
+}
+
+/** The longest wait a timer takes; a longer one would fire at once. */
+const maxTimeout = 2 ** 31 - 1;
 
 /** The line and column of the cursor, the file's language and its server; it renders alone at each move. */
 function CursorPlace({ code, onCopy }: { code: CodeRoom; onCopy(text: string): void }) {

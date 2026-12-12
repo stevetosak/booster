@@ -20,7 +20,7 @@ test.each([
   ["ctrl+shift+KeyR", { do: "rename" }],
   ["ctrl+shift+KeyN", { do: "note" }],
   ["ctrl+shift+KeyY", { do: "view", view: "ask" }],
-  ["ctrl+shift+Digit1", { do: "view", view: "projects" }],
+  ["ctrl+shift+Digit1", { do: "view", view: "agents" }],
   ["ctrl+shift+Digit2", { do: "view", view: "files" }],
   ["ctrl+shift+Digit3", { do: "view", view: "changes" }],
   ["F7", { do: "change", step: 1 }],
