@@ -68,6 +68,8 @@ describe("what the sessions did", () => {
     const t = tree([agent("infra")], [], { activity: [{ kind: "start", at: at(12, 9, 0), session: { id: "f", name: "Draft" }, place: "tmp" }] });
     const days = (name?: string) => lines(activityOf(t, name, [], live, "/home/me", now));
     expect(days()).toEqual(["# Today", "09:00 you started a session in tmp: Draft > -"]);
+    const main: Session = { ...live[0], status: { state: "waiting", since: at(12, 14, 0) } };
+    expect(activityOf(t, undefined, [main], live, "/home/me", now).waiting.map(told)).toEqual(["14:00 Mail waits for you > m"]); // its role says nothing with no Agent
     expect(days("infra")).toEqual([]);
     expect(days("gone")).toEqual([]);
     expect(activityOf(null, undefined, [], live, "/home/me", now)).toEqual({ waiting: [], days: [] });

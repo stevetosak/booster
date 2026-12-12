@@ -50,7 +50,7 @@ export interface Activity {
 export function activityOf(tree: AgentsTree | null, agent: string | undefined, members: readonly Session[], live: readonly Session[], home: string, now: Date): Activity {
   const byId = new Map(live.map((s) => [s.id, s]));
   const own = tree?.agents.find((a) => a.name === agent);
-  const questions = members.filter((s) => s.status?.state === "waiting").map((s) => questionOf(s, home, now));
+  const questions = members.filter((s) => s.status?.state === "waiting").map((s) => questionOf(agent, s, home, now));
   // The tree has a thread under its receiver only; what waits for its release concerns both.
   const held = (tree?.agents ?? [])
     .flatMap((a) => a.threads)
@@ -83,9 +83,9 @@ export function narrowed(a: Activity, filter: Filter): Activity {
 const notStarted = "start";
 
 /** What an agent asks, as it reported it: its question, or the tool that it wants a yes for. */
-function questionOf(s: Session, home: string, now: Date): Line {
+function questionOf(agent: string | undefined, s: Session, home: string, now: Date): Line {
   const status = s.status!;
-  const line = { key: `waits ${s.id}`, kind: "waiting" as const, time: clockOf(status.since, now), who: whoOf(s.kalfaAgent, undefined, s), session: s.id };
+  const line = { key: `waits ${s.id}`, kind: "waiting" as const, time: clockOf(status.since, now), who: whoOf(agent, undefined, s), session: s.id };
   // The tool it asks about is the one that the state names. Its report runs
   // in the background, so the question can be here before it.
   const asked = s.tool && status.detail === s.tool.name ? s.tool : undefined;
@@ -96,10 +96,15 @@ function questionOf(s: Session, home: string, now: Date): Line {
   return status.detail ? { ...line, words: "waits for you:", what: status.detail } : { ...line, words: "waits for you" };
 }
 
-/** A session in an Agent's feed: one of another Agent by that Agent, else by its role, where the Agent has one of it, else by its name. */
+/**
+ * A session in the feed of an Agent: one of another Agent by that Agent, else
+ * by its role, where the Agent has one of it, else by its name. With no Agent
+ * a role says nothing, so each goes by its name.
+ */
 function whoOf(agent: string | undefined, actor: ActivityActor | undefined, live: Session | undefined): string {
-  const other = live?.kalfaAgent ?? actor?.agent;
-  if (other && other !== agent) return other;
+  if (agent === undefined) return nameOf(actor, live);
+  const of = live?.kalfaAgent ?? actor?.agent;
+  if (of && of !== agent) return of;
   const role = live?.kalfaRole ?? actor?.role;
   return role === "main" || role === "request" ? role : nameOf(actor, live);
 }
@@ -129,7 +134,7 @@ function startOf(agent: string | undefined, e: ActivityEvent, session: Session |
   const role = session?.kalfaRole ?? e.session?.role;
   const what = nameOf(e.session, session);
   const place = e.place ? ` in ${e.place}` : "";
-  if (role === "main") return { who: "main", words: `started${place}:`, what };
+  if (role === "main") return { who: agent === undefined ? "a main session" : "main", words: `started${place}:`, what };
   const words = `started ${role === "worker" ? "a worker" : role === "request" ? "a request session" : "a session"}${place}:`;
   const by = e.by && live.get(e.by.id);
   if (e.by && (by?.kind ?? e.by.kind) !== "shell") return { who: whoOf(agent, e.by, by), words, what };
