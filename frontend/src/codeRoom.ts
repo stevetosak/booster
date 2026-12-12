@@ -252,12 +252,12 @@ export class CodeRoom {
     if (this.place) texts.focus();
   }
 
-  /** The checkout on the screen, null when the code room is not; the one it leaves is saved. */
+  /** The checkout on the screen, null when the code room is not; the one it leaves is saved, as at a blur. */
   show(place: Place | null): void {
     const before = this.place;
     if (before?.dir === place?.dir && before?.project === place?.project) return;
     this.place = place;
-    if (before) void this.saveAll(before.dir);
+    if (before) this.autosave(before.dir);
     if (place) {
       this.projects.set(place.dir, place.project);
       // The room did not watch this checkout while it was away.
@@ -371,10 +371,10 @@ export class CodeRoom {
     this.switchTo({ type: "step", dir: "", step });
   }
 
-  /** Shows another tab, or another look of this one; the edits of the checkout are saved first. */
+  /** Shows another tab, or another look of this one; the edits of the checkout are saved first, as at a blur. */
   private switchTo(a: CodeAction): void {
     if (!this.place) return;
-    void this.saveAll(this.place.dir);
+    this.autosave(this.place.dir);
     this.dispatch({ ...a, dir: this.place.dir });
   }
 
@@ -412,9 +412,14 @@ export class CodeRoom {
     this.readFolders(place);
   }
 
-  /** The editor or the window lost the keys: the edits are saved, unless the Operator saves them alone. */
+  /** The editor or the window lost the keys. */
   blurred(): void {
-    if (this.prefs.autosave) void this.saveAll();
+    this.autosave();
+  }
+
+  /** Saves the edits of a checkout on its own, unless the Operator saves them alone. */
+  private autosave(dir?: string): void {
+    if (this.prefs.autosave) void this.saveAll(dir);
   }
 
   /** Saves every file of a checkout that holds edits and may be saved now. */

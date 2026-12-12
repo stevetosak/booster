@@ -76,7 +76,7 @@
     },
     "editor.autosave": {
       "title": "Save on its own",
-      "description": "A file saves 15 seconds after the last edit and when the editor loses the keys, as in JetBrains. Off: Ctrl+S saves; booster still saves when the window closes, so no edit is lost.",
+      "description": "A file saves 15 seconds after the last edit and when the editor loses the keys, as in JetBrains. Off: Ctrl+S saves; booster still saves when a tab or the window closes, so no edit is lost.",
       "type": "boolean",
       "default": true,
       "x-group": "Editor"
