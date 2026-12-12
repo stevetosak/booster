@@ -21,7 +21,7 @@ import type { Row, SettingHit } from "./everywhere";
 import { FilesTool } from "./FilesTool";
 import { noFind, type FindState } from "./find";
 import { FindInFiles } from "./FindInFiles";
-import { keepFocus } from "./input";
+import { keepFocus, takeKey } from "./input";
 import { Kept, keptElement } from "./Kept";
 import { commandOf, DoubleShift, type Command } from "./keys";
 import { isOpen, layoutSetting, move as moveView, readLayout, resize, serves, slotOf, toggle, type Layout, type Sizes } from "./layout";
@@ -660,6 +660,7 @@ export function App() {
     if (!onSettings || ui.dialog) return;
     const onKey = (ev: KeyboardEvent) => {
       if (ev.key !== "Escape" || ev.defaultPrevented) return;
+      takeKey(ev); // an Esc in the terminal would stop the agent's turn
       if (editingConfig) void config.back();
       else dispatch({ type: "settings", open: false });
     };
@@ -672,6 +673,7 @@ export function App() {
     if (room !== "agents" || !mainId || ui.dialog) return;
     const onKey = (ev: KeyboardEvent) => {
       if (ev.key !== "Escape" || ev.defaultPrevented || (ev.target as Element).closest?.(".terminals, input, textarea")) return;
+      takeKey(ev);
       dispatch({ type: "session", id: mainId });
     };
     window.addEventListener("keydown", onKey);
