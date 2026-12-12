@@ -175,12 +175,14 @@ The Operator said the part is done on 2026-12-12.
 last and in what order, finds what an agent said from Search Everywhere, works
 through the notes in their own place, and says the part is done.
 
-Two steps that began in Part 5 and wait for Part 6, since the Agent-first
-window is what daily use misses most (the Operator, 2026-12-12). Their design is
-in [design.md](design.md#what-the-agents-wrote).
+Two steps that began in Part 5 and waited for Part 6, since the Agent-first
+window was what daily use missed most (the Operator, 2026-12-12). Their design
+is in [design.md](design.md#what-the-agents-wrote).
 
 - [x] What the agents wrote: the mark on the file an agent wrote last in Files and Changes, and Written order, which numbers the files a session wrote, without the editor following it; Search Everywhere's Output tab over the sessions' transcripts, whose Enter opens the transcript read-only at the hit. Written order at the start is the tenth setting, and pi's extension now reports the files it writes. The core reads the transcripts of Claude Code and pi with its own code, since ripgrep would find the tools' output in them and know no turn; it keeps no index, because a search is fast without one: 0.24 s for the largest transcript on the laptop (65 MB), 0.37 s for the ten largest (349 MB) and 0.75 s for the thirty largest (648 MB), at most four read at one time, and under five such searches at once the core's other answers took 2 ms at most. Seen in a test window with a Claude Code and a pi stand-in in one worktree, by mouse and by keys (2026-12-12).
 - [x] The notes: the Notes place (Ctrl+Shift+M) with the list, the selected note whole and several notes picked by Ctrl+click or by Space for one session, and the Notes view (Ctrl+Shift+5), which replaced the Board's notes pane. The core sends the picked notes as one prompt, each with its own frame, and marks all of them sent or none; a note sent or removed in the meantime stops the whole prompt. Done now keeps a note for two weeks, as a sent one, with Undo, since it removed the note for good before. `notes.json` gained only an optional `done` time, which an older build reads past: it shows such a note as open. Enter on a note in Search Everywhere opens it in Notes. Seen in a test window with a layout and notes from before: the place, the view beside the Board and both rooms, and three notes of two Projects that reached a stand-in agent as one prompt, by mouse and by keys (2026-12-12).
+
+The Operator said the part is done on 2026-12-12.
 
 ## Later parts
 
