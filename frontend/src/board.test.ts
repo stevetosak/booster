@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  allOpen, boardView, cardOf, dayOf, dayTime, deferredKey, doneKey, doneLines, firstStep, flipped, flippedAll, hiddenText, isEmpty, linesOf, newDays, planName, quietText, readAgo, rowKey, taskName, wayText,
+  allOpen, boardView, cardOf, dayOf, dayTime, deferredKey, doneKey, doneLines, firstStep, flipped, flippedAll, hiddenPlans, isEmpty, linesOf, newDays, planName, quietText, readAgo, rowKey, taskName, wayText,
   type BoardView, type Line, type Row,
 } from "./board";
 import type { AgentsTree, Board, BoardPlan, BoardProject } from "./core";
@@ -163,7 +163,8 @@ describe("Now and Next", () => {
     const plans = (n: number) => Array.from({ length: n }, (_, i) => plan(`${i + 1}.md`, 1, 2));
     const folded = (p: Partial<BoardProject>, on: { sessions?: string[]; agents?: AgentsTree } = {}) => {
       const row = rowOf(project("p", p), on);
-      return [...linesOf(row, false).map(short), hiddenText(row)];
+      const hidden = hiddenPlans(row);
+      return [...linesOf(row, false).map(short), hidden ? `${hidden.text}${hidden.waits ? " (waiting)" : ""}` : ""];
     };
     const night = task("feat-night-mode", { updated: at(12), next: "Try it at night" });
     const print = task("feat-print-view", { updated: at(11), next: "Draw the page" });
@@ -192,6 +193,41 @@ describe("Now and Next", () => {
     test("with more Plans than lines, the Tasks keep the last line, one or several", () => {
       expect(folded({ plans: plans(3), tasks: [night] }).slice(1)).toEqual(["[Plan 2.md 1/2]", "Night mode (today 09:05) → Try it at night", "1 more Plan under way"]);
       expect(folded({ plans: plans(4), tasks: [night, print] }).slice(1)).toEqual(["[Plan 2.md 1/2]", "2 Tasks: Night mode, Print view (today 09:05) → Try it at night", "2 more Plans under way"]);
+    });
+
+    describe("with Plans whose Task waits", () => {
+      /** Four Plans with a Task each, 1.md touched last and 4.md longest ago, and who works on them. */
+      const four = Array.from({ length: 4 }, (_, i) => task(`on-${i + 1}`, { plan: `${i + 1}.md`, updated: at(12 - i) }));
+      const on = (...states: string[]) => ({
+        sessions: states.map((s, i) => `s${i + 1}@p:${s}`),
+        agents: tree([agent("p", { workers: four.map((t, i) => node(`s${i + 1}`, { task: t })) })]),
+      });
+      const plansOf = (lines: string[]) => lines.map((l) => /^\[Plan (\d)\.md 1\/2( \w+)?\]/.exec(l)?.slice(1).join("") ?? l);
+
+      test("the Plan touched longest ago comes first when its Task waits, and the others keep their order", () => {
+        const states = on("idle", "working", "idle", "waiting");
+        expect(plansOf(folded({ plans: plans(4), tasks: four }, states))).toEqual(["4 waiting", "1", "2 working", "1 more Plan under way"]);
+        expect(plansOf(folded({ plans: plans(4), tasks: [...four, night, print] }, states))).toEqual([
+          "4 waiting", "1", "2 Tasks: Night mode, Print view (today 09:05) → Try it at night", "2 more Plans under way",
+        ]);
+      });
+
+      test("several that wait keep their order among themselves", () => {
+        expect(plansOf(folded({ plans: plans(4), tasks: four }, on("idle", "waiting", "idle", "waiting")))).toEqual(["2 waiting", "4 waiting", "1", "1 more Plan under way"]);
+      });
+
+      test("more of them than lines: the line of the Plans left out says that one waits", () => {
+        const all = on("waiting", "waiting", "waiting", "waiting");
+        expect(plansOf(folded({ plans: plans(4), tasks: four }, all))).toEqual(["1 waiting", "2 waiting", "3 waiting", "1 more Plan under way (waiting)"]);
+        expect(plansOf(folded({ plans: plans(4), tasks: [...four, night] }, on("idle", "waiting", "waiting", "waiting")))).toEqual([
+          "2 waiting", "3 waiting", "Night mode (today 09:05) → Try it at night", "2 more Plans under way (waiting)",
+        ]);
+      });
+
+      test("opened, the Plans stand in the order of the last touched, whoever waits", () => {
+        const row = rowOf(project("p", { plans: plans(4), tasks: four }), on("idle", "working", "idle", "waiting"));
+        expect(linesOf(row, true).filter((l) => l.plan).map((l) => l.plan!.path)).toEqual(["1.md", "2.md", "3.md", "4.md"]);
+      });
     });
 
     test("the Task that waits stands first on the shared line and gives it its mark, then the one at work", () => {

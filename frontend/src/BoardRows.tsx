@@ -1,6 +1,6 @@
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
-import { deferredKey, doneDays, doneKey, doneLines, hiddenText, linesOf, newDays, plural, quietText, rowKey, type BoardView, type CardOf, type Line, type OpenTask, type Row } from "./board";
+import { deferredKey, doneDays, doneKey, doneLines, hiddenPlans, linesOf, newDays, plural, quietText, rowKey, type BoardView, type CardOf, type Line, type OpenTask, type Row } from "./board";
 import type { BoardDeferred, BoardTask } from "./core";
 import { StateMark } from "./StateMark";
 
@@ -60,8 +60,8 @@ function ProjectRow({ row, view, filtered, unfolded, onFlip, onProject, onCard }
   const flip = () => onFlip(rowKey(name));
   const card = (task: BoardTask) => (from: HTMLElement) => onCard({ project: name, record: task.record }, from);
   const lines = linesOf(row, open);
-  const hidden = open ? "" : hiddenText(row);
-  const rest = lines.length === 0 || hidden !== "" || row.later.length + row.deferred.length > 0;
+  const hidden = open ? null : hiddenPlans(row);
+  const rest = lines.length === 0 || hidden !== null || row.later.length + row.deferred.length > 0;
   const count = lines.length + (rest ? 1 : 0);
   const Chevron = open ? ChevronDown : ChevronRight;
   return (
@@ -105,7 +105,8 @@ function ProjectRow({ row, view, filtered, unfolded, onFlip, onProject, onCard }
             ) : (
               hidden && (
                 <button className="board-more" type="button" onClick={flip}>
-                  {hidden}
+                  {hidden.waits && <StateMark state="waiting" bare />}
+                  {hidden.text}
                 </button>
               )
             )
