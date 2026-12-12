@@ -1,6 +1,7 @@
 package agents
 
 import (
+	"cmp"
 	"encoding/json"
 	"io"
 	"path/filepath"
@@ -10,14 +11,24 @@ import (
 	"github.com/stevetosak/booster/internal/agentwork"
 )
 
-// claudeEvents are the hooks that Claude Code waits for. None runs per tool
-// call: the title says when a question was answered (see agentstate).
+// claudeEvents are the hooks that Claude Code waits for. None of them runs per
+// tool call: the title says when a question was answered (see agentstate).
 var claudeEvents = []string{"SessionStart", "UserPromptSubmit", "PermissionRequest", "Elicitation", "ElicitationResult", "Stop", "StopFailure", "SubagentStart", "SubagentStop"}
 
-// claudeWorkTools are the tools whose result names written files or a
-// subagent. Their hook runs in the background, so that no tool call waits for
-// it.
-const claudeWorkTools = "Write|Edit|NotebookEdit|Bash|Agent"
+const (
+	// claudeWorkTools are the tools whose result names written files or a
+	// subagent.
+	claudeWorkTools = "Write|Edit|NotebookEdit|Bash|Agent"
+	// claudeNowTools are the tools whose start and end booster hears, to say
+	// what the agent does now: those that can take long, and the question to
+	// the Operator. A read or a search of files ends in milliseconds, so it is
+	// not worth a process.
+	claudeNowTools = claudeWorkTools + "|WebFetch|WebSearch|AskUserQuestion|mcp__.*"
+)
+
+// claudeToolEvents are the hooks on claudeNowTools. They run in the
+// background, so that no tool call waits for them.
+var claudeToolEvents = []string{"PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionDenied"}
 
 type (
 	hookCommand struct {
@@ -49,7 +60,10 @@ func claudeSettings(booster string, tap bool) settings {
 	hook := func(async bool) []hookCommand {
 		return []hookCommand{{Type: "command", Command: shellQuote(booster) + " hook claude", Timeout: 5, Async: async}}
 	}
-	s := settings{Hooks: map[string][]hookGroup{"PostToolUse": {{Matcher: claudeWorkTools, Hooks: hook(true)}}}}
+	s := settings{Hooks: map[string][]hookGroup{}}
+	for _, e := range claudeToolEvents {
+		s.Hooks[e] = []hookGroup{{Matcher: claudeNowTools, Hooks: hook(true)}}
+	}
 	for _, e := range claudeEvents {
 		s.Hooks[e] = []hookGroup{{Hooks: hook(false)}}
 	}
@@ -66,6 +80,7 @@ type ClaudeHook struct {
 	Session      string `json:"session_id"`
 	Source       string `json:"source"` // SessionStart
 	Tool         string `json:"tool_name"`
+	ToolUse      string `json:"tool_use_id"`
 	MCPServer    string `json:"mcp_server_name"`
 	Subagent     string `json:"agent_id"` // set when the event is a subagent's
 	SubagentType string `json:"agent_type"`
@@ -127,8 +142,8 @@ func (h ClaudeHook) State() (r agentstate.Report, ok bool) {
 	return r, true
 }
 
-// Work is what the event says of the subagents and the written files; ok is
-// false when it says nothing of them.
+// Work is what the event says of the tool that runs, the subagents and the
+// written files; ok is false when it says nothing of them.
 func (h ClaudeHook) Work() (r agentwork.Report, ok bool) {
 	switch h.Event {
 	case "SubagentStart":
@@ -147,7 +162,50 @@ func (h ClaudeHook) Work() (r agentwork.Report, ok bool) {
 	case "PostToolUse":
 		r = h.toolWork()
 	}
+	r.Tool = h.toolNow()
 	return r, !r.Empty() && r.Check() == nil
+}
+
+// toolNow is what the event says of the tool the agent runs now. A subagent's
+// tools are its own: the agent runs the subagent.
+func (h ClaudeHook) toolNow() *agentwork.ToolReport {
+	if h.Subagent != "" {
+		return nil
+	}
+	switch h.Event {
+	case "PreToolUse":
+		return &agentwork.ToolReport{Event: agentwork.Started, ID: h.ToolUse, Name: h.Tool, Detail: h.toolDetail()}
+	case "PostToolUse", "PostToolUseFailure", "PermissionDenied":
+		if h.ToolUse == "" {
+			return nil // an end with no id would end the others too
+		}
+		return &agentwork.ToolReport{Event: agentwork.Ended, ID: h.ToolUse}
+	case "UserPromptSubmit", "Stop", "StopFailure": // the turn before may have ended with an Esc
+		return &agentwork.ToolReport{Event: agentwork.Ended}
+	}
+	return nil
+}
+
+// toolDetail is what one of claudeNowTools works on: its command, file,
+// address, query or question, or the task of a subagent.
+func (h ClaudeHook) toolDetail() string {
+	var in struct {
+		Command     string `json:"command"`
+		File        string `json:"file_path"`
+		Notebook    string `json:"notebook_path"`
+		URL         string `json:"url"`
+		Query       string `json:"query"`
+		Description string `json:"description"`
+		Questions   []struct {
+			Question string `json:"question"`
+		} `json:"questions"`
+	}
+	_ = json.Unmarshal(h.Input, &in)
+	detail := cmp.Or(in.Command, in.File, in.Notebook, in.URL, in.Query)
+	if detail == "" && len(in.Questions) > 0 {
+		detail = in.Questions[0].Question
+	}
+	return cmp.Or(detail, in.Description)
 }
 
 // toolWork is what the result of one of claudeWorkTools says.

@@ -71,6 +71,9 @@ type Info struct {
 	// Usage is the agent's model, effort and context; nil until it reports
 	// them.
 	Usage *agentwork.Usage `json:"usage,omitempty"`
+	// Tool is the tool the agent runs now, or asks about; nil when its turn
+	// ended, and between two tools.
+	Tool *agentwork.Tool `json:"tool,omitempty"`
 	// Subagents are the agent's running subagents and the last ones that
 	// ended, the first started first.
 	Subagents []agentwork.Subagent `json:"subagents,omitempty"`

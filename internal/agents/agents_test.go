@@ -49,12 +49,12 @@ func TestWrite(t *testing.T) {
 	if len(top) != 1 {
 		t.Errorf("the settings hold more than hooks, which would override the Operator's: %s", b)
 	}
-	want := []string{"Elicitation", "ElicitationResult", "PermissionRequest", "PostToolUse", "SessionStart", "Stop", "StopFailure", "SubagentStart", "SubagentStop", "UserPromptSubmit"}
+	want := []string{"Elicitation", "ElicitationResult", "PermissionDenied", "PermissionRequest", "PostToolUse", "PostToolUseFailure", "PreToolUse", "SessionStart", "Stop", "StopFailure", "SubagentStart", "SubagentStop", "UserPromptSubmit"}
 	var events []string
 	for e, groups := range s.Hooks {
 		events = append(events, e)
-		// Only the hook of the tools is bound to some, and no tool waits for it.
-		ofTools := e == "PostToolUse"
+		// Only the hooks of the tools are bound to some, and no tool waits for them.
+		ofTools := slices.Contains(claudeToolEvents, e)
 		if len(groups) != 1 || (groups[0].Matcher != nil) != ofTools || len(groups[0].Hooks) != 1 {
 			t.Fatalf("%s: %+v", e, groups)
 		}

@@ -29,6 +29,17 @@ type baseText struct {
 }
 
 func (s *Server) changeRoutes(mux *http.ServeMux) {
+	// One read of a checkout's changes, for what shows them once: a window's
+	// "changes" message names the checkout it follows.
+	mux.HandleFunc("GET /api/projects/{name}/changes", func(w http.ResponseWriter, r *http.Request) {
+		c, err := s.checkout(r)
+		if err != nil {
+			s.replyFiles(w, err, nil)
+			return
+		}
+		read, err := changes.Read(string(c))
+		s.replyFiles(w, err, read)
+	})
 	mux.HandleFunc("GET /api/projects/{name}/base", func(w http.ResponseWriter, r *http.Request) {
 		c, err := s.checkout(r)
 		if err != nil {

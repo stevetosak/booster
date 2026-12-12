@@ -56,6 +56,10 @@ func (s *ptySession) snapshotInfo() session.Info {
 		status := s.agent.Status()
 		info.Status = &status
 		info.Usage, info.Subagents, info.FilesWritten = s.work.Usage(), s.work.Subagents(), s.work.FileCount()
+		// After an Esc no hook says that the tool ended.
+		if status.State == agentstate.Working || status.State == agentstate.Waiting {
+			info.Tool = s.work.Tool()
+		}
 	}
 	return info
 }

@@ -74,15 +74,17 @@ func TestHook(t *testing.T) {
 	t.Cleanup(func() { _ = srv.Close() })
 
 	hook(t, promptInput, socket)
-	if got, want := <-reports, `/api/sessions/s1/agent {"event":"`+string(agentstate.Prompted)+`"}`; got != want {
-		t.Errorf("report %q, want %q", got, want)
+	for _, want := range []string{`/api/sessions/s1/agent {"event":"` + string(agentstate.Prompted) + `"}`, `/api/sessions/s1/work {"tool":{"event":"ended"}}`} {
+		if got := <-reports; got != want {
+			t.Errorf("report %q, want %q", got, want)
+		}
 	}
 	hook(t, `{"hook_event_name":"SubagentStart","agent_id":"a1","agent_type":"Explore"}`, socket)
 	if got, want := <-reports, `/api/sessions/s1/work {"subagent":{"event":"started","id":"a1","type":"Explore"}}`; got != want {
 		t.Errorf("report %q, want %q", got, want)
 	}
 	hook(t, `{"hook_event_name":"Stop","background_tasks":[]}`, socket) // says both
-	for _, want := range []string{`/api/sessions/s1/agent {"event":"finished"}`, `/api/sessions/s1/work {"running":[]}`} {
+	for _, want := range []string{`/api/sessions/s1/agent {"event":"finished"}`, `/api/sessions/s1/work {"tool":{"event":"ended"},"running":[]}`} {
 		if got := <-reports; got != want {
 			t.Errorf("report %q, want %q", got, want)
 		}

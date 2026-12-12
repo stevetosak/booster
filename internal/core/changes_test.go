@@ -93,8 +93,18 @@ func TestChangesReachTheWindow(t *testing.T) {
 	working(c, l, s.ID, agentstate.Finished, agentstate.Idle)
 	e = l.changed(wt, "main.go", "saved.go")
 
+	// The same in one read, for what follows no checkout.
+	var once changes.Changes
+	code, body := pageCall(t, info, http.MethodGet, at("changes", url.Values{}), nil)
+	if code != http.StatusOK || json.Unmarshal(body, &once) != nil || once.Since != "main" || len(once.Files) != 2 || once.Files[0].Path != "main.go" {
+		t.Errorf("one read of the changes: %d %s", code, body)
+	}
+	if code, body := pageCall(t, info, http.MethodGet, "/api/projects/app/changes?dir=/nowhere", nil); code != http.StatusNotFound {
+		t.Errorf("the changes of no checkout: %d %s", code, body)
+	}
+
 	var base baseText
-	code, body := pageCall(t, info, http.MethodGet, at("base", url.Values{"path": {"main.go"}, "base": {e.Base}}), nil)
+	code, body = pageCall(t, info, http.MethodGet, at("base", url.Values{"path": {"main.go"}, "base": {e.Base}}), nil)
 	if code != http.StatusOK || json.Unmarshal(body, &base) != nil || base.Text != "package main\n" {
 		t.Fatalf("the base of main.go: %d %s", code, body)
 	}
