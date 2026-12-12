@@ -135,11 +135,12 @@ func (k *Keeper) Keep(ctx context.Context) []session.Info {
 			}
 			projects = &o
 		}
-		dir := mainCheckout(*projects, a.Store)
-		if dir == "" {
+		store, ok := project.WithKey(a.Store, projects.Projects)
+		if !ok {
 			log.Printf("keeper: no Project has the main checkout of %s's store %s", a.Name, a.Store)
 			continue
 		}
+		dir := store.Worktrees[0].Dir
 		info, err := k.src.Start(session.Spec{Kind: k.opts.Kind, Dir: dir, KalfaAgent: a.Name, KalfaRole: kalfa.RoleMain})
 		if err != nil {
 			log.Printf("keeper: %s's main session in %s: %v", a.Name, dir, err)
@@ -167,15 +168,4 @@ func (k *Keeper) due(agent string, live bool) bool {
 	}
 	k.started[agent] = now
 	return true
-}
-
-// mainCheckout is the folder of the main checkout whose kalfa project key is
-// key; "" when no Project has it.
-func mainCheckout(o project.Overview, key string) string {
-	for _, p := range o.Projects {
-		if len(p.Worktrees) > 0 && p.Worktrees[0].Key == key {
-			return p.Worktrees[0].Dir
-		}
-	}
-	return ""
 }

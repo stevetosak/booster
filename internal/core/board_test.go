@@ -2,10 +2,12 @@ package core
 
 import (
 	"context"
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/gittest"
 )
 
@@ -41,4 +43,15 @@ func TestBoardOverSocket(t *testing.T) {
 	view(false, "......")
 	view(false, "......")
 	view(true, "............")
+
+	// The Agents tree comes from the same reads.
+	var tree board.Tree
+	if err := c.do(http.MethodGet, "/api/agents", nil, &tree); err != nil || len(tree.Agents) != 1 || tree.Agents[0].Name != "kalfa" || len(tree.Folders) != 0 {
+		t.Errorf("the Agents tree: %+v, %v", tree, err)
+	}
+	view(false, "............")
+	if err := c.do(http.MethodGet, "/api/agents?refresh=1", nil, &tree); err != nil {
+		t.Error(err)
+	}
+	view(false, "..................")
 }
