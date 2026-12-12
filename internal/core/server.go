@@ -34,6 +34,7 @@ import (
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/settings"
 	"github.com/stevetosak/booster/internal/theme"
+	"github.com/stevetosak/booster/internal/transcript"
 )
 
 // ErrRunning means another core holds the lock.
@@ -65,6 +66,9 @@ type Config struct {
 	Servers *lsp.Pool
 	// Asker answers questions about the code; nil for one that runs claude.
 	Asker *ask.Asker
+	// Transcripts reads what the agents' sessions said; nil for the transcripts
+	// of the agents that run in the core's own environment.
+	Transcripts *transcript.Store
 }
 
 // Server serves the API on both listeners.
@@ -83,6 +87,8 @@ type Server struct {
 	changes   *changes.Tracker
 	servers   *lsp.Pool
 	asker     *ask.Asker
+	// transcripts are the agents' own, which the core only reads.
+	transcripts *transcript.Store
 	// busyEvery is how often the changes of a checkout in which an agent
 	// works are read again.
 	busyEvery time.Duration
@@ -149,7 +155,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 	}
 	s := &Server{
 		backend: cfg.Backend, projects: cfg.Projects, board: cfg.Board, feed: cfg.Feed, notes: cfg.Notes, recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p,
-		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})),
+		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})), transcripts: cmp.Or(cfg.Transcripts, transcript.New(os.Environ())),
 		token: hex.EncodeToString(tok), lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
 	}
 	if err := writeInfo(p, Info{Addr: tcp.Addr().String(), Token: s.token, PID: os.Getpid()}); err != nil {
@@ -234,6 +240,8 @@ func (s *Server) routes() http.Handler {
 	s.searchRoutes(mux)
 	s.lspRoutes(mux)
 	s.askRoutes(mux)
+	s.writtenRoutes(mux)
+	s.outputRoutes(mux)
 	return s.guard(mux)
 }
 
@@ -345,7 +353,7 @@ func (s *Server) handleWork(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) reply(w http.ResponseWriter, err error, v any) {
 	switch {
-	case errors.Is(err, session.ErrNoSession), errors.Is(err, project.ErrNotFound), errors.Is(err, notes.ErrNotFound):
+	case errors.Is(err, session.ErrNoSession), errors.Is(err, project.ErrNotFound), errors.Is(err, notes.ErrNotFound), errors.Is(err, transcript.ErrNone):
 		http.Error(w, err.Error(), http.StatusNotFound)
 	case errors.Is(err, session.ErrUnknownKind), errors.Is(err, session.ErrBadReport), errors.Is(err, session.ErrNoPrompt), errors.Is(err, session.ErrBadAgent), errors.Is(err, errNoShell),
 		errors.Is(err, project.ErrInvalid), errors.Is(err, notes.ErrInvalid), errors.Is(err, settings.ErrInvalid):

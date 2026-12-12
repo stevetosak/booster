@@ -193,7 +193,7 @@ func hitOf(d match) Hit {
 	for _, s := range d.Submatches {
 		byteRanges = append(byteRanges, [2]int{min(s.Start, len(line)), min(s.End, len(line))})
 	}
-	shown, ranges := cut(line, byteRanges)
+	shown, ranges := Cut(line, byteRanges, lineCut/4, lineCut)
 	columns := make([][2]int, 0, len(byteRanges))
 	for _, r := range byteRanges {
 		columns = append(columns, [2]int{utf16Len(line[:r[0]]), utf16Len(line[:r[1]])})
@@ -201,18 +201,19 @@ func hitOf(d match) Hit {
 	return Hit{Path: strings.TrimPrefix(*d.Path.Text, "./"), Line: d.LineNumber, Text: shown, Ranges: ranges, Columns: columns}
 }
 
-// cut gives a long line's part around its first match, with "…" where it was
-// cut, and the matches as UTF-16 ranges in what it gives.
-func cut(line string, matches [][2]int) (string, [][2]int) {
+// Cut gives the part of a line around its first match when the line is longer
+// than size bytes, with lead bytes before the match and "…" where it was cut;
+// and the matches, byte ranges of the line, as UTF-16 ranges in what it gives.
+func Cut(line string, matches [][2]int, lead, size int) (string, [][2]int) {
 	from, to := 0, len(line)
-	if len(line) > lineCut {
+	if len(line) > size {
 		first := 0
 		if len(matches) > 0 {
 			first = matches[0][0]
 		}
-		from = max(0, first-lineCut/4)
-		to = min(len(line), from+lineCut)
-		from = max(0, min(from, to-lineCut))
+		from = max(0, first-lead)
+		to = min(len(line), from+size)
+		from = max(0, min(from, to-size))
 		for from > 0 && !utf8.RuneStart(line[from]) {
 			from--
 		}

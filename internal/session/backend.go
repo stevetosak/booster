@@ -79,6 +79,9 @@ type Info struct {
 	Subagents []agentwork.Subagent `json:"subagents,omitempty"`
 	// FilesWritten counts the files the agent wrote; Backend.Files has them.
 	FilesWritten int `json:"filesWritten,omitempty"`
+	// LastWrite is when the agent wrote a file last, so that a second write of
+	// the same file is a change too; none before the first.
+	LastWrite time.Time `json:"lastWrite,omitzero"`
 }
 
 // Attachment is one client's view of a session: the screen as it is now, then

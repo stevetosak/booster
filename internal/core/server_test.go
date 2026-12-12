@@ -62,7 +62,10 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 			"echo":  {Argv: []string{"bash", "-c", `printf 'ready\n'; while read -r l; do printf 'echo:%s\n' "$l"; done`}},
 			// An agent that takes a pasted prompt, as Claude Code and pi do.
 			session.KindShell: {Argv: []string{"bash", "-c", "cat"}},
-			"paste":           {Argv: []string{"bash", "-c", `printf '\033[?2004h'; printf 'args:%s|\n' "$*"; cat`, "paste"}, Start: []string{"{id}"}, Prompt: []string{"{prompt}"}},
+			// Agents whose transcripts the core can read.
+			session.KindClaude: {Argv: []string{"bash", "-c", "cat", "claude"}, Start: []string{"{id}"}},
+			session.KindPi:     {Argv: []string{"bash", "-c", "cat", "pi"}, Start: []string{"{id}"}},
+			"paste":            {Argv: []string{"bash", "-c", `printf '\033[?2004h'; printf 'args:%s|\n' "$*"; cat`, "paste"}, Start: []string{"{id}"}, Prompt: []string{"{prompt}"}},
 		},
 		Env:      os.Environ(),
 		OnChange: func() { changed() },

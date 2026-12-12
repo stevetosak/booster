@@ -318,6 +318,19 @@ func (l *Log) FileCount() int {
 	return len(l.files)
 }
 
+// LastWrite is when a file was written last; none before the first write.
+func (l *Log) LastWrite() time.Time {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var last time.Time
+	for _, f := range l.files {
+		if f.Last.After(last) {
+			last = f.Last
+		}
+	}
+	return last
+}
+
 // Save is the log for the next core; nil when it holds nothing.
 func (l *Log) Save() *Saved {
 	s := Saved{Usage: l.Usage(), Subagents: l.Subagents(), Files: l.Files()}

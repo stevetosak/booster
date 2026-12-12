@@ -73,6 +73,11 @@ func (s *Server) checkoutOf(project, dir string) (files.Checkout, error) {
 	if err != nil {
 		return "", err
 	}
+	return checkoutIn(p, dir)
+}
+
+// checkoutIn is a checkout of p by its folder.
+func checkoutIn(p project.Detail, dir string) (files.Checkout, error) {
 	for _, wt := range p.Worktrees {
 		if wt.Dir == filepath.Clean(dir) && !wt.Bare && !wt.Prunable {
 			return files.Checkout(wt.Dir), nil
