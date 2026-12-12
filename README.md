@@ -54,7 +54,7 @@ bin/booster core                    # the core in the foreground; -main-sessions
 bin/booster list                    # the core's sessions
 bin/booster new -kind claude -dir ~/Projects/Active/booster
 bin/booster new -kind claude -dir <store> -agent kalfa -role main -prompt 'text'   # a session of a kalfa Agent (KALFA_AGENT, KALFA_AGENT_ROLE: main, request or worker), with its first prompt
-bin/booster prompt <id> 'text'      # an Action prompt as the agent's next turn; -now types it at once, -submit=false types it only
+bin/booster prompt <id> 'text'      # an Action prompt as the agent's next turn, never into text the Operator has not sent; -now types it at once, -submit=false types it only
 bin/booster rename <id> <name>      # an empty name takes it away
 bin/booster close <id>              # -idle ends it once its agent's turn has ended, so a session can close itself
 bin/booster stop                    # ends the core and every session; an open window starts a core again
@@ -94,8 +94,9 @@ where they are; a click on a thread goes to the session on it, else to the main
 one. A session is named by what the Operator called it, else by the program's
 title: Ctrl+Shift+R makes its name a field (Enter or a click beside it keeps
 the name, Esc the old one), and a right click opens its menu: Rename, Close
-(asked about when the agent works or waits) and New session in the same
-checkout. A card beside a row says the rest, on hover and on focus: who started
+(asked about when the agent works or waits, or a prompt waits in it) and New
+session in the same checkout. "prompt waits" at a row's end says that a prompt
+is held back by text the Operator has not sent there, or by an open menu. A card beside a row says the rest, on hover and on focus: who started
 the session, its checkout, its Task and last Section, what it does now, its
 changes, its model, effort and context, and its subagents. pi reports only its
 state and the files it writes. Ctrl+Shift+1 gives the tree the keys (Up, Down, Home and End move, Left
@@ -202,8 +203,10 @@ window showed then. Send to a session types the note into an agent session of
 its Project and submits it; New session with it starts Claude Code or pi with
 the note as the first prompt, which a resume does not send again. The agent
 gets the note in a frame that says where it comes from: "The Operator's note,
-written in booster while the window showed …". A note is marked sent only once
-it has arrived, and a shell never gets one, since it would run it as commands.
+written in booster while the window showed …". Text that stands unsent in the
+session stays there (see [below](#prompts-that-wait)). A note is marked sent
+only once it has arrived, and a shell never gets one, since it would run it as
+commands.
 Done closes a note without an agent; Undo, beside the next note, or Put it back
 on the done note opens it again. Sent and done notes stay for two weeks, folded
 under their count at the foot of the list.
@@ -271,9 +274,10 @@ the same with a Cyrillic layout; every other key goes to the program.
 |---|---|
 | Ctrl+Shift+P | Open a Project by name |
 | Ctrl+Shift+Space | The other room of the Project |
-| Ctrl+Shift+T, Ctrl+Shift+W | Start a session, end it (an agent that works or waits is asked about, and so is a shell in which a command runs); in the code room Ctrl+Shift+W closes the file, and over a transcript only that |
+| Ctrl+Shift+T, Ctrl+Shift+W | Start a session, end it (an agent that works or waits, or in which a prompt waits, is asked about, and so is a shell in which a command runs); in the code room Ctrl+Shift+W closes the file, and over a transcript only that |
 | Ctrl+Shift+R | Name the session, in the tree, or the shell, in its tab |
 | Ctrl+Shift+J | The next session that waits for the Operator |
+| Ctrl+Shift+D | Deliver the prompt that waits in the session now |
 | Ctrl+Shift+B | The Board, and back to the Project |
 | Ctrl+Shift+1 | The Agents tree: opens it with the keys, and folds it from there |
 | Ctrl+Shift+2 to Ctrl+Shift+5 | Show or hide Files, Changes, Activity, Notes |
@@ -430,22 +434,50 @@ a single Esc ends a question. After a No the session stays waiting until the
 next prompt. A Claude Code that reported nothing for ten seconds is waiting at
 its start, most likely at the question whether it may trust the folder.
 
-A prompt that `booster prompt` sends becomes the agent's next turn. Typed
-while the agent works, it would land inside the turn, and typed while the agent
-asks, its Enter could answer the question; so it waits in the session until the
-agent is idle and has been quiet for a second (no report, no change of state,
-no key from the Operator), and the command says it was queued. Each prompt that
-waits follows only once the agent took the one before: it began a turn or a
-conversation (`/clear` keeps it idle, but reports a start), or it is busy, or
-15 seconds passed. At most 32 wait in one session; they are kept in memory, so
-they end with the session or the core. A program that is no agent, and a prompt
-with `-now` or from the window, gets it at once.
-
 pi says its state with the program status escape (OSC 7501), which the core
 takes out of its output. pi's own prompt events for extensions cannot say it:
 a panel that stays open, such as pi-status's sidebar, counts as a prompt there
 and hides every real one. The question of rpiv-ask-user-question is not in the
 status, so the extension reports it.
+
+### Prompts that wait
+
+A prompt that `booster prompt` sends becomes the agent's next turn. Typed
+while the agent works, it would land inside the turn; while the agent asks, its
+Enter could answer the question; and while the Operator writes, it would join
+their text and send it. So it waits in the session until the agent is idle, its
+input is empty and it has been quiet for a second (no report, no change of
+state, no key from the Operator), and the command says it was queued. Each
+prompt that waits follows only once the agent took the one before: it began a
+turn or a conversation (`/clear` keeps it idle, but reports a start), or it is
+busy, or 15 seconds passed. At most 32 wait in one session. A program that is
+no agent gets its prompt at once.
+
+Whether text stands in the input is read where it is certain: for Claude Code
+from its input box on the core's own screen of the session, where a hint is
+faint and typed text is not, and for pi from booster's extension, which reports
+it. Keys alone cannot say that a text was deleted by hand, so they count only
+until the screen or the extension has spoken, and any doubt holds the prompt.
+Text that booster typed without Enter counts as the Operator's. Focus, mouse
+and scroll reports and the answer to a question are no text. An open menu, such
+as `/model`, holds a prompt too.
+
+The bar over the session says how many prompts wait and why, and Deliver now
+(Ctrl+Shift+D) types the first one at once. The text in the input stays: the
+agent sets it aside, the prompt goes in alone, and the text is back in the
+input after it. With Claude Code this is its own Ctrl+S, which keeps one text
+only and drops an earlier one, so booster does not use it after the Operator
+did, until the next prompt has given their text back. Then, and where only the
+keys tell of a text, the prompt waits on and the window says why. `booster
+prompt -now` and Send in Notes do the same with a text in the input, or fail
+and type nothing. `booster close -idle` waits for unsent text as well, also for
+one that was set aside. The first prompt of a new session is an argument of its
+program, so nothing can stand before it.
+
+The prompts that wait are kept with the sessions and go on waiting after a core
+restart; a close that waits is not kept. When the program ends before they were
+delivered, a notification says how many there were and how the first one
+starts.
 
 ## The code
 
