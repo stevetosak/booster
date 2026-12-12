@@ -8,7 +8,7 @@
 .popup .head { display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-xs) var(--space-xs) 0 var(--space-sm); color: var(--color-muted); }
 .popup .head strong { color: var(--color-ink); font-weight: 600; }
 .popup .seg { display: flex; flex-wrap: wrap; gap: var(--space-3xs); padding: var(--space-xs) var(--space-xs) 0; }
-.popup .seg button { height: 28px; padding-inline: var(--space-sm); border-radius: var(--radius-ctl); color: var(--color-muted); }
+.popup .seg button { height: 28px; padding-inline: var(--space-xs); border-radius: var(--radius-ctl); color: var(--color-muted); }
 .popup .seg button:hover { color: var(--color-ink); background: var(--color-paper-3); }
 .popup .seg button:active { background: var(--color-paper-4); }
 .popup .seg button[aria-pressed="true"] { color: var(--color-ink); background: var(--color-paper-4); }

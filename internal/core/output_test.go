@@ -96,6 +96,18 @@ func TestOutputOfTheSessions(t *testing.T) {
 		if res.StatusCode != http.StatusForbidden {
 			t.Errorf("GET %s with no token: %d, want 403", path, res.StatusCode)
 		}
+		req, err := http.NewRequest(http.MethodGet, "http://"+info.Addr+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+info.Token)
+		if res, err = http.DefaultClient.Do(req); err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		if got := res.Header.Get("Cache-Control"); res.StatusCode != http.StatusOK || got != "no-store" {
+			t.Errorf("GET %s: %d, Cache-Control %q; the page's cache is on the disk", path, res.StatusCode, got)
+		}
 	}
 }
 

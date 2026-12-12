@@ -228,7 +228,7 @@ export function App() {
   const changeTotals = changes && totals(changes);
   /** What the agents wrote in the checkout on the screen, while Files or Changes shows it. */
   const showsWrites = shows("files") || shows("changes");
-  const written = useWritten(core, showsWrites ? projectAt : null, sessions, changes);
+  const written = useWritten(core, showsWrites ? projectAt : null, sessions, changes, checkout.tree.entries);
   /** Written order as its switch left it, in both views; null until it is used, and again when its setting changes. */
   const [switched, setSwitched] = useState<boolean | null>(null);
   useEffect(() => setSwitched(null), [page.writtenOrder]);

@@ -11,7 +11,9 @@ import (
 
 // Search Everywhere's Output: what the agents' sessions said and were told,
 // from their own transcripts. A request names sessions of the core, never a
-// path, and neither its query nor a word of a transcript goes to the log.
+// path, and neither its query nor a word of a transcript goes to the log. The
+// answers are not to be stored: a transcript can hold private text, and WebKit
+// has a cache on the disk.
 
 // maxOutputHits is the most turns that a search of the transcripts gives.
 const maxOutputHits = 200
@@ -23,6 +25,7 @@ type conversation struct {
 
 func (s *Server) outputRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/output", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
 		q := r.URL.Query()
 		sources, err := s.transcriptsOf(q["session"])
 		if err != nil {
@@ -33,6 +36,7 @@ func (s *Server) outputRoutes(mux *http.ServeMux) {
 		s.reply(w, err, found)
 	})
 	mux.HandleFunc("GET /api/sessions/{id}/transcript", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
 		sources, err := s.transcriptsOf([]string{r.PathValue("id")})
 		if err != nil {
 			s.reply(w, err, nil)

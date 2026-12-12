@@ -99,7 +99,7 @@ the name, Esc the old one), and a right click opens its menu: Rename, Close
 checkout. A card beside a row says the rest, on hover and on focus: who started
 the session, its checkout, its Task and last Section, what it does now, its
 changes, its model, effort and context, and its subagents. pi reports only its
-state. Ctrl+Shift+1 gives the tree the keys (Up, Down, Home and End move, Left
+state and the files it writes. Ctrl+Shift+1 gives the tree the keys (Up, Down, Home and End move, Left
 and Right fold and open a group, Enter opens, Esc goes back) and, pressed
 there, folds it. The status bar shows how much of the Claude account's 5-hour
 and 7-day limits is used, and each one's reset in its tip.
@@ -183,6 +183,13 @@ stays once the file is edited or the tab gets a double click. A file that is
 new or removed since the base has one side only, so its review shows that side
 alone with every line marked, as JetBrains does.
 
+In both views a small dot marks the file that an agent wrote last in the
+checkout. Written order, a switch in their headers, numbers the files that one
+session wrote, 1 the first, and dims the rest. The bar over the list names the
+session, at first the one on the screen, and a click on the name picks another
+that wrote there. Without the mouse, Search Everywhere has both as actions:
+Written order, and Number another session's writes.
+
 Notes are the Operator's ideas, written down while using what is being built,
 for an agent to do. Ctrl+Shift+N opens a box anywhere in the window: the note
 is for the Project on the screen, and booster adds what the window showed (the
@@ -203,7 +210,11 @@ Search Everywhere (Shift twice, or Search in the top bar) finds the Projects,
 the sessions, the notes, the settings (Enter flips a switch there) and the
 window's commands by name, and in a Project also the files of the checkout on
 the screen; Tab narrows it to one group at a time. It matches with VS Code's
-quick-open scorer and marks the letters that matched. Find in files
+quick-open scorer and marks the letters that matched. Its last tab, Output,
+finds what the agents said and were told, in the transcripts that Claude Code
+and pi keep: the sessions of the Agent on the screen, or every agent's on the
+Board. Enter opens the transcript at that turn in the terminal's place,
+read-only, and Esc goes back to the terminal. Find in files
 (Ctrl+Shift+F in the code room) runs ripgrep in that checkout with Match case,
 Words and Regex (Alt+C, Alt+W, Alt+X) and a file mask such as
 `*.go, !*_test.go`, lists at most 1000 lines, and previews the selected one in
@@ -244,7 +255,7 @@ the same with a Cyrillic layout; every other key goes to the program.
 |---|---|
 | Ctrl+Shift+P | Open a Project by name |
 | Ctrl+Shift+Space | The other room of the Project |
-| Ctrl+Shift+T, Ctrl+Shift+W | Start a session, end it (an agent that works or waits is asked about, and so is a shell in which a command runs); in the code room Ctrl+Shift+W closes the file |
+| Ctrl+Shift+T, Ctrl+Shift+W | Start a session, end it (an agent that works or waits is asked about, and so is a shell in which a command runs); in the code room Ctrl+Shift+W closes the file, and over a transcript only that |
 | Ctrl+Shift+R | Name the session, in the tree, or the shell, in its tab |
 | Ctrl+Shift+J | The next session that waits for the Operator |
 | Ctrl+Shift+B | The Board, and back to the Project |
@@ -340,14 +351,28 @@ when no core runs.
 A Claude Code session also reports its work, which `booster list -json` and
 the feed show beside its state: `usage` (model, effort and context),
 `subagents` (the running ones and the last twenty that ended),
-`filesWritten`, the count of the files at `GET /api/sessions/<id>/files`, and
-`tool`, what the agent runs now or asks about, with its command, file or
-question. These come from the hooks. The hooks around a tool run in the
+`filesWritten`, the count of the files at `GET /api/sessions/<id>/files`,
+`lastWrite`, when it wrote one last, and `tool`, what the agent runs now or
+asks about, with its command, file or question. These come from the hooks. The hooks around a tool run in the
 background, so no tool call waits for them, and only for the tools that can
 take a while or write a file: a Read or a Grep ends before its report would
 say anything. A file that a
 shell command wrote counts only when Claude Code names it in the command's
-result, which 2.1.346 does with Opus 5.5 and not with Sonnet 5.5.
+result, which 2.1.346 does with Opus 5.5 and not with Sonnet 5.5. pi's
+extension reports the files that its write and edit tools changed.
+`GET /api/projects/<name>/written?dir=` joins the files of every live session
+in one checkout: the one written last, and each session's own in the order of
+their first writes.
+
+`GET /api/output?text=&session=` (one `session` for each) gives the turns that
+hold a text, at most 200, the last said first, and
+`GET /api/sessions/<id>/transcript` a whole conversation. The core finds a
+transcript by the agent's own session id in the folders of Claude Code and pi,
+so a request names a session and never a path, and one that the core does not
+have is refused. It reads the file at each request, keeps no copy or index,
+and logs none of the text. Claude Code's format is not documented: a line the
+core does not know is skipped, and a session that said nothing yet has no
+transcript.
 
 The model, the effort, the context and the account's 5-hour and 7-day limits
 reach only the status line command. When the user's Claude Code settings have
@@ -424,6 +449,7 @@ status, so the extension reports it.
 | `internal/keeper` | Keeps a main session live for each kalfa Agent with a store |
 | `internal/agentstate` | An agent's state, from its reports, its title or program status, and the Operator's Esc; its activity (turns begun, the last thing it did) |
 | `internal/agentwork` | What an agent's work shows beside its state: its model and context, its subagents, the files it wrote, and the account's limits |
+| `internal/transcript` | What the agents said and were told, read and searched in the transcripts that Claude Code and pi keep |
 | `internal/agents` | What makes the agents report: Claude Code's hooks and the tap in front of its status line, pi's extension |
 | `internal/shellenv` | The login shell's environment, for a core the desktop started |
 | `internal/gittest` | Git repositories for tests, with git cut off from the user's configuration |
@@ -448,7 +474,8 @@ lines come back as hard line ends; the pen, the character sets, the keypad
 mode and the kitty keyboard flags are not restored; and the emulator, not
 xterm.js, answers the queries a program sends before a window attaches. A
 fullscreen agent (Claude Code with `"tui": "fullscreen"`, pi) keeps its own
-history, so a search covers only its screen as it is.
+history, so a search covers only its screen as it is; Search Everywhere's
+Output finds what it said before.
 
 Claude Code's title can turn to `✳` up to 0.1 s before its hook says that it
 asks something, so a session may be idle for that moment before it is waiting.
