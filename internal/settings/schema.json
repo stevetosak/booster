@@ -82,6 +82,13 @@
       "default": "medium",
       "x-group": "Ask about code"
     },
+    "files.writtenOrder": {
+      "title": "Written order at the start",
+      "description": "Files and Changes open with the order of the writes shown: the files that a session wrote have numbers, 1 for the first, and the others are dimmed. The switch in their headers changes it for the window.",
+      "type": "boolean",
+      "default": false,
+      "x-group": "Files"
+    },
     "editor.autosave": {
       "title": "Save on its own",
       "description": "A file saves 15 seconds after the last edit and when the editor loses the keys, as in JetBrains. Off: Ctrl+S saves; booster still saves when a tab or the window closes, so no edit is lost.",

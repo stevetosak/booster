@@ -178,7 +178,7 @@ export function Menu({ label, caption, at, items, onDismiss }: { label: string; 
       {caption && <div className="caption">{caption}</div>}
       {items.map((it, i) => (
         <button
-          key={it.label}
+          key={i}
           type="button"
           role={it.checked === undefined ? "menuitem" : "menuitemradio"}
           aria-checked={it.checked}

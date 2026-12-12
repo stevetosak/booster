@@ -4,6 +4,7 @@ import type { CloseQuestion } from "./closing";
 import type { Feed, Session } from "./core";
 import { afterClose, folders, groupsOf, hasCheckout, nextWaiting, placeAt, placeOf, type Group } from "./model";
 import { moveItem } from "./rail";
+import type { TranscriptAt } from "./transcript";
 import type { Place, ViewId } from "./views";
 
 export type Dialog =
@@ -34,7 +35,9 @@ export type Dialog =
   /** The code room's checkouts, under the button that names the one on the screen. */
   | { kind: "checkout"; x: number; y: number }
   /** The menu of a view: where it moves to. */
-  | { kind: "viewMenu"; view: ViewId; x: number; y: number };
+  | { kind: "viewMenu"; view: ViewId; x: number; y: number }
+  /** The sessions that wrote in the checkout, under the button that names the one whose files have numbers. */
+  | { kind: "writers"; x: number; y: number };
 
 /** What the main area shows: the selected group's sessions, the Board of every Project, or Settings. */
 export type View = "sessions" | "board" | "settings";
@@ -74,6 +77,8 @@ export interface UI {
   /** The Notes pane on the Board is open; it starts folded. */
   notesPane: boolean;
   search: boolean;
+  /** The transcript that covers the terminal of the session on the screen, until the session, the room or the place changes. */
+  transcript: TranscriptAt | null;
   dialog: Dialog | null;
   /** A session to show as soon as the feed has it. */
   wanted: string;
@@ -101,12 +106,14 @@ export type Action =
   /** Puts a Project at a place in the rail at once; the next feed has the core's order. */
   | { type: "move"; name: string; to: number }
   | { type: "search"; open?: boolean }
+  /** Shows a session's transcript in its room, or with none the terminal again. */
+  | { type: "transcript"; at: TranscriptAt | null }
   /** With only, it changes the dialog only while one of that kind is open. */
   | { type: "dialog"; dialog: Dialog | null; only?: Dialog["kind"] };
 
 /** The window's state before the first feed: the Board, or the wanted session. */
 export function initial(group: string, wanted: string): UI {
-  return { feed: null, shells: [], shell: null, group, chosen: {}, view: wanted ? "sessions" : "board", back: "board", setting: null, room: "agents", at: null, notesPane: false, search: false, dialog: null, wanted, main: "" };
+  return { feed: null, shells: [], shell: null, group, chosen: {}, view: wanted ? "sessions" : "board", back: "board", setting: null, room: "agents", at: null, notesPane: false, search: false, transcript: null, dialog: null, wanted, main: "" };
 }
 
 export function groups(ui: UI): Group[] {
@@ -187,8 +194,16 @@ export function codePlace(ui: UI): ProjectPlace | null {
   return roomOf(ui) === "code" ? projectPlace(ui) : null;
 }
 
+/** What Esc does outside a terminal and a field: it leaves the transcript, else it goes back to the Agent's main session. Null where the room has neither. */
+export function escapeOf(ui: UI): Action | null {
+  if (roomOf(ui) !== "agents") return null;
+  if (ui.transcript) return { type: "transcript", at: null };
+  return ui.main ? { type: "session", id: ui.main } : null;
+}
+
 export function reduce(ui: UI, a: Action): UI {
-  const next = change(ui, a);
+  const changed = change(ui, a);
+  const next = changed.transcript && shownSession(changed)?.id !== changed.transcript.session ? { ...changed, transcript: null } : changed;
   // The Board and Settings cover the code room, which stays as it was.
   const left = next.at !== null && next.view === "sessions" && (roomOf(next) !== "code" || next.group !== next.at.group);
   if (!left) return next;
@@ -245,7 +260,9 @@ function change(ui: UI, a: Action): UI {
       return { ...ui, feed: { ...ui.feed, projects: moveItem(ui.feed.projects, from, a.to) } };
     }
     case "search":
-      return { ...ui, search: shownSession(ui) !== null && (a.open ?? !ui.search) };
+      return { ...ui, search: shownSession(ui) !== null && !ui.transcript && (a.open ?? !ui.search) };
+    case "transcript":
+      return a.at ? { ...show(ui, a.at.session), transcript: a.at, search: false } : { ...ui, transcript: null };
     case "dialog": {
       if (a.only && ui.dialog?.kind !== a.only) return ui;
       return { ...ui, dialog: ui.feed ? keepDialog(a.dialog, ui.feed, ui.shells) : a.dialog };
@@ -259,7 +276,7 @@ function show(ui: UI, id: string): UI {
   const s = ui.feed?.sessions.find((s) => s.id === id);
   if (!s) return { ...ui, wanted: id };
   const search = ui.search && shownSession(ui)?.id === id;
-  return { ...ui, ...chosenIn(ui, s), view: "sessions", room: "agents", search, dialog: null, wanted: "" };
+  return { ...ui, ...chosenIn(ui, s), view: "sessions", room: "agents", search, transcript: null, dialog: null, wanted: "" };
 }
 
 /** A session's group, with the session chosen in it. */

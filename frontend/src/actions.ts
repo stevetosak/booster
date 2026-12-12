@@ -15,10 +15,14 @@ export interface ActionPlace {
   code: boolean;
   /** A session is on the screen. */
   session: boolean;
+  /** Its transcript covers its terminal. */
+  transcript: boolean;
   /** The agents' room is on the screen, of an Agent whose main session is live. */
   agent: boolean;
   /** The code room shows a file. */
   file: boolean;
+  /** Written order is on in an open view, and has the files of a session. */
+  ordered: boolean;
   /** The Shells view keeps a shell that the Operator picked. */
   shellKept: boolean;
 }
@@ -46,6 +50,8 @@ const entries: Entry[] = [
   { name: "Projects view", keys: "", command: { do: "view", view: "projects" } },
   { name: "Files view", keys: "Ctrl+Shift+2", command: { do: "view", view: "files" }, when: (p) => p.project },
   { name: "Changes view", keys: "Ctrl+Shift+3", command: { do: "view", view: "changes" }, when: (p) => p.project },
+  { name: "Written order", keys: "", command: { do: "writtenOrder" }, when: (p) => p.project },
+  { name: "Number another session's writes", keys: "", command: { do: "orderSession" }, when: (p) => p.project && p.ordered },
   { name: "Activity view", keys: "Ctrl+Shift+4", command: { do: "view", view: "activity" } },
   { name: "Ask about code", keys: "Ctrl+Shift+Y", command: { do: "view", view: "ask" }, when: (p) => p.project },
   { name: "Shells view", keys: "Ctrl+Shift+`", command: { do: "view", view: "shells" } },
@@ -56,7 +62,7 @@ const entries: Entry[] = [
   { name: "Open the settings file", keys: "", command: { do: "settingsFile" } },
   { name: "Reset the layout", keys: "", command: { do: "resetLayout" } },
   { name: "Find in files", keys: "Ctrl+Shift+F", command: { do: "search" }, when: (p) => p.code },
-  { name: "Search the scrollback", keys: "Ctrl+Shift+F", command: { do: "search" }, when: (p) => p.session },
+  { name: "Search the scrollback", keys: "Ctrl+Shift+F", command: { do: "search" }, when: (p) => p.session && !p.transcript },
   { name: "Save the files", keys: "Ctrl+S", command: { do: "save" }, when: (p) => p.code },
   { name: "Go to the Agent's main session", keys: "Alt+1", command: { do: "tab", index: 0 }, when: (p) => p.agent },
   { name: "Go to the next session", keys: "Ctrl+Tab", command: { do: "step", step: 1 }, when: (p) => p.session },

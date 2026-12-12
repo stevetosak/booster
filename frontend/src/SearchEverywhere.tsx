@@ -1,7 +1,8 @@
 import { Box, Braces, FileCode, NotebookPen, Search, Settings2, SquareFunction, Variable, Zap } from "lucide-react";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { FoundSymbol } from "./codeRoom";
-import { scopeNames, scopesOf, sectionsOf, symbolMark, type Row, type Scope, type SettingHit, type Sources } from "./everywhere";
+import type { OutputFound } from "./core";
+import { listKey, scopeNames, scopesOf, sectionsOf, symbolMark, type Row, type Scope, type SettingHit, type Sources } from "./everywhere";
 import { keepFocus, takeKey } from "./input";
 import { Marked, moved, Overlay, useSelectedInView } from "./popup";
 import { StateMark } from "./StateMark";
@@ -18,34 +19,84 @@ export interface SymbolSource {
   find(query: string, signal: AbortSignal): Promise<FoundSymbol[]>;
 }
 
-/** How long the typing pauses before the servers are asked, in ms. */
+/** What the sessions of the place said, which the core finds in their transcripts per query. */
+export interface OutputSource {
+  find(query: string, signal: AbortSignal): Promise<OutputFound>;
+}
+
+/** How long the typing pauses before the servers or the core are asked, in ms. */
 const typingPause = 150;
 
+/** An answer to a query, or why there is none. */
+interface Answer<T> {
+  query: string;
+  found: T | null;
+  error: string;
+}
+
+/**
+ * Asks once the typing pauses, while its scope is on the screen; a new query
+ * cancels the last, whose answer stays until the new one comes.
+ */
+function useAsked<T>(find: ((query: string, signal: AbortSignal) => Promise<T>) | undefined, of: string, on: boolean, query: string): { answer: Answer<T> | null; asking: boolean } {
+  const [answer, setAnswer] = useState<Answer<T> | null>(null);
+  const [asking, setAsking] = useState(false);
+  const latest = useRef(find);
+  latest.current = find;
+  const asked = query.trim();
+  useEffect(() => {
+    const find = latest.current;
+    if (!find || !on || !asked) {
+      setAnswer(null);
+      setAsking(false);
+      return;
+    }
+    const stop = new AbortController();
+    setAsking(true);
+    const end = (a: Answer<T>) => {
+      if (stop.signal.aborted) return;
+      setAnswer(a);
+      setAsking(false);
+    };
+    const timer = setTimeout(() => {
+      find(asked, stop.signal).then(
+        (found) => end({ query: asked, found, error: "" }),
+        (e: unknown) => end({ query: asked, found: null, error: e instanceof Error ? e.message : String(e) }),
+      );
+    }, typingPause);
+    return () => {
+      clearTimeout(timer);
+      stop.abort();
+    };
+  }, [of, on, asked]);
+  return { answer, asking };
+}
+
 interface Props {
-  sources: Omit<Sources, "files" | "symbols">;
+  sources: Omit<Sources, "files" | "symbols" | "output">;
   /** Null on the Board and in Folders. */
   files: FileSource | null;
   symbols: SymbolSource | null;
+  output: OutputSource;
   now: Date;
   /** Opens a row; a switch of the settings flips, and the popup stays. */
   onChoose(row: Row): void;
   onDismiss(): void;
 }
 
-/** Search Everywhere: the Projects, the current Project's files, the sessions, the notes, the settings and the actions. */
-export function SearchEverywhere({ sources, files, symbols, now, onChoose, onDismiss }: Props) {
+/** Search Everywhere: the Projects, the current Project's files, the sessions, the notes, the settings, the actions and what the sessions said. */
+export function SearchEverywhere({ sources, files, symbols, output, now, onChoose, onDismiss }: Props) {
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<Scope>("all");
   const [at, setAt] = useState(0);
   const [paths, setPaths] = useState<string[] | null>(null);
   const [pathsError, setPathsError] = useState("");
   const list = useRef<HTMLDivElement>(null);
-  const [found, setFound] = useState<FoundSymbol[] | null>(null);
-  const [symbolsError, setSymbolsError] = useState("");
-  const [asking, setAsking] = useState(false);
-  const finder = useRef(symbols?.find);
-  finder.current = symbols?.find;
   const symbolsOf = symbols?.project ?? "";
+  const { answer: named, asking: askingServers } = useAsked(symbols?.find, symbolsOf, scope === "symbols", query);
+  const { answer: said, asking: askingCore } = useAsked(output.find, "", scope === "output", query);
+  const found = named?.found;
+  const heard = said?.found;
 
   // Once, as the popup opens: a list of thousands of paths is not read again per letter.
   useEffect(() => {
@@ -60,46 +111,14 @@ export function SearchEverywhere({ sources, files, symbols, now, onChoose, onDis
     };
   }, []);
 
-  // In Symbols, the servers find the symbols once the typing pauses; a new query cancels the last.
-  useEffect(() => {
-    const find = finder.current;
-    if (!find || scope !== "symbols" || !query.trim()) {
-      setFound(null);
-      setSymbolsError("");
-      setAsking(false);
-      return;
-    }
-    const stop = new AbortController();
-    setAsking(true);
-    const timer = setTimeout(() => {
-      find(query.trim(), stop.signal).then(
-        (f) => {
-          setFound(f);
-          setSymbolsError("");
-          setAsking(false);
-        },
-        (e: unknown) => {
-          if (stop.signal.aborted) return;
-          setFound(null);
-          setSymbolsError(e instanceof Error ? e.message : String(e));
-          setAsking(false);
-        },
-      );
-    }, typingPause);
-    return () => {
-      clearTimeout(timer);
-      stop.abort();
-    };
-  }, [symbolsOf, scope, query]);
-
   const scopes = scopesOf(files !== null);
   // Matching thousands of paths takes time: the field shows each letter first
   // and the rows follow; they are not matched again as the mouse moves.
   const matched = useDeferredValue(query);
   const project = files?.project ?? "";
   const sections = useMemo(
-    () => sectionsOf({ ...sources, files: project && paths ? { project, paths } : null, symbols: symbolsOf && found ? { project: symbolsOf, found } : null }, matched, scope, now),
-    [sources, project, paths, symbolsOf, found, matched, scope, now],
+    () => sectionsOf({ ...sources, files: project && paths ? { project, paths } : null, symbols: symbolsOf && found ? { project: symbolsOf, found } : null, output: said && heard ? { query: said.query, found: heard } : null }, matched, scope, now),
+    [sources, project, paths, symbolsOf, found, said, heard, matched, scope, now],
   );
   const rows = sections.flatMap((s) => s.rows);
   const sel = Math.min(at, rows.length - 1);
@@ -116,13 +135,12 @@ export function SearchEverywhere({ sources, files, symbols, now, onChoose, onDis
       onDismiss={onDismiss}
       onKeyDown={(ev) => {
         const next = moved(ev, sel, rows.length, "ArrowUp", "ArrowDown");
-        if (next !== null) setAt(next);
-        else if (ev.key === "Enter" && rows[sel]) onChoose(rows[sel]);
-        else if (ev.key === "Tab" && !ev.ctrlKey && !ev.altKey) {
-          takeKey(ev);
-          const i = scopes.indexOf(scope);
-          choose(scopes[(i + (ev.shiftKey ? scopes.length - 1 : 1)) % scopes.length]);
-        }
+        if (next !== null) return setAt(next);
+        const does = listKey(ev, rows[sel], scopes, scope);
+        if (!does) return;
+        takeKey(ev);
+        if ("open" in does) onChoose(does.open);
+        else choose(does.scope);
       }}
     >
       <div className="seg" role="group" aria-label="Search in" onMouseDown={keepFocus}>
@@ -140,7 +158,7 @@ export function SearchEverywhere({ sources, files, symbols, now, onChoose, onDis
           value={query}
           spellCheck={false}
           autoComplete="off"
-          placeholder={scope === "symbols" ? `Symbols of ${symbolsOf}` : files ? `Projects, files of ${files.project}, sessions, notes, settings, actions` : "Projects, sessions, notes, settings, actions"}
+          placeholder={placeholderOf(scope, symbolsOf, files?.project)}
           onChange={(ev) => {
             setQuery(ev.target.value);
             setAt(0);
@@ -154,15 +172,8 @@ export function SearchEverywhere({ sources, files, symbols, now, onChoose, onDis
             {s.rows.map((row) => {
               const i = index++;
               return (
-                <button key={row.id} type="button" tabIndex={-1} className="row" aria-current={i === sel} onMouseMove={() => setAt(i)} onClick={() => onChoose(row)}>
-                  <RowMark row={row} />
-                  <span className="name">
-                    <Marked text={row.label} marks={row.labelMarks} />
-                  </span>
-                  <span className="where end">
-                    <Marked text={row.where} marks={row.whereMarks} />
-                  </span>
-                  {row.kind === "setting" && <SettingValue setting={row.setting} />}
+                <button key={row.id} type="button" tabIndex={-1} className={row.kind === "output" ? "row hit" : "row"} aria-current={i === sel} onMouseMove={() => setAt(i)} onClick={() => onChoose(row)}>
+                  <RowText row={row} />
                 </button>
               );
             })}
@@ -170,9 +181,12 @@ export function SearchEverywhere({ sources, files, symbols, now, onChoose, onDis
         ))}
         {files && scope === "files" && !paths && <p className={`nothing${pathsError ? " error" : ""}`}>{pathsError ? `The files cannot be read: ${pathsError}` : "Reading the files…"}</p>}
         {scope === "symbols" && !query.trim() && <p className="nothing">Type a symbol's name: the language servers of {symbolsOf} find it.</p>}
-        {scope === "symbols" && query.trim() && asking && !found && <p className="nothing">Asking the language servers…</p>}
-        {scope === "symbols" && symbolsError && <p className="nothing error">{symbolsError}</p>}
-        {rows.length === 0 && (scope === "files" ? paths : scope === "symbols" ? found && !asking : true) && <p className="nothing">{matched.trim() ? `Nothing matches “${matched.trim()}”.` : "Nothing to show."}</p>}
+        {scope === "symbols" && query.trim() && askingServers && !found && <p className="nothing">Asking the language servers…</p>}
+        {scope === "symbols" && named?.error && <p className="nothing error">{named.error}</p>}
+        {scope === "output" && !query.trim() && <p className="nothing">Type what an agent said or was told: Output searches the transcripts of the sessions here.</p>}
+        {scope === "output" && query.trim() && askingCore && !heard && <p className="nothing">Searching the transcripts…</p>}
+        {scope === "output" && said?.error && <p className="nothing error">The transcripts cannot be searched: {said.error}</p>}
+        {rows.length === 0 && (scope === "files" ? paths : scope === "symbols" ? found && !askingServers : scope === "output" ? heard && !askingCore : true) && <p className="nothing">{matched.trim() ? `Nothing matches “${matched.trim()}”.` : "Nothing to show."}</p>}
       </div>
       <footer>
         <span>{enterOf(rows[sel])}</span>
@@ -183,8 +197,48 @@ export function SearchEverywhere({ sources, files, symbols, now, onChoose, onDis
   );
 }
 
+/** What the field asks for in a scope. */
+function placeholderOf(scope: Scope, symbolsOf: string, project: string | undefined): string {
+  if (scope === "symbols") return `Symbols of ${symbolsOf}`;
+  if (scope === "output") return "What an agent said or was told";
+  return project === undefined ? "Projects, sessions, notes, settings, actions" : `Projects, files of ${project}, sessions, notes, settings, actions`;
+}
+
+/** What a row shows: its name and where it is; a hit of Output also what was said, on a second line. */
+export function RowText({ row }: { row: Row }) {
+  const line = (
+    <>
+      <RowMark row={row} />
+      <span className="name">
+        <Marked text={row.label} marks={row.labelMarks} />
+      </span>
+      <span className="where end">
+        <Marked text={row.where} marks={row.whereMarks} />
+      </span>
+    </>
+  );
+  if (row.kind === "setting") {
+    return (
+      <>
+        {line}
+        <SettingValue setting={row.setting} />
+      </>
+    );
+  }
+  if (row.kind !== "output") return line;
+  return (
+    <>
+      <span className="top">{line}</span>
+      <span className="snip">
+        <Marked text={row.hit.text} marks={row.hit.ranges.map(([start, end]) => ({ start, end }))} />
+      </span>
+    </>
+  );
+}
+
 /** What Enter does with the selected row. */
 function enterOf(row: Row | undefined): string {
+  if (row?.kind === "output") return "Enter opens the transcript there";
   if (row?.kind !== "setting") return "Enter opens";
   return row.setting.on === undefined ? "Enter opens Settings there" : "Enter flips the switch";
 }
@@ -204,6 +258,7 @@ function RowMark({ row }: { row: Row }) {
   switch (row.kind) {
     case "project":
     case "session":
+    case "output":
       return <StateMark state={row.state} />;
     case "file":
       return <FileCode />;
