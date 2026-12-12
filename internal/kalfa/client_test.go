@@ -62,13 +62,23 @@ func TestTheTimesOfATask(t *testing.T) {
 }
 
 func TestPlans(t *testing.T) {
-	c := prints(t, "plan list --json", `{"schema":1,"problems":["p.md: broken"],"plans":[{"path":"docs/plan.md","title":"P","status":"proposed","progress":{"done":1,"open":2,"dropped":1,"total":3},
-"next":{"label":"Monitor","line":6,"subItem":{"label":"dashboards","line":7}},"parts":[]}]}`)
+	c := prints(t, "plan list --all --json", `{"schema":1,"problems":["p.md: broken"],"plans":[{"path":"docs/plan.md","title":"P","status":"proposed","progress":{"done":1,"open":2,"dropped":1,"total":3},
+"next":{"label":"Monitor","line":6,"subItem":{"label":"dashboards","line":7}},"parts":[]},
+{"path":"docs/old.md","title":"Old","status":"done","progress":{"done":2,"open":0,"dropped":0,"total":2},"parts":[]}]}`)
 	plans, problems, err := c.Plans(ctx, t.TempDir())
 	want := []Plan{{Path: "docs/plan.md", Title: "P", Status: "proposed", Progress: Progress{Done: 1, Total: 3},
-		Next: &Step{Label: "Monitor", Line: 6, SubItem: &Step{Label: "dashboards", Line: 7}}}}
+		Next: &Step{Label: "Monitor", Line: 6, SubItem: &Step{Label: "dashboards", Line: 7}}},
+		{Path: "docs/old.md", Title: "Old", Status: PlanDone, Progress: Progress{Done: 2, Total: 2}}}
 	if err != nil || !reflect.DeepEqual(plans, want) || !reflect.DeepEqual(problems, []string{"p.md: broken"}) {
 		t.Fatalf("Plans: %+v, %q, %v", plans, problems, err)
+	}
+}
+
+func TestOnlyAProposedOrActivePlanIsOpen(t *testing.T) {
+	for status, want := range map[string]bool{PlanProposed: true, PlanActive: true, PlanDone: false, "abandoned": false} {
+		if got := (Plan{Status: status}).Open(); got != want {
+			t.Errorf("a Plan that is %s: open %v, want %v", status, got, want)
+		}
 	}
 }
 

@@ -63,6 +63,16 @@ type Plan struct {
 	Next     *Step    `json:"next,omitempty"`
 }
 
+// The statuses of a Plan; kalfa's are these and "abandoned".
+const (
+	PlanProposed = "proposed"
+	PlanActive   = "active"
+	PlanDone     = "done"
+)
+
+// Open says that work on the Plan is still to come, as kalfa counts it.
+func (p Plan) Open() bool { return p.Status == PlanProposed || p.Status == PlanActive }
+
 // Deferred is work the Operator named and has not taken on.
 type Deferred struct {
 	ID        string `json:"id"`

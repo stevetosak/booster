@@ -74,9 +74,18 @@ type Project struct {
 	Dir      string           `json:"dir"`   // the main checkout
 	Tasks    []Task           `json:"tasks"` // the open ones first, the last written first
 	Plans    []kalfa.Plan     `json:"plans"` // the open ones
+	Finished []FinishedPlan   `json:"finished"`
 	Deferred []kalfa.Deferred `json:"deferred"`
 	Sessions []Session        `json:"sessions"` // the live ones in its worktrees
 	Reading
+}
+
+// FinishedPlan is a Plan that is done and that one of the closed Tasks on the
+// Board worked on. kalfa does not say when a Plan ended, and an older one
+// would only make the answer longer.
+type FinishedPlan struct {
+	Path  string `json:"path"`
+	Title string `json:"title"`
 }
 
 // Session is a live session, with what its agent does.
@@ -122,7 +131,8 @@ type Board struct {
 // work is what kalfa gives of one Project, or of the personal layer.
 type work struct {
 	tasks    []kalfa.Task
-	plans    []kalfa.Plan
+	plans    []kalfa.Plan // the open ones
+	finished []FinishedPlan
 	deferred []kalfa.Deferred
 	Reading
 }
@@ -262,16 +272,18 @@ func (b *Board) readProject(p project.Detail) work {
 		return work{Reading: Reading{ReadAt: b.now(), Errors: []string{p.Error}}}
 	}
 	var w work
+	var plans []kalfa.Plan
 	var planProblems, itemProblems []string
 	var errs [3]error
 	b.side(
 		func() { w.tasks, errs[0] = b.src.Kalfa.Tasks(context.Background(), p.Dir) },
-		func() { w.plans, planProblems, errs[1] = b.src.Kalfa.Plans(context.Background(), p.Dir) },
+		func() { plans, planProblems, errs[1] = b.src.Kalfa.Plans(context.Background(), p.Dir) },
 		func() {
 			w.deferred, itemProblems, errs[2] = b.src.Kalfa.Deferred(context.Background(), p.Dir, kalfa.LayerProject)
 		},
 	)
 	w.tasks = b.shown(w.tasks)
+	w.plans, w.finished = splitPlans(plans, w.tasks)
 	w.Reading = Reading{ReadAt: b.now(), Problems: slices.Concat(planProblems, itemProblems), Errors: texts(errs[:]...)}
 	return w
 }
@@ -317,8 +329,23 @@ func (b *Board) shown(tasks []kalfa.Task) []kalfa.Task {
 	return tasks
 }
 
+// splitPlans gives the open Plans, and the finished ones that a closed Task of
+// tasks worked on.
+func splitPlans(plans []kalfa.Plan, tasks []kalfa.Task) (open []kalfa.Plan, finished []FinishedPlan) {
+	for _, p := range plans {
+		worked := func(t kalfa.Task) bool { return t.Status == kalfa.StatusClosed && t.Plan == p.Path }
+		switch {
+		case p.Open():
+			open = append(open, p)
+		case p.Status == kalfa.PlanDone && slices.ContainsFunc(tasks, worked):
+			finished = append(finished, FinishedPlan{Path: p.Path, Title: p.Title})
+		}
+	}
+	return open, finished
+}
+
 func newProject(index int, p project.Detail, w work, places map[worktreeID][]Session) Project {
-	out := Project{Name: p.Name, Dir: p.Dir, Tasks: []Task{}, Plans: list(w.plans), Deferred: list(w.deferred), Sessions: []Session{}, Reading: w.Reading.lists()}
+	out := Project{Name: p.Name, Dir: p.Dir, Tasks: []Task{}, Plans: list(w.plans), Finished: list(w.finished), Deferred: list(w.deferred), Sessions: []Session{}, Reading: w.Reading.lists()}
 	for i := range p.Worktrees {
 		out.Sessions = append(out.Sessions, places[worktreeID{index, i}]...)
 	}

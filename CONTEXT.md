@@ -31,7 +31,7 @@ The view that groups the sessions by the kalfa Agent they work for, with the Age
 _Avoid_: rail (the Projects view), Sessions view (its old name), graph (a later place on the Board)
 
 **Request thread**:
-One request from a kalfa Agent to another, with the messages that follow it (a question back, an answer), kept by kalfa; live while it is open, taken, asked back or answered. booster shows each live one on the Board and nudges an Agent that has not taken its own.
+One request from a kalfa Agent to another, with the messages that follow it (a question back, an answer), kept by kalfa; live while it is open, taken, asked back or answered. booster shows each live one in the Agents tree, under the Agent that received it, and nudges an Agent that has not taken its own.
 _Avoid_: brief, ticket, message (one entry of a thread is meant)
 
 **Agent state**:
@@ -71,5 +71,5 @@ An idea the Operator writes down in booster, in their own words, for an agent to
 _Avoid_: todo, ticket, deferred item (kalfa's shaped work for later)
 
 **Board**:
-The view of the work across every Project, as kalfa holds it: the agents' Tasks, the open Plans and the deferred items; what is done, what is open, what waits for the Operator.
+The big picture of the work across every Project, as kalfa holds it: what was done (closed Tasks and finished Plans), what is under way (open Tasks and Plans) and what comes next (next steps, Plans not begun, deferred items). Who works and who waits is in the Agents tree.
 _Avoid_: dashboard, kanban
