@@ -61,6 +61,7 @@ func TestNewNamesTheSessionThatRunsIt(t *testing.T) {
 		{"outside booster", "", "", "", fromOwn, ""},
 		{"an id with no core", "", "s1", "", fromOwn, ""},
 		{"a session of another core", host, "s1", "x", fromOwn, ""},
+		{"a session of the named instance", e.paths().Socket, "s1", "x", fromOwn, "s1"},
 	} {
 		t.Setenv(agents.EnvSocket, c.socket)
 		t.Setenv(agents.EnvSession, c.id)

@@ -43,7 +43,7 @@ func (e env) paths() core.Paths { return core.PathsIn(e.inst.RuntimeDir()) }
 // of booster's sessions reaches the core that runs it, unless BOOSTER_INSTANCE
 // names another instance.
 func (e env) client() *core.Client {
-	if socket := hostSocket(); socket != "" {
+	if socket := e.hostSocket(); socket != "" {
 		return core.NewClient(core.Paths{Socket: socket})
 	}
 	return core.NewClient(e.paths())
@@ -51,18 +51,20 @@ func (e env) client() *core.Client {
 
 // hostSocket is the socket of the core that runs this program in one of its
 // sessions; "" outside booster's sessions, or when BOOSTER_INSTANCE names
-// another instance.
-func hostSocket() string {
-	if os.Getenv(instance.EnvName) != "" {
+// another instance. A core that was itself started with BOOSTER_INSTANCE gives
+// it to its sessions, where it names their own.
+func (e env) hostSocket() string {
+	socket := os.Getenv(agents.EnvSocket)
+	if os.Getenv(instance.EnvName) != "" && socket != e.paths().Socket {
 		return ""
 	}
-	return os.Getenv(agents.EnvSocket)
+	return socket
 }
 
 // callingSession is the id of the session this program runs in, in the core
 // that client reaches; "" when that core did not start it.
-func callingSession() string {
-	if hostSocket() == "" {
+func (e env) callingSession() string {
+	if e.hostSocket() == "" {
 		return ""
 	}
 	return os.Getenv(agents.EnvSession)

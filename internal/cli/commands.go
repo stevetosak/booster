@@ -308,7 +308,7 @@ func runNew(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	info, err := e.client().Create(session.Spec{Kind: session.Kind(*kind), Dir: abs, KalfaAgent: *agent, KalfaRole: *role, StartedBy: callingSession(), Prompt: *prompt})
+	info, err := e.client().Create(session.Spec{Kind: session.Kind(*kind), Dir: abs, KalfaAgent: *agent, KalfaRole: *role, StartedBy: e.callingSession(), Prompt: *prompt})
 	if err != nil {
 		return err
 	}
