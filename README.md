@@ -247,7 +247,7 @@ the same with a Cyrillic layout; every other key goes to the program.
 |---|---|
 | Ctrl+Shift+P | Open a Project by name |
 | Ctrl+Shift+Space | The other room of the Project |
-| Ctrl+Shift+T, Ctrl+Shift+W | Start a session, end it (an agent that works or waits is asked about); in the code room Ctrl+Shift+W closes the file |
+| Ctrl+Shift+T, Ctrl+Shift+W | Start a session, end it (an agent that works or waits is asked about, and so is a shell in which a command runs); in the code room Ctrl+Shift+W closes the file |
 | Ctrl+Shift+R | Name the session, in the tree, or the shell, in its tab |
 | Ctrl+Shift+J | The next session that waits for the Operator |
 | Ctrl+Shift+B | The Board, and back to the Project |
@@ -313,7 +313,9 @@ What runs in a shell ends with the core, and the first line of the new shell
 says so; a window that closes ends nothing, and the next one shows each shell's
 screen as it was. The window asks for a shell with `perCheckout` in `POST /api/sessions`: the
 core then answers the shell that runs in that folder's checkout, the first one
-started, and starts one only when none does.
+started, and starts one only when none does. Before it ends a shell it reads
+`GET /api/sessions/{id}/commands`, which the core answers from `/proc` at that
+moment; `booster close` and `booster stop` ask nothing.
 
 The core of the main instance keeps a main session for each kalfa Agent that
 has a store (`kalfa agent list`): a Claude Code session with the Agent and the
