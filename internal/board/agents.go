@@ -73,20 +73,12 @@ func (b *Board) readAgents() registry {
 // worktree it is in; a shell belongs to none.
 func agentsOf(r registry, sessions []session.Info, projects []project.Detail) Agents {
 	out := Agents{Agents: make([]Agent, len(r.agents)), Threads: list(r.threads), Reading: r.Reading.lists()}
-	named := map[string]int{}
-	owner := map[string]int{} // by repository key; the first Agent that lists it
 	for i, a := range r.agents {
 		out.Agents[i] = Agent{Agent: a, Sessions: []AgentSession{}}
-		named[a.Name] = i
-		for _, repo := range a.Repositories {
-			if _, ok := owner[repo]; !ok {
-				owner[repo] = i
-			}
-		}
 	}
-	sessions = slices.SortedStableFunc(slices.Values(sessions), func(x, y session.Info) int { return x.Started.Compare(y.Started) })
-	for _, s := range sessions {
-		if i, ok := agentOf(s, named, owner, projects); ok {
+	owners := ownersOf(r.agents)
+	for _, s := range byStart(sessions) {
+		if i, ok := owners.agentOf(s, projects); ok {
 			out.Agents[i].Sessions = append(out.Agents[i].Sessions, AgentSession{ID: s.ID, Role: s.KalfaRole})
 		}
 	}
@@ -96,9 +88,33 @@ func agentsOf(r registry, sessions []session.Info, projects []project.Detail) Ag
 	return out
 }
 
-func agentOf(s session.Info, named, owner map[string]int, projects []project.Detail) (int, bool) {
+func byStart(sessions []session.Info) []session.Info {
+	return slices.SortedStableFunc(slices.Values(sessions), func(x, y session.Info) int { return x.Started.Compare(y.Started) })
+}
+
+// owners tell which Agent of the registry a session belongs to, by its place
+// in the registry.
+type owners struct {
+	named map[string]int // by the Agent's name
+	repos map[string]int // by repository key; the first Agent that lists it
+}
+
+func ownersOf(agents []kalfa.Agent) owners {
+	o := owners{named: map[string]int{}, repos: map[string]int{}}
+	for i, a := range agents {
+		o.named[a.Name] = i
+		for _, repo := range a.Repositories {
+			if _, ok := o.repos[repo]; !ok {
+				o.repos[repo] = i
+			}
+		}
+	}
+	return o
+}
+
+func (o owners) agentOf(s session.Info, projects []project.Detail) (int, bool) {
 	if s.KalfaAgent != "" {
-		i, ok := named[s.KalfaAgent]
+		i, ok := o.named[s.KalfaAgent]
 		return i, ok
 	}
 	if s.Kind == session.KindShell {
@@ -108,6 +124,6 @@ func agentOf(s session.Info, named, owner map[string]int, projects []project.Det
 	if p < 0 || w < 0 {
 		return 0, false
 	}
-	i, ok := owner[projects[p].Worktrees[w].Key]
+	i, ok := o.repos[projects[p].Worktrees[w].Key]
 	return i, ok
 }

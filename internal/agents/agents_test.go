@@ -26,7 +26,7 @@ func TestWrite(t *testing.T) {
 	if err := os.WriteFile(bin, []byte("#!/bin/sh\necho \"$*\"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	f, err := Write(dir, bin)
+	f, err := Write(dir, bin, []string{"HOME=" + t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func TestWrite(t *testing.T) {
 			Hooks   []struct {
 				Type, Command string
 				Timeout       int
-				Async         *bool
+				Async         bool
 			}
 		}
 	}
@@ -49,18 +49,20 @@ func TestWrite(t *testing.T) {
 	if len(top) != 1 {
 		t.Errorf("the settings hold more than hooks, which would override the Operator's: %s", b)
 	}
-	want := []string{"Elicitation", "ElicitationResult", "PermissionRequest", "SessionStart", "Stop", "StopFailure", "UserPromptSubmit"}
+	want := []string{"Elicitation", "ElicitationResult", "PermissionRequest", "PostToolUse", "SessionStart", "Stop", "StopFailure", "SubagentStart", "SubagentStop", "UserPromptSubmit"}
 	var events []string
 	for e, groups := range s.Hooks {
 		events = append(events, e)
-		if len(groups) != 1 || groups[0].Matcher != nil || len(groups[0].Hooks) != 1 {
+		// Only the hook of the tools is bound to some, and no tool waits for it.
+		ofTools := e == "PostToolUse"
+		if len(groups) != 1 || (groups[0].Matcher != nil) != ofTools || len(groups[0].Hooks) != 1 {
 			t.Fatalf("%s: %+v", e, groups)
 		}
 		h := groups[0].Hooks[0]
 		if out, err := exec.Command("sh", "-c", h.Command).CombinedOutput(); err != nil || string(out) != "hook claude\n" {
 			t.Errorf("%s runs %q: %q, %v", e, h.Command, out, err)
 		}
-		if h.Type != "command" || h.Timeout != 5 || h.Async != nil {
+		if h.Type != "command" || h.Timeout != 5 || h.Async != ofTools {
 			t.Errorf("%s: %+v", e, h)
 		}
 	}
@@ -78,7 +80,7 @@ func TestWrite(t *testing.T) {
 	}
 }
 
-func TestClaudeReport(t *testing.T) {
+func TestClaudeState(t *testing.T) {
 	const id = "e939917f-a647-44b9-bce2-23c5f3a71f64"
 	type report = agentstate.Report
 	cases := []struct {
@@ -106,7 +108,9 @@ func TestClaudeReport(t *testing.T) {
 		{`{}`, nil}, {``, nil}, {`not json`, nil}, {`[]`, nil}, {`{"hook_event_name":7}`, nil},
 	}
 	for _, c := range cases {
-		got, ok := ClaudeReport(strings.NewReader(c.input))
+		h, err := ReadClaudeHook(strings.NewReader(c.input))
+		got, ok := h.State()
+		ok = ok && err == nil
 		if ok != (c.want != nil) || ok && !reflect.DeepEqual(got, *c.want) {
 			t.Errorf("%s:\n got %+v, %v\nwant %+v", c.input, got, ok, c.want)
 		}

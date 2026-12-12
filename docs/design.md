@@ -510,7 +510,8 @@ Elsewhere under a new name. New in the core:
   with a transcript served read-only at a hit;
 - for the Agents tree: kalfa's registry and its live request threads, which the
   Board's Agents band already reads, and for each session the one that started
-  it, which the core does not keep today;
+  it, joined into one answer that puts each session in one place
+  (`GET /api/agents`);
 - for the Activity feed: one list of events per Agent, joined from the
   sessions' states and starts, which the core sees itself, and kalfa's
   Sections, Tasks and threads; pull requests come later, from GitHub;

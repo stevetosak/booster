@@ -279,6 +279,33 @@ func TestAKalfaAgentReachesTheProgramAndStaysAfterARestart(t *testing.T) {
 	}
 }
 
+// TestTheStartingSessionStaysAfterARestart: a session names the one that
+// started it, also once that one has ended and after a core restart.
+func TestTheStartingSessionStaysAfterARestart(t *testing.T) {
+	opts := restoreOptions(t)
+	first := New(opts)
+	dir := t.TempDir()
+	starter := create(t, first, kindAgent, dir)
+	started, err := first.Create(session.Spec{Kind: kindAgent, Dir: dir, Size: testSize, StartedBy: starter.ID})
+	if err != nil || started.StartedBy != starter.ID || starter.StartedBy != "" {
+		t.Fatalf("Create: %+v by %+v, %v", started, starter, err)
+	}
+	if err := first.Close(starter.ID); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the starter left the list", func() bool { return len(first.List()) == 1 })
+	first.Shutdown()
+
+	next := New(opts)
+	t.Cleanup(next.Shutdown)
+	if _, errs := next.Restore(); len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	if l := next.List(); len(l) != 1 || l[0].ID != started.ID || l[0].StartedBy != starter.ID {
+		t.Fatalf("List after Restore: %+v", l)
+	}
+}
+
 func TestABadKalfaAgentIsRefused(t *testing.T) {
 	h := New(restoreOptions(t))
 	t.Cleanup(h.Shutdown)

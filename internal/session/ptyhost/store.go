@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/jsonfile"
 	"github.com/stevetosak/booster/internal/session"
 )
@@ -18,6 +19,9 @@ const stateVersion = 1
 type stateFile struct {
 	Version  int      `json:"version"`
 	Sessions []record `json:"sessions"`
+	// Limits are the account's, since the resumed agents know them only after
+	// their next answer.
+	Limits *agentwork.Limits `json:"limits,omitempty"`
 }
 
 // record is what the host keeps of a session to start it again after a
@@ -33,14 +37,17 @@ type record struct {
 	// The kalfa Agent and role, so a restored session keeps them.
 	KalfaAgent string `json:"kalfaAgent,omitempty"`
 	KalfaRole  string `json:"kalfaRole,omitempty"`
+	StartedBy  string `json:"startedBy,omitempty"`
+	// Work is the agent's, of the conversation that the next core resumes.
+	Work *agentwork.Saved `json:"work,omitempty"`
 }
 
 func recordOf(i session.Info) record {
-	return record{ID: i.ID, Kind: i.Kind, Dir: i.Dir, Agent: i.Agent, Name: i.Name, Size: i.Size, Started: i.Started, KalfaAgent: i.KalfaAgent, KalfaRole: i.KalfaRole}
+	return record{ID: i.ID, Kind: i.Kind, Dir: i.Dir, Agent: i.Agent, Name: i.Name, Size: i.Size, Started: i.Started, KalfaAgent: i.KalfaAgent, KalfaRole: i.KalfaRole, StartedBy: i.StartedBy}
 }
 
 func (r record) info() session.Info {
-	return session.Info{ID: r.ID, Kind: r.Kind, Dir: r.Dir, Agent: r.Agent, Name: r.Name, Size: r.Size, Started: r.Started, KalfaAgent: r.KalfaAgent, KalfaRole: r.KalfaRole}
+	return session.Info{ID: r.ID, Kind: r.Kind, Dir: r.Dir, Agent: r.Agent, Name: r.Name, Size: r.Size, Started: r.Started, KalfaAgent: r.KalfaAgent, KalfaRole: r.KalfaRole, StartedBy: r.StartedBy}
 }
 
 // save writes the live sessions to the state file. While the host shuts down
@@ -56,25 +63,24 @@ func (h *Host) save() {
 	}
 	list := make([]record, 0, len(h.sessions))
 	for _, s := range h.sessions {
-		list = append(list, recordOf(s.snapshotInfo()))
+		list = append(list, s.record())
 	}
 	slices.SortFunc(list, func(a, b record) int { return a.Started.Compare(b.Started) })
-	if err := jsonfile.Write(h.opts.StateFile, stateFile{Version: stateVersion, Sessions: list}); err != nil {
+	if err := jsonfile.Write(h.opts.StateFile, stateFile{Version: stateVersion, Sessions: list, Limits: h.limits.At(time.Now())}); err != nil {
 		log.Printf("save the session list: %v", err)
 	}
 }
 
-// load reads the session list the last core left.
-func (h *Host) load() ([]record, error) {
+// load reads what the last core left; nothing when there is no file.
+func (h *Host) load() (f stateFile, err error) {
 	if h.opts.StateFile == "" {
-		return nil, nil
+		return f, nil
 	}
-	var f stateFile
 	if ok, err := jsonfile.Read(h.opts.StateFile, &f); err != nil || !ok {
-		return nil, err
+		return stateFile{}, err
 	}
 	if f.Version != stateVersion {
-		return nil, fmt.Errorf("%s: version %d, this booster reads version %d", h.opts.StateFile, f.Version, stateVersion)
+		return stateFile{}, fmt.Errorf("%s: version %d, this booster reads version %d", h.opts.StateFile, f.Version, stateVersion)
 	}
-	return f.Sessions, nil
+	return f, nil
 }

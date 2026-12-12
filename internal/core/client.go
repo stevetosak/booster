@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
@@ -91,6 +92,11 @@ func (c *Client) Project(name string) (project.Detail, error) {
 // Report tells the core what the agent of a session says about itself.
 func (c *Client) Report(ctx context.Context, id string, r agentstate.Report) error {
 	return c.doContext(ctx, http.MethodPost, "/api/sessions/"+url.PathEscape(id)+"/agent", r, nil)
+}
+
+// ReportWork tells the core what the agent of a session says of its work.
+func (c *Client) ReportWork(ctx context.Context, id string, r agentwork.Report) error {
+	return c.doContext(ctx, http.MethodPost, "/api/sessions/"+url.PathEscape(id)+"/work", r, nil)
 }
 
 // AddProject registers the repository around dir, an absolute path; an empty

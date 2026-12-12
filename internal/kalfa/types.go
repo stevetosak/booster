@@ -20,6 +20,10 @@ type Task struct {
 	Record  string    `json:"record"`           // the Task Record's absolute path
 	Updated time.Time `json:"updated"`
 	Next    string    `json:"next,omitempty"`
+	// Thread is the request thread whose work a worker's Task does, and
+	// Starter the session that started a worker for the Operator's own work.
+	Thread  string       `json:"thread,omitempty"`
+	Starter *HostSession `json:"starter,omitempty"`
 	// SectionTitles are the titles of its closed Sections, the first first;
 	// the last one says what was done last.
 	SectionTitles []string `json:"sectionTitles,omitempty"`
@@ -115,4 +119,6 @@ type Request struct {
 const (
 	WaitsOperator = "operator"
 	ByOperator    = "operator"
+	// HostBooster names booster as a session's host.
+	HostBooster = "booster"
 )

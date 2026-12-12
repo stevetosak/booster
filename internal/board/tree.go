@@ -1,0 +1,280 @@
+package board
+
+import (
+	"context"
+
+	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/project"
+	"github.com/stevetosak/booster/internal/session"
+)
+
+// Tree is the Agents tree: kalfa's Agents, each with its sessions by who
+// started what, and last the sessions that no Agent owns. It names a session
+// by its id; the feed has what each one does. Shells are not in it: they are
+// the Operator's own and do no Agent's work.
+type Tree struct {
+	Agents  []Group `json:"agents"`  // in the registry's order
+	Folders []Node  `json:"folders"` // the first started first, as in every list of nodes
+	Reading
+}
+
+// Group is one Agent with its sessions. Each session is in one place only.
+type Group struct {
+	Name    string   `json:"name"`
+	Store   string   `json:"store,omitempty"`
+	Systems []string `json:"systems"`
+	// Main is the id of the Agent's main session; none when it has none live.
+	Main string `json:"main,omitempty"`
+	// Workers are the sessions that the main session started, and the workers
+	// whose starter is not in this group.
+	Workers []Node `json:"workers"`
+	// Threads are the live request threads the Agent received, as kalfa lists
+	// them.
+	Threads []Thread `json:"threads"`
+	// Yours are the sessions the Operator started themselves.
+	Yours        []Node       `json:"yours"`
+	Repositories []Repository `json:"repositories"` // the Store first
+}
+
+// Node is one session and the sessions it started.
+type Node struct {
+	ID   string `json:"id"`
+	Role string `json:"role,omitempty"`
+	// Task is the Task of the session's checkout: an open one, and for a
+	// worker also the one it closed.
+	Task *kalfa.Task `json:"task,omitempty"`
+	// Thread is the thread of a request session that works for the asking
+	// side, since a thread shows only under the Agent that received it.
+	Thread  string `json:"thread,omitempty"`
+	Started []Node `json:"started"`
+}
+
+// Thread is a request thread with the sessions that work on it.
+type Thread struct {
+	kalfa.Request
+	// Session is the id of the live session on the thread: its request
+	// session, or the one that took it.
+	Session string `json:"session,omitempty"`
+	Workers []Node `json:"workers"`
+}
+
+// Repository is one repository of an Agent.
+type Repository struct {
+	Key string `json:"key"`
+	// Project and Dir are its Project and main checkout in booster; none for
+	// a repository that booster does not have.
+	Project string `json:"project,omitempty"`
+	Dir     string `json:"dir,omitempty"`
+}
+
+// Tree is the Agents tree now; force reads kalfa again, as for View.
+func (b *Board) Tree(ctx context.Context, force bool) (Tree, error) {
+	k, err := b.read(ctx, force)
+	if err != nil {
+		return Tree{}, err
+	}
+	return treeOf(k, b.src.Sessions()), nil
+}
+
+// spot is a list of the tree: one of an Agent's, the Folders, or the sessions
+// that another one started.
+type spot struct {
+	agent int // noAgent for the Folders and for a session's own list
+	list  listName
+	id    string // the thread's, or the starter's
+}
+
+type listName int
+
+const (
+	workers listName = iota
+	onThread
+	yours
+	folders
+	startedBy
+)
+
+const noAgent = -1
+
+func treeOf(k known, all []session.Info) Tree {
+	p := newPlacer(k, all)
+	for _, s := range p.sessions {
+		p.place(s)
+	}
+	t := Tree{Agents: make([]Group, 0, len(k.agents.agents)), Folders: p.nodes(spot{noAgent, folders, ""}), Reading: k.agents.Reading.lists()}
+	for i, a := range k.agents.agents {
+		g := Group{
+			Name: a.Name, Store: a.Store, Systems: list(a.Systems), Main: p.main[i],
+			Workers: p.nodes(spot{i, workers, ""}), Threads: []Thread{}, Yours: p.nodes(spot{i, yours, ""}), Repositories: []Repository{},
+		}
+		for _, r := range p.received[i] {
+			g.Threads = append(g.Threads, Thread{Request: r, Session: p.onThread[r.ID], Workers: p.nodes(spot{i, onThread, r.ID})})
+		}
+		for _, key := range a.Repositories {
+			r := Repository{Key: key}
+			if at, ok := project.WithKey(key, k.projects); ok {
+				r.Project, r.Dir = at.Name, at.Worktrees[0].Dir
+			}
+			g.Repositories = append(g.Repositories, r)
+		}
+		t.Agents = append(t.Agents, g)
+	}
+	return t
+}
+
+// placer puts each session in one list of the tree.
+type placer struct {
+	known
+	owners   owners
+	sessions []session.Info          // the live ones that are no shells, the first started first
+	live     map[string]session.Info // the same by id
+	main     map[int]string          // each Agent's main session
+	received map[int][]kalfa.Request // each Agent's threads
+	onThread map[string]string       // the session on each thread
+	heads    map[string]string       // the thread of each request session that is one
+	agent    map[string]int          // the Agent of each session placed so far
+	lists    map[spot][]Node         // with no Started yet
+}
+
+func newPlacer(k known, all []session.Info) *placer {
+	p := &placer{
+		known: k, owners: ownersOf(k.agents.agents), live: map[string]session.Info{}, main: map[int]string{},
+		received: map[int][]kalfa.Request{}, onThread: map[string]string{}, heads: map[string]string{}, agent: map[string]int{}, lists: map[spot][]Node{},
+	}
+	for _, s := range byStart(all) {
+		if s.Kind == session.KindShell {
+			continue
+		}
+		p.sessions = append(p.sessions, s)
+		p.live[s.ID] = s
+		if i, ok := p.owners.agentOf(s, k.projects); ok && s.KalfaRole == kalfa.RoleMain && p.main[i] == "" {
+			p.main[i] = s.ID
+		}
+	}
+	for _, r := range k.agents.threads {
+		i, ok := p.owners.named[r.To]
+		if !ok {
+			continue
+		}
+		p.received[i] = append(p.received[i], r)
+		// As kalfa finds the session to nudge: the one that took the thread,
+		// else the request session it started.
+		refs := []*kalfa.HostSession{r.Taker}
+		if r.Sessions != nil {
+			refs = append(refs, r.Sessions.Receiver)
+		}
+		for _, ref := range refs {
+			if p.isLive(ref) && p.onThread[r.ID] == "" {
+				p.onThread[r.ID] = ref.ID
+				if p.live[ref.ID].KalfaRole == kalfa.RoleRequest {
+					p.heads[ref.ID] = r.ID
+				}
+			}
+		}
+	}
+	return p
+}
+
+func (p *placer) isLive(ref *kalfa.HostSession) bool {
+	if ref == nil || ref.Host != kalfa.HostBooster {
+		return false
+	}
+	_, ok := p.live[ref.ID]
+	return ok
+}
+
+// place puts s in its list. The sessions come in the order they started, so
+// the one that started s has its place already.
+func (p *placer) place(s session.Info) {
+	i, ok := p.owners.agentOf(s, p.projects)
+	if !ok {
+		i = noAgent
+	}
+	n := Node{ID: s.ID, Role: s.KalfaRole, Task: p.taskOf(s)}
+	if i == noAgent || p.main[i] != s.ID && p.heads[s.ID] == "" {
+		at := p.spotOf(s, i, &n)
+		p.lists[at] = append(p.lists[at], n)
+	}
+	p.agent[s.ID] = i
+}
+
+func (p *placer) spotOf(s session.Info, agent int, n *Node) spot {
+	starter := s.StartedBy
+	if s.KalfaRole == kalfa.RoleWorker && n.Task != nil && agent != noAgent {
+		// The Task says it also where the thread's session was replaced, or is
+		// the main session, which starts workers for the Operator too.
+		if p.hasThread(agent, n.Task.Thread) {
+			return spot{agent, onThread, n.Task.Thread}
+		}
+		// For a worker that an older core started.
+		if from := n.Task.Starter; starter == "" && from != nil && from.Host == kalfa.HostBooster {
+			starter = from.ID
+		}
+	}
+	if s.KalfaRole == kalfa.RoleRequest && agent != noAgent {
+		for _, r := range p.agents.threads {
+			switch {
+			case r.Sessions == nil:
+			case r.To == s.KalfaAgent && is(r.Sessions.Receiver, s.ID):
+				return spot{agent, onThread, r.ID}
+			case r.From.Agent == s.KalfaAgent && is(r.Sessions.Asker, s.ID):
+				n.Thread = r.ID
+			}
+		}
+	}
+	_, live := p.live[starter]
+	from, placed := p.agent[starter]
+	switch {
+	case placed && from == agent && agent != noAgent && p.main[agent] == starter:
+		return spot{agent, workers, ""}
+	case placed && from == agent && p.heads[starter] != "":
+		return spot{agent, onThread, p.heads[starter]}
+	case placed && from == agent:
+		return spot{noAgent, startedBy, starter}
+	case agent == noAgent:
+		return spot{noAgent, folders, ""}
+	case s.KalfaRole == kalfa.RoleMain, s.KalfaRole == "" && !live:
+		// A second main session, or one that no live agent started: the
+		// starter may be a shell of the Operator's.
+		return spot{agent, yours, ""}
+	}
+	return spot{agent, workers, ""}
+}
+
+func is(ref *kalfa.HostSession, id string) bool {
+	return ref != nil && ref.Host == kalfa.HostBooster && ref.ID == id
+}
+
+func (p *placer) hasThread(agent int, id string) bool {
+	for _, r := range p.received[agent] {
+		if r.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// taskOf is the Task of the branch in the session's checkout. The Tasks come
+// open first, the last written first.
+func (p *placer) taskOf(s session.Info) *kalfa.Task {
+	i, j := project.Locate(s.Dir, p.projects)
+	if i < 0 {
+		return nil
+	}
+	branch := p.projects[i].Worktrees[j].Branch
+	for _, t := range p.work[i].tasks {
+		if branch != "" && t.Branch == branch && (t.Status == kalfa.StatusOpen || s.KalfaRole == kalfa.RoleWorker) {
+			return &t
+		}
+	}
+	return nil
+}
+
+// nodes are the sessions of a list, each with the ones it started.
+func (p *placer) nodes(at spot) []Node {
+	out := list(p.lists[at])
+	for i := range out {
+		out[i].Started = p.nodes(spot{noAgent, startedBy, out[i].ID})
+	}
+	return out
+}

@@ -17,6 +17,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/agents"
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/ask"
 	"github.com/stevetosak/booster/internal/attention"
 	"github.com/stevetosak/booster/internal/board"
@@ -91,7 +92,7 @@ func runCore(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	files, err := agents.Write(state, self)
+	files, err := agents.Write(state, self, environ)
 	if err != nil {
 		return err
 	}
@@ -111,7 +112,7 @@ func runCore(e env, args []string) error {
 		return err
 	}
 	defer prefs.Close()
-	feeds = feed.New(feed.Sources{Sessions: func() []session.Info { return host.List() }, Projects: projects.Overview, Notes: inbox.List})
+	feeds = feed.New(feed.Sources{Sessions: func() []session.Info { return host.List() }, Projects: projects.Overview, Notes: inbox.List, Limits: func() *agentwork.Limits { return host.Limits() }})
 	kalfaCLI := &kalfa.Client{Env: gitcli.WithoutRepoEnv(environ)}
 	var keep *keeper.Keeper // set before the first program starts
 	host = ptyhost.New(ptyhost.Options{
@@ -285,6 +286,9 @@ func runList(e env, args []string) error {
 				fmt.Printf(" (%s)", s.KalfaRole)
 			}
 		}
+		if s.StartedBy != "" {
+			fmt.Printf("  started by %s", s.StartedBy)
+		}
 		fmt.Println()
 	}
 	return nil
@@ -304,7 +308,7 @@ func runNew(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	info, err := e.client().Create(session.Spec{Kind: session.Kind(*kind), Dir: abs, KalfaAgent: *agent, KalfaRole: *role, Prompt: *prompt})
+	info, err := e.client().Create(session.Spec{Kind: session.Kind(*kind), Dir: abs, KalfaAgent: *agent, KalfaRole: *role, StartedBy: e.callingSession(), Prompt: *prompt})
 	if err != nil {
 		return err
 	}

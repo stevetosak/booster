@@ -3,83 +3,121 @@ package agents
 import (
 	"encoding/json"
 	"io"
+	"path/filepath"
+	"slices"
 
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/agentwork"
 )
 
-// claudeEvents are the hooks booster gives Claude Code. None runs per tool
+// claudeEvents are the hooks that Claude Code waits for. None runs per tool
 // call: the title says when a question was answered (see agentstate).
-var claudeEvents = []string{"SessionStart", "UserPromptSubmit", "PermissionRequest", "Elicitation", "ElicitationResult", "Stop", "StopFailure"}
+var claudeEvents = []string{"SessionStart", "UserPromptSubmit", "PermissionRequest", "Elicitation", "ElicitationResult", "Stop", "StopFailure", "SubagentStart", "SubagentStop"}
+
+// claudeWorkTools are the tools whose result names written files or a
+// subagent. Their hook runs in the background, so that no tool call waits for
+// it.
+const claudeWorkTools = "Write|Edit|NotebookEdit|Bash|Agent"
 
 type (
 	hookCommand struct {
 		Type    string `json:"type"`
 		Command string `json:"command"`
 		Timeout int    `json:"timeout"` // seconds
+		Async   bool   `json:"async,omitempty"`
 	}
 	hookGroup struct {
-		Hooks []hookCommand `json:"hooks"`
+		Matcher string        `json:"matcher,omitempty"`
+		Hooks   []hookCommand `json:"hooks"`
+	}
+	statusLine struct {
+		Type    string `json:"type"`
+		Command string `json:"command"`
 	}
 	settings struct {
 		Hooks map[string][]hookGroup `json:"hooks"`
+		// StatusLine is the tap (see claude_statusline.go). Claude Code merges
+		// it key by key with the Operator's own, so their padding and refresh
+		// interval stay.
+		StatusLine *statusLine `json:"statusLine,omitempty"`
 	}
 )
 
-// claudeSettings has only hooks; Claude Code runs them beside the user's own.
-func claudeSettings(booster string) settings {
-	hook := hookGroup{Hooks: []hookCommand{{Type: "command", Command: shellQuote(booster) + " hook claude", Timeout: 5}}}
-	s := settings{Hooks: map[string][]hookGroup{}}
+// claudeSettings has the hooks, which Claude Code runs beside the user's own,
+// and with tap the status line command in front of the Operator's.
+func claudeSettings(booster string, tap bool) settings {
+	hook := func(async bool) []hookCommand {
+		return []hookCommand{{Type: "command", Command: shellQuote(booster) + " hook claude", Timeout: 5, Async: async}}
+	}
+	s := settings{Hooks: map[string][]hookGroup{"PostToolUse": {{Matcher: claudeWorkTools, Hooks: hook(true)}}}}
 	for _, e := range claudeEvents {
-		s.Hooks[e] = []hookGroup{hook}
+		s.Hooks[e] = []hookGroup{{Hooks: hook(false)}}
+	}
+	if tap {
+		s.StatusLine = &statusLine{Type: "command", Command: shellQuote(booster) + " statusline claude"}
 	}
 	return s
 }
 
-// claudeInput is what Claude Code gives a hook on stdin, as far as booster
+// ClaudeHook is what Claude Code gives a hook on stdin, as far as booster
 // reads it.
-type claudeInput struct {
-	Event      string `json:"hook_event_name"`
-	Session    string `json:"session_id"`
-	Source     string `json:"source"` // SessionStart
-	Tool       string `json:"tool_name"`
-	MCPServer  string `json:"mcp_server_name"`
-	Subagent   string `json:"agent_id"` // set when the event is a subagent's
+type ClaudeHook struct {
+	Event        string `json:"hook_event_name"`
+	Session      string `json:"session_id"`
+	Source       string `json:"source"` // SessionStart
+	Tool         string `json:"tool_name"`
+	MCPServer    string `json:"mcp_server_name"`
+	Subagent     string `json:"agent_id"` // set when the event is a subagent's
+	SubagentType string `json:"agent_type"`
+	// Background is every background task that runs when a turn ends; nil when
+	// Claude Code does not say.
 	Background []struct {
-		Type string `json:"type"`
+		ID          string `json:"id"`
+		Type        string `json:"type"`
+		Description string `json:"description"`
+		AgentType   string `json:"agent_type"`
 	} `json:"background_tasks"`
+	// Input and Response are a tool's; their shape is the tool's own.
+	Input    json.RawMessage `json:"tool_input"`
+	Response json.RawMessage `json:"tool_response"`
 }
 
-// ClaudeReport reads the input of one of Claude Code's hooks; ok is false for
-// one that says nothing about the session's state.
-func ClaudeReport(input io.Reader) (r agentstate.Report, ok bool) {
-	var in claudeInput
-	if err := json.NewDecoder(input).Decode(&in); err != nil {
-		return r, false
-	}
-	if in.Subagent != "" && in.Event != "PermissionRequest" && in.Event != "Elicitation" && in.Event != "ElicitationResult" {
+// backgroundAgent is the type of a background task that is a subagent.
+const backgroundAgent = "subagent"
+
+// ReadClaudeHook reads the input of one of Claude Code's hooks.
+func ReadClaudeHook(input io.Reader) (h ClaudeHook, err error) {
+	err = json.NewDecoder(input).Decode(&h)
+	return h, err
+}
+
+// State is what the event says of the session's state; ok is false when it
+// says nothing of it.
+func (h ClaudeHook) State() (r agentstate.Report, ok bool) {
+	if h.Subagent != "" && h.Event != "PermissionRequest" && h.Event != "Elicitation" && h.Event != "ElicitationResult" {
 		return r, false // a subagent's turn is not the session's; its question is
 	}
-	switch in.Event {
+	switch h.Event {
 	case "SessionStart":
-		r = agentstate.Report{Event: agentstate.Started, Agent: in.Session}
-		if in.Source == "compact" { // in the middle of a turn
+		r = agentstate.Report{Event: agentstate.Started, Agent: h.Session}
+		if h.Source == "compact" { // in the middle of a turn
 			r.Event = agentstate.Renewed
 		}
 	case "UserPromptSubmit":
 		r = agentstate.Report{Event: agentstate.Prompted}
 	case "PermissionRequest":
-		r = agentstate.Report{Event: agentstate.Asked, Detail: in.Tool}
+		r = agentstate.Report{Event: agentstate.Asked, Detail: h.Tool}
 	case "Elicitation":
 		r = agentstate.Report{Event: agentstate.Asked, Detail: "MCP"}
-		if in.MCPServer != "" {
-			r.Detail = in.MCPServer
+		if h.MCPServer != "" {
+			r.Detail = h.MCPServer
 		}
 	case "ElicitationResult":
 		r = agentstate.Report{Event: agentstate.Answered}
 	case "Stop", "StopFailure":
-		r = agentstate.Report{Event: agentstate.Finished, Background: len(in.Background)}
-		for _, task := range in.Background {
-			if task.Type == "subagent" {
+		r = agentstate.Report{Event: agentstate.Finished, Background: len(h.Background)}
+		for _, task := range h.Background {
+			if task.Type == backgroundAgent {
 				r.Subagents = true
 			}
 		}
@@ -87,4 +125,76 @@ func ClaudeReport(input io.Reader) (r agentstate.Report, ok bool) {
 		return r, false
 	}
 	return r, true
+}
+
+// Work is what the event says of the subagents and the written files; ok is
+// false when it says nothing of them.
+func (h ClaudeHook) Work() (r agentwork.Report, ok bool) {
+	switch h.Event {
+	case "SubagentStart":
+		r.Subagent = &agentwork.SubagentReport{Event: agentwork.Started, ID: h.Subagent, Type: h.SubagentType}
+	case "SubagentStop":
+		r.Subagent = &agentwork.SubagentReport{Event: agentwork.Ended, ID: h.Subagent, Type: h.SubagentType}
+	case "Stop":
+		if h.Subagent == "" && h.Background != nil {
+			r.Running = []agentwork.Subagent{}
+			for _, task := range h.Background {
+				if task.Type == backgroundAgent {
+					r.Running = append(r.Running, agentwork.Subagent{ID: task.ID, Type: task.AgentType, Task: task.Description})
+				}
+			}
+		}
+	case "PostToolUse":
+		r = h.toolWork()
+	}
+	return r, !r.Empty() && r.Check() == nil
+}
+
+// toolWork is what the result of one of claudeWorkTools says.
+func (h ClaudeHook) toolWork() (r agentwork.Report) {
+	var in struct {
+		File        string `json:"file_path"`
+		Notebook    string `json:"notebook_path"`
+		Description string `json:"description"`
+		Type        string `json:"subagent_type"`
+	}
+	var out struct {
+		// Of Agent.
+		ID     string `json:"agentId"`
+		Type   string `json:"agentType"`
+		Status string `json:"status"`
+		// Of Bash: the files the command changed, when Claude Code records
+		// them (its bashEditDiffEnabled).
+		Diff struct {
+			Changed []string `json:"changedFiles"`
+			Deleted []string `json:"deletedFiles"`
+		} `json:"bashEditDiff"`
+	}
+	// A tool's response may be a plain text; it then says nothing here.
+	_, _ = json.Unmarshal(h.Input, &in), json.Unmarshal(h.Response, &out)
+	switch h.Tool {
+	case "Agent":
+		if out.ID == "" {
+			return r
+		}
+		r.Subagent = &agentwork.SubagentReport{Event: agentwork.Named, ID: out.ID, Type: out.Type, Task: in.Description}
+		if out.Type == "" {
+			r.Subagent.Type = in.Type
+		}
+		if out.Status == "completed" {
+			r.Subagent.Event = agentwork.Ended
+		}
+		return r
+	case "Bash":
+		r.Files = slices.DeleteFunc(out.Diff.Changed, func(path string) bool { return slices.Contains(out.Diff.Deleted, path) })
+	case "NotebookEdit":
+		r.Files = []string{in.Notebook}
+	default:
+		r.Files = []string{in.File}
+	}
+	r.Files = slices.DeleteFunc(r.Files, func(path string) bool { return !filepath.IsAbs(path) })
+	if len(r.Files) > 0 {
+		r.By = h.Subagent
+	}
+	return r
 }

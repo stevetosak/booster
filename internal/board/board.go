@@ -152,9 +152,40 @@ func New(src Sources) *Board {
 // returns early only when ctx ends; the reads it started go on for the next
 // client.
 func (b *Board) View(ctx context.Context, force bool) (View, error) {
-	overview, err := b.src.Projects()
+	k, err := b.read(ctx, force)
 	if err != nil {
 		return View{}, err
+	}
+	// Where a Task is worked on, and whose a session is, change with each
+	// session, so they are joined now and not kept.
+	sessions := b.src.Sessions()
+	places := place(sessions, k.projects)
+	v := View{
+		Projects: make([]Project, 0, len(k.projects)),
+		Personal: Personal{Deferred: list(k.personal.deferred), Reading: k.personal.Reading.lists()},
+		Folders:  list(places[worktreeID{-1, -1}]),
+		Agents:   agentsOf(k.agents, sessions, k.projects),
+	}
+	for i, w := range k.work {
+		v.Projects = append(v.Projects, newProject(i, k.projects[i], w, places))
+	}
+	return v, nil
+}
+
+// known is all that kalfa gives, with the Projects it was read for.
+type known struct {
+	projects []project.Detail
+	work     []work // by the Projects' places
+	personal work
+	agents   registry
+}
+
+// read gives what kalfa says, reading again what is too old, or everything
+// with force. It returns early only when ctx ends.
+func (b *Board) read(ctx context.Context, force bool) (known, error) {
+	overview, err := b.src.Projects()
+	if err != nil {
+		return known{}, err
 	}
 	reads, personal, agents := b.start(overview.Projects, force)
 	dones := []chan struct{}{personal.done, agents.done}
@@ -165,23 +196,14 @@ func (b *Board) View(ctx context.Context, force bool) (View, error) {
 		select {
 		case <-done:
 		case <-ctx.Done():
-			return View{}, ctx.Err()
+			return known{}, ctx.Err()
 		}
 	}
-	// Where a Task is worked on, and whose a session is, change with each
-	// session, so they are joined now and not kept.
-	sessions := b.src.Sessions()
-	places := place(sessions, overview.Projects)
-	v := View{
-		Projects: make([]Project, 0, len(reads)),
-		Personal: Personal{Deferred: list(personal.value.deferred), Reading: personal.value.Reading.lists()},
-		Folders:  list(places[worktreeID{-1, -1}]),
-		Agents:   agentsOf(agents.value, sessions, overview.Projects),
+	k := known{projects: overview.Projects, personal: personal.value, agents: agents.value}
+	for _, r := range reads {
+		k.work = append(k.work, r.value)
 	}
-	for i, r := range reads {
-		v.Projects = append(v.Projects, newProject(i, overview.Projects[i], r.value, places))
-	}
-	return v, nil
+	return k, nil
 }
 
 // start returns a read for each Project, one for the personal layer and one
