@@ -5,7 +5,7 @@
 .shell-tabs { display: flex; align-items: center; gap: var(--space-3xs); flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .shells-tool > .shell-tabs { flex: none; padding: 0 var(--space-xs) var(--space-2xs); scroll-padding-inline: var(--space-xs); }
 .shell-tab {
-  position: relative; display: inline-flex; align-items: center; gap: var(--space-2xs); flex: none; max-width: 260px; height: 26px; padding-inline: var(--space-xs);
+  display: inline-flex; align-items: center; gap: var(--space-2xs); flex: none; max-width: 260px; height: 26px; padding-inline: var(--space-xs);
   border-radius: var(--radius-ctl); color: var(--color-muted); font-size: var(--text-xs); white-space: nowrap; cursor: default;
   transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
 }
@@ -15,12 +15,11 @@
 .shell-tab .name, .shell-tab .which { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .shell-tab .which { flex: 0 1 auto; color: var(--color-muted); font-variant-numeric: tabular-nums; }
 .shell-tab .name-field { flex: none; width: 140px; height: 20px; }
-.shell-tab .x { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; color: var(--color-muted); }
+.shell-tab .x { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; color: var(--color-muted); visibility: hidden; }
 .shell-tab .x:hover { background: var(--color-paper); color: var(--color-ink); }
-/* Only the shown shell's tab keeps room for its cross; on another it comes over the name's end, under the pointer. */
-.shell-tab[aria-selected="true"]:has(.x) { padding-right: var(--space-3xs); }
-.shell-tab:not([aria-selected="true"]) .x { position: absolute; right: var(--space-3xs); background: var(--color-paper-3); visibility: hidden; }
-.shell-tab:hover .x { visibility: visible; }
+/* The cross keeps its place in every tab: no click that picks a shell lands on one, and a pick moves no tab. */
+.shell-tab:has(.x) { padding-right: var(--space-3xs); }
+.shell-tab:hover .x, .shell-tab[aria-selected="true"] .x { visibility: visible; }
 .shell-tab .x svg { width: 12px; height: 12px; }
 
 /* Whose shell shows: the session's on the screen, or a pinned one. */
