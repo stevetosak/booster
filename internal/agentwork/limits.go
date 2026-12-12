@@ -19,7 +19,7 @@ type Window struct {
 // account, and an idle one shows its line again with the numbers of its last
 // answer. So the newer number is told by the window itself and not by which
 // report came last: a later reset is a newer window, and within one window the
-// use only grows.
+// use only grows. With nothing newer in r, the result equals l.
 func (l Limits) Join(r Limits) Limits {
 	return Limits{FiveHour: newer(l.FiveHour, r.FiveHour), SevenDay: newer(l.SevenDay, r.SevenDay)}
 }
@@ -35,7 +35,7 @@ func newer(a, b *Window) *Window {
 			return a
 		}
 		return b
-	case a.Percent > b.Percent:
+	case a.Percent >= b.Percent:
 		return a
 	}
 	return b

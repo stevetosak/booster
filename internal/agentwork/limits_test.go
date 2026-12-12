@@ -29,6 +29,15 @@ func TestTheNewestLimitsWin(t *testing.T) {
 	}
 }
 
+func TestOldLimitsChangeNothing(t *testing.T) {
+	l := Limits{FiveHour: &Window{Percent: 5, ResetsAt: noon}, SevenDay: &Window{Percent: 5, ResetsAt: noon}}
+	for _, percent := range []float64{3, 5} {
+		if got := l.Join(Limits{FiveHour: &Window{Percent: percent, ResetsAt: noon}}); got != l {
+			t.Errorf("%v%% again made other limits", percent)
+		}
+	}
+}
+
 func TestAWindowPastItsResetIsGone(t *testing.T) {
 	l := Limits{FiveHour: &Window{Percent: 90, ResetsAt: noon}, SevenDay: &Window{Percent: 5, ResetsAt: noon.Add(time.Hour)}}
 	if got := l.At(noon.Add(-time.Second)); got == nil || *got != l {

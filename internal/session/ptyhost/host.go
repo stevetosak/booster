@@ -333,9 +333,10 @@ func (h *Host) ReportWork(id string, r agentwork.Report) error {
 	changed := s.work.Report(r)
 	if r.Limits != nil {
 		h.mu.Lock()
-		h.limits = h.limits.Join(*r.Limits)
+		joined := h.limits.Join(*r.Limits)
+		changed = changed || joined != h.limits
+		h.limits = joined
 		h.mu.Unlock()
-		changed = true
 	}
 	if changed {
 		h.workChanged()

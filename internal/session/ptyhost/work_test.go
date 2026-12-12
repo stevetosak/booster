@@ -68,6 +68,10 @@ func TestTheWorkShowsInTheListAndStaysAfterARestart(t *testing.T) {
 	if n := changes.Load() - before; n != 1 {
 		t.Errorf("four reports at once told %d changes, want 1", n)
 	}
+	again := agentwork.Limits{FiveHour: &agentwork.Window{Percent: 35, ResetsAt: resets}}
+	if err := h.ReportWork(agent.ID, agentwork.Report{Usage: &usage, Limits: &again}); err != nil || h.told.Load() {
+		t.Errorf("a status line that says the same again is told as a change (%v)", err)
+	}
 
 	for id, want := range map[string]error{"none": session.ErrNoSession, shell.ID: session.ErrBadReport} {
 		if err := h.ReportWork(id, agentwork.Report{Usage: &usage}); !errors.Is(err, want) {
