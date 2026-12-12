@@ -3,6 +3,7 @@ package ptyhost
 import (
 	_ "embed"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -480,4 +481,124 @@ func TestTheReasonIsTold(t *testing.T) {
 	if len(told) == 0 {
 		t.Error("the change of the reason was not told")
 	}
+}
+
+// ifReady sends a prompt that is typed now or not at all.
+func (d desk) ifReady(prompt string) session.Delivery {
+	d.t.Helper()
+	got, err := d.h.Prompt(d.id, session.Prompt{Text: prompt, Submit: true, WhenIdle: true, IfReady: true})
+	if err != nil {
+		d.t.Fatal(err)
+	}
+	return got
+}
+
+// refuses checks that such a prompt is refused for the reason and leaves
+// nothing: not on the screen, not in the line and not in the saved list.
+func (d desk) refuses(reason session.WaitReason, wait int) {
+	d.t.Helper()
+	if got := d.ifReady("now or never"); got != (session.Delivery{NotReady: reason}) {
+		d.t.Fatalf("%+v, want it refused for the reason %s", got, reason)
+	}
+	time.Sleep(4 * fastTiming.quiet)
+	if text := d.text(); strings.Contains(text, "now or never") {
+		d.t.Fatalf("the refused prompt was typed:\n%s", text)
+	}
+	if w := d.waiting(); w.Count != wait {
+		d.t.Fatalf("waiting: %+v, want %d", w, wait)
+	}
+	saved, err := os.ReadFile(d.h.opts.StateFile)
+	if err != nil {
+		d.t.Fatal(err)
+	}
+	if strings.Contains(string(saved), "now or never") {
+		d.t.Fatalf("the refused prompt is in the saved list:\n%s", saved)
+	}
+}
+
+func TestPromptIfReadyIsTypedIntoAReadyAgent(t *testing.T) {
+	d := newDesk(t, kindBoxed)
+	if got := d.ifReady("now or never"); got != (session.Delivery{}) {
+		t.Fatalf("%+v, want it typed", got)
+	}
+	d.shows("sent: now or never\n")
+}
+
+// TestPromptIfReadyIsRefused: each thing that holds a waiting prompt refuses
+// one that does not wait, and the prompt does not come later either.
+func TestPromptIfReadyIsRefused(t *testing.T) {
+	for what, c := range map[string]struct {
+		reason session.WaitReason
+		hold   func(d desk)
+		free   func(d desk)
+	}{
+		"a turn": {session.WaitTurn,
+			func(d desk) { d.report(agentstate.Prompted) },
+			func(d desk) { d.report(agentstate.Finished) }},
+		"a question": {session.WaitQuestion,
+			func(d desk) { d.report(agentstate.Prompted); d.report(agentstate.Asked) },
+			func(d desk) { d.report(agentstate.Answered); d.report(agentstate.Finished) }},
+		"a draft": {session.WaitDraft,
+			func(d desk) { d.keys("half"); d.shows("❯ half") },
+			func(d desk) { d.keys("\x7f\x7f\x7f\x7f") }},
+		"a menu": {session.WaitPanel,
+			func(d desk) {
+				d.keys("x")
+				d.shows("❯ x")
+				d.refuses(session.WaitDraft, 0) // the core has seen the box: what is not it is a menu
+				d.keys("\x7f" + ctrlP)
+				d.shows("1. One")
+				time.Sleep(2 * fastTiming.quiet)
+			},
+			func(d desk) { d.keys(ctrlP) }},
+	} {
+		t.Run(what, func(t *testing.T) {
+			d := newDesk(t, kindBoxed)
+			c.hold(d)
+			d.refuses(c.reason, 0)
+			c.free(d)
+			d.shows("❯ Try")
+			time.Sleep(4 * fastTiming.quiet)
+			if text := d.text(); strings.Contains(text, "now or never") {
+				t.Fatalf("typed once the agent was ready:\n%s", text)
+			}
+		})
+	}
+}
+
+func TestPromptIfReadyIsRefusedBeforeTheAgentIsQuiet(t *testing.T) {
+	o := draftOptions(t)
+	o.timing.quiet = time.Minute
+	h := New(o)
+	t.Cleanup(h.Shutdown)
+	d := desk{t, h, create(t, h, kindBoxed, t.TempDir()).ID}
+	d.shows("❯ ")
+	d.report(agentstate.Started)
+	d.refuses(session.WaitQuiet, 0)
+}
+
+// TestPromptIfReadyFollowsNoUntakenPrompt: the agent is idle until it takes
+// the prompt before, and a second one typed then joins its turn.
+func TestPromptIfReadyFollowsNoUntakenPrompt(t *testing.T) {
+	d := newDesk(t, kindBoxed)
+	send(t, d.h, d.id, "first")
+	d.shows("sent: first\n")
+	d.refuses(session.WaitTurn, 0)
+}
+
+// TestPromptIfReadyNeedsAnEmptyLine: a prompt or a close that waits comes
+// first, whatever holds it.
+func TestPromptIfReadyNeedsAnEmptyLine(t *testing.T) {
+	d := newDesk(t, kindBoxed)
+	d.keys("half")
+	d.waits("first", session.WaitDraft, "half")
+	d.refuses(session.WaitQueue, 1)
+	d.keys("\x7f\x7f\x7f\x7f")
+	d.shows("sent: first\n")
+
+	d = newDesk(t, kindBoxed)
+	d.keys("half")
+	d.shows("❯ half")
+	closeWhenIdle(t, d.h, d.id)
+	d.refuses(session.WaitQueue, 0)
 }

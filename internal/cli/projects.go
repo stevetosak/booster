@@ -25,7 +25,7 @@ func projectCommands() []command {
 func runProject(e env, args []string) error {
 	if len(args) == 0 {
 		usage(os.Stderr, "booster project", projectCommands())
-		return ErrUsage
+		return errUsage
 	}
 	return dispatch("booster project", projectCommands(), e, args[0], args[1:])
 }

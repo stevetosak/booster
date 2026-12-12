@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -344,11 +345,12 @@ func runPrompt(e env, args []string) error {
 	flags := flag.NewFlagSet("prompt", flag.ContinueOnError)
 	submit := flags.Bool("submit", true, "press Enter after the prompt")
 	now := flags.Bool("now", false, "type it at once, also while the agent works or asks")
+	ifReady := flags.Bool("if-ready", false, "type it only when the agent can take it at once, else drop it, say why on stderr and exit with status 3")
 	if err := parse(flags, args); err != nil {
 		return err
 	}
-	if flags.NArg() != 2 {
-		return usageError("usage: booster prompt [-submit=false] [-now] <id> <text | ->")
+	if flags.NArg() != 2 || *now && *ifReady {
+		return usageError("usage: booster prompt [-submit=false] [-now | -if-ready] <id> <text | ->")
 	}
 	text := flags.Arg(1)
 	if text == "-" {
@@ -358,11 +360,16 @@ func runPrompt(e env, args []string) error {
 		}
 		text = strings.TrimRight(string(b), "\n")
 	}
-	delivery, err := e.client().Prompt(flags.Arg(0), session.Prompt{Text: text, Submit: *submit, WhenIdle: !*now})
-	if err != nil {
+	delivery, err := e.client().Prompt(flags.Arg(0), session.Prompt{Text: text, Submit: *submit, WhenIdle: !*now, IfReady: *ifReady})
+	switch {
+	case err != nil:
 		return err
-	}
-	if delivery.Queued {
+	case delivery.NotReady != "":
+		fmt.Fprintf(os.Stderr, "not ready: %s\n", delivery.NotReady)
+		return errNotReady
+	case delivery.Queued && *ifReady:
+		return errors.New("the running core is older than -if-ready and queued the prompt: the agent gets it as its next turn")
+	case delivery.Queued:
 		fmt.Println("queued: the agent gets it as its next turn")
 	}
 	return nil

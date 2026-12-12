@@ -54,7 +54,7 @@ bin/booster core                    # the core in the foreground; -main-sessions
 bin/booster list                    # the core's sessions
 bin/booster new -kind claude -dir ~/Projects/Active/booster
 bin/booster new -kind claude -dir <store> -agent kalfa -role main -prompt 'text'   # a session of a kalfa Agent (KALFA_AGENT, KALFA_AGENT_ROLE: main, request or worker), with its first prompt
-bin/booster prompt <id> 'text'      # an Action prompt as the agent's next turn, never into text the Operator has not sent; -now types it at once, -submit=false types it only
+bin/booster prompt <id> 'text'      # an Action prompt as the agent's next turn, never into text the Operator has not sent; -now types it at once, -if-ready at once or not at all, -submit=false types it only
 bin/booster rename <id> <name>      # an empty name takes it away
 bin/booster close <id>              # -idle ends it once its agent's turn has ended, so a session can close itself
 bin/booster stop                    # ends the core and every session; an open window starts a core again
@@ -452,6 +452,12 @@ prompt that waits follows only once the agent took the one before: it began a
 turn or a conversation (`/clear` keeps it idle, but reports a start), or it is
 busy, or 15 seconds passed. At most 32 wait in one session. A program that is
 no agent gets its prompt at once.
+
+`booster prompt -if-ready` is for a prompt that is wrong a moment later, such as
+a `/clear`: it is typed only where it would not have to wait. Otherwise nothing
+is typed or kept, and the command exits with status 3 and says `not ready:`
+with the reason on stderr: `turn`, `question`, `draft`, `panel` (a menu),
+`quiet`, or `queue` when other prompts wait before it.
 
 Whether text stands in the input is read where it is certain: for Claude Code
 from its input box on the core's own screen of the session, where a hint is

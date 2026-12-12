@@ -5,8 +5,6 @@ package main
 
 import (
 	"embed"
-	"errors"
-	"flag"
 	"io/fs"
 	"log"
 	"os"
@@ -24,13 +22,5 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	switch err := cli.Run(os.Args[1:], page); {
-	case err == nil:
-	case errors.Is(err, flag.ErrHelp):
-		os.Exit(0)
-	case errors.Is(err, cli.ErrUsage):
-		os.Exit(2)
-	default:
-		log.Fatal(err)
-	}
+	os.Exit(cli.Main(os.Args[1:], page))
 }

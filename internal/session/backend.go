@@ -106,6 +106,9 @@ const (
 	WaitDraft    WaitReason = "draft"    // text that is not sent stands in the agent's input
 	WaitPanel    WaitReason = "panel"    // a menu or another panel is in the place of the input
 	WaitQuiet    WaitReason = "quiet"    // the agent or the Operator did something a moment ago
+	// WaitQueue is only why a Prompt that is IfReady was refused: other prompts,
+	// or a close, wait before it.
+	WaitQueue WaitReason = "queue"
 )
 
 // Attachment is one client's view of a session: the screen as it is now, then
@@ -219,6 +222,11 @@ type Prompt struct {
 	// after the Enter; when that cannot be done, ErrDraft refuses the prompt.
 	// One that is not submitted joins the text.
 	WhenIdle bool `json:"whenIdle,omitempty"`
+	// IfReady types the prompt only when a WhenIdle one would be typed at
+	// once; else it is dropped, and Delivery.NotReady says why. It needs no
+	// WhenIdle beside it, but a core from before IfReady types a prompt without
+	// WhenIdle whatever the agent does, so a client sends both.
+	IfReady bool `json:"ifReady,omitempty"`
 }
 
 // Delivery is what became of a prompt.
@@ -226,6 +234,8 @@ type Delivery struct {
 	// Queued says the prompt waits for the agent's next turn. The next core
 	// keeps it; a program that ends first never gets it (see Info.Waiting).
 	Queued bool `json:"queued"`
+	// NotReady is why a prompt that is IfReady was neither typed nor kept.
+	NotReady WaitReason `json:"notReady,omitempty"`
 }
 
 var (

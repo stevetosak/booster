@@ -77,8 +77,9 @@ func (p typedPrompt) taken(a agentstate.Activity, now time.Time, grace time.Dura
 	return a.Begun != p.begun || a.Status.State != agentstate.Idle || now.Sub(p.at) >= grace
 }
 
-// deliver types p at once, or keeps it for the agent's next turn when p asks
-// for that and the agent is not ready or other prompts wait before it.
+// deliver types p at once. When p asks to be the agent's next turn and the
+// agent is not ready or other prompts wait before it, p is kept for that turn,
+// or dropped when it is IfReady.
 func (s *ptySession) deliver(p session.Prompt) (session.Delivery, error) {
 	d := &s.delivery
 	d.typing.Lock()
@@ -90,13 +91,25 @@ func (s *ptySession) deliver(p session.Prompt) (session.Delivery, error) {
 		}
 		return session.Delivery{}, s.typePaste(paste, p.Submit)
 	}
-	if !p.WhenIdle {
+	if !p.WhenIdle && !p.IfReady {
 		return session.Delivery{}, s.typeNow(p.Text, p.Submit)
 	}
-	if s.queued() == 0 && s.blocked(time.Now()) == "" {
+	switch reason := s.notReady(time.Now()); {
+	case reason == "":
 		return session.Delivery{}, s.typePrompt(p.Text, p.Submit)
+	case p.IfReady:
+		return session.Delivery{NotReady: reason}, nil
 	}
 	return s.wait(waitingPrompt{text: p.Text, submit: p.Submit})
+}
+
+// notReady says why a new prompt may not be typed as the agent's next turn
+// now; "" when it may.
+func (s *ptySession) notReady(now time.Time) session.WaitReason {
+	if s.queued() > 0 {
+		return session.WaitQueue
+	}
+	return s.blocked(now)
 }
 
 // closeWhenIdle ends the program once its agent is ready for a prompt with no
