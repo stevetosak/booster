@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent, type ReactNode } from "react";
-import type { Note, Session } from "./core";
+import type { Note, Session, ShellCommand } from "./core";
 import { kindNames, sessionState, shortDir, statusText, tabTitle } from "./model";
 import { moved, Overlay } from "./popup";
 import { StateMark } from "./StateMark";
@@ -9,8 +9,18 @@ function Dialog(props: { label: string; onDismiss(): void; onKeyDown?(ev: Keyboa
   return <Overlay className="dialog" {...props} />;
 }
 
-/** Asks before an agent that works or waits ends. */
-export function CloseDialog({ session, onClose, onDismiss }: { session: Session; onClose(): void; onDismiss(): void }) {
+interface CloseProps {
+  session: Session;
+  /** A shell's name, as its tab has it. */
+  shell?: string;
+  /** What runs in the shell; null when the core cannot tell. */
+  commands?: ShellCommand[] | null;
+  onClose(): void;
+  onDismiss(): void;
+}
+
+/** Asks before an agent that works or waits ends, or a shell in which a command runs. */
+export function CloseDialog({ session, shell, commands, onClose, onDismiss }: CloseProps) {
   return (
     <Dialog
       label="End the session"
@@ -19,10 +29,19 @@ export function CloseDialog({ session, onClose, onDismiss }: { session: Session;
         if (ev.key === "Enter") onClose();
       }}
     >
-      <h3>End “{tabTitle(session)}”?</h3>
-      <p>
-        {kindNames[session.kind]} is {statusText(session.status)}.
-      </p>
+      {session.kind === "shell" ? (
+        <>
+          <h3>End the shell “{shell ?? tabTitle(session)}”?</h3>
+          {commands ? <ShellCommands commands={commands} /> : <p>booster cannot tell whether a command runs in it.</p>}
+        </>
+      ) : (
+        <>
+          <h3>End “{tabTitle(session)}”?</h3>
+          <p>
+            {kindNames[session.kind]} is {statusText(session.status)}.
+          </p>
+        </>
+      )}
       <div className="dialog-actions">
         <button tabIndex={-1} className="btn" onClick={onDismiss}>
           Keep it (Esc)
@@ -32,6 +51,31 @@ export function CloseDialog({ session, onClose, onDismiss }: { session: Session;
         </button>
       </div>
     </Dialog>
+  );
+}
+
+/** How a command runs, after its name. */
+const runs: Record<ShellCommand["state"], string> = {
+  foreground: "still runs in it.",
+  background: "still runs in its background.",
+  stopped: "is stopped in it.",
+};
+
+/** How many commands the question names. */
+const namedCommands = 5;
+
+/** The commands that a shell's end would stop. */
+function ShellCommands({ commands }: { commands: ShellCommand[] }) {
+  const more = commands.length - namedCommands;
+  return (
+    <ul className="ending-commands">
+      {commands.slice(0, namedCommands).map((c, i) => (
+        <li key={i}>
+          {c.line ? <code>{c.line}</code> : "A command"} {runs[c.state]}
+        </li>
+      ))}
+      {more > 0 && <li>And {more} more.</li>}
+    </ul>
   );
 }
 

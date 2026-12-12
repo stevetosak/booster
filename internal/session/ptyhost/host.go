@@ -385,6 +385,14 @@ func (h *Host) Files(id string) ([]agentwork.File, error) {
 	return s.work.Files(), nil
 }
 
+func (h *Host) Commands(id string) ([]session.Command, error) {
+	s, err := h.get(id)
+	if err != nil {
+		return nil, err
+	}
+	return s.commands()
+}
+
 func (h *Host) Limits() *agentwork.Limits {
 	h.mu.Lock()
 	defer h.mu.Unlock()
