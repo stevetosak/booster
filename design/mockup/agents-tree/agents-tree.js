@@ -62,7 +62,7 @@
       what: "The main session has the room. A feed beside it lists what the Agent's sessions did, newest first, with what waits for you on top: a question, a closed Section, a closed Task, a pull request, a thread's move. A click opens that session.",
       good: "You watch events, not screens: one line for each thing that happened while you talked.",
       costs: "The most new work: the core joins kalfa's Sections and threads with booster's states, and GitHub later.",
-      touches: "Nothing; it uses more of what the Board reads.",
+      touches: "Decision 23 rejected a tree without tabs. This room has no tab strip: the tree and the feed open a session. The feed reads more of what the Board reads.",
     },
     {
       id: "dock", key: "F", title: "Main docked",
