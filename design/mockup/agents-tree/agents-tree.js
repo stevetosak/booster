@@ -280,7 +280,7 @@ Filesystem      Size  Used Avail Use% Mounted on
 
   const S = {
     v: "feed",
-    tree: "plates",
+    tree: "rail",
     agent: "kalfa",
     room: "agents",
     focus: "k-main", // the session on the screen: the shells and the code room follow it
@@ -450,19 +450,23 @@ Filesystem      Size  Used Avail Use% Mounted on
 
   // ---------------------------------------------------------------- The Agents tree
 
-  /** The ways to set one Agent apart from the next. */
+  /** The designs of the spine, the line that holds one Agent's sessions together. */
   const TREES = [
     {
-      id: "plates", key: "1", title: "Nameplates",
-      what: "Each Agent starts with its name in large type, set apart by space and a rule. The name's second line is the main session, so the Agent and its entry are one thing. Inside, a session is one row with at most one word at its end.",
+      id: "rail", key: "1", title: "Rail",
+      what: "One line runs down the Agent's left edge, its header included. The part of the line beside a session that waits turns amber, and beside the session on the screen magenta.",
     },
     {
-      id: "panels", key: "2", title: "Panels",
-      what: "Each Agent sits in a recessed panel: the panel's edge is the Agent's edge. The name and the main session head the panel; its sessions fill it.",
+      id: "metro", key: "2", title: "Metro",
+      what: "The line runs through the sessions' marks as stations, from the main session down. A thread and Yours branch off at their heading. The session on the screen has a magenta ring.",
     },
     {
-      id: "spine", key: "3", title: "Spine",
-      what: "Each Agent hangs from a line that runs from its main session down to its last session, with wide space between Agents. The part of the line beside a session that waits turns amber.",
+      id: "branches", key: "3", title: "Branches",
+      what: "Connectors as in a file tree lead from the main session to each session it started, and from each heading to its sessions. The connector of a session that waits is amber, of the one on the screen magenta.",
+    },
+    {
+      id: "frame", key: "4", title: "Frame",
+      what: "A bracket drawn as in a terminal's box drawing encloses the Agent: its name sits in the top line, and the bracket closes below the repositories. Amber and magenta mark their part of the bracket.",
     },
   ];
 
@@ -475,7 +479,7 @@ Filesystem      Size  Used Avail Use% Mounted on
           <li><button class="row" type="button" title="The Board of every Agent and Project">${ic("kanban")}<span class="name">Board</span><kbd class="end">Ctrl+Shift+B</kbd></button></li>
           <li><button class="row" type="button">${ic("notebookPen")}<span class="name">Notes</span><span class="end">3</span></button></li>
         </ul>
-        <div class="agroups t-${S.tree}">${AGENTS.map(group).join("")}${foldersGroup()}</div>
+        <div class="agroups sp-${S.tree}">${AGENTS.map(group).join("")}${foldersGroup()}</div>
       </div>`;
   }
 
@@ -490,42 +494,50 @@ Filesystem      Size  Used Avail Use% Mounted on
     const working = live.filter((s) => s.state === "working").length;
     const sum = waits ? `<span class="gwaits">${waits} waits</span>` : `<span class="gsum">${working ? `${working} working` : live.length ? `${live.length} idle` : ""}</span>`;
     const open = S.open[a.name];
-    const head = `<div class="gh" role="button" tabindex="0" data-session="${m.id}" data-card="a:${a.name}" aria-current="${current(m.id)}">
-        <span class="gname">${a.name}</span>${sum}<span class="gfold" data-twist="${a.name}" title="${open ? "Fold" : "Open"} ${a.name}">${ic(open ? "chevronDown" : "chevronRight")}</span>
-        <span class="gmain"><span class="state ${m.state}"></span><span class="t">${esc(m.name)}</span></span></div>`;
-    const cls = `ag-group${waits ? " waits" : ""}${open ? "" : " folded"}`;
+    const head = `<div class="gh${current(m.id) ? " here" : ""}" role="button" tabindex="0" data-session="${m.id}" data-card="a:${a.name}" aria-current="${current(m.id)}">
+        <span class="gfold" data-twist="${a.name}" title="${open ? "Fold" : "Open"} ${a.name}">${ic(open ? "chevronDown" : "chevronRight")}</span>
+        <span class="gname">${a.name}</span><span class="gline"></span>${sum}
+        <span class="state ${m.state} gdot"></span><span class="gtopic">${esc(m.name)}</span></div>`;
+    const cls = `ag-group${waits ? " waits" : ""}${open ? " open" : " folded"}${current(m.id) ? " here" : ""}`;
     if (!open) return `<section class="${cls}" aria-label="${a.name}">${head}</section>`;
-    const rows = childrenOf(m.id).map((s) => row(s, 0));
+    // The main line: the sessions main started, then a branch per thread received, then Yours.
+    const line = childrenOf(m.id).map((s) => (last) => row(s, 0, last));
     THREADS.filter((t) => t.to === a.name).forEach((t) => {
-      rows.push(threadHead(t));
-      ofThread(t.id).forEach((r) => childrenOf(r.id).forEach((w) => rows.push(row(w, 1))));
+      const workers = ofThread(t.id).flatMap((r) => childrenOf(r.id));
+      line.push((last) => branch(threadHead(t), workers, last));
     });
     const yours = yoursOf(a.name);
-    if (yours.length) rows.push(`<div class="gsub">Yours</div>`, ...yours.map((s) => row(s, 0)));
+    if (yours.length) line.push((last) => branch(`<div class="gsub"><span class="t">Yours</span></div>`, yours, last));
     const repos = a.owns.map((r) => `<button class="rp" type="button" data-repo="${r}" title="Open ${r} in the code room">${r}</button>`).join("");
-    rows.push(`<div class="grepos" title="${esc(a.name)} owns these repositories">${ic("folderGit")}${repos}${a.more ? `<span class="more">${a.more} more</span>` : ""}</div>`);
-    return `<section class="${cls}" aria-label="${a.name}">${head}<div class="grows">${rows.join("")}</div></section>`;
+    const foot = `<div class="grepos" title="${esc(a.name)} owns these repositories">${ic("folderGit")}<span class="rps">${repos}${a.more ? `<span class="more">${a.more} more</span>` : ""}</span></div>`;
+    return `<section class="${cls}" aria-label="${a.name}">${head}<div class="grows">${line.map((f, i) => f(i === line.length - 1)).join("")}${foot}</div></section>`;
   }
 
-  function row(s, depth) {
-    const kids = childrenOf(s.id).map((c) => row(c, depth + 1)).join("");
+  /** A row; last ends its line. */
+  function row(s, depth, last) {
     const end = trailing(s);
-    return `<div class="gr${s.done ? " done" : ""}${s.state === "waiting" ? " waits" : ""}" style="--d:${depth}" role="button" tabindex="0" data-session="${s.id}" data-card="s:${s.id}" aria-current="${current(s.id)}">
-        <span class="state ${s.state}"></span><span class="name">${esc(s.name)}</span>${end ? `<span class="end">${esc(end)}</span>` : ""}</div>${kids}`;
+    const cls = `gr d${depth}${last ? " last" : ""}${s.done ? " done" : ""}${s.state === "waiting" ? " waits" : ""}${current(s.id) ? " here" : ""}`;
+    return `<div class="${cls}" role="button" tabindex="0" data-session="${s.id}" data-card="s:${s.id}" aria-current="${current(s.id)}">
+        <span class="state ${s.state}"></span><span class="name">${esc(s.name)}</span>${end ? `<span class="end">${esc(end)}</span>` : ""}</div>`;
+  }
+
+  /** A heading that branches off the main line, and its sessions. */
+  function branch(heading, sessions, last) {
+    return `<div class="gbranch${last ? " last" : ""}">${heading}${sessions.map((s, i) => row(s, 1, i === sessions.length - 1)).join("")}</div>`;
   }
 
   /** A thread the Agent received: its asker and what it asks; a click goes to its request session. */
   function threadHead(t) {
     const target = targetOf(t);
-    return `<div class="gsub thread" role="button" tabindex="0" data-session="${target.id}" data-card="t:${t.id}" aria-current="${current(target.id)}">
-        ${ic("route")}<b>${t.from}</b><span class="t">${esc(t.summary)}</span></div>`;
+    return `<div class="gsub thread${current(target.id) ? " here" : ""}" role="button" tabindex="0" data-session="${target.id}" data-card="t:${t.id}" aria-current="${current(target.id)}">
+        ${ic("route")}<span class="t"><b>${t.from}</b> ${esc(t.summary)}</span></div>`;
   }
 
   function foldersGroup() {
     const open = S.open.folders;
     const head = `<div class="gh folders" role="button" tabindex="0" data-agent="folders" title="Sessions in a folder that no Agent owns">
-        <span class="gname">Folders</span><span class="gsum">${FOLDERS.length}</span><span class="gfold" data-twist="folders">${ic(open ? "chevronDown" : "chevronRight")}</span></div>`;
-    return `<section class="ag-group folders${open ? "" : " folded"}">${head}${open ? `<div class="grows">${FOLDERS.map((s) => row(s, 0)).join("")}</div>` : ""}</section>`;
+        <span class="gfold" data-twist="folders">${ic(open ? "chevronDown" : "chevronRight")}</span><span class="gname">Folders</span><span class="gline"></span><span class="gsum">${FOLDERS.length}</span></div>`;
+    return `<section class="ag-group folders${open ? " open" : " folded"}">${head}${open ? `<div class="grows">${FOLDERS.map((s, i) => row(s, 0, i === FOLDERS.length - 1)).join("")}</div>` : ""}</section>`;
   }
 
   // ---------------------------------------------------------------- The agents' room, six ways

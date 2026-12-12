@@ -13,60 +13,111 @@
 .about dd { margin: 0; }
 .intro .try li code, .intro p code { font-family: var(--font-code); font-size: 0.92em; color: var(--color-ink); }
 
-/* The Agents tree: one group per Agent. The header is the Agent's name and, under it, its main
-   session; a row is one session with at most one word at its end. */
-.agroups { display: flex; flex-direction: column; margin-top: var(--space-xs); }
+/* The Agents tree: one group per Agent, held by its spine. One grid for every design: the marks
+   centre at 20 px, the text starts at 34 px, the end of a row sits 10 px from the edge; a branch
+   moves both 16 px right. Type: the name 15 px, sessions 13 px, headings and the foot 12 px. */
+.agroups { --ground: var(--color-paper-2); --line: var(--color-rule-strong); margin-top: var(--space-sm); padding-bottom: var(--space-md); }
 .ag-group { position: relative; }
-.gh { display: grid; grid-template-columns: minmax(0, 1fr) auto 20px; align-items: center; column-gap: var(--space-xs); row-gap: 1px; padding: var(--space-2xs) var(--space-2xs) var(--space-2xs) var(--space-xs); border-radius: var(--radius-ctl); cursor: default; transition: background-color var(--dur-micro) var(--ease-out); }
-.gh:hover { background: var(--color-paper-3); }
-.gh[aria-current="true"] { background: var(--color-paper-4); box-shadow: inset 2px 0 0 var(--color-accent); }
-.gname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-lg); font-weight: 650; letter-spacing: -0.01em; color: var(--color-ink); }
-.gsum { color: var(--color-muted); font-size: var(--text-xs); white-space: nowrap; }
-.gwaits { height: 18px; padding-inline: 7px; border-radius: var(--radius-pill); background: var(--color-waiting); color: var(--color-waiting-ink); font-size: var(--text-xs); font-weight: 600; line-height: 18px; white-space: nowrap; }
-.gfold { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 4px; color: var(--color-muted); opacity: 0; }
-.gh:hover .gfold, .ag-group.folded .gfold { opacity: 1; }
-.gfold:hover { background: var(--color-paper-4); color: var(--color-ink); }
+.ag-group + .ag-group { margin-top: var(--space-lg); }
+.gh, .gr, .gsub { position: relative; --bg: var(--ground); margin-left: 10px; border-radius: var(--radius-ctl); cursor: default; transition: background-color var(--dur-micro) var(--ease-out); }
+.gh:hover, .gr:hover, .gsub.thread:hover { --bg: var(--color-paper-3); background: var(--color-paper-3); }
+.gh.here, .gr.here, .gsub.here { --bg: var(--color-paper-4); background: var(--color-paper-4); }
+.gh { display: grid; grid-template-columns: 20px minmax(0, max-content) minmax(0, 1fr) auto; grid-template-rows: 22px 22px; align-items: center; column-gap: 4px; padding: 4px 10px 4px 0; }
+.gh.folders { grid-template-rows: 22px; }
+.gfold { grid-area: 1 / 1; justify-self: center; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; background: var(--bg); color: var(--color-muted); opacity: 0; z-index: 1; }
+.gh:hover .gfold, .gh:focus-visible .gfold, .ag-group.folded .gfold { opacity: 1; }
+.gfold:hover { color: var(--color-ink); }
 .gfold svg { width: 14px; height: 14px; }
-.gmain { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-xs); min-width: 0; color: var(--color-ink-2); }
-.gmain .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gh.folders { grid-template-rows: auto; }
-.gh.folders .gname { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink-2); }
-
-.grows { display: flex; flex-direction: column; padding: var(--space-3xs) 0 var(--space-2xs); }
-.gr { position: relative; display: flex; align-items: center; gap: var(--space-xs); min-height: var(--h-row); padding-inline: calc(var(--space-md) + var(--space-sm) * var(--d, 0)) var(--space-xs); border-radius: var(--radius-ctl); color: var(--color-ink-2); cursor: default; transition: background-color var(--dur-micro) var(--ease-out); }
-.gr:hover { background: var(--color-paper-3); }
-.gr[aria-current="true"] { background: var(--color-paper-4); color: var(--color-ink); box-shadow: inset 2px 0 0 var(--color-accent); }
+.gname { grid-area: 1 / 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-md); font-weight: 600; line-height: 20px; color: var(--color-ink); }
+.gline { grid-area: 1 / 3; }
+.gsum, .gwaits { grid-area: 1 / 4; justify-self: end; font-size: var(--text-xs); white-space: nowrap; }
+.gsum { color: var(--color-muted); }
+.gwaits { height: 18px; padding-inline: 7px; border-radius: var(--radius-pill); background: var(--color-waiting); color: var(--color-waiting-ink); font-weight: 600; line-height: 18px; }
+.gdot { grid-area: 2 / 1; justify-self: center; }
+.gtopic { grid-area: 2 / 2 / 3 / 5; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-ink-2); }
+.gh.folders .gname { font-size: var(--text-sm); color: var(--color-ink-2); }
+.grows { padding-top: 2px; }
+.gr { --pl: 5px; display: flex; align-items: center; gap: 9px; min-height: var(--h-row); padding: 0 10px 0 var(--pl); color: var(--color-ink-2); }
+.gr.d1 { --pl: 21px; }
+.gr .state { margin-inline: 1px; }
+.gr .state.waiting { margin-inline: 0; }
+.gr.here { color: var(--color-ink); }
 .gr .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gr .end { margin-left: auto; flex: none; color: var(--color-faint); font-size: var(--text-xs); }
-.gr.done { opacity: 0.5; }
-.gsub { display: flex; align-items: center; gap: var(--space-2xs); min-height: 24px; margin-top: var(--space-2xs); padding-inline: var(--space-md) var(--space-xs); border-radius: var(--radius-ctl); color: var(--color-muted); font-size: var(--text-xs); }
+.gr.done .name, .gr.done .state { opacity: 0.5; }
+.gsub { --pl: 4px; display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 4px 10px 0 var(--pl); color: var(--color-muted); font-size: var(--text-xs); }
+.gsub:not(.thread) { --pl: 24px; }
 .gsub svg { width: 12px; height: 12px; flex: none; }
-.gsub b { flex: none; color: var(--color-ink-2); font-weight: 600; }
 .gsub .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gsub.thread { cursor: default; transition: background-color var(--dur-micro) var(--ease-out); }
-.gsub.thread:hover { background: var(--color-paper-3); }
-.gsub.thread[aria-current="true"] { background: var(--color-paper-4); box-shadow: inset 2px 0 0 var(--color-accent); }
-.grepos { display: flex; align-items: center; flex-wrap: wrap; gap: 0 var(--space-3xs); margin-top: var(--space-2xs); padding-inline: calc(var(--space-md) - 4px) var(--space-xs); color: var(--color-faint); font-size: var(--text-xs); }
-.grepos > svg { width: 12px; height: 12px; margin-right: var(--space-3xs); }
-.grepos .rp { height: 22px; padding-inline: 4px; border-radius: 4px; color: var(--color-muted); }
+.gsub b { color: var(--color-ink-2); font-weight: 600; margin-right: 2px; }
+.grepos { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0 0 10px; padding: 0 10px 0 4px; color: var(--color-faint); font-size: var(--text-xs); line-height: 20px; }
+.grepos > svg { width: 12px; height: 12px; margin-top: 4px; flex: none; }
+.grepos .rps { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; margin-left: -4px; }
+.grepos .rp, .grepos .more { display: inline-flex; align-items: center; height: 20px; padding-inline: 4px; border-radius: 4px; color: var(--color-muted); font-size: inherit; line-height: 20px; }
 .grepos .rp:hover { background: var(--color-paper-3); color: var(--color-ink); }
-.grepos .more { padding-inline: 4px; }
+.grepos .more { color: var(--color-faint); }
+/* A line never hides a mark. */
+.gh .state, .gr .state { position: relative; z-index: 1; }
 
-/* 1, Nameplates: space and a rule between Agents. */
-.t-plates .ag-group + .ag-group { margin-top: var(--space-sm); padding-top: var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule-strong); }
+/* 1, Rail: one line at the group's left edge, the header included; a row marks its part of it. */
+.sp-rail .ag-group:not(.folders)::before { content: ""; position: absolute; left: 3px; top: 4px; bottom: 0; width: 2px; border-radius: 1px; background: var(--line); }
+.sp-rail .gr.waits::before, .sp-rail .gr.here::before, .sp-rail .gsub.here::before, .sp-rail .gh.here::before { content: ""; position: absolute; left: -7px; top: 0; bottom: 0; width: 2px; border-radius: 1px; background: var(--color-waiting); }
+.sp-rail .gr.here::before, .sp-rail .gsub.here::before, .sp-rail .gh.here::before { background: var(--color-accent); }
 
-/* 2, Panels: each Agent in a recessed panel. */
-.t-panels { gap: var(--space-xs); }
-.t-panels .ag-group { padding: var(--space-3xs); border-radius: var(--radius-pop); background: var(--color-paper); box-shadow: inset 0 0 0 1px var(--color-rule); }
-.t-panels .ag-group.waits { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-waiting) 55%, transparent); }
-.t-panels .ag-group.folders { background: none; box-shadow: none; }
+/* 2, Metro: the line runs from station to station and stops short of each mark; a heading is a junction. */
+.sp-metro .ag-group:not(.folders) { --stop: 7px; }
+.sp-metro .ag-group.open:not(.folders) .gh::after { content: ""; position: absolute; left: 9px; top: 44px; bottom: -2px; width: 2px; background: var(--line); }
+.sp-metro .ag-group:not(.folders) .gr::before {
+  content: ""; position: absolute; left: 9px; top: 0; bottom: 0; width: 2px;
+  background: linear-gradient(var(--line), var(--line)) top / 2px calc(50% - var(--stop)) no-repeat, linear-gradient(var(--line), var(--line)) bottom / 2px calc(50% - var(--stop)) no-repeat;
+}
+.sp-metro .ag-group:not(.folders) .gr.last::before { background: linear-gradient(var(--line), var(--line)) top / 2px calc(50% - var(--stop)) no-repeat; }
+.sp-metro .ag-group:not(.folders) .gr.d1::before { left: 25px; }
+.sp-metro .gr.waits, .sp-metro .gr.here { --stop: 9px; }
+.sp-metro .gbranch { position: relative; }
+.sp-metro .gbranch::before { content: ""; position: absolute; z-index: 1; left: 19px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+.sp-metro .gbranch.last::before { bottom: auto; height: 18px; }
+.sp-metro .gsub, .sp-metro .gsub:not(.thread) { --pl: 34px; }
+.sp-metro .gsub svg { display: none; }
+.sp-metro .gsub::before { content: ""; position: absolute; left: 10px; top: 16px; width: 17px; height: 2px; background: var(--line); }
+.sp-metro .gsub::after { content: ""; position: absolute; left: 25px; top: 16px; bottom: 0; width: 2px; background: var(--line); }
+.sp-metro .gr.here::after, .sp-metro .gh.here::before { content: ""; position: absolute; left: 2px; top: calc(50% - 8px); width: 16px; height: 16px; border: 2px solid var(--color-accent); border-radius: 50%; }
+.sp-metro .gr.d1.here::after { left: 18px; }
+.sp-metro .gh.here::before { top: 29px; }
+.sp-metro .gsub.here .t { color: var(--color-accent); }
 
-/* 3, Spine: a line from the main session down the Agent's sessions, wide space between Agents. */
-.t-spine .ag-group + .ag-group { margin-top: var(--space-lg); }
-.t-spine .grows { margin-left: 11px; padding-left: 0; border-left: 2px solid var(--color-rule-strong); }
-.t-spine .gr, .t-spine .gsub { padding-left: calc(var(--space-sm) + var(--space-sm) * var(--d, 0)); }
-.t-spine .grepos { padding-left: calc(var(--space-sm) - 4px); }
-.t-spine .gr.waits::before { content: ""; position: absolute; left: -2px; top: 0; bottom: 0; width: 2px; background: var(--color-waiting); }
+/* 3, Branches: a file tree's connectors, from main to each session and from a heading to its own. */
+.sp-branches .ag-group:not(.folders) .gr.d0 { --pl: 23px; }
+.sp-branches .ag-group:not(.folders) .gr.d1 { --pl: 41px; }
+.sp-branches .gsub { --pl: 22px; }
+.sp-branches .gsub:not(.thread) { --pl: 27px; }
+.sp-branches .ag-group.open:not(.folders) .gh::after, .sp-branches .ag-group:not(.folders) .gr.d0::before, .sp-branches .gbranch::before { content: ""; position: absolute; left: 9px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+.sp-branches .ag-group.open:not(.folders) .gh::after { top: 44px; bottom: -2px; }
+.sp-branches .ag-group:not(.folders) .gr.d0.last::before { bottom: 50%; }
+.sp-branches .gbranch { position: relative; }
+.sp-branches .gbranch::before { z-index: 1; left: 19px; }
+.sp-branches .gbranch.last::before { bottom: auto; height: 18px; }
+.sp-branches .gsub::before { content: ""; position: absolute; left: 10px; top: 16px; width: 10px; height: 2px; background: var(--line); }
+.sp-branches .gsub::after { content: ""; position: absolute; left: 27px; top: 26px; bottom: 0; width: 2px; background: var(--line); }
+.sp-branches .ag-group:not(.folders) .gr.d1::before { content: ""; position: absolute; left: 27px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+.sp-branches .ag-group:not(.folders) .gr.d1.last::before { bottom: 50%; }
+.sp-branches .ag-group:not(.folders) .gr::after { content: ""; position: absolute; left: 10px; top: calc(50% - 1px); width: 11px; height: 2px; background: var(--line); }
+.sp-branches .ag-group:not(.folders) .gr.d1::after { left: 28px; width: 11px; }
+.sp-branches .ag-group:not(.folders) .gr.waits::after { background: var(--color-waiting); }
+.sp-branches .ag-group:not(.folders) .gr.here::after, .sp-branches .gsub.here::before { background: var(--color-accent); }
+.sp-branches .gh.here::before { content: ""; position: absolute; left: 2px; top: 29px; width: 16px; height: 16px; border: 2px solid var(--color-accent); border-radius: 50%; }
+
+/* 4, Frame: a terminal's box drawing round the group, its name in the top line. */
+.sp-frame .ag-group:not(.folders)::before { content: ""; position: absolute; left: 4px; top: 14px; bottom: 2px; width: 2px; background: var(--line); }
+.sp-frame .ag-group:not(.folders)::after { content: ""; position: absolute; left: 4px; bottom: 2px; width: 16px; height: 2px; background: var(--line); }
+.sp-frame .ag-group:not(.folders) { padding-bottom: 6px; }
+.sp-frame .ag-group + .ag-group { margin-top: 10px; }
+.sp-frame .ag-group:not(.folders) .gh::before { content: ""; position: absolute; left: -6px; top: 14px; width: 22px; height: 2px; background: var(--line); }
+.sp-frame .ag-group:not(.folders) .gline { height: 2px; margin-inline: 6px; background: var(--line); }
+.sp-frame .gr.waits::before, .sp-frame .gr.here::before, .sp-frame .gsub.here::before, .sp-frame .gh.here::after { content: ""; position: absolute; left: -6px; top: 0; bottom: 0; width: 2px; background: var(--color-waiting); }
+.sp-frame .gr.here::before, .sp-frame .gsub.here::before, .sp-frame .gh.here::after { background: var(--color-accent); }
+.sp-frame .gh.here::after { top: 14px; }
+.sp-frame .ag-group:not(.folders) .gh.here::before { background: var(--color-accent); }
 
 /* The room. */
 .at-win .main-area { display: flex; flex-direction: column; min-height: 0; }
