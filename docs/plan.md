@@ -138,8 +138,7 @@ what each agent does from the Agents tree, and says the part is done.
 The window keeps the places of [design.md](design.md), but they stop being
 fixed in code: each panel becomes a view, and each side bar holds the
 sections the Operator chooses (see 33). The first new views are those that
-daily use asked for: the agents' section and its details, what the agents
-wrote, and the notes. The settings and the views are built so that a plugin
+daily use asked for: the agents' section and its details. The settings and the views are built so that a plugin
 can add a view later (see 34). kalfa's booster Module is a Plan in the kalfa
 repository (see 35). The design is in [design.md](design.md#views-in-slots),
 drawn in `design/mockup/part5.html` (see 36).
@@ -149,8 +148,6 @@ drawn in `design/mockup/part5.html` (see 36).
 - [x] Views in slots: Projects, Files, Changes and Ask about code as views in JetBrains slots, each side with a top and a bottom slot and a bottom panel whose buttons sit at the status bar's left end; a view moves by drag of its button or by its menu, keeps its slot in every place, and each place remembers which views are open; Ask narrow by default. The settings file starts here: one JSON file with a schema that the core writes and watches, with the layout under `layout`, and Reset the layout. The Operator's check passed. Files and Changes also open in the agents' room, for the shown session's checkout, and a click there opens the file or its review in the code room. The schema names each slot and place as a property, since a `propertyNames` fault in santhosh-tekuri/jsonschema v6.0.3 can name a sibling key's place.
 - [ ] Settings and themes: the Settings place (Ctrl+,) over the settings file, with groups, a search and a control per setting, and Open the file with completion from the schema; Search Everywhere's Settings tab, where Enter flips a switch; booster's theme file of role colours with the terminal's and the editor's colours, the presets tosak Dark, Dusk and Contrast, and the Operator's own themes in `~/.config/booster/themes`.
 - [ ] The Agents tree, in the Sessions view's place (see 37): a group per Agent with its main session as the header, the workers, the received threads and Yours on the metro spine, its repositories at the foot, and Folders last; the core keeps which session started each session; the card on hover (who started it, checkout, Task, now, model and effort, context, subagents, changes); the 5-hour and 7-day limits in the status bar; a tap in front of the Operator's status line command for the model, effort, context and limits. Until Part 6 a click opens the session's tab in today's agents' room, and the Projects view stays one click away on the stripe.
-- [ ] What the agents wrote: the mark on the file an agent wrote last in Files and Changes, and Written order, which numbers the files a session wrote, without the editor following it; Search Everywhere's Output tab over the sessions' transcripts, whose Enter opens the transcript read-only at the hit.
-- [ ] The notes: the Notes place (Ctrl+Shift+M) with the list, the selected note whole and several notes picked for one session, and the Notes view (Ctrl+Shift+5), which replaces the Board's notes pane. Search Everywhere already works in every place, with tabs by kind; its new tabs come with the steps above.
 
 ## 6. Agent first
 
@@ -167,9 +164,22 @@ kalfa, which is a Plan in the kalfa repository, as in 35.
 - [ ] The shells: the Shells panel with one shell per checkout, made on first use, and one in `~`; it follows the session on the screen until the Operator picks another; the code room's checkout picker.
 - [ ] The Board's groups: a mockup round that sets the Agents band and the Projects' blocks apart as the tree does, then the change.
 
+## 7. What the agents wrote, and the notes
+
+**Done when:** the Operator sees in Files and Changes which file an agent wrote
+last and in what order, finds what an agent said from Search Everywhere, works
+through the notes in their own place, and says the part is done.
+
+Two steps that began in Part 5 and wait for Part 6, since the Agent-first
+window is what daily use misses most (the Operator, 2026-12-12). Their design is
+in [design.md](design.md#what-the-agents-wrote).
+
+- [ ] What the agents wrote: the mark on the file an agent wrote last in Files and Changes, and Written order, which numbers the files a session wrote, without the editor following it; Search Everywhere's Output tab over the sessions' transcripts, whose Enter opens the transcript read-only at the hit.
+- [ ] The notes: the Notes place (Ctrl+Shift+M) with the list, the selected note whole and several notes picked for one session, and the Notes view (Ctrl+Shift+5), which replaces the Board's notes pane. Search Everywhere already works in every place, with tabs by kind; its new tabs come with the steps above.
+
 ## Later parts
 
-Shaped after Part 5, each with its own Done when line: Actions with the
+Each is shaped when it comes, with its own Done when line: Actions with the
 first default Action ("Generate run configuration"), agentic config, usage
 analytics from kalfa's meter with optional Langfuse export, the classic IDE
 services (debugger, run configurations), the File system view that Part 5's
