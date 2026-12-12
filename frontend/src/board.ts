@@ -271,16 +271,25 @@ export function linesOf(row: Row, open: boolean): Line[] {
   return [...plans.map(planLine), ...looseLines(loose)];
 }
 
-/** What a folded row names: the Plans first, then the Tasks with no Plan, which keep the last line, so that however many Plans there are, work under way is not left out. */
-function foldedParts(row: Row): { plans: Entry[]; hidden: number; loose: OpenTask[] } {
-  const plans = row.entries.filter((e) => e.plan);
-  const loose = row.entries.filter((e) => !e.plan).flatMap((e) => e.tasks);
-  const room = shown.now - (loose.length > 0 ? 1 : 0);
-  return { plans: plans.slice(0, room), hidden: Math.max(0, plans.length - room), loose };
-}
-
 /** The states in the order that the Operator needs to see them. */
 const byNeed: TaskState[] = ["waiting", "working", "none"];
+
+/** The strongest mark of some Tasks. */
+const markOf = (tasks: OpenTask[]): TaskState => byNeed.find((s) => tasks.some((t) => t.state === s)) ?? "none";
+
+/**
+ * What a folded row names: the Plans first, those that wait for the Operator
+ * before the others, then the Tasks with no Plan, which keep the last line, so
+ * that however many Plans there are, work under way is not left out.
+ */
+function foldedParts(row: Row): { plans: Entry[]; hidden: Entry[]; loose: OpenTask[] } {
+  const waits = (e: Entry) => markOf(e.tasks) === "waiting";
+  const all = row.entries.filter((e) => e.plan);
+  const plans = [...all.filter(waits), ...all.filter((e) => !waits(e))];
+  const loose = row.entries.filter((e) => !e.plan).flatMap((e) => e.tasks);
+  const room = shown.now - (loose.length > 0 ? 1 : 0);
+  return { plans: plans.slice(0, room), hidden: plans.slice(room), loose };
+}
 
 const timed = (tasks: OpenTask[]) => tasks.map((t) => `${t.name}: ${t.when}`);
 
@@ -289,7 +298,7 @@ function planLine({ plan, tasks, moves, next, tip }: Entry): Line {
   return line(plan!.path, {
     plan,
     moves,
-    mark: byNeed.find((s) => tasks.some((t) => t.state === s)) ?? "none",
+    mark: markOf(tasks),
     still: first && !moves ? first.day : "",
     tasks: timed(tasks),
     step: next || (first?.next ?? ""),
@@ -324,10 +333,11 @@ function openLines({ plan, tasks, moves, next, tip }: Entry): Line[] {
 
 const isSameStep = (a: string, b: string) => b !== "" && a.slice(0, 24) === b.slice(0, 24);
 
-/** What a folded row leaves out of Now, as "2 more Plans under way"; "" for nothing. */
-export function hiddenText(row: Row): string {
+/** What a folded row leaves out of Now, as "2 more Plans under way", and whether one of those Plans waits for the Operator; null for nothing. */
+export function hiddenPlans(row: Row): { text: string; waits: boolean } | null {
   const { hidden } = foldedParts(row);
-  return hidden === 0 ? "" : `${plural(hidden, "more Plan", "more Plans")} under way`;
+  if (hidden.length === 0) return null;
+  return { text: `${plural(hidden.length, "more Plan", "more Plans")} under way`, waits: markOf(hidden.flatMap((e) => e.tasks)) === "waiting" };
 }
 
 /** What Done names of a row, how many Tasks it leaves to a click, and what it names after it. */
