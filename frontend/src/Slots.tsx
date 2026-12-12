@@ -1,11 +1,11 @@
-import { Activity, Ellipsis, FolderTree, GitCompare, Layers, MessageCircleQuestion, Network, PanelBottomClose, PanelLeftClose, PanelRightClose, type LucideIcon } from "lucide-react";
+import { Activity, Ellipsis, FolderTree, GitCompare, Layers, MessageCircleQuestion, Network, PanelBottomClose, PanelLeftClose, PanelRightClose, SquareTerminal, type LucideIcon } from "lucide-react";
 import { useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { keepFocus } from "./input";
 import { clampSize, openIn, serves, type Layout, type Sizes } from "./layout";
 import type { Point } from "./popup";
 import { sideOf, titled, viewOf, type Place, type Slot, type ViewId } from "./views";
 
-export const viewIcons: Record<ViewId, LucideIcon> = { agents: Network, projects: Layers, files: FolderTree, changes: GitCompare, activity: Activity, ask: MessageCircleQuestion };
+export const viewIcons: Record<ViewId, LucideIcon> = { agents: Network, projects: Layers, files: FolderTree, changes: GitCompare, activity: Activity, ask: MessageCircleQuestion, shells: SquareTerminal };
 
 const foldIcons: Record<"left" | "right" | "bottom", LucideIcon> = { left: PanelLeftClose, right: PanelRightClose, bottom: PanelBottomClose };
 
@@ -39,6 +39,7 @@ export function ViewFrame({
   view,
   of,
   frame,
+  strip,
   acts,
   className,
   onKeyDown,
@@ -48,6 +49,8 @@ export function ViewFrame({
   /** Whose it is, beside the title. */
   of?: string;
   frame: FrameOf;
+  /** What stands between the title and the buttons, such as tabs. */
+  strip?: ReactNode;
   acts?: ReactNode;
   className?: string;
   onKeyDown?(ev: KeyboardEvent): void;
@@ -62,6 +65,7 @@ export function ViewFrame({
           {v.title}
           {of && <span className="of">{of}</span>}
         </h2>
+        {strip}
         <span className="acts">
           {acts}
           <button

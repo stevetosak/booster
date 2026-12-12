@@ -24,6 +24,7 @@ test.each([
   ["ctrl+shift+Digit2", { do: "view", view: "files" }],
   ["ctrl+shift+Digit3", { do: "view", view: "changes" }],
   ["ctrl+shift+Digit4", { do: "view", view: "activity" }],
+  ["ctrl+shift+Backquote", { do: "view", view: "shells" }],
   ["F7", { do: "change", step: 1 }],
   ["shift+F7", { do: "change", step: -1 }],
   ["F4", { do: "edit" }],

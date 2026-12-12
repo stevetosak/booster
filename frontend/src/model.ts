@@ -75,8 +75,7 @@ export function stateCounts(sessions: Session[]): { working: number; waiting: nu
 export function placeOf(group: Group, shown: Session | null): { branch: string; dir: string } {
   if (!group.project) return { branch: "", dir: shown?.dir ?? "" };
   if (shown?.worktree) return { branch: shown.branch ?? "", dir: shown.worktree };
-  const main = group.project.worktrees?.find((w) => w.dir === group.project!.dir);
-  return { branch: main?.branch ?? "", dir: group.project.dir };
+  return placeAt(group.project, group.project.dir);
 }
 
 /** Closing an agent that works or waits would lose its turn. */
@@ -119,6 +118,21 @@ export function matchGroups(groups: Group[], query: string): Matched<Group>[] {
   return [...found.filter((m) => m.item.project), ...found.filter((m) => !m.item.project)];
 }
 
+/** A checkout of a Project by its name: "booster" for the main one, "booster · feat/shells" for another. */
+export function checkoutName(project: Project, dir: string, branch: string | undefined): string {
+  return dir === project.dir ? project.name : `${project.name} · ${branch || baseName(dir)}`;
+}
+
+/** The branch and folder of one checkout of a Project. */
+export function placeAt(project: Project, dir: string): { branch: string; dir: string } {
+  return { branch: project.worktrees?.find((w) => w.dir === dir)?.branch ?? "", dir };
+}
+
+/** The checkout is there: it is the main one, or git lists it with its folder. A list that git did not give says nothing. */
+export function hasCheckout(project: Project, dir: string): boolean {
+  return dir === project.dir || !project.worktrees || project.worktrees.some((w) => w.dir === dir && !w.bare && !w.prunable);
+}
+
 /** A place where a new session may start. */
 export interface Place {
   dir: string;
@@ -155,17 +169,17 @@ export function fullDir(text: string, home: string): string {
 }
 
 /**
- * How the code room reaches a checkout of a group: as it is ({}), by choosing
- * a session in that checkout, as the Project's main checkout, which needs no
- * session, or not at all (null) for a worktree in which none is. shown is the
- * session whose checkout it shows now.
+ * How the code room reaches a checkout of a group: as it is ({}), through a
+ * session in that checkout, which the agents' room then shows, as a checkout
+ * with none, or not at all (null) for one that is gone. now is the folder of
+ * the checkout it shows.
  */
-export function reachOf(group: Group, shown: Session | null, dir: string): { session?: string; main?: true } | null {
+export function reachOf(group: Group, now: string, dir: string): { session?: string; dir?: string } | null {
   if (!group.project) return null;
-  if (placeOf(group, shown).dir === dir) return {};
+  if (now === dir) return {};
   const there = group.sessions.find((s) => s.worktree === dir);
   if (there) return { session: there.id };
-  return dir === group.project.dir ? { main: true } : null;
+  return hasCheckout(group.project, dir) ? { dir } : null;
 }
 
 /** What a group holds, as "3 sessions, 1 waits". */

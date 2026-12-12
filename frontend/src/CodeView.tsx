@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, ChevronRight, FileCode, GitCompare, Lock, TriangleAlert, X } from "lucide-react";
-import { Fragment, useSyncExternalStore } from "react";
+import { Fragment, useSyncExternalStore, type ReactNode } from "react";
 import { reviewNote } from "./changes";
 import { foldersAround, isOutside, parentOf, type CheckoutState, type OpenFile } from "./code";
 import type { CodeRoom, CodeSnapshot } from "./codeRoom";
@@ -12,6 +12,8 @@ interface Props {
   /** The checkout on the screen. */
   checkout: CheckoutState;
   editor: Pick<CodeSnapshot, "editor" | "editorError">;
+  /** The way to another checkout, before the tabs. */
+  picker: ReactNode;
   /** The checkout's changes, for a review's head; null until they are read. */
   changes: Changes | null;
   /** Where the review on the screen is: it changes with the cursor. */
@@ -35,16 +37,19 @@ interface Props {
 }
 
 /**
- * The code room: the open files as tabs, the breadcrumb of the one on the
+ * The code room: the checkout and its open files as tabs, the breadcrumb of the one on the
  * screen (for a review, the way through its changes), a bar while its edits
  * wait for the Operator's choice, and the editor.
  */
-export function CodeView({ checkout, editor, changes, room, host, onSelect, onClose, onFolder, onTakeDisk, onKeepMine, onDiscard, onStep, onEdit, onKeep }: Props) {
+export function CodeView({ checkout, editor, picker, changes, room, host, onSelect, onClose, onFolder, onTakeDisk, onKeepMine, onDiscard, onStep, onEdit, onKeep }: Props) {
   const active = checkout.files.find((f) => f.path === checkout.active) ?? null;
   const note = noteFor(editor, checkout, active);
   return (
     <>
-      {checkout.files.length > 0 && <FileTabs files={checkout.files} active={checkout.active} onSelect={onSelect} onClose={onClose} onKeep={onKeep} />}
+      <div className="code-strip">
+        {picker}
+        {checkout.files.length > 0 && <FileTabs files={checkout.files} active={checkout.active} onSelect={onSelect} onClose={onClose} onKeep={onKeep} />}
+      </div>
       {active && !active.review && (isOutside(active.path) ? <OutsidePath path={active.path} /> : <Crumbs path={active.path} onFolder={onFolder} />)}
       {active?.review && <ReviewHead file={active} note={reviewNote(changes, active.path)} room={room} onStep={onStep} onEdit={onEdit} />}
       {active && <FileBars file={active} onTakeDisk={() => onTakeDisk(active.path)} onKeepMine={() => onKeepMine(active.path)} onDiscard={() => onDiscard(active.path)} />}

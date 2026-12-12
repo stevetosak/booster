@@ -4,6 +4,10 @@ import type { ViewId } from "./views";
 
 export type Command =
   | { do: "switch" | "new" | "close" | "board" | "search" | "nextWaiting" | "copy" | "paste" | "rename" | "note" | "room" | "save" | "recent" | "everywhere" | "addProject" | "resetLayout" | "settings" | "settingsFile" }
+  /** In the Shells view: opens the shell of the checkout on the screen, or sets the view to follow the session again. */
+  | { do: "shell" | "followSession" }
+  /** In the code room: the list of checkouts. */
+  | { do: "checkout" }
   /** Opens a view in the place, or folds it. */
   | { do: "view"; view: ViewId }
   /** The Agent's main session, or another of its sessions, by its place from 0; in the code room, a file's tab. */
@@ -36,6 +40,7 @@ const withCtrlShift: Record<string, Command> = {
   Digit3: { do: "view", view: "changes" },
   Digit4: { do: "view", view: "activity" },
   KeyY: { do: "view", view: "ask" },
+  Backquote: { do: "view", view: "shells" },
   Space: { do: "room" },
   Tab: { do: "step", step: -1 },
 };

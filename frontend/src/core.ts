@@ -1,6 +1,8 @@
 /** The core's HTTP API over loopback TCP, as the window's page reaches it. */
 
 export type Kind = "claude" | "pi" | "shell";
+/** The kinds that run an agent; a shell is the Operator's own. */
+export type AgentKind = Exclude<Kind, "shell">;
 
 export interface Size {
   cols: number;
@@ -595,8 +597,13 @@ export class Core {
     this.address = await this.locator();
   }
 
-  create(kind: Kind, dir: string, size: Size): Promise<SessionInfo> {
+  create(kind: AgentKind, dir: string, size: Size): Promise<SessionInfo> {
     return this.call("POST", "/api/sessions", { kind, dir, size });
+  }
+
+  /** The shell of a checkout, or of a folder in no Project: the one that runs there, else a new one. */
+  shellOf(dir: string, size: Size): Promise<SessionInfo> {
+    return this.call("POST", "/api/sessions", { kind: "shell", dir, size, perCheckout: true });
   }
 
   rename(id: string, name: string): Promise<void> {

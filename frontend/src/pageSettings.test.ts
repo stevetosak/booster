@@ -20,6 +20,10 @@ test("the page's settings are the schema's defaults until the settings name them
   });
 });
 
+test("a shell for New session, from an older file, means Claude Code", () => {
+  expect(pageSettings({ "sessions.kind": "shell" }).sessionKind).toBe("claude");
+});
+
 test("a value of the wrong type gives the default", () => {
   expect(pageSettings({ "terminal.fontSize": "big", "sessions.kind": "bash" })).toMatchObject({ terminalFontSize: 14, sessionKind: "claude" });
 });

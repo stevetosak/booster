@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FolderGit2, RotateCw, SquareKanban } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import type { AgentsTree, Core, Session, TreeRepository } from "./core";
 import { keepFocus, takeKey } from "./input";
 import { sessionState, tabTitle } from "./model";
@@ -8,20 +8,18 @@ import type { Point } from "./popup";
 import { Skeleton } from "./Skeleton";
 import { ViewFrame, type FrameOf } from "./Slots";
 import { StateMark } from "./StateMark";
-import { footOf, isHeld, repositoryName, shellRows, type Count, type TreeBranch, type TreeGroup, type TreeRow, type TreeView } from "./tree";
+import { footOf, isHeld, repositoryName, type Count, type TreeBranch, type TreeGroup, type TreeRow, type TreeView } from "./tree";
 import { TreeCard, type CardOf } from "./TreeCard";
 import { useTreeCard } from "./useTreeCard";
 
 /** The key of the Folders group among the folded ones; an Agent's name has no space. */
 export const foldersGroup = " folders";
-/** The key of the Shells group, which stands in for the Shells view until it is there. */
-const shellsGroup = " shells";
 
 /** The session has a row or a header on the screen, where its name can be a field; one on a thread has only the thread's heading. */
-export function hasRow(view: TreeView | null, live: readonly Session[], folded: ReadonlySet<string>, id: string): boolean {
+export function hasRow(view: TreeView | null, folded: ReadonlySet<string>, id: string): boolean {
   const among = (rows: readonly TreeRow[]) => rows.some((r) => r.session.id === id);
   const inGroup = (g: TreeGroup) => g.main?.session.id === id || (!folded.has(g.agent.name) && (among(g.line) || g.branches.some((b) => among(b.rows))));
-  return !!view?.groups.some(inGroup) || (!!view && !folded.has(foldersGroup) && among(view.folders.rows)) || (!folded.has(shellsGroup) && among(shellRows(live)));
+  return !!view && (view.groups.some(inGroup) || (!folded.has(foldersGroup) && among(view.folders.rows)));
 }
 
 interface Props {
@@ -66,14 +64,12 @@ interface Props {
  * The Agents tree: a group per kalfa Agent, whose header is its main session.
  * The spine runs from there through the sessions it started; each thread the
  * Agent received and the Operator's own sessions branch off at their heading.
- * A group ends with the Agent's repositories, and the tree with Folders and,
- * until the Shells view is there, the running shells. What a row does not say
- * is in its card, on hover and on focus. A click leaves the keys where they
- * are, and a right click opens the session's menu.
+ * A group ends with the Agent's repositories, and the tree with Folders. What
+ * a row does not say is in its card, on hover and on focus. A click leaves the
+ * keys where they are, and a right click opens the session's menu.
  */
 export function AgentsTool(p: Props) {
   const { frame, tree, view, live, current, folded, renaming } = p;
-  const shells = useMemo(() => shellRows(live), [live]);
   const root = useRef<HTMLDivElement>(null);
   const cardId = useId();
   const card = useTreeCard(root);
@@ -91,7 +87,7 @@ export function AgentsTool(p: Props) {
     else next.delete(group);
     p.onFolded(next);
   };
-  const keys = [...(view?.groups.map((g) => g.agent.name) ?? []), ...(view && view.folders.rows.length > 0 ? [foldersGroup] : []), ...(shells.length > 0 ? [shellsGroup] : [])];
+  const keys = [...(view?.groups.map((g) => g.agent.name) ?? []), ...(view && view.folders.rows.length > 0 ? [foldersGroup] : [])];
   const allFolded = keys.length > 0 && keys.every((k) => folded.has(k));
 
   const onKeyDown = (ev: KeyboardEvent) => {
@@ -141,7 +137,7 @@ export function AgentsTool(p: Props) {
     }
     const groups = view?.groups ?? [];
     const agent = groups.find((g) => g.main?.session.id === id);
-    const row = agent?.main ?? [...groups.flatMap((g) => [...g.line, ...g.branches.flatMap((b) => b.rows)]), ...(view?.folders.rows ?? []), ...shells].find((r) => r.session.id === id);
+    const row = agent?.main ?? [...groups.flatMap((g) => [...g.line, ...g.branches.flatMap((b) => b.rows)]), ...(view?.folders.rows ?? [])].find((r) => r.session.id === id);
     return row ? { agent: agent?.agent, row } : null;
   };
   const shown = card.at && tree && cardOf(card.at.key);
@@ -270,11 +266,11 @@ export function AgentsTool(p: Props) {
   };
 
   /** A group at the foot that is of no Agent, so it has no spine. */
-  const plain = (key: string, name: string, label: string, rows: TreeRow[], count: Count | null): ReactNode =>
+  const folders = ({ folders: { rows, count } }: TreeView): ReactNode =>
     rows.length > 0 && (
-      <section className={words("ag-group folders", folded.has(key) ? "folded" : "open")} aria-label={label}>
-        {header(key, name, !folded.has(key), count, null, { onClick: () => fold(key) })}
-        {!folded.has(key) && <div className="grows">{rows.map((r) => row(r, 0, false))}</div>}
+      <section className={words("ag-group folders", folded.has(foldersGroup) ? "folded" : "open")} aria-label="Folders: the sessions that no Agent owns">
+        {header(foldersGroup, "Folders", !folded.has(foldersGroup), count, null, { onClick: () => fold(foldersGroup) })}
+        {!folded.has(foldersGroup) && <div className="grows">{rows.map((r) => row(r, 0, false))}</div>}
       </section>
     );
 
@@ -316,8 +312,7 @@ export function AgentsTool(p: Props) {
         {keys.length > 0 && (
           <div className="ag-groups">
             {view?.groups.map(group)}
-            {view && plain(foldersGroup, "Folders", "Folders: the sessions that no Agent owns", view.folders.rows, view.folders.count)}
-            {plain(shellsGroup, "Shells", "The running shells", shells, null)}
+            {view && folders(view)}
           </div>
         )}
         {view && view.faults.length > 0 && (

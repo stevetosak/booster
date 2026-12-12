@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { project, session } from "./fixtures";
+import { project, session, shell } from "./fixtures";
 import type { Note } from "./core";
-import { checkoutSession, codePlace, currentSession, initial, projectPlace, reduce, roomOf, shownSession, viewPlace, type Action, type Dialog, type UI } from "./ui";
+import { agentsGroup, agentsSession, codePlace, currentSession, followedPlace, initial, projectPlace, reduce, roomOf, shownSession, viewPlace, type Action, type Dialog, type UI } from "./ui";
 
 const feed = (...sessions: string[]): Action => ({ type: "feed", feed: { projects: ["p", "q"].map((n) => project(n)), sessions: sessions.map(session) } });
 const run = (ui: UI, ...actions: Action[]) => actions.reduce(reduce, ui);
@@ -270,10 +270,10 @@ describe("the rooms", () => {
   test("the main checkout shows with no session in it, until the room or the group changes", () => {
     const wt = { ...session("c@q"), worktree: "/p/q-w", branch: "w" };
     const ui = run(initial("", ""), { type: "feed", feed: { projects: [project("p"), project("q", "w")], sessions: [session("a@p"), wt] } });
-    const main = run(ui, { type: "code", group: "q", main: true });
+    const main = run(ui, { type: "code", group: "q", dir: "/p/q" });
     expect(codePlace(main)).toEqual({ project: "q", dir: "/p/q", branch: "main" });
     expect(projectPlace(main)).toEqual(codePlace(main));
-    expect(checkoutSession(main)).toBeNull();
+    expect(agentsSession(main)).toBeNull(); // the Operator came for the repository alone
     expect(currentSession(main)?.id).toBe("c"); // the chosen session stays chosen
     const dir = (...actions: Action[]) => codePlace(run(main, ...actions))?.dir;
     expect(dir({ type: "view", view: "board" }, { type: "view", view: "board" })).toBe("/p/q"); // back from the Board
@@ -283,6 +283,41 @@ describe("the rooms", () => {
     expect(dir({ type: "group", key: "p" }, { type: "group", key: "q" })).toBe("/p/q-w");
   });
 
+  describe("a checkout from the code room's picker", () => {
+    const wt = { ...session("b@p"), worktree: "/p/p-one", branch: "one" };
+    const feedOf = (...dirs: string[]): Action => ({ type: "feed", feed: { projects: [project("p", ...dirs), project("q", "w")], sessions: [session("a@p"), wt] } });
+    const ui = run(initial("p", ""), feedOf("one", "two"), { type: "session", id: "b" }, { type: "room" });
+    const pick = (group: string, dir: string): Action => ({ type: "code", group, dir, pick: true });
+
+    test("shows with no session in it, also of another repository", () => {
+      expect(codePlace(ui)).toEqual({ project: "p", dir: "/p/p-one", branch: "one" });
+      expect(codePlace(run(ui, pick("p", "/p/p-two")))).toEqual({ project: "p", dir: "/p/p-two", branch: "two" });
+      expect(codePlace(run(ui, pick("q", "/p/q-w")))).toEqual({ project: "q", dir: "/p/q-w", branch: "w" });
+    });
+
+    test("leaves the room's session as it is, and the room switch goes back to it", () => {
+      const picked = run(ui, pick("p", "/p/p-two"), pick("q", "/p/q-w"));
+      expect(agentsGroup(picked)?.key).toBe("p");
+      expect(agentsSession(picked)?.id).toBe("b");
+      expect(at(run(picked, { type: "room" }))).toBe("p/b");
+      expect(codePlace(run(picked, { type: "room" }, { type: "room" }))?.dir).toBe("/p/p-one"); // and the room shows the session's checkout again
+      expect(at(run(picked, { type: "group", key: "q" }, { type: "room" }))).toBe("q/-"); // a Project that the Operator chose stays
+    });
+
+    test("stays over the Board and Settings, and through a feed, until it is gone", () => {
+      const picked = run(ui, pick("p", "/p/p-two"));
+      for (const way of [[{ type: "view", view: "board" }, { type: "view", view: "board" }], [{ type: "settings" }, { type: "settings" }], [feedOf("one", "two")]] as Action[][]) {
+        expect(codePlace(run(picked, ...way))?.dir).toBe("/p/p-two");
+      }
+      expect(codePlace(run(picked, feedOf("one")))?.dir).toBe("/p/p-one");
+    });
+
+    test("a list of checkouts that git did not give changes nothing", () => {
+      const broken: Action = { type: "feed", feed: { projects: [{ ...project("p"), worktrees: null, error: "no git" }], sessions: [wt] } };
+      expect(codePlace(run(ui, pick("p", "/p/p-two"), broken))?.dir).toBe("/p/p-two");
+    });
+  });
+
   test("the Project's checkout is the same in both rooms; Folders and the Board have none", () => {
     const agents = run(start("a@p", "b@p"), { type: "session", id: "b" });
     expect(projectPlace(agents)).toEqual({ project: "p", dir: "/p/p", branch: "main" });
@@ -290,5 +325,42 @@ describe("the rooms", () => {
     expect(projectPlace(run(agents, { type: "room" }))).toEqual(projectPlace(agents));
     expect(projectPlace(run(agents, { type: "view", view: "board" }))).toBeNull();
     expect(projectPlace(run(start("x"), { type: "group", key: "" }))).toBeNull();
+  });
+});
+
+describe("the shells", () => {
+  const feedWith = (...shells: ReturnType<typeof shell>[]): Action => ({ type: "feed", feed: { projects: [project("p", "one"), project("q")], sessions: [shells[0], session("a@p"), ...shells.slice(1), session("x")] } });
+  const ui = run(initial("", ""), feedWith(shell("s@p"), shell("t")), { type: "view", view: "board", open: false });
+
+  test("are apart from the sessions, which they never take the place of", () => {
+    expect(ui.feed?.sessions.map((s) => s.id)).toEqual(["a", "x"]);
+    expect(ui.shells.map((s) => s.id)).toEqual(["s", "t"]);
+    expect(at(ui)).toBe("p/a");
+    const only = run(initial("", ""), { type: "feed", feed: { projects: [project("p")], sessions: [shell("s@p")] } }, { type: "view", view: "board", open: false });
+    expect(at(only)).toBe("p/-");
+  });
+
+  test("one that is asked for shows in its view, each time, and the place stays", () => {
+    const shown = run(ui, { type: "dialog", dialog: { kind: "everywhere" } }, { type: "session", id: "t" });
+    expect([shown.shell, shown.dialog, at(shown)]).toEqual([{ id: "t" }, null, "p/a"]);
+    expect(run(shown, { type: "session", id: "t" }).shell).not.toBe(shown.shell);
+    const wanted = run(initial("p", "t"), feedWith(shell("s@p"), shell("t"))); // `booster -session t` opens a window
+    expect([wanted.shell, wanted.wanted]).toEqual([{ id: "t" }, ""]);
+  });
+
+  test("a dialog about a shell closes when the shell ends", () => {
+    const renaming = run(ui, { type: "dialog", dialog: { kind: "rename", session: "t" } });
+    expect(run(renaming, feedWith(shell("s@p"), shell("t"))).dialog).toEqual({ kind: "rename", session: "t" });
+    expect(run(renaming, feedWith(shell("s@p"))).dialog).toBeNull();
+  });
+
+  test("follow the checkout on the screen, a folder, or else the home folder", () => {
+    const place = (...actions: Action[]) => followedPlace(run(ui, ...actions), "/home/me");
+    expect(place()).toBe("/p/p");
+    expect(place({ type: "session", id: "x" })).toBe("/p/x");
+    expect(place({ type: "code", group: "p", dir: "/p/p-one", pick: true })).toBe("/p/p-one");
+    expect(place({ type: "view", view: "board" })).toBe("/home/me");
+    expect(place({ type: "settings" })).toBe("/home/me");
+    expect(place({ type: "session", id: "x" }, { type: "feed", feed: { projects: [project("p")], sessions: [] } })).toBe("/home/me"); // Folders with no session
   });
 });

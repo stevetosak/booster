@@ -41,7 +41,7 @@ const startSize: Sizes = { left: 276, right: 340, leftSplit: 0.55, rightSplit: 0
 /** The views each place opens with, by the slot they start in. */
 const startOpen: Record<Place, Partial<Record<Slot, ViewId>>> = {
   board: { leftTop: "agents" },
-  agents: { leftTop: "agents", rightTop: "activity" },
+  agents: { leftTop: "agents", rightTop: "activity", bottom: "shells" },
   code: { leftTop: "files" },
   settings: {},
 };
@@ -53,7 +53,7 @@ const startOpen: Record<Place, Partial<Record<Slot, ViewId>>> = {
  * booster does not know is left out.
  */
 export function readLayout(raw: unknown): Layout {
-  const r = withActivity(withAgents(record(raw)));
+  const r = withNew("shells", withNew("activity", withAgents(record(raw))));
   const given = record(r.slots);
   const inSlots = noViews();
   const placed = new Set<ViewId>();
@@ -90,20 +90,21 @@ function withAgents(r: Record<string, unknown>): Record<string, unknown> {
 }
 
 /**
- * A layout that a window wrote before there was an Activity view: it names
- * every other view in a slot, Ask about code too, and Activity in none.
- * Activity then goes first in its own slot, and opens in the agents' room
- * unless the Operator has another view open there; the rest stays.
+ * A layout that a window wrote before there was a view that the agents' room
+ * opens with, Activity or Shells: it names every other view in a slot, Ask
+ * about code too, and the new one in none. The new view then goes first in its
+ * own slot, and opens in the agents' room unless the Operator has another view
+ * open there; the rest stays.
  */
-function withActivity(r: Record<string, unknown>): Record<string, unknown> {
+function withNew(id: ViewId, r: Record<string, unknown>): Record<string, unknown> {
   const given = record(r.slots);
-  if (!namedIn(given, "ask") || namedIn(given, "activity")) return r;
-  const { home } = viewOf("activity");
-  const slot = ["activity", ...(Array.isArray(given[home]) ? given[home] : [])];
+  if (!namedIn(given, "ask") || namedIn(given, id)) return r;
+  const { home } = viewOf(id);
+  const slot = [id, ...(Array.isArray(given[home]) ? given[home] : [])];
   const open = record(r.open);
   const room = open.agents;
   const opens = isRecord(room) && !room[home];
-  return { ...r, slots: { ...given, [home]: slot }, ...(opens ? { open: { ...open, agents: { ...room, [home]: "activity" } } } : {}) };
+  return { ...r, slots: { ...given, [home]: slot }, ...(opens ? { open: { ...open, agents: { ...room, [home]: id } } } : {}) };
 }
 
 /** The slot that a layout's slots name a view in. */

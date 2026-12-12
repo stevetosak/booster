@@ -109,6 +109,14 @@
 .new-session .field { margin: var(--space-2xs); }
 .new-session .results { max-height: 40dvh; padding: 0; }
 
+/* The code room's checkouts, under the button that names the one on the screen. */
+.checkouts { width: min(380px, calc(100vw - 2 * var(--space-lg))); }
+.checkouts .field { flex: none; margin: var(--space-2xs); }
+.checkouts .results { max-height: 50dvh; padding: 0; }
+.checkouts .row .end { display: inline-flex; align-items: center; gap: var(--space-sm); flex: none; }
+.checkouts .agents { display: inline-flex; align-items: center; gap: var(--space-3xs); }
+.checkouts .agents svg { width: 13px; height: 13px; }
+
 /* Add Project: the path field, then the line that says what Enter does, from the core's plan. */
 .add-project .head svg { width: 15px; height: 15px; }
 .add-project .plan {

@@ -125,7 +125,7 @@ export class AttachedTerminal {
     t.open(host);
     const d = fit.proposeDimensions();
     t.dispose();
-    return { cols: d?.cols ?? 120, rows: d?.rows ?? 36 };
+    return { cols: d?.cols || 120, rows: d?.rows || 36 }; // none, or no number, in an element off the page
   }
 
   show(): void {

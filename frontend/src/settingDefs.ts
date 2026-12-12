@@ -21,6 +21,8 @@ export interface SettingDef {
   control: Control;
   /** A choice's values, with the names Settings shows. */
   choices: Choice[];
+  /** Old values that a settings file may still have, each with the choice it means now. */
+  retired: Readonly<Record<string, string>>;
   /** A number must be whole. */
   integer: boolean;
   min?: number;
@@ -43,6 +45,7 @@ interface Property {
   "x-group"?: unknown;
   "x-control"?: unknown;
   "x-unit"?: unknown;
+  "x-retired"?: unknown;
 }
 
 const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
@@ -59,13 +62,15 @@ export function readSchema(schema: unknown): SettingDef[] {
     if (!title || !group) continue;
     const values = Array.isArray(p.enum) ? p.enum.filter((v): v is string => typeof v === "string") : [];
     const labels = Array.isArray(p.enumItemLabels) ? p.enumItemLabels : [];
+    const retired = (p["x-retired"] ?? {}) as Record<string, string>;
     out.push({
       key,
       title,
       description: str(p.description) ?? "",
       group,
       control: controlOf(p, values.length > 0),
-      choices: values.map((value, i) => ({ value, label: str(labels[i]) ?? value })),
+      choices: values.map((value, i) => ({ value, label: str(labels[i]) ?? value })).filter((c) => !(c.value in retired)),
+      retired,
       integer: p.type === "integer",
       min: num(p.minimum),
       max: num(p.maximum),
@@ -90,9 +95,11 @@ export function groupsOf(defs: readonly SettingDef[]): string[] {
   return [...new Set(defs.map((d) => d.group))];
 }
 
-/** A setting's value in use: the settings', or its default. */
+/** A setting's value in use: the settings', an old value as the one it means now, or its default. */
 export function valueOf(def: SettingDef, settings: Readonly<Record<string, unknown>>): unknown {
-  return isSet(def, settings) ? settings[def.key] : def.default;
+  if (!isSet(def, settings)) return def.default;
+  const value = settings[def.key];
+  return typeof value === "string" ? (def.retired[value] ?? value) : value;
 }
 
 /** Whether the settings name a setting, and not its default alone. */

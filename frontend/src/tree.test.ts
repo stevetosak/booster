@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { BoardTask, Session, TreeAgent, TreeNode } from "./core";
-import { agent, node, session, thread, tree } from "./fixtures";
+import { agent, node, session, shell, thread, tree } from "./fixtures";
 import { agentMoves, changesText, footOf, nowOf, readDue, repositoryName, starterOf, subagentLines, taskText, threadText, tokensText, toolText, treeView, type TreeRow } from "./tree";
 
 const now = new Date("2026-12-12T11:00:00Z");
@@ -83,7 +83,7 @@ describe("who started a session", () => {
   const live: Session[] = [
     { ...session("m@infra:idle"), kalfaAgent: "infra", kalfaRole: "main", title: "Mail reports" },
     { ...session("q@infra:idle"), kalfaAgent: "infra", kalfaRole: "request", startedBy: "wm" },
-    { ...session("sh@infra"), title: "zsh" },
+    { ...shell("sh@infra"), title: "zsh" },
     { ...session("o@doma:idle"), title: "Other work" },
   ];
   const answer = tree([agent("infra", { main: "m", threads: [thread("r1", { session: "q" })] }), agent("work")]);

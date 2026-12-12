@@ -20,7 +20,7 @@ function sources(): Sources {
     sessions: feed.sessions,
     settings: settingDefs.map((def): SettingHit => ({ def, value: valueText(def, def.default), ...(def.control === "switch" ? { on: true } : {}) })),
     notes: [note("n1", "\n  make the notes   pane wider\nsecond line"), note("n2", "Board filter", new Date(2026, 11, 1, 21, 21).toISOString())],
-    actions: actionsAt({ group: true, project: true, code: true, session: false, agent: false, file: true }),
+    actions: actionsAt({ group: true, project: true, code: true, session: false, agent: false, file: true, shellKept: false }),
     files: { project: "booster", paths: ["internal/notes/notes.go", "frontend/src/NotesPane.tsx", "README.md"] },
   };
 }
@@ -120,14 +120,19 @@ test("firstLine", () => {
 describe("actionsAt", () => {
   const names = (p: Parameters<typeof actionsAt>[0]) => actionsAt(p).map((a) => a.name);
   test("the Board has the actions that work everywhere", () => {
-    const board = names({ group: false, project: false, code: false, session: false, agent: false, file: false });
+    const board = names({ group: false, project: false, code: false, session: false, agent: false, file: false, shellKept: false });
     expect(board).toContain("Switch Project");
     expect(board).toContain("Add a Project");
     expect(board).not.toContain("New session");
+    expect(board).toEqual(expect.arrayContaining(["Shells view", "Open a shell here"]));
+    expect(board).not.toContain("Let Shells follow the session");
     expect(board).not.toContain("Find in files");
   });
+  test("a pinned shell can follow again", () => {
+    expect(names({ group: false, project: false, code: false, session: false, agent: false, file: false, shellKept: true })).toContain("Let Shells follow the session");
+  });
   test("the code room has find in files and save, a terminal its scrollback", () => {
-    expect(names({ group: true, project: true, code: true, session: false, agent: false, file: true })).toEqual(expect.arrayContaining(["Find in files", "Save the files", "Close the file"]));
-    expect(names({ group: true, project: true, code: false, session: true, agent: true, file: false })).toEqual(expect.arrayContaining(["Search the scrollback", "End the session"]));
+    expect(names({ group: true, project: true, code: true, session: false, agent: false, file: true, shellKept: false })).toEqual(expect.arrayContaining(["Find in files", "Save the files", "Close the file", "Show another checkout"]));
+    expect(names({ group: true, project: true, code: false, session: true, agent: true, file: false, shellKept: false })).toEqual(expect.arrayContaining(["Search the scrollback", "End the session"]));
   });
 });

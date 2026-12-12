@@ -26,7 +26,7 @@
     },
     "sessions.kind": {
       "title": "New session starts",
-      "description": "What New session's menu has chosen when it opens, so that Enter starts it. A session for a note starts an agent: shell gives Claude Code there.",
+      "description": "What New session's menu has chosen when it opens, so that Enter starts it. An older file may say shell, which means Claude Code since the shells have a view of their own.",
       "type": "string",
       "enum": [
         "claude",
@@ -38,6 +38,14 @@
         "pi",
         "shell"
       ],
+      "enumDescriptions": [
+        "",
+        "",
+        "From before the Shells view: it means Claude Code now."
+      ],
+      "x-retired": {
+        "shell": "claude"
+      },
       "default": "claude",
       "x-group": "Agents"
     },
@@ -115,7 +123,7 @@
   "additionalProperties": false,
   "$defs": {
     "view": {
-      "description": "A view's id, such as agents, projects, files, changes, activity or ask. An id booster does not know is left out.",
+      "description": "A view's id, such as agents, projects, files, changes, activity, ask or shells. An id booster does not know is left out.",
       "type": "string",
       "minLength": 1
     },

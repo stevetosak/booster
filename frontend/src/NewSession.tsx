@@ -1,16 +1,16 @@
-import { Bot, Folder, GitBranch, Pi, Plus, SquareTerminal, type LucideIcon } from "lucide-react";
+import { Bot, Folder, GitBranch, Pi, Plus, type LucideIcon } from "lucide-react";
 import type { StartPlaces } from "./crew";
 import { useRef, useState, type KeyboardEvent } from "react";
-import type { Core, Kind, Session } from "./core";
+import type { AgentKind, Core, Session } from "./core";
 import { FolderLine, useFolders } from "./FolderField";
 import { firstText, parentOf, startDir } from "./folders";
 import { keepFocus, takeKey } from "./input";
 import { kindNames, shortDir } from "./model";
 import { Anchored, moved, useSelectedInView } from "./popup";
 
-const allKinds: Kind[] = ["claude", "pi", "shell"];
+const kinds: AgentKind[] = ["claude", "pi"];
 
-const kindIcons: Record<Kind, LucideIcon> = { claude: Bot, pi: Pi, shell: SquareTerminal };
+const kindIcons: Record<AgentKind, LucideIcon> = { claude: Bot, pi: Pi };
 
 interface Props {
   core: Pick<Core, "folders" | "recent" | "addProject">;
@@ -21,17 +21,17 @@ interface Props {
   /** The folder to offer first. */
   preferred?: string;
   home: string;
-  /** The session is for a note: only an agent can take it. */
+  /** The session is for a note, its first prompt. */
   forNote?: boolean;
-  /** What runs, chosen when the menu opens; the first kind when it cannot run here. */
-  firstKind?: Kind;
+  /** What runs, chosen when the menu opens. */
+  firstKind?: AgentKind;
   now: Date;
-  onStart(kind: Kind, dir: string): void;
+  onStart(kind: AgentKind, dir: string): void;
   onDismiss(): void;
 }
 
 /** How many sessions of a kind run in a checkout, or in Folders in a folder. */
-export function sessionsHere(sessions: Session[], kind: Kind, dir: string, inProject: boolean): number {
+export function sessionsHere(sessions: Session[], kind: AgentKind, dir: string, inProject: boolean): number {
   return sessions.filter((s) => s.kind === kind && (inProject ? s.worktree : s.dir) === dir).length;
 }
 
@@ -43,7 +43,6 @@ export function sessionsHere(sessions: Session[], kind: Kind, dir: string, inPro
  * Enter starts it.
  */
 export function NewSession({ core, from, sessions, preferred, home, forNote, firstKind, now, onStart, onDismiss }: Props) {
-  const kinds = forNote ? allKinds.filter((k) => k !== "shell") : allKinds;
   const [kind, setKind] = useState(() => Math.max(0, firstKind ? kinds.indexOf(firstKind) : 0));
   const places = from?.places;
   const folders = useFolders(core, home, firstText(preferred ?? home, home), !places);
@@ -55,7 +54,7 @@ export function NewSession({ core, from, sessions, preferred, home, forNote, fir
   const start = (k: number) => {
     if (dir && kinds[k]) onStart(kinds[k], dir);
   };
-  const here = (k: Kind) => (dir ? sessionsHere(sessions, k, dir, !!places) : 0);
+  const here = (k: AgentKind) => (dir ? sessionsHere(sessions, k, dir, !!places) : 0);
   const turn = (n: number, step: number) => (n + step + kinds.length) % kinds.length;
   const repository = !places && folders.rows[folders.at]?.repo && !folders.rows[folders.at].project;
   const hint = places

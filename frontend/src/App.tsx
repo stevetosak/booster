@@ -13,8 +13,9 @@ import { checkoutOf, emptyCheckout, isOutside, watchedFolders, type OpenFile } f
 import { CodeRoom, monacoEditors, type Spot } from "./codeRoom";
 import { CodeView } from "./CodeView";
 import { configPlace, settingsFile } from "./configFiles";
-import { crewOf, membersOf, seatOf, startPlaces } from "./crew";
-import { Core, CoreError, readParams, type AskQuote, type Kind, type Session, type ThemesState } from "./core";
+import { CheckoutButton, CheckoutPicker, pickerClass } from "./CheckoutPicker";
+import { checkoutsOf, crewOf, membersOf, seatOf, startPlaces } from "./crew";
+import { Core, CoreError, readParams, type AgentKind, type AskQuote, type Project, type Session, type ThemesState } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog, SendDialog } from "./dialogs";
 import { Events } from "./events";
 import type { Row, SettingHit } from "./everywhere";
@@ -25,13 +26,13 @@ import { keepFocus, takeKey } from "./input";
 import { Kept, keptElement } from "./Kept";
 import { commandOf, DoubleShift, type Command } from "./keys";
 import { isOpen, layoutSetting, move as moveView, readLayout, resize, serves, slotOf, toggle, type Layout, type Sizes } from "./layout";
-import { needsConfirm, neighbor, placeOf, reachOf, shortDir, stateCounts, tabTitle, type Group } from "./model";
+import { checkoutName, needsConfirm, neighbor, reachOf, shortDir, stateCounts, tabTitle, type Group } from "./model";
 import { NewSession } from "./NewSession";
 import { Menu, Overlay, type MenuItem } from "./popup";
 import { agentsFor, contextOf, openCounts, projectFor } from "./notes";
 import { wails } from "./platform";
 import { TerminalPool } from "./pool";
-import { routeShellKey, terminalInput, type KeyOwner } from "./shellKeys";
+import { routeShellKey, terminalInput, type KeyOwner, type ShellKey } from "./shellKeys";
 import { Rail } from "./Rail";
 import { Recent, type FileAt } from "./Recent";
 import { Region } from "./Region";
@@ -39,6 +40,9 @@ import { SearchBar } from "./SearchBar";
 import { SearchEverywhere } from "./SearchEverywhere";
 import { Settings } from "./settings";
 import { pageSettings, settingDefs } from "./pageSettings";
+import { placeOfShell } from "./shells";
+import { ShellsTool } from "./ShellsTool";
+import { useShells } from "./useShells";
 import { valueOf, valueText } from "./settingDefs";
 import { SettingsFile } from "./SettingsFile";
 import { SettingsPlace } from "./SettingsPlace";
@@ -51,10 +55,10 @@ import { AddProject } from "./AddProject";
 import { addProjectText } from "./folders";
 import { RoomBar } from "./RoomBar";
 import { beside, sessionMenu, type SessionCommand } from "./sessionMenu";
-import { setCurrentLook, terminalTheme, type AttachState, type TerminalLook } from "./terminal";
+import { setCurrentLook, terminalTheme, type AttachedTerminal, type AttachState, type TerminalLook } from "./terminal";
 import { TopBar } from "./TopBar";
 import { treeView } from "./tree";
-import { checkoutSession, chosenOf, codePlace, currentGroup, currentSession, groups, initial, projectPlace, reduce, roomOf, shownSession, viewPlace, type ProjectPlace } from "./ui";
+import { agentsGroup, agentsSession, codePlace, currentGroup, currentSession, followedPlace, groups, initial, placeIn, projectPlace, reduce, roomOf, shownSession, viewPlace, type ProjectPlace } from "./ui";
 import { useAgentsTree } from "./useAgentsTree";
 import { useConfigRoom } from "./useConfigRoom";
 import { UsagesPopup } from "./UsagesPopup";
@@ -79,6 +83,7 @@ interface Draft {
 }
 
 const noDraft: Draft = { project: "", text: "", context: "" };
+const noProjects: Project[] = [];
 
 /** The page's storage can be missing; a draft then lives as long as the page. */
 function stored(key: string): string {
@@ -117,6 +122,11 @@ function storedFolded(): ReadonlySet<string> {
     // nothing kept yet
   }
   return new Set([foldersGroup]);
+}
+
+/** The Shells view has the keys: a shell in it, its tabs or its offer. */
+function keysInShells(): boolean {
+  return !!document.activeElement?.closest(".shells-tool");
 }
 
 /**
@@ -181,12 +191,14 @@ export function App() {
   const layout = useMemo(() => readLayout(prefs.settings.layout), [prefs.settings.layout]);
   const slotPlace = viewPlace(ui);
   const shows = (id: ViewId) => isOpen(layout, slotPlace, id, !!projectAt);
+  /** The agents' sessions; the Operator's shells are in the Shells view. */
   const sessions = useMemo(() => ui.feed?.sessions ?? [], [ui.feed]);
+  const everySession = useMemo(() => [...sessions, ...ui.shells], [sessions, ui.shells]);
   /** The core's Agents tree, which the Agents and Activity views and the agents' room share. */
   const agents = useAgentsTree(core, prefs.ready && (room === "agents" || shows("agents") || shows("activity")), connected, ui.feed);
   const tree = useMemo(() => agents.tree && treeView(agents.tree, sessions), [agents.tree, sessions]);
   /** The sessions of the Agent whose room it is, which stays the same on the Board and in the code room. */
-  const crew = useMemo(() => crewOf(tree, currentGroup(ui), currentSession(ui)), [tree, ui]);
+  const crew = useMemo(() => crewOf(tree, agentsGroup(ui), agentsSession(ui)), [tree, ui]);
   const members = useMemo(() => membersOf(crew), [crew]);
   /** Whose questions stand on top of the Activity feed: the Agent's sessions, or all that no Agent owns. */
   const followed = useMemo(() => (crew.agent || !tree ? members : tree.folders.rows.map((r) => r.session)), [crew, tree, members]);
@@ -205,6 +217,23 @@ export function App() {
   const watching = treeAt ? watchedFolders(checkout).join("\n") : "";
   const changes = changesAt(codeState.changes, projectAt?.dir);
   const changeTotals = changes && totals(changes);
+  const shellsOpen = prefs.ready && shows("shells");
+  const shells = useShells({
+    core,
+    platform: wails,
+    shells: ui.feed && ui.shells,
+    projects: ui.feed?.projects ?? noProjects,
+    home: params.home,
+    followed: followedPlace(ui, params.home),
+    open: shellsOpen,
+    onError: setError,
+  });
+  const { terminals: shellTerminals, takeKeys: shellsTakeKeys, pick: pickShell, openHere: openShellHere, follow: followShells } = shells;
+  const shownShell = shells.shown.shell;
+  /** The Shells view had the keys last, which a dialog over the window does not change: it gets them back. */
+  const inShells = useRef(false);
+  /** The scrollback search of the shown shell is open. */
+  const [shellSearch, setShellSearch] = useState(false);
 
   useEffect(() => store(draftKey, draft.text.trim() ? JSON.stringify(draft) : ""), [draft]);
 
@@ -240,7 +269,8 @@ export function App() {
     const look: TerminalLook = { theme: terminalTheme(theme?.terminal ?? {}), fontSize: page.terminalFontSize, scrollback: page.scrollback };
     if (pool.current) pool.current.setLook(look);
     else setCurrentLook(look);
-  }, [theme, page.terminalFontSize, page.scrollback]);
+    shellTerminals.setLook(look);
+  }, [theme, page.terminalFontSize, page.scrollback, shellTerminals]);
 
   useEffect(() => {
     for (const r of [code, config.room]) r.setPrefs({ autosave: page.autosave, serverIdle: page.serverIdle });
@@ -255,21 +285,40 @@ export function App() {
   // Undo and redo, which the shell takes before the page: the editor's, the program's, or a text field's.
   const shownKind = shown?.kind;
   useEffect(() => {
-    const terminal: KeyOwner = {
+    const terminal = (shown: () => AttachedTerminal | undefined, kind: Session["kind"] | undefined): KeyOwner => ({
       take: (k) => {
-        const t = pool.current?.shown();
-        if (!t?.hasKeys() || !shownKind) return false;
-        const data = terminalInput(shownKind, k);
+        const t = shown();
+        if (!t?.hasKeys() || !kind) return false;
+        const data = terminalInput(kind, k);
         if (data) t.input(data);
         return true;
       },
+    });
+    const owners = [{ take: (k: ShellKey) => code.edit(k) || config.room.edit(k) }, terminal(() => pool.current?.shown(), shownKind), terminal(shellTerminals.shown, "shell")];
+    return wails.onShellKey((key) => routeShellKey(key, owners, (k) => document.execCommand(k)));
+  }, [code, config.room, shownKind, shellTerminals]);
+
+  useEffect(() => {
+    const onFocus = (ev: FocusEvent) => {
+      const at = ev.target instanceof Element ? ev.target : null;
+      if (at?.closest(".window")) inShells.current = at.closest(".shells-tool") !== null;
     };
-    return wails.onShellKey((key) => routeShellKey(key, [{ take: (k) => code.edit(k) || config.room.edit(k) }, terminal], (k) => document.execCommand(k)));
-  }, [code, config.room, shownKind]);
+    window.addEventListener("focusin", onFocus);
+    return () => window.removeEventListener("focusin", onFocus);
+  }, []);
+
+  // Another session or room that the Operator chose takes the keys from the Shells view; one that shows because a session ended does not.
+  const before = useRef({ session: null as string | null, room });
+  useLayoutEffect(() => {
+    const { session, room: from } = before.current;
+    before.current = { session: shown?.id ?? null, room };
+    const ended = session !== null && !sessions.some((s) => s.id === session);
+    if (room && (room !== from || (shown && shown.id !== session && !ended))) inShells.current = false;
+  }, [shown, room, sessions]);
 
   useLayoutEffect(() => {
-    pool.current?.sync(ui.feed?.sessions.map((s) => s.id) ?? [], shown?.id ?? null);
-  }, [ui.feed, shown?.id]);
+    pool.current?.sync(sessions.map((s) => s.id), shown?.id ?? null, !inShells.current);
+  }, [sessions, shown?.id]);
 
   useEffect(() => {
     if (ui.feed) store(groupKey, ui.group);
@@ -341,17 +390,30 @@ export function App() {
     if (usagesId !== undefined) dispatch({ type: "dialog", dialog: { kind: "usages" } });
   }, [usagesId]);
 
-  /** Gives the keys back to the program, or to the editor. */
-  const keysBack = useCallback(() => {
+  /** Gives the keys to the room: to its session's program, or to the editor. */
+  const keysToRoom = useCallback(() => {
     if (inCode) code.focus();
     else if (editingConfig) config.room.focus();
     else pool.current?.shown()?.focus();
   }, [inCode, code, editingConfig, config.room]);
+  /** Gives the keys back to what had them: the shell, or the room. */
+  const keysBack = useCallback(() => {
+    if (!inShells.current || !shellTerminals.focus()) keysToRoom();
+  }, [shellTerminals, keysToRoom]);
 
   // A dialog or the search that closes gives the keys back.
   useEffect(() => {
     if (!ui.dialog && !ui.search) keysBack();
   }, [ui.dialog, ui.search, shown?.id, keysBack]);
+
+  // The shell that had the keys ended: the one in its place takes them, else the room.
+  const settled = !shells.starting;
+  useEffect(() => {
+    if (settled && inShells.current && shellsOpen && document.activeElement === document.body) keysBack();
+  }, [shownShell?.id, settled, shellsOpen, keysBack]);
+
+  // The search is of one shell.
+  useEffect(() => setShellSearch(false), [shownShell?.id, shellsOpen]);
 
   const attempt = useCallback((what: Promise<unknown>) => {
     setError("");
@@ -436,11 +498,12 @@ export function App() {
     [attempt],
   );
 
-  /** The session whose name is a field now: in its row of the tree, else in the room's bar while it is on the screen. */
+  /** The session whose name is a field now: in its row of the tree, else in the room's bar while it is on the screen; a shell's in its tab. */
   const renaming = ui.dialog?.kind === "rename" ? ui.dialog.session : null;
-  const inTree = useCallback((id: string) => isOpen(layout, slotPlace, "agents", false) && hasRow(tree, sessions, folded, id), [layout, slotPlace, tree, sessions, folded]);
+  const inTree = useCallback((id: string) => isOpen(layout, slotPlace, "agents", false) && hasRow(tree, folded, id), [layout, slotPlace, tree, folded]);
   const renamedInTree = renaming !== null && inTree(renaming);
-  const renameNowhere = renaming !== null && !renamedInTree && renaming !== shown?.id;
+  const renamedInShells = shellsOpen && ui.shells.some((s) => s.id === renaming);
+  const renameNowhere = renaming !== null && !renamedInTree && !renamedInShells && renaming !== shown?.id;
   useEffect(() => {
     if (renameNowhere) dispatch({ type: "dialog", dialog: null, only: "rename" });
   }, [renameNowhere]);
@@ -448,7 +511,7 @@ export function App() {
   /** The rename ends: a changed name goes to the core. */
   const renamed = (id: string, name: string | null) => {
     dispatch({ type: "dialog", dialog: null, only: "rename" });
-    const s = sessions.find((s) => s.id === id);
+    const s = everySession.find((s) => s.id === id);
     const next = name?.trim();
     if (s && next !== undefined && next !== (s.name ?? "")) attempt(core.rename(id, next));
   };
@@ -458,7 +521,7 @@ export function App() {
     dispatch({ type: "dialog", dialog: null });
     switch (c) {
       case "rename":
-        if (!inTree(s.id)) dispatch({ type: "session", id: s.id }); // the bar has the field
+        if (s.kind !== "shell" && !inTree(s.id)) dispatch({ type: "session", id: s.id }); // the bar has the field
         return dispatch({ type: "dialog", dialog: { kind: "rename", session: s.id } });
       case "close":
         return close(s);
@@ -493,19 +556,15 @@ export function App() {
 
   /**
    * Shows a file of any Project's checkout in the code room, as it is, at a
-   * spot, or as its review. The room reaches a checkout through a session in
-   * it, unless the room shows that checkout already.
+   * spot, or as its review. A session in that checkout is chosen with it,
+   * unless the room shows the checkout already.
    */
   const openFile = useCallback(
     (f: FileAt, how: { review?: boolean; at?: Spot } = {}) => {
       const group = groups(ui).find((g) => g.key === f.project);
-      const reach = group && reachOf(group, ui.atMain === group.key ? null : chosenOf(ui, group), f.dir);
+      const reach = group && reachOf(group, placeIn(ui, group).dir, f.dir);
       if (!group || !reach) {
-        setError(
-          group
-            ? `${f.path} is in ${shortHome(f.dir)}, where no session works now: the code room shows the checkout of a session, or the Project's main one.`
-            : `The Project ${f.project} is not there any more.`,
-        );
+        setError(group ? `${f.path} is in ${shortHome(f.dir)}, which is no checkout of ${f.project} any more.` : `The Project ${f.project} is not there any more.`);
         return;
       }
       dispatch({ type: "code", group: group.key, ...reach });
@@ -539,7 +598,7 @@ export function App() {
     [attempt],
   );
 
-  const create = (kind: Kind, dir: string) => {
+  const create = (kind: AgentKind, dir: string) => {
     const note = ui.dialog?.kind === "new" ? ui.dialog.note : undefined;
     dispatch({ type: "dialog", dialog: null });
     const size = pool.current!.measure();
@@ -561,6 +620,34 @@ export function App() {
     setTreeKeys(true);
   }, [layout, slotPlace, toggleView, keysBack]);
 
+  /** The Shells view from its key, in the same way; a place with no shell offers one, and the offer takes the keys. */
+  const shellsKey = useCallback(() => {
+    if (shellsOpen && keysInShells()) {
+      inShells.current = false;
+      toggleView("shells", false);
+      return keysToRoom();
+    }
+    toggleView("shells", true);
+    shellsTakeKeys();
+  }, [shellsOpen, toggleView, keysToRoom, shellsTakeKeys]);
+
+  // Search Everywhere, `booster show` and `booster new` show a shell in its view.
+  const shellToShow = useRef<object | null>(null);
+  useEffect(() => {
+    if (!prefs.ready || !ui.shell || ui.shell === shellToShow.current) return;
+    shellToShow.current = ui.shell;
+    const shell = ui.shells.find((s) => s.id === ui.shell!.id);
+    if (!shell) return;
+    toggleView("shells", true);
+    pickShell({ place: placeOfShell(shell), shell });
+  }, [prefs.ready, ui.shell, ui.shells, toggleView, pickShell]);
+
+  /** Opens the list of the code room's checkouts under its button. */
+  const openCheckouts = () => {
+    const button = document.querySelector(`.${pickerClass}`)?.getBoundingClientRect();
+    if (button) dispatch({ type: "dialog", dialog: { kind: "checkout", x: button.left, y: button.bottom + 4 } });
+  };
+
   /** Selected code in the code room starts a new question about it; with none, Ask about code opens and takes the keys, or folds. */
   const askAbout = useCallback(() => {
     if (!projectAt) return;
@@ -578,22 +665,28 @@ export function App() {
 
   const run = useCallback(
     (c: Command) => {
+      // With the keys in the Shells view, the terminal's commands are the shell's.
+      const shell = keysInShells() ? shownShell : undefined;
+      const terminal = shell === undefined ? pool.current?.shown() : shellTerminals.shown();
       switch (c.do) {
         case "addProject":
           return openAdd();
         case "switch":
           return dispatch({ type: "dialog", dialog: { kind: "switch" } });
         case "new":
-          return openNew(ui.group, checkoutSession(ui)?.worktree);
-        case "rename":
-          return shown && dispatch({ type: "dialog", dialog: { kind: "rename", session: shown.id } });
+          return openNew(ui.group, projectPlace(ui)?.dir);
+        case "rename": {
+          const named = shell === undefined ? shown : shell;
+          return named && dispatch({ type: "dialog", dialog: { kind: "rename", session: named.id } });
+        }
         case "close":
+          if (shell !== undefined) return shell && close(shell);
           if (editingConfig) return void config.back();
           return inCode ? closeFile(code.checkout()?.active ?? null) : shown && close(shown);
         case "copy":
-          return void pool.current?.shown()?.copy();
+          return void terminal?.copy();
         case "paste":
-          return void pool.current?.shown()?.paste();
+          return void terminal?.paste();
         case "tab":
           return inCode ? code.tab(c.index) : toSession(seatOf(crew, c.index)?.id);
         case "step":
@@ -605,7 +698,14 @@ export function App() {
         case "room":
           return dispatch({ type: "room" });
         case "view":
-          return c.view === "ask" ? askAbout() : c.view === "agents" ? agentsKey() : toggleView(c.view);
+          return c.view === "ask" ? askAbout() : c.view === "agents" ? agentsKey() : c.view === "shells" ? shellsKey() : toggleView(c.view);
+        case "shell":
+          toggleView("shells", true);
+          return openShellHere();
+        case "followSession":
+          return followShells(true);
+        case "checkout":
+          return openCheckouts();
         case "resetLayout":
           return resetLayout();
         case "settings":
@@ -625,13 +725,14 @@ export function App() {
         case "recent":
           return dispatch({ type: "dialog", dialog: { kind: c.do } });
         case "search":
-          // Find in files in the code room; in the agents' room, the terminal's scrollback.
+          // The scrollback of the shell with the keys; find in files in the code room; in the agents' room, the terminal's scrollback.
+          if (shell !== undefined) return setShellSearch(shell !== null && !shellSearch);
           return inCode ? dispatch({ type: "dialog", dialog: { kind: "find" } }) : dispatch({ type: "search" });
         case "nextWaiting":
           return dispatch({ type: c.do });
       }
     },
-    [ui, shown, crew, members, close, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey],
+    [ui, shown, crew, members, close, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, followShells],
   );
 
   useEffect(() => {
@@ -640,13 +741,16 @@ export function App() {
       if (!c) return;
       // In a dialog's field the browser's own copy and paste work.
       if (ui.dialog && (c.do === "copy" || c.do === "paste")) return;
+      // The editor has the keys, or a terminal: the room's, or a shell over either room.
+      const inEditor = (inCode || editingConfig) && !keysInShells();
+      const inFile = inCode && inEditor;
       // The terminal's keys belong to an editor on the screen, and Ctrl+S to the program in a terminal.
-      if (inCode || editingConfig ? ["copy", "paste", "rename"].includes(c.do) : c.do === "save") return;
+      if (inEditor ? ["copy", "paste", "rename"].includes(c.do) : c.do === "save") return;
       // Ctrl+E is the program's in a terminal; in Recent the key that opened it moves down.
-      if (c.do === "recent" && ((!inCode && !ev.shiftKey) || ui.dialog?.kind === "recent")) return;
+      if (c.do === "recent" && ((!inFile && !ev.shiftKey) || ui.dialog?.kind === "recent")) return;
       // F7 and F4 are the window's only in a review, back and forward only in the code room.
-      if ((c.do === "change" || c.do === "edit") && (ui.dialog || !inCode || !code.reviewing())) return;
-      if (c.do === "travel" && (ui.dialog || !inCode)) return;
+      if ((c.do === "change" || c.do === "edit") && (ui.dialog || !inFile || !code.reviewing())) return;
+      if (c.do === "travel" && (ui.dialog || !inFile)) return;
       ev.preventDefault();
       ev.stopPropagation(); // before the terminal sends it to the program
       if (!ev.repeat || c.do === "step" || c.do === "change" || c.do === "travel") run(c);
@@ -691,10 +795,10 @@ export function App() {
 
   const all = groups(ui);
   const counts = stateCounts(sessions);
-  const place = group && room ? placeOf(group, checkoutSession(ui)) : { branch: "", dir: "" };
+  const place = group && room ? placeIn(ui, group) : { branch: "", dir: "" };
   const active = checkout.files.find((f) => f.path === checkout.active);
   const dialog = ui.dialog;
-  const about = dialog && "session" in dialog ? sessions.find((s) => s.id === dialog.session) : undefined;
+  const about = dialog && "session" in dialog ? everySession.find((s) => s.id === dialog.session) : undefined;
   const dismiss = () => dispatch({ type: "dialog", dialog: null });
   /** The checkouts that New session offers; a note goes to a session in its own Project. */
   const startOf = (d: { group: string; dir?: string; note?: string }) => {
@@ -791,7 +895,8 @@ export function App() {
       onMenu: (at) => openViewMenu(id, at),
       onFold: () => {
         toggleView(id, false);
-        if (id === "ask") keysBack();
+        if (id === "shells") inShells.current = false;
+        if (id === "ask" || id === "shells") keysBack();
       },
     };
     switch (id) {
@@ -804,7 +909,7 @@ export function App() {
               tree={agents.tree}
               view={tree}
               error={agents.error}
-              live={sessions}
+              live={everySession}
               home={params.home}
               onBoard={onBoard}
               current={shown?.id ?? null}
@@ -816,13 +921,13 @@ export function App() {
               onToBoard={toBoard}
               onSession={(id) => {
                 dispatch({ type: "session", id });
-                if (id === shown?.id) keysBack(); // another session takes the keys when it shows
+                if (id === shown?.id) keysToRoom(); // another session takes the keys when it shows
               }}
               renaming={renamedInTree ? renaming : null}
               onRenamed={renamed}
               onMenu={(id, at) => dispatch({ type: "dialog", dialog: { kind: "sessionMenu", session: id, x: at.x, y: at.y } })}
               onRepository={(project) => {
-                dispatch({ type: "code", group: project, main: true });
+                dispatch({ type: "code", group: project, dir: ui.feed?.projects.find((p) => p.name === project)?.dir });
                 code.focus();
               }}
               onProjects={() => toggleView("projects", true)}
@@ -894,6 +999,25 @@ export function App() {
               live={sessions}
               home={params.home}
               onSession={(id) => dispatch({ type: "session", id })}
+            />
+          </Region>
+        );
+      case "shells":
+        return (
+          <Region name="Shells" onReload={reload}>
+            <ShellsTool
+              frame={frame}
+              shells={shells}
+              renaming={renamedInShells ? renaming : null}
+              onRenamed={renamed}
+              onMenu={(id, at) => dispatch({ type: "dialog", dialog: { kind: "sessionMenu", session: id, x: at.x, y: at.y } })}
+              onClose={close}
+              onLeave={keysToRoom}
+              searching={shellSearch}
+              onSearchClose={() => {
+                setShellSearch(false);
+                keysBack();
+              }}
             />
           </Region>
         );
@@ -1049,6 +1173,7 @@ export function App() {
                 <CodeView
                   checkout={checkout}
                   editor={codeState}
+                  picker={codeAt && group?.project && <CheckoutButton name={checkoutName(group.project, codeAt.dir, codeAt.branch)} dir={shortHome(codeAt.dir)} open={dialog?.kind === "checkout"} onOpen={openCheckouts} />}
                   changes={changes}
                   room={code}
                   host={editorHost}
@@ -1128,10 +1253,10 @@ export function App() {
           <SearchEverywhere
             sources={{
               groups: all,
-              sessions,
+              sessions: everySession,
               notes,
               settings: settingHits,
-              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode, session: !!shown, agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active }),
+              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode, session: !!shown, agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept }),
             }}
             files={projectAt ? { project: projectAt.project, load: () => core.paths(projectAt.project, projectAt.dir) } : null}
             symbols={
@@ -1274,6 +1399,19 @@ export function App() {
             onDismiss={dismiss}
           />
         )}
+        {dialog?.kind === "checkout" && codeAt && group?.project && (
+          <CheckoutPicker
+            at={{ x: dialog.x, y: dialog.y }}
+            of={crew.agent?.name ?? codeAt.project}
+            rows={checkoutsOf(group.project, crew.agent, ui.feed?.projects ?? noProjects, sessions)}
+            shown={codeAt.dir}
+            onPick={(row) => {
+              inShells.current = false; // the editor takes the keys
+              dispatch({ type: "code", group: row.project, dir: row.dir, pick: true });
+            }}
+            onDismiss={dismiss}
+          />
+        )}
         {dialog?.kind === "viewMenu" && (
           <Menu label={`Move ${viewOf(dialog.view).title}`} caption={`Move ${viewOf(dialog.view).title} to`} at={{ x: dialog.x, y: dialog.y }} items={viewMenu(dialog.view)} onDismiss={dismiss} />
         )}
@@ -1367,7 +1505,7 @@ function Empty({ group, hasProjects, onNew }: { group: Group; hasProjects: boole
   return (
     <div className="empty-state whole">
       <strong>No sessions in {group.name}.</strong>
-      <span>{group.project ? "Ctrl+Shift+T starts an agent or a shell in one of its checkouts." : "Ctrl+Shift+T starts an agent or a shell in a folder outside every Project."}</span>
+      <span>{group.project ? "Ctrl+Shift+T starts an agent in one of its checkouts." : "Ctrl+Shift+T starts an agent in a folder outside every Project."}</span>
       {!hasProjects && (
         <span>
           No Projects yet. <code>booster project import ~/Projects/Active</code> adds each repository of a folder.

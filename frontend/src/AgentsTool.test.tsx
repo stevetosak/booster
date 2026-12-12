@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { AgentsTool, foldersGroup, hasRow } from "./AgentsTool";
 import type { AgentsTree, Core, Session } from "./core";
-import { session } from "./fixtures";
+import { session, shell } from "./fixtures";
 import type { FrameOf } from "./Slots";
 import { treeView } from "./tree";
 import { TreeCard, type CardOf } from "./TreeCard";
@@ -72,16 +72,8 @@ describe("the Agents tree", () => {
     expect(text).toContain("Folders");
   });
 
-  const shell = { ...session("s@infra"), title: "me@host: ~/infra" };
-
-  test("the running shells are at the foot, also with no Agents and with no tree", () => {
-    const more = { live: [...live, shell] };
-    const foot = ["Shells", "infra", "infra"]; // its folder's name, then its Project
-    for (const t of [tree, { ...tree, agents: [], folders: [] }, null]) {
-      const text = says(html(t, [], null, "", more)).filter((x) => x !== "a thread file is bad" && x !== "Read again");
-      expect(text.slice(-3)).toEqual(foot);
-    }
-    expect(says(html(tree))).not.toContain("Shells");
+  test("a running shell has no row: it is in the Shells view", () => {
+    expect(html(tree, [], null, "", { live: [...live, shell("s@infra")] })).toBe(html(tree));
   });
 
   test("the renamed session has a field in its row, the main one in the header", () => {
@@ -94,13 +86,13 @@ describe("the Agents tree", () => {
   });
 
   test("a session has a row unless its group is folded or a thread's heading stands for it", () => {
-    const all = [...live, shell, { ...session("q@infra:idle"), kalfaRole: "request" as const }];
+    const all = [...live, { ...session("q@infra:idle"), kalfaRole: "request" as const }];
     const t: AgentsTree = { ...tree, agents: [{ ...tree.agents[0], threads: [{ ...tree.agents[0].threads[0], session: "q" }] }] };
-    const rows = (folded: string[]) => all.filter((s) => hasRow(treeView(t, all), all, new Set(folded), s.id)).map((s) => s.id).join("");
-    expect(rows([])).toBe("mwyfs");
-    expect(rows(["infra"])).toBe("mfs");
-    expect(rows([foldersGroup])).toBe("mwys");
-    expect(hasRow(null, all, new Set(), "s")).toBe(true);
+    const rows = (folded: string[]) => all.filter((s) => hasRow(treeView(t, all), new Set(folded), s.id)).map((s) => s.id).join("");
+    expect(rows([])).toBe("mwyf");
+    expect(rows(["infra"])).toBe("mf");
+    expect(rows([foldersGroup])).toBe("mwy");
+    expect(hasRow(null, new Set(), "m")).toBe(false);
   });
 
   test("says why there is no tree", () => expect(says(html(null, [], null, "core gone"))).toContain("The Agents cannot be read: core gone"));

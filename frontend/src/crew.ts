@@ -1,7 +1,7 @@
 /** The sessions of the agents' room: whose room it is, and the order in which the keys move among them. No DOM, no React. */
 
 import type { Project, Session, TreeAgent } from "./core";
-import { placesOf, type Group, type Place } from "./model";
+import { checkoutName, placesOf, type Group, type Place } from "./model";
 import type { TreeGroup, TreeView } from "./tree";
 
 export interface Crew {
@@ -15,8 +15,8 @@ export interface Crew {
 
 /**
  * The crew of a session, or of a group with none chosen. A session that the
- * tree has not placed (a shell, or one that just started) belongs to the Agent
- * it names, else to the owner of its Project.
+ * tree has not placed, since it just started, belongs to the Agent it names,
+ * else to the owner of its Project.
  */
 export function crewOf(view: TreeView | null, group: Group | null, session: Session | null): Crew {
   const owner = ownerOf(view, group, session);
@@ -68,7 +68,37 @@ export interface StartPlaces {
 export function startPlaces(group: Group | null, agent: TreeAgent | undefined, projects: readonly Project[], preferred: string | undefined): StartPlaces | null {
   const own = group?.project;
   if (!own) return null;
-  const others = (agent?.repositories ?? []).flatMap((r) => projects.find((p) => p.name === r.project && p.name !== own.name) ?? []);
+  const others = repositoriesOf(agent, projects).filter((p) => p.name !== own.name);
   if (!agent || others.length === 0) return { name: agent?.name ?? own.name, places: placesOf(own, preferred) };
   return { name: agent.name, places: [own, ...others].flatMap((p) => placesOf(p, preferred).map((place) => ({ ...place, repository: p.name }))) };
+}
+
+/** The Projects of an Agent's repositories, in the registry's order. */
+function repositoriesOf(agent: TreeAgent | undefined, projects: readonly Project[]): Project[] {
+  return (agent?.repositories ?? []).flatMap((r) => projects.find((p) => p.name === r.project) ?? []);
+}
+
+/** A checkout that the code room can show. */
+export interface CheckoutRow {
+  project: string;
+  dir: string;
+  /** Its branch, or its folder's name with none. */
+  branch: string;
+  /** "booster", or "booster · feat/shells". */
+  name: string;
+  /** How many agents run in it. */
+  agents: number;
+}
+
+/**
+ * The checkouts that the code room's picker lists: those of every repository of
+ * the Agent, or of the Project on the screen when no Agent owns it, the main
+ * one of each first. The order stays the same whichever one the room shows.
+ */
+export function checkoutsOf(own: Project, agent: TreeAgent | undefined, projects: readonly Project[], sessions: readonly Session[]): CheckoutRow[] {
+  const owned = repositoriesOf(agent, projects);
+  const all = owned.some((p) => p.name === own.name) ? owned : [own, ...owned];
+  return all.flatMap((p) =>
+    placesOf(p, p.dir).map(({ dir, label }): CheckoutRow => ({ project: p.name, dir, branch: label, name: checkoutName(p, dir, label), agents: sessions.filter((s) => s.worktree === dir).length })),
+  );
 }
