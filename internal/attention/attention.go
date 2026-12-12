@@ -16,7 +16,8 @@ import (
 )
 
 // Notice is one thing to tell. A session has at most one, so a new one takes
-// the place of the last.
+// the place of the last. A notice of no session ("") opens nothing and stays
+// beside the others.
 type Notice struct {
 	Session string
 	Title   string
@@ -178,6 +179,21 @@ func noticeOf(s feed.Session) Notice {
 		n.Body += " waits"
 	}
 	return n
+}
+
+// NotDelivered tells of the prompts that waited in a session whose program
+// ended, since no one else knows of them. It is of no session, as that one is
+// gone, and what is told of a session goes with it.
+func NotDelivered(s session.Info) Notice {
+	what := "a prompt was not delivered"
+	if n := s.Waiting.Count; n > 1 {
+		what = fmt.Sprintf("%d prompts were not delivered, the first", n)
+	}
+	return Notice{
+		Title:  cmp.Or(s.Name, s.Title, filepath.Base(s.Dir)),
+		Body:   fmt.Sprintf("%s ended; %s: %s", agentName(s.Kind), what, s.Waiting.First),
+		Urgent: true,
+	}
 }
 
 func agentName(k session.Kind) string {

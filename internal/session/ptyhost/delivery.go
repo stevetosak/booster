@@ -1,7 +1,9 @@
 package ptyhost
 
 import (
+	"fmt"
 	"log"
+	"strings"
 	"sync"
 	"time"
 
@@ -9,13 +11,15 @@ import (
 	"github.com/stevetosak/booster/internal/session"
 )
 
-// A prompt typed while the agent works lands inside its turn, and one typed
-// while it asks the Operator can answer the question. So a prompt sent as the
-// agent's next turn waits in its session until the agent is idle and quiet,
-// and each one typed must be taken (a turn or a conversation begun, or the
-// agent busy again) before the next one follows. A close may wait in the same
-// line: the program ends once its agent's turn has ended and no background
-// task runs, so a session can be closed from inside its own turn.
+// A prompt typed while the agent works lands inside its turn, one typed while
+// it asks the Operator can answer the question, and one typed while the
+// Operator writes joins their text and sends it. So a prompt sent as the
+// agent's next turn waits in its session until the agent is idle and quiet and
+// its input is empty (see input.go), and each one typed must be taken (a turn
+// or a conversation begun, or the agent busy again) before the next one
+// follows. A close may wait in the same line: the program ends once its
+// agent's turn has ended and no background task runs, so a session can be
+// closed from inside its own turn.
 
 // deliveryTiming is how a session paces the prompts that wait in it.
 type deliveryTiming struct {
@@ -39,11 +43,21 @@ const maxWaiting = 32
 // delivery is a session's queue of prompts for its agent's next turns.
 type delivery struct {
 	timing deliveryTiming
+	// changed, when set, runs after the queue or the reason it waits changed,
+	// with whether the queue did; no lock of the session is held.
+	changed func(queue bool)
+
+	// typing is held while something is written into the program, so that a
+	// key of the Operator's comes before a prompt is looked at or after its
+	// Enter. It is taken before mu, which is never held during a write.
+	typing sync.Mutex
 
 	mu      sync.Mutex
 	waiting []waitingPrompt
-	typed   *typedPrompt // the last prompt typed, until the agent takes it
-	polling bool         // deliverWaiting runs
+	reason  session.WaitReason // why the first one waited at the last look
+	typed   *typedPrompt       // the last prompt typed, until the agent takes it
+	polling bool               // deliverWaiting runs
+	failing bool               // the first one could not be typed, and the log has it
 }
 
 type waitingPrompt struct {
@@ -66,92 +80,261 @@ func (p typedPrompt) taken(a agentstate.Activity, now time.Time, grace time.Dura
 // deliver types p at once, or keeps it for the agent's next turn when p asks
 // for that and the agent is not ready or other prompts wait before it.
 func (s *ptySession) deliver(p session.Prompt) (session.Delivery, error) {
-	if s.agent == nil {
-		return session.Delivery{}, s.prompt(p.Text, p.Submit)
-	}
 	d := &s.delivery
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	if !p.WhenIdle || len(d.waiting) == 0 && d.ready(s.agent.Activity(), time.Now()) {
-		return session.Delivery{}, d.typeNow(s, p.Text, p.Submit)
+	d.typing.Lock()
+	defer d.typing.Unlock()
+	if s.agent == nil {
+		paste, err := s.pasteOf(p.Text)
+		if err != nil {
+			return session.Delivery{}, err
+		}
+		return session.Delivery{}, s.typePaste(paste, p.Submit)
 	}
-	if len(d.waiting) >= maxWaiting {
-		return session.Delivery{}, session.ErrQueueFull
+	if !p.WhenIdle {
+		return session.Delivery{}, s.typeNow(p.Text, p.Submit)
 	}
-	d.waiting = append(d.waiting, waitingPrompt{text: p.Text, submit: p.Submit})
-	if !d.polling {
-		d.polling = true
-		go s.deliverWaiting()
+	if s.queued() == 0 && s.blocked(time.Now()) == "" {
+		return session.Delivery{}, s.typePrompt(p.Text, p.Submit)
 	}
-	return session.Delivery{Queued: true}, nil
+	return s.wait(waitingPrompt{text: p.Text, submit: p.Submit})
 }
 
-// closeWhenIdle ends the program once its agent is idle and quiet with no
+// closeWhenIdle ends the program once its agent is ready for a prompt with no
 // background task, after the prompts that wait before it; a program that is
 // no agent, or an agent ready now, ends at once.
 func (s *ptySession) closeWhenIdle() (session.Delivery, error) {
-	if s.agent == nil {
+	if s.agent == nil || s.queued() == 0 && s.closable(time.Now()) {
 		return session.Delivery{}, s.close()
 	}
+	return s.wait(waitingPrompt{close: true})
+}
+
+// wait puts p at the end of the line.
+func (s *ptySession) wait(p waitingPrompt) (session.Delivery, error) {
 	d := &s.delivery
 	d.mu.Lock()
-	if len(d.waiting) == 0 && d.closable(s.agent.Activity(), time.Now()) {
-		d.mu.Unlock()
-		return session.Delivery{}, s.close()
-	}
-	defer d.mu.Unlock()
 	if len(d.waiting) >= maxWaiting {
+		d.mu.Unlock()
 		return session.Delivery{}, session.ErrQueueFull
 	}
-	d.waiting = append(d.waiting, waitingPrompt{close: true})
-	if !d.polling {
-		d.polling = true
-		go s.deliverWaiting()
-	}
+	d.waiting = append(d.waiting, p)
+	d.mu.Unlock()
+	s.look(time.Now())
+	d.tell(true)
+	s.startDelivering()
 	return session.Delivery{Queued: true}, nil
 }
 
-// closable reports whether a waiting close may end the program now: a
-// prompt could be typed, and no background task would end with it. The
-// caller holds d.mu.
-func (d *delivery) closable(a agentstate.Activity, now time.Time) bool {
-	return d.ready(a, now) && a.Status.Background == 0
+func (s *ptySession) startDelivering() {
+	d := &s.delivery
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if len(d.waiting) > 0 && !d.polling {
+		d.polling = true
+		go s.deliverWaiting()
+	}
 }
 
-// ready reports whether a waiting prompt may be typed now: the agent took the
-// last prompt typed, and it is idle and quiet. The caller holds d.mu.
-func (d *delivery) ready(a agentstate.Activity, now time.Time) bool {
-	if d.typed != nil {
-		if !d.typed.taken(a, now, d.timing.grace) {
-			return false
-		}
+func (s *ptySession) queued() int {
+	s.delivery.mu.Lock()
+	defer s.delivery.mu.Unlock()
+	return len(s.delivery.waiting)
+}
+
+func (d *delivery) tell(queue bool) {
+	if d.changed != nil {
+		d.changed(queue)
+	}
+}
+
+// closable reports whether a waiting close may end the program now: a prompt
+// could be typed, so no unsent text would end with it, and no background task
+// either.
+func (s *ptySession) closable(now time.Time) bool {
+	return s.blocked(now) == "" && s.agent.Activity().Status.Background == 0
+}
+
+// blocked says why no waiting prompt may be typed now; "" when one may.
+func (s *ptySession) blocked(now time.Time) session.WaitReason {
+	a, d := s.agent.Activity(), &s.delivery
+	d.mu.Lock()
+	if d.typed != nil && d.typed.taken(a, now, d.timing.grace) {
 		d.typed = nil
 	}
-	return a.Status.State == agentstate.Idle && now.Sub(a.Last) >= d.timing.quiet
+	untaken := d.typed != nil
+	d.mu.Unlock()
+	switch {
+	case a.Status.State == agentstate.Waiting:
+		return session.WaitQuestion
+	case a.Status.State != agentstate.Idle || untaken:
+		return session.WaitTurn
+	}
+	stands, still := s.standing(now)
+	switch {
+	case stands == standsDraft || stands == standsMaybe:
+		return session.WaitDraft
+	case stands == standsElse:
+		return session.WaitPanel
+	case !still || now.Sub(a.Last) < d.timing.quiet:
+		return session.WaitQuiet
+	}
+	return ""
 }
 
-// typeNow types a prompt; one that submits starts a turn, which the agent
-// must take before a waiting prompt follows. The caller holds d.mu.
-func (d *delivery) typeNow(s *ptySession, text string, submit bool) error {
+// standing is what stands in the agent's input, and whether the screen was
+// still enough to tell.
+func (s *ptySession) standing(now time.Time) (stands standing, still bool) {
 	begun := s.agent.Activity().Begun
-	if err := s.prompt(text, submit); err != nil {
+	s.mu.Lock()
+	screen, drawnAt := inputUnknown, s.drawnAt
+	still = now.Sub(drawnAt) >= drawn && !s.scr.drawing()
+	if s.input.source == InputClaude {
+		screen = claudeInput(s.scr)
+	}
+	s.mu.Unlock()
+	return s.input.stands(screen, drawnAt, begun), still
+}
+
+// typeNow types a prompt whatever the agent does. One that submits leaves the
+// Operator's unsent text out: the agent sets it aside and puts it back after
+// the Enter. The caller holds d.typing.
+func (s *ptySession) typeNow(text string, submit bool) error {
+	if !submit {
+		return s.typePrompt(text, submit)
+	}
+	switch stands, _ := s.settled(func(now standing) bool { return now != standsMaybe }); stands {
+	case standsMaybe:
+		return session.ErrDraft
+	case standsDraft:
+		if err := s.setAside(); err != nil {
+			return err
+		}
+	default:
+		return s.typePrompt(text, submit)
+	}
+	if err := s.typePrompt(text, submit); err != nil {
 		return err
 	}
-	if submit {
-		d.typed = &typedPrompt{at: time.Now(), begun: begun}
+	if _, back := s.settled(func(now standing) bool { return now == standsDraft }); back {
+		s.input.gaveBack()
 	}
 	return nil
 }
 
+// setAside makes the agent set the unsent text aside, and fails while it
+// cannot be seen that the input is empty then.
+func (s *ptySession) setAside() error {
+	a := s.agent.Activity()
+	if s.aside == "" || s.input.holdsAside(a.Begun) {
+		return session.ErrDraft
+	}
+	s.input.typed([]byte(s.aside), a, time.Now())
+	if err := s.write([]byte(s.aside)); err != nil {
+		return err
+	}
+	if _, empty := s.settled(func(now standing) bool { return now == standsNothing }); !empty {
+		return session.ErrDraft
+	}
+	return nil
+}
+
+// settleWithin is how long a program may take to show what it was told; its
+// spinner can keep the screen from being still for a while.
+const settleWithin = time.Second
+
+// settled looks at the input until the screen is still and ok holds, and says
+// whether that came in time.
+func (s *ptySession) settled(ok func(standing) bool) (standing, bool) {
+	for until := time.Now().Add(settleWithin); ; time.Sleep(drawn / 2) {
+		now := time.Now()
+		stands, still := s.standing(now)
+		if still && ok(stands) {
+			return stands, true
+		}
+		if now.After(until) {
+			return stands, false
+		}
+	}
+}
+
+// typePrompt types a prompt; one that submits starts a turn, which the agent
+// must take before a waiting prompt follows, and one that does not is unsent
+// text. The caller holds d.typing.
+func (s *ptySession) typePrompt(text string, submit bool) error {
+	before := s.agent.Activity()
+	paste, err := s.pasteOf(text)
+	if err != nil {
+		return err
+	}
+	if !submit {
+		s.input.typed(paste, before, time.Now())
+	}
+	if err := s.typePaste(paste, submit); err != nil {
+		return err
+	}
+	if submit {
+		s.delivery.mu.Lock()
+		s.delivery.typed = &typedPrompt{at: time.Now(), begun: before.Begun}
+		s.delivery.mu.Unlock()
+	}
+	return nil
+}
+
+// deliverNow types the first waiting prompt, unless it would answer a
+// question or a menu.
+func (s *ptySession) deliverNow() error {
+	if s.agent == nil {
+		return session.ErrNoneWaits
+	}
+	d := &s.delivery
+	d.typing.Lock()
+	defer d.typing.Unlock()
+	next, ok := d.first()
+	if !ok || next.close {
+		return session.ErrNoneWaits
+	}
+	if s.agent.Activity().Status.State == agentstate.Waiting {
+		return session.ErrNoInput
+	}
+	if stands, _ := s.settled(func(now standing) bool { return now != standsElse }); stands == standsElse {
+		return session.ErrNoInput
+	}
+	if err := s.typeNow(next.text, next.submit); err != nil {
+		return err
+	}
+	d.drop()
+	s.look(time.Now())
+	d.tell(true)
+	return nil
+}
+
+// first is the prompt that waits the longest.
+func (d *delivery) first() (waitingPrompt, bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if len(d.waiting) == 0 {
+		return waitingPrompt{}, false
+	}
+	return d.waiting[0], true
+}
+
+// drop takes the first one, which was typed, off the line.
+func (d *delivery) drop() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.waiting, d.failing = d.waiting[1:], false
+}
+
 // deliverWaiting types the waiting prompts one by one as the agent gets
-// ready, until none waits or the program ends.
+// ready, until none waits or the program ends. What still waits then stays in
+// the line, for the session that is started in its place or for the one who
+// is told that it was lost (see Host.ended).
 func (s *ptySession) deliverWaiting() {
 	tick := time.NewTicker(s.delivery.timing.poll)
 	defer tick.Stop()
 	for {
 		select {
 		case <-s.done:
-			s.dropWaiting()
 			return
 		case now := <-tick.C:
 			if !s.deliverNext(now) {
@@ -166,46 +349,111 @@ func (s *ptySession) deliverWaiting() {
 // reports whether prompts still wait.
 func (s *ptySession) deliverNext(now time.Time) bool {
 	d := &s.delivery
+	d.typing.Lock()
+	defer d.typing.Unlock()
+	if s.hasEnded() {
+		return false // what waits stays for Host.ended
+	}
+	next, ok := d.first()
+	switch {
+	case !ok:
+	case next.close:
+		if !s.closable(now) {
+			break
+		}
+		d.drop()
+		err := s.close()
+		if err == nil {
+			return false
+		}
+		log.Printf("session %s: the close when idle failed: %v", s.info.ID, err)
+	case s.blocked(now) == "":
+		if err := s.typePrompt(next.text, next.submit); err != nil {
+			// It waits on: an editor that the agent opened takes no paste.
+			d.fails(s.info.ID, err)
+			break
+		}
+		d.drop()
+		defer d.tell(true)
+	}
+	if s.look(now) {
+		defer d.tell(false)
+	}
 	d.mu.Lock()
-	if len(d.waiting) > 0 && d.waiting[0].close {
-		if !d.closable(s.agent.Activity(), now) {
-			d.mu.Unlock()
-			return true
-		}
-		// What waits after a close would go into a closed terminal.
-		if dropped := len(d.waiting) - 1; dropped > 0 {
-			log.Printf("session %s: closed when idle; %d waiting prompt(s) after the close dropped", s.info.ID, dropped)
-		}
-		d.waiting, d.polling = nil, false
-		d.mu.Unlock()
-		// Outside the lock: close waits for the program to end.
-		if err := s.close(); err != nil {
-			log.Printf("session %s: the close when idle failed: %v", s.info.ID, err)
-		}
-		return false
-	}
 	defer d.mu.Unlock()
-	if len(d.waiting) > 0 && d.ready(s.agent.Activity(), now) {
-		next := d.waiting[0]
-		d.waiting = d.waiting[1:]
-		if err := d.typeNow(s, next.text, next.submit); err != nil {
-			log.Printf("session %s: a waiting prompt could not be typed: %v", s.info.ID, err)
-		}
-	}
-	if len(d.waiting) == 0 {
-		d.polling = false
-		return false
-	}
-	return true
+	d.polling = len(d.waiting) > 0
+	return d.polling
 }
 
-// dropWaiting forgets the prompts of a program that ended.
-func (s *ptySession) dropWaiting() {
-	d := &s.delivery
+// fails logs once that the first prompt could not be typed.
+func (d *delivery) fails(id string, err error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if len(d.waiting) > 0 {
-		log.Printf("session %s: the program ended; %d waiting prompt(s) dropped", s.info.ID, len(d.waiting))
+	if !d.failing {
+		log.Printf("session %s: a waiting prompt cannot be typed yet: %v", id, err)
 	}
-	d.waiting, d.polling = nil, false
+	d.failing = true
+}
+
+// look keeps why the first prompt waits, and reports whether that changed.
+func (s *ptySession) look(now time.Time) bool {
+	d := &s.delivery
+	reason := s.blocked(now)
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if reason == "" {
+		reason = session.WaitQuiet
+		if d.failing {
+			reason = session.WaitPanel
+		}
+	}
+	changed := len(d.waiting) > 0 && d.reason != reason
+	d.reason = reason
+	return changed
+}
+
+// restore puts back the prompts that waited when the last core stopped.
+func (d *delivery) restore(prompts []savedPrompt) {
+	for _, p := range prompts {
+		d.waiting = append(d.waiting, waitingPrompt{text: p.Text, submit: p.Submit})
+	}
+	d.reason = session.WaitTurn
+}
+
+// prompts are the ones that wait, without the closes: the next core resumes
+// an agent whose turn was cut off, and its session must stay for what it has
+// left to do.
+func (d *delivery) prompts() []savedPrompt {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	var out []savedPrompt
+	for _, p := range d.waiting {
+		if !p.close {
+			out = append(out, savedPrompt{Text: p.text, Submit: p.submit})
+		}
+	}
+	return out
+}
+
+// info says what waits; nil when no prompt does.
+func (d *delivery) info() *session.Waiting {
+	prompts := d.prompts()
+	if len(prompts) == 0 {
+		return nil
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return &session.Waiting{Count: len(prompts), Reason: d.reason, First: firstWords(prompts[0].Text)}
+}
+
+// maxFirst is how many characters of a waiting prompt the windows show.
+const maxFirst = 120
+
+// firstWords is the start of text on one line.
+func firstWords(text string) string {
+	line := []rune(strings.Join(strings.Fields(text), " "))
+	if len(line) > maxFirst {
+		return fmt.Sprintf("%s…", strings.TrimSpace(string(line[:maxFirst])))
+	}
+	return string(line)
 }

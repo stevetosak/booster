@@ -40,6 +40,13 @@ type record struct {
 	StartedBy  string `json:"startedBy,omitempty"`
 	// Work is the agent's, of the conversation that the next core resumes.
 	Work *agentwork.Saved `json:"work,omitempty"`
+	// Prompts wait for the agent's next turn; the resumed agent gets them.
+	Prompts []savedPrompt `json:"prompts,omitempty"`
+}
+
+type savedPrompt struct {
+	Text   string `json:"text"`
+	Submit bool   `json:"submit"`
 }
 
 func recordOf(i session.Info) record {

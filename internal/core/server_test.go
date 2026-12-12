@@ -337,3 +337,42 @@ func TestPromptAsTheNextTurn(t *testing.T) {
 		t.Fatal("a prompt to no session was taken")
 	}
 }
+
+// TestAPromptThatWaits: the API says that a prompt waits and why, delivers it
+// on the window's word, and refuses that with a clear answer while text that is
+// not sent stands in the input.
+func TestAPromptThatWaits(t *testing.T) {
+	p, srv, _ := startCore(t)
+	c := NewClient(p)
+	id := createIn(t, srv, "agent", t.TempDir()).ID
+	deliver := func() int { return call(t, p, "POST", "/api/sessions/"+id+"/deliver", nil, nil) }
+	if code := deliver(); code != http.StatusConflict {
+		t.Errorf("deliver with none waiting: %d, want 409", code)
+	}
+	if _, err := c.Prompt(id, session.Prompt{Text: "look at\nthe log", Submit: false, WhenIdle: true}); err != nil {
+		t.Fatal(err)
+	}
+	if list, err := c.List(); err != nil || len(list) != 1 || list[0].Waiting == nil || *list[0].Waiting != (session.Waiting{Count: 1, Reason: session.WaitTurn, First: "look at the log"}) {
+		t.Fatalf("the list: %+v, %v", list, err)
+	}
+
+	two := createIn(t, srv, "agent", t.TempDir()).ID
+	for _, text := range []string{"first", "second"} {
+		if d, err := c.Prompt(two, session.Prompt{Text: text, Submit: true, WhenIdle: true}); err != nil || !d.Queued {
+			t.Fatalf("%+v, %v", d, err)
+		}
+	}
+	if err := c.DeliverNow(two); err != nil {
+		t.Fatal(err)
+	}
+	screen(t, srv, two, "first")
+	if code := call(t, p, "POST", "/api/sessions/"+two+"/draft", map[string]bool{"draft": true}, nil); code != http.StatusOK {
+		t.Errorf("a report of a draft: %d", code)
+	}
+	if err := srv.backend.Write(two, []byte("half")); err != nil {
+		t.Fatal(err)
+	}
+	if code := call(t, p, "POST", "/api/sessions/"+two+"/deliver", nil, nil); code != http.StatusConflict {
+		t.Errorf("deliver into the Operator's text: %d, want 409", code)
+	}
+}

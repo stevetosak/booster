@@ -165,32 +165,29 @@ func TestQueueIsBounded(t *testing.T) {
 	}
 }
 
-// TestWaitingPromptsEndWithTheProgram: the delivery stops with the program and
-// types nothing into a closed terminal.
+// TestWaitingPromptsEndWithTheProgram: OnEnd gets the prompts that the agent
+// never got, so that the Operator can be told.
 func TestWaitingPromptsEndWithTheProgram(t *testing.T) {
-	h, id, _ := deliveryHost(t, fastTiming)
+	o := restoreOptions(t)
+	o.timing = fastTiming
+	ended := make(chan session.Info, 1)
+	o.OnEnd = func(i session.Info, _ bool) { ended <- i }
+	h := New(o)
+	t.Cleanup(h.Shutdown)
+	id := create(t, h, kindAgent, t.TempDir()).ID
 	report(t, h, id, agentstate.Report{Event: agentstate.Prompted})
-	send(t, h, id, "orphan")
-	s, err := h.get(id)
-	if err != nil {
-		t.Fatal(err)
-	}
+	send(t, h, id, "an orphan\nof two lines")
+	send(t, h, id, "another")
 	if err := h.Close(id); err != nil {
 		t.Fatal(err)
 	}
-	<-s.done
-	deadline := time.Now().Add(time.Second)
-	for {
-		s.delivery.mu.Lock()
-		left, polling := len(s.delivery.waiting), s.delivery.polling
-		s.delivery.mu.Unlock()
-		if left == 0 && !polling {
-			return
+	select {
+	case i := <-ended:
+		if w := i.Waiting; w == nil || w.Count != 2 || w.First != "an orphan of two lines" {
+			t.Errorf("not delivered: %+v", w)
 		}
-		if time.Now().After(deadline) {
-			t.Fatalf("%d prompt(s) still wait, polling %v", left, polling)
-		}
-		time.Sleep(10 * time.Millisecond)
+	case <-time.After(5 * time.Second):
+		t.Fatal("no OnEnd")
 	}
 }
 

@@ -213,7 +213,11 @@ func (s *Server) routes() http.Handler {
 	})
 	mux.HandleFunc("POST /api/sessions/{id}/name", s.handleRename)
 	mux.HandleFunc("POST /api/sessions/{id}/prompt", s.handlePrompt)
+	mux.HandleFunc("POST /api/sessions/{id}/deliver", func(w http.ResponseWriter, r *http.Request) {
+		s.reply(w, s.backend.DeliverNow(r.PathValue("id")), nil)
+	})
 	mux.HandleFunc("POST /api/sessions/{id}/agent", s.handleReport)
+	mux.HandleFunc("POST /api/sessions/{id}/draft", s.handleDraft)
 	mux.HandleFunc("POST /api/sessions/{id}/work", s.handleWork)
 	mux.HandleFunc("GET /api/sessions/{id}/files", func(w http.ResponseWriter, r *http.Request) {
 		files, err := s.backend.Files(r.PathValue("id"))
@@ -344,6 +348,19 @@ type shellCommands struct {
 
 // handleWork takes what a session's agent says of its work; booster's hook and
 // its tap in front of the status line send it.
+// draftReport is an agent's word on whether text that is not sent stands in
+// its input; booster's pi extension sends it.
+type draftReport struct {
+	Draft bool `json:"draft"`
+}
+
+func (s *Server) handleDraft(w http.ResponseWriter, r *http.Request) {
+	var rep draftReport
+	if decode(w, r, &rep) {
+		s.reply(w, s.backend.ReportDraft(r.PathValue("id"), rep.Draft), nil)
+	}
+}
+
 func (s *Server) handleWork(w http.ResponseWriter, r *http.Request) {
 	var rep agentwork.Report
 	if decode(w, r, &rep) {
@@ -358,7 +375,8 @@ func (s *Server) reply(w http.ResponseWriter, err error, v any) {
 	case errors.Is(err, session.ErrUnknownKind), errors.Is(err, session.ErrBadReport), errors.Is(err, session.ErrNoPrompt), errors.Is(err, session.ErrBadAgent), errors.Is(err, errNoShell),
 		errors.Is(err, project.ErrInvalid), errors.Is(err, notes.ErrInvalid), errors.Is(err, settings.ErrInvalid):
 		http.Error(w, err.Error(), http.StatusBadRequest)
-	case errors.Is(err, project.ErrConflict), errors.Is(err, notes.ErrSent), errors.Is(err, notes.ErrDone), errors.Is(err, settings.ErrFaulty), errors.Is(err, session.ErrQueueFull):
+	case errors.Is(err, project.ErrConflict), errors.Is(err, notes.ErrSent), errors.Is(err, notes.ErrDone), errors.Is(err, settings.ErrFaulty), errors.Is(err, session.ErrQueueFull),
+		errors.Is(err, session.ErrNoneWaits), errors.Is(err, session.ErrDraft), errors.Is(err, session.ErrNoInput):
 		http.Error(w, err.Error(), http.StatusConflict)
 	case err != nil:
 		http.Error(w, err.Error(), http.StatusUnprocessableEntity)

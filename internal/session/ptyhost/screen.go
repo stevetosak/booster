@@ -77,6 +77,10 @@ func (s *screen) setMode(m ansi.Mode, on bool) {
 // bracketedPaste reports whether the program asked for pastes in brackets.
 func (s *screen) bracketedPaste() bool { return s.modes[modeKey{true, 2004}] }
 
+// drawing reports whether the program is in the middle of a frame, as it says
+// with synchronized output.
+func (s *screen) drawing() bool { return s.modes[modeKey{true, 2026}] }
+
 // snapshot renders the scrollback, the screen, the cursor, the modes and the
 // title as one ANSI stream. Written into an empty terminal of the same size,
 // it scrolls the scrollback lines up into the terminal's own scrollback and

@@ -25,6 +25,11 @@ type Program struct {
 	Env []string
 	// Source is what tells the state of an agent beside its reports.
 	Source agentstate.Source
+	// Input is what tells whether unsent text stands in an agent's input.
+	Input InputSource
+	// Aside are the keys that set that text aside until the next prompt is
+	// sent, after which the agent puts it back by itself; "" when it cannot.
+	Aside string
 }
 
 const (
