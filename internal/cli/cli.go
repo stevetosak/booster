@@ -80,6 +80,7 @@ func commands() []command {
 		{"close", "[-idle] <id>", "end a session; with -idle once its agent's turn has ended", runClose},
 		{"stop", "", "stop the core and every session", runStop},
 		{"hook", "claude", "pass an agent's event on to the core (the agents run it)", runHook},
+		{"statusline", "claude", "pass a status line's input on to the core, then run the Operator's own (Claude Code runs it)", runStatusLine},
 		{"board", "[-refresh] [-json]", "print the Tasks, Plans and deferred items of every Project", runBoard},
 		{"project", "<command> ...", "manage the Projects (booster project help)", runProject},
 	}

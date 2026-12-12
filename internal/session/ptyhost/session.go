@@ -13,6 +13,7 @@ import (
 	"github.com/creack/pty"
 
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -32,6 +33,7 @@ type ptySession struct {
 	closed   atomic.Bool // Close ended it, not the program itself
 
 	agent    *agentstate.Tracker // nil for a program that is no agent
+	work     *agentwork.Log      // nil for a program that is no agent
 	delivery delivery            // prompts that wait for the agent's next turn
 
 	mu      sync.Mutex
@@ -53,8 +55,18 @@ func (s *ptySession) snapshotInfo() session.Info {
 		info.Title = agentstate.Label(info.Title)
 		status := s.agent.Status()
 		info.Status = &status
+		info.Usage, info.Subagents, info.FilesWritten = s.work.Usage(), s.work.Subagents(), s.work.FileCount()
 	}
 	return info
+}
+
+// record is the session as the next core needs it.
+func (s *ptySession) record() record {
+	r := recordOf(s.snapshotInfo())
+	if s.work != nil {
+		r.Work = s.work.Save()
+	}
+	return r
 }
 
 // setAgentID keeps the agent's session id and reports whether it changed.

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"net"
 	"net/http"
 	"os"
@@ -14,9 +15,17 @@ import (
 	"github.com/stevetosak/booster/internal/agentstate"
 )
 
-// TestMain runs the hook command in place of the tests when a test asks for
-// it, so that its exit status and output are the process's own.
+// TestMain runs the hook or the status line command in place of the tests when
+// a test asks for it, so that its exit status and output are the process's
+// own.
 func TestMain(m *testing.M) {
+	if os.Getenv("TEST_RUN_STATUSLINE") != "" {
+		if err := runStatusLine(env{}, []string{"claude"}); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
 	if os.Getenv("TEST_RUN_HOOK") != "" {
 		if err := runHook(env{}, []string{"claude"}); err != nil {
 			os.Exit(1)
@@ -67,6 +76,16 @@ func TestHook(t *testing.T) {
 	hook(t, promptInput, socket)
 	if got, want := <-reports, `/api/sessions/s1/agent {"event":"`+string(agentstate.Prompted)+`"}`; got != want {
 		t.Errorf("report %q, want %q", got, want)
+	}
+	hook(t, `{"hook_event_name":"SubagentStart","agent_id":"a1","agent_type":"Explore"}`, socket)
+	if got, want := <-reports, `/api/sessions/s1/work {"subagent":{"event":"started","id":"a1","type":"Explore"}}`; got != want {
+		t.Errorf("report %q, want %q", got, want)
+	}
+	hook(t, `{"hook_event_name":"Stop","background_tasks":[]}`, socket) // says both
+	for _, want := range []string{`/api/sessions/s1/agent {"event":"finished"}`, `/api/sessions/s1/work {"running":[]}`} {
+		if got := <-reports; got != want {
+			t.Errorf("report %q, want %q", got, want)
+		}
 	}
 	hook(t, "not json", socket)
 	hook(t, `{"hook_event_name":"PostToolUse"}`, socket)

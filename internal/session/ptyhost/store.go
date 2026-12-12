@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/jsonfile"
 	"github.com/stevetosak/booster/internal/session"
 )
@@ -18,6 +19,9 @@ const stateVersion = 1
 type stateFile struct {
 	Version  int      `json:"version"`
 	Sessions []record `json:"sessions"`
+	// Limits are the account's, since the resumed agents know them only after
+	// their next answer.
+	Limits *agentwork.Limits `json:"limits,omitempty"`
 }
 
 // record is what the host keeps of a session to start it again after a
@@ -34,6 +38,8 @@ type record struct {
 	KalfaAgent string `json:"kalfaAgent,omitempty"`
 	KalfaRole  string `json:"kalfaRole,omitempty"`
 	StartedBy  string `json:"startedBy,omitempty"`
+	// Work is the agent's, of the conversation that the next core resumes.
+	Work *agentwork.Saved `json:"work,omitempty"`
 }
 
 func recordOf(i session.Info) record {
@@ -57,25 +63,24 @@ func (h *Host) save() {
 	}
 	list := make([]record, 0, len(h.sessions))
 	for _, s := range h.sessions {
-		list = append(list, recordOf(s.snapshotInfo()))
+		list = append(list, s.record())
 	}
 	slices.SortFunc(list, func(a, b record) int { return a.Started.Compare(b.Started) })
-	if err := jsonfile.Write(h.opts.StateFile, stateFile{Version: stateVersion, Sessions: list}); err != nil {
+	if err := jsonfile.Write(h.opts.StateFile, stateFile{Version: stateVersion, Sessions: list, Limits: h.limits.At(time.Now())}); err != nil {
 		log.Printf("save the session list: %v", err)
 	}
 }
 
-// load reads the session list the last core left.
-func (h *Host) load() ([]record, error) {
+// load reads what the last core left; nothing when there is no file.
+func (h *Host) load() (f stateFile, err error) {
 	if h.opts.StateFile == "" {
-		return nil, nil
+		return f, nil
 	}
-	var f stateFile
 	if ok, err := jsonfile.Read(h.opts.StateFile, &f); err != nil || !ok {
-		return nil, err
+		return stateFile{}, err
 	}
 	if f.Version != stateVersion {
-		return nil, fmt.Errorf("%s: version %d, this booster reads version %d", h.opts.StateFile, f.Version, stateVersion)
+		return stateFile{}, fmt.Errorf("%s: version %d, this booster reads version %d", h.opts.StateFile, f.Version, stateVersion)
 	}
-	return f.Sessions, nil
+	return f, nil
 }

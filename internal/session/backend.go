@@ -11,6 +11,7 @@ import (
 	"unicode"
 
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/agentwork"
 )
 
 // Kind names a program the core may start. A client names a kind, never a
@@ -67,6 +68,14 @@ type Info struct {
 	StartedBy string `json:"startedBy,omitempty"`
 	// Status is what the agent does; nil for a program that is no agent.
 	Status *agentstate.Status `json:"status,omitempty"`
+	// Usage is the agent's model, effort and context; nil until it reports
+	// them.
+	Usage *agentwork.Usage `json:"usage,omitempty"`
+	// Subagents are the agent's running subagents and the last ones that
+	// ended, the first started first.
+	Subagents []agentwork.Subagent `json:"subagents,omitempty"`
+	// FilesWritten counts the files the agent wrote; Backend.Files has them.
+	FilesWritten int `json:"filesWritten,omitempty"`
 }
 
 // Attachment is one client's view of a session: the screen as it is now, then
@@ -101,6 +110,13 @@ type Backend interface {
 	Prompt(id string, p Prompt) (Delivery, error)
 	// Report takes what the session's agent says about itself.
 	Report(id string, r agentstate.Report) error
+	// ReportWork takes what the session's agent says of its work.
+	ReportWork(id string, r agentwork.Report) error
+	// Files are the files the session's agent wrote, the first written first.
+	Files(id string) ([]agentwork.File, error)
+	// Limits are the account's usage limits as the agents last reported them;
+	// nil when none did.
+	Limits() *agentwork.Limits
 	// Rename names the session (see CleanName); an empty name takes the
 	// name away.
 	Rename(id, name string) error

@@ -79,7 +79,7 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 		t.Fatal(err)
 	}
 	t.Cleanup(prefs.Close)
-	f := feed.New(feed.Sources{Sessions: host.List, Projects: projects.Overview, Notes: store.List})
+	f := feed.New(feed.Sources{Sessions: host.List, Projects: projects.Overview, Notes: store.List, Limits: host.Limits})
 	changed = f.Changed
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
