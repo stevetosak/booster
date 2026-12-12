@@ -227,7 +227,7 @@ func (h *Host) start(r record, resume bool, prompt string) (session.Info, error)
 // started plain again: it has no conversation to resume, so what ran in it
 // and its scrollback are gone, and the line says why.
 func restartNotice(now time.Time) []byte {
-	return fmt.Appendf(nil, "\x1b[2mbooster's core started again on %s: this is a new shell in the same folder, and what ran in the old one ended with it.\x1b[0m\r\n", now.Format("2 Jan at 15:04"))
+	return fmt.Appendf(nil, "\x1b[2mbooster's core started again on %s; what ran here has ended.\x1b[0m\r\n", now.Format("2 Jan at 15:04"))
 }
 
 // ended takes a session whose program ended off the list; during Shutdown

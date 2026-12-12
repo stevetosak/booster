@@ -161,7 +161,7 @@ session that starts a worker for the Operator's own request needs a change in
 kalfa, which is a Plan in the kalfa repository, as in 35.
 
 - [x] The agents' room: the main session with the Activity feed beside it, no tab strip, the bar that leads back to the main session, and New session at the top of the window. The core joins the sessions' starts and states with kalfa's Sections, Tasks and threads into one list of events per Agent.
-- [ ] The shells: the Shells panel with one shell per checkout, made on first use, and one in `~`; it follows the session on the screen until the Operator picks another; the code room's checkout picker.
+- [x] The shells: the Shells panel with one shell per checkout, made on first use, and one in `~`; it follows the session on the screen until the Operator picks another; the code room's checkout picker. A second shell of a checkout, from `booster new` or an older build, has a tab of its own. Seen in a test window over an instance that began with the build before it: its four shells, two of them in one checkout, its layout and its settings file came through (2026-12-12).
 - [ ] The Board's groups: a mockup round that sets the Agents band and the Projects' blocks apart as the tree does, then the change.
 
 ## 7. What the agents wrote, and the notes

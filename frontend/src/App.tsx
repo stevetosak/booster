@@ -631,7 +631,7 @@ export function App() {
     shellsTakeKeys();
   }, [shellsOpen, toggleView, keysToRoom, shellsTakeKeys]);
 
-  // Search Everywhere, `booster show` and `booster new` show a shell in its view.
+  // Search Everywhere and `booster -session` show a shell in its view.
   const shellToShow = useRef<object | null>(null);
   useEffect(() => {
     if (!prefs.ready || !ui.shell || ui.shell === shellToShow.current) return;

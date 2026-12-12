@@ -59,7 +59,7 @@ export function ShellsTool({ frame, shells, renaming, onRenamed, onMenu, onClose
           onClick={() => shells.follow(shown.kept)}
         >
           {shown.kept ? <Pin /> : <Eye />}
-          {shown.kept ? "Pinned" : "Follows the session"}
+          <span className="label">{shown.kept ? "Pinned" : "Follows the session"}</span>
         </button>
       }
     >
@@ -109,9 +109,10 @@ interface TabsProps {
 /** The running shells, and the home folder's place, as tabs; a wheel moves a strip that is too long. */
 function ShellTabs({ tabs, shown, renaming, onRenamed, onPick, onMenu, onClose }: TabsProps) {
   const strip = useRef<HTMLDivElement>(null);
+  // The shown tab stays in view, or the one whose name is a field; a new name changes the widths.
   useEffect(() => {
-    strip.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [shown]);
+    strip.current?.querySelector(renaming ? ".shell-tab:has(.name-field)" : '[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [shown, renaming, tabs]);
   const menu = (shell: Session | null) => (ev: MouseEvent) => {
     ev.preventDefault();
     if (shell) onMenu(shell.id, { x: ev.clientX, y: ev.clientY });
@@ -133,7 +134,7 @@ function ShellTabs({ tabs, shown, renaming, onRenamed, onPick, onMenu, onClose }
         >
           <SquareTerminal />
           <span className="name">{t.label}</span>
-          {t.shell && t.shell.id === renaming ? <NameField session={t.shell} onEnd={(name) => onRenamed(t.shell!.id, name)} /> : t.more && <span className="more">{t.more}</span>}
+          {t.shell && t.shell.id === renaming ? <NameField session={t.shell} onEnd={(name) => onRenamed(t.shell!.id, name)} /> : t.more && <span className="which">{t.more}</span>}
           {t.shell && (
             <button
               className="x"

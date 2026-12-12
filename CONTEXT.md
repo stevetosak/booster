@@ -42,6 +42,10 @@ _Avoid_: status (in design text), busy, blocked
 One of the two views that fill the window for the selected kalfa Agent, one key apart: the agents' room (its main session with the Activity feed) and the code room (the editor and the review of a checkout).
 _Avoid_: mode, workspace
 
+**Shell**:
+A terminal for the Operator's own commands, one per checkout and one in the home folder, shown in the Shells view and never among the Agent sessions.
+_Avoid_: terminal (the widget that draws a session), session
+
 **Core**:
 The headless booster service that owns Projects, Agent sessions, Actions, agentic config, analytics and the Board; every UI talks to it.
 _Avoid_: backend, server, daemon

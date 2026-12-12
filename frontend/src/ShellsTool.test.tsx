@@ -26,7 +26,7 @@ const html = (followed: string, more: { slot?: string; pick?: typeof followSessi
   );
 };
 const header = (h: string) => /<header>.*?<\/header>/s.exec(h)![0];
-const selected = (h: string) => [...h.matchAll(/aria-selected="true"[^>]*>.*?<span class="name">([^<]*)<\/span>(?:<span class="more">([^<]*)<\/span>)?/g)].map((m) => [m[1], m[2]].filter(Boolean).join(" "));
+const selected = (h: string) => [...h.matchAll(/aria-selected="true"[^>]*>.*?<span class="name">([^<]*)<\/span>(?:<span class="which">([^<]*)<\/span>)?/g)].map((m) => [m[1], m[2]].filter(Boolean).join(" "));
 
 describe("the Shells view", () => {
   test("has a tab per shell and the home folder's, the shown one selected", () => {
