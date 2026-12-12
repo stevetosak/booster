@@ -279,7 +279,8 @@ Filesystem      Size  Used Avail Use% Mounted on
   // ---------------------------------------------------------------- The state
 
   const S = {
-    v: "tabs",
+    v: "feed",
+    tree: "plates",
     agent: "kalfa",
     room: "agents",
     focus: "k-main", // the session on the screen: the shells and the code room follow it
@@ -294,7 +295,6 @@ Filesystem      Size  Used Avail Use% Mounted on
     dockFlash: false,
     feed: "all",
     open: { infra: true, kalfa: true, work: true, folders: false },
-    repos: { kalfa: true },
     shells: ["kalfa", "booster · design/agents-tree", "cloud-infra", "~"],
     shellFollow: true,
     shellPinned: "~",
@@ -383,9 +383,13 @@ Filesystem      Size  Used Avail Use% Mounted on
   }
 
   function about() {
+    document.querySelector(".trees").innerHTML =
+      `<span>The tree</span>` +
+      TREES.map((t) => `<button type="button" data-tree="${t.id}" aria-pressed="${S.tree === t.id}"><b>${t.key}</b> ${esc(t.title)}</button>`).join("");
+    document.getElementById("tree-about").innerHTML = `<p>${esc(TREES.find((t) => t.id === S.tree).what)}</p>`;
     document.querySelector(".variants").innerHTML =
-      `<span>The way</span>` +
-      VARIANTS.map((v) => `<button type="button" data-v="${v.id}" aria-pressed="${S.v === v.id}"><b>${v.key}</b> ${esc(v.title)}</button>`).join("");
+      `<span>The room</span>` +
+      VARIANTS.map((v) => `<button type="button" data-v="${v.id}" aria-pressed="${S.v === v.id}"><b>${v.key}</b> ${esc(v.title)}${v.id === "feed" ? ' <span class="chosen">chosen</span>' : ""}</button>`).join("");
     const v = VARIANTS.find((x) => x.id === S.v);
     document.getElementById("about").innerHTML = `<h2>${v.key}. ${esc(v.title)}</h2><p>${esc(v.what)}</p>
       <dl><dt>Good</dt><dd>${esc(v.good)}</dd><dt>Costs</dt><dd>${esc(v.costs)}</dd><dt>Earlier decisions</dt><dd>${esc(v.touches)}</dd></dl>`;
@@ -446,9 +450,24 @@ Filesystem      Size  Used Avail Use% Mounted on
 
   // ---------------------------------------------------------------- The Agents tree
 
+  /** The ways to set one Agent apart from the next. */
+  const TREES = [
+    {
+      id: "plates", key: "1", title: "Nameplates",
+      what: "Each Agent starts with its name in large type, set apart by space and a rule. The name's second line is the main session, so the Agent and its entry are one thing. Inside, a session is one row with at most one word at its end.",
+    },
+    {
+      id: "panels", key: "2", title: "Panels",
+      what: "Each Agent sits in a recessed panel: the panel's edge is the Agent's edge. The name and the main session head the panel; its sessions fill it.",
+    },
+    {
+      id: "spine", key: "3", title: "Spine",
+      what: "Each Agent hangs from a line that runs from its main session down to its last session, with wide space between Agents. The part of the line beside a session that waits turns amber.",
+    },
+  ];
+
   function treeView() {
-    const agents = AGENTS.map(agentNode).join("");
-    return `<header><h2>Agents</h2><span class="sub">who started what</span><span class="acts">
+    return `<header><h2>Agents</h2><span class="acts">
         <button class="icon-btn" type="button" data-fold-all title="Fold every Agent">${ic("chevronRight")}</button>
         <button class="icon-btn" type="button" title="Fold Agents (Ctrl+Shift+1)">${ic("panelLeftClose")}</button></span></header>
       <div class="scroll">
@@ -456,73 +475,57 @@ Filesystem      Size  Used Avail Use% Mounted on
           <li><button class="row" type="button" title="The Board of every Agent and Project">${ic("kanban")}<span class="name">Board</span><kbd class="end">Ctrl+Shift+B</kbd></button></li>
           <li><button class="row" type="button">${ic("notebookPen")}<span class="name">Notes</span><span class="end">3</span></button></li>
         </ul>
-        <ul class="atree">${agents}</ul>
-        <ul class="atree folders">${foldersNode()}</ul>
+        <div class="agroups t-${S.tree}">${AGENTS.map(group).join("")}${foldersGroup()}</div>
       </div>`;
   }
 
-  const twist = (key, open) => `<span class="tw" data-twist="${key}" title="${open ? "Fold" : "Open"}">${ic(open ? "chevronDown" : "chevronRight")}</span>`;
+  const current = (id) => S.room === "agents" && S.focus === id;
+  /** A row's one word: the repository, when it is not the Agent's store. */
+  const trailing = (s) => (s.dir || s.repo === storeOf(s.agent) ? "" : s.repo);
 
-  function agentNode(a) {
-    const open = S.open[a.name];
-    const live = lineage(a.name).filter((s) => !s.done).length;
-    const head = `<div class="an ag${S.agent === a.name ? " here" : ""}" role="button" tabindex="0" data-agent="${a.name}" data-card="a:${a.name}">
-        ${twist(a.name, open)}<span class="state ${markOf(a.name)}"></span><span class="name">${a.name}</span><span class="end">${live}</span></div>`;
-    if (!open) return `<li>${head}</li>`;
-    const kids = [];
+  function group(a) {
     const m = mainOf(a.name);
-    if (m) kids.push(sessionNode(m));
-    THREADS.filter((t) => t.to === a.name).forEach((t) => kids.push(threadNode(t)));
-    THREADS.filter((t) => t.from === a.name).forEach((t) => kids.push(outNode(t)));
-    yoursOf(a.name).forEach((s) => kids.push(sessionNode(s)));
-    kids.push(reposNode(a));
-    return `<li>${head}<ul>${kids.join("")}</ul></li>`;
-  }
-
-  function sessionNode(s) {
-    const kids = (s.subs ?? []).map((x) => `<li><div class="an sub"><span class="state working"></span><span class="t">${esc(x.type)}</span><span class="name">${esc(x.what)}</span></div></li>`);
-    childrenOf(s.id).forEach((c) => kids.push(sessionNode(c)));
-    const role = s.role === "main" ? `<span class="role main">${ic("pin")}main</span>` : s.role === "request" ? `<span class="role">request</span>` : "";
-    const name = s.role === "main" || s.role === "request" ? `<span class="name dim">${esc(s.name)}</span>` : `<span class="name">${esc(s.name)}</span>`;
-    const end = s.done ? `<span class="pill">done</span>` : chipOf(s) ? `<span class="co">${esc(chipOf(s))}</span>` : "";
-    const cur = S.room === "agents" && S.focus === s.id;
-    const tag = !s.role && !s.dir ? `<span class="tag" title="You started it in this repository; it names no role">yours</span>` : "";
-    return `<li><div class="an ses${s.done ? " done" : ""}${s.state === "waiting" ? " waits" : ""}" role="button" tabindex="0" data-session="${s.id}" data-card="s:${s.id}" aria-current="${cur}">
-        <span class="state ${s.state}"></span>${role}${name}${tag}${end}</div>${kids.length ? `<ul>${kids.join("")}</ul>` : ""}</li>`;
-  }
-
-  function threadNode(t) {
-    const kids = ofThread(t.id).map(sessionNode);
-    return `<li><div class="an thread" role="button" tabindex="0" data-session="${targetOf(t).id}" data-card="t:${t.id}">
-        <span class="ticon">${ic("route")}</span><span class="from">from ${t.from}</span><span class="name">${esc(t.summary)}</span><span class="pill">${t.status}${t.hops > 1 ? ` · hop ${t.hops}` : ""}</span></div>${kids.length ? `<ul>${kids.join("")}</ul>` : ""}</li>`;
-  }
-
-  function outNode(t) {
-    return `<li><div class="an thread out" role="button" tabindex="0" data-session="${targetOf(t).id}" data-card="t:${t.id}">
-        <span class="ticon">${ic("out")}</span><span class="from">to ${t.to}</span><span class="name">${esc(t.summary)}</span><span class="pill">${t.status}</span></div></li>`;
-  }
-
-  function reposNode(a) {
-    const open = S.repos[a.name];
-    const list = a.owns.join(", ") + (a.more ? ` +${a.more}` : "");
-    const head = `<div class="an repos" role="button" tabindex="0" data-repos="${a.name}">${twist("r:" + a.name, open)}${ic("folderGit")}<span class="name">Repositories</span><span class="co">${esc(list)}</span></div>`;
-    if (!open) return `<li>${head}</li>`;
-    const rows = a.owns.map((r) => {
-      const n = (WORKTREES[r] ?? []).length;
-      return `<li><div class="an repo" role="button" tabindex="0" data-repo="${r}" title="Open ${r} in the code room">
-          <span class="name">${r}</span>${r === a.store ? `<span class="tag">store</span>` : ""}<span class="co">${n ? `${n} worktree${n > 1 ? "s" : ""}` : ""}</span>
-          <span class="plus" data-new-in="${r}" title="New session in ${r}">${ic("plus")}</span></div></li>`;
+    const live = lineage(a.name).filter((s) => s !== m && !s.done);
+    const waits = live.filter((s) => s.state === "waiting").length;
+    const working = live.filter((s) => s.state === "working").length;
+    const sum = waits ? `<span class="gwaits">${waits} waits</span>` : `<span class="gsum">${working ? `${working} working` : live.length ? `${live.length} idle` : ""}</span>`;
+    const open = S.open[a.name];
+    const head = `<div class="gh" role="button" tabindex="0" data-session="${m.id}" data-card="a:${a.name}" aria-current="${current(m.id)}">
+        <span class="gname">${a.name}</span>${sum}<span class="gfold" data-twist="${a.name}" title="${open ? "Fold" : "Open"} ${a.name}">${ic(open ? "chevronDown" : "chevronRight")}</span>
+        <span class="gmain"><span class="state ${m.state}"></span><span class="t">${esc(m.name)}</span></span></div>`;
+    const cls = `ag-group${waits ? " waits" : ""}${open ? "" : " folded"}`;
+    if (!open) return `<section class="${cls}" aria-label="${a.name}">${head}</section>`;
+    const rows = childrenOf(m.id).map((s) => row(s, 0));
+    THREADS.filter((t) => t.to === a.name).forEach((t) => {
+      rows.push(threadHead(t));
+      ofThread(t.id).forEach((r) => childrenOf(r.id).forEach((w) => rows.push(row(w, 1))));
     });
-    if (a.more) rows.push(`<li><div class="an repo more"><span class="name">${a.more} more</span></div></li>`);
-    if (a.systems) rows.push(`<li><div class="an repo sys" title="The live systems the Agent owns">${ic("server")}<span class="name">${esc(a.systems.join(", "))}</span></div></li>`);
-    return `<li>${head}<ul>${rows.join("")}</ul></li>`;
+    const yours = yoursOf(a.name);
+    if (yours.length) rows.push(`<div class="gsub">Yours</div>`, ...yours.map((s) => row(s, 0)));
+    const repos = a.owns.map((r) => `<button class="rp" type="button" data-repo="${r}" title="Open ${r} in the code room">${r}</button>`).join("");
+    rows.push(`<div class="grepos" title="${esc(a.name)} owns these repositories">${ic("folderGit")}${repos}${a.more ? `<span class="more">${a.more} more</span>` : ""}</div>`);
+    return `<section class="${cls}" aria-label="${a.name}">${head}<div class="grows">${rows.join("")}</div></section>`;
   }
 
-  function foldersNode() {
+  function row(s, depth) {
+    const kids = childrenOf(s.id).map((c) => row(c, depth + 1)).join("");
+    const end = trailing(s);
+    return `<div class="gr${s.done ? " done" : ""}${s.state === "waiting" ? " waits" : ""}" style="--d:${depth}" role="button" tabindex="0" data-session="${s.id}" data-card="s:${s.id}" aria-current="${current(s.id)}">
+        <span class="state ${s.state}"></span><span class="name">${esc(s.name)}</span>${end ? `<span class="end">${esc(end)}</span>` : ""}</div>${kids}`;
+  }
+
+  /** A thread the Agent received: its asker and what it asks; a click goes to its request session. */
+  function threadHead(t) {
+    const target = targetOf(t);
+    return `<div class="gsub thread" role="button" tabindex="0" data-session="${target.id}" data-card="t:${t.id}" aria-current="${current(target.id)}">
+        ${ic("route")}<b>${t.from}</b><span class="t">${esc(t.summary)}</span></div>`;
+  }
+
+  function foldersGroup() {
     const open = S.open.folders;
-    const head = `<div class="an ag folders${S.agent === "folders" ? " here" : ""}" role="button" tabindex="0" data-agent="folders" title="Sessions in a folder that no Agent owns">
-        ${twist("folders", open)}${ic("folder")}<span class="name">Folders</span><span class="end">${FOLDERS.length}</span></div>`;
-    return `<li>${head}${open ? `<ul>${FOLDERS.map(sessionNode).join("")}</ul>` : ""}</li>`;
+    const head = `<div class="gh folders" role="button" tabindex="0" data-agent="folders" title="Sessions in a folder that no Agent owns">
+        <span class="gname">Folders</span><span class="gsum">${FOLDERS.length}</span><span class="gfold" data-twist="folders">${ic(open ? "chevronDown" : "chevronRight")}</span></div>`;
+    return `<section class="ag-group folders${open ? "" : " folded"}">${head}${open ? `<div class="grows">${FOLDERS.map((s) => row(s, 0)).join("")}</div>` : ""}</section>`;
   }
 
   // ---------------------------------------------------------------- The agents' room, six ways
@@ -850,13 +853,10 @@ Filesystem      Size  Used Avail Use% Mounted on
     if (!t) return;
     const d = t.dataset;
     S.toast = "";
-    if (d.twist) {
-      if (d.twist.startsWith("r:")) S.repos[d.twist.slice(2)] = !S.repos[d.twist.slice(2)];
-      else S.open[d.twist] = !S.open[d.twist];
-    } else if (d.newIn) {
+    if (d.twist) S.open[d.twist] = !S.open[d.twist];
+    else if (d.newIn) {
       S.toast = `New session in ${esc(d.newIn)}: its checkouts as chips, then what runs, as New session does today.`;
-    } else if (d.repos) S.repos[d.repos] = !S.repos[d.repos];
-    else if (d.repo) {
+    } else if (d.repo) {
       S.room = "code";
       S.codeAt = { repo: d.repo, branch: "main" };
     } else if (d.agent) selectAgent(d.agent);
@@ -901,6 +901,13 @@ Filesystem      Size  Used Avail Use% Mounted on
     placeCard(null);
   });
 
+  document.querySelector(".trees").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-tree]");
+    if (!b) return;
+    S.tree = b.dataset.tree;
+    render();
+  });
+
   document.querySelector(".variants").addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-v]");
     if (!b) return;
@@ -933,6 +940,8 @@ Filesystem      Size  Used Avail Use% Mounted on
     render();
   });
 
+  const tree = new URLSearchParams(location.search).get("tree");
+  if (tree && TREES.some((t) => t.id === tree)) S.tree = tree;
   const only = new URLSearchParams(location.search).get("v");
   if (only && VARIANTS.some((v) => v.id === only)) S.v = only;
   const agent = new URLSearchParams(location.search).get("agent");

@@ -22,32 +22,35 @@
 <main class="page">
   <header class="intro">
     <h1>Agent first</h1>
-    <p>You talk to an Agent, and its main session starts the workers. This window has kalfa's Agents as its way in: the Agents tree takes the rail's place, the selected Agent's sessions fill the agents' room, and the shells move to the bottom panel. Your answers of 12 December chose the tree that shows who started what, the tabs, and a shell per checkout. This round draws six ways for the main session and its workers to share the room. Choose one, or parts of several.</p>
-    <p>The data is one moment. You talk to the Kalfa Agent's main session about this window. It started two workers: one in booster for this mockup and one in kalfa for <code>kalfa worker</code>, which waits for your yes. A third worker finished. The Work and Infra Agents work on a chain of two threads about doma. Amber marks only what waits for you.</p>
+    <p>You talk to an Agent, and its main session starts the workers. The Agents tree takes the rail's place, the main session keeps the room with the Agent's activity beside it, and the shells sit in the bottom panel. The second round (12 December): you chose the Activity feed, and found the first tree cluttered, with no clear line between one Agent and the next.</p>
+    <p>So the tree changed in every way below. An Agent's header is its name and, under it, its main session: a click on the header goes to main. A row holds one session with at most one word at its end, the repository when it is not the Agent's store. A thread you receive is one small heading over its workers, the sessions you started sit under Yours, and the repositories are one line at the group's foot. Three ways set the groups apart; choose one.</p>
+    <p>The data is one moment. You talk to the Kalfa Agent's main session about this window. It started two workers, one in booster and one in kalfa for <code>kalfa worker</code>, which waits for your yes; a third finished. The Work and Infra Agents work on a chain of two threads about doma. Amber marks only what waits for you.</p>
     <div class="try">
       <section>
         <h2>Try</h2>
         <ul>
-          <li>Click an Agent's name to go to its main session. The arrow folds the Agent.</li>
-          <li>Click a worker in the tree. Each way below shows it differently.</li>
+          <li>Click an Agent's name to go to its main session. The arrow at the right of the name folds the Agent.</li>
+          <li>Click a worker in the tree or a line of the feed; the back bar, Alt+1 or Esc returns to main.</li>
           <li>Hover a row for its card: who started it, its Task, its checkout.</li>
-          <li>Alt+1 goes to the main session. Ctrl+Shift+J goes to the worker that waits. Esc goes back.</li>
+          <li>Ctrl+Shift+J goes to the worker that waits.</li>
           <li>The Shells panel follows the session on the screen. A checkout with no shell offers one.</li>
-          <li>Open Repositories under an Agent. A repository opens its code room.</li>
+          <li>A repository's name at a group's foot opens its code room.</li>
         </ul>
       </section>
       <section>
         <h2>What changes from today</h2>
         <ul>
           <li>The Agents tree takes the rail's place, and the Sessions view of Part 5 merges into it.</li>
-          <li>The tabs are the selected Agent's sessions, not a Project's. The main session is always the first.</li>
+          <li>The agents' room shows the main session with the Agent's activity beside it, and no tab strip: the tree and the feed open a session.</li>
           <li>Shells leave the tabs. One shell per checkout opens the first time you use it, and a shell in <code>~</code> stays.</li>
-          <li>Projects stay: under each Agent as Repositories, and as the Projects view in a slot.</li>
+          <li>Projects stay: as each Agent's repositories, and as the Projects view in a slot.</li>
           <li>From kalfa: <code>kalfa worker</code> (a worker with no thread), the session that started each session, and a worker that closes after its Task. The main session's screen uses <code>kalfa worker</code>, which does not exist yet.</li>
         </ul>
       </section>
     </div>
-    <nav class="jump variants" aria-label="The ways"></nav>
+    <nav class="jump trees" aria-label="The tree"></nav>
+    <section class="tree-about" id="tree-about" aria-live="polite"></section>
+    <nav class="jump variants" aria-label="The room"></nav>
     <section class="about" id="about" aria-live="polite"></section>
   </header>
   <div class="frame" id="frame"></div>
