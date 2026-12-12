@@ -37,14 +37,15 @@ export function focusNotes(root: HTMLElement | null): void {
   (root?.querySelector<HTMLElement>('[data-note][tabindex="0"]') ?? root)?.focus();
 }
 
-/** The keys of the place: Esc ends a choice of several; on a row, the arrows go to another one and Space picks its note. */
+/** The keys of the place: Esc ends a choice of several; the arrows go to another row and Space picks the note of a row. */
 export function notesKey(ev: KeyboardEvent<HTMLElement>, list: NotesList, root: HTMLElement | null, onChange: Props["onChange"]): void {
   if (ev.key === "Escape" && list.picked.length > 0) {
     takeKey(ev);
     focusNotes(root);
     return onChange({ do: "clear" });
   }
-  const at = (ev.target as HTMLElement).dataset.note;
+  // After a click beside the rows the place itself has the keys.
+  const at = ev.target === root ? list.shown?.id : (ev.target as HTMLElement).dataset.note;
   const key = at === undefined ? null : rowKey(ev, list.rows.map((n) => n.id), at);
   if (!key) return;
   takeKey(ev);
@@ -61,15 +62,16 @@ export function notesKey(ev: KeyboardEvent<HTMLElement>, list: NotesList, root: 
 export function NotesPlace(p: Props) {
   const { list, state, root, onChange } = p;
   const onRight = [list?.shown?.id, list?.shown?.done, list?.undo?.id].join();
-  // The row or the button that had the keys went away: the row of the note on the right takes them.
+  // Another note is on the right: its row takes the keys from the row that had them, or when what had them went away.
   useLayoutEffect(() => {
-    if (document.activeElement === document.body) focusNotes(root.current);
+    const at = document.activeElement;
+    if (at === document.body || (at instanceof HTMLElement && at.dataset.note !== undefined)) focusNotes(root.current);
   }, [root, onRight]);
 
   return (
     <section className="notes-place" aria-label="Notes" ref={root} tabIndex={-1} onKeyDown={(ev) => list && notesKey(ev, list, root.current, onChange)}>
       {list && (
-        <>
+        <div className="np-cols">
           <NoteList list={list} state={state} now={p.now} sessions={p.sessions} onChange={onChange} />
           <NoteReader
             {...p}
@@ -79,7 +81,7 @@ export function NotesPlace(p: Props) {
               p.onDone(note);
             }}
           />
-        </>
+        </div>
       )}
     </section>
   );

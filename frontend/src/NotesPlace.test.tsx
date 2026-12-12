@@ -84,9 +84,9 @@ describe("the choice by mouse and by keys", () => {
     const rows = ["1", "3", "2"].map((id) => ({ dataset: { note: id }, focus: () => void (at = id) }));
     const root = { querySelectorAll: () => rows, querySelector: () => rows[0], focus: noop } as unknown as HTMLElement;
     let s = firstNotes;
-    const press = (key: string, ctrlKey = false) => {
+    const press = (key: string, ctrlKey = false, on: object = { dataset: { note: at } }) => {
       let stopped = false;
-      const ev = { key, ctrlKey, shiftKey: false, altKey: false, metaKey: false, target: { dataset: { note: at } }, preventDefault: () => void (stopped = true), stopPropagation: noop };
+      const ev = { key, ctrlKey, shiftKey: false, altKey: false, metaKey: false, target: on, preventDefault: () => void (stopped = true), stopPropagation: noop };
       notesKey(ev as unknown as KeyboardEvent<HTMLElement>, notesList(src, s), root, (c) => {
         s = changeNotes(s, c, src);
       });
@@ -103,6 +103,8 @@ describe("the choice by mouse and by keys", () => {
     expect(press("Escape")).toBe(false); // the place has no other use for it
     press("ArrowDown");
     expect([at, notesList(src, s).shown?.id]).toEqual(["3", "3"]);
+    press("ArrowDown", false, root);
+    expect([at, notesList(src, s).shown?.id]).toEqual(["2", "2"]);
   });
 });
 

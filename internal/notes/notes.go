@@ -165,14 +165,17 @@ func (s *Store) Edit(id, project, text string) (Note, error) {
 }
 
 // MarkDone takes a note out of the open ones without an agent. It stays in the
-// list as a sent one does, so that Reopen can bring it back.
+// list as a sent one does, so that Reopen can bring it back. A second call, as
+// a double click makes one, changes nothing.
 func (s *Store) MarkDone(id string) (Note, error) {
 	return s.changeOne(id, func(n *Note) error {
-		if err := n.checkOpen(); err != nil {
-			return err
+		if n.Sent != nil {
+			return ErrSent
 		}
-		now := s.now()
-		n.Done = &now
+		if n.Done == nil {
+			now := s.now()
+			n.Done = &now
+		}
 		return nil
 	})
 }

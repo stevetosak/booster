@@ -7,7 +7,8 @@
 .notes-tool .when { flex: none; margin-left: auto; color: var(--color-faint); font-size: var(--text-xs); }
 
 /* The Notes place: the list, then the note whole. */
-.notes-place { flex: 1; min-height: 0; display: grid; grid-template-columns: 360px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); background: var(--color-paper); outline: none; }
+.notes-place { container: notes / inline-size; flex: 1; min-height: 0; background: var(--color-paper); outline: none; }
+.np-cols { display: grid; grid-template-columns: 360px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100%; }
 .np-list { display: flex; flex-direction: column; min-height: 0; background: var(--color-paper-2); border-right: var(--rule-hair) solid var(--color-rule); }
 .np-chips { display: flex; flex-wrap: wrap; flex: none; gap: var(--space-3xs); padding: var(--space-xs); }
 .np-chips button { height: 26px; padding-inline: var(--space-xs); border-radius: var(--radius-ctl); color: var(--color-muted); font-size: var(--text-xs); }
@@ -19,7 +20,9 @@
 .np-rows .more { margin-top: var(--space-sm); }
 .np-item { display: flex; flex-direction: column; gap: var(--space-3xs); width: 100%; padding: var(--space-xs); border-radius: var(--radius-ctl); text-align: left; transition: background-color var(--dur-micro) var(--ease-out); }
 .np-item:hover { background: var(--color-paper-3); }
-.np-item:focus-visible { outline-offset: -2px; }
+.np-item + .np-item { margin-top: 2px; }
+/* Also after a click: the row with the keys may be another than the one on the right. */
+.np-item:focus { outline: 2px solid var(--color-focus); outline-offset: -2px; }
 .np-item[aria-current="true"] { background: var(--color-paper-4); box-shadow: inset 2px 0 0 var(--color-accent); }
 .np-item.picked { background: var(--color-accent-soft); box-shadow: inset 0 0 0 1px var(--color-accent); }
 .np-item > span { max-width: 100%; }
@@ -38,7 +41,12 @@
 .np-picked { display: flex; flex-direction: column; gap: var(--space-xs); max-width: 68ch; }
 .np-picked li { padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-ctl); background: var(--color-paper-2); color: var(--color-ink-2); overflow-wrap: anywhere; }
 
-@media (max-width: 60rem) {
-  .notes-place { grid-template-columns: 260px minmax(0, 1fr); }
+/* Narrow, as between two open views: first a smaller list, then the list over the note. */
+@container notes (max-width: 760px) {
+  .np-cols { grid-template-columns: 240px minmax(0, 1fr); }
   .np-read { padding: var(--space-md); }
+}
+@container notes (max-width: 520px) {
+  .np-cols { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); }
+  .np-list { border-right: 0; border-bottom: var(--rule-hair) solid var(--color-rule); }
 }

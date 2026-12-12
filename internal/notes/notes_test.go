@@ -225,6 +225,9 @@ func TestDoneHasAWayBack(t *testing.T) {
 	if _, err := s.Edit(n.ID, "booster", "changed"); !errors.Is(err, ErrDone) {
 		t.Errorf("Edit of a done note = %v", err)
 	}
+	if twice, err := s.MarkDone(n.ID); err != nil || !twice.Done.Equal(*s.List()[0].Done) {
+		t.Errorf("a second MarkDone = %+v, %v", twice, err)
+	}
 	again, _ := open(t, path)
 	if got := again.List(); len(got) != 1 || got[0].Done == nil {
 		t.Fatalf("after Open: %+v", got)
@@ -238,6 +241,9 @@ func TestDoneHasAWayBack(t *testing.T) {
 	}
 	if _, err := again.Reopen(n.ID); !errors.Is(err, ErrSent) {
 		t.Errorf("Reopen of a sent note = %v", err)
+	}
+	if _, err := again.MarkDone(n.ID); !errors.Is(err, ErrSent) {
+		t.Errorf("MarkDone of a sent note = %v", err)
 	}
 	if _, err := again.MarkDone("nope"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("MarkDone of an unknown note = %v", err)
