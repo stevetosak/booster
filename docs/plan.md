@@ -57,6 +57,7 @@ no separate Herdr or ttt window.
 | 34 | Plugins | A later part of their own; Part 5 builds the settings and the views so that a plugin can add a view, and sets what is a setting and what is a plugin. Rejected: the plugin API in Part 5 (2026-12-03) |
 | 35 | kalfa on booster | kalfa's auto flow (the successor tab, `kalfa board`, `kalfa space`) reaches booster through a Plan in the kalfa repository, on booster's socket API (`new`, `prompt`, `list`); booster adds only what kalfa lacks. Rejected: a step of Part 5, and waiting until after it (2026-12-03) |
 | 36 | Part 5's design | Shaped in a fourth round of the mockup ([design.md](design.md#views-in-slots), `design/mockup/part5.html`): views in JetBrains slots (a top and a bottom slot per side, a bottom panel), moved by drag or a menu, the layout under `layout` in the settings file; Sessions, every Project's sessions in every place with a card on hover; a Notes place and a Notes view that replaces the Board's pane; a Settings place over one settings file with a schema; a theme file of role colours with three dark presets; the mark of the file written last and Written order; Search Everywhere's Settings and Output tabs; and the rule for what is a setting and what is a plugin. The File system and Terminal views are drawn and built after Part 5. Rejected: VS Code's folding containers, the session's details inline in the list, the sessions as rows of Projects, a light preset and VS Code themes (2026-12-04) |
+| 37 | Agent first | The way in is a kalfa Agent's main session, since one Agent owns several Projects and a list of Projects leaves open which session to ask. The Agents tree takes the rail's place and shows who started what; the agents' room is the main session with the Activity feed beside it and no tab strip, which changes 23; shells leave the tabs for a Shells panel at the bottom, one per checkout and one in `~`. Shaped in a fifth round of the mockup ([design.md](design.md#the-agents-tree), `design/mockup/agents-tree.html`). The tree replaces Part 5's Sessions view; the room, the shells and the Board's groups are Part 6. Rejected: tabs with the main session first, a column of cards, a drawer, a split, the main session docked, and one shell for everything (2026-12-12) |
 
 ## 1. Platform spike
 
@@ -132,7 +133,7 @@ daily use moved to Part 5 (see 32).
 
 **Done when:** the Operator arranges both side bars as they want and the
 core keeps that layout, sets booster through its settings and a theme, sees
-what each agent does from Sessions, and says the part is done.
+what each agent does from the Agents tree, and says the part is done.
 
 The window keeps the places of [design.md](design.md), but they stop being
 fixed in code: each panel becomes a view, and each side bar holds the
@@ -147,17 +148,33 @@ drawn in `design/mockup/part5.html` (see 36).
 - [x] The design of this part in the mockup: the side bars' sections and how the Operator chooses them, settings, themes, the agents' section and its details, what the agents wrote and the notes view, and the rule for what is a setting and what is a plugin (see 36).
 - [x] Views in slots: Projects, Files, Changes and Ask about code as views in JetBrains slots, each side with a top and a bottom slot and a bottom panel whose buttons sit at the status bar's left end; a view moves by drag of its button or by its menu, keeps its slot in every place, and each place remembers which views are open; Ask narrow by default. The settings file starts here: one JSON file with a schema that the core writes and watches, with the layout under `layout`, and Reset the layout. The Operator's check passed. Files and Changes also open in the agents' room, for the shown session's checkout, and a click there opens the file or its review in the code room. The schema names each slot and place as a property, since a `propertyNames` fault in santhosh-tekuri/jsonschema v6.0.3 can name a sibling key's place.
 - [ ] Settings and themes: the Settings place (Ctrl+,) over the settings file, with groups, a search and a control per setting, and Open the file with completion from the schema; Search Everywhere's Settings tab, where Enter flips a switch; booster's theme file of role colours with the terminal's and the editor's colours, the presets tosak Dark, Dusk and Contrast, and the Operator's own themes in `~/.config/booster/themes`.
-- [ ] Sessions: every Project's sessions in every place, the current Project first; a row with the mark, name, branch and a context ring, the running subagents under their agent, and the card on hover (now, model and effort, context, subagents, files written); the 5-hour and 7-day limits in the status bar; a tap in front of the Operator's status line command for the model, effort, context and limits.
+- [ ] The Agents tree, in the Sessions view's place (see 37): a group per Agent with its main session as the header, the workers, the received threads and Yours on the metro spine, its repositories at the foot, and Folders last; the core keeps which session started each session; the card on hover (who started it, checkout, Task, now, model and effort, context, subagents, changes); the 5-hour and 7-day limits in the status bar; a tap in front of the Operator's status line command for the model, effort, context and limits. Until Part 6 a click opens the session's tab in today's agents' room, and the Projects view stays one click away on the stripe.
 - [ ] What the agents wrote: the mark on the file an agent wrote last in Files and Changes, and Written order, which numbers the files a session wrote, without the editor following it; Search Everywhere's Output tab over the sessions' transcripts, whose Enter opens the transcript read-only at the hit.
 - [ ] The notes: the Notes place (Ctrl+Shift+M) with the list, the selected note whole and several notes picked for one session, and the Notes view (Ctrl+Shift+5), which replaces the Board's notes pane. Search Everywhere already works in every place, with tabs by kind; its new tabs come with the steps above.
+
+## 6. Agent first
+
+**Done when:** the Operator talks to each Agent through its main session with
+the Activity feed beside it, runs manual commands in the Shells panel, tells
+one group from the next on the Board at a glance, and says the part is done.
+
+The Agents tree of Part 5 gives the way in; this part gives the rooms behind it
+(see 37). The design is in [design.md](design.md#the-activity-feed). A main
+session that starts a worker for the Operator's own request needs a change in
+kalfa, which is a Plan in the kalfa repository, as in 35.
+
+- [ ] The agents' room: the main session with the Activity feed beside it, no tab strip, the bar that leads back to the main session, and New session at the top of the window. The core joins the sessions' starts and states with kalfa's Sections, Tasks and threads into one list of events per Agent.
+- [ ] The shells: the Shells panel with one shell per checkout, made on first use, and one in `~`; it follows the session on the screen until the Operator picks another; the code room's checkout picker.
+- [ ] The Board's groups: a mockup round that sets the Agents band and the Projects' blocks apart as the tree does, then the change.
 
 ## Later parts
 
 Shaped after Part 5, each with its own Done when line: Actions with the
 first default Action ("Generate run configuration"), agentic config, usage
 analytics from kalfa's meter with optional Langfuse export, the classic IDE
-services (debugger, run configurations), the File system and Terminal views
-that Part 5's mockup draws, the plugin API (see 34), version
+services (debugger, run configurations), the File system view that Part 5's
+mockup draws, a graph of the Agents and their threads on the Board, pull
+requests in the Activity feed, the plugin API (see 34), version
 control beyond the review, MCP servers, a flow that makes a new Project,
 branding, and Windows and macOS. kalfa's booster Module, which reaches
 booster's sessions as the herdr Module reaches Herdr's, is a Plan in the

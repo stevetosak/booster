@@ -280,7 +280,7 @@ Filesystem      Size  Used Avail Use% Mounted on
 
   const S = {
     v: "feed",
-    tree: "rail",
+    tree: "metro",
     agent: "kalfa",
     room: "agents",
     focus: "k-main", // the session on the screen: the shells and the code room follow it
@@ -385,7 +385,7 @@ Filesystem      Size  Used Avail Use% Mounted on
   function about() {
     document.querySelector(".trees").innerHTML =
       `<span>The tree</span>` +
-      TREES.map((t) => `<button type="button" data-tree="${t.id}" aria-pressed="${S.tree === t.id}"><b>${t.key}</b> ${esc(t.title)}</button>`).join("");
+      TREES.map((t) => `<button type="button" data-tree="${t.id}" aria-pressed="${S.tree === t.id}"><b>${t.key}</b> ${esc(t.title)}${t.id === "metro" ? ' <span class="chosen">chosen</span>' : ""}</button>`).join("");
     document.getElementById("tree-about").innerHTML = `<p>${esc(TREES.find((t) => t.id === S.tree).what)}</p>`;
     document.querySelector(".variants").innerHTML =
       `<span>The room</span>` +

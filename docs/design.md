@@ -1,6 +1,6 @@
 ---
 title: "booster: the design of the window"
-description: "The places of booster's full window (the Board of every Project, a Project with its agents' room and code room, Notes and Settings), the views in slots, Sessions and what the agents wrote, how an agent asks for attention, the look and its themes, settings and plugins, the keys, and what the core needs for it."
+description: "The places of booster's full window (the Board of every Project, the agents' room and the code room, Notes and Settings), the Agents tree, the views in slots, what the agents wrote, how an agent asks for attention, the look and its themes, settings and plugins, the keys, and what the core needs for it."
 type: design
 status: active
 topics: [ide, ui]
@@ -17,7 +17,9 @@ mockup and the page share, holds the values of the theme. It shows real material
 sessions, Tasks and notes. Part 5's layout, Sessions, notes, settings and
 themes were shaped in a fourth round (2026-12-04), drawn in
 [`design/mockup/part5.html`](../design/mockup/part5.html) with the page's own
-styles.
+styles. The Agents tree, the agents' room with its Activity feed and the
+Shells panel were shaped in a fifth round (2026-12-12), drawn in
+[`design/mockup/agents-tree.html`](../design/mockup/agents-tree.html).
 
 ## The places
 
@@ -74,8 +76,16 @@ pane, and the Board opens with it folded, so the Board has the full width
 until the Operator wants the notes. Rejected: the notes as tabs of the main
 area, and a third room of a Project.
 
-On the left, the **Project rail** (the Projects view) lists the Board and
-Notes as its first rows and then every Project in the Operator's own order: a row moves by drag, or by
+The way in is an Agent, not a Project: the Operator talks to an Agent's main
+session, which starts workers when the work needs them, and watches the other
+sessions. One Agent owns several Projects, so a list of Projects leaves open
+which session to ask. On the left, the **Agents tree** (the Agents view)
+therefore takes the place the Project rail had, with the Board and Notes as
+its first rows. It is described [below](#the-agents-tree).
+
+The **Project rail** (the Projects view) stays as a view for the work that
+starts from a code base: every Project in the Operator's own order, and the
+way in where kalfa has no Agents. A row moves by drag, or by
 Alt+Shift+Up and Down when it has the focus, and a new Project goes to the
 end. Rows never move by themselves. Each row carries one mark, the strongest
 agent state of the Project, and a count of its open notes. Switch Project and
@@ -85,35 +95,39 @@ open **Add a Project**: a path field with New session's folder completion and,
 under it, a line that says what Enter does, from the core's plan before
 anything changes (add the repository, make a repository, make the folder and a
 repository, or open the Project the folder is in, or why it cannot be one).
-The new Project opens with New session under its +.
+The new Project opens with New session.
 
-Below the Projects, under a rule, the last row is **Folders**: the sessions
-whose folder is in no Project, for work that belongs to no code base (an
-upgrade of the laptop, a look into a folder). Its tabs name their folder, and
-it has the agents' room only, since it has no worktree to read. Its New
+The last group of the tree, and the last row of the rail, is **Folders**: the
+sessions that no Agent owns, most of them in a folder of no Project, for work
+that belongs to no code base (an upgrade of the laptop, a look into a folder).
+A session in a folder of no Project has the agents' room only, since it has no
+worktree to read. Its New
 session asks for the folder, completed as it is typed and with the folders
 used before; a folder that holds a repository offers to become a Project.
 
-A **Project** fills the window with one of its two rooms, one key apart:
+The selected Agent fills the window with one of two rooms, one key apart:
 
-- The **agents' room** shows the Project's sessions as tabs (state mark, name,
-  close) and the selected session's terminal. A tab is renamed in place (a
-  double click or Ctrl+Shift+R), and a right click opens its menu: Rename,
-  Close, Close others, and a new session in the same checkout. New session
-  (Ctrl+Shift+T or the + after the tabs) is a menu that drops from the +,
-  with nothing dimmed, since the tabs above it already name the sessions and
-  their branches: the checkouts as chips, the one on the screen first, then
-  what runs (Claude Code, pi or a shell), each with how many of its sessions
-  run in that checkout; a digit starts it at once, so the usual start is
-  Ctrl+Shift+T and 1. In Folders a folder field takes the chips' place, and
-  where no + shows (the Board, the code room) the menu stands at the top with
-  its title. It was chosen from four variants
-  ([`design/mockup/new-session.html`](../design/mockup/new-session.html)).
-  A button at the end of the tab strip counts the worktree's changes ("4
-  files +26 -6") and opens their review in the code room. The rail stays
-  open here by default.
+- The **agents' room** belongs to the Agent's main session: its terminal has
+  the room, and the [Activity feed](#the-activity-feed) beside it lists what
+  the Agent's sessions did. It has no tab strip, since the tree already lists
+  the sessions: a click in the tree or in the feed puts another session in
+  the main session's place, under a bar that names it and leads back, as
+  Alt+1 does. A session is renamed in place in the tree (Ctrl+Shift+R),
+  and a right click opens its menu: Rename, Close, and a new session in the
+  same checkout. New session (Ctrl+Shift+T) is a menu at the top of the
+  window: the checkouts of the Agent's repositories as chips, the one on the
+  screen first, then what runs (Claude Code or pi), each with how many of its
+  sessions run in that checkout; a digit starts it at once, so the usual start
+  is Ctrl+Shift+T and 1. In Folders a folder field takes the chips' place. The
+  menu was chosen from four variants
+  ([`design/mockup/new-session.html`](../design/mockup/new-session.html)). A
+  button at the end of the session's bar counts the worktree's changes ("4
+  files +26 -6") and opens their review in the code room.
 - The **code room** shows open files as tabs and the editor with its
-  breadcrumb. Files and Changes are its views. Changes runs from where
+  breadcrumb, for the checkout of the session on the screen; a picker before
+  the tabs lists every checkout of the Agent's repositories, and a
+  repository's name in the tree opens its main checkout here. Files and
+  Changes are its views. Changes runs from where
   the checkout's branch left main to the disk, untracked files included (the
   main checkout: what is not committed), and names the agent sessions of the
   checkout ("since main, by the session …"), not one per file: the core
@@ -147,8 +161,8 @@ A **Project** fills the window with one of its two rooms, one key apart:
 
 The room switch in the middle of the top bar carries what the other room
 holds: the Agents side shows how many agents wait, the Code side how many
-files changed. The rest of the top bar is the Project widget (Switch
-Project), the branch, Search, Note and a chip that counts the waiting agents
+files changed. The rest of the top bar is the Agent widget (Switch Project,
+which lists the Agents before the Projects), the branch, Search, Note and a chip that counts the waiting agents
 and goes to the next one. The status bar holds the bottom panel's view
 buttons at its left end, then names the branch and folder, the cursor,
 language and language server in the code room, the Claude account's 5-hour
@@ -187,7 +201,7 @@ answer or at Stop, and a later follow-up resumes the conversation; a new
 quote starts a new thread. The run is not an Agent session: it has no tab and
 no mark, and the sessions that work in the checkout are not touched. An
 answer is kept as a note, or sent to an agent of the checkout as a draft in
-its prompt, without Enter, and the window then shows that agent's tab.
+its prompt, without Enter, and the window then shows that session.
 
 Rejected on the way: a Projects home of live blocks with terminal previews
 (too much per Project, "unintuitive and cluttered"), Project tabs on top like
@@ -200,6 +214,78 @@ columns (a Task's Plan did not show), a card per Project with the Tasks under
 their Plans (clear, but tall), and every Task by when it was last worked on
 (Plans only as a fold).
 
+## The Agents tree
+
+The tree answers two questions: whom to talk to, and who started what. Each
+Agent of kalfa's registry is one group, and its header is its main session:
+the Agent's name, then under it what the main session does now. A click on the
+header goes to the main session, so an Agent has one entry and no separate row
+for it. The header ends with the count of the working sessions or, in amber,
+of those that wait.
+
+Under the header come the workers that the main session started, then each
+request thread the Agent received, as one small heading (who asked, and what)
+over the workers that its request session started; a click on the heading goes
+to that request session. The sessions the Operator started themselves sit under
+**Yours**. The group ends with the Agent's repositories on one line, each a way
+into the code room. A thread shows only under the Agent that received it, and a
+running subagent only in its session's card.
+
+A row holds a mark, a name and at most one word at its end: the repository,
+when it is not the Agent's store. A finished worker dims until its session
+closes. The rest opens in a card beside the side bar on hover or focus: who
+started the session, its checkout, its Task and last Section, what it does now
+(the tool it runs, or what it waits for), its changes, its model and effort,
+its context in tokens, and its subagents running and finished. Claude Code
+gives the model, effort, context and the account's limits only to its status
+line command, so booster puts a tap in front of the Operator's own command,
+whose line shows as before; the subagents and the files written come from the
+hooks booster already adds. The limits sit once, in the status bar.
+
+A **spine** holds each group together, drawn as a metro line: it runs through
+the marks from the main session down, and a thread and Yours branch off at
+their heading, so the line itself shows who started what. The session on the
+screen has a magenta ring round its mark. The groups stand 24 px apart with no
+rule or box. The Agent's name is 15 px, a session 13 px, and headings and
+repositories 12 px; the marks centre on one line and every text starts at one
+edge, 14 px to the right of it, whatever the size of the mark; a branch moves
+both 16 px in. The arrow that folds an Agent shows on hover, left of its name.
+
+Rejected: the first, nested tree (the main session as a row of its own, each
+thread under both its Agents, subagents as rows, and bordered pills for roles
+and states), which was too cluttered to tell one Agent from the next. To set
+the Agents apart: a rule between them, and a panel round each. For the spine:
+one line at the group's left edge, a file tree's connectors (they cut the names
+at 300 px), and a bracket round the group. A graph of the Agents and their
+threads comes later, as a place on the Board.
+
+## The Activity feed
+
+The feed is the **Activity** view, at the right by default. It lists what the
+selected Agent's sessions did, newest first, one line each with its time: a
+started worker, a closed Section, a closed Task, a thread's move, a merged pull
+request. What waits for the Operator stands on top, with the question, until it
+is answered. Chips narrow it to what waits, Sections, Tasks and pull requests,
+or threads, and a click on a line opens its session. The Operator so follows
+the events and not the screens while they talk to the main session.
+
+It was chosen from six ways for the main session and its workers to share the
+room. Rejected: tabs with the main session first (the tree and the tabs list
+the same sessions, and a look at a worker leaves the main session), a column of
+cards, a drawer over the terminal, a split that follows the session that
+changed last, and the main session docked at the right.
+
+## The shells
+
+Shells are for the Operator's own commands and not for an Agent's work, so they
+are not in the tree. The **Shells** view, in the bottom panel, has one shell per
+checkout, made the first time it is used, and one in `~` that is always there,
+on the Board too. The panel follows the session on the screen: it shows the
+shell of that session's checkout, or offers to open one. A click on another
+shell keeps that one, until the panel is set to follow again. Rejected: shells
+among the sessions, as the tabs had them, and one shell for everything, which
+cannot follow the session on the screen to another checkout.
+
 ## Views in slots
 
 Every side panel is a **view** in a **slot**, as in JetBrains. Each side has a
@@ -210,9 +296,9 @@ its side's stripe, and the bottom panel's buttons sit at the status bar's
 left end. A click opens or folds the view; a drag moves its button to another
 slot's group (each half of a stripe is its slot's drop zone), and its menu (a right click, or the view's own menu) moves it to
 any of the five slots. A view keeps its slot in every place, and each place
-remembers which views are open: the agents' room opens with Projects and
-Sessions, the code room with Files and Sessions, the Board and Notes with
-Projects, Settings with none. A view that serves only a Project (Files,
+remembers which views are open: the agents' room opens with Agents, Activity
+and Shells, the code room with Files, the Board and Notes with Agents, Settings
+with none. A view that serves only a Project (Files,
 Changes, Ask about code) leaves the stripe on the Board, in Notes and in
 Settings. The layout is the `layout` key of the settings file: the window
 writes it when a view moves, a hand edit moves the view, and Reset the layout
@@ -222,35 +308,20 @@ move or Reset the layout included.
 
 | Slot | Its views, at the start |
 |---|---|
-| Left, top | Projects, Files, Changes |
-| Left, bottom | Sessions, File system |
-| Right, top | Notes, Ask about code |
+| Left, top | Agents, Projects, Files, Changes |
+| Left, bottom | File system |
+| Right, top | Activity, Notes, Ask about code |
 | Right, bottom | none |
-| The bottom panel | Terminal |
+| The bottom panel | Shells |
 
-Two views of the mockup are built after Part 5: **File system**, a tree from
+One view of the mockup is built after Part 5: **File system**, a tree from
 `~` (its start folder a setting) for the folders that Folders' sessions work
-in, and **Terminal**, a shell in `~` in the bottom panel, on the Board too,
-for work that belongs to no Project. Rejected: VS Code's containers of stacked
+in. Its Terminal view, a shell in `~`, became part of Shells, and its Sessions
+view, every Project's sessions with a card on hover, became the Agents tree.
+Rejected: VS Code's containers of stacked
 sections that fold, and fixed slots that only the settings file names.
 
-## Sessions and what the agents wrote
-
-**Sessions** is the overview of every session, in every place: the current
-Project's group first, then the rail's order, and a Project with no session is
-not listed. Each view has one job: Projects is where to go, with one mark per
-Project; the tabs switch inside a Project; Sessions shows what runs
-everywhere. A row holds the session's mark, name and branch and, for an agent,
-a small ring of the context it has used; the subagents that run sit under
-their agent as rows of their own, with their type and what they do. The
-details open in a card beside the side bar on hover or focus: what the
-session does now (the tool it runs, or what it waits for), its model and
-effort, its context in tokens, its subagents running and finished, and how
-many files it wrote and the last. The account's limits sit once, in the
-status bar. Claude Code gives the model, effort, context and limits only to
-its status line command, so booster puts a tap in front of the Operator's own
-command, whose line shows as before; the subagents and the files written come
-from the hooks booster already adds.
+## What the agents wrote
 
 What the agents wrote shows where the files are. In Files and Changes, the
 file an agent wrote last carries a small mark in the working colour. Written
@@ -259,17 +330,12 @@ order, a switch in the view's header, numbers the files that a session wrote,
 changes it. The editor never follows an agent: the Operator reads what they
 choose.
 
-Rejected, after the first look was "too cluttered" (the session on the screen
-opened into five groups of details and pushed the other sessions out of
-sight): a fixed foot with one session's details, two lines per agent like a
-status line, the sessions as rows under their Project, and no list at all,
-with the card on the tabs and the Board's tiles. For what the agents wrote: a
-view of its own, and Changes sorted by time.
+Rejected: a view of its own, and Changes sorted by time.
 
 ## Attention
 
-An agent's state has one shape and one colour wherever it shows: on the rail,
-the tabs, the Board, Search and the status bar.
+An agent's state has one shape and one colour wherever it shows: in the tree,
+on the rail, the Board, Search and the status bar.
 
 | State | Mark | Colour |
 |---|---|---|
@@ -281,8 +347,8 @@ the tabs, the Board, Search and the status bar.
 Amber is the one state that asks the Operator to act, so nothing else in the
 window is amber. Working has a calm colour of its own because agents work most
 of the day: in the tosak magenta it would sit on many rows at once and look
-like the current place. Magenta marks only where the Operator is (the current
-rail row, the pressed room, the selected tab, the focus) and the one primary
+like the current place. Magenta marks only where the Operator is (the ring in
+the tree, the pressed room, the selected tab, the focus) and the one primary
 action of a panel. Ctrl+Shift+J goes to the next waiting agent from anywhere,
 and the core's notifications cover the window when it is closed or not in
 focus.
@@ -358,21 +424,23 @@ JetBrains' editor keys; the terminal keeps all of its own.
 |---|---|
 | Ctrl+Shift+Space | switch the room |
 | Ctrl+Shift+B | the Board, and back to the same Project and room |
-| Ctrl+Shift+P | Switch Project |
-| Ctrl+Shift+T, Ctrl+Shift+W | a new tab, close the tab |
-| Ctrl+Shift+R | rename the tab, in the tab |
-| Alt+1 to 9, Ctrl+Tab, Ctrl+Shift+Tab | go to a tab, the next, the one before |
+| Ctrl+Shift+P | Switch Project, the Agents first |
+| Ctrl+Shift+T, Ctrl+Shift+W | a new session, close the session or the file |
+| Ctrl+Shift+R | rename the session, in the tree |
+| Alt+1 | the Agent's main session |
+| Alt+2 to 9, Ctrl+Tab, Ctrl+Shift+Tab | the Agent's other sessions in the tree's order, the next, the one before; in the code room the files |
 | Ctrl+Shift+J | the next waiting agent |
 | Ctrl+Shift+N | write a note (Ctrl+Enter saves, Esc keeps the draft) |
 | Ctrl+Shift+E | Recent; again moves down the list |
 | Ctrl+Shift+F | search here: the scrollback in a terminal, find in files in the code room |
 | Ctrl+Shift+Y | ask about the selected code |
-| Ctrl+Shift+1 to 5 | the views Projects, Files, Changes, Sessions and Notes |
+| Ctrl+Shift+1 to 5 | the views Agents, Files, Changes, Activity and Notes |
+| Ctrl+Shift+` | Shells |
 | Ctrl+Shift+M | Notes, at the current Project's notes |
 | Ctrl+, | Settings, GNOME's key for Preferences |
 | Ctrl+Shift+C, Ctrl+Shift+V | copy and paste in a terminal |
 | Shift Shift | Search Everywhere |
-| Esc | close the overlay or the menu, then leave a transcript or Settings |
+| Esc | close the overlay or the menu, then leave a transcript or Settings; outside a terminal, back to the main session |
 | Alt+Shift+Up, Alt+Shift+Down | move the focused rail row |
 
 | Keys, in the editor | Command |
@@ -439,4 +507,14 @@ Elsewhere under a new name. New in the core:
   session's model, effort and context and the account's limits; each agent's
   running subagents and the files it wrote, in order, from Claude Code's hooks
   and booster's pi extension; and a search over the sessions' transcripts,
-  with a transcript served read-only at a hit.
+  with a transcript served read-only at a hit;
+- for the Agents tree: kalfa's registry and its live request threads, which the
+  Board's Agents band already reads, and for each session the one that started
+  it, which the core does not keep today;
+- for the Activity feed: one list of events per Agent, joined from the
+  sessions' states and starts, which the core sees itself, and kalfa's
+  Sections, Tasks and threads; pull requests come later, from GitHub;
+- for Shells: one shell per checkout, kept across a restart of the window and
+  apart from the Agent sessions;
+- from kalfa: a worker that a main session starts for the Operator's own
+  request, since kalfa starts a worker only for a request thread today.

@@ -15,7 +15,7 @@ A code base the Operator works on, opened by name from booster, not by folder; i
 _Avoid_: folder, workspace, repo (when the unit of work is meant)
 
 **Folders**:
-The place in booster of the Agent sessions whose folder is in no Project; a new session there asks for its folder.
+The place in booster of the sessions that no kalfa Agent owns, most of them in a folder of no Project; a new session there asks for its folder.
 _Avoid_: Elsewhere (its old name), other, home, default project
 
 **Agent session**:
@@ -26,6 +26,10 @@ _Avoid_: pane, agent (when the running instance is meant)
 A named owner of repositories in kalfa's Agent registry (kalfa's ADR 0005); an Agent session may work for one, in the role main (the Operator's way in to the Agent, which booster keeps live), request (one session per request thread, which kalfa starts and which works that thread only) or worker. booster passes both to the session as KALFA_AGENT and KALFA_AGENT_ROLE, keeps them across a core restart and lists them as `kalfaAgent` and `kalfaRole`, since `agent` holds the agent's own session id.
 _Avoid_: Agent alone (an Agent session is meant), owner
 
+**Agents tree**:
+The view that groups the sessions by the kalfa Agent they work for, with the Agent's main session as the group's header and a line that shows which session started which.
+_Avoid_: rail (the Projects view), Sessions view (its old name), graph (a later place on the Board)
+
 **Request thread**:
 One request from a kalfa Agent to another, with the messages that follow it (a question back, an answer), kept by kalfa; live while it is open, taken, asked back or answered. booster shows each live one on the Board and nudges an Agent that has not taken its own.
 _Avoid_: brief, ticket, message (one entry of a thread is meant)
@@ -35,7 +39,7 @@ What an Agent session does now, as the agent reports it: starting, working, wait
 _Avoid_: status (in design text), busy, blocked
 
 **Room**:
-One of a Project's two views that fill the window, one key apart: the agents' room (its Agent sessions as tabs and a terminal) and the code room (the editor and the review).
+One of the two views that fill the window for the selected kalfa Agent, one key apart: the agents' room (its main session with the Activity feed) and the code room (the editor and the review of a checkout).
 _Avoid_: mode, workspace
 
 **Core**:
