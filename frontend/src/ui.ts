@@ -52,6 +52,8 @@ export interface UI {
   setting: { key: string } | null;
   /** The room a Project shows; Folders has only the agents' room. */
   room: Room;
+  /** The group whose main checkout the code room shows, and not the chosen session's, until the room or the group changes. */
+  atMain: string | null;
   /** The Notes pane on the Board is open; it starts folded. */
   notesPane: boolean;
   search: boolean;
@@ -73,8 +75,8 @@ export type Action =
   | { type: "settings"; open?: boolean; setting?: string }
   /** Goes to a room of the Project; without room, to the other one. */
   | { type: "room"; room?: Room }
-  /** Shows a Project's code room; with a session, that session's checkout. */
-  | { type: "code"; group: string; session?: string }
+  /** Shows a Project's code room: with a session, at that session's checkout; with main, at the main checkout; else as it was. */
+  | { type: "code"; group: string; session?: string; main?: boolean }
   /** Opens or folds the Notes pane; without shown, the other way. */
   | { type: "notesPane"; shown?: boolean }
   /** Puts a Project at a place in the rail at once; the next feed has the core's order. */
@@ -85,7 +87,7 @@ export type Action =
 
 /** The window's state before the first feed: the Board, or the wanted session. */
 export function initial(group: string, wanted: string): UI {
-  return { feed: null, group, chosen: {}, view: wanted ? "sessions" : "board", back: "board", setting: null, room: "agents", notesPane: false, search: false, dialog: null, wanted };
+  return { feed: null, group, chosen: {}, view: wanted ? "sessions" : "board", back: "board", setting: null, room: "agents", atMain: null, notesPane: false, search: false, dialog: null, wanted };
 }
 
 export function groups(ui: UI): Group[] {
@@ -100,6 +102,11 @@ export function currentGroup(ui: UI): Group | null {
 export function currentSession(ui: UI): Session | null {
   const group = currentGroup(ui);
   return group ? chosenOf(ui, group) : null;
+}
+
+/** The session whose checkout the window shows: none while the code room shows the group's main checkout. */
+export function checkoutSession(ui: UI): Session | null {
+  return ui.atMain === ui.group ? null : currentSession(ui);
 }
 
 /** A group's chosen session. */
@@ -134,7 +141,7 @@ export interface ProjectPlace {
 export function projectPlace(ui: UI): ProjectPlace | null {
   const group = currentGroup(ui);
   if (roomOf(ui) === null || !group?.project) return null;
-  return { project: group.project.name, ...placeOf(group, currentSession(ui)) };
+  return { project: group.project.name, ...placeOf(group, checkoutSession(ui)) };
 }
 
 /** The checkout the code room shows, while it is on the screen. */
@@ -144,7 +151,10 @@ export function codePlace(ui: UI): ProjectPlace | null {
 
 export function reduce(ui: UI, a: Action): UI {
   const next = change(ui, a);
-  return tabShown(next) ? next : { ...next, dialog: null };
+  // The Board and Settings cover the code room, which stays as it was.
+  const left = next.atMain !== null && next.view === "sessions" && (roomOf(next) !== "code" || next.group !== next.atMain);
+  const there = left ? { ...next, atMain: null } : next;
+  return tabShown(there) ? there : { ...there, dialog: null };
 }
 
 /** The rename and the menu of a tab live while the tab is on the screen. */
@@ -194,7 +204,8 @@ function change(ui: UI, a: Action): UI {
       const group = groups(ui).find((g) => g.key === a.group);
       if (!group?.project) return ui;
       const chosen = a.session && group.sessions.some((s) => s.id === a.session) ? { ...ui.chosen, [group.key]: a.session } : ui.chosen;
-      return { ...ui, room: "code", group: group.key, chosen, view: "sessions", search: false, dialog: null };
+      const atMain = a.main ? group.key : a.session ? null : ui.atMain;
+      return { ...ui, room: "code", group: group.key, chosen, atMain, view: "sessions", search: false, dialog: null };
     }
     case "notesPane":
       return { ...ui, notesPane: a.shown ?? !ui.notesPane };

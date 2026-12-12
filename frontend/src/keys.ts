@@ -29,7 +29,7 @@ const withCtrlShift: Record<string, Command> = {
   KeyR: { do: "rename" },
   KeyN: { do: "note" },
   KeyE: { do: "recent" },
-  Digit1: { do: "view", view: "projects" },
+  Digit1: { do: "view", view: "agents" },
   Digit2: { do: "view", view: "files" },
   Digit3: { do: "view", view: "changes" },
   KeyY: { do: "view", view: "ask" },

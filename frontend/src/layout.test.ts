@@ -9,9 +9,9 @@ const slotsOf = (l: Layout) =>
 
 describe("the layout at the start", () => {
   test("puts each view in its own slot and opens the first views of each place", () => {
-    expect(slotsOf(defaults)).toEqual(["leftTop: projects files changes", "rightTop: ask"]);
-    expect(openIn(defaults, "board", "leftTop", false)).toBe("projects");
-    expect(openIn(defaults, "agents", "leftTop", true)).toBe("projects");
+    expect(slotsOf(defaults)).toEqual(["leftTop: agents projects files changes", "rightTop: ask"]);
+    expect(openIn(defaults, "board", "leftTop", false)).toBe("agents");
+    expect(openIn(defaults, "agents", "leftTop", true)).toBe("agents");
     expect(openIn(defaults, "code", "leftTop", true)).toBe("files");
     expect(Object.values(defaults.open.settings)).toEqual([null, null, null, null, null]);
     expect(isOpen(defaults, "code", "ask", true)).toBe(false);
@@ -26,7 +26,7 @@ describe("the layout at the start", () => {
 describe("reading the settings' layout", () => {
   test("keeps the order of each slot, leaves out ids booster does not know, and puts a view in no slot in its own", () => {
     const l = readLayout({ slots: { bottom: ["changes", "terminal"], rightBottom: ["files", "projects", "files"], middle: ["ask"] } });
-    expect(slotsOf(l)).toEqual(["rightTop: ask", "rightBottom: files projects", "bottom: changes"]);
+    expect(slotsOf(l)).toEqual(["rightTop: ask", "rightBottom: files agents projects", "bottom: changes"]);
   });
 
   test("a view named in two slots stays in the first", () => {
@@ -37,7 +37,7 @@ describe("reading the settings' layout", () => {
     const l = readLayout({ open: { agents: { leftTop: null, rightTop: "ask" } } });
     expect(l.open.agents).toEqual({ leftTop: null, leftBottom: null, rightTop: "ask", rightBottom: null, bottom: null });
     expect(l.open.code.leftTop).toBe("files");
-    expect(l.open.board.leftTop).toBe("projects");
+    expect(l.open.board.leftTop).toBe("agents");
   });
 
   test("a view that a hand edit moved opens in its new slot, unless that slot names another", () => {
@@ -55,10 +55,39 @@ describe("reading the settings' layout", () => {
   });
 
   test("reads what the window writes as the same layout", () => {
-    const l = move(toggle(move(defaults, "code", "ask", "bottom"), "board", "projects", false), "agents", "projects", "rightBottom");
+    const l = move(toggle(move(defaults, "code", "ask", "bottom"), "board", "agents", false), "agents", "projects", "rightBottom");
     const written = JSON.parse(JSON.stringify(layoutSetting(l)));
     expect(readLayout(written)).toEqual(l);
     expect(written.open.board).toEqual({});
+  });
+});
+
+describe("a layout from before the Agents view", () => {
+  const old = {
+    slots: { leftTop: ["files", "projects"], leftBottom: ["changes"], bottom: ["ask"] },
+    open: { board: { leftTop: "projects" }, agents: { leftTop: "projects", bottom: "ask" }, code: { leftTop: "files", leftBottom: "changes" }, settings: {} },
+    size: { left: 310, right: 280, leftSplit: 0.6, rightSplit: 0.5, bottom: 240 },
+  };
+
+  test("gives Agents the place of Projects, and keeps all the rest", () => {
+    const l = readLayout(old);
+    expect(slotsOf(l)).toEqual(["leftTop: files agents projects", "leftBottom: changes", "bottom: ask"]);
+    expect(layoutSetting(l)).toEqual({ ...old, slots: { ...old.slots, leftTop: ["files", "agents", "projects"] }, open: { ...old.open, board: { leftTop: "agents" }, agents: { leftTop: "agents", bottom: "ask" } } });
+  });
+
+  test("keeps a fold, and a view that the Operator opened in the place of Projects", () => {
+    const l = readLayout({ ...old, open: { board: {}, agents: { leftTop: "files" } } });
+    expect([l.open.board.leftTop, l.open.agents.leftTop]).toEqual([null, "files"]);
+  });
+
+  test("is moved once: Projects opened since then stays open", () => {
+    const l = toggle(readLayout(old), "agents", "projects", true);
+    expect(readLayout(JSON.parse(JSON.stringify(layoutSetting(l))))).toEqual(l);
+    expect(l.open.agents.leftTop).toBe("projects");
+  });
+
+  test("a hand edit that names no slot of Projects is taken as it is", () => {
+    expect(readLayout({ open: { board: { leftTop: "projects" } } }).open.board.leftTop).toBe("projects");
   });
 });
 
@@ -87,7 +116,7 @@ describe("opening and folding", () => {
 describe("moving a view", () => {
   test("goes to the end of another slot, opens there in the place where it moved, and folds where it was", () => {
     const l = move(defaults, "agents", "changes", "rightBottom");
-    expect(slotsOf(l)).toEqual(["leftTop: projects files", "rightTop: ask", "rightBottom: changes"]);
+    expect(slotsOf(l)).toEqual(["leftTop: agents projects files", "rightTop: ask", "rightBottom: changes"]);
     expect(openIn(l, "agents", "rightBottom", true)).toBe("changes");
     expect(openIn(l, "code", "rightBottom", true)).toBeNull();
   });
@@ -105,11 +134,11 @@ describe("moving a view", () => {
     const nowhere = move(defaults, null, "ask", "leftBottom");
     expect(slotOf(nowhere, "ask")).toBe("leftBottom");
     expect(nowhere.open).toEqual(defaults.open); // moved in Settings, it opens in no place
-    expect(slotsOf(move(defaults, "code", "ask", "leftTop", "files"))).toEqual(["leftTop: projects ask files changes"]);
+    expect(slotsOf(move(defaults, "code", "ask", "leftTop", "files"))).toEqual(["leftTop: agents projects ask files changes"]);
     const within = move(defaults, "code", "changes", "leftTop", "projects");
-    expect(slotsOf(within)).toEqual(["leftTop: changes projects files", "rightTop: ask"]);
+    expect(slotsOf(within)).toEqual(["leftTop: agents changes projects files", "rightTop: ask"]);
     expect(within.open).toBe(defaults.open);
-    expect(slotsOf(move(defaults, "code", "projects", "leftTop"))).toEqual(["leftTop: files changes projects", "rightTop: ask"]);
+    expect(slotsOf(move(defaults, "code", "projects", "leftTop"))).toEqual(["leftTop: agents files changes projects", "rightTop: ask"]);
   });
 });
 

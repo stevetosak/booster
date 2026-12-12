@@ -1,0 +1,239 @@
+/** The Agents tree, worked out from the core's answer and the feed: what each group, row and card says. No DOM, no React. */
+
+import { ageOf, lastMove } from "./agents";
+import { lastSection, plural } from "./board";
+import type { AgentsTree, Changes, Session, Subagent, ToolNow, TreeAgent, TreeNode, TreeRepository, TreeTask, TreeThread } from "./core";
+import { baseName, shortDir, tabTitle } from "./model";
+
+/** One session, as a station on its Agent's line. */
+export interface TreeRow {
+  session: Session;
+  node: TreeNode;
+  /** Its one word at the end: the repository, when it is not the Agent's store. */
+  end: string;
+  /** A worker that closed its Task: it dims until its session closes, unless it works again. */
+  done: boolean;
+}
+
+/** A heading that branches off the main line, and its sessions: a thread the Agent received, or the Operator's own sessions. */
+export interface TreeBranch {
+  key: string;
+  /** None for the Operator's own sessions. */
+  thread?: TreeThread;
+  /** Where a click on the thread goes: its session, else the Agent's main one. */
+  target?: Session;
+  rows: TreeRow[];
+}
+
+/** What the end of a header says: the sessions that wait, else those that work, else how many are idle. */
+export interface Count {
+  kind: "waits" | "working" | "idle";
+  text: string;
+}
+
+export interface TreeGroup {
+  agent: TreeAgent;
+  main?: TreeRow;
+  /** The sessions that the main one started, each with those that it started after it. */
+  line: TreeRow[];
+  branches: TreeBranch[];
+  count: Count | null;
+}
+
+export interface TreeView {
+  groups: TreeGroup[];
+  folders: { rows: TreeRow[]; count: Count | null };
+  /** Reads of kalfa that failed, and the registry and thread files it left out. */
+  faults: string[];
+}
+
+/** The tree with what the feed says of each session. A session that ended since the core's answer is left out, and what it started stays. */
+export function treeView(tree: AgentsTree, live: readonly Session[]): TreeView {
+  const byId = new Map(live.map((s) => [s.id, s]));
+  const rowOf = (node: TreeNode, store: string | undefined): TreeRow[] => {
+    const session = byId.get(node.id);
+    const own = session ? [{ session, node, end: placeName(session, store), done: isDone(session, node) }] : [];
+    return [...own, ...node.started.flatMap((n) => rowOf(n, store))];
+  };
+  const groups = tree.agents.map((agent): TreeGroup => {
+    const store = agent.repositories.find((r) => r.key === agent.store)?.project;
+    const rows = (nodes: TreeNode[]) => nodes.flatMap((n) => rowOf(n, store));
+    const main = agent.main ? rowOf({ id: agent.main, role: "main", started: [] }, store)[0] : undefined;
+    const line = rows(agent.workers);
+    const threads = agent.threads.map((t): TreeBranch => ({ key: t.id, thread: t, target: byId.get(t.session ?? "") ?? main?.session, rows: rows(t.workers) }));
+    const yours = rows(agent.yours);
+    const branches = [...threads, ...(yours.length > 0 ? [{ key: "yours", rows: yours }] : [])];
+    // The sessions on the threads have no row: the heading stands for them.
+    const heads = agent.threads.flatMap((t) => byId.get(t.session ?? "") ?? []);
+    const listed = [...line, ...branches.flatMap((b) => b.rows)].filter((r) => !r.done).map((r) => r.session);
+    const others = new Map([...heads, ...listed].map((s) => [s.id, s]));
+    if (main) others.delete(main.session.id);
+    return { agent, main, line, branches, count: countOf(main?.session, [...others.values()]) };
+  });
+  const folders = tree.folders.flatMap((n) => rowOf(n, undefined));
+  return { groups, folders: { rows: folders, count: countOf(undefined, folders.map((r) => r.session)) }, faults: [...tree.errors, ...tree.problems] };
+}
+
+/** The Project of a session outside the Agent's store, or its folder's name in no Project. */
+function placeName(s: Session, store: string | undefined): string {
+  if (s.project) return s.project === store ? "" : s.project;
+  return baseName(s.dir);
+}
+
+function isDone(s: Session, node: TreeNode): boolean {
+  const state = s.status?.state;
+  return node.role === "worker" && node.task?.status === "closed" && state !== "working" && state !== "waiting";
+}
+
+/** The main session shows its own state in the header, so it counts where it waits or works, and not among the idle ones. */
+function countOf(main: Session | undefined, others: Session[]): Count | null {
+  const all = main ? [main, ...others] : others;
+  const inState = (state: string) => all.filter((s) => s.status?.state === state).length;
+  const waits = inState("waiting");
+  if (waits > 0) return { kind: "waits", text: plural(waits, "waits", "wait") };
+  const working = inState("working");
+  if (working > 0) return { kind: "working", text: `${working} working` };
+  return others.length > 0 ? { kind: "idle", text: `${others.length} idle` } : null;
+}
+
+/** The thread waits for the Operator's release. */
+export const isHeld = (t: TreeThread) => t.waits === "operator";
+
+/** Who started a session, and what names that one: its title, or the thread it works on. */
+export interface Starter {
+  who: string;
+  what?: string;
+}
+
+/** Who started a session, as its card says it. */
+export function starterOf(row: TreeRow, tree: AgentsTree, live: readonly Session[]): Starter {
+  const { session, node } = row;
+  const threads = tree.agents.flatMap((a) => a.threads);
+  if (node.role === "main" && !session.startedBy) return { who: "booster", what: "it keeps the Agent's main session live" };
+  if (node.role === "request") {
+    const t = threads.find((t) => t.session === session.id || t.id === node.thread);
+    if (t) return { who: `the thread from ${t.from.agent} to ${t.to}`, what: t.summary };
+  }
+  if (!session.startedBy) return { who: node.role === "worker" ? "kalfa" : "you" };
+  const starter = live.find((s) => s.id === session.startedBy);
+  if (!starter) return { who: "a session that ended" };
+  if (starter.kind === "shell") return { who: "you", what: "from a shell" };
+  const thread = threads.find((t) => t.session === starter.id);
+  if (thread && starter.kalfaRole === "request") return { who: `${thread.to}'s request session`, what: thread.summary };
+  if (starter.kalfaRole === "main") return { who: `${starter.kalfaAgent}'s main session`, what: tabTitle(starter) };
+  return { who: "the session", what: tabTitle(starter) };
+}
+
+/** What a session does now: words, then what they are about, as code or as text, and since when. */
+export interface Now {
+  words: string;
+  code?: string;
+  text?: string;
+  /** "3 min", once it is a minute. */
+  age: string;
+}
+
+export function nowOf(s: Session, home: string, now: Date): Now {
+  const status = s.status;
+  if (!status) return { words: s.kind === "shell" ? "a shell" : "nothing reported yet", age: "" };
+  const age = (since: string) => {
+    const text = ageOf(since, now);
+    return text === "now" ? "" : text;
+  };
+  const tool = s.tool && toolText(s.tool, s.worktree ?? s.dir, home);
+  switch (status.state) {
+    case "waiting":
+      // The tool it asks about is the one that the question names.
+      if (tool && status.detail === s.tool!.name) return { ...tool, words: `waits for you: ${tool.words}`, age: age(status.since) };
+      return { words: status.detail ? `waits for you: ${status.detail}` : "waits for you", age: age(status.since) };
+    case "working":
+      return tool ? { ...tool, age: age(s.tool!.since) } : { words: "works", age: age(status.since) };
+    case "starting":
+      return { words: "starts", age: age(status.since) };
+    case "idle":
+      return { words: status.background ? `idle, ${status.background} in the background` : "idle", age: age(status.since) };
+  }
+}
+
+/** A tool with what it works on: a file as its path in the checkout, a command as it is, a question as text. */
+export function toolText(t: ToolNow, dir: string, home: string): { words: string; code?: string; text?: string } {
+  const mcp = /^mcp__(.+?)__(.+)$/.exec(t.name);
+  if (mcp) return { words: mcp[1], code: mcp[2] };
+  if (t.name === "AskUserQuestion") return { words: "a question", text: t.detail };
+  if (!t.detail) return { words: t.name };
+  if (t.name === "Agent") return { words: "a subagent", text: t.detail };
+  if (t.name === "Bash") return { words: t.name, code: t.detail };
+  return { words: t.name, code: t.detail.startsWith(`${dir}/`) ? t.detail.slice(dir.length + 1) : shortDir(t.detail, home) };
+}
+
+/** A context's size, as "104k tokens". */
+export function tokensText(tokens: number): string {
+  if (tokens < 1000) return `${tokens} tokens`;
+  if (tokens < 999_500) return `${Math.round(tokens / 1000)}k tokens`;
+  return `${(tokens / 1_000_000).toFixed(1)}M tokens`;
+}
+
+/** What a checkout changed, as "4 files +133 -12", and since what. */
+export function changesText(c: Changes): { text: string; since: string } {
+  if (c.error) return { text: "cannot be read", since: "" };
+  if (c.files.length === 0) return { text: "none", since: "" };
+  const sum = (key: "added" | "removed") => c.files.reduce((n, f) => n + f[key], 0);
+  return { text: `${plural(c.files.length, "file", "files")} +${sum("added")} -${sum("removed")}`, since: c.since ? `since ${c.since}` : "not committed" };
+}
+
+/** A subagent's line in the card. */
+export interface SubagentLine {
+  id: string;
+  running: boolean;
+  type: string;
+  task: string;
+  /** How long it runs, or how long ago it ended. */
+  age: string;
+}
+
+/** How many ended subagents the card names. */
+const endedShown = 3;
+
+/** The running subagents, then the last ones that ended, the newest first, and how many more ended. */
+export function subagentLines(all: readonly Subagent[] | undefined, now: Date): { lines: SubagentLine[]; more: number } {
+  const line = (s: Subagent): SubagentLine => ({
+    id: s.id, running: !s.ended, type: s.type ?? "subagent", task: s.task ?? "", age: s.ended ? endedAge(s.ended, now) : s.started ? ageOf(s.started, now) : "",
+  });
+  const running = (all ?? []).filter((s) => !s.ended);
+  const ended = (all ?? []).filter((s) => s.ended).sort((a, b) => Date.parse(b.ended!) - Date.parse(a.ended!));
+  return { lines: [...running, ...ended.slice(0, endedShown)].map(line), more: Math.max(0, ended.length - endedShown) };
+}
+
+function endedAge(iso: string, now: Date): string {
+  const age = ageOf(iso, now);
+  return age === "now" ? "just ended" : `ended ${age} ago`;
+}
+
+/** A Task in the card: its goal, and its last Section or that it is closed. */
+export function taskText(t: TreeTask): { goal: string; note: string } {
+  const section = lastSection(t);
+  return { goal: t.goal, note: [t.status === "closed" ? "closed" : "", section ? `last Section: ${section}` : ""].filter(Boolean).join("; ") };
+}
+
+/** A thread in its card: its status, and what happened last with whose move it is. */
+export function threadText(t: TreeThread, now: Date): { status: string; last: string } {
+  const hop = t.hops > 1 ? `, hop ${t.hops}` : "";
+  if (isHeld(t)) return { status: `waits for you${hop}`, last: `kalfa request release ${t.id}` };
+  const mover = t.status === "question" || t.status === "answered" ? t.from.agent : t.to;
+  const age = ageOf(t.last.at, now);
+  return { status: `${t.status}${hop}`, last: `${lastMove(t)}${age && age !== "now" ? ` ${age} ago` : ""}; ${mover}'s move` };
+}
+
+/** A repository's name: its Project in booster, else the last part of its key. */
+export function repositoryName(r: TreeRepository): string {
+  return r.project ?? r.key.slice(r.key.lastIndexOf("/") + 1);
+}
+
+/** How many repositories a group names before it counts the rest. */
+const repositoriesShown = 3;
+
+/** The repositories that a group's foot names, and how many it leaves to a click: never only one. */
+export function footOf(list: readonly TreeRepository[], all: boolean): { named: readonly TreeRepository[]; more: number } {
+  const fits = all || list.length <= repositoriesShown + 1;
+  return { named: fits ? list : list.slice(0, repositoriesShown), more: fits ? 0 : list.length - repositoriesShown };
+}

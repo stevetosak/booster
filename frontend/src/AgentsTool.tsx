@@ -1,0 +1,328 @@
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FolderGit2, RotateCw, SquareKanban } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import type { AgentsTree, Core, Session, TreeRepository } from "./core";
+import { keepFocus, takeKey } from "./input";
+import { sessionState, tabTitle } from "./model";
+import { Skeleton } from "./Skeleton";
+import { ViewFrame, type FrameOf } from "./Slots";
+import { StateMark } from "./StateMark";
+import { footOf, isHeld, repositoryName, treeView, type Count, type TreeBranch, type TreeGroup, type TreeRow } from "./tree";
+import { TreeCard, type CardOf } from "./TreeCard";
+import { useTreeCard } from "./useTreeCard";
+
+/** The key of the Folders group among the folded ones; an Agent's name has no space. */
+export const foldersGroup = " folders";
+
+interface Props {
+  frame: FrameOf;
+  core: Core;
+  /** The core's tree; none before its first answer. */
+  tree: AgentsTree | null;
+  /** Why the core gave none. */
+  error: string;
+  live: Session[];
+  home: string;
+  /** The Board is on the screen. */
+  onBoard: boolean;
+  /** The session on the screen. */
+  current: string | null;
+  /** The folded groups, by their Agents' names; foldersGroup for Folders. */
+  folded: ReadonlySet<string>;
+  onFolded(groups: ReadonlySet<string>): void;
+  /** The view is to take the keys now; it says when it has them. */
+  wantsKeys: boolean;
+  onKeysTaken(): void;
+  /** Esc gives the keys back to the program. */
+  onLeave(): void;
+  onToBoard(): void;
+  onSession(id: string): void;
+  /** Opens a repository's main checkout in the code room. */
+  onRepository(project: string): void;
+  onProjects(): void;
+  /** Reads kalfa again. */
+  onRefresh(): void;
+}
+
+/**
+ * The Agents tree: a group per kalfa Agent, whose header is its main session.
+ * The spine runs from there through the sessions it started; each thread the
+ * Agent received and the Operator's own sessions branch off at their heading.
+ * A group ends with the Agent's repositories, and the tree with Folders. What
+ * a row does not say is in its card, on hover and on focus. A click leaves the
+ * keys where they are.
+ */
+export function AgentsTool(p: Props) {
+  const { frame, tree, live, current, folded } = p;
+  const view = useMemo(() => tree && treeView(tree, live), [tree, live]);
+  const root = useRef<HTMLDivElement>(null);
+  const cardId = useId();
+  const card = useTreeCard(root);
+
+  const { wantsKeys, onKeysTaken } = p;
+  useEffect(() => {
+    if (!wantsKeys) return;
+    (root.current?.querySelector<HTMLElement>('[data-nav][aria-current="true"]') ?? root.current?.querySelector<HTMLElement>("[data-nav]"))?.focus();
+    onKeysTaken();
+  }, [wantsKeys, onKeysTaken]);
+
+  const fold = (group: string, yes = !folded.has(group)) => {
+    const next = new Set(folded);
+    if (yes) next.add(group);
+    else next.delete(group);
+    p.onFolded(next);
+  };
+  const keys = view ? [...view.groups.map((g) => g.agent.name), ...(view.folders.rows.length > 0 ? [foldersGroup] : [])] : [];
+  const allFolded = keys.length > 0 && keys.every((k) => folded.has(k));
+
+  const onKeyDown = (ev: KeyboardEvent) => {
+    if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return;
+    const at = (ev.target as HTMLElement).closest<HTMLElement>("[data-nav]");
+    const all = [...(root.current?.querySelectorAll<HTMLElement>("[data-nav]") ?? [])];
+    const go = (i: number) => all[Math.max(0, Math.min(i, all.length - 1))]?.focus();
+    const group = at?.dataset.group;
+    switch (ev.key) {
+      case "ArrowDown":
+        go(all.indexOf(at!) + 1);
+        break;
+      case "ArrowUp":
+        go(all.indexOf(at!) - 1);
+        break;
+      case "Home":
+        go(0);
+        break;
+      case "End":
+        go(all.length - 1);
+        break;
+      case "ArrowLeft":
+        if (group) fold(group, true);
+        else at?.closest(".ag-group")?.querySelector<HTMLElement>("[data-group]")?.focus(); // from a row to its header
+        break;
+      case "ArrowRight":
+        if (group) fold(group, false);
+        break;
+      case "Escape":
+        p.onLeave();
+        break;
+      default:
+        return;
+    }
+    takeKey(ev);
+  };
+
+  /** What the card of a row says; none once its session is gone. */
+  const cardOf = (key: string): CardOf | null => {
+    const [kind, id] = [key.slice(0, 1), key.slice(2)];
+    if (kind === "t") {
+      const branch = view?.groups.flatMap((g) => g.branches).find((b) => b.key === id);
+      const thread = branch?.thread;
+      if (!thread) return null;
+      const session = thread.session ? live.find((s) => s.id === thread.session) : undefined;
+      return { thread, row: session && { session, node: { id: session.id, role: session.kalfaRole, started: [] }, end: "", done: false } };
+    }
+    const groups = view?.groups ?? [];
+    const agent = groups.find((g) => g.main?.session.id === id);
+    const row = agent?.main ?? [...groups.flatMap((g) => [...g.line, ...g.branches.flatMap((b) => b.rows)]), ...(view?.folders.rows ?? [])].find((r) => r.session.id === id);
+    return row ? { agent: agent?.agent, row } : null;
+  };
+  const shown = card.at && tree && cardOf(card.at.key);
+
+  const row = (r: TreeRow, depth: 0 | 1, last: boolean): ReactNode => {
+    const state = sessionState(r.session);
+    const here = r.session.id === current;
+    return (
+      <button
+        key={r.session.id}
+        type="button"
+        className={words("gr", depth === 1 && "d1", last && "last", r.done && "done", state === "waiting" && "waits", here && "here")}
+        data-nav
+        data-card={`s:${r.session.id}`}
+        aria-current={here}
+        aria-describedby={card.at?.key === `s:${r.session.id}` ? cardId : undefined}
+        onClick={() => p.onSession(r.session.id)}
+      >
+        <StateMark state={state} bare />
+        <span className="name">{tabTitle(r.session)}</span>
+        {r.end && <span className="end">{r.end}</span>}
+      </button>
+    );
+  };
+
+  const branch = (b: TreeBranch, last: boolean): ReactNode => {
+    const { thread, target } = b;
+    const here = !!thread?.session && thread.session === current;
+    const key = `t:${b.key}`;
+    return (
+      <div key={b.key} className={words("gbranch", last && "last")}>
+        {thread ? (
+          <button
+            type="button"
+            className={words("gsub thread", b.rows.length === 0 && "alone", here && "here")}
+            data-nav
+            data-card={key}
+            aria-current={here}
+            aria-describedby={card.at?.key === key ? cardId : undefined}
+            onClick={() => target && p.onSession(target.id)}
+          >
+            <span className="t">
+              <b>{thread.from.agent}</b> {thread.summary}
+            </span>
+            {isHeld(thread) && <span className="end held">waits</span>}
+          </button>
+        ) : (
+          <div className="gsub">
+            <span className="t">Yours</span>
+          </div>
+        )}
+        {b.rows.map((r, i) => row(r, 1, i === b.rows.length - 1))}
+      </div>
+    );
+  };
+
+  const header = (group: string, name: string, open: boolean, count: Count | null, main: ReactNode, button: { card?: string; here?: boolean; onClick(): void }) => (
+    <div className={words("gh", !main && "single", button.here && "here")}>
+      <button
+        type="button"
+        className="to-main"
+        data-nav
+        data-group={group}
+        data-card={button.card}
+        aria-current={button.here ?? false}
+        aria-expanded={open}
+        aria-describedby={button.card && card.at?.key === button.card ? cardId : undefined}
+        onClick={button.onClick}
+      >
+        <span className="gname">{name}</span>
+        {count && <span className={count.kind === "waits" ? "gwaits" : "gsum"}>{count.text}</span>}
+        {main}
+      </button>
+      <button type="button" className="gfold" tabIndex={-1} title={`${open ? "Fold" : "Open"} ${name}`} onClick={() => fold(group)}>
+        {open ? <ChevronDown /> : <ChevronRight />}
+        <span className="visually-hidden">{`${open ? "Fold" : "Open"} ${name}`}</span>
+      </button>
+    </div>
+  );
+
+  const group = (g: TreeGroup): ReactNode => {
+    const { agent, main, line, branches } = g;
+    const open = !folded.has(agent.name);
+    const stations = line.length + branches.length;
+    return (
+      <section key={agent.name} className={words("ag-group", open ? "open" : "folded", stations === 0 && "bare")} aria-label={`The Agent ${agent.name}`}>
+        {header(
+          agent.name,
+          agent.name,
+          open,
+          g.count,
+          <>
+            {main ? <StateMark state={sessionState(main.session)} bare /> : <span className="state off" />}
+            <span className={main ? "gtopic" : "gtopic off"}>{main ? tabTitle(main.session) : agent.store ? "no main session runs" : "no store, so no main session"}</span>
+          </>,
+          { card: main && `s:${main.session.id}`, here: !!main && main.session.id === current, onClick: () => (main ? p.onSession(main.session.id) : fold(agent.name)) },
+        )}
+        {open && (
+          <div className="grows">
+            {line.map((r, i) => row(r, 0, branches.length === 0 && i === line.length - 1))}
+            {branches.map((b, i) => branch(b, i === branches.length - 1))}
+            {agent.repositories.length > 0 && <Repositories list={agent.repositories} onOpen={p.onRepository} />}
+          </div>
+        )}
+      </section>
+    );
+  };
+
+  return (
+    <ViewFrame
+      view="agents"
+      frame={frame}
+      className="agents-tool"
+      acts={
+        keys.length > 0 && (
+          <button className="icon-btn" type="button" title={allFolded ? "Open every group" : "Fold every group"} onClick={() => p.onFolded(new Set(allFolded ? [] : keys))}>
+            {allFolded ? <ChevronsUpDown /> : <ChevronsDownUp />}
+            <span className="visually-hidden">{allFolded ? "Open every group" : "Fold every group"}</span>
+          </button>
+        )
+      }
+    >
+      <div className="scroll atree" ref={root} onMouseDown={keepFocus} onKeyDown={onKeyDown} {...card.handlers}>
+        <ul className="rail">
+          <li>
+            <button className="row" type="button" data-nav aria-current={p.onBoard} onClick={p.onToBoard}>
+              <SquareKanban />
+              <span className="name">Board</span>
+              <kbd className="end">Ctrl+Shift+B</kbd>
+            </button>
+          </li>
+        </ul>
+        {!view && !p.error && <Skeleton />}
+        {p.error && <p className="gfault">The Agents cannot be read: {p.error}</p>}
+        {view && view.groups.length === 0 && (
+          <div className="empty-state">
+            <strong>kalfa has no Agents.</strong>
+            <span>The tree groups the sessions by the Agent they work for. The Projects view lists your Projects.</span>
+            <button className="btn" type="button" onClick={p.onProjects}>
+              Open Projects
+            </button>
+          </div>
+        )}
+        {view && (
+          <div className="ag-groups">
+            {view.groups.map(group)}
+            {view.folders.rows.length > 0 && (
+              <section className={words("ag-group folders", folded.has(foldersGroup) ? "folded" : "open")} aria-label="Folders: the sessions that no Agent owns">
+                {header(foldersGroup, "Folders", !folded.has(foldersGroup), view.folders.count, null, { onClick: () => fold(foldersGroup) })}
+                {!folded.has(foldersGroup) && <div className="grows">{view.folders.rows.map((r) => row(r, 0, false))}</div>}
+              </section>
+            )}
+          </div>
+        )}
+        {view && view.faults.length > 0 && (
+          <p className="gfault" title={view.faults.join("\n")}>
+            <span>{view.faults[0]}</span>
+            <button className="btn sm" type="button" onClick={p.onRefresh}>
+              <RotateCw />
+              Read again
+            </button>
+          </p>
+        )}
+        {shown && <TreeCard id={cardId} of={shown} at={card.at!.row} core={p.core} tree={tree} live={live} home={p.home} />}
+      </div>
+    </ViewFrame>
+  );
+}
+
+/** The repositories of an Agent on one line, each a way into the code room. */
+function Repositories({ list, onOpen }: { list: TreeRepository[]; onOpen(project: string): void }) {
+  const [all, setAll] = useState(false);
+  const { named, more } = footOf(list, all);
+  return (
+    <div className="grepos">
+      <FolderGit2 />
+      <span className="rps">
+        {named.map((r) => (
+          <button
+            key={r.key}
+            className="rp"
+            type="button"
+            data-nav
+            disabled={!r.project}
+            title={r.project ? `Open ${r.project} in the code room` : `${r.key} is not a Project in booster`}
+            onClick={() => r.project && onOpen(r.project)}
+          >
+            {repositoryName(r)}
+          </button>
+        ))}
+        {more > 0 && (
+          <button className="rp" type="button" data-nav title={list.slice(named.length).map(repositoryName).join(", ")} onClick={() => setAll(true)}>
+            {more} more
+          </button>
+        )}
+      </span>
+    </div>
+  );
+}
+
+/** The class names that hold. */
+function words(...names: (string | false | undefined)[]): string {
+  return names.filter(Boolean).join(" ");
+}

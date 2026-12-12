@@ -6,6 +6,7 @@ import "./theme/tokens.css";
 import "./styles/base.css";
 import "./styles/frame.css";
 import "./styles/rail.css";
+import "./styles/tree.css";
 import "./styles/tabs.css";
 import "./styles/board.css";
 import "./styles/notes.css";

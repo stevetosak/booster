@@ -28,6 +28,56 @@ export interface SessionInfo {
   size: Size;
   started: string;
   status?: AgentStatus;
+  /** The kalfa Agent it works for, and its role there. */
+  kalfaAgent?: string;
+  kalfaRole?: AgentRole;
+  /** The session that started it, which may have ended; none for one the Operator started. */
+  startedBy?: string;
+  /** What the agent runs on and how much of it is used, once it said so; pi does not. */
+  usage?: Usage;
+  /** The tool the agent runs now, or asks about. */
+  tool?: ToolNow;
+  /** Its running subagents and the last ones that ended, the first started first. */
+  subagents?: Subagent[];
+  /** How many files it wrote. */
+  filesWritten?: number;
+}
+
+export interface Usage {
+  /** As the agent shows it: "Opus 5.5". */
+  model: string;
+  effort?: string;
+  context: { tokens: number; size?: number; /** Of the size at which the agent compacts, so not tokens of size. */ percent?: number };
+}
+
+export interface ToolNow {
+  /** As the agent names it: "Bash", "mcp__drive__search". */
+  name: string;
+  /** What it works on: a command, a file, a question. */
+  detail?: string;
+  since: string;
+}
+
+export interface Subagent {
+  id: string;
+  type?: string;
+  task?: string;
+  /** None when only its end was seen. */
+  started?: string;
+  /** None while it runs. */
+  ended?: string;
+}
+
+/** A part of the account's usage limits: how much is used, and when it starts anew. */
+export interface LimitWindow {
+  percent: number;
+  resetsAt: string;
+}
+
+/** The Claude account's usage limits, each once an agent reported it. */
+export interface Limits {
+  fiveHour?: LimitWindow;
+  sevenDay?: LimitWindow;
 }
 
 /** A session of the feed, with the worktree it is in. */
@@ -79,6 +129,7 @@ export interface Feed {
   sessions: Session[];
   /** None from a core older than the notes. */
   notes?: Note[];
+  limits?: Limits;
   error?: string;
 }
 
@@ -185,6 +236,56 @@ export interface BoardThread {
   sessions?: { asker?: HostSession; receiver?: HostSession };
   /** What happened last: request, take, ask, reply, note, answer or release; by an Agent or "operator". */
   last: { verb: string; by: string; at: string };
+}
+
+/** kalfa's Agents with their sessions by who started what, then the sessions no Agent owns. It names sessions by id; the feed has what each does. */
+export interface AgentsTree extends Reading {
+  /** In the registry's order. */
+  agents: TreeAgent[];
+  folders: TreeNode[];
+}
+
+export interface TreeAgent {
+  name: string;
+  /** The key of its own repository; none for an Agent with no store, and so no main session. */
+  store?: string;
+  systems: string[];
+  /** Its main session, when it has one live. */
+  main?: string;
+  /** The sessions that its main session started. */
+  workers: TreeNode[];
+  /** The live request threads it received. */
+  threads: TreeThread[];
+  /** The sessions the Operator started. */
+  yours: TreeNode[];
+  repositories: TreeRepository[];
+}
+
+/** One session, and the sessions it started. */
+export interface TreeNode {
+  id: string;
+  role?: AgentRole;
+  /** Its checkout's Task: an open one, and for a worker also the one it closed. */
+  task?: TreeTask;
+  /** The thread of a request session that works for the asking side. */
+  thread?: string;
+  started: TreeNode[];
+}
+
+/** A Task as kalfa lists it; the Board adds the checkout and its sessions. */
+export type TreeTask = Omit<BoardTask, "worktree" | "sessions">;
+
+/** A request thread with the live session on it and the workers that session started. */
+export interface TreeThread extends BoardThread {
+  session?: string;
+  workers: TreeNode[];
+}
+
+/** A repository of an Agent; project and dir are its Project and main checkout, when booster has it. */
+export interface TreeRepository {
+  key: string;
+  project?: string;
+  dir?: string;
 }
 
 /** One entry of a folder of a checkout. */
@@ -621,6 +722,16 @@ export class Core {
 
   board(refresh: boolean): Promise<Board> {
     return this.call("GET", `/api/board${refresh ? "?refresh=1" : ""}`);
+  }
+
+  /** The Agents tree, from the core's reads of kalfa; refresh reads kalfa again. */
+  agents(refresh: boolean): Promise<AgentsTree> {
+    return this.call("GET", `/api/agents${refresh ? "?refresh=1" : ""}`);
+  }
+
+  /** A checkout's changes, read once. */
+  changesOf(project: string, dir: string, signal?: AbortSignal): Promise<Changes> {
+    return this.call("GET", `/api/projects/${encodeURIComponent(project)}/changes?${new URLSearchParams({ dir })}`, undefined, signal);
   }
 
   attachURL(id: string): string {

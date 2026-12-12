@@ -40,8 +40,8 @@ const startSize: Sizes = { left: 276, right: 280, leftSplit: 0.55, rightSplit: 0
 
 /** The views each place opens with, by the slot they start in. */
 const startOpen: Record<Place, Partial<Record<Slot, ViewId>>> = {
-  board: { leftTop: "projects" },
-  agents: { leftTop: "projects" },
+  board: { leftTop: "agents" },
+  agents: { leftTop: "agents" },
   code: { leftTop: "files" },
   settings: {},
 };
@@ -53,7 +53,7 @@ const startOpen: Record<Place, Partial<Record<Slot, ViewId>>> = {
  * booster does not know is left out.
  */
 export function readLayout(raw: unknown): Layout {
-  const r = record(raw);
+  const r = withAgents(record(raw));
   const given = record(r.slots);
   const inSlots = noViews();
   const placed = new Set<ViewId>();
@@ -72,6 +72,22 @@ export function readLayout(raw: unknown): Layout {
     open: Object.fromEntries(places.map((p) => [p, readOpen(inSlots, isRecord(open[p]) ? open[p] : startOpen[p])])) as Layout["open"],
     size: readSizes(record(r.size)),
   };
+}
+
+/**
+ * A layout that a window wrote before there was an Agents view: it names
+ * Projects in a slot and Agents in none. Agents then takes the place of
+ * Projects, the rail's, and opens where Projects was open; the rest stays, and
+ * Projects is the next button. The next change of the layout writes both.
+ */
+function withAgents(r: Record<string, unknown>): Record<string, unknown> {
+  const given = record(r.slots);
+  const named = (id: ViewId) => slots.find((s) => Array.isArray(given[s]) && (given[s] as unknown[]).includes(id));
+  const rail = named("projects");
+  if (!rail || named("agents")) return r;
+  const list = (given[rail] as unknown[]).flatMap((id) => (id === "projects" ? ["agents", id] : [id]));
+  const open = Object.entries(record(r.open)).map(([place, o]) => [place, isRecord(o) && o[rail] === "projects" ? { ...o, [rail]: "agents" } : o]);
+  return { ...r, slots: { ...given, [rail]: list }, ...(isRecord(r.open) ? { open: Object.fromEntries(open) } : {}) };
 }
 
 /** The layout as it starts, which Reset the layout brings back. */
