@@ -149,6 +149,9 @@ drawn in `design/mockup/part5.html` (see 36).
 - [x] Settings and themes: the Settings place (Ctrl+,) over the settings file, with groups, a search and a control per setting, and Open the file with completion from the schema; Search Everywhere's Settings tab, where Enter flips a switch; booster's theme file of role colours with the terminal's and the editor's colours, the presets tosak Dark, Dusk and Contrast, and the Operator's own themes in `~/.config/booster/themes`. Nine settings ship, the ones that work today; Settings draws them from the schema, so a new setting needs only its entry there and its effect. Each was changed in a test window and its effect seen (2026-12-12).
 - [x] The Agents tree, in the Sessions view's place (see 37): a group per Agent with its main session as the header, the workers, the received threads and Yours on the metro spine, its repositories at the foot, and Folders last; the core keeps which session started each session; the card on hover (who started it, checkout, Task, now, model and effort, context, subagents, changes); the 5-hour and 7-day limits in the status bar; a tap in front of the Operator's status line command for the model, effort, context and limits. Until Part 6 a click opens the session's tab in today's agents' room, and the Projects view stays one click away on the stripe. The core gives the tree at `GET /api/agents`, and in the feed who started each session, its usage, subagents, count of written files and the tool it runs now, and the limits; a pi session reports only its state. An older layout in the settings file keeps all the Operator set, and the tree takes the place of Projects in it. Seen in a test window with sessions that `kalfa worker`, a request thread and the Operator started, and with Claude Code itself (2026-12-12).
 
+The Operator said the part is done on 2026-12-12; what the agents wrote and
+the notes moved to Part 7.
+
 ## 6. Agent first
 
 **Done when:** the Operator talks to each Agent through its main session with
@@ -163,6 +166,8 @@ kalfa, which is a Plan in the kalfa repository, as in 35.
 - [x] The agents' room: the main session with the Activity feed beside it, no tab strip, the bar that leads back to the main session, and New session at the top of the window. The core joins the sessions' starts and states with kalfa's Sections, Tasks and threads into one list of events per Agent.
 - [x] The shells: the Shells panel with one shell per checkout, made on first use, and one in `~`; it follows the session on the screen until the Operator picks another; the code room's checkout picker. A second shell of a checkout, from `booster new` or an older build, has a tab of its own. Seen in a test window over an instance that began with the build before it: its four shells, two of them in one checkout, its layout and its settings file came through (2026-12-12).
 - [x] The Board's groups: the mockup round began with the tree's spine for the Agents band and the Projects' blocks, and ended with another Board (see 37): a row per Project with Done, Now and Next, opened in place, and a Task's card with the way to its session. The Agents band, the threads and the Now tiles are gone, since the tree has them. The core adds the finished Plans to its answer. Seen in a test window on the Operator's own Projects at 960, 1400 and 1920 px beside the mockup; a forced read of 11 Projects took 2.9 s on average and 2.8 s before it, less than the spread between two reads (2026-12-12).
+
+The Operator said the part is done on 2026-12-12.
 
 ## 7. What the agents wrote, and the notes
 
