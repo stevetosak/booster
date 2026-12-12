@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stevetosak/booster/internal/activity"
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/project"
@@ -110,6 +111,7 @@ func newWorld(projects ...project.Detail) *world {
 		Projects: func() (project.Overview, error) { return project.Overview{Projects: w.projects}, nil },
 		Sessions: func() []session.Info { return w.sessions },
 		Home:     "/home/op",
+		Past:     &activity.Log{Now: func() time.Time { return w.now }},
 	})
 	w.Board.now = func() time.Time { return w.now }
 	return w

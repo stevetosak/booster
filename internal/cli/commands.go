@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/stevetosak/booster/internal/activity"
 	"github.com/stevetosak/booster/internal/agents"
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/agentwork"
@@ -120,6 +121,10 @@ func runCore(e env, args []string) error {
 	defer themes.Close()
 	feeds = feed.New(feed.Sources{Sessions: func() []session.Info { return host.List() }, Projects: projects.Overview, Notes: inbox.List, Limits: func() *agentwork.Limits { return host.Limits() }})
 	kalfaCLI := &kalfa.Client{Env: gitcli.WithoutRepoEnv(environ)}
+	past, err := activity.Open(filepath.Join(state, "activity.json"))
+	if err != nil {
+		return err
+	}
 	var keep *keeper.Keeper // set before the first program starts
 	host = ptyhost.New(ptyhost.Options{
 		Scrollback: func() int { return settings.Get[int](prefs, "terminal.scrollback") },
@@ -129,6 +134,7 @@ func runCore(e env, args []string) error {
 		StateFile:  filepath.Join(state, "sessions.json"),
 		OnChange:   feeds.Changed,
 		OnEnd: func(info session.Info, closed bool) {
+			past.Ended(info)
 			if keep != nil {
 				keep.Ended(info, closed)
 			}
@@ -154,6 +160,7 @@ func runCore(e env, args []string) error {
 			Sessions: host.List,
 			Home:     homeDir(),
 			Nudge:    *mainSessions, // a nudge may start a main session
+			Past:     past,
 		}),
 		Feed:       feeds,
 		Notes:      inbox,

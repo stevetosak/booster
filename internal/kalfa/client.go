@@ -71,14 +71,15 @@ func (c *Client) Agents(ctx context.Context, dir string) (agents []Agent, proble
 	return doc.Agents, doc.Problems, err
 }
 
-// Requests are the live request threads between the Agents, which are the
-// same from every folder, and the faults kalfa found in thread files.
+// Requests are the request threads between the Agents, the finished ones too,
+// which are the same from every folder, and the faults kalfa found in thread
+// files.
 func (c *Client) Requests(ctx context.Context, dir string) (requests []Request, problems []string, err error) {
 	var doc struct {
 		Requests []Request `json:"requests"`
 		Problems []string  `json:"problems"`
 	}
-	err = c.run(ctx, dir, &doc, "request", "list")
+	err = c.run(ctx, dir, &doc, "request", "list", "--all")
 	return doc.Requests, doc.Problems, err
 }
 

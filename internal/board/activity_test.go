@@ -1,0 +1,236 @@
+package board
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stevetosak/booster/internal/activity"
+	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/session"
+)
+
+// told writes an event in short: its time or day, its kind, the session and
+// what it says.
+func told(e Event) string {
+	when := e.Day
+	if e.At != nil {
+		when = e.At.Local().Format("02 15:04")
+	}
+	who := "-"
+	if e.Session != nil {
+		who = e.Session.ID
+	}
+	parts := []string{when, string(e.Kind), who}
+	switch e.Kind {
+	case EventStart:
+		if e.By != nil {
+			parts = append(parts, "by "+e.By.ID)
+		}
+		parts = append(parts, "in "+e.Place)
+	case EventSection:
+		parts = append(parts, e.Section)
+	case EventThread:
+		parts = append(parts, e.Thread.By+" "+e.Thread.Verb)
+	}
+	return strings.TrimSpace(strings.Join(parts, " "))
+}
+
+func (w *world) activity(t *testing.T, agent string) []string {
+	t.Helper()
+	tree := w.tree(t)
+	events := tree.Activity
+	for _, g := range tree.Agents {
+		if g.Name == agent {
+			events = g.Activity
+		}
+	}
+	out := []string{}
+	for _, e := range events {
+		out = append(out, told(e))
+	}
+	return out
+}
+
+func expect(t *testing.T, got []string, want ...string) {
+	t.Helper()
+	if !slices.Equal(got, want) {
+		t.Errorf("the activity:\n got %s\nwant %s", strings.Join(got, "\n     "), strings.Join(want, "\n     "))
+	}
+}
+
+func at(h, m int) *time.Time {
+	v := time.Date(2026, 12, 1, h, m, 0, 0, time.Local)
+	return &v
+}
+
+func TestStartsNameTheirStarterAlsoOfAnEndedSession(t *testing.T) {
+	// They start at 12:00, 12:01 and so on.
+	w := treeWorld(of("m", kalfa.RoleMain, ""), in(of("w", kalfa.RoleWorker, "m"), "/src/booster-feat"), session.Info{ID: "sh", Kind: session.KindShell, Dir: "/src/kalfa"}, session.Info{ID: "f", Dir: "/tmp/elsewhere"})
+	w.now = noon.Add(time.Hour)
+	w.src.Past.Ended(session.Info{ID: "gone", Kind: session.KindClaude, Title: "The nudge's wording", Dir: "/src/kalfa", KalfaAgent: "kalfa", KalfaRole: kalfa.RoleWorker, StartedBy: "m", Started: *at(12, 30)})
+	w.src.Past.Ended(session.Info{ID: "old shell", Kind: session.KindShell, Dir: "/src/kalfa", Started: *at(12, 31)})
+	expect(t, w.activity(t, "kalfa"), "01 12:30 start gone by m in kalfa", "01 12:01 start w by m in booster", "01 12:00 start m in kalfa")
+	expect(t, w.activity(t, "infra"))
+	expect(t, w.activity(t, "none"), "01 12:03 start f in elsewhere")
+	if e := w.tree(t).Agents[1].Activity[0]; e.Session.Name != "The nudge's wording" || e.Session.Role != kalfa.RoleWorker || e.By.Role != kalfa.RoleMain {
+		t.Errorf("the start of the ended session: %+v by %+v", e.Session, e.By)
+	}
+}
+
+// work is what kalfa says of booster's Tasks; the sessions are there from noon.
+func (w *world) work(tasks ...kalfa.Task) {
+	w.kalfa.tasks = map[string][]kalfa.Task{"/src/booster": tasks}
+}
+
+func TestSectionsAndTheCloseOfATask(t *testing.T) {
+	w := treeWorld(of("m", kalfa.RoleMain, ""), in(of("w", kalfa.RoleWorker, "m"), "/src/booster-feat"))
+	w.now = noon.Add(8 * time.Hour)
+	w.work(kalfa.Task{
+		ID: "t", Goal: "The room\nand more", Branch: "feat", Status: kalfa.StatusClosed, Started: "2026-12-01", Closed: "2026-12-01", Starter: booster("m"),
+		SectionTitles: []string{"One", "Two"}, SectionTimes: []*time.Time{at(12, 40), at(13, 10)}, ClosedAt: at(13, 20),
+	})
+	expect(t, w.activity(t, "kalfa"), "01 13:20 task w", "01 13:10 section w Two", "01 12:40 section w One", "01 12:01 start w by m in booster", "01 12:00 start m in kalfa")
+	if e := w.tree(t).Agents[1].Activity[0]; e.Task != "The room" {
+		t.Errorf("the goal %q", e.Task)
+	}
+
+	// An older kalfa says only the days: they come after the day's others.
+	w = treeWorld(of("m", kalfa.RoleMain, ""), in(of("w", kalfa.RoleWorker, "m"), "/src/booster-feat"))
+	w.now = noon.Add(8 * time.Hour)
+	w.work(kalfa.Task{ID: "t", Branch: "feat", Status: kalfa.StatusClosed, Started: "2026-12-01", Closed: "2026-12-01", SectionTitles: []string{"One", "Two"}})
+	expect(t, w.activity(t, "kalfa"), "01 12:01 start w by m in booster", "01 12:00 start m in kalfa", "2026-12-01 task w", "2026-12-01 section w Two", "2026-12-01 section w One")
+}
+
+func TestNoTimeIsMadeUp(t *testing.T) {
+	day := func(d int) time.Time { return time.Date(2026, 11, d, 15, 0, 0, 0, time.Local) }
+	moment := func(d int) *time.Time { v := day(d); return &v }
+	titles := []string{"a", "b", "c"}
+	for _, c := range []struct {
+		name string
+		task kalfa.Task
+		want string // each Section's, then the close's
+	}{
+		{"one day", kalfa.Task{Status: "closed", Started: "2026-11-20", Closed: "2026-11-20"}, "20 20 20 20"},
+		{"several days", kalfa.Task{Status: "closed", Started: "2026-11-20", Closed: "2026-11-22"}, "? ? ? 22"},
+		{"open, written last on its first day", kalfa.Task{Status: "open", Started: "2026-11-20", Updated: day(20)}, "20 20 20 ?"},
+		{"open, written later", kalfa.Task{Status: "open", Started: "2026-11-20", Updated: day(21)}, "? ? ? ?"},
+		{"between known ones", kalfa.Task{Status: "closed", Started: "2026-11-20", Closed: "2026-11-23", SectionTimes: []*time.Time{moment(21), nil, moment(21)}}, "21+ 21 21+ 23"},
+		{"after the last known one", kalfa.Task{Status: "closed", Started: "2026-11-20", Closed: "2026-11-22", ClosedAt: moment(22), SectionTimes: []*time.Time{nil, moment(22)}}, "? 22+ 22 22+"},
+		{"more times than titles", kalfa.Task{Status: "open", Started: "2026-11-20", Updated: day(21), SectionTimes: []*time.Time{nil, nil, nil, moment(21)}}, "? ? ? ?"},
+	} {
+		c.task.SectionTitles = titles
+		sections, closed := momentsOf(c.task)
+		var got []string
+		for _, m := range append(sections, closed) {
+			s := "?"
+			if m.day != "" {
+				s = m.day[8:]
+			}
+			if m.at != nil {
+				s += "+"
+			}
+			got = append(got, s)
+		}
+		if g := strings.Join(got, " "); g != c.want {
+			t.Errorf("%s: %s, want %s", c.name, g, c.want)
+		}
+	}
+}
+
+func TestAnEventOpensTheSessionThatDidIt(t *testing.T) {
+	section := func(task kalfa.Task, when *time.Time) kalfa.Task {
+		task.ID, task.Branch, task.Status, task.Started, task.Updated = "t", "feat", kalfa.StatusOpen, "2026-12-01", noon
+		task.SectionTitles, task.SectionTimes = []string{"One"}, []*time.Time{when}
+		return task
+	}
+	there := func(id, role string) session.Info { return in(of(id, role, ""), "/src/booster-feat") }
+	for _, c := range []struct {
+		name     string
+		sessions []session.Info
+		ended    []session.Info
+		task     kalfa.Task
+		want     string
+	}{
+		{"a worker's Task is the worker's, not a later session's beside it", []session.Info{there("w", kalfa.RoleWorker), there("y", "")}, nil, section(kalfa.Task{Starter: booster("m")}, at(13, 0)), "w"},
+		{"the last one that had started", []session.Info{there("a", ""), there("b", ""), {ID: "x", Dir: "/src/infra"}, there("late", "")}, nil, section(kalfa.Task{}, at(12, 2)), "b"},
+		{"one that started after it did not do it", []session.Info{there("late", "")}, nil, section(kalfa.Task{}, at(11, 0)), "-"},
+		{"a worker that ended keeps it, though another one works there now", []session.Info{{ID: "x", Dir: "/src/infra"}, there("w2", kalfa.RoleWorker)}, []session.Info{there("w", kalfa.RoleWorker)}, section(kalfa.Task{Thread: "r"}, at(12, 0)), "w"},
+		{"no session in the checkout", []session.Info{{ID: "x", Dir: "/src/booster"}}, nil, section(kalfa.Task{}, at(12, 30)), "-"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w := treeWorld(c.sessions...)
+			w.now = noon.Add(time.Hour)
+			for _, s := range c.ended {
+				s.Kind, s.Started = session.KindClaude, noon.Add(-time.Hour)
+				w.src.Past.Ended(s)
+			}
+			w.work(c.task)
+			for _, line := range w.activity(t, "kalfa") {
+				if strings.Contains(line, " section ") {
+					if want := " section " + c.want + " One"; !strings.HasSuffix(line, want) {
+						t.Errorf("%q, want %q", line, want)
+					}
+					return
+				}
+			}
+			t.Error("the Section is not there")
+		})
+	}
+}
+
+func TestTheMovesOfAThreadShowUnderBothAgents(t *testing.T) {
+	w := treeWorld(of("m", kalfa.RoleMain, ""), of("q", kalfa.RoleRequest, ""), session.Info{ID: "i", Dir: "/src/infra", KalfaAgent: "infra", KalfaRole: kalfa.RoleMain})
+	w.now = noon.Add(4 * time.Hour)
+	r := thread("r-1", "infra", "kalfa", nil, nil, nil)
+	r.Summary, r.Created = "raise the limit", *at(13, 0)
+	r.Last.Verb, r.Last.By, r.Last.At = "request", "infra", *at(13, 0)
+	w.kalfa.requests = []kalfa.Request{r}
+	w.tree(t)
+	r = thread("r-1", "infra", "kalfa", booster("q"), nil, nil)
+	r.Summary, r.Created, r.Status = "raise the limit", *at(13, 0), "taken"
+	r.Last.Verb, r.Last.By, r.Last.At = "take", "kalfa", *at(13, 5)
+	w.kalfa.requests = []kalfa.Request{r}
+	w.now = w.now.Add(2 * MaxAge)
+	w.tree(t)
+	// kalfa then lists only its last move, and the thread is no live one.
+	r.Status, r.Last.Verb, r.Last.By, r.Last.At = "done", "done", "infra", *at(14, 0)
+	w.kalfa.requests = []kalfa.Request{r}
+	w.now = w.now.Add(2 * MaxAge)
+	if tree := w.tree(t); len(tree.Agents[1].Threads) != 0 {
+		t.Errorf("a finished thread is in the tree: %+v", tree.Agents[1].Threads)
+	}
+	expect(t, w.activity(t, "kalfa"), "01 14:00 thread q infra done", "01 13:05 thread q kalfa take", "01 13:00 thread q infra request", "01 12:01 start q in kalfa", "01 12:00 start m in kalfa")
+	expect(t, w.activity(t, "infra"), "01 14:00 thread i infra done", "01 13:05 thread i kalfa take", "01 13:00 thread i infra request", "01 12:02 start i in infra")
+	if v := w.view(t, false); len(v.Agents.Threads) != 0 {
+		t.Errorf("a finished thread is on the Board: %+v", v.Agents.Threads)
+	}
+}
+
+func TestTheActivityIsCutAndDropsTheOld(t *testing.T) {
+	w := treeWorld(of("m", kalfa.RoleMain, ""))
+	w.now = noon.Add(activity.Kept + time.Hour)
+	expect(t, w.activity(t, "kalfa"))
+	w = treeWorld()
+	for range maxEvents + 1 {
+		w.src.Past.Ended(session.Info{ID: "s", Kind: session.KindPi, Dir: "/src/kalfa", Started: noon})
+	}
+	if n := len(w.activity(t, "kalfa")); n != maxEvents {
+		t.Errorf("%d events, want %d", n, maxEvents)
+	}
+}
+
+func TestTheActivityReadsKalfaNoMoreThanTheTree(t *testing.T) {
+	w := treeWorld(of("m", kalfa.RoleMain, ""))
+	w.tree(t)
+	// Three runs for each of the three Projects, the personal items, the
+	// registry and the threads.
+	if n := w.kalfa.runs.Load(); n != 12 {
+		t.Errorf("%d runs of kalfa, want 12", n)
+	}
+	w.tree(t)
+	if n := w.kalfa.runs.Load(); n != 12 {
+		t.Errorf("%d runs after a second read within MaxAge, want 12", n)
+	}
+}
