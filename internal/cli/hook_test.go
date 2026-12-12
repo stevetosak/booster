@@ -15,10 +15,13 @@ import (
 	"github.com/stevetosak/booster/internal/agentstate"
 )
 
-// TestMain runs the hook or the status line command in place of the tests when
-// a test asks for it, so that its exit status and output are the process's
-// own.
+// TestMain runs booster, or its hook or status line command, in place of the
+// tests when a test asks for it, so that its exit status and output are the
+// process's own.
 func TestMain(m *testing.M) {
+	if os.Getenv("TEST_RUN_BOOSTER") != "" {
+		os.Exit(Main(os.Args[1:], nil))
+	}
 	if os.Getenv("TEST_RUN_STATUSLINE") != "" {
 		if err := runStatusLine(env{}, []string{"claude"}); err != nil {
 			fmt.Fprintln(os.Stderr, err)

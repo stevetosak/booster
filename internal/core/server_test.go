@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -334,6 +335,39 @@ func TestPromptAsTheNextTurn(t *testing.T) {
 		t.Fatalf("a prompt for now: %+v, %v; want it typed", d, err)
 	}
 	if _, err := c.Prompt("none", session.Prompt{Text: "x", WhenIdle: true}); err == nil {
+		t.Fatal("a prompt to no session was taken")
+	}
+}
+
+// TestPromptIfReady: the API says why it dropped a prompt sent with ifReady,
+// also one without whenIdle beside it, and keeps none.
+func TestPromptIfReady(t *testing.T) {
+	p, _, _ := startCore(t)
+	c := NewClient(p)
+	s, err := c.Create(session.Spec{Kind: "agent", Dir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	refused := func(body map[string]any, reason string) {
+		t.Helper()
+		var got map[string]any
+		if code := call(t, p, "POST", "/api/sessions/"+s.ID+"/prompt", body, &got); code != http.StatusOK {
+			t.Fatalf("%v: %d", body, code)
+		}
+		if want := map[string]any{"queued": false, "notReady": reason}; !maps.Equal(got, want) {
+			t.Errorf("%v: %v, want %v", body, got, want)
+		}
+	}
+	refused(map[string]any{"text": "x", "submit": true, "whenIdle": true, "ifReady": true}, "turn")
+	refused(map[string]any{"text": "x", "submit": true, "ifReady": true}, "turn")
+	if list, err := c.List(); err != nil || len(list) != 1 || list[0].Waiting != nil {
+		t.Fatalf("the list after a refusal: %+v, %v", list, err)
+	}
+	if d, err := c.Prompt(s.ID, session.Prompt{Text: "first", Submit: true, WhenIdle: true}); err != nil || d != (session.Delivery{Queued: true}) {
+		t.Fatalf("a prompt that may wait: %+v, %v", d, err)
+	}
+	refused(map[string]any{"text": "x", "submit": true, "whenIdle": true, "ifReady": true}, "queue")
+	if _, err := c.Prompt("none", session.Prompt{Text: "x", WhenIdle: true, IfReady: true}); err == nil {
 		t.Fatal("a prompt to no session was taken")
 	}
 }

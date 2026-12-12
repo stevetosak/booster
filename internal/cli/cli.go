@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log"
 	"os"
 	"strings"
 	"text/tabwriter"
@@ -18,9 +19,12 @@ import (
 	"github.com/stevetosak/booster/internal/instance"
 )
 
-// ErrUsage means the command line was wrong. The fault is already reported on
-// stderr, so the caller only exits with status 2.
-var ErrUsage = errors.New("usage")
+// errUsage means the command line was wrong. The fault is already on stderr.
+var errUsage = errors.New("usage")
+
+// errNotReady means that booster prompt -if-ready typed nothing. The reason is
+// already on stderr.
+var errNotReady = errors.New("not ready")
 
 // command is one subcommand of booster.
 type command struct {
@@ -76,7 +80,7 @@ func commands() []command {
 		{"core", "", "run the core in the foreground", runCore},
 		{"list", "[-json]", "list the core's sessions", runList},
 		{"new", "[-kind claude|pi|shell] [-dir D] [-agent A]", "start a session and print its id; -role main|worker with -agent; -prompt P: the agent's first", runNew},
-		{"prompt", "[-submit=false] [-now] <id> <text | ->", "send an Action prompt to a session, as its agent's next turn unless -now", runPrompt},
+		{"prompt", "[-submit=false] [-now | -if-ready] <id> <text | ->", "send an Action prompt to a session, as its agent's next turn unless -now; -if-ready: at once or not at all (status 3)", runPrompt},
 		{"wait", "[-timeout D] <id>", "wait until the session's agent is idle with no background task (its turn ended)", runWait},
 		{"rename", "<id> <name>", "name a session; an empty name takes the name away", runRename},
 		{"close", "[-idle] <id>", "end a session; with -idle once its agent's turn has ended", runClose},
@@ -88,9 +92,25 @@ func commands() []command {
 	}
 }
 
-// Run runs the command that args (os.Args[1:]) name. With no command, or
-// with a flag first, it opens the window.
-func Run(args []string, page fs.FS) error {
+// Main runs the command that args (os.Args[1:]) name, reports its fault and
+// returns the status that booster exits with.
+func Main(args []string, page fs.FS) int {
+	switch err := run(args, page); {
+	case err == nil, errors.Is(err, flag.ErrHelp):
+		return 0
+	case errors.Is(err, errUsage):
+		return 2
+	case errors.Is(err, errNotReady):
+		return 3
+	default:
+		log.Print(err)
+		return 1
+	}
+}
+
+// run runs the command that args name. With no command, or with a flag first,
+// it opens the window.
+func run(args []string, page fs.FS) error {
 	name := "window"
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		name, args = args[0], args[1:]
@@ -116,13 +136,13 @@ func dispatch(prog string, cmds []command, e env, name string, args []string) er
 	}
 	fmt.Fprintf(os.Stderr, "%s: unknown command %q\n\n", prog, name)
 	usage(os.Stderr, prog, cmds)
-	return ErrUsage
+	return errUsage
 }
 
-// usageError reports a wrong command line on stderr and returns ErrUsage.
+// usageError reports a wrong command line on stderr and returns errUsage.
 func usageError(format string, a ...any) error {
 	fmt.Fprintf(os.Stderr, "booster: "+format+"\n", a...)
-	return ErrUsage
+	return errUsage
 }
 
 // parse parses a command's flags. The flag package reports a wrong flag
@@ -130,7 +150,7 @@ func usageError(format string, a ...any) error {
 func parse(flags *flag.FlagSet, args []string) error {
 	err := flags.Parse(args)
 	if err != nil && !errors.Is(err, flag.ErrHelp) {
-		return ErrUsage
+		return errUsage
 	}
 	return err
 }
