@@ -143,6 +143,7 @@ func TestAFileThatIsNoThemeIsNamedWithItsFault(t *testing.T) {
 	write(t, dir, "broken.json", `{"name": `)
 	write(t, dir, "colour.json", `{"name": "C", "colors": {"accent": "pink-ish"}}`)
 	write(t, dir, "role.json", `{"name": "R", "colors": {"acent": "#fff"}}`)
+	write(t, dir, "number.json", `{"name": "N", "colors": {"paper": 3}}`)
 	write(t, dir, "lost.json", `{"name": "L", "from": "nowhere"}`)
 	write(t, dir, "a.json", `{"name": "A", "from": "b"}`)
 	write(t, dir, "b.json", `{"name": "B", "from": "a"}`)
@@ -160,7 +161,7 @@ func TestAFileThatIsNoThemeIsNamedWithItsFault(t *testing.T) {
 	want := map[string]string{
 		"a.json": "goes round", "b.json": "goes round", "broken.json": "unexpected end",
 		"colour.json": "/colors/accent", "lost.json": "nowhere, which is no theme",
-		"role.json": "'acent' not allowed", "tosak-dusk.json": "a preset has this name",
+		"number.json": "at '/colors/paper'", "role.json": "'acent' not allowed", "tosak-dusk.json": "a preset has this name",
 	}
 	if len(st.Faults) != len(want) {
 		t.Errorf("faults: %+v", st.Faults)

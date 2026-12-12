@@ -83,11 +83,15 @@ type file struct {
 }
 
 func readFile(b []byte) (file, error) {
-	var f file
-	if err := json.Unmarshal(b, &f); err != nil {
+	if err := json.Unmarshal(b, new(any)); err != nil {
 		return file{}, err
 	}
+	// The check comes before the decoder: for a value of a wrong type, it names the place, not a Go type.
 	if err := checker.Check(b); err != nil {
+		return file{}, err
+	}
+	var f file
+	if err := json.Unmarshal(b, &f); err != nil {
 		return file{}, err
 	}
 	return f, nil
