@@ -150,8 +150,15 @@ func TestRestoreResumesAfterShutdown(t *testing.T) {
 	if len(errs) != 0 || len(started) != 2 {
 		t.Fatalf("Restore: %+v, %v", started, errs)
 	}
-	waitSnapshot(t, next, a.ID, "args:resume "+a.Agent).Detach()
-	waitSnapshot(t, next, s.ID, "shell").Detach()
+	resumed := waitSnapshot(t, next, a.ID, "args:resume "+a.Agent)
+	resumed.Detach()
+	// The shell is a new one, and its screen says why.
+	again := waitSnapshot(t, next, s.ID, "shell")
+	again.Detach()
+	const notice = "core started again"
+	if !strings.Contains(string(again.Snapshot()), notice) || strings.Contains(string(resumed.Snapshot()), notice) {
+		t.Errorf("the notice belongs to the shell alone:\nthe shell %q\nthe agent %q", again.Snapshot(), resumed.Snapshot())
+	}
 	list := next.List()
 	if len(list) != 2 || list[0].ID != a.ID || list[0].Agent != a.Agent || !list[0].Started.Equal(a.Started) || list[1].ID != s.ID {
 		t.Fatalf("List after Restore: %+v", list)
