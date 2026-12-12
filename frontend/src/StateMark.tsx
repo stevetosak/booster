@@ -7,7 +7,7 @@ const said: Record<string, string> = {
   none: "no agent",
 };
 
-/** An agent's state in the shape of the state, the same in the tree, on the rail, the tabs, the Board and the status bar. Bare, it has no tip, for what says the state beside it. */
+/** An agent's state in the shape of the state, the same in the tree, on the rail, the room's bar, the Board and the status bar. Bare, it has no tip, for what says the state beside it. */
 export function StateMark({ state, bare }: { state: string; bare?: boolean }) {
   const text = said[state] ?? state;
   return bare ? <span className={`state ${state}`} role="img" aria-label={text} /> : <span className={`state ${state}`} title={text} />;

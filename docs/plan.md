@@ -160,7 +160,7 @@ The Agents tree of Part 5 gives the way in; this part gives the rooms behind it
 session that starts a worker for the Operator's own request needs a change in
 kalfa, which is a Plan in the kalfa repository, as in 35.
 
-- [ ] The agents' room: the main session with the Activity feed beside it, no tab strip, the bar that leads back to the main session, and New session at the top of the window. The core joins the sessions' starts and states with kalfa's Sections, Tasks and threads into one list of events per Agent.
+- [x] The agents' room: the main session with the Activity feed beside it, no tab strip, the bar that leads back to the main session, and New session at the top of the window. The core joins the sessions' starts and states with kalfa's Sections, Tasks and threads into one list of events per Agent.
 - [ ] The shells: the Shells panel with one shell per checkout, made on first use, and one in `~`; it follows the session on the screen until the Operator picks another; the code room's checkout picker.
 - [ ] The Board's groups: a mockup round that sets the Agents band and the Projects' blocks apart as the tree does, then the change.
 

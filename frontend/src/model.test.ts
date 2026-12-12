@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Session } from "./core";
 import {
-  afterClose, fullDir, groupSummary, groupsOf, matchGroups, needsConfirm, neighbor, nextWaiting, placeOf, placesOf, reachOf, sessionState, shortDir, stateCounts, statusText, tabBranch, tabTitle,
+  afterClose, fullDir, groupSummary, groupsOf, matchGroups, needsConfirm, neighbor, nextWaiting, placeOf, placesOf, reachOf, sessionState, shortDir, stateCounts, statusText, tabTitle,
 } from "./model";
 import { project, session } from "./fixtures";
 
@@ -46,15 +46,6 @@ test("tabTitle", () => {
   expect(tabTitle({ ...shell, title: "lazygit" })).toBe("lazygit");
   expect(tabTitle({ ...shell, title: "me@host: ~", name: "mine" })).toBe("mine");
   expect(tabTitle(shell)).toBe("shell");
-});
-
-test("tabBranch names only a session outside the main checkout", () => {
-  const p = project("app", "feature");
-  const s = session("a@app");
-  expect(tabBranch(s, p)).toBe("");
-  expect(tabBranch({ ...s, worktree: "/p/app-feature", branch: "feature" }, p)).toBe("feature");
-  expect(tabBranch({ ...s, worktree: "/p/app-detached", branch: "" }, p)).toBe("app-detached");
-  expect(tabBranch(session("x"), null)).toBe("");
 });
 
 test("statusText", () => {

@@ -15,6 +15,8 @@ export interface ActionPlace {
   code: boolean;
   /** A session is on the screen. */
   session: boolean;
+  /** The agents' room is on the screen, of an Agent whose main session is live. */
+  agent: boolean;
   /** The code room shows a file. */
   file: boolean;
 }
@@ -42,6 +44,7 @@ const entries: Entry[] = [
   { name: "Projects view", keys: "", command: { do: "view", view: "projects" } },
   { name: "Files view", keys: "Ctrl+Shift+2", command: { do: "view", view: "files" }, when: (p) => p.project },
   { name: "Changes view", keys: "Ctrl+Shift+3", command: { do: "view", view: "changes" }, when: (p) => p.project },
+  { name: "Activity view", keys: "Ctrl+Shift+4", command: { do: "view", view: "activity" } },
   { name: "Ask about code", keys: "Ctrl+Shift+Y", command: { do: "view", view: "ask" }, when: (p) => p.project },
   { name: "Settings", keys: "Ctrl+,", command: { do: "settings" } },
   { name: "Open the settings file", keys: "", command: { do: "settingsFile" } },
@@ -49,6 +52,9 @@ const entries: Entry[] = [
   { name: "Find in files", keys: "Ctrl+Shift+F", command: { do: "search" }, when: (p) => p.code },
   { name: "Search the scrollback", keys: "Ctrl+Shift+F", command: { do: "search" }, when: (p) => p.session },
   { name: "Save the files", keys: "Ctrl+S", command: { do: "save" }, when: (p) => p.code },
+  { name: "Go to the Agent's main session", keys: "Alt+1", command: { do: "tab", index: 0 }, when: (p) => p.agent },
+  { name: "Go to the next session", keys: "Ctrl+Tab", command: { do: "step", step: 1 }, when: (p) => p.session },
+  { name: "Go to the session before", keys: "Ctrl+Shift+Tab", command: { do: "step", step: -1 }, when: (p) => p.session },
   { name: "Rename the session", keys: "Ctrl+Shift+R", command: { do: "rename" }, when: (p) => p.session },
   { name: "End the session", keys: "Ctrl+Shift+W", command: { do: "close" }, when: (p) => p.session },
   { name: "Close the file", keys: "Ctrl+Shift+W", command: { do: "close" }, when: (p) => p.code && p.file },

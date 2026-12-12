@@ -1,0 +1,73 @@
+import { ArrowLeft, GitCompare } from "lucide-react";
+import type { Session } from "./core";
+import type { Crew } from "./crew";
+import { keepFocus } from "./input";
+import { kindNames, sessionState, shortDir, statusText, tabTitle } from "./model";
+import { NameField } from "./NameField";
+import { StateMark } from "./StateMark";
+
+interface Props {
+  crew: Crew;
+  /** The session on the screen. */
+  session: Session;
+  home: string;
+  /** Its name is a field here, since it has no row on the screen. */
+  renaming: boolean;
+  /** The rename ends: the new name, or null to keep the old one. */
+  onRenamed(name: string | null): void;
+  /** Goes back to the Agent's main session. */
+  onMain(): void;
+  /** The changes of the checkout on the screen, when it has any. */
+  changes: { files: number; added: number; removed: number } | null;
+  /** Opens their review in the code room. */
+  onReview(): void;
+}
+
+/**
+ * The bar over the terminal: the Agent's main session, or the session in its
+ * place with the way back. At its end, the changes of the checkout on the
+ * screen open their review.
+ */
+export function RoomBar({ crew, session, home, renaming, onRenamed, onMain, changes, onReview }: Props) {
+  const { agent, main } = crew;
+  const isMain = !!agent && main?.id === session.id;
+  const title = renaming ? <NameField key={session.id} session={session} onEnd={onRenamed} /> : tabTitle(session);
+  return (
+    <div className="session-bar" onMouseDown={keepFocus} title={[kindNames[session.kind], session.dir, statusText(session.status)].filter(Boolean).join("\n")}>
+      {main && !isMain && (
+        <button className="back" type="button" title={`Back to ${agent!.name}'s main session (Alt+1)`} onClick={onMain}>
+          <ArrowLeft />
+          main
+          <kbd>Alt+1</kbd>
+        </button>
+      )}
+      <StateMark state={sessionState(session)} />
+      {isMain ? (
+        <>
+          <strong>{agent.name} · main</strong>
+          <span className="sub">{title}</span>
+        </>
+      ) : (
+        <>
+          <strong>{title}</strong>
+          <span className="sub">{placeText(session, home)}</span>
+        </>
+      )}
+      <span className="fill" />
+      {changes && changes.files > 0 && (
+        <button className="handoff" type="button" title="Review the changes in the code room" onClick={onReview}>
+          <GitCompare />
+          {changes.files === 1 ? "1 file" : `${changes.files} files`}
+          {changes.added > 0 && <span className="add">+{changes.added}</span>}
+          {changes.removed > 0 && <span className="del">-{changes.removed}</span>}
+        </button>
+      )}
+      {isMain && <kbd>Alt+1</kbd>}
+    </div>
+  );
+}
+
+/** Where a session runs: its Project and branch, or its folder in no Project. */
+function placeText(s: Session, home: string): string {
+  return s.project ? [s.project, s.branch].filter(Boolean).join(" · ") : shortDir(s.dir, home);
+}

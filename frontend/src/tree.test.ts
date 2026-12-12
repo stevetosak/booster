@@ -1,18 +1,10 @@
 import { describe, expect, test } from "vitest";
-import type { AgentsTree, BoardTask, Session, TreeAgent, TreeNode, TreeThread } from "./core";
-import { session } from "./fixtures";
+import type { BoardTask, Session, TreeAgent, TreeNode } from "./core";
+import { agent, node, session, thread, tree } from "./fixtures";
 import { agentMoves, changesText, footOf, nowOf, readDue, repositoryName, starterOf, subagentLines, taskText, threadText, tokensText, toolText, treeView, type TreeRow } from "./tree";
 
 const now = new Date("2026-12-12T11:00:00Z");
-const node = (id: string, more: Partial<TreeNode> = {}): TreeNode => ({ id, started: [], ...more });
 const task = (goal: string, more: Partial<BoardTask> = {}): BoardTask => ({ id: goal, goal, status: "open", updated: "", ...more });
-const thread = (id: string, more: Partial<TreeThread> = {}): TreeThread => ({
-  id, summary: `summary ${id}`, from: { agent: "work" }, to: "infra", status: "taken", hops: 1, last: { verb: "take", by: "infra", at: "2026-12-12T10:20:00Z" }, workers: [], ...more,
-});
-const agent = (name: string, more: Partial<TreeAgent> = {}): TreeAgent => ({
-  name, store: `h/o/${name}`, systems: [], workers: [], threads: [], yours: [], repositories: [{ key: `h/o/${name}`, project: name, dir: `/p/${name}` }], ...more,
-});
-const tree = (agents: TreeAgent[], folders: TreeNode[] = []): AgentsTree => ({ agents, folders, readAt: "", problems: [], errors: [] });
 const ids = (rows: TreeRow[]) => rows.map((r) => `${r.session.id}${r.end ? ` ${r.end}` : ""}${r.done ? " done" : ""}`);
 
 describe("treeView", () => {

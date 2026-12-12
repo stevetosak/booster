@@ -1,23 +1,36 @@
 import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FolderGit2, RotateCw, SquareKanban } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import type { AgentsTree, Core, Session, TreeRepository } from "./core";
 import { keepFocus, takeKey } from "./input";
 import { sessionState, tabTitle } from "./model";
+import { NameField } from "./NameField";
+import type { Point } from "./popup";
 import { Skeleton } from "./Skeleton";
 import { ViewFrame, type FrameOf } from "./Slots";
 import { StateMark } from "./StateMark";
-import { footOf, isHeld, repositoryName, treeView, type Count, type TreeBranch, type TreeGroup, type TreeRow } from "./tree";
+import { footOf, isHeld, repositoryName, shellRows, type Count, type TreeBranch, type TreeGroup, type TreeRow, type TreeView } from "./tree";
 import { TreeCard, type CardOf } from "./TreeCard";
 import { useTreeCard } from "./useTreeCard";
 
 /** The key of the Folders group among the folded ones; an Agent's name has no space. */
 export const foldersGroup = " folders";
+/** The key of the Shells group, which stands in for the Shells view until it is there. */
+const shellsGroup = " shells";
+
+/** The session has a row or a header on the screen, where its name can be a field; one on a thread has only the thread's heading. */
+export function hasRow(view: TreeView | null, live: readonly Session[], folded: ReadonlySet<string>, id: string): boolean {
+  const among = (rows: readonly TreeRow[]) => rows.some((r) => r.session.id === id);
+  const inGroup = (g: TreeGroup) => g.main?.session.id === id || (!folded.has(g.agent.name) && (among(g.line) || g.branches.some((b) => among(b.rows))));
+  return !!view?.groups.some(inGroup) || (!!view && !folded.has(foldersGroup) && among(view.folders.rows)) || (!folded.has(shellsGroup) && among(shellRows(live)));
+}
 
 interface Props {
   frame: FrameOf;
   core: Core;
   /** The core's tree; none before its first answer. */
   tree: AgentsTree | null;
+  /** The tree with what the feed says of its sessions. */
+  view: TreeView | null;
   /** Why the core gave none. */
   error: string;
   live: Session[];
@@ -36,6 +49,12 @@ interface Props {
   onLeave(): void;
   onToBoard(): void;
   onSession(id: string): void;
+  /** The session whose name is a field in its row. */
+  renaming: string | null;
+  /** The rename ends: the new name, or null to keep the old one. */
+  onRenamed(id: string, name: string | null): void;
+  /** A right click on a session, at that point. */
+  onMenu(id: string, at: Point): void;
   /** Opens a repository's main checkout in the code room. */
   onRepository(project: string): void;
   onProjects(): void;
@@ -47,13 +66,14 @@ interface Props {
  * The Agents tree: a group per kalfa Agent, whose header is its main session.
  * The spine runs from there through the sessions it started; each thread the
  * Agent received and the Operator's own sessions branch off at their heading.
- * A group ends with the Agent's repositories, and the tree with Folders. What
- * a row does not say is in its card, on hover and on focus. A click leaves the
- * keys where they are.
+ * A group ends with the Agent's repositories, and the tree with Folders and,
+ * until the Shells view is there, the running shells. What a row does not say
+ * is in its card, on hover and on focus. A click leaves the keys where they
+ * are, and a right click opens the session's menu.
  */
 export function AgentsTool(p: Props) {
-  const { frame, tree, live, current, folded } = p;
-  const view = useMemo(() => tree && treeView(tree, live), [tree, live]);
+  const { frame, tree, view, live, current, folded, renaming } = p;
+  const shells = useMemo(() => shellRows(live), [live]);
   const root = useRef<HTMLDivElement>(null);
   const cardId = useId();
   const card = useTreeCard(root);
@@ -71,7 +91,7 @@ export function AgentsTool(p: Props) {
     else next.delete(group);
     p.onFolded(next);
   };
-  const keys = view ? [...view.groups.map((g) => g.agent.name), ...(view.folders.rows.length > 0 ? [foldersGroup] : [])] : [];
+  const keys = [...(view?.groups.map((g) => g.agent.name) ?? []), ...(view && view.folders.rows.length > 0 ? [foldersGroup] : []), ...(shells.length > 0 ? [shellsGroup] : [])];
   const allFolded = keys.length > 0 && keys.every((k) => folded.has(k));
 
   const onKeyDown = (ev: KeyboardEvent) => {
@@ -121,14 +141,29 @@ export function AgentsTool(p: Props) {
     }
     const groups = view?.groups ?? [];
     const agent = groups.find((g) => g.main?.session.id === id);
-    const row = agent?.main ?? [...groups.flatMap((g) => [...g.line, ...g.branches.flatMap((b) => b.rows)]), ...(view?.folders.rows ?? [])].find((r) => r.session.id === id);
+    const row = agent?.main ?? [...groups.flatMap((g) => [...g.line, ...g.branches.flatMap((b) => b.rows)]), ...(view?.folders.rows ?? []), ...shells].find((r) => r.session.id === id);
     return row ? { agent: agent?.agent, row } : null;
   };
   const shown = card.at && tree && cardOf(card.at.key);
 
+  const menu = (id: string | undefined) => (ev: MouseEvent) => {
+    if (!id) return;
+    ev.preventDefault();
+    p.onMenu(id, { x: ev.clientX, y: ev.clientY });
+  };
+  const field = (s: Session) => <NameField session={s} onEnd={(name) => p.onRenamed(s.id, name)} />;
+
   const row = (r: TreeRow, depth: 0 | 1, last: boolean): ReactNode => {
     const state = sessionState(r.session);
     const here = r.session.id === current;
+    if (r.session.id === renaming) {
+      return (
+        <div key={r.session.id} className={words("gr", depth === 1 && "d1", last && "last", state === "waiting" && "waits", here && "here")}>
+          <StateMark state={state} bare />
+          {field(r.session)}
+        </div>
+      );
+    }
     return (
       <button
         key={r.session.id}
@@ -139,6 +174,7 @@ export function AgentsTool(p: Props) {
         aria-current={here}
         aria-describedby={card.at?.key === `s:${r.session.id}` ? cardId : undefined}
         onClick={() => p.onSession(r.session.id)}
+        onContextMenu={menu(r.session.id)}
       >
         <StateMark state={state} bare />
         <span className="name">{tabTitle(r.session)}</span>
@@ -162,6 +198,7 @@ export function AgentsTool(p: Props) {
             aria-current={here}
             aria-describedby={card.at?.key === key ? cardId : undefined}
             onClick={() => target && p.onSession(target.id)}
+            onContextMenu={menu(target?.id)}
           >
             <span className="t">
               <b>{thread.from.agent}</b> {thread.summary}
@@ -178,8 +215,8 @@ export function AgentsTool(p: Props) {
     );
   };
 
-  const header = (group: string, name: string, open: boolean, count: Count | null, main: ReactNode, button: { card?: string; here?: boolean; onClick(): void }) => (
-    <div className={words("gh", !main && "single", button.here && "here")}>
+  const header = (group: string, name: string, open: boolean, count: Count | null, main: { mark: ReactNode; title: ReactNode } | null, button: { card?: string; here?: boolean; session?: string; field?: ReactNode; onClick(): void }) => (
+    <div className={words("gh", !main && "single", button.here && "here")} onContextMenu={menu(button.session)}>
       <button
         type="button"
         className="to-main"
@@ -193,8 +230,10 @@ export function AgentsTool(p: Props) {
       >
         <span className="gname">{name}</span>
         {count && <span className={count.kind === "waits" ? "gwaits" : "gsum"}>{count.text}</span>}
-        {main}
+        {main?.mark}
+        {!button.field && main?.title}
       </button>
+      {button.field && <div className="gfield">{button.field}</div>}
       <button type="button" className="gfold" tabIndex={-1} title={`${open ? "Fold" : "Open"} ${name}`} onClick={() => fold(group)}>
         {open ? <ChevronDown /> : <ChevronRight />}
         <span className="visually-hidden">{`${open ? "Fold" : "Open"} ${name}`}</span>
@@ -213,11 +252,11 @@ export function AgentsTool(p: Props) {
           agent.name,
           open,
           g.count,
-          <>
-            {main ? <StateMark state={sessionState(main.session)} bare /> : <span className="state off" />}
-            <span className={main ? "gtopic" : "gtopic off"}>{main ? tabTitle(main.session) : agent.store ? "no main session runs" : "no store, so no main session"}</span>
-          </>,
-          { card: main && `s:${main.session.id}`, here: !!main && main.session.id === current, onClick: () => (main ? p.onSession(main.session.id) : fold(agent.name)) },
+          {
+            mark: main ? <StateMark state={sessionState(main.session)} bare /> : <span className="state off" />,
+            title: <span className={main ? "gtopic" : "gtopic off"}>{main ? tabTitle(main.session) : agent.store ? "no main session runs" : "no store, so no main session"}</span>,
+          },
+          { card: main && `s:${main.session.id}`, here: !!main && main.session.id === current, session: main?.session.id, field: main && main.session.id === renaming && field(main.session), onClick: () => (main ? p.onSession(main.session.id) : fold(agent.name)) },
         )}
         {open && (
           <div className="grows">
@@ -229,6 +268,15 @@ export function AgentsTool(p: Props) {
       </section>
     );
   };
+
+  /** A group at the foot that is of no Agent, so it has no spine. */
+  const plain = (key: string, name: string, label: string, rows: TreeRow[], count: Count | null): ReactNode =>
+    rows.length > 0 && (
+      <section className={words("ag-group folders", folded.has(key) ? "folded" : "open")} aria-label={label}>
+        {header(key, name, !folded.has(key), count, null, { onClick: () => fold(key) })}
+        {!folded.has(key) && <div className="grows">{rows.map((r) => row(r, 0, false))}</div>}
+      </section>
+    );
 
   return (
     <ViewFrame
@@ -265,15 +313,11 @@ export function AgentsTool(p: Props) {
             </button>
           </div>
         )}
-        {view && (
+        {keys.length > 0 && (
           <div className="ag-groups">
-            {view.groups.map(group)}
-            {view.folders.rows.length > 0 && (
-              <section className={words("ag-group folders", folded.has(foldersGroup) ? "folded" : "open")} aria-label="Folders: the sessions that no Agent owns">
-                {header(foldersGroup, "Folders", !folded.has(foldersGroup), view.folders.count, null, { onClick: () => fold(foldersGroup) })}
-                {!folded.has(foldersGroup) && <div className="grows">{view.folders.rows.map((r) => row(r, 0, false))}</div>}
-              </section>
-            )}
+            {view?.groups.map(group)}
+            {view && plain(foldersGroup, "Folders", "Folders: the sessions that no Agent owns", view.folders.rows, view.folders.count)}
+            {plain(shellsGroup, "Shells", "The running shells", shells, null)}
           </div>
         )}
         {view && view.faults.length > 0 && (

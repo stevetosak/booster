@@ -2,6 +2,7 @@ import { Bot, Check, CircleAlert, NotebookPen, Send, Square, X } from "lucide-re
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { asking, quoteHead, turnKey, type AskState } from "./ask";
 import type { AskQuote, AskTurn } from "./core";
+import { takeKey } from "./input";
 import { ViewFrame, type FrameOf } from "./Slots";
 
 type Renderer = typeof import("@codingame/monaco-vscode-api/vscode/vs/base/browser/markdownRenderer");
@@ -84,7 +85,7 @@ export function AskDrawer({ frame, state, quote, where, agents, kept, focusKey, 
       className="ask-view"
       onKeyDown={(ev) => {
         if (ev.key === "Escape") {
-          ev.stopPropagation();
+          takeKey(ev);
           frame.onFold();
         }
       }}

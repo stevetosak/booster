@@ -48,6 +48,19 @@ func TestTasks(t *testing.T) {
 	}
 }
 
+func TestTheTimesOfATask(t *testing.T) {
+	c := prints(t, "task list --json", `{"schema":1,"tasks":[
+{"id":"a","goal":"g","status":"closed","started":"2026-12-12","startedAt":"2026-12-12T08:00:00.000Z","closed":"2026-12-12","closedAt":"2026-12-12T10:00:00.000Z","record":"/r","updated":"2026-12-12T10:00:00Z","sectionTitles":["One","Two"],"sectionTimes":[null,"2026-12-12T09:30:00.000Z"]}]}`)
+	got, err := c.Tasks(ctx, t.TempDir())
+	if err != nil || len(got) != 1 {
+		t.Fatalf("Tasks: %+v, %v", got, err)
+	}
+	at := func(h, m int) time.Time { return time.Date(2026, 12, 12, h, m, 0, 0, time.UTC) }
+	if a := got[0]; !a.StartedAt.Equal(at(8, 0)) || !a.ClosedAt.Equal(at(10, 0)) || len(a.SectionTimes) != 2 || a.SectionTimes[0] != nil || !a.SectionTimes[1].Equal(at(9, 30)) {
+		t.Errorf("the times: %+v", a)
+	}
+}
+
 func TestPlans(t *testing.T) {
 	c := prints(t, "plan list --json", `{"schema":1,"problems":["p.md: broken"],"plans":[{"path":"docs/plan.md","title":"P","status":"proposed","progress":{"done":1,"open":2,"dropped":1,"total":3},
 "next":{"label":"Monitor","line":6,"subItem":{"label":"dashboards","line":7}},"parts":[]}]}`)
@@ -83,16 +96,20 @@ func TestAgents(t *testing.T) {
 }
 
 func TestRequests(t *testing.T) {
-	c := prints(t, "request list --json", `{"schema":1,"problems":["r-x.yaml: broken"],"requests":[
+	c := prints(t, "request list --all --json", `{"schema":1,"problems":["r-x.yaml: broken"],"requests":[
 {"id":"r-1","summary":"Open port 587","from":{"agent":"work","session":{"host":"booster","id":"s1"}},"to":"infra","status":"taken","hops":1,
  "taker":{"host":"booster","id":"s2"},"created":"2026-12-11T10:00:00.000Z","nudged":"2026-12-11T10:00:01.000Z","last":{"verb":"take","by":"infra","at":"2026-12-11T10:05:00.000Z"}},
 {"id":"r-2","summary":"A DNS record","from":{"agent":"work"},"to":"infra","status":"open","hops":4,"parent":"r-1","waits":"operator",
- "created":"2026-12-11T10:06:00.000Z","last":{"verb":"request","by":"work","at":"2026-12-11T10:06:00.000Z"}}]}`)
+ "created":"2026-12-11T10:06:00.000Z","last":{"verb":"request","by":"work","at":"2026-12-11T10:06:00.000Z"}},
+{"id":"r-3","summary":"A bucket","from":{"agent":"work"},"to":"infra","status":"done","hops":1,"created":"2026-12-11T09:00:00.000Z","last":{"verb":"done","by":"work","at":"2026-12-11T09:30:00.000Z"}}]}`)
 	got, problems, err := c.Requests(ctx, t.TempDir())
-	if err != nil || len(got) != 2 || !reflect.DeepEqual(problems, []string{"r-x.yaml: broken"}) {
+	if err != nil || len(got) != 3 || !reflect.DeepEqual(problems, []string{"r-x.yaml: broken"}) {
 		t.Fatalf("Requests: %+v, %q, %v", got, problems, err)
 	}
 	taken, waiting := got[0], got[1]
+	if !taken.Live() || !waiting.Live() || got[2].Live() || !got[2].Created.Equal(time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)) {
+		t.Errorf("only the thread that is done is not live: %+v", got)
+	}
 	if taken.From.Agent != "work" || *taken.From.Session != (HostSession{Host: "booster", ID: "s1"}) || *taken.Taker != (HostSession{Host: "booster", ID: "s2"}) ||
 		taken.Status != "taken" || taken.Last.Verb != "take" || taken.Last.By != "infra" || !taken.Last.At.Equal(time.Date(2026, 12, 11, 10, 5, 0, 0, time.UTC)) {
 		t.Errorf("the taken thread: %+v", taken)

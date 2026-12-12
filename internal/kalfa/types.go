@@ -15,9 +15,9 @@ type Task struct {
 	Status  string    `json:"status"` // StatusOpen or StatusClosed
 	Branch  string    `json:"branch,omitempty"`
 	Plan    string    `json:"plan,omitempty"` // the Plan's path from the repository root
-	Started string    `json:"started"`
-	Closed  string    `json:"closed,omitempty"` // a day, YYYY-MM-DD
-	Record  string    `json:"record"`           // the Task Record's absolute path
+	Started string    `json:"started"`        // a day, YYYY-MM-DD
+	Closed  string    `json:"closed,omitempty"`
+	Record  string    `json:"record"` // the Task Record's absolute path
 	Updated time.Time `json:"updated"`
 	Next    string    `json:"next,omitempty"`
 	// Thread is the request thread whose work a worker's Task does, and
@@ -27,6 +27,13 @@ type Task struct {
 	// SectionTitles are the titles of its closed Sections, the first first;
 	// the last one says what was done last.
 	SectionTitles []string `json:"sectionTitles,omitempty"`
+	// StartedAt and ClosedAt are the moments of those days, and SectionTimes
+	// has when each Section was closed, beside SectionTitles. An older kalfa
+	// gives none of them, and a newer one leaves out, or nil, what an older
+	// one did not write down.
+	StartedAt    *time.Time   `json:"startedAt,omitempty"`
+	ClosedAt     *time.Time   `json:"closedAt,omitempty"`
+	SectionTimes []*time.Time `json:"sectionTimes,omitempty"`
 }
 
 const (
@@ -88,7 +95,7 @@ type HostSession struct {
 	ID   string `json:"id"`
 }
 
-// Request is one live request thread between two Agents (kalfa request list).
+// Request is one request thread between two Agents (kalfa request list).
 type Request struct {
 	ID      string `json:"id"`
 	Summary string `json:"summary"`
@@ -97,7 +104,7 @@ type Request struct {
 		Session *HostSession `json:"session,omitempty"`
 	} `json:"from"`
 	To     string `json:"to"`
-	Status string `json:"status"` // open, taken, question or answered while it lives
+	Status string `json:"status"` // open, taken, question or answered while it lives, then done or dropped
 	// Hops is its place in its chain of requests, 1 for the first.
 	Hops  int          `json:"hops"`
 	Waits string       `json:"waits,omitempty"` // WaitsOperator while the Operator must release it
@@ -108,6 +115,7 @@ type Request struct {
 		Asker    *HostSession `json:"asker,omitempty"`
 		Receiver *HostSession `json:"receiver,omitempty"`
 	} `json:"sessions,omitempty"`
+	Created time.Time `json:"created"`
 	// Last is what happened last, by whom and when, without its text.
 	Last struct {
 		Verb string    `json:"verb"`
@@ -115,6 +123,9 @@ type Request struct {
 		At   time.Time `json:"at"`
 	} `json:"last"`
 }
+
+// Live says that an Agent still has a move to make on the thread.
+func (r Request) Live() bool { return r.Status != "done" && r.Status != "dropped" }
 
 const (
 	WaitsOperator = "operator"

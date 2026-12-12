@@ -50,6 +50,19 @@ test("a session that ends gives way to its neighbor, also in a group behind", ()
   expect(at(run(ui, feed("a@p", "c@p")))).toBe("q/-"); // the group stays
 });
 
+test("the Agent's main session comes back when the session on the screen ends", () => {
+  const ui = run(start("w@p", "x@p", "m@q"), { type: "main", id: "m" });
+  expect(at(run(ui, feed("x@p", "m@q")))).toBe("q/m");
+  expect(at(run(ui, feed("w@p", "m@q")))).toBe("p/w"); // another session ended
+  expect(at(run(ui, feed("x@p")))).toBe("p/x"); // the main one ended too
+  expect(at(run(ui, { type: "main", id: "" }, feed("x@p", "m@q")))).toBe("p/x"); // no Agent owns it
+  const open = run(ui, { type: "dialog", dialog: { kind: "everywhere" } }, feed("x@p", "m@q"));
+  expect([at(open), open.dialog]).toEqual(["q/m", { kind: "everywhere" }]);
+  // Behind the Board or the code room nothing jumps to another Project.
+  expect(run(ui, { type: "room" }, feed("x@p", "m@q")).group).toBe("p");
+  expect(run(ui, { type: "view", view: "board" }, feed("x@p", "m@q")).group).toBe("p");
+});
+
 test("a group that leaves the registry gives way", () => {
   const ui = run(start("a@p", "b@q"), { type: "group", key: "q" });
   expect(at(run(ui, { type: "feed", feed: { projects: [project("p")], sessions: [session("a@p"), session("b")] } }))).toBe("p/a");
@@ -61,15 +74,6 @@ test("Folders stays selected while it is empty", () => {
 
 describe("moving", () => {
   const ui = start("a@p", "b@p:waiting", "c@q:waiting");
-  test("by number", () => {
-    expect(at(run(ui, { type: "tab", index: 1 }))).toBe("p/b");
-    expect(at(run(ui, { type: "tab", index: 5 }))).toBe("p/a");
-  });
-  test("by step", () => {
-    expect(at(run(ui, { type: "step", step: 1 }))).toBe("p/b");
-    expect(at(run(ui, { type: "step", step: -1 }))).toBe("p/b");
-    expect(at(run(start(), { type: "step", step: 1 }))).toBe("p/-");
-  });
   test("to the next that waits", () => {
     const b = run(ui, { type: "nextWaiting" });
     expect(at(b)).toBe("p/b");
@@ -182,15 +186,13 @@ test("a dialog about a note that is gone or sent closes", () => {
 });
 
 test("a dialog about a session that ended closes", () => {
-  const dialogs: Dialog[] = [{ kind: "close", sessions: ["b"] }, { kind: "rename", session: "b" }, { kind: "tabMenu", session: "b", x: 1, y: 2 }];
+  const dialogs: Dialog[] = [{ kind: "close", session: "b" }, { kind: "rename", session: "b" }, { kind: "sessionMenu", session: "b", x: 1, y: 2 }];
   for (const dialog of dialogs) {
     const ui = run(start("a@p", "b@p"), { type: "dialog", dialog });
     expect(run(ui, feed("a@p", "b@p")).dialog).toEqual(dialog);
     expect(run(ui, feed("a@p")).dialog).toBeNull();
+    expect(run(start("a@p"), { type: "dialog", dialog }).dialog).toBeNull(); // it ended before the dialog came
   }
-  const others = run(start("a@p", "b@p", "c@p"), { type: "dialog", dialog: { kind: "close", sessions: ["b", "c"] } });
-  expect(run(others, feed("a@p", "b@p")).dialog).toEqual({ kind: "close", sessions: ["b"] });
-  expect(run(others, feed("a@p")).dialog).toBeNull();
   const ui = run(start("a@p"), { type: "dialog", dialog: { kind: "switch" } });
   expect(run(ui, feed()).dialog).toEqual({ kind: "switch" });
   expect(run(ui, { type: "group", key: "q" }).dialog).toBeNull();
@@ -198,18 +200,17 @@ test("a dialog about a session that ended closes", () => {
   expect(run(ui, { type: "dialog", dialog: null }).dialog).toBeNull();
 });
 
-test("the rename and the menu of a tab live while the tab is on the screen", () => {
-  for (const dialog of [{ kind: "rename", session: "b" }, { kind: "tabMenu", session: "b", x: 1, y: 2 }] as const) {
+test("the rename and the menu of a session, of any group, close with the place they are in", () => {
+  for (const dialog of [{ kind: "rename", session: "c" }, { kind: "sessionMenu", session: "c", x: 1, y: 2 }] as const) {
     const ui = run(start("a@p", "b@p", "c@q"), { type: "dialog", dialog });
     expect(ui.dialog).toEqual(dialog);
     expect(run(ui, { type: "notesPane" }).dialog).toEqual(dialog);
-    for (const away of [{ type: "room" }, { type: "view", view: "board" }, { type: "group", key: "q" }, { type: "session", id: "c" }] as const) {
+    for (const away of [{ type: "room" }, { type: "view", view: "board" }, { type: "group", key: "q" }, { type: "session", id: "b" }] as const) {
       expect(run(ui, away).dialog).toBeNull();
     }
-    // A tab of another group, or one before the first feed, has no place on the screen.
-    expect(run(start("a@p", "c@q"), { type: "dialog", dialog: { ...dialog, session: "c" } }).dialog).toBeNull();
-    expect(run(initial("p", ""), { type: "dialog", dialog }).dialog).toBeNull();
   }
+  // Search Everywhere goes on in the other room.
+  expect(run(start("a@p"), { type: "dialog", dialog: { kind: "everywhere" } }, { type: "room" }).dialog).toEqual({ kind: "everywhere" });
 });
 
 test("a dialog closes only as the one of its kind", () => {

@@ -20,6 +20,8 @@ export interface TreeBranch {
   key: string;
   /** None for the Operator's own sessions. */
   thread?: TreeThread;
+  /** The live session on the thread, for which the heading stands. */
+  session?: Session;
   /** Where a click on the thread goes: its session, else the Agent's main one. */
   target?: Session;
   rows: TreeRow[];
@@ -76,11 +78,14 @@ export function treeView(tree: AgentsTree, live: readonly Session[]): TreeView {
     const rows = (nodes: TreeNode[]) => nodes.flatMap((n) => rowOf(n, store));
     const main = agent.main ? rowOf({ id: agent.main, role: "main", started: [] }, store)[0] : undefined;
     const line = rows(agent.workers);
-    const threads = agent.threads.map((t): TreeBranch => ({ key: t.id, thread: t, target: byId.get(t.session ?? "") ?? main?.session, rows: rows(t.workers) }));
+    const threads = agent.threads.map((t): TreeBranch => {
+      const session = byId.get(t.session ?? "");
+      return { key: t.id, thread: t, session, target: session ?? main?.session, rows: rows(t.workers) };
+    });
     const yours = rows(agent.yours);
     const branches = [...threads, ...(yours.length > 0 ? [{ key: "yours", rows: yours }] : [])];
     // The sessions on the threads have no row: the heading stands for them.
-    const heads = agent.threads.flatMap((t) => byId.get(t.session ?? "") ?? []);
+    const heads = threads.flatMap((b) => b.session ?? []);
     const listed = [...line, ...branches.flatMap((b) => b.rows)].filter((r) => !r.done).map((r) => r.session);
     const others = new Map([...heads, ...listed].map((s) => [s.id, s]));
     if (main) others.delete(main.session.id);
@@ -88,6 +93,11 @@ export function treeView(tree: AgentsTree, live: readonly Session[]): TreeView {
   });
   const folders = tree.folders.flatMap((n) => rowOf(n, undefined));
   return { groups, folders: { rows: folders, count: countOf(undefined, folders.map((r) => r.session)) }, faults: [...tree.errors, ...tree.problems] };
+}
+
+/** The running shells, which the core's tree leaves out: the way to them until the Shells view is there. */
+export function shellRows(live: readonly Session[]): TreeRow[] {
+  return live.filter((s) => s.kind === "shell").map((session) => ({ session, node: { id: session.id, started: [] }, end: placeName(session, undefined), done: false }));
 }
 
 /** The Project of a session outside the Agent's store, or its folder's name in no Project. */

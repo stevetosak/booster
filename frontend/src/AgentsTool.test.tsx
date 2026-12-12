@@ -1,9 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
-import { AgentsTool, foldersGroup } from "./AgentsTool";
+import { AgentsTool, foldersGroup, hasRow } from "./AgentsTool";
 import type { AgentsTree, Core, Session } from "./core";
 import { session } from "./fixtures";
 import type { FrameOf } from "./Slots";
+import { treeView } from "./tree";
 import { TreeCard, type CardOf } from "./TreeCard";
 
 const frame: FrameOf = { side: "left", onFold() {}, onMove() {} } as unknown as FrameOf;
@@ -21,18 +22,19 @@ const tree: AgentsTree = {
     {
       name: "infra", store: "h/o/infra", systems: ["kluster"], main: "m", workers: [{ id: "w", role: "worker", started: [] }],
       threads: [{ id: "r1", summary: "raise the limit", from: { agent: "work" }, to: "infra", status: "open", hops: 1, last: { verb: "new", by: "work", at: "" }, workers: [] }],
-      yours: [{ id: "y", started: [] }], repositories: [{ key: "h/o/infra", project: "infra", dir: "/p/infra" }, { key: "h/o/charts" }],
+      yours: [{ id: "y", started: [] }], repositories: [{ key: "h/o/infra", project: "infra", dir: "/p/infra" }, { key: "h/o/charts" }], activity: [],
     },
-    { name: "finki", systems: [], workers: [], threads: [], yours: [], repositories: [] },
+    { name: "finki", systems: [], workers: [], threads: [], yours: [], repositories: [], activity: [] },
   ],
-  folders: [{ id: "f", started: [] }], readAt: "", problems: ["a thread file is bad"], errors: [],
+  folders: [{ id: "f", started: [] }], activity: [], readAt: "", problems: ["a thread file is bad"], errors: [],
 };
 
-const html = (t: AgentsTree | null, folded: string[] = [], current: string | null = null, error = "") =>
+const html = (t: AgentsTree | null, folded: string[] = [], current: string | null = null, error = "", more: { live?: Session[]; renaming?: string } = {}) =>
   renderToStaticMarkup(
     <AgentsTool
-      frame={frame} core={core} tree={t} error={error} live={live} home="/home/me" onBoard={false} current={current} folded={new Set(folded)} onFolded={nothing}
-      wantsKeys={false} onKeysTaken={nothing} onLeave={nothing} onToBoard={nothing} onSession={nothing} onRepository={nothing} onProjects={nothing} onRefresh={nothing}
+      frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live)} error={error} live={more.live ?? live} home="/home/me" onBoard={false} current={current} folded={new Set(folded)} onFolded={nothing}
+      wantsKeys={false} onKeysTaken={nothing} onLeave={nothing} onToBoard={nothing} onSession={nothing}
+      renaming={more.renaming ?? null} onRenamed={nothing} onMenu={nothing} onRepository={nothing} onProjects={nothing} onRefresh={nothing}
     />,
   );
 /** The texts on the screen, in their order. */
@@ -68,6 +70,37 @@ describe("the Agents tree", () => {
     expect(text).toContain("kalfa has no Agents.");
     expect(text).toContain("Open Projects");
     expect(text).toContain("Folders");
+  });
+
+  const shell = { ...session("s@infra"), title: "me@host: ~/infra" };
+
+  test("the running shells are at the foot, also with no Agents and with no tree", () => {
+    const more = { live: [...live, shell] };
+    const foot = ["Shells", "infra", "infra"]; // its folder's name, then its Project
+    for (const t of [tree, { ...tree, agents: [], folders: [] }, null]) {
+      const text = says(html(t, [], null, "", more)).filter((x) => x !== "a thread file is bad" && x !== "Read again");
+      expect(text.slice(-3)).toEqual(foot);
+    }
+    expect(says(html(tree))).not.toContain("Shells");
+  });
+
+  test("the renamed session has a field in its row, the main one in the header", () => {
+    const fields = (id: string) => html(tree, [], null, "", { renaming: id }).match(/<input[^>]*>/g);
+    expect(fields("w")).toEqual([expect.stringContaining('value="DMARC reports"')]);
+    expect(fields("m")).toEqual([expect.stringContaining('value="Mail reports"')]);
+    expect(fields("gone")).toBeNull();
+    // A button cannot hold a field.
+    expect(html(tree, [], null, "", { renaming: "m" })).not.toMatch(/<button[^>]*>(?:(?!<\/button>).)*<input/);
+  });
+
+  test("a session has a row unless its group is folded or a thread's heading stands for it", () => {
+    const all = [...live, shell, { ...session("q@infra:idle"), kalfaRole: "request" as const }];
+    const t: AgentsTree = { ...tree, agents: [{ ...tree.agents[0], threads: [{ ...tree.agents[0].threads[0], session: "q" }] }] };
+    const rows = (folded: string[]) => all.filter((s) => hasRow(treeView(t, all), all, new Set(folded), s.id)).map((s) => s.id).join("");
+    expect(rows([])).toBe("mwyfs");
+    expect(rows(["infra"])).toBe("mfs");
+    expect(rows([foldersGroup])).toBe("mwys");
+    expect(hasRow(null, all, new Set(), "s")).toBe(true);
   });
 
   test("says why there is no tree", () => expect(says(html(null, [], null, "core gone"))).toContain("The Agents cannot be read: core gone"));

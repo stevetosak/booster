@@ -9,13 +9,14 @@ const slotsOf = (l: Layout) =>
 
 describe("the layout at the start", () => {
   test("puts each view in its own slot and opens the first views of each place", () => {
-    expect(slotsOf(defaults)).toEqual(["leftTop: agents projects files changes", "rightTop: ask"]);
+    expect(slotsOf(defaults)).toEqual(["leftTop: agents projects files changes", "rightTop: activity ask"]);
     expect(openIn(defaults, "board", "leftTop", false)).toBe("agents");
     expect(openIn(defaults, "agents", "leftTop", true)).toBe("agents");
+    expect(openIn(defaults, "agents", "rightTop", false)).toBe("activity");
     expect(openIn(defaults, "code", "leftTop", true)).toBe("files");
     expect(Object.values(defaults.open.settings)).toEqual([null, null, null, null, null]);
     expect(isOpen(defaults, "code", "ask", true)).toBe(false);
-    expect(defaults.size).toEqual({ left: 276, right: 280, leftSplit: 0.55, rightSplit: 0.5, bottom: 200 });
+    expect(defaults.size).toEqual({ left: 276, right: 340, leftSplit: 0.55, rightSplit: 0.5, bottom: 200 });
   });
 
   test("is what a missing or broken layout reads as", () => {
@@ -26,7 +27,7 @@ describe("the layout at the start", () => {
 describe("reading the settings' layout", () => {
   test("keeps the order of each slot, leaves out ids booster does not know, and puts a view in no slot in its own", () => {
     const l = readLayout({ slots: { bottom: ["changes", "terminal"], rightBottom: ["files", "projects", "files"], middle: ["ask"] } });
-    expect(slotsOf(l)).toEqual(["rightTop: ask", "rightBottom: files agents projects", "bottom: changes"]);
+    expect(slotsOf(l)).toEqual(["rightTop: activity ask", "rightBottom: files agents projects", "bottom: changes"]);
   });
 
   test("a view named in two slots stays in the first", () => {
@@ -71,8 +72,12 @@ describe("a layout from before the Agents view", () => {
 
   test("gives Agents the place of Projects, and keeps all the rest", () => {
     const l = readLayout(old);
-    expect(slotsOf(l)).toEqual(["leftTop: files agents projects", "leftBottom: changes", "bottom: ask"]);
-    expect(layoutSetting(l)).toEqual({ ...old, slots: { ...old.slots, leftTop: ["files", "agents", "projects"] }, open: { ...old.open, board: { leftTop: "agents" }, agents: { leftTop: "agents", bottom: "ask" } } });
+    expect(slotsOf(l)).toEqual(["leftTop: files agents projects", "leftBottom: changes", "rightTop: activity", "bottom: ask"]);
+    expect(layoutSetting(l)).toEqual({
+      ...old,
+      slots: { ...old.slots, leftTop: ["files", "agents", "projects"], rightTop: ["activity"] },
+      open: { ...old.open, board: { leftTop: "agents" }, agents: { leftTop: "agents", rightTop: "activity", bottom: "ask" } },
+    });
   });
 
   test("keeps a fold, and a view that the Operator opened in the place of Projects", () => {
@@ -88,6 +93,34 @@ describe("a layout from before the Agents view", () => {
 
   test("a hand edit that names no slot of Projects is taken as it is", () => {
     expect(readLayout({ open: { board: { leftTop: "projects" } } }).open.board.leftTop).toBe("projects");
+  });
+});
+
+describe("a layout from before the Activity view", () => {
+  const old = {
+    slots: { leftTop: ["agents", "files"], leftBottom: ["projects", "changes"], rightTop: ["ask"] },
+    open: { board: { leftTop: "agents" }, agents: { leftBottom: "changes" }, code: { leftTop: "files", rightTop: "ask" }, settings: {} },
+    size: { left: 310, right: 250, leftSplit: 0.6, rightSplit: 0.5, bottom: 240 },
+  };
+
+  test("gets it first in the right top slot, open in the agents' room, and keeps all the rest", () => {
+    expect(layoutSetting(readLayout(old))).toEqual({
+      ...old,
+      slots: { ...old.slots, rightTop: ["activity", "ask"] },
+      open: { ...old.open, agents: { leftBottom: "changes", rightTop: "activity" } },
+    });
+  });
+
+  test("keeps the view that the Operator has open there", () => {
+    const l = readLayout({ ...old, open: { ...old.open, agents: { rightTop: "ask" } } });
+    expect(slotsOf(l)).toContain("rightTop: activity ask");
+    expect(l.open.agents.rightTop).toBe("ask");
+  });
+
+  test("is moved once: folded since then, it stays folded", () => {
+    const l = toggle(readLayout(old), "agents", "activity", false);
+    expect(readLayout(JSON.parse(JSON.stringify(layoutSetting(l))))).toEqual(l);
+    expect(l.open.agents.rightTop).toBeNull();
   });
 });
 
@@ -116,7 +149,7 @@ describe("opening and folding", () => {
 describe("moving a view", () => {
   test("goes to the end of another slot, opens there in the place where it moved, and folds where it was", () => {
     const l = move(defaults, "agents", "changes", "rightBottom");
-    expect(slotsOf(l)).toEqual(["leftTop: agents projects files", "rightTop: ask", "rightBottom: changes"]);
+    expect(slotsOf(l)).toEqual(["leftTop: agents projects files", "rightTop: activity ask", "rightBottom: changes"]);
     expect(openIn(l, "agents", "rightBottom", true)).toBe("changes");
     expect(openIn(l, "code", "rightBottom", true)).toBeNull();
   });
@@ -134,11 +167,11 @@ describe("moving a view", () => {
     const nowhere = move(defaults, null, "ask", "leftBottom");
     expect(slotOf(nowhere, "ask")).toBe("leftBottom");
     expect(nowhere.open).toEqual(defaults.open); // moved in Settings, it opens in no place
-    expect(slotsOf(move(defaults, "code", "ask", "leftTop", "files"))).toEqual(["leftTop: agents projects ask files changes"]);
+    expect(slotsOf(move(defaults, "code", "ask", "leftTop", "files"))).toEqual(["leftTop: agents projects ask files changes", "rightTop: activity"]);
     const within = move(defaults, "code", "changes", "leftTop", "projects");
-    expect(slotsOf(within)).toEqual(["leftTop: agents changes projects files", "rightTop: ask"]);
+    expect(slotsOf(within)).toEqual(["leftTop: agents changes projects files", "rightTop: activity ask"]);
     expect(within.open).toBe(defaults.open);
-    expect(slotsOf(move(defaults, "code", "projects", "leftTop"))).toEqual(["leftTop: agents files changes projects", "rightTop: ask"]);
+    expect(slotsOf(move(defaults, "code", "projects", "leftTop"))).toEqual(["leftTop: agents files changes projects", "rightTop: activity ask"]);
   });
 });
 

@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/stevetosak/booster/internal/activity"
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/project"
@@ -53,6 +54,9 @@ type Sources struct {
 	// may start an Agent's main session: on only in the core that keeps the
 	// main sessions, so that a dev core never starts a second one.
 	Nudge bool
+	// Past is what the activity keeps of the time before now; nil for a log
+	// that ends with the Board.
+	Past *activity.Log
 }
 
 // View is the Board at one moment.
@@ -145,6 +149,9 @@ func (r *read[T]) running() bool {
 
 // New makes a Board that has read nothing yet.
 func New(src Sources) *Board {
+	if src.Past == nil {
+		src.Past = &activity.Log{}
+	}
 	return &Board{src: src, now: time.Now, runs: make(chan struct{}, maxRuns), projects: map[string]*read[work]{}}
 }
 

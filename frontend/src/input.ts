@@ -1,4 +1,4 @@
-import type { KeyboardEvent, MouseEvent } from "react";
+import type { MouseEvent } from "react";
 
 /** A click that does not take the keys from what has them. */
 export function keepFocus(ev: MouseEvent): void {
@@ -10,7 +10,7 @@ export function keepFocus(ev: MouseEvent): void {
  * the terminal at once, and WebKit delivers the rest of the key to what has
  * the focus then: without this, the program gets the Esc or the Enter too.
  */
-export function takeKey(ev: KeyboardEvent): void {
+export function takeKey(ev: Pick<Event, "preventDefault" | "stopPropagation">): void {
   ev.preventDefault();
   ev.stopPropagation();
 }

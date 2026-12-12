@@ -115,7 +115,7 @@
   "additionalProperties": false,
   "$defs": {
     "view": {
-      "description": "A view's id, such as agents, projects, files, changes or ask. An id booster does not know is left out.",
+      "description": "A view's id, such as agents, projects, files, changes, activity or ask. An id booster does not know is left out.",
       "type": "string",
       "minLength": 1
     },

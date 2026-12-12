@@ -2,7 +2,9 @@ package board
 
 import (
 	"context"
+	"time"
 
+	"github.com/stevetosak/booster/internal/activity"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
@@ -15,6 +17,8 @@ import (
 type Tree struct {
 	Agents  []Group `json:"agents"`  // in the registry's order
 	Folders []Node  `json:"folders"` // the first started first, as in every list of nodes
+	// Activity is what the sessions that no Agent owns did.
+	Activity []Event `json:"activity"`
 	Reading
 }
 
@@ -34,6 +38,8 @@ type Group struct {
 	// Yours are the sessions the Operator started themselves.
 	Yours        []Node       `json:"yours"`
 	Repositories []Repository `json:"repositories"` // the Store first
+	// Activity is what its sessions did, the newest first.
+	Activity []Event `json:"activity"`
 }
 
 // Node is one session and the sessions it started.
@@ -73,7 +79,7 @@ func (b *Board) Tree(ctx context.Context, force bool) (Tree, error) {
 	if err != nil {
 		return Tree{}, err
 	}
-	return treeOf(k, b.src.Sessions()), nil
+	return treeOf(k, b.src.Sessions(), b.src.Past, b.now()), nil
 }
 
 // spot is a list of the tree: one of an Agent's, the Folders, or the sessions
@@ -96,12 +102,13 @@ const (
 
 const noAgent = -1
 
-func treeOf(k known, all []session.Info) Tree {
+func treeOf(k known, all []session.Info, past *activity.Log, now time.Time) Tree {
 	p := newPlacer(k, all)
 	for _, s := range p.sessions {
 		p.place(s)
 	}
-	t := Tree{Agents: make([]Group, 0, len(k.agents.agents)), Folders: p.nodes(spot{noAgent, folders, ""}), Reading: k.agents.Reading.lists()}
+	did := newHistorian(p, all, past).events(now)
+	t := Tree{Agents: make([]Group, 0, len(k.agents.agents)), Folders: p.nodes(spot{noAgent, folders, ""}), Activity: list(did[noAgent]), Reading: k.agents.Reading.lists()}
 	// Each read has an age of its own, and the tree is as old as the oldest.
 	for _, w := range k.work {
 		if w.ReadAt.Before(t.ReadAt) {
@@ -111,7 +118,7 @@ func treeOf(k known, all []session.Info) Tree {
 	for i, a := range k.agents.agents {
 		g := Group{
 			Name: a.Name, Store: a.Store, Systems: list(a.Systems), Main: p.main[i],
-			Workers: p.nodes(spot{i, workers, ""}), Threads: []Thread{}, Yours: p.nodes(spot{i, yours, ""}), Repositories: []Repository{},
+			Workers: p.nodes(spot{i, workers, ""}), Threads: []Thread{}, Yours: p.nodes(spot{i, yours, ""}), Repositories: []Repository{}, Activity: list(did[i]),
 		}
 		for _, r := range p.received[i] {
 			g.Threads = append(g.Threads, Thread{Request: r, Session: p.onThread[r.ID], Workers: p.nodes(spot{i, onThread, r.ID})})
@@ -205,17 +212,11 @@ func (p *placer) place(s session.Info) {
 }
 
 func (p *placer) spotOf(s session.Info, agent int, n *Node) spot {
-	starter := s.StartedBy
-	if s.KalfaRole == kalfa.RoleWorker && n.Task != nil && agent != noAgent {
-		// The Task says it also where the thread's session was replaced, or is
-		// the main session, which starts workers for the Operator too.
-		if p.hasThread(agent, n.Task.Thread) {
-			return spot{agent, onThread, n.Task.Thread}
-		}
-		// For a worker that an older core started.
-		if from := n.Task.Starter; starter == "" && from != nil && from.Host == kalfa.HostBooster {
-			starter = from.ID
-		}
+	starter := starterOf(s, n.Task)
+	// The Task says it also where the thread's session was replaced, or is
+	// the main session, which starts workers for the Operator too.
+	if s.KalfaRole == kalfa.RoleWorker && n.Task != nil && p.hasThread(agent, n.Task.Thread) {
+		return spot{agent, onThread, n.Task.Thread}
 	}
 	if s.KalfaRole == kalfa.RoleRequest && agent != noAgent {
 		for _, r := range p.agents.threads {
@@ -245,6 +246,15 @@ func (p *placer) spotOf(s session.Info, agent int, n *Node) spot {
 		return spot{agent, yours, ""}
 	}
 	return spot{agent, workers, ""}
+}
+
+// starterOf is the session that started s; a worker's Task says it for one that
+// an older core started.
+func starterOf(s session.Info, t *kalfa.Task) string {
+	if s.StartedBy == "" && s.KalfaRole == kalfa.RoleWorker && t != nil && t.Starter != nil && t.Starter.Host == kalfa.HostBooster {
+		return t.Starter.ID
+	}
+	return s.StartedBy
 }
 
 func is(ref *kalfa.HostSession, id string) bool {

@@ -38,8 +38,9 @@ type AgentSession struct {
 
 // registry is what kalfa gives of the Agents and their threads.
 type registry struct {
-	agents  []kalfa.Agent
-	threads []kalfa.Request
+	agents   []kalfa.Agent
+	threads  []kalfa.Request // the live ones
+	finished []kalfa.Request
 	Reading
 }
 
@@ -58,12 +59,21 @@ func (b *Board) readAgents() registry {
 			}
 		})
 	}
+	var threads []kalfa.Request
 	var agentProblems, threadProblems []string
 	var errs [2]error
 	b.side(
 		func() { r.agents, agentProblems, errs[0] = b.src.Kalfa.Agents(context.Background(), b.src.Home) },
-		func() { r.threads, threadProblems, errs[1] = b.src.Kalfa.Requests(context.Background(), b.src.Home) },
+		func() { threads, threadProblems, errs[1] = b.src.Kalfa.Requests(context.Background(), b.src.Home) },
 	)
+	for _, t := range threads {
+		if t.Live() {
+			r.threads = append(r.threads, t)
+		} else {
+			r.finished = append(r.finished, t)
+		}
+	}
+	b.src.Past.Saw(threads)
 	r.Reading = Reading{ReadAt: b.now(), Problems: slices.Concat(agentProblems, threadProblems), Errors: texts(nudgeErr, errs[0], errs[1])}
 	return r
 }

@@ -1,7 +1,7 @@
 /** The window's state and how it changes. No DOM, no React. */
 
 import type { Feed, Session } from "./core";
-import { afterClose, folders, groupsOf, neighbor, nextWaiting, placeOf, type Group } from "./model";
+import { afterClose, folders, groupsOf, nextWaiting, placeOf, type Group } from "./model";
 import { moveItem } from "./rail";
 import type { Place, ViewId } from "./views";
 
@@ -9,14 +9,14 @@ export type Dialog =
   | { kind: "switch" }
   /** Adds a Project from a folder; first is what its field holds first. */
   | { kind: "addProject"; first: string }
-  /** With a note, the new agent gets it as its first prompt. It drops from the point at, the + of the tab strip, if given. */
-  | { kind: "new"; group: string; dir?: string; note?: string; at?: { x: number; y: number } }
-  /** The name of a session's tab, as a field in the tab. */
+  /** With a note, the new agent gets it as its first prompt. */
+  | { kind: "new"; group: string; dir?: string; note?: string }
+  /** A session's name as a field: in its row of the Agents tree, or in the room's bar when it has no row on the screen. */
   | { kind: "rename"; session: string }
-  /** The menu of a session's tab, at the point of the right click. */
-  | { kind: "tabMenu"; session: string; x: number; y: number }
-  /** Ends sessions after a yes: one, or the others of a tab strip. */
-  | { kind: "close"; sessions: string[] }
+  /** The menu of a session's row in the tree, at the point of the right click. */
+  | { kind: "sessionMenu"; session: string; x: number; y: number }
+  /** Ends a session after a yes. */
+  | { kind: "close"; session: string }
   /** A new note, or the open one to edit. */
   | { kind: "note"; note?: string }
   | { kind: "send"; note: string }
@@ -60,14 +60,16 @@ export interface UI {
   dialog: Dialog | null;
   /** A session to show as soon as the feed has it. */
   wanted: string;
+  /** The main session of the Agent whose room it is, which takes the place of a session that ends; "" for none. */
+  main: string;
 }
 
 export type Action =
   | { type: "feed"; feed: Feed }
   | { type: "group"; key: string }
   | { type: "session"; id: string }
-  | { type: "tab"; index: number }
-  | { type: "step"; step: number }
+  /** Says which session is the main one of the Agent whose room it is; "" for none. */
+  | { type: "main"; id: string }
   | { type: "nextWaiting" }
   /** Opens the Board, or closes it when open is not given and it is open. */
   | { type: "view"; view: "board"; open?: boolean }
@@ -87,7 +89,7 @@ export type Action =
 
 /** The window's state before the first feed: the Board, or the wanted session. */
 export function initial(group: string, wanted: string): UI {
-  return { feed: null, group, chosen: {}, view: wanted ? "sessions" : "board", back: "board", setting: null, room: "agents", atMain: null, notesPane: false, search: false, dialog: null, wanted };
+  return { feed: null, group, chosen: {}, view: wanted ? "sessions" : "board", back: "board", setting: null, room: "agents", atMain: null, notesPane: false, search: false, dialog: null, wanted, main: "" };
 }
 
 export function groups(ui: UI): Group[] {
@@ -153,15 +155,7 @@ export function reduce(ui: UI, a: Action): UI {
   const next = change(ui, a);
   // The Board and Settings cover the code room, which stays as it was.
   const left = next.atMain !== null && next.view === "sessions" && (roomOf(next) !== "code" || next.group !== next.atMain);
-  const there = left ? { ...next, atMain: null } : next;
-  return tabShown(there) ? there : { ...there, dialog: null };
-}
-
-/** The rename and the menu of a tab live while the tab is on the screen. */
-function tabShown(ui: UI): boolean {
-  const d = ui.dialog;
-  if (d?.kind !== "rename" && d?.kind !== "tabMenu") return true;
-  return roomOf(ui) === "agents" && !!currentGroup(ui)?.sessions.some((s) => s.id === d.session);
+  return left ? { ...next, atMain: null } : next;
 }
 
 function change(ui: UI, a: Action): UI {
@@ -172,14 +166,8 @@ function change(ui: UI, a: Action): UI {
       return { ...ui, group: a.key, view: "sessions", search: false, dialog: null };
     case "session":
       return show(ui, a.id);
-    case "tab": {
-      const s = currentGroup(ui)?.sessions[a.index];
-      return s ? show(ui, s.id) : ui;
-    }
-    case "step": {
-      const id = neighbor(idsOf(currentGroup(ui)?.sessions), currentSession(ui)?.id ?? null, a.step);
-      return id ? show(ui, id) : ui;
-    }
+    case "main":
+      return a.id === ui.main ? ui : { ...ui, main: a.id };
     case "nextWaiting": {
       const id = nextWaiting(groups(ui), shownSession(ui)?.id ?? null);
       return id ? show(ui, id) : ui;
@@ -198,7 +186,9 @@ function change(ui: UI, a: Action): UI {
     }
     case "room": {
       if (roomOf(ui) === null || !currentGroup(ui)?.project) return ui;
-      return { ...ui, room: a.room ?? (ui.room === "code" ? "agents" : "code"), search: false };
+      // The rename and the menu are of the room that the Operator leaves.
+      const dialog = ui.dialog?.kind === "rename" || ui.dialog?.kind === "sessionMenu" ? null : ui.dialog;
+      return { ...ui, room: a.room ?? (ui.room === "code" ? "agents" : "code"), search: false, dialog };
     }
     case "code": {
       const group = groups(ui).find((g) => g.key === a.group);
@@ -216,8 +206,10 @@ function change(ui: UI, a: Action): UI {
     }
     case "search":
       return { ...ui, search: shownSession(ui) !== null && (a.open ?? !ui.search) };
-    case "dialog":
-      return a.only && ui.dialog?.kind !== a.only ? ui : { ...ui, dialog: a.dialog };
+    case "dialog": {
+      if (a.only && ui.dialog?.kind !== a.only) return ui;
+      return { ...ui, dialog: ui.feed ? keepDialog(a.dialog, ui.feed) : a.dialog };
+    }
   }
 }
 
@@ -225,9 +217,14 @@ function change(ui: UI, a: Action): UI {
 function show(ui: UI, id: string): UI {
   const s = ui.feed?.sessions.find((s) => s.id === id);
   if (!s) return { ...ui, wanted: id };
-  const group = s.project ?? folders;
   const search = ui.search && shownSession(ui)?.id === id;
-  return { ...ui, group, chosen: { ...ui.chosen, [group]: id }, view: "sessions", room: "agents", search, dialog: null, wanted: "" };
+  return { ...ui, ...chosenIn(ui, s), view: "sessions", room: "agents", search, dialog: null, wanted: "" };
+}
+
+/** A session's group, with the session chosen in it. */
+function chosenIn(ui: UI, s: Session): Pick<UI, "group" | "chosen"> {
+  const group = s.project ?? folders;
+  return { group, chosen: { ...ui.chosen, [group]: s.id } };
 }
 
 function takeFeed(ui: UI, feed: Feed): UI {
@@ -243,20 +240,21 @@ function takeFeed(ui: UI, feed: Feed): UI {
   const known = now.some((g) => g.key === ui.group);
   const keep = known && (ui.feed !== null || ui.group !== folders);
   const group = keep ? ui.group : (now.find((g) => g.sessions.length > 0) ?? now[0]).key;
-  const next: UI = { ...ui, feed, chosen, group, dialog: keepDialog(ui.dialog, feed) };
+  let next: UI = { ...ui, feed, chosen, group, dialog: keepDialog(ui.dialog, feed) };
+  // The room is the main session's, which comes back when the session on the screen ends.
+  const was = shownSession(ui)?.id;
+  const ended = was !== undefined && !feed.sessions.some((s) => s.id === was);
+  const main = ended && feed.sessions.find((s) => s.id === ui.main);
+  if (main) next = { ...next, ...chosenIn(next, main) };
   if (shownSession(next)?.id !== shownSession(ui)?.id) next.search = false;
   return next.wanted && feed.sessions.some((s) => s.id === next.wanted) ? show(next, next.wanted) : next;
 }
 
 const idsOf = (sessions: Session[] | undefined) => sessions?.map((s) => s.id) ?? [];
 
-/** A dialog about sessions that are gone, or about a note that is gone or sent, closes. */
+/** A dialog about a session that is gone, or about a note that is gone or sent, closes. */
 function keepDialog(d: Dialog | null, feed: Feed): Dialog | null {
-  if (d?.kind === "close") {
-    const sessions = d.sessions.filter((id) => feed.sessions.some((s) => s.id === id));
-    if (sessions.length === 0) return null;
-    return sessions.length === d.sessions.length ? d : { ...d, sessions };
-  }
+  if (d && "session" in d && !feed.sessions.some((s) => s.id === d.session)) return null;
   const note = d && "note" in d ? d.note : undefined;
   if (note && !feed.notes?.some((n) => n.id === note && !n.sent)) return null;
   return d;

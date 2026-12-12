@@ -4,7 +4,7 @@ import { AttachedTerminal, setCurrentLook, type AttachState, type TerminalLook }
 
 /**
  * The terminals of the live sessions, in one element. Each session has one
- * while the window is open, so a switch between tabs restores nothing; one of
+ * while the window is open, so a switch between sessions restores nothing; one of
  * them is shown.
  */
 export class TerminalPool {
