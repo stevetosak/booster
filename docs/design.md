@@ -43,11 +43,14 @@ that Plan, then the Plans not begun and the deferred items.
 
 A row is short, so that every Project stands on one screen, and opens in place
 to all of it; one button opens or folds every row, and what is open stays so
-while the window runs. In a short row the Plans come first, and the Tasks on no
-Plan share its last line ("3 Tasks: Night mode, Print view, …") however many
-Plans there are, so that neither hides the other. The Task that waits or works
-stands first on that line, with its mark, its time and its next step, and a
-click on the line opens the row.
+while the window runs. In a short row the Plans come first, those with a Task
+that waits for the Operator before the others, and the Tasks on no Plan share
+its last line ("3 Tasks: Night mode, Print view, …") however many Plans there
+are, so that neither hides the other. The Task that waits or works stands first
+on that line, with its mark, its time and its next step, and a click on the line
+opens the row. Where more Plans wait than the row has lines, "2 more Plans under
+way" has the waiting mark too. Apart from that the Plans keep the order in which
+they were last touched, as they do in an open row.
 
 The Project the Operator came from is first and marked, the others keep the
 rail's order, the personal deferred items have a row at the end, and the

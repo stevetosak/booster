@@ -73,6 +73,21 @@ describe("the Board's rows", () => {
     expect(row([rowKey("app")])).not.toContain("3 Tasks");
   });
 
+  test("a folded row with more waiting Plans than lines: the line of those left out has the mark", () => {
+    const tasks = [1, 2, 3, 4].map((n) => task(`t-${n}`, { plan: `${n}.md`, updated: at(12 - n) }));
+    const plans = tasks.map((t) => ({ path: t.plan!, title: t.plan!, status: "active", progress: { done: 1, total: 2 } }));
+    const b: Board = { ...board, projects: [{ ...app, plans, tasks }] };
+    const last = (states: string[]) => {
+      const sessions = groupsOf({ projects: [feedProject("app")], sessions: states.map((s, i) => session(`w${i + 1}@app:${s}`)) });
+      const view = boardView(b, sessions, tree([agent("app", { workers: tasks.map((t, i) => node(`w${i + 1}`, { task: t })) })]), "app", now);
+      const html = renderToStaticMarkup(<BoardRows view={view} filtered={false} unfolded={new Set()} onFlip={nothing} onProject={nothing} onCard={nothing} />);
+      return /<button class="board-more" type="button">(.*? under way)<\/button>/.exec(html)![1];
+    };
+    expect(last(["waiting", "waiting", "waiting", "waiting"])).toBe('<span class="state waiting" role="img" aria-label="waits for you"></span>1 more Plan under way');
+    // The one that waits has a line of its own, so nothing is left to say.
+    expect(last(["working", "working", "working", "waiting"])).toBe("1 more Plan under way");
+  });
+
   test("an open row: every Task under its Plan, with its own step", () => {
     const row = between(drawn([rowKey("app")]), 'aria-label="app"', "</section>");
     expect(says(row)).toEqual(expect.arrayContaining(["Restart", "Index", "Slots", "Layout", "Second layout", "waits for you", "Draw the narrow one"]));
