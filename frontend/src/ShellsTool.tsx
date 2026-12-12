@@ -6,7 +6,7 @@ import { Kept } from "./Kept";
 import { NameField } from "./NameField";
 import type { Point } from "./popup";
 import { SearchBar } from "./SearchBar";
-import type { ShellTab } from "./shells";
+import { tabName, type ShellTab } from "./shells";
 import { ViewFrame, type FrameOf } from "./Slots";
 import type { Shells } from "./useShells";
 
@@ -147,7 +147,7 @@ function ShellTabs({ tabs, shown, renaming, onRenamed, onPick, onMenu, onClose }
               }}
             >
               <X />
-              <span className="visually-hidden">Close the shell {[t.label, t.more].filter(Boolean).join(" ")}</span>
+              <span className="visually-hidden">Close the shell {tabName(t)}</span>
             </button>
           )}
         </div>

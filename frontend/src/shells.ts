@@ -23,6 +23,11 @@ export interface ShellTab {
   more: string;
 }
 
+/** What the tab says: "booster", "booster 2". */
+export function tabName(t: Pick<ShellTab, "label" | "more">): string {
+  return [t.label, t.more].filter(Boolean).join(" ");
+}
+
 /**
  * A tab per running shell, so that a second one of a checkout, as `booster
  * new` starts it, has a tab too: the places in the order of their first shell,

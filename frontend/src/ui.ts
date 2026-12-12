@@ -1,5 +1,6 @@
 /** The window's state and how it changes. No DOM, no React. */
 
+import type { CloseQuestion } from "./closing";
 import type { Feed, Session } from "./core";
 import { afterClose, folders, groupsOf, hasCheckout, nextWaiting, placeAt, placeOf, type Group } from "./model";
 import { moveItem } from "./rail";
@@ -16,7 +17,7 @@ export type Dialog =
   /** The menu of a session's row in the tree, or of a shell's tab, at the point of the right click. */
   | { kind: "sessionMenu"; session: string; x: number; y: number }
   /** Ends a session after a yes. */
-  | { kind: "close"; session: string }
+  | CloseQuestion
   /** A new note, or the open one to edit. */
   | { kind: "note"; note?: string }
   | { kind: "send"; note: string }

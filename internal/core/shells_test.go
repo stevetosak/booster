@@ -91,3 +91,23 @@ func TestTwoAsksAtOnceStartOneShell(t *testing.T) {
 		}
 	}
 }
+
+// TestCommandsOfAShell: the window asks for them before it ends a shell, and
+// the list is never null in JSON.
+func TestCommandsOfAShell(t *testing.T) {
+	p, _, _ := startCore(t)
+	info, err := NewClient(p).Create(session.Spec{Kind: session.KindShell, Dir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]any
+	if code := call(t, p, "GET", "/api/sessions/"+info.ID+"/commands", nil, &got); code != http.StatusOK {
+		t.Fatalf("the commands of a shell: %d", code)
+	}
+	if list, ok := got["commands"].([]any); !ok || len(list) != 0 {
+		t.Errorf("a shell in which nothing runs: %v, want an empty list", got)
+	}
+	if code := call(t, p, "GET", "/api/sessions/gone/commands", nil, nil); code != http.StatusNotFound {
+		t.Errorf("the commands of no session: %d, want 404", code)
+	}
+}

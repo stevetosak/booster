@@ -323,6 +323,11 @@ the Operator opens or picks it, and an agent that ends does not take them from
 it. A folded panel attaches no shell, and neither does one whose tab was not
 opened yet.
 
+A shell at its prompt ends at once when the Operator closes it. While a command
+runs in it, also one in the background or a stopped one, the window asks first
+and names the command; it asks too when the core cannot tell. A loop of only the
+shell's own commands has no process that the core could see, so it asks nothing.
+
 A window that closes leaves the shells as they are, and the pin is not kept.
 The core's end is theirs too: the next core starts each one new in its folder,
 and its screen begins with a line that says so.

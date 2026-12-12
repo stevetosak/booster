@@ -78,11 +78,6 @@ export function placeOf(group: Group, shown: Session | null): { branch: string; 
   return placeAt(group.project, group.project.dir);
 }
 
-/** Closing an agent that works or waits would lose its turn. */
-export function needsConfirm(s: Session): boolean {
-  return s.status?.state === "working" || s.status?.state === "waiting";
-}
-
 /**
  * The next session that waits for the Operator, in the order of the groups
  * and from the current one on; null when no other one waits.

@@ -14,6 +14,7 @@ import { CodeRoom, monacoEditors, type Spot } from "./codeRoom";
 import { CodeView } from "./CodeView";
 import { configPlace, settingsFile } from "./configFiles";
 import { CheckoutButton, CheckoutPicker, pickerClass } from "./CheckoutPicker";
+import { closeQuestion } from "./closing";
 import { checkoutsOf, crewOf, membersOf, seatOf, startPlaces } from "./crew";
 import { Core, CoreError, readParams, type AgentKind, type AskQuote, type Project, type Session, type ThemesState } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog, SendDialog } from "./dialogs";
@@ -26,7 +27,7 @@ import { keepFocus, takeKey } from "./input";
 import { Kept, keptElement } from "./Kept";
 import { commandOf, DoubleShift, type Command } from "./keys";
 import { isOpen, layoutSetting, move as moveView, readLayout, resize, serves, slotOf, toggle, type Layout, type Sizes } from "./layout";
-import { checkoutName, needsConfirm, neighbor, reachOf, shortDir, stateCounts, tabTitle, type Group } from "./model";
+import { checkoutName, neighbor, reachOf, shortDir, stateCounts, tabTitle, type Group } from "./model";
 import { NewSession } from "./NewSession";
 import { Menu, Overlay, type MenuItem } from "./popup";
 import { agentsFor, contextOf, openCounts, projectFor } from "./notes";
@@ -40,7 +41,7 @@ import { SearchBar } from "./SearchBar";
 import { SearchEverywhere } from "./SearchEverywhere";
 import { Settings } from "./settings";
 import { pageSettings, settingDefs } from "./pageSettings";
-import { placeOfShell } from "./shells";
+import { placeOfShell, tabName } from "./shells";
 import { ShellsTool } from "./ShellsTool";
 import { useShells } from "./useShells";
 import { valueOf, valueText } from "./settingDefs";
@@ -489,12 +490,9 @@ export function App() {
     openNew(added);
   }, [added, ui, openNew]);
 
-  /** Ends a session; when its agent works or waits, after a yes. */
+  /** Ends a session; when its agent works or waits, or a command runs in the shell, after a yes. */
   const close = useCallback(
-    (s: Session) => {
-      if (needsConfirm(s)) dispatch({ type: "dialog", dialog: { kind: "close", session: s.id } });
-      else attempt(core.close(s.id));
-    },
+    (s: Session) => attempt(closeQuestion(s, core).then((question) => (question ? dispatch({ type: "dialog", dialog: question }) : core.close(s.id)))),
     [attempt],
   );
 
@@ -799,6 +797,7 @@ export function App() {
   const active = checkout.files.find((f) => f.path === checkout.active);
   const dialog = ui.dialog;
   const about = dialog && "session" in dialog ? everySession.find((s) => s.id === dialog.session) : undefined;
+  const aboutShell = about && shells.tabs.find((t) => t.shell?.id === about.id);
   const dismiss = () => dispatch({ type: "dialog", dialog: null });
   /** The checkouts that New session offers; a note goes to a session in its own Project. */
   const startOf = (d: { group: string; dir?: string; note?: string }) => {
@@ -1437,6 +1436,8 @@ export function App() {
         {dialog?.kind === "close" && about && (
           <CloseDialog
             session={about}
+            shell={aboutShell && tabName(aboutShell)}
+            commands={dialog.commands}
             onClose={() => {
               dismiss();
               attempt(core.close(about.id));

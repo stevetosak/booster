@@ -213,6 +213,10 @@ func (s *Server) routes() http.Handler {
 		files, err := s.backend.Files(r.PathValue("id"))
 		s.reply(w, err, writtenFiles{Files: append([]agentwork.File{}, files...)}) // in JSON a list is never null
 	})
+	mux.HandleFunc("GET /api/sessions/{id}/commands", func(w http.ResponseWriter, r *http.Request) {
+		commands, err := s.backend.Commands(r.PathValue("id"))
+		s.reply(w, err, shellCommands{Commands: append([]session.Command{}, commands...)}) // in JSON a list is never null
+	})
 	mux.HandleFunc("GET /api/sessions/{id}/attach", s.handleAttach)
 	mux.HandleFunc("POST /api/shutdown", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]bool{"stopping": true})
@@ -323,6 +327,11 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 // writtenFiles are the files a session's agent wrote, the first written first.
 type writtenFiles struct {
 	Files []agentwork.File `json:"files"`
+}
+
+// shellCommands are the commands that run in a session's shell.
+type shellCommands struct {
+	Commands []session.Command `json:"commands"`
 }
 
 // handleWork takes what a session's agent says of its work; booster's hook and

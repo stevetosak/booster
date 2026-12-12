@@ -45,6 +45,13 @@ export interface SessionInfo {
   filesWritten?: number;
 }
 
+/** A command that runs in a shell. */
+export interface ShellCommand {
+  /** Its command line, on one line; none when the system does not give it. */
+  line?: string;
+  state: "foreground" | "background" | "stopped";
+}
+
 export interface Usage {
   /** As the agent shows it: "Opus 5.5". */
   model: string;
@@ -608,6 +615,11 @@ export class Core {
 
   rename(id: string, name: string): Promise<void> {
     return this.call("POST", `/api/sessions/${id}/name`, { name });
+  }
+
+  /** The commands that run in a shell now, the one in the foreground first; none at its prompt. */
+  commands(id: string): Promise<ShellCommand[]> {
+    return this.call<{ commands: ShellCommand[] }>("GET", `/api/sessions/${id}/commands`).then((r) => r.commands);
   }
 
   close(id: string): Promise<void> {

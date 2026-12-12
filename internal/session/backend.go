@@ -117,6 +117,11 @@ type Backend interface {
 	ReportWork(id string, r agentwork.Report) error
 	// Files are the files the session's agent wrote, the first written first.
 	Files(id string) ([]agentwork.File, error)
+	// Commands are the commands that run in a session's shell, read now: the
+	// one in the foreground first, then its jobs in the background and its
+	// stopped ones. A shell at its prompt has none; an error says that the
+	// host cannot tell.
+	Commands(id string) ([]Command, error)
 	// Limits are the account's usage limits as the agents last reported them;
 	// nil when none did.
 	Limits() *agentwork.Limits
@@ -145,6 +150,23 @@ func CleanName(name string) string {
 	}
 	return name
 }
+
+// Command is a command that runs in a shell.
+type Command struct {
+	// Line is its command line, on one line and cut when it is long; none
+	// when the system does not give it.
+	Line  string       `json:"line,omitempty"`
+	State CommandState `json:"state"`
+}
+
+// CommandState is how a command runs in its shell.
+type CommandState string
+
+const (
+	CommandForeground CommandState = "foreground"
+	CommandBackground CommandState = "background"
+	CommandStopped    CommandState = "stopped"
+)
 
 // Prompt is an Action prompt for a session's program.
 type Prompt struct {

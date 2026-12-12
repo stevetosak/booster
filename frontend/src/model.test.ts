@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Session } from "./core";
 import {
-  afterClose, fullDir, groupSummary, groupsOf, matchGroups, needsConfirm, neighbor, nextWaiting, placeOf, placesOf, reachOf, sessionState, shortDir, stateCounts, statusText, tabTitle,
+  afterClose, fullDir, groupSummary, groupsOf, matchGroups, neighbor, nextWaiting, placeOf, placesOf, reachOf, sessionState, shortDir, stateCounts, statusText, tabTitle,
 } from "./model";
 import { project, session, shell } from "./fixtures";
 
@@ -54,11 +54,6 @@ test("statusText", () => {
   expect(statusText({ state: "waiting", since: "", detail: "Bash" })).toBe("waiting: Bash");
   expect(statusText({ state: "idle", since: "", background: 2 })).toBe("idle, 2 in the background");
 });
-
-test.each([["working", true], ["waiting", true], ["idle", false], ["starting", false]])("needsConfirm of %s", (state, want) => {
-  expect(needsConfirm(session("a:" + state))).toBe(want);
-});
-test("a shell needs no confirm", () => expect(needsConfirm(shell("a"))).toBe(false));
 
 test.each([
   ["b", "d"], ["d", "a"], ["a", "b"], ["c", "d"], [null, "a"], ["gone", "a"],
