@@ -38,14 +38,14 @@ func (c *Client) Tasks(ctx context.Context, dir string) ([]Task, error) {
 	return doc.Tasks, err
 }
 
-// Plans are the open Plans of the repository around dir, and the faults kalfa
-// found on Plan pages it left out.
+// Plans are the Plans of the repository around dir, the finished ones too, and
+// the faults kalfa found on Plan pages it left out.
 func (c *Client) Plans(ctx context.Context, dir string) (plans []Plan, problems []string, err error) {
 	var doc struct {
 		Plans    []Plan   `json:"plans"`
 		Problems []string `json:"problems"`
 	}
-	err = c.run(ctx, dir, &doc, "plan", "list")
+	err = c.run(ctx, dir, &doc, "plan", "list", "--all")
 	return doc.Plans, doc.Problems, err
 }
 

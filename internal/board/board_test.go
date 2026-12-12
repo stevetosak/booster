@@ -140,16 +140,16 @@ func ids(tasks []Task) (out []string) {
 func TestViewHoldsEveryProjectsWork(t *testing.T) {
 	w := newWorld(detail("app"), detail("lib"))
 	w.kalfa.tasks = map[string][]kalfa.Task{"/src/app": {{ID: "a", Status: "open"}}, "/src/lib": {{ID: "l", Status: "open"}}}
-	w.kalfa.plans = map[string][]kalfa.Plan{"/src/app": {{Path: "docs/plan.md"}}}
+	w.kalfa.plans = map[string][]kalfa.Plan{"/src/app": {{Path: "docs/plan.md", Status: "active"}}}
 	w.kalfa.deferred = map[string][]kalfa.Deferred{"/src/lib project": {{ID: "later"}}, "/home/op personal": {{ID: "quiz"}}}
 	w.kalfa.problems = map[string][]string{"plans /src/app": {"p.md: broken"}, "deferred /src/app project": {"x.md: broken"}, "deferred /home/op personal": {"y.md: broken"}}
 
 	got := w.view(t, false)
 	want := View{
 		Projects: []Project{
-			{Name: "app", Dir: "/src/app", Tasks: []Task{{Task: kalfa.Task{ID: "a", Status: "open"}}}, Plans: []kalfa.Plan{{Path: "docs/plan.md"}}, Deferred: []kalfa.Deferred{}, Sessions: []Session{},
+			{Name: "app", Dir: "/src/app", Tasks: []Task{{Task: kalfa.Task{ID: "a", Status: "open"}}}, Plans: []kalfa.Plan{{Path: "docs/plan.md", Status: "active"}}, Finished: []FinishedPlan{}, Deferred: []kalfa.Deferred{}, Sessions: []Session{},
 				Reading: Reading{ReadAt: noon, Problems: []string{"p.md: broken", "x.md: broken"}, Errors: []string{}}},
-			{Name: "lib", Dir: "/src/lib", Tasks: []Task{{Task: kalfa.Task{ID: "l", Status: "open"}}}, Plans: []kalfa.Plan{}, Deferred: []kalfa.Deferred{{ID: "later"}}, Sessions: []Session{},
+			{Name: "lib", Dir: "/src/lib", Tasks: []Task{{Task: kalfa.Task{ID: "l", Status: "open"}}}, Plans: []kalfa.Plan{}, Finished: []FinishedPlan{}, Deferred: []kalfa.Deferred{{ID: "later"}}, Sessions: []Session{},
 				Reading: Reading{ReadAt: noon, Problems: []string{}, Errors: []string{}}},
 		},
 		Personal: Personal{Deferred: []kalfa.Deferred{{ID: "quiz"}}, Reading: Reading{ReadAt: noon, Problems: []string{"y.md: broken"}, Errors: []string{}}},
@@ -187,6 +187,37 @@ func TestTasksShownAndTheirOrder(t *testing.T) {
 	want := []string{"open-new-a", "open-new-b", "open-old", "closed-today", "closed-at-the-limit"}
 	if got := ids(w.view(t, false).Projects[0].Tasks); !slices.Equal(got, want) {
 		t.Fatalf("got %q\nwant %q", got, want)
+	}
+}
+
+func TestAFinishedPlanStaysWhileAClosedTaskOfItDoes(t *testing.T) {
+	plan := func(path, status string) kalfa.Plan {
+		return kalfa.Plan{Path: path, Title: "Title of " + path, Status: status, Progress: kalfa.Progress{Done: 2, Total: 2}}
+	}
+	w := newWorld(detail("app"))
+	w.kalfa.plans = map[string][]kalfa.Plan{"/src/app": {
+		plan("ended.md", "done"), plan("open.md", "active"), plan("ended-long-ago.md", "done"), plan("left.md", "abandoned"),
+		plan("still-worked-on.md", "done"), plan("nearly.md", "proposed"),
+	}}
+	closed := func(id, plan, day string) kalfa.Task {
+		return kalfa.Task{ID: id, Status: "closed", Closed: day, Plan: plan}
+	}
+	w.kalfa.tasks = map[string][]kalfa.Task{"/src/app": {
+		closed("a", "ended.md", "2026-11-30"), closed("b", "ended.md", "2026-11-29"), closed("c", "ended-long-ago.md", "2026-11-01"),
+		closed("d", "left.md", "2026-11-30"), closed("e", "open.md", "2026-11-30"), {ID: "f", Status: "open", Plan: "still-worked-on.md"},
+	}}
+	app := w.view(t, false).Projects[0]
+	if want := []FinishedPlan{{Path: "ended.md", Title: "Title of ended.md"}}; !slices.Equal(app.Finished, want) {
+		t.Errorf("finished: %+v, want %+v", app.Finished, want)
+	}
+	if want := []kalfa.Plan{plan("open.md", "active"), plan("nearly.md", "proposed")}; !reflect.DeepEqual(app.Plans, want) {
+		t.Errorf("open: %+v, want %+v", app.Plans, want)
+	}
+
+	// Once its last Task leaves the Board, the Plan does too.
+	w.now = noon.AddDate(0, 0, 14)
+	if got := w.view(t, false).Projects[0].Finished; len(got) != 0 {
+		t.Errorf("two weeks later: %+v", got)
 	}
 }
 
@@ -371,7 +402,7 @@ func TestAClientThatLeavesDoesNotEndTheRead(t *testing.T) {
 func TestAFaultHidesNothingElse(t *testing.T) {
 	w := newWorld(detail("app"), detail("lib"), project.Detail{Project: project.Project{Name: "gone", Dir: "/src/gone"}, Error: "git: no such folder"})
 	w.kalfa.tasks = map[string][]kalfa.Task{"/src/lib": {{ID: "l", Status: "open"}}}
-	w.kalfa.plans = map[string][]kalfa.Plan{"/src/app": {{Path: "docs/plan.md"}}}
+	w.kalfa.plans = map[string][]kalfa.Plan{"/src/app": {{Path: "docs/plan.md", Status: "proposed"}}}
 	w.kalfa.errs = map[string]error{
 		"tasks /src/app": errors.New("a record is broken"), "deferred /src/app project": errors.New("the plans Module is off"),
 		"deferred /home/op personal": errors.New("no home"),
