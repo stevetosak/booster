@@ -60,7 +60,7 @@ export function RoomBar({ crew, session, home, renaming, onRenamed, onMain, onDe
       )}
       <span className="fill" />
       {held && (
-        <span className={held.yours ? "held-prompt yours" : "held-prompt"} role="status" title={held.first}>
+        <span className={held.yours ? "held-prompt yours" : "held-prompt"} role="status" title={`${held.text}\n${held.first}`}>
           <Hourglass />
           <span>{held.text}</span>
           {held.deliverable && (

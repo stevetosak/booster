@@ -346,8 +346,6 @@ type shellCommands struct {
 	Commands []session.Command `json:"commands"`
 }
 
-// handleWork takes what a session's agent says of its work; booster's hook and
-// its tap in front of the status line send it.
 // draftReport is an agent's word on whether text that is not sent stands in
 // its input; booster's pi extension sends it.
 type draftReport struct {
@@ -361,6 +359,8 @@ func (s *Server) handleDraft(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// handleWork takes what a session's agent says of its work; booster's hook and
+// its tap in front of the status line send it.
 func (s *Server) handleWork(w http.ResponseWriter, r *http.Request) {
 	var rep agentwork.Report
 	if decode(w, r, &rep) {

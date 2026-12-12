@@ -148,10 +148,11 @@ func (d *delivery) tell(queue bool) {
 }
 
 // closable reports whether a waiting close may end the program now: a prompt
-// could be typed, so no unsent text would end with it, and no background task
-// either.
+// could be typed, so no unsent text would end with it, none is set aside, and
+// no background task runs.
 func (s *ptySession) closable(now time.Time) bool {
-	return s.blocked(now) == "" && s.agent.Activity().Status.Background == 0
+	a := s.agent.Activity()
+	return s.blocked(now) == "" && !s.input.holdsAside(a.Begun) && a.Status.Background == 0
 }
 
 // blocked says why no waiting prompt may be typed now; "" when one may.

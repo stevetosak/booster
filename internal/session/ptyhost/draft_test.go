@@ -347,6 +347,30 @@ func TestCloseWhenIdleWaitsForTheDraft(t *testing.T) {
 	}
 }
 
+// TestCloseWhenIdleWaitsForATextAside: a text that the Operator set aside
+// themselves would end with the program, though the input is empty.
+func TestCloseWhenIdleWaitsForATextAside(t *testing.T) {
+	d := newDesk(t, kindBoxed)
+	d.keys("half")
+	d.shows("❯ half")
+	d.keys("\x13")
+	d.shows("❯ Try")
+	if !closeWhenIdle(t, d.h, d.id).Queued || !runsOn(t, d.h, d.id) {
+		t.Fatal("the close took the text set aside with it")
+	}
+	d.keys("go on\r")
+	d.report(agentstate.Prompted)
+	d.shows("❯ half")
+	d.report(agentstate.Finished)
+	if !runsOn(t, d.h, d.id) {
+		t.Fatal("the close took the text that came back with it")
+	}
+	d.keys("\x7f\x7f\x7f\x7f")
+	if !ends(t, d.h, d.id) {
+		t.Fatal("the program runs on after the text was cleared")
+	}
+}
+
 // TestPromptThatCannotBeTypedWaits: several lines go only to a program that
 // takes them as one paste, which an agent that opened an editor does not.
 func TestPromptThatCannotBeTypedWaits(t *testing.T) {
