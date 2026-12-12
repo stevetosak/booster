@@ -1,14 +1,9 @@
-/** What the Notes pane shows, worked out from the feed. No DOM, no React. */
+/** The Operator's notes as the window names, sorts and counts them. No DOM, no React. */
 
+import { plural } from "./board";
 import type { Kind, Note, Project, Session } from "./core";
 import { kindNames, shortDir, tabTitle } from "./model";
 import type { View } from "./ui";
-
-/** The Project's open notes. */
-export interface NoteGroup {
-  project: string;
-  notes: Note[];
-}
 
 /**
  * What the window shows, in words an agent reads: the frame of a note says
@@ -16,38 +11,77 @@ export interface NoteGroup {
  */
 export function contextOf(view: View, shown: Session | null, home: string, file?: { path: string; dir: string }): string {
   if (view === "board") return "the Board";
+  if (view === "notes") return "Notes";
   if (view === "settings") return "Settings";
   if (file) return `the file "${file.path}" (in ${shortDir(file.dir, home)})`;
   if (!shown) return "";
   return `the session "${tabTitle(shown)}" (${kindNames[shown.kind]} in ${shortDir(shown.worktree ?? shown.dir, home)})`;
 }
 
-/** The open notes per Project, in the order of the Projects; a Project that is gone comes last. */
-export function openByProject(notes: Note[], projects: Project[]): NoteGroup[] {
-  const open = notes.filter((n) => !n.sent);
-  const names = [...projects.map((p) => p.name), ...open.map((n) => n.project)];
-  return [...new Set(names)].map((project) => ({ project, notes: open.filter((n) => n.project === project) })).filter((g) => g.notes.length > 0);
+/** A Project's open notes. */
+export interface NoteGroup {
+  project: string;
+  notes: Note[];
 }
 
-/** The sent notes, the last sent first. */
-export function sentNotes(notes: Note[]): Note[] {
-  return notes.filter((n) => n.sent).sort((a, b) => b.sent!.at.localeCompare(a.sent!.at));
+/** The notes, and the Projects in the order that the lists of notes have. */
+export interface NotesSource {
+  notes: readonly Note[];
+  /** The Projects' names in the Operator's order. */
+  projects: readonly string[];
+  /** The Project that the Operator works in or came from, which goes first. */
+  current: string;
 }
 
-export function openCount(notes: Note[] | undefined): number {
-  return notes?.filter((n) => !n.sent).length ?? 0;
+/** The note waits to be sent: it is neither sent nor marked done. */
+export function isOpenNote(n: Note): boolean {
+  return !n.sent && !n.done;
 }
 
-/** The open notes of each Project, as the rail counts them. */
-export function openCounts(notes: Note[] | undefined): Record<string, number> {
+/** The open notes per Project: the current one first, the others in their order, and one that is gone last. */
+export function openByProject({ notes, projects, current }: NotesSource): NoteGroup[] {
+  const open = notes.filter(isOpenNote);
+  const names = new Set([...projects.filter((p) => p === current), ...projects, ...open.map((n) => n.project)]);
+  return [...names].map((project) => ({ project, notes: open.filter((n) => n.project === project) })).filter((g) => g.notes.length > 0);
+}
+
+/** When a note was sent or marked done; "" while it is open. */
+export function closedAt(n: Note): string {
+  return n.sent?.at ?? n.done ?? "";
+}
+
+/** The sent notes and the done ones, the last closed first. */
+export function closedNotes(notes: readonly Note[]): Note[] {
+  return notes.filter((n) => !isOpenNote(n)).sort((a, b) => Date.parse(closedAt(b)) - Date.parse(closedAt(a)));
+}
+
+/** How many of the notes are sent and how many are done, in words: "3 sent, 1 done"; "" for none. */
+export function closedText(closed: readonly Note[]): string {
+  const sent = closed.filter((n) => n.sent).length;
+  return [sent > 0 && `${sent} sent`, closed.length > sent && `${closed.length - sent} done`].filter(Boolean).join(", ");
+}
+
+/** How many notes are open and how many are closed, in words: "8 open notes, 1 sent". */
+export function notesCount(notes: readonly Note[]): string {
+  const closed = notes.filter((n) => !isOpenNote(n));
+  return [plural(notes.length - closed.length, "open note", "open notes"), closedText(closed)].filter(Boolean).join(", ");
+}
+
+/** The open notes of each Project, as the Projects view counts them. */
+export function openCounts(notes: readonly Note[]): Record<string, number> {
   const counts: Record<string, number> = {};
-  for (const n of notes ?? []) if (!n.sent) counts[n.project] = (counts[n.project] ?? 0) + 1;
+  for (const n of notes) if (isOpenNote(n)) counts[n.project] = (counts[n.project] ?? 0) + 1;
   return counts;
 }
 
-/** The sessions that can take a note: the agents of its Project. A shell would run it as commands. */
-export function agentsFor(note: Note, sessions: Session[]): Session[] {
-  return sessions.filter((s) => s.project === note.project && s.kind !== "shell");
+/** The sessions that can take the notes: the agents of their Projects. A shell would run them as commands. */
+export function agentsFor(notes: readonly Note[], sessions: Session[]): Session[] {
+  return sessions.filter((s) => s.kind !== "shell" && notes.some((n) => n.project === s.project));
+}
+
+/** What goes to an agent, in words: "the note", "3 notes". */
+export function notesText(count: number): string {
+  return count === 1 ? "the note" : `${count} notes`;
 }
 
 /** The Project a new note is for: the one on the screen, else the last one used, else the first. */
@@ -67,13 +101,4 @@ export function sentTo(note: Note, sessions: Session[]): string {
   if (live) return tabTitle(live);
   const title = note.sent?.title ?? "";
   return kindNames[title as Kind] ?? title;
-}
-
-/** A time as the clock shows it today, with the date on another day. */
-export function clock(iso: string, now = new Date()): string {
-  const t = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const time = `${pad(t.getHours())}:${pad(t.getMinutes())}`;
-  if (t.toDateString() === now.toDateString()) return time;
-  return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())} ${time}`;
 }

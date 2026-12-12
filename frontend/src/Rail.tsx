@@ -1,21 +1,21 @@
-import { FolderPlus, GripVertical, NotebookPen, SquareKanban } from "lucide-react";
+import { FolderPlus, GripVertical, NotebookPen } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { keepFocus } from "./input";
 import type { Group } from "./model";
 import { dragThreshold, dropAt, stepTo } from "./rail";
+import { PlaceRows, type PlaceRowsProps } from "./PlaceRows";
 import { Skeleton } from "./Skeleton";
 import { ViewFrame, type FrameOf } from "./Slots";
 import { StateMark } from "./StateMark";
 
-interface Props {
+interface Props extends PlaceRowsProps {
   frame: FrameOf;
   /** The Projects in the Operator's order, then Folders; none before the first feed. */
   groups: Group[] | null;
-  /** The row of the place on the screen: "board", or a group's key. */
+  /** The key of the group on the screen; null in a place of every Project. */
   current: string | null;
   /** The open notes of each Project. */
   notes: Record<string, number>;
-  onBoard(): void;
   onSelect(key: string): void;
   /** Puts a Project at a place in the list, 0 the first. */
   onMove(name: string, to: number): void;
@@ -31,12 +31,12 @@ interface Press {
 }
 
 /**
- * The Project rail: the Board, then the Projects in the Operator's own order,
+ * The Project rail: the Board and Notes, then the Projects in the Operator's own order,
  * each with its strongest agent state and its open notes, then Folders under a
  * rule. A row moves by drag, or by Alt+Shift+Up and Down when it has the focus.
  * A click leaves the keys where they are.
  */
-export function Rail({ frame, groups, current, notes, onBoard, onSelect, onMove, onAdd }: Props) {
+export function Rail({ frame, groups, current, notes, place, openNotes, onPlace, onSelect, onMove, onAdd }: Props) {
   const list = useRef<HTMLUListElement>(null);
   const press = useRef<Press | null>(null);
   /** A drag just ended: the click that follows it opens nothing. */
@@ -114,15 +114,7 @@ export function Rail({ frame, groups, current, notes, onBoard, onSelect, onMove,
       }
     >
       <div className="scroll" onMouseDown={keepFocus}>
-        <ul className="rail">
-          <li>
-            <button className="row" type="button" aria-current={current === "board"} onClick={onBoard}>
-              <SquareKanban />
-              <span className="name">Board</span>
-              <kbd className="end">Ctrl+Shift+B</kbd>
-            </button>
-          </li>
-        </ul>
+        <PlaceRows place={place} openNotes={openNotes} onPlace={onPlace} />
         {groups === null && <Skeleton />}
         {groups !== null && projects.length === 0 && (
           <div className="empty-state">

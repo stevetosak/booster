@@ -4,11 +4,11 @@
 export const slots = ["leftTop", "leftBottom", "rightTop", "rightBottom", "bottom"] as const;
 export type Slot = (typeof slots)[number];
 
-/** The places that remember which views are open: the Board, a Project's two rooms, and Settings. */
-export const places = ["board", "agents", "code", "settings"] as const;
+/** The places that remember which views are open: the Board, a Project's two rooms, Notes, and Settings. */
+export const places = ["board", "agents", "code", "notes", "settings"] as const;
 export type Place = (typeof places)[number];
 
-export type ViewId = "agents" | "projects" | "files" | "changes" | "activity" | "ask" | "shells";
+export type ViewId = "agents" | "projects" | "files" | "changes" | "activity" | "notes" | "ask" | "shells";
 
 export interface ViewInfo {
   id: ViewId;
@@ -17,7 +17,7 @@ export interface ViewInfo {
   keys: string;
   /** The slot it starts in, and goes back to when the layout puts it in none. */
   home: Slot;
-  /** It serves only a Project's rooms: on the Board, in Folders and in Settings it leaves the stripe. */
+  /** It serves only a Project's rooms: on the Board, in Folders, in Notes and in Settings it leaves the stripe. */
   project: boolean;
 }
 
@@ -28,6 +28,7 @@ export const views: readonly ViewInfo[] = [
   { id: "files", title: "Files", keys: "Ctrl+Shift+2", home: "leftTop", project: true },
   { id: "changes", title: "Changes", keys: "Ctrl+Shift+3", home: "leftTop", project: true },
   { id: "activity", title: "Activity", keys: "Ctrl+Shift+4", home: "rightTop", project: false },
+  { id: "notes", title: "Notes", keys: "Ctrl+Shift+5", home: "rightTop", project: false },
   { id: "ask", title: "Ask about code", keys: "Ctrl+Shift+Y", home: "rightTop", project: true },
   { id: "shells", title: "Shells", keys: "Ctrl+Shift+`", home: "bottom", project: false },
 ];

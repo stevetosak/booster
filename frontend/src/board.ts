@@ -534,9 +534,18 @@ export function dayOf(t: Date, now: Date): string {
 export function dayTime(iso: string, now = new Date()): string {
   const t = new Date(iso);
   const day = dayOf(t, now);
+  return day === "today" ? timeOf(t) : day === "yesterday" ? `yesterday ${timeOf(t)}` : day;
+}
+
+/** A day with its time: "today 18:20", "2 Dec 16:31". */
+export function dayAndTime(iso: string, now: Date): string {
+  const t = new Date(iso);
+  return `${dayOf(t, now)} ${timeOf(t)}`;
+}
+
+function timeOf(t: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
-  const time = `${pad(t.getHours())}:${pad(t.getMinutes())}`;
-  return day === "today" ? time : day === "yesterday" ? `yesterday ${time}` : day;
+  return `${pad(t.getHours())}:${pad(t.getMinutes())}`;
 }
 
 /** How long ago the oldest part of the Board was read from kalfa: "12 s ago", "3 min ago". */

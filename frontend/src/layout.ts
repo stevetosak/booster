@@ -43,6 +43,7 @@ const startOpen: Record<Place, Partial<Record<Slot, ViewId>>> = {
   board: { leftTop: "agents" },
   agents: { leftTop: "agents", rightTop: "activity", bottom: "shells" },
   code: { leftTop: "files" },
+  notes: { leftTop: "agents" },
   settings: {},
 };
 

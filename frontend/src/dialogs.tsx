@@ -117,12 +117,11 @@ interface NoteProps {
   /** Each change, so that a new note's draft outlives the box. */
   onChange?(draft: NoteDraft): void;
   onSave(draft: NoteDraft): void;
-  onDelete?(): void;
   onDismiss(): void;
 }
 
 /** Writes a note, or changes an open one. Ctrl+Enter saves; Esc closes. */
-export function NoteDialog({ note, initial, projects, onChange, onSave, onDelete, onDismiss }: NoteProps) {
+export function NoteDialog({ note, initial, projects, onChange, onSave, onDismiss }: NoteProps) {
   const [draft, setDraft] = useState(initial);
   const change = (d: NoteDraft) => {
     setDraft(d);
@@ -160,11 +159,6 @@ export function NoteDialog({ note, initial, projects, onChange, onSave, onDelete
       </div>
       {projects.length === 0 && <p className="hint">A note needs a Project; booster has none yet.</p>}
       <div className="dialog-actions">
-        {onDelete && (
-          <button tabIndex={-1} className="btn danger" onClick={onDelete}>
-            Delete
-          </button>
-        )}
         <button tabIndex={-1} className="btn primary" disabled={!ready} onClick={save}>
           Save
         </button>

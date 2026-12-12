@@ -1,6 +1,5 @@
 import { CircleAlert, GitBranch, Unplug } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { plural } from "./board";
 import type { CodeRoom } from "./codeRoom";
 import type { Limits } from "./core";
 import type { ServerState } from "./editor/servers";
@@ -10,8 +9,8 @@ import { Meter } from "./Meter";
 import { StateMark } from "./StateMark";
 
 interface Props {
-  /** The Board with its counts (none before the first feed), or the branch and the path of what shows: a group's folder, or the settings file. */
-  place: { board: true; counts: { projects: number; sessions: number } | null } | { board: false; branch: string; dir: string };
+  /** What a place of every Project counts ("" before the first feed), or the branch and the path of what shows: a group's folder, or the settings file. */
+  place: { counts: string } | { branch: string; dir: string };
   /** The Claude account's usage limits, once an agent reported them. */
   limits?: Limits;
   working: number;
@@ -32,12 +31,8 @@ export function StatusBar({ place, limits, working, waiting, lost, code, onCopy,
   return (
     <footer className="statusbar" onMouseDown={keepFocus}>
       {panel}
-      {place.board ? (
-        place.counts && (
-          <span className="item">
-            {plural(place.counts.projects, "Project", "Projects")}, {plural(place.counts.sessions, "session", "sessions")}
-          </span>
-        )
+      {"counts" in place ? (
+        place.counts && <span className="item">{place.counts}</span>
       ) : (
         <>
           {place.branch && (

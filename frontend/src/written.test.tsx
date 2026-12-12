@@ -1,11 +1,11 @@
-import { isValidElement, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { ChangesTool } from "./ChangesTool";
 import { emptyCheckout, type CheckoutState } from "./code";
 import type { Changes, Session, WrittenHere } from "./core";
 import { FilesTool } from "./FilesTool";
-import { session } from "./fixtures";
+import { propsOf, session } from "./fixtures";
 import type { FrameOf } from "./Slots";
 import { orderOf, writerLabel, writersIn, writesOf } from "./written";
 import { OrderBar, OrderButton, orderSessionClass, type Writes } from "./WrittenOrder";
@@ -102,13 +102,6 @@ test("the bar names the session and how many files it wrote; with no writer noth
   expect(bar(none)).toBe("No agent wrote a file here yet.");
   expect(files(none)).not.toContain("unwritten");
 });
-
-/** The props of the first element of a tree that has a class. */
-function propsOf(node: ReactNode, className: string): Record<string, unknown> | undefined {
-  if (Array.isArray(node)) return node.map((n) => propsOf(n, className)).find(Boolean);
-  if (!isValidElement<Record<string, unknown>>(node)) return undefined;
-  return node.props.className === className ? node.props : propsOf(node.props.children as ReactNode, className);
-}
 
 test("the name in the bar opens the list of the sessions under it, and the header has the switch", () => {
   const asked: unknown[] = [];

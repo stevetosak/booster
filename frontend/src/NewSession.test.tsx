@@ -8,7 +8,7 @@ import { NewSession, sessionsHere } from "./NewSession";
 
 const core = { folders: () => Promise.resolve([]), recent: () => Promise.resolve({ sessions: [], files: [], folders: [] }), addProject: () => Promise.resolve() } as unknown as Pick<Core, "folders" | "recent" | "addProject">;
 /** The menu in a group ("" for Folders) with these sessions; of an Agent, when it owns the Project. */
-const draw = (key: string, running: string[], more: { owner?: TreeAgent; forNote?: boolean; preferred?: string; firstKind?: AgentKind } = {}) => {
+const draw = (key: string, running: string[], more: { owner?: TreeAgent; notes?: number; preferred?: string; firstKind?: AgentKind } = {}) => {
   const { owner, ...props } = more;
   const projects = [project("p", "parser"), project("q")];
   const sessions = running.map(session);
@@ -63,9 +63,11 @@ test("each kind says how many of its sessions run in the chosen checkout", () =>
   expect(html).toContain('pi</span><span class="end"><kbd');
 });
 
-test("for a note it says that the note is the first prompt", () => {
-  const html = draw("p", [], { forNote: true });
-  expect(html).toContain("New session in <strong>p</strong>, with the note as its first prompt");
+test("for notes it says that they are the first prompt", () => {
+  const title = (notes: number) => draw("p", [], { notes }).replace(/<!-- -->/g, "");
+  expect(title(1)).toContain("New session in <strong>p</strong>, with the note as its first prompt");
+  expect(title(3)).toContain("New session in <strong>p</strong>, with 3 notes as its first prompt");
+  expect(title(0)).toContain("New session in <strong>p</strong></span>");
 });
 
 test("in Folders a folder field takes the chips' place, and the digits are the field's", () => {

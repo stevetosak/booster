@@ -32,8 +32,8 @@ const tree: AgentsTree = {
 const html = (t: AgentsTree | null, folded: string[] = [], current: string | null = null, error = "", more: { live?: Session[]; renaming?: string } = {}) =>
   renderToStaticMarkup(
     <AgentsTool
-      frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live)} error={error} live={more.live ?? live} home="/home/me" onBoard={false} current={current} folded={new Set(folded)} onFolded={nothing}
-      wantsKeys={false} onKeysTaken={nothing} onLeave={nothing} onToBoard={nothing} onSession={nothing}
+      frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live)} error={error} live={more.live ?? live} home="/home/me" place={null} openNotes={2} onPlace={nothing} current={current} folded={new Set(folded)} onFolded={nothing}
+      wantsKeys={false} onKeysTaken={nothing} onLeave={nothing} onSession={nothing}
       renaming={more.renaming ?? null} onRenamed={nothing} onMenu={nothing} onRepository={nothing} onProjects={nothing} onRefresh={nothing}
     />,
   );

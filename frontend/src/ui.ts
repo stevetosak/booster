@@ -3,6 +3,8 @@
 import type { CloseQuestion } from "./closing";
 import type { Feed, Session } from "./core";
 import { afterClose, folders, groupsOf, hasCheckout, nextWaiting, placeAt, placeOf, type Group } from "./model";
+import { isOpenNote, type NotesSource } from "./notes";
+import { changeNotes, firstNotes, followNotes, openAt, openHere, type NotesChange, type NotesState } from "./notesList";
 import { moveItem } from "./rail";
 import type { TranscriptAt } from "./transcript";
 import type { Place, ViewId } from "./views";
@@ -11,8 +13,8 @@ export type Dialog =
   | { kind: "switch" }
   /** Adds a Project from a folder; first is what its field holds first. */
   | { kind: "addProject"; first: string }
-  /** With a note, the new agent gets it as its first prompt. */
-  | { kind: "new"; group: string; dir?: string; note?: string }
+  /** With notes, the new agent gets them as its first prompt, in this order. */
+  | { kind: "new"; group: string; dir?: string; notes?: readonly string[] }
   /** A session's name as a field: in its row of the Agents tree, in the room's bar when it has no row on the screen, or a shell's in its tab. */
   | { kind: "rename"; session: string }
   /** The menu of a session's row in the tree, or of a shell's tab, at the point of the right click. */
@@ -21,7 +23,8 @@ export type Dialog =
   | CloseQuestion
   /** A new note, or the open one to edit. */
   | { kind: "note"; note?: string }
-  | { kind: "send"; note: string }
+  /** Open notes for a running session, which gets them as one prompt in this order. */
+  | { kind: "send"; notes: readonly string[] }
   /** A turn's answer of the code room's thread of Ask about code, as a draft for an agent. */
   | { kind: "sendAnswer"; turn: number }
   /** A file tab whose edits cannot be saved now. */
@@ -39,8 +42,8 @@ export type Dialog =
   /** The sessions that wrote in the checkout, under the button that names the one whose files have numbers. */
   | { kind: "writers"; x: number; y: number };
 
-/** What the main area shows: the selected group's sessions, the Board of every Project, or Settings. */
-export type View = "sessions" | "board" | "settings";
+/** What the main area shows: the selected group's sessions, the Board of every Project, the Operator's notes, or Settings. */
+export type View = "sessions" | "board" | "notes" | "settings";
 
 /** A Project's two rooms: its agents' sessions, and the code of a checkout. */
 export type Room = "agents" | "code";
@@ -61,7 +64,7 @@ export interface UI {
   shells: Session[];
   /** A shell that the Shells view is to show; a new object each time, so that the same one is shown again. */
   shell: { id: string } | null;
-  /** The selected group's key; on the Board, the group the Operator came from. */
+  /** The selected group's key; on the Board and in Notes, the group the Operator came from. */
   group: string;
   /** The chosen session of each group. */
   chosen: Record<string, string | undefined>;
@@ -74,8 +77,8 @@ export interface UI {
   room: Room;
   /** The checkout the code room shows, and not the chosen session's, until the room or the group changes. */
   at: PickedCheckout | null;
-  /** The Notes pane on the Board is open; it starts folded. */
-  notesPane: boolean;
+  /** What is chosen in the Notes place. */
+  notes: NotesState;
   search: boolean;
   /** The transcript that covers the terminal of the session on the screen, until the session, the room or the place changes. */
   transcript: TranscriptAt | null;
@@ -93,16 +96,18 @@ export type Action =
   /** Says which session is the main one of the Agent whose room it is; "" for none. */
   | { type: "main"; id: string }
   | { type: "nextWaiting" }
-  /** Opens the Board, or closes it when open is not given and it is open. */
-  | { type: "view"; view: "board"; open?: boolean }
+  /** Opens the Board, or Notes at the current Project's notes; or closes it when open is not given and it is open. */
+  | { type: "view"; view: "board" | "notes"; open?: boolean }
+  /** Opens Notes at a note. */
+  | { type: "note"; id: string }
+  /** Changes what is chosen in Notes. */
+  | { type: "notes"; change: NotesChange }
   /** Opens Settings, at a setting when one is given, or goes back to the view it opened over. */
   | { type: "settings"; open?: boolean; setting?: string }
   /** Goes to a room of the Project; without room, to the other one. */
   | { type: "room"; room?: Room }
   /** Shows a Project's code room: with a session, at that session's checkout; with dir, at that checkout; else as it was. With pick, the room switch goes back to the session on the screen before. */
   | { type: "code"; group: string; session?: string; dir?: string; pick?: boolean }
-  /** Opens or folds the Notes pane; without shown, the other way. */
-  | { type: "notesPane"; shown?: boolean }
   /** Puts a Project at a place in the rail at once; the next feed has the core's order. */
   | { type: "move"; name: string; to: number }
   | { type: "search"; open?: boolean }
@@ -113,7 +118,7 @@ export type Action =
 
 /** The window's state before the first feed: the Board, or the wanted session. */
 export function initial(group: string, wanted: string): UI {
-  return { feed: null, shells: [], shell: null, group, chosen: {}, view: wanted ? "sessions" : "board", back: "board", setting: null, room: "agents", at: null, notesPane: false, search: false, transcript: null, dialog: null, wanted, main: "" };
+  return { feed: null, shells: [], shell: null, group, chosen: {}, view: wanted ? "sessions" : "board", back: "board", setting: null, room: "agents", at: null, notes: firstNotes, search: false, transcript: null, dialog: null, wanted, main: "" };
 }
 
 export function groups(ui: UI): Group[] {
@@ -147,18 +152,23 @@ export function chosenOf(ui: UI, group: Group): Session | null {
   return group.sessions.find((s) => s.id === ui.chosen[group.key]) ?? null;
 }
 
-/** The room on the screen: none on the Board and in Settings; Folders has only the agents' room. */
+/** The notes, in the order that the Notes place and the Notes view have them: the group on the screen, or the one the Operator came from, first. */
+export function notesSource(ui: UI): NotesSource {
+  return { notes: ui.feed?.notes ?? [], projects: ui.feed?.projects.map((p) => p.name) ?? [], current: ui.group };
+}
+
+/** The room on the screen: none on the Board, in Notes and in Settings; Folders has only the agents' room. */
 export function roomOf(ui: UI): Room | null {
   if (ui.view !== "sessions") return null;
   return currentGroup(ui)?.project ? ui.room : "agents";
 }
 
-/** The place whose open views the window shows: the Board, Settings, or the room on the screen. */
+/** The place whose open views the window shows: the Board, Notes, Settings, or the room on the screen. */
 export function viewPlace(ui: UI): Place {
-  return roomOf(ui) ?? (ui.view === "settings" ? "settings" : "board");
+  return ui.view === "sessions" ? roomOf(ui)! : ui.view;
 }
 
-/** The session on the screen: none while the Board, Settings or the code room covers it. */
+/** The session on the screen: none while the Board, Notes, Settings or the code room covers it. */
 export function shownSession(ui: UI): Session | null {
   return roomOf(ui) === "agents" ? currentSession(ui) : null;
 }
@@ -204,7 +214,7 @@ export function escapeOf(ui: UI): Action | null {
 export function reduce(ui: UI, a: Action): UI {
   const changed = change(ui, a);
   const next = changed.transcript && shownSession(changed)?.id !== changed.transcript.session ? { ...changed, transcript: null } : changed;
-  // The Board and Settings cover the code room, which stays as it was.
+  // The Board, Notes and Settings cover the code room, which stays as it was.
   const left = next.at !== null && next.view === "sessions" && (roomOf(next) !== "code" || next.group !== next.at.group);
   if (!left) return next;
   const back = a.type === "room" && groups(next).some((g) => g.key === next.at!.back) ? next.at!.back! : next.group;
@@ -228,8 +238,15 @@ function change(ui: UI, a: Action): UI {
     }
     case "view": {
       const open = a.open ?? ui.view !== a.view;
-      return { ...ui, view: open ? a.view : "sessions", search: false, dialog: null };
+      const notes = open && a.view === "notes" ? openHere(ui.notes, notesSource(ui)) : ui.notes;
+      return { ...ui, view: open ? a.view : "sessions", notes, search: false, dialog: null };
     }
+    case "note": {
+      const note = ui.feed?.notes?.find((n) => n.id === a.id);
+      return note ? { ...ui, view: "notes", notes: openAt(ui.notes, note), search: false, dialog: null } : ui;
+    }
+    case "notes":
+      return { ...ui, notes: changeNotes(ui.notes, a.change, notesSource(ui)) };
     case "settings": {
       const here = ui.view === "settings";
       if (a.open ?? !here) {
@@ -252,8 +269,6 @@ function change(ui: UI, a: Action): UI {
       const at = a.dir ? { group: group.key, dir: a.dir, ...(a.pick ? { back: ui.at ? ui.at.back : roomOf(ui) === null ? undefined : ui.group } : {}) } : kept;
       return { ...ui, room: "code", group: group.key, chosen, at, view: "sessions", search: false, dialog: null };
     }
-    case "notesPane":
-      return { ...ui, notesPane: a.shown ?? !ui.notesPane };
     case "move": {
       const from = ui.feed?.projects.findIndex((p) => p.name === a.name) ?? -1;
       if (!ui.feed || from < 0) return ui;
@@ -310,15 +325,16 @@ function takeFeed(ui: UI, all: Feed): UI {
   const main = ended && feed.sessions.find((s) => s.id === ui.main);
   if (main) next = { ...next, ...chosenIn(next, main) };
   if (shownSession(next)?.id !== shownSession(ui)?.id) next.search = false;
+  next.notes = followNotes(ui.notes, notesSource(ui), notesSource(next));
   return next.wanted && all.sessions.some((s) => s.id === next.wanted) ? show(next, next.wanted) : next;
 }
 
 const idsOf = (sessions: Session[] | undefined) => sessions?.map((s) => s.id) ?? [];
 
-/** A dialog about a session that is gone, or about a note that is gone or sent, closes. */
+/** A dialog about a session that is gone, or about a note that is gone, sent or done, closes. */
 function keepDialog(d: Dialog | null, feed: Feed, shells: readonly Session[]): Dialog | null {
   if (d && "session" in d && ![...feed.sessions, ...shells].some((s) => s.id === d.session)) return null;
-  const note = d && "note" in d ? d.note : undefined;
-  if (note && !feed.notes?.some((n) => n.id === note && !n.sent)) return null;
+  const about = d?.kind === "note" ? (d.note ? [d.note] : []) : d && "notes" in d ? (d.notes ?? []) : [];
+  if (!about.every((id) => feed.notes?.some((n) => n.id === id && isOpenNote(n)))) return null;
   return d;
 }
