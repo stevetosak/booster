@@ -128,6 +128,9 @@ func TestFilesStayInTheOrderOfTheirFirstWrite(t *testing.T) {
 		{Path: "/src/a.go", First: noon, Last: at, Subagent: "sub"},
 		{Path: "/src/b.go", First: noon, Last: noon},
 	}
+	if got := l.LastWrite(); !got.Equal(at) {
+		t.Errorf("the last write was at %v, want %v: the second one of a.go", got, at)
+	}
 	if got := l.Files(); !reflect.DeepEqual(got, want) || l.FileCount() != 2 {
 		t.Fatalf("%d:\n got %+v\nwant %+v", l.FileCount(), got, want)
 	}

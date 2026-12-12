@@ -8,6 +8,8 @@ export type Command =
   | { do: "shell" | "followSession" }
   /** In the code room: the list of checkouts. */
   | { do: "checkout" }
+  /** In Files and Changes: numbers the files that a session wrote or shows them as before, or opens the list of the sessions that wrote. */
+  | { do: "writtenOrder" | "orderSession" }
   /** Opens a view in the place, or folds it. */
   | { do: "view"; view: ViewId }
   /** The Agent's main session, or another of its sessions, by its place from 0; in the code room, a file's tab. */

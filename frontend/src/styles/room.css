@@ -42,6 +42,24 @@
 .stage { flex: 1; min-height: 0; position: relative; background: var(--color-paper-deep); }
 .stage .term { position: absolute; inset: var(--space-xs) var(--space-xs) var(--space-2xs) var(--space-sm); }
 
+/* A session's transcript, read-only, in the place of its terminal. */
+.transcript { display: flex; flex-direction: column; flex: 1; min-height: 0; background: var(--color-paper-deep); }
+.transcript .bar { display: flex; align-items: center; gap: var(--space-sm); flex: none; height: 36px; padding-inline: var(--space-md); border-bottom: var(--rule-hair) solid var(--color-rule); background: var(--color-paper); color: var(--color-muted); white-space: nowrap; }
+.transcript .bar > svg { flex: none; width: 15px; height: 15px; }
+.transcript .bar strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--color-ink); font-weight: 600; }
+.transcript .bar .about { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.transcript .bar .btn { flex: none; height: 26px; margin-left: auto; font-size: var(--text-xs); }
+.transcript .turns { display: flex; flex-direction: column; gap: var(--space-md); flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-md) var(--space-xl); outline: none; user-select: text; }
+.transcript .turn { display: flex; flex-direction: column; gap: var(--space-2xs); flex: none; max-width: 84ch; overflow-wrap: anywhere; }
+.transcript .turn.at { padding-left: var(--space-sm); box-shadow: inset 2px 0 0 var(--color-accent); }
+.transcript .turn .who { color: var(--color-muted); font-size: var(--text-xs); }
+.transcript .turn .you { color: var(--color-ink); font-weight: 600; white-space: pre-wrap; }
+.transcript .turn .said { color: var(--color-ink-2); line-height: 1.55; white-space: pre-wrap; }
+.transcript .turn .tcall { color: var(--color-muted); font-family: var(--font-code); font-size: var(--text-xs); }
+.transcript .note { color: var(--color-muted); }
+.transcript .note.error { color: var(--color-stop); }
+.transcript mark { border-radius: 2px; background: var(--color-accent-soft); box-shadow: 0 0 0 1px var(--color-accent); color: var(--color-ink); }
+
 /* The scrollback search. */
 .searchbar { display: flex; align-items: center; gap: var(--space-2xs); flex: none; padding: var(--space-2xs) var(--space-xs); background: var(--color-paper-2); border-top: var(--rule-hair) solid var(--color-rule); }
 .searchbar .field-sm { flex: 0 1 320px; height: 28px; padding-inline: var(--space-xs); border: 0; border-radius: var(--radius-ctl); background: var(--color-paper-deep); box-shadow: inset 0 0 0 1px var(--color-edge); color: var(--color-ink); }

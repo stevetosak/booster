@@ -35,7 +35,7 @@ const row = (page: string, key: string) => page.split("data-setting=").find((par
 test("every setting of the schema has a row with a control", () => {
   const page = html({});
   for (const d of settingDefs) expect(row(page, d.key), d.key).toMatch(/<button|<input/);
-  expect(page.match(/<h2>[^<]*/g)?.map((h) => h.slice(4))).toEqual(["Appearance", "Layout", "Agents", "Ask about code", "Editor", "Terminal"]);
+  expect(page.match(/<h2>[^<]*/g)?.map((h) => h.slice(4))).toEqual(["Appearance", "Layout", "Agents", "Ask about code", "Files", "Editor", "Terminal"]);
 });
 
 test("each control shows the value in use, and Default only for a value the file names", () => {

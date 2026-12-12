@@ -17,6 +17,8 @@ export interface PageSettings {
   theme: string;
   /** What New session's menu has first. */
   sessionKind: AgentKind;
+  /** Files and Changes open with Written order on. */
+  writtenOrder: boolean;
   /** A file saves after an idle time and when the editor loses the keys. */
   autosave: boolean;
   /** How long a language server runs after a checkout's last tab of its language closes, in ms. */
@@ -43,6 +45,7 @@ export function pageSettings(settings: Readonly<Record<string, unknown>>): PageS
   return {
     theme: read(settings, "theme", isString),
     sessionKind: read(settings, "sessions.kind", isKind),
+    writtenOrder: read(settings, "files.writtenOrder", isBoolean),
     autosave: read(settings, "editor.autosave", isBoolean),
     serverIdle: read(settings, "languageServers.idleMinutes", isNumber) * 60_000,
     terminalFontSize: read(settings, "terminal.fontSize", isNumber),

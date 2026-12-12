@@ -196,9 +196,11 @@ Code's fuzzyScorer, which the editor's packages carry. Symbols are the
 checkout's own, from its language servers; they show only in their own tab,
 since a search starts the servers it asks. Settings finds each setting, and
 Enter on a switch flips it there; All shows settings only for a query. Output searches what the place's sessions
-said, from their transcripts, since a fullscreen agent leaves no scrollback in
-its terminal, and Enter opens the transcript read-only at the hit. Prefixes in
-the field were rejected for the tabs. The
+said and were told, from their transcripts, since a fullscreen agent leaves no
+scrollback in its terminal, and Enter opens the transcript read-only at the
+hit. The place's sessions are those of the Agent whose room it is, and every
+agent's on the Board; the hits show only in their own tab, the last said first.
+Prefixes in the field were rejected for the tabs. The
 Changed view is what the agents touched last: the changed files of every
 checkout with a session, newest first. **Find in files** is a popup as in
 JetBrains: the text with Match case, Words, Regex and a file mask, the hits as
@@ -399,6 +401,22 @@ order, a switch in the view's header, numbers the files that a session wrote,
 changes it. The editor never follows an agent: the Operator reads what they
 choose.
 
+The switch holds for both views, and a setting turns it on at the start. The
+bar begins with the session on the screen when it wrote in the checkout, else
+with the one that started last, not with the one that wrote last: with two
+agents at work the numbers would jump between them. A folder that holds a
+written file is not dimmed, so a folded one still leads to it. The order is
+that of each file's first write, and a file that is gone leaves it.
+
+What an agent said is in its transcript, which Search Everywhere's Output
+finds. The transcript takes the terminal's place in the session's room, at the
+hit and as it was when it opened, until Esc or another session, room or place.
+It holds the Operator's prompts and the agent's texts with the tools it used;
+its thinking, the tools' output and the agent program's own messages are left
+out, since they are most of the file and nobody said them. Transcripts can hold
+private text, so the core reads one only for a session it has, keeps no copy
+or index, and the page draws it as text.
+
 Rejected: a view of its own, and Changes sorted by time.
 
 ## Attention
@@ -466,7 +484,7 @@ booster's settings live in one JSON file, `~/.config/booster/settings.json`,
 which the core keeps and watches: a change in the window writes it at once,
 and a hand edit shows in the window at once. **Settings** is a place of its
 own: its groups on the left (Appearance, Layout, Agents, Ask about code,
-Editor, Terminal, and a group only once a setting of it works), a search
+Files, Editor, Terminal, and a group only once a setting of it works), a search
 field, and each setting with its name, a line that says what it does, and its
 control (a switch, a choice, a number, a path). Open the file shows the JSON
 in an editor in the place of the list, with completion and checks from its
@@ -498,7 +516,7 @@ JetBrains' editor keys; the terminal keeps all of its own.
 | Ctrl+Shift+Space | switch the room |
 | Ctrl+Shift+B | the Board, and back to the same Project and room |
 | Ctrl+Shift+P | Switch Project, the Agents first |
-| Ctrl+Shift+T, Ctrl+Shift+W | a new session, close the session or the file |
+| Ctrl+Shift+T, Ctrl+Shift+W | a new session, close the session, the file or the transcript |
 | Ctrl+Shift+R | rename the session, in the tree |
 | Alt+1 | the Agent's main session |
 | Alt+2 to 9, Ctrl+Tab, Ctrl+Shift+Tab | the Agent's other sessions in the tree's order, the next, the one before; in the code room the files |

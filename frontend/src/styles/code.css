@@ -36,6 +36,18 @@
 .change .add { color: var(--color-ok); }
 .change .del { color: var(--color-stop); }
 
+/* What the agents wrote: the mark of the file written last, and Written order, which numbers one session's files and dims the rest. */
+.wmark { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--color-working); }
+.wnum { flex: none; min-width: 18px; margin-left: auto; color: var(--color-ink-2); font-size: var(--text-xs); text-align: right; font-variant-numeric: tabular-nums; }
+.file-tree .row.unwritten .name { color: var(--color-faint); }
+.file-tree .row.unwritten svg { opacity: 0.5; }
+.order-bar { display: flex; align-items: center; gap: var(--space-2xs); flex: none; min-width: 0; min-height: 22px; padding: 0 var(--space-sm) var(--space-2xs); color: var(--color-muted); font-size: var(--text-xs); white-space: nowrap; }
+.order-bar button { display: inline-flex; align-items: center; gap: var(--space-3xs); min-width: 0; height: 22px; padding-inline: var(--space-2xs); border-radius: 4px; color: var(--color-ink-2); }
+.order-bar button:hover { background: var(--color-paper-3); }
+.order-bar button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.order-bar svg { flex: none; width: 12px; height: 12px; }
+.order-bar .count { flex: none; }
+
 /* The code room: the open files, the breadcrumb, a bar that waits for a choice, and the editor. */
 .code-room { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .code-room .tab[aria-selected="true"] { background: var(--color-paper); }

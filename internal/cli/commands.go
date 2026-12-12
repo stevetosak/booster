@@ -38,6 +38,7 @@ import (
 	"github.com/stevetosak/booster/internal/settings"
 	"github.com/stevetosak/booster/internal/shellenv"
 	"github.com/stevetosak/booster/internal/theme"
+	"github.com/stevetosak/booster/internal/transcript"
 	"github.com/stevetosak/booster/internal/window"
 
 	// Its init chooses the integrated GPU before Wails reads the environment;
@@ -174,6 +175,7 @@ func runCore(e env, args []string) error {
 		Asker: ask.New(ask.Options{Env: environ, Choice: func() ask.Choice {
 			return ask.Choice{Model: settings.Get[string](prefs, "ask.model"), Effort: settings.Get[string](prefs, "ask.effort")}
 		}}),
+		Transcripts: transcript.New(environ),
 	})
 	if err != nil {
 		return err

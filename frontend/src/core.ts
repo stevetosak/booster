@@ -43,6 +43,44 @@ export interface SessionInfo {
   subagents?: Subagent[];
   /** How many files it wrote. */
   filesWritten?: number;
+  /** When it wrote a file last; none before the first. */
+  lastWrite?: string;
+}
+
+/** What the live agents wrote in a checkout, by paths in it, without the files that are gone. */
+export interface WrittenHere {
+  /** The file written last; none when there is none. */
+  last?: string;
+  /** The sessions that wrote here, the first started first, each with its files, the first written first. */
+  sessions: { session: string; files: string[] }[];
+}
+
+/** One thing said in a session: by the Operator to the agent ("you"), or by the agent, with the tools it used after it. */
+export interface TranscriptTurn {
+  who: "you" | "agent";
+  /** None for an agent's turn that only used tools. */
+  text: string;
+  tools?: { name: string; detail?: string }[];
+  at?: string;
+}
+
+/** A turn of a transcript that holds the searched text. */
+export interface OutputHit {
+  session: string;
+  /** Its place in the transcript, from 0. */
+  turn: number;
+  who: TranscriptTurn["who"];
+  at?: string;
+  /** The turn on one line, cut around the first match. */
+  text: string;
+  /** The matches in text, as [start, end) string offsets. */
+  ranges: [number, number][];
+}
+
+/** The hits, the last said first; more when there are more than the core gives. */
+export interface OutputFound {
+  hits: OutputHit[];
+  more: boolean;
 }
 
 /** A command that runs in a shell. */
@@ -681,6 +719,21 @@ export class Core {
     const on = (b: boolean) => (b ? "1" : "");
     const params = new URLSearchParams({ dir, text: q.text, case: on(q.case), word: on(q.word), regex: on(q.regex), mask: q.mask });
     return this.call("GET", `/api/projects/${encodeURIComponent(project)}/find?${params}`, undefined, signal);
+  }
+
+  /** What the live agents wrote in a checkout. */
+  written(project: string, dir: string): Promise<WrittenHere> {
+    return this.call("GET", `/api/projects/${encodeURIComponent(project)}/written?${new URLSearchParams({ dir })}`);
+  }
+
+  /** The turns of the sessions' transcripts that hold a text; a session with no transcript has none. */
+  output(text: string, sessions: readonly string[], signal?: AbortSignal): Promise<OutputFound> {
+    return this.call("GET", `/api/output?${new URLSearchParams([["text", text], ...sessions.map((id) => ["session", id])])}`, undefined, signal);
+  }
+
+  /** What a session's agent said and was told; a CoreError with status 404 when it has no transcript. */
+  transcript(id: string, signal?: AbortSignal): Promise<TranscriptTurn[]> {
+    return this.call<{ turns: TranscriptTurn[] }>("GET", `/api/sessions/${id}/transcript`, undefined, signal).then((r) => r.turns);
   }
 
   recent(): Promise<RecentList> {

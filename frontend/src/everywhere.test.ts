@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { actionsAt } from "./actions";
 import type { Note } from "./core";
-import { firstLine, scopesOf, sectionsOf, symbolMark, type SettingHit, type Sources } from "./everywhere";
+import { firstLine, listKey, scopesOf, sectionsOf, symbolMark, type SettingHit, type Sources } from "./everywhere";
 import { project, session } from "./fixtures";
 import { groupsOf } from "./model";
 import { settingDefs } from "./pageSettings";
@@ -20,7 +20,7 @@ function sources(): Sources {
     sessions: feed.sessions,
     settings: settingDefs.map((def): SettingHit => ({ def, value: valueText(def, def.default), ...(def.control === "switch" ? { on: true } : {}) })),
     notes: [note("n1", "\n  make the notes   pane wider\nsecond line"), note("n2", "Board filter", new Date(2026, 11, 1, 21, 21).toISOString())],
-    actions: actionsAt({ group: true, project: true, code: true, session: false, agent: false, file: true, shellKept: false }),
+    actions: actionsAt({ group: true, project: true, code: true, session: false, transcript: false, ordered: false, agent: false, file: true, shellKept: false }),
     files: { project: "booster", paths: ["internal/notes/notes.go", "frontend/src/NotesPane.tsx", "README.md"] },
   };
 }
@@ -101,15 +101,47 @@ describe("the settings", () => {
     expect(found("autosave")).toEqual([["Save on its own", "editor.autosave", "On", true]]);
   });
   test("show with no query only in their own scope", () => {
-    expect(found("")).toHaveLength(9);
+    expect(found("")).toHaveLength(10);
     expect(found("", "all")).toEqual([]);
     expect(found("font size", "all")).toHaveLength(1);
   });
 });
 
+describe("the output", () => {
+  const hits = [
+    { session: "s1", turn: 2, who: "agent" as const, text: "…in the settings file.", ranges: [[8, 21]] as [number, number][] },
+    { session: "x", turn: 0, who: "you" as const, text: "Where is the settings file?", ranges: [[13, 26]] as [number, number][] },
+    { session: "ended", turn: 4, who: "you" as const, text: "settings file", ranges: [[0, 13]] as [number, number][] },
+  ];
+  const withOutput = (more = false): Sources => ({ ...sources(), output: { query: "settings file", found: { hits, more } } });
+
+  test("shows only in its own scope, in the core's order, without a session that ended", () => {
+    expect(sectionsOf(withOutput(), "settings file", "all", now).map((s) => s.scope)).not.toContain("output");
+    const [sec] = sectionsOf(withOutput(), "settings file", "output", now);
+    expect(sec.title).toBe("Output");
+    expect(sec.rows.map((r) => [r.label, r.where])).toEqual([["Notes test", "turn 3, Claude Code"], ["Claude Code", "turn 1, you"]]);
+    expect(sec.rows[0]).toMatchObject({ kind: "output", hit: hits[0], query: "settings file", state: "waiting" });
+    expect(sectionsOf(withOutput(true), "settings file", "output", now)[0].title).toBe("Output, the last 3 turns");
+  });
+
+  test("has nothing before the core answered", () => expect(sectionsOf(sources(), "settings file", "output", now)).toEqual([]));
+
+  test("Enter opens the hit that is selected, and Tab goes round the scopes", () => {
+    const key = (key: string, shiftKey = false) => ({ key, shiftKey, ctrlKey: false, altKey: false });
+    const [hit] = sectionsOf(withOutput(), "settings file", "output", now)[0].rows;
+    const scopes = scopesOf(true);
+    expect(listKey(key("Enter"), hit, scopes, "output")).toEqual({ open: hit });
+    expect(listKey(key("Enter"), undefined, scopes, "output")).toBeNull();
+    expect(listKey(key("Tab"), hit, scopes, "output")).toEqual({ scope: "all" });
+    expect(listKey(key("Tab", true), hit, scopes, "all")).toEqual({ scope: "output" });
+    expect(listKey({ ...key("Tab"), ctrlKey: true }, hit, scopes, "all")).toBeNull();
+    expect(listKey(key("a"), hit, scopes, "output")).toBeNull();
+  });
+});
+
 test("scopesOf leaves Files and Symbols out without a Project", () => {
-  expect(scopesOf(false)).toEqual(["all", "projects", "sessions", "notes", "settings", "actions"]);
-  expect(scopesOf(true)).toEqual(["all", "projects", "files", "symbols", "sessions", "notes", "settings", "actions"]);
+  expect(scopesOf(false)).toEqual(["all", "projects", "sessions", "notes", "settings", "actions", "output"]);
+  expect(scopesOf(true)).toEqual(["all", "projects", "files", "symbols", "sessions", "notes", "settings", "actions", "output"]);
 });
 
 test("firstLine", () => {
@@ -120,7 +152,7 @@ test("firstLine", () => {
 describe("actionsAt", () => {
   const names = (p: Parameters<typeof actionsAt>[0]) => actionsAt(p).map((a) => a.name);
   test("the Board has the actions that work everywhere", () => {
-    const board = names({ group: false, project: false, code: false, session: false, agent: false, file: false, shellKept: false });
+    const board = names({ group: false, project: false, code: false, session: false, transcript: false, ordered: false, agent: false, file: false, shellKept: false });
     expect(board).toContain("Switch Project");
     expect(board).toContain("Add a Project");
     expect(board).not.toContain("New session");
@@ -129,10 +161,18 @@ describe("actionsAt", () => {
     expect(board).not.toContain("Find in files");
   });
   test("a pinned shell can follow again", () => {
-    expect(names({ group: false, project: false, code: false, session: false, agent: false, file: false, shellKept: true })).toContain("Let Shells follow the session");
+    expect(names({ group: false, project: false, code: false, session: false, transcript: false, ordered: false, agent: false, file: false, shellKept: true })).toContain("Let Shells follow the session");
+  });
+  test("Written order is a Project's, and the list of its sessions needs the order on", () => {
+    const here = { group: true, project: true, code: false, session: true, transcript: false, ordered: false, agent: true, file: false, shellKept: false };
+    expect(names(here)).toContain("Written order");
+    expect(names(here)).not.toContain("Number another session's writes");
+    expect(names({ ...here, ordered: true })).toContain("Number another session's writes");
+    expect(names({ ...here, project: false })).not.toContain("Written order");
+    expect(names({ ...here, transcript: true })).not.toContain("Search the scrollback");
   });
   test("the code room has find in files and save, a terminal its scrollback", () => {
-    expect(names({ group: true, project: true, code: true, session: false, agent: false, file: true, shellKept: false })).toEqual(expect.arrayContaining(["Find in files", "Save the files", "Close the file", "Show another checkout"]));
-    expect(names({ group: true, project: true, code: false, session: true, agent: true, file: false, shellKept: false })).toEqual(expect.arrayContaining(["Search the scrollback", "End the session"]));
+    expect(names({ group: true, project: true, code: true, session: false, transcript: false, ordered: false, agent: false, file: true, shellKept: false })).toEqual(expect.arrayContaining(["Find in files", "Save the files", "Close the file", "Show another checkout"]));
+    expect(names({ group: true, project: true, code: false, session: true, transcript: false, ordered: false, agent: true, file: false, shellKept: false })).toEqual(expect.arrayContaining(["Search the scrollback", "End the session"]));
   });
 });

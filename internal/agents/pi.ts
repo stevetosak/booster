@@ -1,6 +1,9 @@
-// booster's pi extension: it reports this session's state to booster's core.
+// booster's pi extension: it reports this session's state, and the files it
+// writes, to booster's core.
 // booster writes this file and loads it with --extension; edits are lost.
 import http from "node:http";
+import { homedir } from "node:os";
+import { resolve } from "node:path";
 
 const socketPath = process.env.BOOSTER_SOCKET;
 const session = process.env.BOOSTER_SESSION_ID;
@@ -16,22 +19,33 @@ interface Report {
 let last: Promise<void> = Promise.resolve();
 
 function report(r: Report): void {
-  last = last.then(() => post(r));
+  send("agent", r);
 }
 
-function post(r: Report): Promise<void> {
-  return new Promise((resolve) => {
+function send(kind: "agent" | "work", body: object): void {
+  last = last.then(() => post(kind, body));
+}
+
+function post(kind: string, body: object): Promise<void> {
+  return new Promise((done) => {
     const req = http.request(
-      { socketPath, method: "POST", path: `/api/sessions/${session}/agent`, headers: { "Content-Type": "application/json" }, timeout: 1000 },
+      { socketPath, method: "POST", path: `/api/sessions/${session}/${kind}`, headers: { "Content-Type": "application/json" }, timeout: 1000 },
       (res) => {
         res.resume();
-        res.on("close", resolve);
+        res.on("close", done);
       },
     );
     req.on("timeout", () => req.destroy());
-    req.on("error", () => resolve());
-    req.end(JSON.stringify(r));
+    req.on("error", () => done());
+    req.end(JSON.stringify(body));
   });
+}
+
+// absolute is the file that pi's write and edit mean by a path: one that
+// starts with "@" is the path after it, and "~" is the home folder.
+function absolute(path: string, cwd: string): string {
+  const plain = path.replace(/^@/, "");
+  return resolve(cwd, plain === "~" || plain.startsWith("~/") ? homedir() + plain.slice(1) : plain);
 }
 
 export default function (pi: any) {
@@ -67,6 +81,11 @@ export default function (pi: any) {
   // message.
   pi.on("agent_settled", (_event: any, ctx: any) => {
     if (shown && ctx?.isIdle?.() !== false) report({ event: "finished" });
+  });
+  pi.on("tool_result", (event: any, ctx: any) => {
+    if (!shown || event?.isError || (event?.toolName !== "write" && event?.toolName !== "edit")) return;
+    const path = event.input?.path;
+    if (typeof path === "string" && path !== "") send("work", { files: [absolute(path, ctx?.cwd ?? process.cwd())] });
   });
   pi.on("session_shutdown", () => stopListening?.());
 }

@@ -180,7 +180,7 @@ func TestCut(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			text, ranges := cut(tc.line, tc.matches)
+			text, ranges := Cut(tc.line, tc.matches, lineCut/4, lineCut)
 			if text != tc.wantText || !slices.Equal(ranges, tc.wantRanges) {
 				t.Errorf("cut = %q %v, want %q %v", text, ranges, tc.wantText, tc.wantRanges)
 			}
@@ -191,7 +191,7 @@ func TestCut(t *testing.T) {
 func TestCutKeepsWholeCharacters(t *testing.T) {
 	line := strings.Repeat("ж", 400) + "MATCH" + strings.Repeat("ж", 400)
 	at := len(strings.Repeat("ж", 400))
-	text, ranges := cut(line, [][2]int{{at, at + 5}})
+	text, ranges := Cut(line, [][2]int{{at, at + 5}}, lineCut/4, lineCut)
 	if !strings.HasPrefix(text, "…ж") || !strings.HasSuffix(text, "ж…") {
 		t.Errorf("cut text %q… does not end on whole characters", text[:20])
 	}

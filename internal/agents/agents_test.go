@@ -133,7 +133,7 @@ for (const [e, event, ctx] of JSON.parse(process.argv[3])) {
     for (const [name, h] of [...listeners]) if (name === e) h(event);
     continue;
   }
-  const c = { mode: ctx.mode ?? "tui", isIdle: () => ctx.idle ?? true, sessionManager: { getSessionId: () => ctx.id } };
+  const c = { mode: ctx.mode ?? "tui", cwd: "/src/app", isIdle: () => ctx.idle ?? true, sessionManager: { getSessionId: () => ctx.id } };
   await handlers[e]?.(event, c);
 }
 console.log(JSON.stringify(Object.keys(handlers)));
@@ -218,7 +218,7 @@ func TestPiExtension(t *testing.T) {
 		{"a reload at rest", `[["session_start",{"reason":"reload"},{"id":"i1"}]]`, []string{`{"event":"started","agent":"i1"}`}},
 		{"settled, and going on", `[["session_start",{"reason":"startup"},{"id":"i1"}],["agent_settled",{},{"idle":false}]]`, []string{`{"event":"started","agent":"i1"}`}},
 		{"no terminal", `[["session_start",{"reason":"startup"},{"id":"i1","mode":"print"}],["agent_start",{},{}],["rpiv:ask-user:blocked",{"active":true}],["agent_settled",{},{}]]`, nil},
-		{"before the session", `[["agent_start",{},{}]]`, nil},
+		{"before the session", `[["agent_start",{},{}],["tool_result",{"toolName":"write","input":{"path":"a.go"}},{}]]`, nil},
 	}
 	for _, c := range cases {
 		got, _ := run(c.script, inSession...)
@@ -229,6 +229,23 @@ func TestPiExtension(t *testing.T) {
 		if !slices.Equal(got, want) {
 			t.Errorf("%s:\n got %q\nwant %q", c.name, got, want)
 		}
+	}
+	// What it writes, with the paths as pi's tools resolve them; a write that
+	// failed, a read and an input of another shape say nothing.
+	written, _ := run(`[["session_start",{"reason":"startup"},{"id":"i1"}],
+		["tool_result",{"toolName":"write","input":{"path":"docs/plan.md"}},{}],
+		["tool_result",{"toolName":"edit","input":{"path":"@/src/lib/b.go"},"isError":false},{}],
+		["tool_result",{"toolName":"edit","input":{"path":"~/c.go"}},{}],
+		["tool_result",{"toolName":"write","input":{"path":"failed.go"},"isError":true},{}],
+		["tool_result",{"toolName":"read","input":{"path":"read.go"}},{}],
+		["tool_result",{"toolName":"write","input":{"path":7}},{}],["tool_result",{"toolName":"write"},{}],["tool_result",null,{}]]`, append(inSession, "HOME=/home/u")...)
+	if want := []string{
+		`POST /api/sessions/s1/agent {"event":"started","agent":"i1"}`,
+		`POST /api/sessions/s1/work {"files":["/src/app/docs/plan.md"]}`,
+		`POST /api/sessions/s1/work {"files":["/src/lib/b.go"]}`,
+		`POST /api/sessions/s1/work {"files":["/home/u/c.go"]}`,
+	}; !slices.Equal(written, want) {
+		t.Errorf("the written files:\n got %q\nwant %q", written, want)
 	}
 	if got, handlers := run(cases[0].script); len(got) != 0 || handlers != "[]" {
 		t.Errorf("outside booster: reports %q, handlers %s", got, handlers)

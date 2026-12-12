@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { project, session, shell } from "./fixtures";
 import type { Note } from "./core";
-import { agentsGroup, agentsSession, codePlace, currentSession, followedPlace, initial, projectPlace, reduce, roomOf, shownSession, viewPlace, type Action, type Dialog, type UI } from "./ui";
+import { agentsGroup, agentsSession, codePlace, currentSession, escapeOf, followedPlace, initial, projectPlace, reduce, roomOf, shownSession, viewPlace, type Action, type Dialog, type UI } from "./ui";
 
 const feed = (...sessions: string[]): Action => ({ type: "feed", feed: { projects: ["p", "q"].map((n) => project(n)), sessions: sessions.map(session) } });
 const run = (ui: UI, ...actions: Action[]) => actions.reduce(reduce, ui);
@@ -362,5 +362,45 @@ describe("the shells", () => {
     expect(place({ type: "view", view: "board" })).toBe("/home/me");
     expect(place({ type: "settings" })).toBe("/home/me");
     expect(place({ type: "session", id: "x" }, { type: "feed", feed: { projects: [project("p")], sessions: [] } })).toBe("/home/me"); // Folders with no session
+  });
+});
+
+describe("a transcript", () => {
+  const hit = (session: string): Action => ({ type: "transcript", at: { session, turn: 2, query: "settings file" } });
+  const open = run(start("a@p", "b@p", "c@q"), { type: "main", id: "a" }, { type: "dialog", dialog: { kind: "everywhere" } }, hit("b"));
+  const shows = (ui: UI) => ui.transcript?.session ?? null;
+
+  test("opens in its session's room, from any place", () => {
+    expect(at(open)).toBe("p/b");
+    expect(open.transcript).toEqual({ session: "b", turn: 2, query: "settings file" });
+    expect(open.dialog).toBeNull();
+    const board = run(start("a@p", "c@q"), { type: "view", view: "board", open: true }, hit("c"));
+    expect([at(board), shows(board)]).toEqual(["q/c", "c"]);
+    expect(shows(run(start("a@p"), { type: "room", room: "code" }, hit("a")))).toBe("a");
+  });
+
+  test("Esc leaves it for the terminal, and the next one goes to the main session", () => {
+    const terminal = run(open, escapeOf(open)!);
+    expect([at(terminal), shows(terminal)]).toEqual(["p/b", null]);
+    const main = run(terminal, escapeOf(terminal)!);
+    expect(at(main)).toBe("p/a");
+    expect(escapeOf(run(open, { type: "room", room: "code" }))).toBeNull();
+    expect(escapeOf(start("a@p"))).toBeNull(); // no Agent, so no main session
+  });
+
+  test("closes with another session, also the same one from the tree, another room or another place", () => {
+    const leaves: Action[] = [{ type: "session", id: "a" }, { type: "session", id: "b" }, { type: "group", key: "q" }, { type: "room" }, { type: "view", view: "board" }, { type: "settings" }, feed("a@p", "c@q")];
+    for (const a of leaves) expect(shows(run(open, a)), JSON.stringify(a)).toBeNull();
+    expect(shows(run(open, { type: "settings" }, { type: "settings" }))).toBeNull();
+  });
+
+  test("stays while the feed changes and a popup opens", () => {
+    expect(shows(run(open, feed("a@p", "b@p:working", "c@q"), { type: "dialog", dialog: { kind: "everywhere" } }))).toBe("b");
+  });
+
+  test("has no scrollback to search, and a session that is gone has no transcript", () => {
+    expect(run(open, { type: "search" }).search).toBe(false);
+    expect(run(start("a@p"), { type: "search" }, hit("a")).search).toBe(false);
+    expect(shows(run(start("a@p"), hit("gone")))).toBeNull();
   });
 });

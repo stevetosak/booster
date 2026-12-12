@@ -29,7 +29,7 @@ import { commandOf, DoubleShift, type Command } from "./keys";
 import { isOpen, layoutSetting, move as moveView, readLayout, resize, serves, slotOf, toggle, type Layout, type Sizes } from "./layout";
 import { checkoutName, neighbor, reachOf, shortDir, stateCounts, tabTitle, type Group } from "./model";
 import { NewSession } from "./NewSession";
-import { Menu, Overlay, type MenuItem } from "./popup";
+import { Menu, Overlay, type MenuItem, type Point } from "./popup";
 import { agentsFor, contextOf, openCounts, projectFor } from "./notes";
 import { wails } from "./platform";
 import { TerminalPool } from "./pool";
@@ -44,6 +44,9 @@ import { pageSettings, settingDefs } from "./pageSettings";
 import { placeOfShell, tabName } from "./shells";
 import { ShellsTool } from "./ShellsTool";
 import { useShells } from "./useShells";
+import { useWritten } from "./useWritten";
+import { orderOf, writerLabel, writersIn } from "./written";
+import { orderSessionClass, type Writes } from "./WrittenOrder";
 import { valueOf, valueText } from "./settingDefs";
 import { SettingsFile } from "./SettingsFile";
 import { SettingsPlace } from "./SettingsPlace";
@@ -58,8 +61,9 @@ import { RoomBar } from "./RoomBar";
 import { beside, sessionMenu, type SessionCommand } from "./sessionMenu";
 import { setCurrentLook, terminalTheme, type AttachedTerminal, type AttachState, type TerminalLook } from "./terminal";
 import { TopBar } from "./TopBar";
+import { Transcript } from "./Transcript";
 import { treeView } from "./tree";
-import { agentsGroup, agentsSession, codePlace, currentGroup, currentSession, followedPlace, groups, initial, placeIn, projectPlace, reduce, roomOf, shownSession, viewPlace, type ProjectPlace } from "./ui";
+import { agentsGroup, agentsSession, codePlace, currentGroup, currentSession, escapeOf, followedPlace, groups, initial, placeIn, projectPlace, reduce, roomOf, shownSession, viewPlace, type ProjectPlace } from "./ui";
 import { useAgentsTree } from "./useAgentsTree";
 import { useConfigRoom } from "./useConfigRoom";
 import { UsagesPopup } from "./UsagesPopup";
@@ -222,6 +226,20 @@ export function App() {
   const watching = treeAt ? watchedFolders(checkout).join("\n") : "";
   const changes = changesAt(codeState.changes, projectAt?.dir);
   const changeTotals = changes && totals(changes);
+  /** What the agents wrote in the checkout on the screen, while Files or Changes shows it. */
+  const showsWrites = shows("files") || shows("changes");
+  const written = useWritten(core, showsWrites ? projectAt : null, sessions, changes, checkout.tree.entries);
+  /** Written order as its switch left it, in both views; null until it is used, and again when its setting changes. */
+  const [switched, setSwitched] = useState<boolean | null>(null);
+  useEffect(() => setSwitched(null), [page.writtenOrder]);
+  const ordered = switched ?? page.writtenOrder;
+  /** The session that the Operator chose in the bar. */
+  const [orderPick, setOrderPick] = useState<string | null>(null);
+  const inGroup = currentSession(ui)?.id ?? null;
+  const order = useMemo(() => (ordered && written ? orderOf(written, sessions, orderPick, inGroup) : null), [ordered, written, sessions, orderPick, inGroup]);
+  const transcript = ui.transcript;
+  /** The transcript's turns, which take the keys in the terminal's place. */
+  const transcriptList = useRef<HTMLDivElement>(null);
   const shellsOpen = prefs.ready && shows("shells");
   const shells = useShells({
     core,
@@ -399,14 +417,15 @@ export function App() {
   const keysToRoom = useCallback(() => {
     if (inCode) code.focus();
     else if (editingConfig) config.room.focus();
+    else if (transcript) transcriptList.current?.focus();
     else pool.current?.shown()?.focus();
-  }, [inCode, code, editingConfig, config.room]);
+  }, [inCode, code, editingConfig, config.room, transcript]);
   /** Gives the keys back to what had them: the shell, or the room. */
   const keysBack = useCallback(() => {
     if (!inShells.current || !shellTerminals.focus()) keysToRoom();
   }, [shellTerminals, keysToRoom]);
 
-  // A dialog or the search that closes gives the keys back.
+  // A dialog, the search or a transcript that closes gives the keys back, and a transcript that opens takes them.
   useEffect(() => {
     if (!ui.dialog && !ui.search) keysBack();
   }, [ui.dialog, ui.search, shown?.id, keysBack]);
@@ -650,6 +669,15 @@ export function App() {
     if (button) dispatch({ type: "dialog", dialog: { kind: "checkout", x: button.left, y: button.bottom + 4 } });
   };
 
+  /** Opens the list of the sessions that wrote in the checkout, at a point: under the name in the bar of Written order. */
+  const openWriters = (at: Point) => dispatch({ type: "dialog", dialog: { kind: "writers", x: at.x, y: at.y } });
+
+  /** Written order in Files and Changes; from Search Everywhere with neither open, it opens Files with the order on. */
+  const switchOrder = useCallback(() => {
+    if (!showsWrites) toggleView("files", true);
+    setSwitched(!showsWrites || !ordered);
+  }, [showsWrites, toggleView, ordered]);
+
   /** Selected code in the code room starts a new question about it; with none, Ask about code opens and takes the keys, or folds. */
   const askAbout = useCallback(() => {
     if (!projectAt) return;
@@ -669,6 +697,7 @@ export function App() {
     (c: Command) => {
       // With the keys in the Shells view, the terminal's commands are the shell's.
       const shell = keysInShells() ? shownShell : undefined;
+      const reading = shell === undefined && transcript !== null; // the terminal under a transcript gets nothing
       const terminal = shell === undefined ? pool.current?.shown() : shellTerminals.shown();
       switch (c.do) {
         case "addProject":
@@ -684,11 +713,12 @@ export function App() {
         case "close":
           if (shell !== undefined) return shell && close(shell);
           if (editingConfig) return void config.back();
+          if (reading) return dispatch({ type: "transcript", at: null });
           return inCode ? closeFile(code.checkout()?.active ?? null) : shown && close(shown);
         case "copy":
-          return void terminal?.copy();
+          return void (reading ? document.execCommand("copy") : terminal?.copy());
         case "paste":
-          return void terminal?.paste();
+          return void (reading || terminal?.paste());
         case "tab":
           return inCode ? code.tab(c.index) : toSession(seatOf(crew, c.index)?.id);
         case "step":
@@ -708,6 +738,12 @@ export function App() {
           return followShells(true);
         case "checkout":
           return openCheckouts();
+        case "writtenOrder":
+          return switchOrder();
+        case "orderSession": {
+          const button = document.querySelector(`.${orderSessionClass}`)?.getBoundingClientRect();
+          return button && openWriters({ x: button.left, y: button.bottom + 4 });
+        }
         case "resetLayout":
           return resetLayout();
         case "settings":
@@ -734,7 +770,7 @@ export function App() {
           return dispatch({ type: c.do });
       }
     },
-    [ui, shown, crew, members, close, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, followShells],
+    [ui, shown, crew, members, close, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, followShells, transcript, switchOrder],
   );
 
   useEffect(() => {
@@ -774,17 +810,18 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [onSettings, ui.dialog, editingConfig, config.back]);
 
-  // Esc outside the terminal goes back to the main session; a field, a view and the terminal take their own Esc first.
+  // Esc outside the terminal leaves the transcript, then goes back to the main session; a field, a view and the terminal take their own Esc first.
+  const leave = useMemo(() => escapeOf(ui), [ui]);
   useEffect(() => {
-    if (room !== "agents" || !mainId || ui.dialog) return;
+    if (!leave || ui.dialog) return;
     const onKey = (ev: KeyboardEvent) => {
       if (ev.key !== "Escape" || ev.defaultPrevented || (ev.target as Element).closest?.(".terminals, input, textarea")) return;
       takeKey(ev);
-      dispatch({ type: "session", id: mainId });
+      dispatch(leave);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [room, mainId, ui.dialog]);
+  }, [leave, ui.dialog]);
 
   // Shift pressed twice opens Search Everywhere, as in JetBrains.
   useEffect(() => {
@@ -852,6 +889,9 @@ export function App() {
         return showSetting(row.setting.def.key);
       case "action":
         return run(row.command);
+      case "output":
+        inShells.current = false; // the transcript takes the keys
+        return dispatch({ type: "transcript", at: { session: row.hit.session, turn: row.hit.turn, query: row.query } });
     }
   };
 
@@ -890,6 +930,9 @@ export function App() {
       },
     ];
   };
+
+  /** The agents' writes, as Files and Changes show them. */
+  const writes: Writes = { last: written?.last, ordered, order, onOrdered: switchOrder, onSessions: openWriters };
 
   /** A view in its slot, in a region of its own. */
   const slotView = (id: ViewId, slot: Slot): ReactNode => {
@@ -960,6 +1003,7 @@ export function App() {
               <FilesTool
                 frame={frame}
                 checkout={checkout}
+                writes={writes}
                 onOpen={(path) => {
                   dispatch({ type: "room", room: "code" });
                   void code.open(path);
@@ -979,6 +1023,7 @@ export function App() {
                 frame={frame}
                 changes={changes}
                 agents={agentsIn(projectAt.dir, sessions)}
+                writes={writes}
                 reviewing={active?.review ? active.path : null}
                 onReview={(path) => {
                   dispatch({ type: "room", room: "code" });
@@ -1061,7 +1106,7 @@ export function App() {
   );
 
   /** What the main area shows: another place draws it again after a fault. */
-  const mainPlace = [room ? ui.group : ui.view, ui.room, shown?.id ?? "", inCode ? (checkout.active ?? "") : (config.file?.path ?? "")].join("\n");
+  const mainPlace = [room ? ui.group : ui.view, ui.room, shown?.id ?? "", transcript ? "transcript" : "", inCode ? (checkout.active ?? "") : (config.file?.path ?? "")].join("\n");
   /** Reloads the page once the files with edits are saved, or after a short wait. */
   const reload = () => void savedOrLate(saveBoth(code, config.room)).finally(() => location.reload());
 
@@ -1171,7 +1216,8 @@ export function App() {
                   onReview={reviewAll}
                 />
               )}
-              <Kept className="stage" element={terminals} style={{ display: room === "agents" ? undefined : "none" }}>
+              {shown && transcript && <Transcript core={core} session={shown} at={transcript} list={transcriptList} onBack={() => dispatch({ type: "transcript", at: null })} />}
+              <Kept className="stage" element={terminals} style={{ display: room === "agents" && !transcript ? undefined : "none" }}>
                 {ui.feed && room === "agents" && !shown && group && <Empty group={group} hasProjects={ui.feed.projects.length > 0} onNew={() => openNew(group.key)} />}
                 {shown && attach[shown.id] === "lost" && <p className="lost-note">The connection to this session is lost; attaching again…</p>}
               </Kept>
@@ -1262,7 +1308,7 @@ export function App() {
               sessions: everySession,
               notes,
               settings: settingHits,
-              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode, session: !!shown, agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept }),
+              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode, session: !!shown, transcript: !!transcript, ordered: showsWrites && !!order?.session, agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept }),
             }}
             files={projectAt ? { project: projectAt.project, load: () => core.paths(projectAt.project, projectAt.dir) } : null}
             symbols={
@@ -1277,6 +1323,10 @@ export function App() {
                   }
                 : null
             }
+            output={{
+              // In a room the sessions of its Agent; on the Board and in Settings every agent's.
+              find: (query, signal) => core.output(query, (room ? members : sessions).map((s) => s.id), signal),
+            }}
             now={now}
             onChoose={choose}
             onDismiss={dismiss}
@@ -1420,6 +1470,23 @@ export function App() {
         )}
         {dialog?.kind === "viewMenu" && (
           <Menu label={`Move ${viewOf(dialog.view).title}`} caption={`Move ${viewOf(dialog.view).title} to`} at={{ x: dialog.x, y: dialog.y }} items={viewMenu(dialog.view)} onDismiss={dismiss} />
+        )}
+        {dialog?.kind === "writers" && order && (
+          <Menu
+            label="The session whose writes are numbered"
+            at={{ x: dialog.x, y: dialog.y }}
+            items={writersIn(written, sessions).map(
+              (s): MenuItem => ({
+                label: writerLabel(s, written),
+                checked: s.id === order.session?.id,
+                run: () => {
+                  dismiss();
+                  setOrderPick(s.id);
+                },
+              }),
+            )}
+            onDismiss={dismiss}
+          />
         )}
         {dialog?.kind === "sessionMenu" && about && (
           <Menu
