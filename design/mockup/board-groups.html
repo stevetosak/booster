@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>booster: the Board's groups, four ways to set them apart</title>
+<meta name="description" content="booster's Board of every Project as it is now and four ways to set the Agents band and the Projects apart, in the window's real frame, three widths and three themes, to choose from.">
+<!-- The page's own fonts, tokens and styles, in the page's order: run npm ci in frontend/ first for the fonts. -->
+<link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/rethink-sans/index.css">
+<link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/jetbrains-mono/index.css">
+<link rel="stylesheet" href="../../frontend/src/theme/tokens.css">
+<link rel="stylesheet" href="../../frontend/src/styles/base.css">
+<link rel="stylesheet" href="../../frontend/src/styles/frame.css">
+<link rel="stylesheet" href="../../frontend/src/styles/rail.css">
+<link rel="stylesheet" href="../../frontend/src/styles/tree.css">
+<link rel="stylesheet" href="../../frontend/src/styles/shells.css">
+<link rel="stylesheet" href="../../frontend/src/styles/board.css">
+<link rel="stylesheet" href="../../frontend/src/styles/notes.css">
+<link rel="stylesheet" href="../../frontend/src/styles/states.css">
+<link rel="stylesheet" href="board-groups/themes.css">
+<link rel="stylesheet" href="board-groups/page.css">
+<link rel="stylesheet" href="board-groups/ways.css">
+</head>
+<body>
+<main class="bg-page">
+  <header class="bg-intro">
+    <h1>The Board's groups</h1>
+    <p>The Board shows the Agents with their threads, then Now, then one block for each Project with open work. Today these groups run into each other. Four ways set them apart, each by its structure: a line, a column, a bar, or a second sheet. Press 0 to 4 to change the way.</p>
+    <p>Every way shows all that the Board shows now, in the same order. The four ways also take two rules from the Agents tree: at most one word at the end of a name, and no bordered pill, only the amber “waits”.</p>
+    <p>The data is one invented moment. The Agent kalfa owns two Projects, work owns five, and nobody owns ledger. booster is long, tally has only a proposed Plan, and orchard has nothing open. Two closed Tasks are in the data and on no line, as now; the session of one still stands on its Agent.</p>
+    <p><strong>From the core:</strong> no way needs more than today's answer. One thing is missing for a later wish: the Board's answer does not give a Project its repository's key, so the Board cannot say which Agent owns a Project. The Agents tree's answer can.</p>
+    <div class="bg-switches">
+      <nav id="ways" aria-label="The way to draw the Board"></nav>
+      <nav id="themes" aria-label="The theme"></nav>
+      <nav id="widths" aria-label="The window's width"></nav>
+      <nav id="extras" aria-label="What else the Board shows"></nav>
+    </div>
+    <section class="bg-about" id="about" aria-live="polite"></section>
+  </header>
+  <div class="bg-frame" id="frame"></div>
+</main>
+<script src="part5/icons.js"></script>
+<script src="board-groups/data.js"></script>
+<script src="board-groups/model.js"></script>
+<script src="board-groups/ways.js"></script>
+<script src="board-groups/board-groups.js"></script>
+</body>
+</html>
