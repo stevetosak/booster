@@ -92,7 +92,29 @@ export function groupsOf(defs: readonly SettingDef[]): string[] {
 
 /** A setting's value in use: the settings', or its default. */
 export function valueOf(def: SettingDef, settings: Readonly<Record<string, unknown>>): unknown {
-  return Object.prototype.hasOwnProperty.call(settings, def.key) ? settings[def.key] : def.default;
+  return isSet(def, settings) ? settings[def.key] : def.default;
+}
+
+/** Whether the settings name a setting, and not its default alone. */
+export function isSet(def: SettingDef, settings: Readonly<Record<string, unknown>>): boolean {
+  return Object.prototype.hasOwnProperty.call(settings, def.key);
+}
+
+/** A value as Settings names it: On, a choice's name, a number with its unit; "" for the layout, which has no one value. */
+export function valueText(def: SettingDef, value: unknown): string {
+  switch (def.control) {
+    case "switch":
+      return value === true ? "On" : "Off";
+    case "choice":
+      return def.choices.find((c) => c.value === value)?.label ?? String(value ?? "");
+    case "number":
+      return [typeof value === "number" ? value.toLocaleString("en-US") : "", def.unit].filter(Boolean).join(" ");
+    case "text":
+    case "theme":
+      return String(value ?? "");
+    case "layout":
+      return "";
+  }
 }
 
 /** The text a setting is found by: its name, its group, its key and what it does. */
@@ -119,4 +141,33 @@ export function parseNumber(def: SettingDef, text: string): { value: number } | 
   if (def.min !== undefined && n < def.min) return { fault: `at least ${def.min}` };
   if (def.max !== undefined && n > def.max) return { fault: `at most ${def.max}` };
   return { value: n };
+}
+
+/** A value for a text setting, which takes any but an empty one. */
+export function parseText(text: string): { value: string } | { fault: string } {
+  const value = text.trim();
+  return value ? { value } : { fault: "not empty" };
+}
+
+/** A number one step from the last one, within its bounds. */
+export function stepNumber(def: SettingDef, value: number, step: 1 | -1): number {
+  return Math.min(def.max ?? Infinity, Math.max(def.min ?? -Infinity, value + step));
+}
+
+/** Where a group's heading is in the scrolled list. */
+export interface GroupTop {
+  group: string;
+  top: number;
+}
+
+/**
+ * The group that the list shows, for its navigation: the one before while its
+ * heading is on the screen, since the last groups cannot reach the top; else
+ * the first whose heading is; else the one whose settings fill the screen.
+ */
+export function groupOnScreen(before: string, tops: readonly GroupTop[], from: number, height: number): string {
+  const visible = tops.filter((t) => t.top >= from && t.top < from + height).map((t) => t.group);
+  if (visible.includes(before)) return before;
+  const above = tops.filter((t) => t.top < from);
+  return visible[0] ?? above[above.length - 1]?.group ?? before;
 }

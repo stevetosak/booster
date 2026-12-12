@@ -15,6 +15,7 @@ import "./styles/states.css";
 import "./styles/code.css";
 import "./styles/diff.css";
 import "./styles/ask.css";
+import "./styles/settings.css";
 import { App } from "./App";
 import { Region } from "./Region";
 

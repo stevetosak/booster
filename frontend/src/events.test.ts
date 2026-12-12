@@ -147,7 +147,7 @@ test("the settings reach the window with the file's fault", () => {
   const { h } = handlers();
   new Events(new Core({ base: "http://127.0.0.1:1", token: "t" }, async () => ({ base: "", token: "" })), { ...h, settings: (s) => got.push(s) });
   last().open();
-  const state: SettingsState = { settings: { layout: { size: { left: 300 } } }, fault: "settings.json: line 2, column 3: invalid character" };
+  const state: SettingsState = { file: "/c/settings.json", settings: { layout: { size: { left: 300 } } }, fault: "settings.json: line 2, column 3: invalid character" };
   last().onmessage?.({ data: JSON.stringify({ type: "settings", ...state }) });
   expect(got).toEqual([state]);
 });

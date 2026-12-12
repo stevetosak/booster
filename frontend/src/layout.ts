@@ -43,6 +43,7 @@ const startOpen: Record<Place, Partial<Record<Slot, ViewId>>> = {
   board: { leftTop: "projects" },
   agents: { leftTop: "projects" },
   code: { leftTop: "files" },
+  settings: {},
 };
 
 /**
@@ -119,10 +120,10 @@ export function toggle(l: Layout, place: Place, id: ViewId, shown?: boolean): La
 
 /**
  * Moves a view to a slot: before another view of it, or at its end. It opens
- * in the place where it moved; in the other places it stays open where it was
- * open, unless its new slot shows another view there.
+ * in the place where it moved (null for none); in the other places it stays
+ * open where it was open, unless its new slot shows another view there.
  */
-export function move(l: Layout, place: Place, id: ViewId, to: Slot, before: ViewId | null = null): Layout {
+export function move(l: Layout, place: Place | null, id: ViewId, to: Slot, before: ViewId | null = null): Layout {
   const from = slotOf(l, id);
   const inSlots = { ...l.slots, [from]: l.slots[from].filter((x) => x !== id) };
   const list = inSlots[to].filter((x) => x !== id);

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import schema from "../../internal/settings/schema.json";
-import { groupsOf, matches, parseNumber, readSchema, valueOf } from "./settingDefs";
+import { groupOnScreen, groupsOf, isSet, matches, parseNumber, parseText, readSchema, stepNumber, valueOf, valueText } from "./settingDefs";
 
 const defs = readSchema(schema);
 const def = (key: string) => defs.find((d) => d.key === key)!;
@@ -53,4 +53,36 @@ test("a number must be whole and within its bounds", () => {
   expect(parseNumber(size, "")).toEqual({ fault: "a whole number" });
   expect(parseNumber(size, "4")).toEqual({ fault: "at least 8" });
   expect(parseNumber(size, "40")).toEqual({ fault: "at most 32" });
+});
+
+test("a value shows as Settings names it", () => {
+  expect(valueText(def("editor.autosave"), true)).toBe("On");
+  expect(valueText(def("editor.autosave"), false)).toBe("Off");
+  expect(valueText(def("sessions.kind"), "claude")).toBe("Claude Code");
+  expect(valueText(def("terminal.scrollback"), 10000)).toBe("10,000 lines");
+  expect(valueText(def("theme"), "mine")).toBe("mine");
+  expect(valueText(def("layout"), {})).toBe("");
+});
+
+test("a setting is set only when the settings name it", () => {
+  expect(isSet(def("editor.autosave"), {})).toBe(false);
+  expect(isSet(def("editor.autosave"), { "editor.autosave": true })).toBe(true);
+});
+
+test("a text is not empty, and a number steps within its bounds", () => {
+  expect(parseText("  a ")).toEqual({ value: "a" });
+  expect(parseText("  ")).toEqual({ fault: "not empty" });
+  const size = def("terminal.fontSize");
+  expect(stepNumber(size, 14, 1)).toBe(15);
+  expect(stepNumber(size, 32, 1)).toBe(32);
+  expect(stepNumber(size, 8, -1)).toBe(8);
+});
+
+test("the group on the screen stays while its heading shows", () => {
+  const tops = [{ group: "a", top: 0 }, { group: "b", top: 500 }, { group: "c", top: 600 }];
+  expect(groupOnScreen("a", tops, 0, 400)).toBe("a");
+  expect(groupOnScreen("a", tops, 300, 400)).toBe("b");
+  expect(groupOnScreen("c", tops, 300, 400)).toBe("c"); // the last one, which cannot reach the top
+  expect(groupOnScreen("c", tops, 100, 300)).toBe("a"); // its settings fill the screen
+  expect(groupOnScreen("a", [], 0, 400)).toBe("a");
 });

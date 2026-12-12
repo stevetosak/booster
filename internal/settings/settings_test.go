@@ -66,8 +66,8 @@ const layout = `{"slots":{"rightTop":["files"]},"size":{"left":300}}`
 
 func TestNoFileIsEmpty(t *testing.T) {
 	s, path := open(t)
-	if st := s.State(); string(st.Settings) != "{}" || st.Fault != "" {
-		t.Fatalf("State = %s %q", st.Settings, st.Fault)
+	if st := s.State(); string(st.Settings) != "{}" || st.File != path || st.Fault != "" {
+		t.Fatalf("State = %s %q %q; want the file's path", st.Settings, st.File, st.Fault)
 	}
 	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("a file was made before the first change: %v", err)

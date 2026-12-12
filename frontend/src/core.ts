@@ -366,10 +366,11 @@ export interface AskThread {
 /** A change of a checkout's thread: the whole thread (none when the checkout has none), or text an answer grows by. */
 export type AskEvent = { type: "thread"; thread?: AskThread } | { type: "text"; turn: number; text: string };
 
-/** A call the core answered with an error, with its HTTP status. */
 /** The Operator's settings as the core keeps them, and why the file on the disk is not in use when it is not. */
 export interface SettingsState {
   settings: Record<string, unknown>;
+  /** The settings file's path. */
+  file: string;
   fault?: string;
 }
 
@@ -396,6 +397,7 @@ export interface ThemesState {
   faults?: ThemeFault[];
 }
 
+/** A call the core answered with an error, with its HTTP status. */
 export class CoreError extends Error {
   constructor(
     message: string,

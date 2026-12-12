@@ -37,19 +37,14 @@ import getTextmateServiceOverride from "@codingame/monaco-vscode-textmate-servic
 import getThemeServiceOverride from "@codingame/monaco-vscode-theme-service-override";
 import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker.js?worker";
 import TextMateWorker from "@codingame/monaco-vscode-textmate-service-override/worker?worker";
+import type { JsonSchema } from "../configFiles";
 import { findUsagesId } from "./navigation";
-import { themeName, type Theme } from "./theme";
+import { onTheme, pageTheme, themeName, type Theme } from "./theme";
 
 const workers: Record<string, new () => Worker> = {
   editorWorkerService: EditorWorker,
   TextMateWorker,
 };
-
-export interface EditorLook {
-  theme: Theme;
-  fontFamily: string;
-  fontSize: number;
-}
 
 let started: Promise<void> | null = null;
 
@@ -62,12 +57,6 @@ let opener: OpenEditor = async () => undefined;
 
 export function setOpener(open: OpenEditor): void {
   opener = open;
-}
-
-/** A schema that the JSON features check the files that fileMatch names against. */
-export interface JsonSchema {
-  fileMatch: string[];
-  schema: unknown;
 }
 
 /** The user configuration: written whole at each change, since the service takes a whole file. */
@@ -95,9 +84,8 @@ function registerTheme(theme: Theme): { id: string; ext: RegisterLocalExtensionR
   return { id, ext };
 }
 
-/** The editor takes a new theme; before the services start, the start's look holds. */
-export async function setEditorTheme(theme: Theme): Promise<void> {
-  if (!started) return;
+/** The editor takes a new theme, once its services run. */
+async function setTheme(theme: Theme): Promise<void> {
   await started;
   const { id, ext } = registerTheme(theme);
   await ext.whenReady();
@@ -116,13 +104,26 @@ export async function setJsonSchemas(schemas: JsonSchema[]): Promise<void> {
   await updateUserConfiguration(JSON.stringify(config));
 }
 
-/** Starts the editor's services; every caller waits for the same start, with the first caller's look. */
-export function startEditor(look: EditorLook): Promise<void> {
-  started ??= start(look);
+/** Starts the editor's services with the page's look, from its tokens; every caller waits for the same start. */
+export function startEditor(): Promise<void> {
+  if (!started) {
+    started = start();
+    onTheme(setTheme);
+  }
   return started;
 }
 
-async function start({ theme, fontFamily, fontSize }: EditorLook): Promise<void> {
+/** A CSS length in px; rem counts the page's root font size. */
+function px(length: string): number {
+  const n = parseFloat(length);
+  if (length.endsWith("rem")) return n * parseFloat(getComputedStyle(document.documentElement).fontSize);
+  return Number.isFinite(n) ? n : 14;
+}
+
+async function start(): Promise<void> {
+  const style = getComputedStyle(document.documentElement);
+  const fontFamily = style.getPropertyValue("--font-code").trim();
+  const fontSize = px(style.getPropertyValue("--text-code").trim());
   window.MonacoEnvironment = {
     getWorker(_id: string, label: string) {
       const W = workers[label];
@@ -131,7 +132,7 @@ async function start({ theme, fontFamily, fontSize }: EditorLook): Promise<void>
     },
   };
   // A theme comes as an extension's file, as VS Code's own themes do.
-  const { id, ext } = registerTheme(theme);
+  const { id, ext } = registerTheme(pageTheme());
   themeExt = ext;
   // The editor measures its font; one that is not loaded yet gives it wrong widths.
   const family = fontFamily.split(",")[0].trim();

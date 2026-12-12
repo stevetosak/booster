@@ -1,4 +1,4 @@
-import { Bot, ChevronDown, CodeXml, GitBranch, Hand, NotebookPen, Search, SquareKanban } from "lucide-react";
+import { Bot, ChevronDown, CodeXml, GitBranch, Hand, NotebookPen, Search, Settings, SquareKanban } from "lucide-react";
 import { keepFocus } from "./input";
 import type { Group } from "./model";
 import type { Room } from "./ui";
@@ -12,25 +12,28 @@ export interface Rooms {
 }
 
 interface Props {
-  /** The group on the screen; null on the Board. */
-  group: Group | null;
+  /** The group on the screen, or the place that is of no group. */
+  place: Group | "board" | "settings";
   branch: string;
   /** How many agents wait for the Operator, in every Project. */
   waiting: number;
-  /** The room switch; none on the Board and in Folders. */
+  /** The room switch; none on the Board, in Settings and in Folders. */
   rooms: Rooms | null;
   onSwitch(): void;
   onSearch(): void;
   onNote(): void;
   onNextWaiting(): void;
+  /** Opens Settings, or goes back from it. */
+  onSettings(): void;
 }
 
 /**
- * The top bar: where the window is (the Board, or a Project with its branch),
- * the Project's two rooms, and on the right Search Everywhere, a new note and
- * the waiting agents.
+ * The top bar: where the window is (the Board, Settings, or a Project with its
+ * branch), the Project's two rooms, and on the right Search Everywhere, a new
+ * note, the waiting agents and Settings.
  */
-export function TopBar({ group, branch, waiting, rooms, onSwitch, onSearch, onNote, onNextWaiting }: Props) {
+export function TopBar({ place, branch, waiting, rooms, onSwitch, onSearch, onNote, onNextWaiting, onSettings }: Props) {
+  const group = typeof place === "string" ? null : place;
   return (
     <header className="topbar" onMouseDown={keepFocus}>
       <div className="left">
@@ -47,6 +50,11 @@ export function TopBar({ group, branch, waiting, rooms, onSwitch, onSearch, onNo
               </span>
             )}
           </>
+        ) : place === "settings" ? (
+          <span className="place-title">
+            <Settings />
+            <strong>Settings</strong>
+          </span>
         ) : (
           <span className="place-title">
             <SquareKanban />
@@ -73,6 +81,10 @@ export function TopBar({ group, branch, waiting, rooms, onSwitch, onSearch, onNo
             <kbd>Ctrl+Shift+J</kbd>
           </button>
         )}
+        <button className="icon-btn" type="button" aria-pressed={place === "settings"} title="Settings (Ctrl+,)" onClick={onSettings}>
+          <Settings />
+          <span className="visually-hidden">Settings</span>
+        </button>
       </div>
     </header>
   );

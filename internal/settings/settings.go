@@ -31,6 +31,7 @@ var (
 // disk is not in use when it is not.
 type State struct {
 	Settings json.RawMessage `json:"settings"`
+	File     string          `json:"file"` // the settings file's path
 	Fault    string          `json:"fault,omitempty"`
 }
 
@@ -205,7 +206,7 @@ func (s *Store) setFault(fault string) bool {
 }
 
 func (s *Store) state() State {
-	return State{Settings: s.good.compact(), Fault: s.fault}
+	return State{Settings: s.good.compact(), File: s.path, Fault: s.fault}
 }
 
 // publish gives the State to each subscriber; only the newest counts.

@@ -10,10 +10,11 @@ import { useNow } from "./clock";
 import { checkoutOf, emptyCheckout, isOutside, watchedFolders, type OpenFile } from "./code";
 import { CodeRoom, monacoEditors, type Spot } from "./codeRoom";
 import { CodeView } from "./CodeView";
+import { configPlace, settingsFile } from "./configFiles";
 import { Core, CoreError, readParams, type AskQuote, type Kind, type Session, type ThemesState } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog, SendDialog } from "./dialogs";
 import { Events } from "./events";
-import type { Row } from "./everywhere";
+import type { Row, SettingHit } from "./everywhere";
 import { FilesTool } from "./FilesTool";
 import { noFind, type FindState } from "./find";
 import { FindInFiles } from "./FindInFiles";
@@ -34,10 +35,12 @@ import { Region } from "./Region";
 import { SearchBar } from "./SearchBar";
 import { SearchEverywhere } from "./SearchEverywhere";
 import { Settings } from "./settings";
-import { pageSettings } from "./pageSettings";
+import { pageSettings, settingDefs } from "./pageSettings";
+import { valueOf, valueText } from "./settingDefs";
+import { SettingsFile } from "./SettingsFile";
+import { SettingsPlace } from "./SettingsPlace";
 import { applyTheme, chosenTheme } from "./theme/apply";
-import { pageTheme } from "./editor/theme";
-import { setEditorTheme } from "./editor/monaco";
+import { themeEditor } from "./editor/theme";
 import { BottomPanel, PanelButtons, Side, Stripe, useSlotDrag, type FrameOf, type SlotPlace, type ViewCommands } from "./Slots";
 import { StatusBar } from "./StatusBar";
 import { SwitchProject } from "./SwitchProject";
@@ -47,6 +50,7 @@ import { beside, tabMenu, Tabs, type TabCommand } from "./Tabs";
 import { setCurrentLook, terminalTheme, type AttachState, type TerminalLook } from "./terminal";
 import { TopBar } from "./TopBar";
 import { chosenOf, codePlace, currentGroup, currentSession, groups, initial, projectPlace, reduce, roomOf, shownSession, viewPlace, type ProjectPlace } from "./ui";
+import { useConfigRoom } from "./useConfigRoom";
 import { UsagesPopup } from "./UsagesPopup";
 import { slotNames, slots, viewOf, type Slot, type ViewId } from "./views";
 
@@ -98,7 +102,7 @@ function storedDraft(): Draft {
 
 /**
  * The window: the top bar, the views in their slots on both sides and in the
- * bottom panel, and the Board of every Project or a Project's room: its
+ * bottom panel, and the Board of every Project, Settings, or a Project's room: its
  * sessions as tabs with the chosen session's terminal, or the code of that
  * session's checkout; the status bar below. Closing the window leaves the
  * sessions running in the core.
@@ -143,7 +147,13 @@ export function App() {
   const shown = shownSession(ui);
   const group = currentGroup(ui);
   const notes = ui.feed?.notes ?? [];
-  const inCode = roomOf(ui) === "code";
+  const room = roomOf(ui);
+  const inCode = room === "code";
+  const onBoard = ui.view === "board";
+  const onSettings = ui.view === "settings";
+  /** The files that Settings edits, and the one on the screen. */
+  const config = useConfigRoom(core, onSettings, themes);
+  const editingConfig = config.file !== null;
   /** The checkout the code room shows, while it is on the screen. */
   const codeAt = codePlace(ui);
   /** The checkout of the Project on the screen, in either room, and its changes once the core sent them. */
@@ -172,8 +182,14 @@ export function App() {
       unreachable: setUnreachable,
       files: (changes) => code.changed(changes),
       changes: (changes) => code.changes(changes),
-      settings: (state) => settings.take(state),
-      themes: setThemes,
+      settings: (state) => {
+        settings.take(state);
+        config.room.changed({ dir: configPlace.dir, all: true });
+      },
+      themes: (state) => {
+        setThemes(state);
+        config.room.changed({ dir: configPlace.dir, all: true });
+      },
     });
     events.current = e;
     return () => e.close();
@@ -182,7 +198,7 @@ export function App() {
   // The theme on the page, then in the editor and the terminals, which read it from the page.
   useLayoutEffect(() => {
     applyTheme(document.documentElement, theme);
-    setEditorTheme(pageTheme()).catch((e: unknown) => setError(`The editor cannot take the theme ${theme?.name ?? ""}: ${e instanceof Error ? e.message : String(e)}`));
+    themeEditor().catch((e: unknown) => setError(`The editor cannot take the theme ${theme?.name ?? ""}: ${e instanceof Error ? e.message : String(e)}`));
   }, [theme]);
 
   useLayoutEffect(() => {
@@ -191,7 +207,9 @@ export function App() {
     else setCurrentLook(look);
   }, [theme, page.terminalFontSize, page.scrollback]);
 
-  useEffect(() => code.setPrefs({ autosave: page.autosave, serverIdle: page.serverIdle }), [code, page.autosave, page.serverIdle]);
+  useEffect(() => {
+    for (const r of [code, config.room]) r.setPrefs({ autosave: page.autosave, serverIdle: page.serverIdle });
+  }, [code, config.room, page.autosave, page.serverIdle]);
 
   useEffect(() => {
     const p = new TerminalPool(terminals, core, wails, (id, s) => setAttach((all) => ({ ...all, [id]: s })));
@@ -211,8 +229,8 @@ export function App() {
         return true;
       },
     };
-    return wails.onShellKey((key) => routeShellKey(key, [{ take: (k) => code.edit(k) }, terminal], (k) => document.execCommand(k)));
-  }, [code, shownKind]);
+    return wails.onShellKey((key) => routeShellKey(key, [{ take: (k) => code.edit(k) || config.room.edit(k) }, terminal], (k) => document.execCommand(k)));
+  }, [code, config.room, shownKind]);
 
   useLayoutEffect(() => {
     pool.current?.sync(ui.feed?.sessions.map((s) => s.id) ?? [], shown?.id ?? null);
@@ -246,15 +264,18 @@ export function App() {
   }, [projectAt?.project, projectAt?.dir]);
 
   // Edits are saved before the window closes, and when it loses the keys.
-  useEffect(() => wails.onClosing(() => code.saveEvery()), [code]);
+  useEffect(() => wails.onClosing(() => saveBoth(code, config.room)), [code, config.room]);
   useEffect(() => {
-    const save = () => void code.saveAll();
+    const save = () => {
+      code.blurred();
+      config.room.blurred();
+    };
     window.addEventListener("blur", save);
     return () => {
       window.removeEventListener("blur", save);
       code.dispose();
     };
-  }, [code]);
+  }, [code, config.room]);
 
   // Recent keeps the files that the code room shows.
   // A file outside the checkout is a library's, as a definition leads to one: not the Operator's own.
@@ -288,8 +309,9 @@ export function App() {
   /** Gives the keys back to the program, or to the editor. */
   const keysBack = useCallback(() => {
     if (inCode) code.focus();
+    else if (editingConfig) config.room.focus();
     else pool.current?.shown()?.focus();
-  }, [inCode, code]);
+  }, [inCode, code, editingConfig, config.room]);
 
   // A dialog or the search that closes gives the keys back.
   useEffect(() => {
@@ -326,6 +348,27 @@ export function App() {
     [layout, slotPlace, projectAt, changeLayout],
   );
   const resetLayout = useCallback(() => writeSetting(settings.remove("layout")), [settings, writeSetting]);
+  /** Edits a file of the config folder in Settings, over whatever the window shows. */
+  const openConfig = useCallback(
+    (path: string) => {
+      dispatch({ type: "settings", open: true });
+      attempt(config.open(path));
+    },
+    [config.open, attempt],
+  );
+  /** Makes a theme from another, puts it in use and opens its file. */
+  const makeTheme = (from: string, name: string) =>
+    attempt(
+      core.makeTheme(from, name).then(({ id, path }) => {
+        writeSetting(settings.set("theme", id));
+        openConfig(path);
+      }),
+    );
+  /** Shows a setting in the list of Settings. */
+  const showSetting = (key: string) => {
+    void config.back();
+    dispatch({ type: "settings", open: true, setting: key });
+  };
   /** The + of the tab strip, which New session drops from while it is on the screen. */
   const newButton = useRef<HTMLButtonElement>(null);
   const openNew = useCallback((groupName: string, dir?: string) => {
@@ -485,6 +528,7 @@ export function App() {
         case "rename":
           return shown && dispatch({ type: "dialog", dialog: { kind: "rename", session: shown.id } });
         case "close":
+          if (editingConfig) return void config.back();
           return inCode ? closeFile(code.checkout()?.active ?? null) : shown && close(shown.id);
         case "copy":
           return void pool.current?.shown()?.copy();
@@ -497,13 +541,17 @@ export function App() {
         case "travel":
           return code.travel(c.step);
         case "save":
-          return void code.saveAll();
+          return void (inCode ? code : config.room).saveAll();
         case "room":
           return dispatch({ type: "room" });
         case "view":
           return c.view === "ask" ? askAbout() : toggleView(c.view);
         case "resetLayout":
           return resetLayout();
+        case "settings":
+          return dispatch({ type: "settings" });
+        case "settingsFile":
+          return openConfig(settingsFile);
         case "change":
           return code.change(c.step);
         case "edit":
@@ -523,7 +571,7 @@ export function App() {
           return dispatch({ type: c.do });
       }
     },
-    [ui, shown, close, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, askAbout],
+    [ui, shown, close, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout],
   );
 
   useEffect(() => {
@@ -532,8 +580,8 @@ export function App() {
       if (!c) return;
       // In a dialog's field the browser's own copy and paste work.
       if (ui.dialog && (c.do === "copy" || c.do === "paste")) return;
-      // The terminal's keys belong to the editor in the code room, and Ctrl+S to the program in a terminal.
-      if (inCode ? ["copy", "paste", "rename"].includes(c.do) : c.do === "save") return;
+      // The terminal's keys belong to an editor on the screen, and Ctrl+S to the program in a terminal.
+      if (inCode || editingConfig ? ["copy", "paste", "rename"].includes(c.do) : c.do === "save") return;
       // Ctrl+E is the program's in a terminal; in Recent the key that opened it moves down.
       if (c.do === "recent" && ((!inCode && !ev.shiftKey) || ui.dialog?.kind === "recent")) return;
       // F7 and F4 are the window's only in a review, back and forward only in the code room.
@@ -545,7 +593,19 @@ export function App() {
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [run, ui.dialog, inCode, code]);
+  }, [run, ui.dialog, inCode, editingConfig, code]);
+
+  // Esc leaves the file that Settings edits, then Settings; a field, a menu and the editor take their own Esc first.
+  useEffect(() => {
+    if (!onSettings || ui.dialog) return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key !== "Escape" || ev.defaultPrevented) return;
+      if (editingConfig) void config.back();
+      else dispatch({ type: "settings", open: false });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onSettings, ui.dialog, editingConfig, config.back]);
 
   // Shift pressed twice opens Search Everywhere, as in JetBrains.
   useEffect(() => {
@@ -557,10 +617,9 @@ export function App() {
   }, [doubleShift, ui.dialog]);
 
   const all = groups(ui);
-  const onBoard = ui.view === "board";
   const sessions = ui.feed?.sessions ?? [];
   const counts = stateCounts(sessions);
-  const place = group && !onBoard ? placeOf(group, currentSession(ui)) : { branch: "", dir: "" };
+  const place = group && room ? placeOf(group, currentSession(ui)) : { branch: "", dir: "" };
   const active = checkout.files.find((f) => f.path === checkout.active);
   const dialog = ui.dialog;
   const about = dialog && "session" in dialog ? ui.feed?.sessions.find((s) => s.id === dialog.session) : undefined;
@@ -581,9 +640,17 @@ export function App() {
   const nextWaiting = () => dispatch({ type: "nextWaiting" });
   const toBoard = () => dispatch({ type: "view", view: "board", open: true });
   const now = new Date();
+  /** The path of a file of the config folder, as the window names it. */
+  const configPath = (path: string) => shortHome(`${prefs.file.slice(0, prefs.file.lastIndexOf("/"))}/${path}`);
+  const settingHits = settingDefs.map((def): SettingHit => {
+    const value = valueOf(def, prefs.settings);
+    return { def, value: def.control === "theme" ? (theme?.name ?? "") : valueText(def, value), ...(def.control === "switch" ? { on: value === true } : {}) };
+  });
 
   /** Opens what Search Everywhere found. */
   const choose = (row: Row) => {
+    // A switch flips where it is found: the popup stays, and shows its new state.
+    if (row.kind === "setting" && row.setting.on !== undefined) return writeSetting(settings.set(row.setting.def.key, !row.setting.on));
     dismiss();
     switch (row.kind) {
       case "project":
@@ -598,6 +665,8 @@ export function App() {
         if (!row.note.sent) return dispatch({ type: "dialog", dialog: { kind: "note", note: row.note.id } });
         toBoard();
         return dispatch({ type: "notesPane", shown: true });
+      case "setting":
+        return showSetting(row.setting.def.key);
       case "action":
         return run(row.command);
     }
@@ -607,9 +676,11 @@ export function App() {
   const slotsAt: SlotPlace | null = prefs.ready ? { layout, place: slotPlace, project: !!projectAt } : null;
   const badges = { changes: changeTotals?.files ?? 0 };
   const openViewMenu = (view: ViewId, at: { x: number; y: number }) => dispatch({ type: "dialog", dialog: { kind: "viewMenu", view, x: at.x, y: at.y } });
+  /** Where a moved view opens: none in Settings, where it is moved for the other places. */
+  const opensAt = onSettings ? null : slotPlace;
   const viewCommands: ViewCommands = { onToggle: (id) => toggleView(id), onMenu: openViewMenu };
   const slotDrag = useSlotDrag(
-    (id, to, before) => changeLayout(moveView(layout, slotPlace, id, to, before)),
+    (id, to, before) => changeLayout(moveView(layout, opensAt, id, to, before)),
     (size: Partial<Sizes>) => changeLayout(resize(layout, size)),
   );
   /** The menu of a view: the slots it moves to, its own ticked, and Reset the layout. */
@@ -622,7 +693,7 @@ export function App() {
           checked: slot === here,
           run: () => {
             dismiss();
-            if (slot !== here) changeLayout(moveView(layout, slotPlace, id, slot));
+            if (slot !== here) changeLayout(moveView(layout, opensAt, id, slot));
           },
         }),
       ),
@@ -654,7 +725,7 @@ export function App() {
             <Rail
               frame={frame}
               groups={ui.feed ? all : null}
-              current={onBoard ? "board" : ui.group}
+              current={onBoard ? "board" : onSettings ? null : ui.group}
               notes={openCounts(notes)}
               onBoard={toBoard}
               onSelect={(key) => dispatch({ type: "group", key })}
@@ -737,20 +808,20 @@ export function App() {
   );
 
   /** What the main area shows: another place draws it again after a fault. */
-  const mainPlace = [onBoard ? "board" : ui.group, ui.room, shown?.id ?? "", inCode ? (checkout.active ?? "") : ""].join("\n");
+  const mainPlace = [room ? ui.group : ui.view, ui.room, shown?.id ?? "", inCode ? (checkout.active ?? "") : (config.file?.path ?? "")].join("\n");
   /** Reloads the page once the files with edits are saved, or after a short wait. */
-  const reload = () => void savedOrLate(code).finally(() => location.reload());
+  const reload = () => void savedOrLate(saveBoth(code, config.room)).finally(() => location.reload());
 
   return (
     <>
       <div className="window" {...slotDrag.handlers}>
         <Region name="The top bar" line frame={(view) => <header className="topbar">{view}</header>}>
           <TopBar
-            group={onBoard ? null : group}
+            place={onSettings ? "settings" : onBoard || !group ? "board" : group}
             branch={place.branch}
             waiting={counts.waiting}
             rooms={
-              !onBoard && group?.project
+              room && group?.project
                 ? { room: ui.room, waiting: stateCounts(group.sessions).waiting, changed: changeTotals?.files ?? 0, onRoom: (room) => dispatch({ type: "room", room }) }
                 : null
             }
@@ -758,6 +829,7 @@ export function App() {
             onSearch={() => dispatch({ type: "dialog", dialog: { kind: "everywhere" } })}
             onNote={openNote}
             onNextWaiting={nextWaiting}
+            onSettings={() => dispatch({ type: "settings" })}
           />
         </Region>
         <div className="middle">
@@ -771,6 +843,11 @@ export function App() {
             {prefs.fault && (
               <p className="banner settings-fault" role="alert">
                 The settings file has a fault, so the window keeps the last good settings and saves no change until it is fixed. {prefs.fault}
+                {config.file?.path !== settingsFile && (
+                  <button className="btn sm" type="button" onClick={() => openConfig(settingsFile)}>
+                    Open the file
+                  </button>
+                )}
               </p>
             )}
               {error && (
@@ -796,7 +873,36 @@ export function App() {
                   onStartNote={(note) => dispatch({ type: "dialog", dialog: { kind: "new", group: note.project, note: note.id } })}
                 />
               )}
-              {!onBoard && !inCode && group && (
+              {onSettings && config.file && (
+                <SettingsFile
+                  file={config.file}
+                  path={configPath(config.file.path)}
+                  editor={config.editor}
+                  host={config.host}
+                  onBack={() => void config.back()}
+                  onTakeDisk={() => void config.room.takeDisk(config.file!.path)}
+                  onKeepMine={() => void config.room.keepMine(config.file!.path)}
+                  onDiscard={() => config.room.discard(config.file!.path)}
+                />
+              )}
+              {onSettings && !config.file && prefs.ready && (
+                <SettingsPlace
+                  defs={settingDefs}
+                  settings={prefs.settings}
+                  file={shortHome(prefs.file)}
+                  themes={themes}
+                  theme={theme}
+                  layout={layout}
+                  at={ui.setting}
+                  onSet={(key, value) => writeSetting(settings.set(key, value))}
+                  onDefault={(key) => writeSetting(settings.remove(key))}
+                  onViewMenu={openViewMenu}
+                  onResetLayout={resetLayout}
+                  onMakeTheme={makeTheme}
+                  onOpen={openConfig}
+                />
+              )}
+              {room === "agents" && group && (
                 <Tabs
                   group={group}
                   current={shown?.id ?? null}
@@ -814,8 +920,8 @@ export function App() {
                   onReview={reviewAll}
                 />
               )}
-              <Kept className="stage" element={terminals} style={{ display: onBoard || inCode ? "none" : undefined }}>
-                {ui.feed && !onBoard && !shown && group && <Empty group={group} hasProjects={ui.feed.projects.length > 0} onNew={() => openNew(group.key)} />}
+              <Kept className="stage" element={terminals} style={{ display: room === "agents" ? undefined : "none" }}>
+                {ui.feed && room === "agents" && !shown && group && <Empty group={group} hasProjects={ui.feed.projects.length > 0} onNew={() => openNew(group.key)} />}
                 {shown && attach[shown.id] === "lost" && <p className="lost-note">The connection to this session is lost; attaching again…</p>}
               </Kept>
               <section className="code-room" aria-label="The code room" style={{ display: inCode ? undefined : "none" }}>
@@ -858,12 +964,12 @@ export function App() {
             place={
               onBoard
                 ? { board: true, counts: ui.feed && { projects: ui.feed.projects.length, sessions: sessions.length } }
-                : { board: false, branch: place.branch, dir: shortHome(place.dir) }
+                : { board: false, branch: place.branch, dir: onSettings ? configPath(config.file?.path ?? settingsFile) : shortHome(place.dir) }
             }
             working={counts.working}
             waiting={counts.waiting}
             lost={!connected}
-            code={inCode ? code : null}
+            code={inCode ? code : editingConfig ? config.room : null}
             onCopy={(text) => void wails.copy(text)}
             onBoard={toBoard}
             onNextWaiting={nextWaiting}
@@ -902,7 +1008,8 @@ export function App() {
               groups: all,
               sessions,
               notes,
-              actions: actionsAt({ group: !onBoard && !!group, project: !onBoard && !!group?.project, code: inCode, session: !!shown, file: inCode && !!checkout.active }),
+              settings: settingHits,
+              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode, session: !!shown, file: inCode && !!checkout.active }),
             }}
             files={projectAt ? { project: projectAt.project, load: () => core.paths(projectAt.project, projectAt.dir) } : null}
             symbols={
@@ -1085,9 +1192,14 @@ export function App() {
 /** How long the window waits for the saves before it reloads. */
 const saveLimit = 2000;
 
-/** The saves of every file with edits, or the save limit, whichever comes first. */
-function savedOrLate(code: CodeRoom): Promise<void> {
-  return Promise.race([code.saveEvery(), new Promise<void>((done) => setTimeout(done, saveLimit))]);
+/** The saves of every file with edits, the checkouts' and the config folder's. */
+async function saveBoth(code: CodeRoom, config: CodeRoom): Promise<void> {
+  await Promise.all([code.saveEvery(), config.saveEvery()]);
+}
+
+/** The end of the saves, or the save limit, whichever comes first. */
+function savedOrLate(saves: Promise<void>): Promise<void> {
+  return Promise.race([saves, new Promise<void>((done) => setTimeout(done, saveLimit))]);
 }
 
 /** Why a file's edits cannot be saved now. */

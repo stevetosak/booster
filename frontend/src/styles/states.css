@@ -13,6 +13,7 @@
 .banner .btn { margin-left: auto; height: 28px; }
 /* A fault of the settings file names each place on a line of its own. */
 .banner.settings-fault { display: block; white-space: pre-line; }
+.banner.settings-fault .btn { height: 24px; margin-left: var(--space-xs); vertical-align: baseline; }
 .lost-note { position: absolute; right: var(--space-sm); top: var(--space-sm); z-index: var(--z-raised); padding: var(--space-2xs) var(--space-sm); border-radius: var(--radius-ctl); background: var(--color-paper-3); color: var(--color-ink-2); }
 
 /* A part of the window that failed to draw: what failed, Try again and Reload the window. */

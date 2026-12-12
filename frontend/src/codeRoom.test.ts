@@ -386,6 +386,7 @@ test("with the autosave off, an edit waits for Ctrl+S, also when the editor lose
   texts.type("a.go", "mine");
   vi.advanceTimersByTime(idleSave * 2);
   texts.events.blur();
+  r.blurred(); // the window lost the keys
   vi.useRealTimers();
   await settle();
   expect(disk.saves).toEqual([]);

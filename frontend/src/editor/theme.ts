@@ -40,6 +40,19 @@ export function pageTheme(): Theme {
   });
 }
 
+/** How the editor takes a new theme; none before its services start. */
+let take: ((theme: Theme) => Promise<void>) | null = null;
+
+/** The editor's services say how they take a theme, once they start: the page then needs no import of theirs, which are large. */
+export function onTheme(taker: (theme: Theme) => Promise<void>): void {
+  take = taker;
+}
+
+/** Gives the editor the page's theme as it is now; before it starts, its start reads the page. */
+export async function themeEditor(): Promise<void> {
+  await take?.(pageTheme());
+}
+
 export function themeOf(read: TokenReader): Theme {
   const c = (name: string) => {
     const hex = cssToHex(read(name));

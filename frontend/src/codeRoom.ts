@@ -177,7 +177,8 @@ export type Closed = "closed" | "unsaved";
 /** How long after the last edit an edit is saved, when nothing else saved it. */
 export const idleSave = 15_000;
 
-type Files = Pick<Core, "listFiles" | "readFile" | "outsideFile" | "saveFile" | "baseText">;
+/** A checkout's files, as the room reads and saves them. */
+export type CheckoutFiles = Pick<Core, "listFiles" | "readFile" | "outsideFile" | "saveFile" | "baseText">;
 
 const keyOf = (dir: string, path: string) => `${dir}\n${path}`;
 
@@ -203,7 +204,7 @@ export class CodeRoom {
   private prefs = { autosave: true, serverIdle: idleStop };
 
   constructor(
-    private readonly core: Files,
+    private readonly core: CheckoutFiles,
     private readonly loadEditor: EditorLoader,
   ) {}
 
@@ -411,6 +412,11 @@ export class CodeRoom {
     this.readFolders(place);
   }
 
+  /** The editor or the window lost the keys: the edits are saved, unless the Operator saves them alone. */
+  blurred(): void {
+    if (this.prefs.autosave) void this.saveAll();
+  }
+
   /** Saves every file of a checkout that holds edits and may be saved now. */
   async saveAll(dir = this.place?.dir): Promise<void> {
     if (dir === undefined) return;
@@ -475,9 +481,7 @@ export class CodeRoom {
         this.idle = setTimeout(() => void this.saveAll(), idleSave);
       }
     },
-    blur: () => {
-      if (this.prefs.autosave) void this.saveAll();
-    },
+    blur: () => this.blurred(),
     cursor: () => {
       const c = this.texts?.cursor() ?? null;
       const r = this.texts?.reviewPlace() ?? null;
@@ -724,6 +728,14 @@ export function monacoEditors(core: Pick<Core, "languages" | "lspURL" | "readFil
   return async (host, events) => {
     const { createEditors } = await import("./editor/Editors");
     return createEditors(host, events, core);
+  };
+}
+
+/** The editor of the Settings place's files, loaded as the code room's is; themes gives the ids of the themes there are. */
+export function configEditor(themes: () => readonly string[]): EditorLoader {
+  return async (host, events) => {
+    const { createConfigEditor } = await import("./editor/ConfigEditor");
+    return createConfigEditor(host, events, themes);
   };
 }
 

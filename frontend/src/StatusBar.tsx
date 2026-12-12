@@ -7,12 +7,12 @@ import { keepFocus } from "./input";
 import { StateMark } from "./StateMark";
 
 interface Props {
-  /** The Board with its counts (none before the first feed), or a group with its branch and folder. */
+  /** The Board with its counts (none before the first feed), or the branch and the path of what shows: a group's folder, or the settings file. */
   place: { board: true; counts: { projects: number; sessions: number } | null } | { board: false; branch: string; dir: string };
   working: number;
   waiting: number;
   lost: boolean;
-  /** The code room on the screen, for the cursor's place and the file's language server. */
+  /** The code room on the screen, or the file that Settings edits, for the cursor's place and the file's language server. */
   code: CodeRoom | null;
   /** Puts text on the clipboard: a server's install command. */
   onCopy(text: string): void;
