@@ -9,7 +9,7 @@ const theme = (id: string, name: string, own = false): Theme => ({ id, name, own
 const dark = theme("tosak-dark", "tosak Dark");
 const noop = () => {};
 
-function html(settings: Record<string, unknown>, themes: ThemesState = { themes: [dark, theme("mine", "Mine", true)] }, shown = dark) {
+function html(settings: Record<string, unknown>, themes: ThemesState = { themes: [dark, theme("mine", "Mine", true)] }, shown = dark, at: { key: string } | null = null) {
   return renderToStaticMarkup(
     <SettingsPlace
       defs={settingDefs}
@@ -18,7 +18,7 @@ function html(settings: Record<string, unknown>, themes: ThemesState = { themes:
       themes={themes}
       theme={shown}
       layout={readLayout(settings.layout)}
-      at={null}
+      at={at}
       onSet={noop}
       onDefault={noop}
       onViewMenu={noop}
@@ -66,4 +66,12 @@ test("each view shows the slot it is in", () => {
   const page = row(html({ layout: { slots: { bottom: ["files"] } } }), "layout");
   expect(page).toMatch(/Files<\/span><button[^>]*>The bottom panel/);
   expect(page).toMatch(/Ask about code<\/span><button[^>]*>Right, top/);
+});
+
+test("the list of groups marks the first one, or the one of the setting to show", () => {
+  const marked = (page: string) => page.match(/aria-current="true">([^<]*)/)?.[1];
+  expect(marked(html({}))).toBe("Appearance");
+  const at = html({}, undefined, undefined, { key: "terminal.scrollback" });
+  expect(marked(at)).toBe("Terminal");
+  expect(at.match(/class="setting found" data-setting="([^"]*)"/)?.[1]).toBe("terminal.scrollback");
 });

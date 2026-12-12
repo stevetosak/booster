@@ -24,13 +24,13 @@ export function SettingsFile({ file, path, editor, host, onBack, onTakeDisk, onK
   return (
     <div className="settings-file">
       <div className="set-file-head">
-        <button className="btn sm" type="button" title="Back to the settings (Esc)" onClick={onBack}>
+        <button className="btn sm" type="button" title="Back to the settings (Ctrl+Shift+W)" onClick={onBack}>
           <ArrowLeft />
           Settings
         </button>
         <FileJson />
         <span className="path">{path}</span>
-        {file.dirty && <span className="unsaved">Edits not saved yet; Ctrl+S saves them</span>}
+        {file.dirty && !file.conflict && <span className="unsaved">Edits not saved yet; Ctrl+S saves them</span>}
       </div>
       <FileBars file={file} onTakeDisk={onTakeDisk} onKeepMine={onKeepMine} onDiscard={onDiscard} />
       <Kept className="code-host" element={host}>

@@ -43,7 +43,8 @@ export function SettingsPlace(p: Props) {
   const [query, setQuery] = useState("");
   const shown = defs.filter((d) => matches(d, query));
   const groups = groupsOf(shown);
-  const [group, setGroup] = useState(() => groupsOf(defs)[0] ?? "");
+  const groupOf = (key: string) => defs.find((d) => d.key === key)?.group;
+  const [group, setGroup] = useState(() => (at && groupOf(at.key)) ?? groupsOf(defs)[0] ?? "");
   const list = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
 
@@ -51,7 +52,10 @@ export function SettingsPlace(p: Props) {
   const [found, setFound] = useState(at);
   if (found !== at) {
     setFound(at);
-    if (at) setQuery("");
+    if (at) {
+      setQuery("");
+      setGroup(groupOf(at.key) ?? group);
+    }
   }
   useLayoutEffect(() => {
     const row = at && list.current?.querySelector<HTMLElement>(`[data-setting="${CSS.escape(at.key)}"]`);
