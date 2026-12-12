@@ -5,6 +5,7 @@ import { Meter } from "./Meter";
 import { kindNames, sessionState, shortDir, tabTitle } from "./model";
 import { StateMark } from "./StateMark";
 import { changesText, nowOf, repositoryName, starterOf, subagentLines, taskText, threadText, tokensText, type TreeRow } from "./tree";
+import { heldOf } from "./waiting";
 
 /** What a card is of: a session, with its Agent when it is the main one, or a thread with the session on it. */
 export interface CardOf {
@@ -103,6 +104,7 @@ function SessionFacts({ row, core, tree, live, home, now, inThread }: { row: Tre
   const task = node.task && taskText(node.task);
   const changes = useChanges(core, s);
   const { lines, more } = subagentLines(s.subagents, now);
+  const held = heldOf(s);
   return (
     <>
       {inThread ? (
@@ -129,6 +131,12 @@ function SessionFacts({ row, core, tree, live, home, now, inThread }: { row: Tre
         {doing.code && <code>{doing.code}</code>}
         {doing.text && <span className="goal">{doing.text}</span>}
       </Fact>
+      {held && (
+        <Fact name="Prompts" className={held.yours ? "waits" : undefined}>
+          {held.text}
+          <span className="goal">{held.first}</span>
+        </Fact>
+      )}
       {s.project && (
         <Fact name="Changes">
           {changes ? changesText(changes).text : "…"}

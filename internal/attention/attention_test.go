@@ -160,6 +160,22 @@ func TestNotices(t *testing.T) {
 	}
 }
 
+func TestNotDelivered(t *testing.T) {
+	for _, c := range []struct {
+		s    session.Info
+		want Notice
+	}{
+		{session.Info{ID: "1", Kind: session.KindClaude, Title: "Fix it", Dir: "/p/app", Waiting: &session.Waiting{Count: 1, First: "look at the log"}},
+			Notice{"", "Fix it", "Claude Code ended; a prompt was not delivered: look at the log", true}},
+		{session.Info{ID: "2", Kind: session.KindPi, Dir: "/p/app", Waiting: &session.Waiting{Count: 3, First: "one"}},
+			Notice{"", "app", "pi ended; 3 prompts were not delivered, the first: one", true}},
+	} {
+		if got := NotDelivered(c.s); got != c.want {
+			t.Errorf("got %+v, want %+v", got, c.want)
+		}
+	}
+}
+
 // chanDesktop hands what it is told to the test.
 type chanDesktop chan string
 

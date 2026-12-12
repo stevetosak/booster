@@ -166,6 +166,12 @@ func TestNotifications(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 	n.Show(attention.Notice{Session: "b", Title: "b", Body: "again"})
 	s.expect(t, "show 43 over 0: b | again "+ended)
+	// One of no session opens nothing and takes no other's place.
+	for _, want := range []string{"show 44 over 0: c", "show 45 over 0: c"} {
+		n.Show(attention.Notice{Title: "c", Body: "lost", Urgent: true})
+		s.expect(t, want+` | lost [] entry booster-test sound message-new-instant quiet <nil>`)
+	}
+	s.emit(t, "ActionInvoked", uint32(44), "default")
 	if len(opened) > 0 {
 		t.Errorf("opened %q", <-opened)
 	}

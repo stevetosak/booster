@@ -55,6 +55,13 @@ describe("the Agents tree", () => {
     expect(text).not.toContain("Draft");
   });
 
+  test("a session says that a prompt waits for the Operator's text, and not that one waits for its turn", () => {
+    const waiting = (id: string, reason: "draft" | "turn") => says(html(tree, [], null, "", { live: live.map((s) => (s.id === id ? { ...s, waiting: { count: 1, reason, first: "look" } } : s)) }));
+    expect(waiting("m", "draft").join("|")).toContain("Mail reports|prompt waits");
+    expect(waiting("y", "draft").join("|")).toContain("Old grafana|prompt waits");
+    expect(waiting("m", "turn")).not.toContain("prompt waits");
+  });
+
   test("only the session on the screen has the ring", () => {
     const h = html(tree, [], "w");
     expect(h.match(/class="gr[^"]* here"/g)).toHaveLength(1);
@@ -96,6 +103,12 @@ describe("the Agents tree", () => {
   });
 
   test("says why there is no tree", () => expect(says(html(null, [], null, "core gone"))).toContain("The Agents cannot be read: core gone"));
+});
+
+test("the card says how many prompts wait, why, and how the first one starts", () => {
+  const row = { session: { ...live[0], waiting: { count: 2, reason: "draft" as const, first: "kalfa worker result" } }, node: { id: "m", started: [] }, end: "", done: false };
+  const text = says(renderToStaticMarkup(<TreeCard id="c" of={{ row }} at={{ top: 0 } as DOMRect} core={core} tree={tree} live={live} home="/home/me" />)).join(" ");
+  expect(text).toContain("Prompts 2 prompts wait: your text is not sent kalfa worker result");
 });
 
 test("the card of a worker names who started it, what it does and what it used", () => {

@@ -48,7 +48,8 @@ type Options struct {
 	OnChange func()
 	// OnEnd, when set, runs after a session left the list because its
 	// program ended, with whether Close ended it; not during Shutdown. It
-	// must not block, and it may call the Host.
+	// must not block, and it may call the Host. info.Waiting are the prompts
+	// the agent never got.
 	OnEnd func(info session.Info, closed bool)
 
 	// timing paces the prompts that wait for an agent's next turn; the zero
@@ -197,8 +198,11 @@ func (h *Host) start(r record, resume bool, prompt string) (session.Info, error)
 		scr:      newScreen(int(r.Size.Cols), int(r.Size.Rows), h.scrollback()),
 		clients:  map[*attachment]struct{}{},
 		done:     make(chan struct{}),
-		delivery: delivery{timing: h.opts.timing},
+		input:    input{source: prog.Input},
+		aside:    prog.Aside,
+		delivery: delivery{timing: h.opts.timing, changed: h.queueChanged},
 	}
+	s.delivery.restore(r.Prompts)
 	if resume && !prog.hasSession() {
 		s.scr.write(restartNotice(time.Now()))
 	}
@@ -218,9 +222,19 @@ func (h *Host) start(r record, resume bool, prompt string) (session.Info, error)
 	h.mu.Unlock()
 	h.opts.OnChange()
 
+	s.startDelivering()
 	go s.answerQueries()
 	go s.readOutput(func(exitErr error) { h.ended(s, exitErr) })
 	return s.snapshotInfo(), nil
+}
+
+// queueChanged tells of a change in the prompts that wait in a session. The
+// next core gets the line as it is now, also after a crash.
+func (h *Host) queueChanged(queue bool) {
+	h.opts.OnChange()
+	if queue {
+		h.save()
+	}
 }
 
 // restartNotice is the first line on the screen of a program that a new core
@@ -234,7 +248,8 @@ func restartNotice(now time.Time) []byte {
 // save keeps the file as it was. An agent that could not resume starts new
 // with the same ids, in the same place in the list; a client attached to the
 // failed resume sees it end and attaches again. Close marks a session
-// closed, so a closed agent never starts new, and OnEnd tells which.
+// closed, so a closed agent never starts new, and OnEnd tells which. The
+// prompts that wait go to the agent started new, or to OnEnd.
 func (h *Host) ended(s *ptySession, exitErr error) {
 	info := s.snapshotInfo()
 	h.mu.Lock()
@@ -259,9 +274,13 @@ func (h *Host) ended(s *ptySession, exitErr error) {
 	h.mu.Unlock()
 	h.opts.OnChange()
 	h.save()
-	if !stopping {
-		h.opts.OnEnd(info, s.closed.Load())
+	if stopping {
+		return // the next core has the prompts that wait
 	}
+	if info.Waiting != nil {
+		log.Printf("session %s: the program ended; %d waiting prompt(s) not delivered", info.ID, info.Waiting.Count)
+	}
+	h.opts.OnEnd(info, s.closed.Load())
 }
 
 func (h *Host) List() []session.Info {
@@ -292,9 +311,14 @@ func (h *Host) Write(id string, input []byte) error {
 	if err != nil {
 		return err
 	}
-	if s.agent != nil {
-		s.agent.Input(input)
+	if s.agent == nil {
+		return s.write(input)
 	}
+	// Not between a prompt of the core's and its Enter.
+	s.delivery.typing.Lock()
+	defer s.delivery.typing.Unlock()
+	s.input.typed(input, s.agent.Activity(), time.Now())
+	s.agent.Input(input)
 	return s.write(input)
 }
 
@@ -315,6 +339,26 @@ func (h *Host) Prompt(id string, p session.Prompt) (session.Delivery, error) {
 		return session.Delivery{}, err
 	}
 	return s.deliver(p)
+}
+
+func (h *Host) DeliverNow(id string) error {
+	s, err := h.get(id)
+	if err != nil {
+		return err
+	}
+	return s.deliverNow()
+}
+
+func (h *Host) ReportDraft(id string, draft bool) error {
+	s, err := h.get(id)
+	if err != nil {
+		return err
+	}
+	if s.agent == nil {
+		return fmt.Errorf("%w: session %s is no agent", session.ErrBadReport, id)
+	}
+	s.input.report(draft)
+	return nil
 }
 
 // Report takes what the session's agent says about itself. An agent that

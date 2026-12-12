@@ -14,16 +14,17 @@ interface Report {
   detail?: string;
 }
 
-// The reports go out one after the other, so the core gets them in order. A
-// report that fails is lost: pi must not wait for booster.
-let last: Promise<void> = Promise.resolve();
+// What outlives this load of the extension: /new and /reload load it anew.
+const kept = globalThis as { boosterLast?: Promise<void>; boosterAside?: string };
 
 function report(r: Report): void {
   send("agent", r);
 }
 
-function send(kind: "agent" | "work", body: object): void {
-  last = last.then(() => post(kind, body));
+function send(kind: "agent" | "work" | "draft", body: object): void {
+  // The reports go out one after the other, so the core gets them in order. A
+  // report that fails is lost: pi must not wait for booster.
+  kept.boosterLast = (kept.boosterLast ?? Promise.resolve()).then(() => post(kind, body));
 }
 
 function post(kind: string, body: object): Promise<void> {
@@ -48,6 +49,51 @@ function absolute(path: string, cwd: string): string {
   return resolve(cwd, plain === "~" || plain.startsWith("~/") ? homedir() + plain.slice(1) : plain);
 }
 
+// The core types no prompt while unsent text stands in the editor, so it must
+// know whether one does. With a prompt that cannot wait it sends asideKey
+// first: the text leaves the editor, and the Enter of the prompt brings it
+// back, also in the conversation that the prompt began.
+const asideKey = "\x1b_booster:aside\x1b\\";
+
+// watchEditor follows the editor of a conversation. What it returns tells the
+// core when text came into it or left it; without that word the core goes by
+// the keys.
+function watchEditor(ui: any): (() => void) | undefined {
+  if (!ui?.onTerminalInput || !ui.getEditorText) return undefined; // an older pi
+  let told: boolean | undefined;
+  const tell = () => {
+    const draft = ui.getEditorText() !== "";
+    if (draft !== told) send("draft", { draft });
+    told = draft;
+  };
+  const giveBack = () => {
+    if (!kept.boosterAside || ui.getEditorText() !== "") return;
+    ui.setEditorText(kept.boosterAside);
+    kept.boosterAside = undefined;
+  };
+  ui.onTerminalInput((data: string) => {
+    if (data === asideKey) {
+      kept.boosterAside = ui.getEditorText();
+      ui.setEditorText("");
+      tell();
+      return { consume: true };
+    }
+    // The editor has the key by then.
+    setImmediate(() => {
+      try {
+        if (data === "\r") giveBack();
+        tell();
+      } catch {
+        // The key ended this conversation, and the next one has its own watch.
+      }
+    });
+    return undefined;
+  });
+  giveBack();
+  tell();
+  return tell;
+}
+
 export default function (pi: any) {
   if (!socketPath || !session) return;
   // A session without a terminal (print mode, a subagent's own runtime) is not
@@ -58,6 +104,7 @@ export default function (pi: any) {
   // then not for a real prompt. rpiv-ask-user-question's question is not in the
   // status, but it says so here. pi keeps the bus across a reload.
   let stopListening: (() => void) | undefined;
+  let tellDraft: (() => void) | undefined;
   const listen = () => {
     stopListening?.();
     stopListening = pi.events?.on("rpiv:ask-user:blocked", (data: any) => {
@@ -73,6 +120,7 @@ export default function (pi: any) {
     const running = event?.reason === "reload" && ctx.isIdle?.() === false;
     report({ event: running ? "renewed" : "started", agent: ctx.sessionManager?.getSessionId?.() });
     if (running) report({ event: "prompted" });
+    tellDraft = watchEditor(ctx?.ui);
   });
   pi.on("agent_start", () => {
     if (shown) report({ event: "prompted" });
@@ -80,7 +128,9 @@ export default function (pi: any) {
   // agent_end is not the end: pi may retry, compact or go on with a queued
   // message.
   pi.on("agent_settled", (_event: any, ctx: any) => {
-    if (shown && ctx?.isIdle?.() !== false) report({ event: "finished" });
+    if (!shown) return;
+    tellDraft?.(); // pi puts back the messages that an Esc kept from it
+    if (ctx?.isIdle?.() !== false) report({ event: "finished" });
   });
   pi.on("tool_result", (event: any, ctx: any) => {
     if (!shown || event?.isError || (event?.toolName !== "write" && event?.toolName !== "edit")) return;

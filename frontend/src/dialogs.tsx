@@ -40,6 +40,7 @@ export function CloseDialog({ session, shell, commands, onClose, onDismiss }: Cl
           <p>
             {kindNames[session.kind]} is {statusText(session.status)}.
           </p>
+          {session.waiting && <p>{session.waiting.count === 1 ? "The prompt that waits in it is" : `The ${session.waiting.count} prompts that wait in it are`} not delivered then.</p>}
         </>
       )}
       <div className="dialog-actions">

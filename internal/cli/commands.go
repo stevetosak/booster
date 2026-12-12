@@ -127,6 +127,7 @@ func runCore(e env, args []string) error {
 		return err
 	}
 	var keep *keeper.Keeper // set before the first program starts
+	notifications := desktop.New(e.inst.AppName(), func(id string) { openWindow(self, id) })
 	host = ptyhost.New(ptyhost.Options{
 		Scrollback: func() int { return settings.Get[int](prefs, "terminal.scrollback") },
 		Programs:   programs(files),
@@ -139,6 +140,9 @@ func runCore(e env, args []string) error {
 			if keep != nil {
 				keep.Ended(info, closed)
 			}
+			if info.Waiting != nil {
+				notifications.Show(attention.NotDelivered(info))
+			}
 		},
 	})
 	if *mainSessions {
@@ -149,7 +153,6 @@ func runCore(e env, args []string) error {
 			Start:    host.Create,
 		}, keeper.Options{})
 	}
-	notifications := desktop.New(e.inst.AppName(), func(id string) { openWindow(self, id) })
 	watcher := attention.New(notifications)
 	srv, err := core.Listen(core.Config{
 		Paths:    e.paths(),
@@ -262,6 +265,7 @@ func childEnviron(environ []string) []string {
 // --session-id and refuses one that has a conversation, which --resume
 // takes; pi takes --session-id for both. Each agent loads what makes it report
 // its state, and pi writes its program status without asking for support.
+// What stands in the input shows on Claude Code's screen, and pi reports it.
 // Both take a first prompt as their last argument; pi reads one that begins
 // with @ as a file unless -- comes before it.
 func programs(files agents.Files) map[session.Kind]ptyhost.Program {
@@ -270,8 +274,8 @@ func programs(files agents.Files) map[session.Kind]ptyhost.Program {
 		shell = "/bin/bash"
 	}
 	return map[session.Kind]ptyhost.Program{
-		session.KindClaude: {Argv: []string{"claude", "--settings", files.ClaudeSettings}, Start: []string{"--session-id", "{id}"}, Resume: []string{"--resume", "{id}"}, Prompt: []string{"{prompt}"}, Source: agentstate.Titles},
-		session.KindPi:     {Argv: []string{"pi", "--extension", files.PiExtension}, Start: []string{"--session-id", "{id}"}, Prompt: []string{"--", "{prompt}"}, Env: []string{"PI_PROGRAM_STATUS=1"}, Source: agentstate.Programs},
+		session.KindClaude: {Argv: []string{"claude", "--settings", files.ClaudeSettings}, Start: []string{"--session-id", "{id}"}, Resume: []string{"--resume", "{id}"}, Prompt: []string{"{prompt}"}, Source: agentstate.Titles, Input: ptyhost.InputClaude, Aside: agents.ClaudeAside},
+		session.KindPi:     {Argv: []string{"pi", "--extension", files.PiExtension}, Start: []string{"--session-id", "{id}"}, Prompt: []string{"--", "{prompt}"}, Env: []string{"PI_PROGRAM_STATUS=1"}, Source: agentstate.Programs, Input: ptyhost.InputReported, Aside: agents.PiAside},
 		session.KindShell:  {Argv: []string{shell, "-l"}},
 	}
 }

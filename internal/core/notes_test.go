@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/gittest"
 	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/session"
@@ -198,6 +199,37 @@ func TestANoteIsSentToAnAgent(t *testing.T) {
 	screen(t, srv, agent.ID, "The Operator's note, written in booster while the window showed the Board:")
 	if code := send(agent.ID, nil); code != http.StatusConflict {
 		t.Errorf("send again: %d, want 409", code)
+	}
+}
+
+// TestANoteNeverTakesTheDraftAlong: with the Operator's unsent text in the
+// input, which this agent cannot set aside, the note is refused and stays open.
+func TestANoteNeverTakesTheDraftAlong(t *testing.T) {
+	p, srv, app := notesCore(t)
+	n := addNote(t, p, "an idea")
+	agent := createIn(t, srv, "paste", app)
+	screen(t, srv, agent.ID, "args:")
+	send := func() int {
+		return call(t, p, "POST", "/api/notes/send", sendNotesRequest{Notes: []string{n.ID}, Session: agent.ID}, nil)
+	}
+	if err := srv.backend.Write(agent.ID, []byte("half a text")); err != nil {
+		t.Fatal(err)
+	}
+	screen(t, srv, agent.ID, "half a text")
+	if code := send(); code != http.StatusConflict {
+		t.Errorf("send into the Operator's text: %d, want 409", code)
+	}
+	if got := openNotes(t, p); len(got) != 1 {
+		t.Fatalf("open after a send that did not arrive: %q", got)
+	}
+	if err := srv.backend.Write(agent.ID, []byte("\r")); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.backend.Report(agent.ID, agentstate.Report{Event: agentstate.Prompted}); err != nil {
+		t.Fatal(err)
+	}
+	if code := send(); code != http.StatusOK {
+		t.Errorf("send once the agent took the text: %d", code)
 	}
 }
 

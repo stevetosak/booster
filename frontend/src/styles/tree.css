@@ -20,7 +20,8 @@
 .atree .gsum { color: var(--color-muted); }
 .atree .gwaits { height: 18px; padding-inline: 7px; border-radius: var(--radius-pill); background: var(--color-waiting); color: var(--color-waiting-ink); font-weight: 600; line-height: 18px; }
 .atree .to-main > .state { grid-area: 2 / 1; justify-self: center; }
-.atree .gtopic { grid-area: 2 / 2 / 3 / 4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-ink-2); }
+.atree .gtopic { grid-area: 2 / 2 / 3 / 4; display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--color-ink-2); }
+.atree .gtopic .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .atree .gtopic.off { color: var(--color-faint); }
 .atree .state.off { background: none; box-shadow: inset 0 0 0 1.5px var(--color-rule-strong); }
 .atree .gh.single .to-main { grid-template-rows: 22px; }
@@ -41,7 +42,7 @@
 .atree .gr .state.waiting { margin-inline: 0; }
 .atree .gr.here { color: var(--color-ink); }
 .atree .gr .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.atree .gr .end, .atree .gsub .end { margin-left: auto; flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-faint); font-size: var(--text-xs); }
+.atree .gr .end, .atree .gsub .end, .atree .gtopic .end { margin-left: auto; flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-faint); font-size: var(--text-xs); }
 .atree .gr.done .name, .atree .gr.done .state { opacity: 0.5; }
 
 /* A heading: a thread the Agent received, or the Operator's own sessions. */
@@ -49,7 +50,7 @@
 .atree .gsub.thread { width: calc(100% - 10px); }
 .atree .gsub .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .atree .gsub b { margin-right: 2px; color: var(--color-ink-2); font-weight: 600; }
-.atree .gsub .end.held { color: var(--color-waiting); font-weight: 600; }
+.atree .end.held { color: var(--color-waiting); font-weight: 600; }
 .atree .gsub.here .t { color: var(--color-accent); }
 
 /* The repositories, on one line at the foot of the group. */

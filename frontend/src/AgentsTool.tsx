@@ -12,6 +12,7 @@ import { StateMark } from "./StateMark";
 import { footOf, isHeld, repositoryName, type Count, type TreeBranch, type TreeGroup, type TreeRow, type TreeView } from "./tree";
 import { TreeCard, type CardOf } from "./TreeCard";
 import { useTreeCard } from "./useTreeCard";
+import { heldOf } from "./waiting";
 
 /** The key of the Folders group among the folded ones; an Agent's name has no space. */
 export const foldersGroup = " folders";
@@ -172,7 +173,7 @@ export function AgentsTool(p: Props) {
       >
         <StateMark state={state} bare />
         <span className="name">{tabTitle(r.session)}</span>
-        {r.end && <span className="end">{r.end}</span>}
+        {isStuck(r.session) ? stuck : r.end && <span className="end">{r.end}</span>}
       </button>
     );
   };
@@ -197,7 +198,7 @@ export function AgentsTool(p: Props) {
             <span className="t">
               <b>{thread.from.agent}</b> {thread.summary}
             </span>
-            {isHeld(thread) && <span className="end held">waits</span>}
+            {isHeld(thread) ? <span className="end held">waits</span> : thread.session && target && isStuck(target) && stuck}
           </button>
         ) : (
           <div className="gsub">
@@ -248,7 +249,12 @@ export function AgentsTool(p: Props) {
           g.count,
           {
             mark: main ? <StateMark state={sessionState(main.session)} bare /> : <span className="state off" />,
-            title: <span className={main ? "gtopic" : "gtopic off"}>{main ? tabTitle(main.session) : agent.store ? "no main session runs" : "no store, so no main session"}</span>,
+            title: (
+              <span className={main ? "gtopic" : "gtopic off"}>
+                <span className="name">{main ? tabTitle(main.session) : agent.store ? "no main session runs" : "no store, so no main session"}</span>
+                {main && isStuck(main.session) && stuck}
+              </span>
+            ),
           },
           { card: main && `s:${main.session.id}`, here: !!main && main.session.id === current, session: main?.session.id, field: main && main.session.id === renaming && field(main.session), onClick: () => (main ? p.onSession(main.session.id) : fold(agent.name)) },
         )}
@@ -319,6 +325,10 @@ export function AgentsTool(p: Props) {
     </ViewFrame>
   );
 }
+
+/** A prompt waits in the session until the Operator sends or clears their text, or closes a menu. */
+const isStuck = (s: Session) => !!heldOf(s)?.yours;
+const stuck = <span className="end held">prompt waits</span>;
 
 /** The repositories of an Agent on one line, each a way into the code room. */
 function Repositories({ list, onOpen }: { list: TreeRepository[]; onOpen(project: string): void }) {

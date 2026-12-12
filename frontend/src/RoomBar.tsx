@@ -1,10 +1,11 @@
-import { ArrowLeft, GitCompare } from "lucide-react";
+import { ArrowLeft, GitCompare, Hourglass } from "lucide-react";
 import type { Session } from "./core";
 import type { Crew } from "./crew";
 import { keepFocus } from "./input";
 import { kindNames, sessionState, shortDir, statusText, tabTitle } from "./model";
 import { NameField } from "./NameField";
 import { StateMark } from "./StateMark";
+import { heldOf } from "./waiting";
 
 interface Props {
   crew: Crew;
@@ -17,6 +18,8 @@ interface Props {
   onRenamed(name: string | null): void;
   /** Goes back to the Agent's main session. */
   onMain(): void;
+  /** Types the first prompt that waits in the session now. */
+  onDeliver(): void;
   /** The changes of the checkout on the screen, when it has any. */
   changes: { files: number; added: number; removed: number } | null;
   /** Opens their review in the code room. */
@@ -25,11 +28,13 @@ interface Props {
 
 /**
  * The bar over the terminal: the Agent's main session, or the session in its
- * place with the way back. At its end, the changes of the checkout on the
- * screen open their review.
+ * place with the way back. At its end, the prompts that wait in the session
+ * and why, and the changes of the checkout on the screen, which open their
+ * review.
  */
-export function RoomBar({ crew, session, home, renaming, onRenamed, onMain, changes, onReview }: Props) {
+export function RoomBar({ crew, session, home, renaming, onRenamed, onMain, onDeliver, changes, onReview }: Props) {
   const { agent, main } = crew;
+  const held = heldOf(session);
   const isMain = !!agent && main?.id === session.id;
   const title = renaming ? <NameField key={session.id} session={session} onEnd={onRenamed} /> : tabTitle(session);
   return (
@@ -54,6 +59,17 @@ export function RoomBar({ crew, session, home, renaming, onRenamed, onMain, chan
         </>
       )}
       <span className="fill" />
+      {held && (
+        <span className={held.yours ? "held-prompt yours" : "held-prompt"} role="status" title={`${held.text}\n${held.first}`}>
+          <Hourglass />
+          <span>{held.text}</span>
+          {held.deliverable && (
+            <button type="button" title={`Deliver it now (Ctrl+Shift+D); your unsent text stays in the input\n${held.first}`} onClick={onDeliver}>
+              Deliver now
+            </button>
+          )}
+        </span>
+      )}
       {changes && changes.files > 0 && (
         <button className="handoff" type="button" title="Review the changes in the code room" onClick={onReview}>
           <GitCompare />

@@ -19,6 +19,15 @@ const (
 	EnvSocket  = "BOOSTER_SOCKET"
 )
 
+// The keys that set the unsent text in an agent's input aside. The agent puts
+// it back after the next prompt: Claude Code by itself (chat:stash, 2.1.346;
+// it keeps one text, with its folded pastes), pi through booster's extension,
+// which takes a string that no key sends.
+const (
+	ClaudeAside = "\x13" // Ctrl+S
+	PiAside     = "\x1b_booster:aside\x1b\\"
+)
+
 // Files are what the agents load.
 type Files struct {
 	ClaudeSettings string // claude --settings

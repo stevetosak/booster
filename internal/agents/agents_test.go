@@ -121,19 +121,36 @@ func TestClaudeState(t *testing.T) {
 }
 
 // piHarness loads the extension as pi does and fires the events of a script.
+// "key" is a key of the terminal, which the editor gets after the extension
+// when that leaves it; "load" loads the extension anew, as /new does.
 const piHarness = `
+let text = "", takesKeys = () => undefined, calls = 0;
+const ui = { getEditorText: () => text, setEditorText: (t) => (text = t), onTerminalInput: (h) => (takesKeys = h) };
+const key = async (k) => {
+  if (!takesKeys(k)?.consume) text = k === "\r" ? "" : k === "\x7f" ? text.slice(0, -1) : text + k;
+  await new Promise((done) => setImmediate(() => setImmediate(done)));
+  console.error(JSON.stringify(text));
+};
 const handlers = {};
 const listeners = new Set();
 const events = { on: (e, h) => { const l = [e, h]; listeners.add(l); return () => listeners.delete(l); } };
 const pi = { on: (e, h) => (handlers[e] = h), events };
-const { default: extension } = await import(process.argv[2]);
-extension(pi);
+const load = async () => (await import(process.argv[2] + "?" + calls++)).default(pi);
+await load();
 for (const [e, event, ctx] of JSON.parse(process.argv[3])) {
+  if (e === "key") {
+    await key(event);
+    continue;
+  }
+  if (e === "load") {
+    await load();
+    continue;
+  }
   if (e.includes(":")) { // an event of another extension
     for (const [name, h] of [...listeners]) if (name === e) h(event);
     continue;
   }
-  const c = { mode: ctx.mode ?? "tui", cwd: "/src/app", isIdle: () => ctx.idle ?? true, sessionManager: { getSessionId: () => ctx.id } };
+  const c = { mode: ctx.mode ?? "tui", cwd: "/src/app", isIdle: () => ctx.idle ?? true, sessionManager: { getSessionId: () => ctx.id }, ui: ctx.editor && ui };
   await handlers[e]?.(event, c);
 }
 console.log(JSON.stringify(Object.keys(handlers)));
@@ -246,6 +263,31 @@ func TestPiExtension(t *testing.T) {
 		`POST /api/sessions/s1/work {"files":["/home/u/c.go"]}`,
 	}; !slices.Equal(written, want) {
 		t.Errorf("the written files:\n got %q\nwant %q", written, want)
+	}
+	// Whether text stands in its editor, and the text set aside for a prompt of
+	// the core's.
+	aside, _ := json.Marshal(PiAside)
+	for _, c := range []struct {
+		name, script string
+		want         []string
+	}{
+		{"text typed, deleted and sent", `[["key","a"],["key","b"],["key","\u007f"],["key","\u007f"],["key","c"],["key","\r"]]`,
+			[]string{"false", "true", "false", "true", "false"}},
+		{"text aside for a prompt", `[["key","half"],["key",` + string(aside) + `],["key","\u001b[I"],["key","a prompt"],["key","\r"]]`,
+			[]string{"false", "true", "false", "true"}},
+		{"text aside for a prompt that begins a conversation", `[["key","half"],["key",` + string(aside) + `],["load"],["session_start",{"reason":"new"},{"id":"i2","editor":true}]]`,
+			[]string{"false", "true", "false", "true"}},
+	} {
+		got, _ := run(strings.Replace(c.script, "[", `[["session_start",{"reason":"startup"},{"id":"i1","editor":true}],`, 1), inSession...)
+		var drafts []string
+		for _, line := range got {
+			if word, ok := strings.CutPrefix(line, `POST /api/sessions/s1/draft {"draft":`); ok {
+				drafts = append(drafts, strings.TrimSuffix(word, "}"))
+			}
+		}
+		if !slices.Equal(drafts, c.want) {
+			t.Errorf("%s: reported %q, want %q", c.name, drafts, c.want)
+		}
 	}
 	if got, handlers := run(cases[0].script); len(got) != 0 || handlers != "[]" {
 		t.Errorf("outside booster: reports %q, handlers %s", got, handlers)

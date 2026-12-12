@@ -257,7 +257,8 @@ into the code room. A thread shows only under the Agent that received it, and a
 running subagent only in its session's card.
 
 A row holds a mark, a name and at most one word at its end: the repository,
-when it is not the Agent's store. A finished worker dims until its session
+when it is not the Agent's store, or in its place that a prompt waits for the
+Operator. A finished worker dims until its session
 closes. The rest opens in a card beside the side bar on hover or focus: who
 started the session, its checkout, its Task and last Section, what it does now
 (the tool it runs, or what it waits for), its changes, its model and effort,
@@ -286,6 +287,16 @@ A thread that waits for the Operator's release says so in amber, and its card
 has the command that releases it. Nothing guesses at a question in an agent's
 last text: an agent asks the Operator through its program's question, which
 booster already reports as waiting.
+
+A prompt for an agent's next turn never joins text that stands unsent in its
+input. It waits, and the window says so in the two places where the Operator
+looks: the bar over the session has the count, the reason in a few words and
+**Deliver now**, and the row in the tree ends with "prompt waits". Both are in
+amber only when the Operator alone can let the prompt go on, by sending or
+clearing their text or by closing a menu; a prompt that waits for the end of a
+turn is grey in the bar and has no word in the tree, since it needs nobody.
+Deliver now keeps the text: the agent sets it aside for the prompt and puts it
+back. The card beside the row has how the first prompt starts.
 
 A layout from before the tree names Projects and not Agents. The tree then
 takes the place of Projects in its slot, and opens where Projects was open;
@@ -529,6 +540,7 @@ JetBrains' editor keys; the terminal keeps all of its own.
 | Alt+1 | the Agent's main session |
 | Alt+2 to 9, Ctrl+Tab, Ctrl+Shift+Tab | the Agent's other sessions in the tree's order, the next, the one before; in the code room the files |
 | Ctrl+Shift+J | the next waiting agent |
+| Ctrl+Shift+D | deliver the waiting prompt now, the text in the input kept |
 | Ctrl+Shift+N | write a note (Ctrl+Enter saves, Esc keeps the draft) |
 | Ctrl+Shift+E | Recent; again moves down the list |
 | Ctrl+Shift+F | search here: the scrollback in a terminal, find in files in the code room |

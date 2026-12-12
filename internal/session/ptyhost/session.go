@@ -33,11 +33,14 @@ type ptySession struct {
 	closed   atomic.Bool // Close ended it, not the program itself
 
 	agent    *agentstate.Tracker // nil for a program that is no agent
+	input    input               // what stands in the agent's input
+	aside    string              // Program.Aside
 	work     *agentwork.Log      // nil for a program that is no agent
 	delivery delivery            // prompts that wait for the agent's next turn
 
 	mu      sync.Mutex
 	scr     *screen
+	drawnAt time.Time // when the program last wrote
 	clients map[*attachment]struct{}
 	ended   bool
 
@@ -61,6 +64,7 @@ func (s *ptySession) snapshotInfo() session.Info {
 		if status.State == agentstate.Working || status.State == agentstate.Waiting {
 			info.Tool = s.work.Tool()
 		}
+		info.Waiting = s.delivery.info()
 	}
 	return info
 }
@@ -71,6 +75,7 @@ func (s *ptySession) record() record {
 	if s.work != nil {
 		r.Work = s.work.Save()
 	}
+	r.Prompts = s.delivery.prompts()
 	return r
 }
 
@@ -81,6 +86,13 @@ func (s *ptySession) setAgentID(id string) bool {
 	changed := s.info.Agent != id
 	s.info.Agent = id
 	return changed
+}
+
+// hasEnded reports whether the program ended.
+func (s *ptySession) hasEnded() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.ended
 }
 
 // rename names the session.
@@ -100,6 +112,7 @@ func (s *ptySession) readOutput(onEnd func(error)) {
 			chunk := append([]byte(nil), buf[:n]...)
 			s.mu.Lock()
 			s.scr.write(chunk)
+			s.drawnAt = time.Now()
 			for a := range s.clients {
 				if !a.send(chunk) {
 					delete(s.clients, a)
@@ -195,21 +208,26 @@ func (s *ptySession) resize(size session.Size) error {
 // Enter as part of the paste.
 var submitDelay = 80 * time.Millisecond
 
-// prompt types an Action prompt into the program as a paste: in brackets when
-// the program asked for them, so a multi-line prompt arrives whole.
-func (s *ptySession) prompt(text string, submit bool) error {
+// pasteOf is an Action prompt as the program takes it as a paste: in brackets
+// when the program asked for them, so a multi-line prompt arrives whole.
+func (s *ptySession) pasteOf(text string) ([]byte, error) {
 	s.mu.Lock()
 	bracketed := s.scr.bracketedPaste()
 	s.mu.Unlock()
-	// A newline that is typed is an Enter, in a draft too.
-	if !bracketed && containsNewline(text) {
-		return errors.New("the program did not turn on bracketed paste, so a multi-line prompt would submit at its first line")
-	}
-	paste := text
 	if bracketed {
-		paste = "\x1b[200~" + text + "\x1b[201~"
+		return []byte("\x1b[200~" + text + "\x1b[201~"), nil
 	}
-	if err := s.write([]byte(paste)); err != nil {
+	// A newline that is typed is an Enter, in a draft too.
+	if containsNewline(text) {
+		return nil, errors.New("the program did not turn on bracketed paste, so a multi-line prompt would submit at its first line")
+	}
+	return []byte(text), nil
+}
+
+// typePaste types what pasteOf gave, and then the Enter when submit asks for
+// one.
+func (s *ptySession) typePaste(paste []byte, submit bool) error {
+	if err := s.write(paste); err != nil {
 		return err
 	}
 	if !submit {

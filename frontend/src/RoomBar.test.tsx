@@ -11,7 +11,7 @@ const worker: Session = { ...session("w@infra:working"), title: "DMARC reports",
 const crew: Crew = { agent: agent("infra"), main, others: [worker] };
 const noop = () => {};
 const draw = (c: Crew, s = worker, more: { renaming?: boolean; changes?: { files: number; added: number; removed: number } } = {}) =>
-  renderToStaticMarkup(<RoomBar crew={c} session={s} home="/p" renaming={more.renaming ?? false} changes={more.changes ?? null} onRenamed={noop} onMain={noop} onReview={noop} />);
+  renderToStaticMarkup(<RoomBar crew={c} session={s} home="/p" renaming={more.renaming ?? false} changes={more.changes ?? null} onRenamed={noop} onMain={noop} onDeliver={noop} onReview={noop} />);
 const says = (html: string) => html.replace(/<[^>]+>/g, "|").split("|").filter(Boolean);
 
 test("the main session's bar names its Agent, with no way back", () => {
@@ -32,6 +32,17 @@ test("with no main session there is no way back, and a folder is the place in no
 test("the checkout's changes open their review from its end", () => {
   expect(says(draw(crew, worker, { changes: { files: 4, added: 26, removed: 0 } })).slice(-2)).toEqual(["4 files", "+26"]);
   expect(draw(crew, worker, { changes: { files: 0, added: 0, removed: 0 } })).not.toContain("handoff");
+});
+
+test("a prompt that waits says why, with the way to deliver it when the core can type it now", () => {
+  const waiting = (reason: "draft" | "panel" | "turn" | "quiet", count = 1) => draw(crew, { ...worker, waiting: { count, reason, first: "look at the log" } });
+  expect(says(waiting("draft")).slice(-2)).toEqual(["1 prompt waits: your text is not sent", "Deliver now"]);
+  expect(waiting("draft")).toContain('class="held-prompt yours"');
+  expect(waiting("draft")).toContain("look at the log");
+  expect(says(waiting("turn", 2)).slice(-2)).toEqual(["2 prompts wait for the end of the turn", "Deliver now"]);
+  expect(waiting("turn")).not.toContain("yours");
+  expect(says(waiting("panel")).slice(-1)).toEqual(["1 prompt waits: a menu is open"]);
+  expect(waiting("quiet")).not.toContain("held-prompt");
 });
 
 test("a session that has no row in the tree is renamed here", () => {

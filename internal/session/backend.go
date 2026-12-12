@@ -82,7 +82,31 @@ type Info struct {
 	// LastWrite is when the agent wrote a file last, so that a second write of
 	// the same file is a change too; none before the first.
 	LastWrite time.Time `json:"lastWrite,omitzero"`
+	// Waiting are the prompts that wait for the agent's next turn; nil when
+	// none does. In the Info of a session that ended they are the ones it
+	// never got.
+	Waiting *Waiting `json:"waiting,omitempty"`
 }
+
+// Waiting are the prompts that wait in a session (see Prompt.WhenIdle).
+type Waiting struct {
+	Count int `json:"count"`
+	// Reason is why the first one waits now.
+	Reason WaitReason `json:"reason"`
+	// First is how the first one's text starts, on one line.
+	First string `json:"first"`
+}
+
+// WaitReason is why a prompt waits.
+type WaitReason string
+
+const (
+	WaitTurn     WaitReason = "turn"     // the agent works, or it did not take the prompt before
+	WaitQuestion WaitReason = "question" // the agent asks the Operator
+	WaitDraft    WaitReason = "draft"    // text that is not sent stands in the agent's input
+	WaitPanel    WaitReason = "panel"    // a menu or another panel is in the place of the input
+	WaitQuiet    WaitReason = "quiet"    // the agent or the Operator did something a moment ago
+)
 
 // Attachment is one client's view of a session: the screen as it is now, then
 // every byte the program writes after it, with no gap and no overlap.
@@ -114,6 +138,13 @@ type Backend interface {
 	// Prompt delivers an Action prompt to the agent as if the Operator had
 	// pasted it: at once, or as the agent's next turn (see Prompt).
 	Prompt(id string, p Prompt) (Delivery, error)
+	// DeliverNow types the first prompt that waits in the session now, as a
+	// Prompt that is not WhenIdle, but not into a question or a menu
+	// (ErrNoInput).
+	DeliverNow(id string) error
+	// ReportDraft takes the agent's word on whether text that is not sent
+	// stands in its input.
+	ReportDraft(id string, draft bool) error
 	// Report takes what the session's agent says about itself.
 	Report(id string, r agentstate.Report) error
 	// ReportWork takes what the session's agent says of its work.
@@ -134,9 +165,10 @@ type Backend interface {
 	// Close ends the session's program.
 	Close(id string) error
 	// CloseWhenIdle ends the session's program once its agent's turn has
-	// ended and no background task runs, after the prompts that wait in it
-	// (see Prompt's WhenIdle); at once for a program that is no agent or an
-	// agent that is idle and quiet now. Delivery.Queued says it waits.
+	// ended, no background task runs and no unsent text stands in its input,
+	// after the prompts that wait in it (see Prompt's WhenIdle); at once for a
+	// program that is no agent or an agent that is ready now. Delivery.Queued
+	// says it waits.
 	CloseWhenIdle(id string) (Delivery, error)
 	// Shutdown ends every session.
 	Shutdown()
@@ -177,16 +209,22 @@ type Prompt struct {
 	// Submit presses Enter after the text.
 	Submit bool `json:"submit"`
 	// WhenIdle makes the prompt the agent's next turn: it waits while the
-	// agent works or asks the Operator, and while it is not yet quiet, and
-	// each prompt that waits follows only once the agent took the one before.
-	// A program that is no agent takes it at once.
+	// agent works or asks the Operator, while text that is not sent stands in
+	// its input, and while it is not yet quiet, and each prompt that waits
+	// follows only once the agent took the one before. A program that is no
+	// agent takes it at once.
+	//
+	// A prompt that is not WhenIdle and that is submitted never takes the
+	// unsent text with it: that text is set aside and the agent gives it back
+	// after the Enter; when that cannot be done, ErrDraft refuses the prompt.
+	// One that is not submitted joins the text.
 	WhenIdle bool `json:"whenIdle,omitempty"`
 }
 
 // Delivery is what became of a prompt.
 type Delivery struct {
-	// Queued says the prompt waits for the agent's next turn; the core types
-	// it then, or drops it when the session or the core ends first.
+	// Queued says the prompt waits for the agent's next turn. The next core
+	// keeps it; a program that ends first never gets it (see Info.Waiting).
 	Queued bool `json:"queued"`
 }
 
@@ -197,6 +235,12 @@ var (
 	ErrNoPrompt = errors.New("this kind of session takes no first prompt")
 	// ErrQueueFull refuses a prompt to a session that has too many waiting.
 	ErrQueueFull = errors.New("too many prompts wait for this session")
+	// ErrNoneWaits says that no prompt waits in the session.
+	ErrNoneWaits = errors.New("no prompt waits in this session")
+	// ErrDraft refuses a prompt that would submit the Operator's unsent text.
+	ErrDraft = errors.New("the session holds text that is not sent, and it cannot be set aside: send it or clear it first")
+	// ErrNoInput refuses a prompt that would answer a question or a menu.
+	ErrNoInput = errors.New("the session shows a question or a menu and no input: answer it or close it first")
 	// ErrBadAgent refuses a kalfa Agent or role that is malformed, or one
 	// for a program that is no agent.
 	ErrBadAgent = errors.New("bad kalfa Agent")

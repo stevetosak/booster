@@ -38,6 +38,18 @@
 .handoff .add { color: var(--color-ok); }
 .handoff .del { color: var(--color-stop); }
 
+/* The prompts that wait in the session, in the colour of what waits for the Operator when only they can let them go on. */
+.held-prompt { flex: 0 1 auto; display: inline-flex; align-items: center; gap: var(--space-2xs); min-width: 0; color: var(--color-muted); font-size: var(--text-xs); }
+.held-prompt.yours { color: var(--color-waiting); }
+.held-prompt svg { flex: none; width: 13px; height: 13px; }
+.held-prompt > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.held-prompt button {
+  flex: none; height: 26px; margin-left: var(--space-2xs); padding-inline: var(--space-xs); border-radius: var(--radius-ctl);
+  color: var(--color-ink-2); box-shadow: inset 0 0 0 1px var(--color-rule-strong); transition: background-color var(--dur-micro) var(--ease-out);
+}
+.held-prompt button:hover { background: var(--color-paper-3); }
+.held-prompt button:active { background: var(--color-paper-4); }
+
 /* The terminals live here; each one fills it with a margin of the room's ground. */
 .stage { flex: 1; min-height: 0; position: relative; background: var(--color-paper-deep); }
 .stage .term { position: absolute; inset: var(--space-xs) var(--space-xs) var(--space-2xs) var(--space-sm); }

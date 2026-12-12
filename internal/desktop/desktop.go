@@ -151,11 +151,15 @@ func (c *connection) serve(ctx context.Context, r request, entry string) error {
 	} else {
 		hints["suppress-sound"] = dbus.MakeVariant(true)
 	}
+	actions := []string{}
+	if id != "" {
+		actions = []string{actionOpen, "Open"}
+	}
 	var shown uint32
 	err := obj.CallWithContext(ctx, service+".Notify", 0,
 		"booster", c.ids[id], "", r.notice.Title, escape(r.notice.Body),
-		[]string{actionOpen, "Open"}, hints, int32(-1)).Store(&shown)
-	if err == nil {
+		actions, hints, int32(-1)).Store(&shown)
+	if err == nil && id != "" {
 		c.ids[id] = shown
 	}
 	return err

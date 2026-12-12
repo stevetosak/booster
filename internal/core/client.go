@@ -59,6 +59,11 @@ func (c *Client) Prompt(id string, p session.Prompt) (session.Delivery, error) {
 	return out, c.do(http.MethodPost, "/api/sessions/"+id+"/prompt", p, &out)
 }
 
+// DeliverNow types the first prompt that waits in the session.
+func (c *Client) DeliverNow(id string) error {
+	return c.do(http.MethodPost, "/api/sessions/"+url.PathEscape(id)+"/deliver", nil, nil)
+}
+
 func (c *Client) Rename(id, name string) error {
 	return c.do(http.MethodPost, "/api/sessions/"+url.PathEscape(id)+"/name", renameRequest{Name: name}, nil)
 }
