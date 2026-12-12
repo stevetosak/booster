@@ -102,7 +102,7 @@ func (h *Host) Create(spec session.Spec) (session.Info, error) {
 			return session.Info{}, fmt.Errorf("%w: %v", session.ErrBadAgent, err)
 		}
 	}
-	r := record{ID: newID(), Kind: spec.Kind, Dir: spec.Dir, Size: spec.Size, Started: time.Now(), KalfaAgent: spec.KalfaAgent, KalfaRole: spec.KalfaRole}
+	r := record{ID: newID(), Kind: spec.Kind, Dir: spec.Dir, Size: spec.Size, Started: time.Now(), KalfaAgent: spec.KalfaAgent, KalfaRole: spec.KalfaRole, StartedBy: spec.StartedBy}
 	if prog.hasSession() {
 		r.Agent = newAgentID()
 	}

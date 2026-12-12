@@ -285,6 +285,9 @@ func runList(e env, args []string) error {
 				fmt.Printf(" (%s)", s.KalfaRole)
 			}
 		}
+		if s.StartedBy != "" {
+			fmt.Printf("  started by %s", s.StartedBy)
+		}
 		fmt.Println()
 	}
 	return nil
@@ -304,7 +307,7 @@ func runNew(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	info, err := e.client().Create(session.Spec{Kind: session.Kind(*kind), Dir: abs, KalfaAgent: *agent, KalfaRole: *role, Prompt: *prompt})
+	info, err := e.client().Create(session.Spec{Kind: session.Kind(*kind), Dir: abs, KalfaAgent: *agent, KalfaRole: *role, StartedBy: callingSession(), Prompt: *prompt})
 	if err != nil {
 		return err
 	}

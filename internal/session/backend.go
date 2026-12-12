@@ -36,6 +36,9 @@ type Spec struct {
 	// also after a core restart. Only an agent takes them.
 	KalfaAgent string `json:"kalfaAgent,omitempty"`
 	KalfaRole  string `json:"kalfaRole,omitempty"`
+	// StartedBy is the id of the session whose program asks for this one;
+	// none when the Operator does, from the window or outside booster.
+	StartedBy string `json:"startedBy,omitempty"`
 }
 
 // Size is a terminal size in cells.
@@ -59,6 +62,9 @@ type Info struct {
 	// started with (see Spec); `agent` already holds the agent's session id.
 	KalfaAgent string `json:"kalfaAgent,omitempty"`
 	KalfaRole  string `json:"kalfaRole,omitempty"`
+	// StartedBy is the session that started this one (see Spec), which may
+	// have ended since; none for one the Operator started.
+	StartedBy string `json:"startedBy,omitempty"`
 	// Status is what the agent does; nil for a program that is no agent.
 	Status *agentstate.Status `json:"status,omitempty"`
 }
