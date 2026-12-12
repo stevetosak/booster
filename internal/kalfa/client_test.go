@@ -36,12 +36,12 @@ var ctx = context.Background()
 func TestTasks(t *testing.T) {
 	c := prints(t, "task list --json", `{"schema":1,"tasks":[
 {"id":"a","goal":"Build it","status":"closed","branch":"a/b","plan":"docs/plan.md","doneWhen":"x","started":"2026-11-20","closed":"2026-11-21","reconciled":"2026-11-22","record":"/r/a.md","updated":"2026-11-22T10:00:00.000Z","sectionTitles":["One"],"next":"the step"},
-{"id":"b","goal":"Start it","status":"open","started":"2026-11-22","record":"/r/b.md","updated":"2026-11-22T10:00:00.000Z","sectionTitles":[]}]}`)
+{"id":"b","goal":"Start it","status":"open","started":"2026-11-22","record":"/r/b.md","updated":"2026-11-22T10:00:00.000Z","thread":"r-1","starter":{"host":"booster","id":"s1"},"sectionTitles":[]}]}`)
 	got, err := c.Tasks(ctx, t.TempDir())
 	at := time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)
 	want := []Task{
 		{ID: "a", Goal: "Build it", Status: StatusClosed, Branch: "a/b", Plan: "docs/plan.md", Started: "2026-11-20", Closed: "2026-11-21", Record: "/r/a.md", Updated: at, Next: "the step", SectionTitles: []string{"One"}},
-		{ID: "b", Goal: "Start it", Status: StatusOpen, Started: "2026-11-22", Record: "/r/b.md", Updated: at, SectionTitles: []string{}},
+		{ID: "b", Goal: "Start it", Status: StatusOpen, Started: "2026-11-22", Record: "/r/b.md", Updated: at, Thread: "r-1", Starter: &HostSession{Host: HostBooster, ID: "s1"}, SectionTitles: []string{}},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("Tasks: %v\n got %+v\nwant %+v", err, got, want)

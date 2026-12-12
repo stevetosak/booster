@@ -43,10 +43,31 @@ func (e env) paths() core.Paths { return core.PathsIn(e.inst.RuntimeDir()) }
 // of booster's sessions reaches the core that runs it, unless BOOSTER_INSTANCE
 // names another instance.
 func (e env) client() *core.Client {
-	if socket := os.Getenv(agents.EnvSocket); socket != "" && os.Getenv(instance.EnvName) == "" {
+	if socket := e.hostSocket(); socket != "" {
 		return core.NewClient(core.Paths{Socket: socket})
 	}
 	return core.NewClient(e.paths())
+}
+
+// hostSocket is the socket of the core that runs this program in one of its
+// sessions; "" outside booster's sessions, or when BOOSTER_INSTANCE names
+// another instance. A core that was itself started with BOOSTER_INSTANCE gives
+// it to its sessions, where it names their own.
+func (e env) hostSocket() string {
+	socket := os.Getenv(agents.EnvSocket)
+	if os.Getenv(instance.EnvName) != "" && socket != e.paths().Socket {
+		return ""
+	}
+	return socket
+}
+
+// callingSession is the id of the session this program runs in, in the core
+// that client reaches; "" when that core did not start it.
+func (e env) callingSession() string {
+	if e.hostSocket() == "" {
+		return ""
+	}
+	return os.Getenv(agents.EnvSession)
 }
 
 func commands() []command {
@@ -61,6 +82,7 @@ func commands() []command {
 		{"close", "[-idle] <id>", "end a session; with -idle once its agent's turn has ended", runClose},
 		{"stop", "", "stop the core and every session", runStop},
 		{"hook", "claude", "pass an agent's event on to the core (the agents run it)", runHook},
+		{"statusline", "claude", "pass a status line's input on to the core, then run the Operator's own (Claude Code runs it)", runStatusLine},
 		{"board", "[-refresh] [-json]", "print the Tasks, Plans and deferred items of every Project", runBoard},
 		{"project", "<command> ...", "manage the Projects (booster project help)", runProject},
 	}

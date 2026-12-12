@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
@@ -26,6 +27,9 @@ type View struct {
 	Projects []project.Detail `json:"projects"` // in the registry's order
 	Sessions []Session        `json:"sessions"` // the first started first
 	Notes    []notes.Note     `json:"notes"`    // the oldest first
+	// Limits are the account's usage limits; none until an agent reported
+	// them.
+	Limits *agentwork.Limits `json:"limits,omitempty"`
 	// Error says why the Projects cannot be read; the list is then the last
 	// one that could.
 	Error string `json:"error,omitempty"`
@@ -43,7 +47,8 @@ type Session struct {
 type Sources struct {
 	Sessions func() []session.Info
 	Projects func() (project.Overview, error)
-	Notes    func() []notes.Note // none without it
+	Notes    func() []notes.Note      // none without it
+	Limits   func() *agentwork.Limits // none without it
 }
 
 const (
@@ -142,7 +147,7 @@ func (f *Feed) Run(ctx context.Context) {
 			start()
 		}
 		if first == nil {
-			f.publish(View{Projects: projects, Sessions: place(sessions, projects), Notes: f.notes(), Error: fault})
+			f.publish(View{Projects: projects, Sessions: place(sessions, projects), Notes: f.notes(), Limits: f.limits(), Error: fault})
 		}
 
 		var tick <-chan time.Time
@@ -183,6 +188,13 @@ func (f *Feed) notes() []notes.Note {
 		return []notes.Note{}
 	}
 	return append([]notes.Note{}, f.src.Notes()...) // in JSON a list is never null
+}
+
+func (f *Feed) limits() *agentwork.Limits {
+	if f.src.Limits == nil {
+		return nil
+	}
+	return f.src.Limits()
 }
 
 // publish hands v to the subscribers when it differs from the last view.

@@ -25,6 +25,16 @@ func Locate(dir string, projects []Detail) (project, worktree int) {
 	return project, worktree
 }
 
+// WithKey finds the Project whose main checkout has a kalfa project key.
+func WithKey(key string, projects []Detail) (Detail, bool) {
+	for _, p := range projects {
+		if key != "" && len(p.Worktrees) > 0 && p.Worktrees[0].Key == key {
+			return p, true
+		}
+	}
+	return Detail{}, false
+}
+
 func within(dir, root string) bool {
 	return dir == root || strings.HasPrefix(dir, strings.TrimSuffix(root, "/")+"/")
 }

@@ -33,9 +33,15 @@ func forwardClaude(input io.Reader, socket, id string) {
 	if socket == "" || id == "" {
 		return // not one of booster's sessions
 	}
-	r, ok := agents.ClaudeReport(io.LimitReader(input, maxHookInput))
-	if !ok {
+	h, err := agents.ReadClaudeHook(io.LimitReader(input, maxHookInput))
+	if err != nil {
 		return
 	}
-	_ = core.NewClient(core.Paths{Socket: socket}).Report(context.Background(), id, r) // runHook's timer bounds it
+	c := core.NewClient(core.Paths{Socket: socket}) // runHook's timer bounds its calls
+	if r, ok := h.State(); ok {
+		_ = c.Report(context.Background(), id, r)
+	}
+	if r, ok := h.Work(); ok {
+		_ = c.ReportWork(context.Background(), id, r)
+	}
 }

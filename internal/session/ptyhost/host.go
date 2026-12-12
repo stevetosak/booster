@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/agents"
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/session"
 )
@@ -60,8 +62,16 @@ type Host struct {
 
 	mu       sync.Mutex
 	sessions map[string]*ptySession
+	limits   agentwork.Limits
 	stopping bool // Shutdown runs: the saved list stays for the next core
+
+	told atomic.Bool // a change of an agent's work is to be told (see workChanged)
 }
+
+// workSettle is how long the changes of the agents' work gather before
+// OnChange hears of them: a working agent changes its context with each
+// answer, and no one needs each of them at once.
+const workSettle = time.Second
 
 // resumeGrace is how soon after a resume an agent that ends with an error is
 // taken as one that could not resume. Claude Code ends at once when its
@@ -113,7 +123,7 @@ func (h *Host) Create(spec session.Spec) (session.Info, error) {
 			return session.Info{}, fmt.Errorf("%w: %v", session.ErrBadAgent, err)
 		}
 	}
-	r := record{ID: newID(), Kind: spec.Kind, Dir: spec.Dir, Size: spec.Size, Started: time.Now(), KalfaAgent: spec.KalfaAgent, KalfaRole: spec.KalfaRole}
+	r := record{ID: newID(), Kind: spec.Kind, Dir: spec.Dir, Size: spec.Size, Started: time.Now(), KalfaAgent: spec.KalfaAgent, KalfaRole: spec.KalfaRole, StartedBy: spec.StartedBy}
 	if prog.hasSession() {
 		r.Agent = newAgentID()
 	}
@@ -129,13 +139,18 @@ func (h *Host) Create(spec session.Spec) (session.Info, error) {
 // list; Restore returns why. The core calls it once, holding its lock,
 // before any Create.
 func (h *Host) Restore() ([]session.Info, []error) {
-	list, err := h.load()
+	saved, err := h.load()
 	if err != nil {
 		return nil, []error{err}
 	}
+	if saved.Limits != nil {
+		h.mu.Lock()
+		h.limits = h.limits.Join(*saved.Limits)
+		h.mu.Unlock()
+	}
 	var started []session.Info
 	var errs []error
-	for _, r := range list {
+	for _, r := range saved.Sessions {
 		info, err := h.start(r, true, "")
 		if err != nil {
 			errs = append(errs, fmt.Errorf("session %s (%s in %s): %w", r.ID, r.Kind, r.Dir, err))
@@ -187,6 +202,7 @@ func (h *Host) start(r record, resume bool, prompt string) (session.Info, error)
 	if prog.hasSession() {
 		s.agent = agentstate.NewTracker(prog.Source, h.opts.OnChange)
 		s.scr.osc.onProgram = s.agent.Program
+		s.work = agentwork.NewLog(r.Work)
 	}
 	s.scr.onTitle = func(title string) {
 		if s.agent != nil {
@@ -219,7 +235,7 @@ func (h *Host) ended(s *ptySession, exitErr error) {
 	}
 	if s.resumed && info.Agent != "" && !s.closed.Load() && exitErr != nil && time.Since(s.launched) < resumeGrace {
 		log.Printf("session %s: the agent did not resume (%v); starting it new", info.ID, exitErr)
-		_, err := h.start(recordOf(info), false, "")
+		_, err := h.start(s.record(), false, "")
 		if err == nil {
 			return
 		}
@@ -314,6 +330,57 @@ func (h *Host) Report(id string, r agentstate.Report) error {
 	return nil
 }
 
+func (h *Host) ReportWork(id string, r agentwork.Report) error {
+	s, err := h.get(id)
+	if err != nil {
+		return err
+	}
+	if err := r.Check(); err != nil {
+		return fmt.Errorf("%w: %v", session.ErrBadReport, err)
+	}
+	if s.work == nil {
+		return fmt.Errorf("%w: session %s is no agent", session.ErrBadReport, id)
+	}
+	changed := s.work.Report(r)
+	if r.Limits != nil {
+		h.mu.Lock()
+		joined := h.limits.Join(*r.Limits)
+		changed = changed || joined != h.limits
+		h.limits = joined
+		h.mu.Unlock()
+	}
+	if changed {
+		h.workChanged()
+	}
+	return nil
+}
+
+// workChanged runs OnChange within workSettle. The work is saved only with
+// the session list and at Shutdown, so a core that crashes loses the last of
+// it.
+func (h *Host) workChanged() {
+	if h.told.CompareAndSwap(false, true) {
+		time.AfterFunc(workSettle, func() {
+			h.told.Store(false)
+			h.opts.OnChange()
+		})
+	}
+}
+
+func (h *Host) Files(id string) ([]agentwork.File, error) {
+	s, err := h.get(id)
+	if err != nil || s.work == nil {
+		return nil, err
+	}
+	return s.work.Files(), nil
+}
+
+func (h *Host) Limits() *agentwork.Limits {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.limits.At(time.Now())
+}
+
 func (h *Host) Rename(id, name string) error {
 	s, err := h.get(id)
 	if err != nil {
@@ -343,6 +410,7 @@ func (h *Host) CloseWhenIdle(id string) (session.Delivery, error) {
 
 // Shutdown ends every session and keeps the saved list for the next core.
 func (h *Host) Shutdown() {
+	h.save() // the agents' work since the last change of the list
 	h.mu.Lock()
 	h.stopping = true
 	all := make([]*ptySession, 0, len(h.sessions))

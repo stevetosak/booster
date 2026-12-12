@@ -21,6 +21,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/ask"
 	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/changes"
@@ -205,6 +206,11 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/sessions/{id}/name", s.handleRename)
 	mux.HandleFunc("POST /api/sessions/{id}/prompt", s.handlePrompt)
 	mux.HandleFunc("POST /api/sessions/{id}/agent", s.handleReport)
+	mux.HandleFunc("POST /api/sessions/{id}/work", s.handleWork)
+	mux.HandleFunc("GET /api/sessions/{id}/files", func(w http.ResponseWriter, r *http.Request) {
+		files, err := s.backend.Files(r.PathValue("id"))
+		s.reply(w, err, writtenFiles{Files: append([]agentwork.File{}, files...)}) // in JSON a list is never null
+	})
 	mux.HandleFunc("GET /api/sessions/{id}/attach", s.handleAttach)
 	mux.HandleFunc("POST /api/shutdown", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]bool{"stopping": true})
@@ -304,6 +310,20 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 	var rep agentstate.Report
 	if decode(w, r, &rep) {
 		s.reply(w, s.backend.Report(r.PathValue("id"), rep), nil)
+	}
+}
+
+// writtenFiles are the files a session's agent wrote, the first written first.
+type writtenFiles struct {
+	Files []agentwork.File `json:"files"`
+}
+
+// handleWork takes what a session's agent says of its work; booster's hook and
+// its tap in front of the status line send it.
+func (s *Server) handleWork(w http.ResponseWriter, r *http.Request) {
+	var rep agentwork.Report
+	if decode(w, r, &rep) {
+		s.reply(w, s.backend.ReportWork(r.PathValue("id"), rep), nil)
 	}
 }
 

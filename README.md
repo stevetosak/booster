@@ -286,6 +286,37 @@ writes both files, `claude-settings.json` and `pi-agent-state.ts`, into its
 state folder at each start. A hook prints nothing, never fails and ends within two seconds, also
 when no core runs.
 
+A Claude Code session also reports its work, which `booster list -json` and
+the feed show beside its state: `usage` (model, effort and context),
+`subagents` (the running ones and the last twenty that ended) and
+`filesWritten`, the count of the files at `GET /api/sessions/<id>/files`. The
+subagents and the files come from the hooks. The hook that reads a tool's
+result runs in the background, so no tool call waits for it. A file that a
+shell command wrote counts only when Claude Code names it in the command's
+result, which 2.1.346 does with Opus 5.5 and not with Sonnet 5.5.
+
+The model, the effort, the context and the account's 5-hour and 7-day limits
+reach only the status line command. When the user's Claude Code settings have
+one, the session's `--settings` name `booster statusline claude` in its place:
+it hands the input to the core, for 300 ms at most, and then becomes the
+user's own command with the same input, environment and output, so that line
+shows as before. The command is looked up at each run, in the project's
+settings files too. Without a status line of the user's own there is no tap
+and none of these numbers, since any status line takes a row of the terminal.
+The limits belong to the account, so the feed has them once (`limits`), and a
+window past its reset is left out. The work and the limits are kept across a
+core restart.
+
+A session started from inside another one, by `booster new` or by kalfa, keeps
+which one it was (`startedBy`, from `BOOSTER_SESSION_ID`). `GET /api/agents`
+joins that with kalfa's registry, threads and Tasks into the Agents tree: for
+each Agent its main session, its workers, each live thread it received with
+the session on it and that session's workers, the sessions the Operator
+started themselves, and its repositories; last, the sessions no Agent owns.
+Each session is in one place, by its id, with the sessions it started under
+it; shells are left out. The tree uses the Board's reads of kalfa, and
+`?refresh=1` reads again.
+
 Claude Code fires no hook on Esc or when a permission is answered with No, so
 its terminal title says whether it works (a spinner glyph, `✳` otherwise), and
 a single Esc ends a question. After a No the session stays waiting until the
@@ -323,11 +354,12 @@ status, so the extension reports it.
 | `internal/feed` | What is open now, the Projects and the sessions in them, pushed at each change |
 | `internal/attention` | What the Operator is told, and when |
 | `internal/desktop` | The desktop notifications, over D-Bus |
-| `internal/board` | The Board: kalfa's answers kept per Project, joined with the worktrees and the live sessions; the Agents with their sessions and threads |
+| `internal/board` | The Board: kalfa's answers kept per Project, joined with the worktrees and the live sessions; the Agents with their sessions and threads, and the Agents tree by who started what |
 | `internal/kalfa` | Runs kalfa and reads its JSON |
 | `internal/keeper` | Keeps a main session live for each kalfa Agent with a store |
 | `internal/agentstate` | An agent's state, from its reports, its title or program status, and the Operator's Esc; its activity (turns begun, the last thing it did) |
-| `internal/agents` | What makes the agents report: Claude Code's hooks, pi's extension |
+| `internal/agentwork` | What an agent's work shows beside its state: its model and context, its subagents, the files it wrote, and the account's limits |
+| `internal/agents` | What makes the agents report: Claude Code's hooks and the tap in front of its status line, pi's extension |
 | `internal/shellenv` | The login shell's environment, for a core the desktop started |
 | `internal/gittest` | Git repositories for tests, with git cut off from the user's configuration |
 | `internal/instance` | The instance and its runtime, state and config folders |

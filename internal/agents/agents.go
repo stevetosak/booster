@@ -1,6 +1,6 @@
 // Package agents is what booster adds to the agents it starts, so that they
-// report their state: hooks for Claude Code, an extension for pi. Both are
-// given on the agent's command line, so nothing goes into the Operator's own
+// report their state and their work: hooks and a tap in front of the status
+// line for Claude Code, an extension for pi. They are given on the agent's command line, so nothing goes into the Operator's own
 // settings, and an agent started elsewhere does not report.
 package agents
 
@@ -29,10 +29,13 @@ type Files struct {
 var piExtension []byte
 
 // Write writes the files into dir; the hooks run the program booster, an
-// absolute path.
-func Write(dir, booster string) (Files, error) {
+// absolute path. environ is the agents' environment: with a status line of the
+// Operator's own in Claude Code's user settings, booster's tap goes in front
+// of it. Without one there is no tap, since any status line takes a row and
+// hides hints of Claude Code's own.
+func Write(dir, booster string, environ []string) (Files, error) {
 	f := Files{ClaudeSettings: filepath.Join(dir, "claude-settings.json"), PiExtension: filepath.Join(dir, "pi-agent-state.ts")}
-	settings, err := json.MarshalIndent(claudeSettings(booster), "", "  ")
+	settings, err := json.MarshalIndent(claudeSettings(booster, statusLineIn(claudeUserSettings(environ)) != ""), "", "  ")
 	if err != nil {
 		return Files{}, err
 	}
