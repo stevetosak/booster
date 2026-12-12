@@ -92,41 +92,50 @@ and branches off to each request thread the Agent received, with that thread's
 workers, and to Yours, the sessions the Operator started. A row names its
 repository when that is not the Agent's store, and a worker that closed its
 Task dims. The foot names the Agent's repositories, and a click on one opens
-its main checkout in the code room. Folders comes last, folded at first, with
-the sessions no Agent owns. A click on a row opens its session and leaves the
-keys where they are; a click on a thread goes to the session on it, else to
-the main one. A card beside a row says the rest, on hover and on focus: who
-started the session, its checkout, its Task and last Section, what it does
-now, its changes, its model, effort and context, and its subagents. pi
-reports only its state. Ctrl+Shift+1 gives the tree the keys (Up, Down, Home
-and End move, Left and Right fold and open a group, Enter opens, Esc goes
-back) and, pressed there, folds it. The status bar shows how much of the
-Claude account's 5-hour and 7-day limits is used, and each one's reset in its
-tip.
+its main checkout in the code room. Folders follows, folded at first, with the
+sessions no Agent owns, and Shells at the foot lists every running shell. A
+click on a row opens its session and leaves the keys where they are; a click on
+a thread goes to the session on it, else to the main one. A session is named by
+what the Operator called it, else by the program's title: Ctrl+Shift+R makes
+its name a field (Enter or a click beside it keeps the name, Esc the old one),
+and a right click opens its menu: Rename, Close (asked about when the agent
+works or waits) and New session in the same checkout. A card beside a row says
+the rest, on hover and on focus: who started the session, its checkout, its
+Task and last Section, what it does now, its changes, its model, effort and
+context, and its subagents. pi reports only its state. Ctrl+Shift+1 gives the
+tree the keys (Up, Down, Home and End move, Left and Right fold and open a
+group, Enter opens, Esc goes back) and, pressed there, folds it. The status bar
+shows how much of the Claude account's 5-hour and 7-day limits is used, and
+each one's reset in its tip.
 
 The Projects view, the next button on the stripe, is the rail of Projects, and
-the way in where kalfa has no Agents. It lists the Board, then the Projects in the Operator's own order,
-each with the strongest state of its agents (waiting, working, idle) and its
-open notes, then Folders under a rule. A row moves by drag, or by Alt+Shift+Up
-and Down when it has the focus; the core keeps the order. Add a Project (the +
-in the rail's header, the last row of Switch Project, or Search Everywhere)
-takes a folder in a path field with the folder completion of New session; a
-line under the field says what Enter does before anything changes: add the
-repository around the folder, make a repository in it (git init, with git's
-own default branch), make the folder and a repository, or open the Project it
-is already in. A name in use, a file or a new folder inside another repository
-is refused there. The new Project opens with New session under its +. Folders holds the
-sessions in a folder outside every Project, for work that belongs to no code
-base, and its tabs name their folder. A Project shows its sessions as tabs,
-those in its worktrees included; a tab outside the main checkout shows its
-branch. A tab shows what the Operator named it, else the program's title; a
-double click or Ctrl+Shift+R names it in the tab (Enter or a click beside it
-keeps the name, Esc the old one). A right click opens the tab menu: Rename,
-Close, Close others (asked about once when an agent among them works or
-waits) and a new session in the same checkout. The
-top bar names the place and its branch, and counts the agents that wait; the
-status bar counts the working and waiting ones and says when the core is lost,
-while a banner counts down to the next try to reach it.
+the way in where kalfa has no Agents. It lists the Board, then the Projects in
+the Operator's own order, each with the strongest state of its agents (waiting,
+working, idle) and its open notes, then Folders under a rule. A row moves by
+drag, or by Alt+Shift+Up and Down when it has the focus; the core keeps the
+order. Add a Project (the + in the rail's header, the last row of Switch
+Project, or Search Everywhere) takes a folder in a path field with the folder
+completion of New session; a line under the field says what Enter does before
+anything changes: add the repository around the folder, make a repository in it
+(git init, with git's own default branch), make the folder and a repository, or
+open the Project it is already in. A name in use, a file or a new folder inside
+another repository is refused there. The new Project opens with New session.
+Folders holds the sessions in a folder outside every Project, for work that
+belongs to no code base. The top bar names the place and its branch, and counts
+the agents that wait; the status bar counts the working and waiting ones and
+says when the core is lost, while a banner counts down to the next try to reach
+it.
+
+The agents' room is the selected Agent's main session, with the Activity view
+(Ctrl+Shift+4) at its right. Another session, opened from the tree or the feed,
+takes its place under a bar that names it and leads back; when that session
+ends, the main session returns. Activity lists what the Agent's sessions did,
+the newest first: the starts, the closed Sections and Tasks, and the moves of
+its request threads, each with its time. What waits for the Operator stands on
+top, with the question, until it is answered; chips narrow the list to one
+kind, and a click opens the session while it lives. Where no Agent owns the
+Project or the folder, the room shows its sessions one at a time, the same keys
+move between them, and Activity lists what the sessions of Folders did.
 
 A Project has two rooms, one key apart (Ctrl+Shift+Space, or the switch in the
 top bar): the agents' room with its sessions, and the code room with the files
@@ -152,7 +161,7 @@ the agent sessions that run in the checkout, not which of them changed which
 file. The core reads the list again when an agent's turn ends, every three
 seconds while one works, and after a save, and sends it only to a window that
 shows that checkout. The Code side of the room switch counts the files, and a
-button at the end of the agents' tab strip ("7 files +13 -8") opens the review
+button at the end of the session's bar ("7 files +13 -8") opens the review
 of the first one. A review is a mode of the file's own tab: a split diff of the
 base against the disk, read-only, so a stray key changes nothing; F4 turns it
 into the file's editor at the same line. F7 and Shift+F7 go to the next change
@@ -208,13 +217,14 @@ Make a theme writes a file in `~/.config/booster/themes` that starts from the
 theme in use and names only the colours that differ; each save of it shows at
 once.
 
-New session (Ctrl+Shift+T or the + after the tabs) drops a menu from the +: the
-checkouts as chips, the one on the screen first (Left and Right, or Tab, pick
-one), then what runs, each with how many of its sessions run there. 1, 2 and 3
-start Claude Code, pi or a shell at once; Up, Down and Enter, or a click, do
-too. In Folders a folder field takes the chips' place: it completes the folder
-as it is typed, lists the folders used before, and adds a repository as a
-Project with Alt+A; Tab turns what runs and Enter starts it.
+New session (Ctrl+Shift+T, or its button in the top bar) opens a menu at the
+top of the window: the checkouts of the Agent's repositories as chips, the one
+on the screen first (Left and Right, or Tab, pick one), then what runs, each
+with how many of its sessions run there. 1, 2 and 3 start Claude Code, pi or a
+shell at once; Up, Down and Enter, or a click, do too. In Folders a folder
+field takes the chips' place: it completes the folder as it is typed, lists the
+folders used before, and adds a repository as a Project with Alt+A; Tab turns
+what runs and Enter starts it.
 
 The window takes only these keys, by their place on the keyboard, so they are
 the same with a Cyrillic layout; every other key goes to the program.
@@ -224,11 +234,11 @@ the same with a Cyrillic layout; every other key goes to the program.
 | Ctrl+Shift+P | Open a Project by name |
 | Ctrl+Shift+Space | The other room of the Project |
 | Ctrl+Shift+T, Ctrl+Shift+W | Start a session, end it (an agent that works or waits is asked about); in the code room Ctrl+Shift+W closes the file |
-| Ctrl+Shift+R | Name the session, in its tab |
+| Ctrl+Shift+R | Name the session, in the tree |
 | Ctrl+Shift+J | The next session that waits for the Operator |
 | Ctrl+Shift+B | The Board, and back to the Project |
 | Ctrl+Shift+1 | The Agents tree: opens it with the keys, and folds it from there |
-| Ctrl+Shift+2, Ctrl+Shift+3 | Show or hide Files, Changes |
+| Ctrl+Shift+2, Ctrl+Shift+3, Ctrl+Shift+4 | Show or hide Files, Changes, Activity |
 | Ctrl+Shift+N | Write a note |
 | Ctrl+, | Settings, and back |
 | Ctrl+Shift+F | Search the scrollback; in the code room, find in files |
@@ -238,7 +248,8 @@ the same with a Cyrillic layout; every other key goes to the program.
 | Ctrl+S | Save the files now, in the code room; in a terminal it is the program's |
 | F7, Shift+F7 | The next change of a review, the one before |
 | F4 | Edit the file of a review at the same line |
-| Alt+1 to Alt+9, Ctrl+Tab, Ctrl+Shift+Tab | The tabs: the sessions, or the files in the code room |
+| Alt+1 | The Agent's main session, as Esc outside the terminal |
+| Alt+2 to Alt+9, Ctrl+Tab, Ctrl+Shift+Tab | The Agent's other sessions in the tree's order; in the code room these and Alt+1 pick the files |
 | Alt+Shift+Up, Alt+Shift+Down | Move the focused rail row |
 
 Ctrl and a click open a link in the browser (`http` and `https` only). A
@@ -263,7 +274,7 @@ output (schema 1). The core keeps what it read of each Project and runs kalfa
 again only when a client asks and the answer is older than 60 seconds, or
 with `-refresh`. What kalfa cannot read is named on the Board and hides
 nothing else. The Agents and their threads (`kalfa agent list` and
-`kalfa request list`) are read the same way, and in the core that keeps the
+`kalfa request list --all`) are read the same way, and in the core that keeps the
 main sessions each of those reads first runs `kalfa request nudge`, which
 nudges again each Agent that has not taken its request for five minutes.
 
@@ -297,7 +308,7 @@ instance keeps none and nudges no Agent unless its core runs with
 
 Each agent reports its state to the core: starting, working, waiting for the
 Operator (with what it asks) or idle (with the number of background tasks that
-run on). `booster list`, the Board and the window's tabs show it. The
+run on). `booster list`, the tree and the Board show it. The
 reporting is added on the agent's command line, so nothing goes into the
 user's own settings, and an agent started elsewhere does not report. Claude
 Code gets `--settings` with hooks that run `booster hook claude`, beside the
@@ -342,6 +353,14 @@ it; shells are left out. The tree uses the Board's reads of kalfa, and
 agent works and every ten minutes at rest, since a read runs kalfa three times
 per Project. `GET /api/projects/<name>/changes?dir=` reads the
 changes of one checkout once, for a session's card.
+
+The same answer has `activity`, what the sessions of each Agent did, so the
+Activity view costs no read of its own. The core joins the starts it saw with
+the closed Sections and Tasks and the moves of the request threads, at most a
+hundred for an Agent from the last fourteen days. kalfa gives only a thread's
+last move, and the session list forgets a session that ended, so the core keeps
+both in `activity.json` in its state folder. An event whose time kalfa does not
+know has only its day, or neither.
 
 Claude Code fires no hook on Esc or when a permission is answered with No, so
 its terminal title says whether it works (a spinner glyph, `✳` otherwise), and

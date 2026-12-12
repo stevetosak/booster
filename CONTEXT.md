@@ -19,7 +19,7 @@ The place in booster of the sessions that no kalfa Agent owns, most of them in a
 _Avoid_: Elsewhere (its old name), other, home, default project
 
 **Agent session**:
-One running agent (Claude Code or pi) in its own PTY, owned by the session host and shown in an IDE terminal tab.
+One running agent (Claude Code or pi) in its own PTY, owned by the session host and shown in the window's terminal.
 _Avoid_: pane, agent (when the running instance is meant)
 
 **kalfa Agent**:

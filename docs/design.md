@@ -110,11 +110,12 @@ The selected Agent fills the window with one of two rooms, one key apart:
 - The **agents' room** belongs to the Agent's main session: its terminal has
   the room, and the [Activity feed](#the-activity-feed) beside it lists what
   the Agent's sessions did. It has no tab strip, since the tree already lists
-  the sessions: a click in the tree or in the feed puts another session in
-  the main session's place, under a bar that names it and leads back, as
-  Alt+1 does. A session is renamed in place in the tree (Ctrl+Shift+R),
-  and a right click opens its menu: Rename, Close, and a new session in the
-  same checkout. New session (Ctrl+Shift+T) is a menu at the top of the
+  the sessions: a click in the tree or in the feed puts another session in the
+  main session's place, under a bar that names it and leads back, as Alt+1
+  does. When that session ends, the main session returns. A session is renamed
+  in place in the tree (Ctrl+Shift+R), or in the bar when the tree does not
+  show it, and a right click opens its menu: Rename, Close, and a new session
+  in the same checkout. New session (Ctrl+Shift+T) is a menu at the top of the
   window: the checkouts of the Agent's repositories as chips, the one on the
   screen first, then what runs (Claude Code or pi), each with how many of its
   sessions run in that checkout; a digit starts it at once, so the usual start
@@ -273,11 +274,24 @@ threads comes later, as a place on the Board.
 
 The feed is the **Activity** view, at the right by default. It lists what the
 selected Agent's sessions did, newest first, one line each with its time: a
-started worker, a closed Section, a closed Task, a thread's move, a merged pull
-request. What waits for the Operator stands on top, with the question, until it
-is answered. Chips narrow it to what waits, Sections, Tasks and pull requests,
-or threads, and a click on a line opens its session. The Operator so follows
-the events and not the screens while they talk to the main session.
+started worker, a closed Section, a closed Task, a thread's move. What waits
+for the Operator stands on top, with the question, until it is answered. Chips
+narrow it to what waits, Sections, Tasks or threads, and a click on a line
+opens its session. The Operator so follows the events and not the screens while
+they talk to the main session. Merged pull requests come later, since they need
+a read of GitHub.
+
+A thread's move shows under both its Agents, and the feed follows the Agent of
+the session on the screen in every place. An event keeps only a time that the
+core saw or kalfa wrote down: without one it stands under its day, or under
+none. The line of a session that ended stays, dimmed, and opens nothing. The
+feed has no read of its own, since each read runs kalfa for every Project: it
+comes with the tree, so a closed Section shows at the tree's next read, while a
+start and a question show at once.
+
+A layout from before the feed names Ask about code and not Activity. Activity
+then goes first in the right top slot and opens in the agents' room unless
+another view is open there; the rest stays.
 
 It was chosen from six ways for the main session and its workers to share the
 room. Rejected: tabs with the main session first (the tree and the tabs list
@@ -295,6 +309,10 @@ shell of that session's checkout, or offers to open one. A click on another
 shell keeps that one, until the panel is set to follow again. Rejected: shells
 among the sessions, as the tabs had them, and one shell for everything, which
 cannot follow the session on the screen to another checkout.
+
+Until the panel is built, a **Shells** group at the foot of the tree lists
+every running shell, also where kalfa has no Agents, and New session still
+starts one. The panel takes both away.
 
 ## Views in slots
 
