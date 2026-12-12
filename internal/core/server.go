@@ -88,9 +88,11 @@ type Server struct {
 	busyEvery time.Duration
 	focus     func(window any, session string)
 	windows   windows
-	origin    string
-	paths     Paths
-	token     string
+	// shells is held while a checkout's shell is looked up and started.
+	shells sync.Mutex
+	origin string
+	paths  Paths
+	token  string
 
 	lock     *os.File
 	uds, tcp net.Listener
@@ -271,11 +273,16 @@ func (s *Server) guard(next http.Handler) http.Handler {
 }
 
 func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
-	var spec session.Spec
-	if !decode(w, r, &spec) {
+	var req createRequest
+	if !decode(w, r, &req) {
 		return
 	}
-	info, err := s.backend.Create(spec)
+	if req.PerCheckout {
+		info, err := s.shellOf(req.Spec)
+		s.reply(w, err, info)
+		return
+	}
+	info, err := s.backend.Create(req.Spec)
 	if err == nil {
 		if err := s.recent.Folder(info.Dir); err != nil {
 			log.Printf("recent: %v", err)
@@ -331,7 +338,7 @@ func (s *Server) reply(w http.ResponseWriter, err error, v any) {
 	switch {
 	case errors.Is(err, session.ErrNoSession), errors.Is(err, project.ErrNotFound), errors.Is(err, notes.ErrNotFound):
 		http.Error(w, err.Error(), http.StatusNotFound)
-	case errors.Is(err, session.ErrUnknownKind), errors.Is(err, session.ErrBadReport), errors.Is(err, session.ErrNoPrompt), errors.Is(err, session.ErrBadAgent),
+	case errors.Is(err, session.ErrUnknownKind), errors.Is(err, session.ErrBadReport), errors.Is(err, session.ErrNoPrompt), errors.Is(err, session.ErrBadAgent), errors.Is(err, errNoShell),
 		errors.Is(err, project.ErrInvalid), errors.Is(err, notes.ErrInvalid), errors.Is(err, settings.ErrInvalid):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	case errors.Is(err, project.ErrConflict), errors.Is(err, notes.ErrSent), errors.Is(err, settings.ErrFaulty), errors.Is(err, session.ErrQueueFull):

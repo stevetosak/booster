@@ -127,7 +127,9 @@ The selected Agent fills the window with one of two rooms, one key apart:
 - The **code room** shows open files as tabs and the editor with its
   breadcrumb, for the checkout of the session on the screen; a picker before
   the tabs lists every checkout of the Agent's repositories, and a
-  repository's name in the tree opens its main checkout here. Files and
+  repository's name in the tree opens its main checkout here. Files, Changes
+  and the shell are of the picked checkout, until the room switch goes back to
+  the session, which a pick leaves as it is. Files and
   Changes are its views. Changes runs from where
   the checkout's branch left main to the disk, untracked files included (the
   main checkout: what is not committed), and names the agent sessions of the
@@ -306,13 +308,29 @@ are not in the tree. The **Shells** view, in the bottom panel, has one shell per
 checkout, made the first time it is used, and one in `~` that is always there,
 on the Board too. The panel follows the session on the screen: it shows the
 shell of that session's checkout, or offers to open one. A click on another
-shell keeps that one, until the panel is set to follow again. Rejected: shells
+shell pins that one, until the panel is set to follow again. Rejected: shells
 among the sessions, as the tabs had them, and one shell for everything, which
 cannot follow the session on the screen to another checkout.
 
-Until the panel is built, a **Shells** group at the foot of the tree lists
-every running shell, also where kalfa has no Agents, and New session still
-starts one. The panel takes both away.
+The panel itself never makes a second shell in a checkout, but `booster new`
+can, and so did the builds before it. Each one has a tab of its own, beside the
+first and with a number or the Operator's name for it, so no running shell is
+out of reach; the panel follows to the one of them that showed last. The shell
+in `~` starts when the panel first shows it, and again after it ends. One that
+ends within three seconds of its start waits for a click, since a fault in the
+shell's own files would start it without end. A shell takes the keys only when
+the Operator opens or picks it, and an agent that ends does not take them from
+it. A folded panel attaches no shell, and neither does one whose tab was not
+opened yet.
+
+A window that closes leaves the shells as they are, and the pin is not kept.
+The core's end is theirs too: the next core starts each one new in its folder,
+and its screen begins with a line that says so.
+
+A layout from before the panel names Ask about code and not Shells. Shells then
+goes first in the bottom panel, and opens in the agents' room unless another
+view is open there. `sessions.kind` may still say `shell` from when New session
+started one; it means Claude Code now, and the file stays as it is.
 
 ## Views in slots
 
@@ -548,6 +566,7 @@ Elsewhere under a new name. New in the core:
   sessions' states and starts, which the core sees itself, and kalfa's
   Sections, Tasks and threads; pull requests come later, from GitHub;
 - for Shells: one shell per checkout, kept across a restart of the window and
-  apart from the Agent sessions;
+  apart from the Agent sessions (`perCheckout` in `POST /api/sessions` answers
+  the one that runs there, else starts it);
 - from kalfa: a worker that a main session starts for the Operator's own
   request, since kalfa starts a worker only for a request thread today.

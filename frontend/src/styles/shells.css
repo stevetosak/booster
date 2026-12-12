@@ -1,0 +1,43 @@
+/* The Shells view: a tab per shell, in the header of the bottom panel or on a line of their own in a side slot. */
+.shells-tool { container: shells / inline-size; }
+.shells-tool > header { gap: var(--space-sm); }
+.shells-tool > header h2 { flex: none; }
+.shell-tabs { display: flex; align-items: center; gap: var(--space-3xs); flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.shells-tool > .shell-tabs { flex: none; padding: 0 var(--space-xs) var(--space-2xs); scroll-padding-inline: var(--space-xs); }
+.shell-tab {
+  display: inline-flex; align-items: center; gap: var(--space-2xs); flex: none; max-width: 260px; height: 26px; padding-inline: var(--space-xs);
+  border-radius: var(--radius-ctl); color: var(--color-muted); font-size: var(--text-xs); white-space: nowrap; cursor: default;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+.shell-tab:hover { background: var(--color-paper-3); color: var(--color-ink); }
+.shell-tab[aria-selected="true"] { background: var(--color-paper-4); color: var(--color-ink); }
+.shell-tab > svg { flex: none; width: 13px; height: 13px; }
+.shell-tab .name, .shell-tab .which { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.shell-tab .which { flex: 0 1 auto; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.shell-tab .name-field { flex: none; width: 140px; height: 20px; }
+.shell-tab .x { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; color: var(--color-muted); visibility: hidden; }
+.shell-tab .x:hover { background: var(--color-paper); color: var(--color-ink); }
+/* The cross keeps its place in every tab: no click that picks a shell lands on one, and a pick moves no tab. */
+.shell-tab:has(.x) { padding-right: var(--space-3xs); }
+.shell-tab:hover .x, .shell-tab[aria-selected="true"] .x { visibility: visible; }
+.shell-tab .x svg { width: 12px; height: 12px; }
+
+/* Whose shell shows: the session's on the screen, or a pinned one. */
+.shells-tool .follow {
+  display: inline-flex; align-items: center; gap: var(--space-2xs); flex: none; height: 26px; margin-right: var(--space-2xs); padding-inline: var(--space-xs);
+  border-radius: var(--radius-ctl); box-shadow: inset 0 0 0 1px var(--color-rule-strong); color: var(--color-ink-2); font-size: var(--text-xs); white-space: nowrap;
+  transition: background-color var(--dur-micro) var(--ease-out);
+}
+.shells-tool .follow:hover { background: var(--color-paper-3); }
+.shells-tool .follow:active { background: var(--color-paper-4); }
+.shells-tool .follow:disabled { color: var(--color-muted); pointer-events: none; }
+.shells-tool .follow svg { flex: none; width: 13px; height: 13px; }
+
+@container shells (max-width: 620px) {
+  .shells-tool .follow .label { display: none; }
+}
+
+/* A checkout with no shell yet. */
+.shell-offer { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--space-xs); padding: var(--space-md) var(--space-lg); color: var(--color-ink-2); }
+.shell-offer strong { color: var(--color-ink); font-weight: 600; }
+.shell-offer .hint { color: var(--color-muted); font-size: var(--text-xs); }

@@ -398,10 +398,14 @@ func runStop(e env, args []string) error {
 	return e.client().Shutdown()
 }
 
+// homeDir is the home folder by its real path, as the sessions' folders are.
 func homeDir() string {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "/"
+	}
+	if real, err := filepath.EvalSymlinks(home); err == nil {
+		return real
 	}
 	return home
 }

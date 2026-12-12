@@ -93,20 +93,19 @@ workers, and to Yours, the sessions the Operator started. A row names its
 repository when that is not the Agent's store, and a worker that closed its
 Task dims. The foot names the Agent's repositories, and a click on one opens
 its main checkout in the code room. Folders follows, folded at first, with the
-sessions no Agent owns, and Shells at the foot lists every running shell. A
-click on a row opens its session and leaves the keys where they are; a click on
-a thread goes to the session on it, else to the main one. A session is named by
-what the Operator called it, else by the program's title: Ctrl+Shift+R makes
-its name a field (Enter or a click beside it keeps the name, Esc the old one),
-and a right click opens its menu: Rename, Close (asked about when the agent
-works or waits) and New session in the same checkout. A card beside a row says
-the rest, on hover and on focus: who started the session, its checkout, its
-Task and last Section, what it does now, its changes, its model, effort and
-context, and its subagents. pi reports only its state. Ctrl+Shift+1 gives the
-tree the keys (Up, Down, Home and End move, Left and Right fold and open a
-group, Enter opens, Esc goes back) and, pressed there, folds it. The status bar
-shows how much of the Claude account's 5-hour and 7-day limits is used, and
-each one's reset in its tip.
+sessions no Agent owns. A click on a row opens its session and leaves the keys
+where they are; a click on a thread goes to the session on it, else to the main
+one. A session is named by what the Operator called it, else by the program's
+title: Ctrl+Shift+R makes its name a field (Enter or a click beside it keeps
+the name, Esc the old one), and a right click opens its menu: Rename, Close
+(asked about when the agent works or waits) and New session in the same
+checkout. A card beside a row says the rest, on hover and on focus: who started
+the session, its checkout, its Task and last Section, what it does now, its
+changes, its model, effort and context, and its subagents. pi reports only its
+state. Ctrl+Shift+1 gives the tree the keys (Up, Down, Home and End move, Left
+and Right fold and open a group, Enter opens, Esc goes back) and, pressed
+there, folds it. The status bar shows how much of the Claude account's 5-hour
+and 7-day limits is used, and each one's reset in its tip.
 
 The Projects view, the next button on the stripe, is the rail of Projects, and
 the way in where kalfa has no Agents. It lists the Board, then the Projects in
@@ -137,12 +136,27 @@ kind, and a click opens the session while it lives. Where no Agent owns the
 Project or the folder, the room shows its sessions one at a time, the same keys
 move between them, and Activity lists what the sessions of Folders did.
 
+Shells (Ctrl+Shift+`), in the bottom panel, holds the Operator's own shells,
+apart from the agents' sessions: one for each checkout, and one in `~`. It
+shows the shell of the checkout on the screen, or offers to open one; on the
+Board and in Settings it shows the one in `~`, which starts by itself. A click
+on another tab pins that shell, until a click on Pinned lets the view follow
+the session again. Every running shell has a tab: a second one in a checkout,
+as `booster new` starts it, stands beside the first with a number, and one in a
+folder outside every Project has the folder's name. Ctrl+Shift+` opens the view
+with the keys and, pressed there, folds it; Enter on the offer opens the shell.
+With the keys in a shell, copy, paste, search, rename and close are that
+shell's, and the code room's own keys go to its program.
+
 A Project has two rooms, one key apart (Ctrl+Shift+Space, or the switch in the
 top bar): the agents' room with its sessions, and the code room with the files
-of a checkout, the one of the session last chosen in the agents' room, else
-the main checkout. The code room's tool window is Files (Ctrl+Shift+2): every
-file on disk, folders first, the ones git ignores dimmed. A file opens as a
-tab in Monaco, with VS Code's grammars and the window's theme; each checkout
+of a checkout, at first the one of the session last chosen in the agents' room,
+else the main checkout. The button before the file tabs names that checkout and
+lists every checkout of the Agent's repositories: the one picked there gives
+the files, the changes and the shell, also with no session in it, until the
+room switch goes back to the session. The code room's tool window is Files
+(Ctrl+Shift+2): every file on disk, folders first, the ones git ignores dimmed.
+A file opens as a tab in Monaco, with VS Code's grammars and the window's theme; each checkout
 keeps its own tabs while the window runs, and the editor loads only when the
 code room first shows. Edits save on their own, as in JetBrains (a setting
 turns it off; then only Ctrl+S, a closing tab and a closing window save): when
@@ -201,8 +215,8 @@ last search. Both leave out what git ignores. Recent (Ctrl+Shift+E, Ctrl+E in
 the editor) lists the sessions and files shown last with the one before the
 current one selected, and the same key moves down the list; its Changed view
 lists the files the agents changed last in every checkout with a session, and
-Enter there opens the file's review. A file of another checkout opens in the
-code room through a session that runs there. The core keeps the recent list in
+Enter there opens the file's review. A file of another checkout opens with
+that checkout in the code room. The core keeps the recent list in
 `$XDG_STATE_HOME/booster/recent.json`: the last 30 sessions, 50 files and 20
 folders.
 
@@ -220,8 +234,8 @@ once.
 New session (Ctrl+Shift+T, or its button in the top bar) opens a menu at the
 top of the window: the checkouts of the Agent's repositories as chips, the one
 on the screen first (Left and Right, or Tab, pick one), then what runs, each
-with how many of its sessions run there. 1, 2 and 3 start Claude Code, pi or a
-shell at once; Up, Down and Enter, or a click, do too. In Folders a folder
+with how many of its sessions run there. 1 and 2 start Claude Code or pi at
+once; Up, Down and Enter, or a click, do too. In Folders a folder
 field takes the chips' place: it completes the folder as it is typed, lists the
 folders used before, and adds a repository as a Project with Alt+A; Tab turns
 what runs and Enter starts it.
@@ -234,11 +248,12 @@ the same with a Cyrillic layout; every other key goes to the program.
 | Ctrl+Shift+P | Open a Project by name |
 | Ctrl+Shift+Space | The other room of the Project |
 | Ctrl+Shift+T, Ctrl+Shift+W | Start a session, end it (an agent that works or waits is asked about); in the code room Ctrl+Shift+W closes the file |
-| Ctrl+Shift+R | Name the session, in the tree |
+| Ctrl+Shift+R | Name the session, in the tree, or the shell, in its tab |
 | Ctrl+Shift+J | The next session that waits for the Operator |
 | Ctrl+Shift+B | The Board, and back to the Project |
 | Ctrl+Shift+1 | The Agents tree: opens it with the keys, and folds it from there |
 | Ctrl+Shift+2, Ctrl+Shift+3, Ctrl+Shift+4 | Show or hide Files, Changes, Activity |
+| Ctrl+Shift+` | Shells: opens them with the keys, and folds them from there |
 | Ctrl+Shift+N | Write a note |
 | Ctrl+, | Settings, and back |
 | Ctrl+Shift+F | Search the scrollback; in the code room, find in files |
@@ -293,6 +308,12 @@ core gives the agent that id at start, and when `/clear` or `/new` begins
 another conversation the agent reports the new one. A Claude Code session that
 got no message has nothing to resume and starts new with the same id. A
 session the Operator closes, or whose program ends, leaves the list.
+
+What runs in a shell ends with the core, and the first line of the new shell
+says so; a window that closes ends nothing, and the next one shows each shell's
+screen as it was. The window asks for a shell with `perCheckout` in `POST /api/sessions`: the
+core then answers the shell that runs in that folder's checkout, the first one
+started, and starts one only when none does.
 
 The core of the main instance keeps a main session for each kalfa Agent that
 has a store (`kalfa agent list`): a Claude Code session with the Agent and the
@@ -415,7 +436,7 @@ status, so the extension reports it.
 | `internal/session/ptyhost` | The PTY session host: each program on its own PTY, its output fed to an emulator (`charmbracelet/x/vt`) so a window that attaches later gets the screen; the saved session list and the resume after a core restart; the prompts that wait for an agent's next turn |
 | `internal/window` | The Wails window, one per instance; its page talks to the core directly |
 | `internal/webviewgpu` | Draws the webview on the integrated GPU of a hybrid laptop |
-| `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `model.ts`, `ui.ts`, `keys.ts`, `rail.ts`, `board.ts`, `agents.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
+| `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `model.ts`, `ui.ts`, `keys.ts`, `rail.ts`, `board.ts`, `agents.ts`, `shells.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
 | `packaging` | The desktop entry and the icon |
 | `spikes` | The platform and session spikes, kept as the record of Parts 1 and 2 |
 

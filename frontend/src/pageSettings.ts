@@ -6,7 +6,7 @@
  */
 
 import schema from "../../internal/settings/schema.json";
-import type { Kind } from "./core";
+import type { AgentKind } from "./core";
 import { readSchema, valueOf, type SettingDef } from "./settingDefs";
 
 /** The settings the Settings place draws, from the schema the core checks with. */
@@ -16,7 +16,7 @@ export interface PageSettings {
   /** The theme's id. */
   theme: string;
   /** What New session's menu has first. */
-  sessionKind: Kind;
+  sessionKind: AgentKind;
   /** A file saves after an idle time and when the editor loses the keys. */
   autosave: boolean;
   /** How long a language server runs after a checkout's last tab of its language closes, in ms. */
@@ -37,7 +37,7 @@ function read<T>(settings: Readonly<Record<string, unknown>>, key: string, is: (
 const isString = (v: unknown): v is string => typeof v === "string";
 const isBoolean = (v: unknown): v is boolean => typeof v === "boolean";
 const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
-const isKind = (v: unknown): v is Kind => v === "claude" || v === "pi" || v === "shell";
+const isKind = (v: unknown): v is AgentKind => v === "claude" || v === "pi";
 
 export function pageSettings(settings: Readonly<Record<string, unknown>>): PageSettings {
   return {

@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
-import type { Core, Kind, TreeAgent } from "./core";
+import type { AgentKind, Core, TreeAgent } from "./core";
 import { startPlaces } from "./crew";
 import { agent, project, session } from "./fixtures";
 import { folders, groupsOf } from "./model";
@@ -8,7 +8,7 @@ import { NewSession, sessionsHere } from "./NewSession";
 
 const core = { folders: () => Promise.resolve([]), recent: () => Promise.resolve({ sessions: [], files: [], folders: [] }), addProject: () => Promise.resolve() } as unknown as Pick<Core, "folders" | "recent" | "addProject">;
 /** The menu in a group ("" for Folders) with these sessions; of an Agent, when it owns the Project. */
-const draw = (key: string, running: string[], more: { owner?: TreeAgent; forNote?: boolean; preferred?: string; firstKind?: Kind } = {}) => {
+const draw = (key: string, running: string[], more: { owner?: TreeAgent; forNote?: boolean; preferred?: string; firstKind?: AgentKind } = {}) => {
   const { owner, ...props } = more;
   const projects = [project("p", "parser"), project("q")];
   const sessions = running.map(session);
@@ -20,18 +20,19 @@ const chips = (html: string) =>
   [...html.matchAll(/aria-pressed="(true|false)"[^>]*><svg[^]*?<\/svg>(?:<span class="of">([^<]*)<\/span>)?<span class="name">([^<]*)</g)].map((m) => [m[1], m[2], m[3]].filter(Boolean).join(" "));
 
 test("a session counts where it runs: a checkout in a Project, a folder in Folders", () => {
-  const sessions = [session("a@p:idle"), session("b@p"), { ...session("c@p:idle"), worktree: "/p/p-parser" }, session("x")];
+  const sessions = [session("a@p:idle"), { ...session("b@p"), kind: "pi" as const }, { ...session("c@p:idle"), worktree: "/p/p-parser" }, { ...session("x"), kind: "pi" as const }];
   expect(sessionsHere(sessions, "claude", "/p/p", true)).toBe(1);
-  expect(sessionsHere(sessions, "shell", "/p/p", true)).toBe(1);
+  expect(sessionsHere(sessions, "pi", "/p/p", true)).toBe(1);
   expect(sessionsHere(sessions, "claude", "/p/p-parser", true)).toBe(1);
-  expect(sessionsHere(sessions, "shell", "/p/x", false)).toBe(1);
+  expect(sessionsHere(sessions, "pi", "/p/x", false)).toBe(1);
 });
 
 test("in a Project that no Agent owns its checkouts are chips, the preferred one first, and a digit starts what runs", () => {
   const html = draw("p", ["a@p:idle"], { preferred: "/p/p-parser" });
   expect(chips(html)).toEqual(["true parser", "false main"]);
   expect(html).toContain('<span class="name">Claude Code</span><span class="end"><kbd class="key">1</kbd>');
-  expect(html).toContain('<kbd class="key">3</kbd>');
+  expect(html).toContain('<span class="name">pi</span><span class="end"><kbd class="key">2</kbd>');
+  expect(html).not.toContain('<kbd class="key">3</kbd>'); // a shell is opened in the Shells view
   expect(html).toContain("Left and Right pick the checkout");
 });
 
@@ -50,23 +51,21 @@ test("for an Agent the chips are the checkouts of all its repositories, each wit
   expect(chips(draw("p", [], { owner: agent("infra", { repositories: [{ key: "h/p", project: "p" }] }) }))).toEqual(["true main", "false parser"]);
 });
 
-test("the menu opens on the kind the settings name, or on the first one that can run", () => {
+test("the menu opens on the kind the settings name, or on the first one", () => {
   const chosen = (html: string) => /aria-current="true"[^>]*><svg[^]*?<span class="name">([^<]*)</.exec(html)?.[1];
   expect(chosen(draw("p", []))).toBe("Claude Code");
-  expect(chosen(draw("p", [], { firstKind: "shell" }))).toBe("shell");
-  expect(chosen(draw("p", [], { firstKind: "shell", forNote: true }))).toBe("Claude Code");
+  expect(chosen(draw("p", [], { firstKind: "pi" }))).toBe("pi");
 });
 
 test("each kind says how many of its sessions run in the chosen checkout", () => {
   const html = draw("p", ["a@p:idle", "b@p"]);
-  expect(html).toContain('Claude Code</span><span class="end"><span class="here">1 here</span>');
-  expect(html).toContain('shell</span><span class="end"><span class="here">1 here</span>');
+  expect(html).toContain('Claude Code</span><span class="end"><span class="here">2 here</span>');
+  expect(html).toContain('pi</span><span class="end"><kbd');
 });
 
-test("for a note only agents run", () => {
+test("for a note it says that the note is the first prompt", () => {
   const html = draw("p", [], { forNote: true });
   expect(html).toContain("New session in <strong>p</strong>, with the note as its first prompt");
-  expect(html).not.toContain(">shell<");
 });
 
 test("in Folders a folder field takes the chips' place, and the digits are the field's", () => {

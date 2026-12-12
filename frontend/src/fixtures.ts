@@ -2,14 +2,20 @@
 
 import type { AgentsTree, AgentStatus, Project, Session, TreeAgent, TreeNode, TreeThread } from "./core";
 
-/** A session as "id@project:state"; no state is a shell. */
+/** An agent's session as "id@project:state"; with no state it has not reported yet. */
 export function session(text: string): Session {
   const [, id, project, state] = /^(\w+)(?:@(\w+))?(?::(\w+))?$/.exec(text)!;
   return {
-    id, kind: state ? "claude" : "shell", dir: "/p/" + (project ?? "x"), title: "", size: { cols: 80, rows: 24 }, started: "",
+    id, kind: "claude", dir: "/p/" + (project ?? "x"), title: "", size: { cols: 80, rows: 24 }, started: "",
     ...(project ? { project, worktree: "/p/" + project, branch: "main" } : {}),
     ...(state ? { status: { state: state as AgentStatus["state"], since: "" } } : {}),
   };
+}
+
+/** A shell as "id@project", in that checkout of it, or in a folder of no Project as "id". */
+export function shell(text: string, dir?: string): Session {
+  const s: Session = { ...session(text), kind: "shell" };
+  return dir === undefined ? s : { ...s, dir, ...(s.project ? { worktree: dir } : {}) };
 }
 
 export function project(name: string, ...worktrees: string[]): Project {

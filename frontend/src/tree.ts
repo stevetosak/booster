@@ -95,11 +95,6 @@ export function treeView(tree: AgentsTree, live: readonly Session[]): TreeView {
   return { groups, folders: { rows: folders, count: countOf(undefined, folders.map((r) => r.session)) }, faults: [...tree.errors, ...tree.problems] };
 }
 
-/** The running shells, which the core's tree leaves out: the way to them until the Shells view is there. */
-export function shellRows(live: readonly Session[]): TreeRow[] {
-  return live.filter((s) => s.kind === "shell").map((session) => ({ session, node: { id: session.id, started: [] }, end: placeName(session, undefined), done: false }));
-}
-
 /** The Project of a session outside the Agent's store, or its folder's name in no Project. */
 function placeName(s: Session, store: string | undefined): string {
   if (s.project) return s.project === store ? "" : s.project;
@@ -131,7 +126,7 @@ export interface Starter {
   what?: string;
 }
 
-/** Who started a session, as its card says it. */
+/** Who started a session, as its card says it; live has the shells too. */
 export function starterOf(row: TreeRow, tree: AgentsTree, live: readonly Session[]): Starter {
   const { session, node } = row;
   const threads = tree.agents.flatMap((a) => a.threads);
@@ -161,7 +156,7 @@ export interface Now {
 
 export function nowOf(s: Session, home: string, now: Date): Now {
   const status = s.status;
-  if (!status) return { words: s.kind === "shell" ? "a shell" : "nothing reported yet", age: "" };
+  if (!status) return { words: "nothing reported yet", age: "" };
   const age = (since: string) => {
     const text = ageOf(since, now);
     return text === "now" ? "" : text;

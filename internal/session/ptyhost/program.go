@@ -16,7 +16,7 @@ type Program struct {
 	// Start follows Argv for a new session of an agent with its own session
 	// id, and Resume follows it after a core restart (Start when Resume is
 	// empty); "{id}" in them is that id. A program with no Start (a shell)
-	// has no id and starts plain again.
+	// has no id and starts plain again, under a line that says so.
 	Start, Resume []string
 	// Prompt follows Start when a new session has a first prompt; "{prompt}"
 	// in it is that prompt. A program without it takes none.

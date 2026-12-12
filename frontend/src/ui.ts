@@ -1,7 +1,7 @@
 /** The window's state and how it changes. No DOM, no React. */
 
 import type { Feed, Session } from "./core";
-import { afterClose, folders, groupsOf, nextWaiting, placeOf, type Group } from "./model";
+import { afterClose, folders, groupsOf, hasCheckout, nextWaiting, placeAt, placeOf, type Group } from "./model";
 import { moveItem } from "./rail";
 import type { Place, ViewId } from "./views";
 
@@ -11,9 +11,9 @@ export type Dialog =
   | { kind: "addProject"; first: string }
   /** With a note, the new agent gets it as its first prompt. */
   | { kind: "new"; group: string; dir?: string; note?: string }
-  /** A session's name as a field: in its row of the Agents tree, or in the room's bar when it has no row on the screen. */
+  /** A session's name as a field: in its row of the Agents tree, in the room's bar when it has no row on the screen, or a shell's in its tab. */
   | { kind: "rename"; session: string }
-  /** The menu of a session's row in the tree, at the point of the right click. */
+  /** The menu of a session's row in the tree, or of a shell's tab, at the point of the right click. */
   | { kind: "sessionMenu"; session: string; x: number; y: number }
   /** Ends a session after a yes. */
   | { kind: "close"; session: string }
@@ -30,6 +30,8 @@ export type Dialog =
   | { kind: "find" }
   /** The usages of a symbol, from the code room's editor. */
   | { kind: "usages" }
+  /** The code room's checkouts, under the button that names the one on the screen. */
+  | { kind: "checkout"; x: number; y: number }
   /** The menu of a view: where it moves to. */
   | { kind: "viewMenu"; view: ViewId; x: number; y: number };
 
@@ -39,8 +41,22 @@ export type View = "sessions" | "board" | "settings";
 /** A Project's two rooms: its agents' sessions, and the code of a checkout. */
 export type Room = "agents" | "code";
 
+/** A checkout that the code room shows in the place of the chosen session's. */
+export interface PickedCheckout {
+  /** Its Project's group. */
+  group: string;
+  dir: string;
+  /** The group whose session was on the screen, to which the room switch goes back; none when the Operator came for the checkout alone. */
+  back?: string;
+}
+
 export interface UI {
+  /** What is open; its sessions are the agents', the shells are apart. */
   feed: Feed | null;
+  /** The running shells, which only the Shells view shows. */
+  shells: Session[];
+  /** A shell that the Shells view is to show; a new object each time, so that the same one is shown again. */
+  shell: { id: string } | null;
   /** The selected group's key; on the Board, the group the Operator came from. */
   group: string;
   /** The chosen session of each group. */
@@ -52,8 +68,8 @@ export interface UI {
   setting: { key: string } | null;
   /** The room a Project shows; Folders has only the agents' room. */
   room: Room;
-  /** The group whose main checkout the code room shows, and not the chosen session's, until the room or the group changes. */
-  atMain: string | null;
+  /** The checkout the code room shows, and not the chosen session's, until the room or the group changes. */
+  at: PickedCheckout | null;
   /** The Notes pane on the Board is open; it starts folded. */
   notesPane: boolean;
   search: boolean;
@@ -77,8 +93,8 @@ export type Action =
   | { type: "settings"; open?: boolean; setting?: string }
   /** Goes to a room of the Project; without room, to the other one. */
   | { type: "room"; room?: Room }
-  /** Shows a Project's code room: with a session, at that session's checkout; with main, at the main checkout; else as it was. */
-  | { type: "code"; group: string; session?: string; main?: boolean }
+  /** Shows a Project's code room: with a session, at that session's checkout; with dir, at that checkout; else as it was. With pick, the room switch goes back to the session on the screen before. */
+  | { type: "code"; group: string; session?: string; dir?: string; pick?: boolean }
   /** Opens or folds the Notes pane; without shown, the other way. */
   | { type: "notesPane"; shown?: boolean }
   /** Puts a Project at a place in the rail at once; the next feed has the core's order. */
@@ -89,7 +105,7 @@ export type Action =
 
 /** The window's state before the first feed: the Board, or the wanted session. */
 export function initial(group: string, wanted: string): UI {
-  return { feed: null, group, chosen: {}, view: wanted ? "sessions" : "board", back: "board", setting: null, room: "agents", atMain: null, notesPane: false, search: false, dialog: null, wanted, main: "" };
+  return { feed: null, shells: [], shell: null, group, chosen: {}, view: wanted ? "sessions" : "board", back: "board", setting: null, room: "agents", at: null, notesPane: false, search: false, dialog: null, wanted, main: "" };
 }
 
 export function groups(ui: UI): Group[] {
@@ -106,9 +122,16 @@ export function currentSession(ui: UI): Session | null {
   return group ? chosenOf(ui, group) : null;
 }
 
-/** The session whose checkout the window shows: none while the code room shows the group's main checkout. */
-export function checkoutSession(ui: UI): Session | null {
-  return ui.atMain === ui.group ? null : currentSession(ui);
+/** The group whose session has the agents' room: in the code room, the one that the room switch goes back to. */
+export function agentsGroup(ui: UI): Group | null {
+  const key = ui.at?.back ?? ui.group;
+  return groups(ui).find((g) => g.key === key) ?? null;
+}
+
+/** The session that has the agents' room; none in the code room when the Operator came for a checkout alone, as a click on a repository does. */
+export function agentsSession(ui: UI): Session | null {
+  const group = agentsGroup(ui);
+  return group && (!ui.at || ui.at.back !== undefined) ? chosenOf(ui, group) : null;
 }
 
 /** A group's chosen session. */
@@ -139,11 +162,23 @@ export interface ProjectPlace {
   branch: string;
 }
 
-/** The checkout of the Project on the screen, in either room: the chosen session's, else the Project's main one. */
+/** The branch and folder that the window names for a group: in the code room those of the picked checkout, else the chosen session's. */
+export function placeIn(ui: UI, group: Group): { branch: string; dir: string } {
+  if (group.project && ui.at?.group === group.key) return placeAt(group.project, ui.at.dir);
+  return placeOf(group, chosenOf(ui, group));
+}
+
+/** The checkout of the Project on the screen, in either room: the picked one, the chosen session's, else the Project's main one. */
 export function projectPlace(ui: UI): ProjectPlace | null {
   const group = currentGroup(ui);
   if (roomOf(ui) === null || !group?.project) return null;
-  return { project: group.project.name, ...placeOf(group, checkoutSession(ui)) };
+  return { project: group.project.name, ...placeIn(ui, group) };
+}
+
+/** The place whose shell the Shells view follows: the checkout on the screen, the folder of a session in no Project, else the home folder. */
+export function followedPlace(ui: UI, home: string): string {
+  const group = roomOf(ui) === null ? null : currentGroup(ui);
+  return (group && placeIn(ui, group).dir) || home;
 }
 
 /** The checkout the code room shows, while it is on the screen. */
@@ -154,8 +189,10 @@ export function codePlace(ui: UI): ProjectPlace | null {
 export function reduce(ui: UI, a: Action): UI {
   const next = change(ui, a);
   // The Board and Settings cover the code room, which stays as it was.
-  const left = next.atMain !== null && next.view === "sessions" && (roomOf(next) !== "code" || next.group !== next.atMain);
-  return left ? { ...next, atMain: null } : next;
+  const left = next.at !== null && next.view === "sessions" && (roomOf(next) !== "code" || next.group !== next.at.group);
+  if (!left) return next;
+  const back = a.type === "room" && groups(next).some((g) => g.key === next.at!.back) ? next.at!.back! : next.group;
+  return { ...next, at: null, group: back };
 }
 
 function change(ui: UI, a: Action): UI {
@@ -163,7 +200,8 @@ function change(ui: UI, a: Action): UI {
     case "feed":
       return takeFeed(ui, a.feed);
     case "group":
-      return { ...ui, group: a.key, view: "sessions", search: false, dialog: null };
+      // The Operator chose this Project, so the room switch stays in it.
+      return { ...ui, group: a.key, at: ui.at && { group: ui.at.group, dir: ui.at.dir }, view: "sessions", search: false, dialog: null };
     case "session":
       return show(ui, a.id);
     case "main":
@@ -194,8 +232,9 @@ function change(ui: UI, a: Action): UI {
       const group = groups(ui).find((g) => g.key === a.group);
       if (!group?.project) return ui;
       const chosen = a.session && group.sessions.some((s) => s.id === a.session) ? { ...ui.chosen, [group.key]: a.session } : ui.chosen;
-      const atMain = a.main ? group.key : a.session ? null : ui.atMain;
-      return { ...ui, room: "code", group: group.key, chosen, atMain, view: "sessions", search: false, dialog: null };
+      const kept = a.session || group.key !== ui.group ? null : ui.at;
+      const at = a.dir ? { group: group.key, dir: a.dir, ...(a.pick ? { back: ui.at ? ui.at.back : roomOf(ui) === null ? undefined : ui.group } : {}) } : kept;
+      return { ...ui, room: "code", group: group.key, chosen, at, view: "sessions", search: false, dialog: null };
     }
     case "notesPane":
       return { ...ui, notesPane: a.shown ?? !ui.notesPane };
@@ -208,13 +247,14 @@ function change(ui: UI, a: Action): UI {
       return { ...ui, search: shownSession(ui) !== null && (a.open ?? !ui.search) };
     case "dialog": {
       if (a.only && ui.dialog?.kind !== a.only) return ui;
-      return { ...ui, dialog: ui.feed ? keepDialog(a.dialog, ui.feed) : a.dialog };
+      return { ...ui, dialog: ui.feed ? keepDialog(a.dialog, ui.feed, ui.shells) : a.dialog };
     }
   }
 }
 
-/** Shows a session, at once or as soon as the feed has it. */
+/** Shows a session, or a shell in the Shells view, at once or as soon as the feed has it. */
 function show(ui: UI, id: string): UI {
+  if (ui.shells.some((s) => s.id === id)) return { ...ui, shell: { id }, dialog: null, wanted: "" };
   const s = ui.feed?.sessions.find((s) => s.id === id);
   if (!s) return { ...ui, wanted: id };
   const search = ui.search && shownSession(ui)?.id === id;
@@ -227,7 +267,10 @@ function chosenIn(ui: UI, s: Session): Pick<UI, "group" | "chosen"> {
   return { group, chosen: { ...ui.chosen, [group]: s.id } };
 }
 
-function takeFeed(ui: UI, feed: Feed): UI {
+/** Takes what is open now, the shells apart from the agents' sessions. */
+function takeFeed(ui: UI, all: Feed): UI {
+  const shells = all.sessions.filter((s) => s.kind === "shell");
+  const feed = { ...all, sessions: all.sessions.filter((s) => s.kind !== "shell") };
   const before = groups(ui);
   const now = groupsOf(feed);
   const chosen: UI["chosen"] = {};
@@ -240,21 +283,23 @@ function takeFeed(ui: UI, feed: Feed): UI {
   const known = now.some((g) => g.key === ui.group);
   const keep = known && (ui.feed !== null || ui.group !== folders);
   const group = keep ? ui.group : (now.find((g) => g.sessions.length > 0) ?? now[0]).key;
-  let next: UI = { ...ui, feed, chosen, group, dialog: keepDialog(ui.dialog, feed) };
+  const own = ui.at && now.find((g) => g.key === ui.at!.group)?.project;
+  const at = own && hasCheckout(own, ui.at!.dir) ? ui.at : null;
+  let next: UI = { ...ui, feed, shells, chosen, group, at, dialog: keepDialog(ui.dialog, feed, shells) };
   // The room is the main session's, which comes back when the session on the screen ends.
   const was = shownSession(ui)?.id;
   const ended = was !== undefined && !feed.sessions.some((s) => s.id === was);
   const main = ended && feed.sessions.find((s) => s.id === ui.main);
   if (main) next = { ...next, ...chosenIn(next, main) };
   if (shownSession(next)?.id !== shownSession(ui)?.id) next.search = false;
-  return next.wanted && feed.sessions.some((s) => s.id === next.wanted) ? show(next, next.wanted) : next;
+  return next.wanted && all.sessions.some((s) => s.id === next.wanted) ? show(next, next.wanted) : next;
 }
 
 const idsOf = (sessions: Session[] | undefined) => sessions?.map((s) => s.id) ?? [];
 
 /** A dialog about a session that is gone, or about a note that is gone or sent, closes. */
-function keepDialog(d: Dialog | null, feed: Feed): Dialog | null {
-  if (d && "session" in d && !feed.sessions.some((s) => s.id === d.session)) return null;
+function keepDialog(d: Dialog | null, feed: Feed, shells: readonly Session[]): Dialog | null {
+  if (d && "session" in d && ![...feed.sessions, ...shells].some((s) => s.id === d.session)) return null;
   const note = d && "note" in d ? d.note : undefined;
   if (note && !feed.notes?.some((n) => n.id === note && !n.sent)) return null;
   return d;

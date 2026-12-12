@@ -21,7 +21,6 @@ test("the shipped schema gives the nine settings in its order, with their contro
   expect(def("sessions.kind").choices).toEqual([
     { value: "claude", label: "Claude Code" },
     { value: "pi", label: "pi" },
-    { value: "shell", label: "shell" },
   ]);
   expect(def("ask.effort").choices.map((c) => c.label)).toEqual(["low", "medium", "high", "xhigh", "max"]);
   expect(def("terminal.fontSize")).toMatchObject({ integer: true, min: 8, max: 32, unit: "px", default: 14 });
@@ -36,6 +35,12 @@ test("a value is the settings' own, or the default", () => {
   expect(valueOf(def("editor.autosave"), {})).toBe(true);
   expect(valueOf(def("editor.autosave"), { "editor.autosave": false })).toBe(false);
   expect(valueOf(def("layout"), {})).toBeUndefined();
+});
+
+test("an old value that the file may still have counts as the choice it means now", () => {
+  const old = { "sessions.kind": "shell" };
+  expect(valueOf(def("sessions.kind"), old)).toBe("claude");
+  expect(isSet(def("sessions.kind"), old)).toBe(true);
 });
 
 test("a search matches every word in the name, the group, the key or what it does", () => {

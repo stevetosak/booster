@@ -3,7 +3,7 @@ import type { Session } from "./core";
 import {
   afterClose, fullDir, groupSummary, groupsOf, matchGroups, needsConfirm, neighbor, nextWaiting, placeOf, placesOf, reachOf, sessionState, shortDir, stateCounts, statusText, tabTitle,
 } from "./model";
-import { project, session } from "./fixtures";
+import { project, session, shell } from "./fixtures";
 
 const feed = (projects: string[], ...sessions: string[]) => ({ projects: projects.map((p) => project(p)), sessions: sessions.map(session) });
 const ids = (ss: Session[]) => ss.map((s) => s.id);
@@ -39,13 +39,13 @@ test("tabTitle", () => {
   expect(tabTitle({ ...s, title: "Fix it" })).toBe("Fix it");
   expect(tabTitle({ ...s, title: "Fix it", name: "mine" })).toBe("mine");
   expect(tabTitle({ ...s, title: "me@host: ~/x" })).toBe("me@host: ~/x"); // an agent's own title
-  const shell = session("a");
-  expect(tabTitle({ ...shell, title: "me@host: ~/Projects/app" })).toBe("app");
-  expect(tabTitle({ ...shell, title: "me@host:/" })).toBe("/");
-  expect(tabTitle({ ...shell, title: "me@host: ~" })).toBe("~");
-  expect(tabTitle({ ...shell, title: "lazygit" })).toBe("lazygit");
-  expect(tabTitle({ ...shell, title: "me@host: ~", name: "mine" })).toBe("mine");
-  expect(tabTitle(shell)).toBe("shell");
+  const zsh = shell("a");
+  expect(tabTitle({ ...zsh, title: "me@host: ~/Projects/app" })).toBe("app");
+  expect(tabTitle({ ...zsh, title: "me@host:/" })).toBe("/");
+  expect(tabTitle({ ...zsh, title: "me@host: ~" })).toBe("~");
+  expect(tabTitle({ ...zsh, title: "lazygit" })).toBe("lazygit");
+  expect(tabTitle({ ...zsh, title: "me@host: ~", name: "mine" })).toBe("mine");
+  expect(tabTitle(zsh)).toBe("shell");
 });
 
 test("statusText", () => {
@@ -58,7 +58,7 @@ test("statusText", () => {
 test.each([["working", true], ["waiting", true], ["idle", false], ["starting", false]])("needsConfirm of %s", (state, want) => {
   expect(needsConfirm(session("a:" + state))).toBe(want);
 });
-test("a shell needs no confirm", () => expect(needsConfirm(session("a"))).toBe(false));
+test("a shell needs no confirm", () => expect(needsConfirm(shell("a"))).toBe(false));
 
 test.each([
   ["b", "d"], ["d", "a"], ["a", "b"], ["c", "d"], [null, "a"], ["gone", "a"],
@@ -131,7 +131,7 @@ describe("placeOf", () => {
 
 test("sessionState", () => {
   expect(sessionState(session("a:waiting"))).toBe("waiting");
-  expect(sessionState(session("b"))).toBe("shell");
+  expect(sessionState(shell("b"))).toBe("shell");
   expect(sessionState({ ...session("c:idle"), status: undefined })).toBe("none");
 });
 
@@ -142,25 +142,24 @@ describe("reachOf", () => {
 
   test("the checkout on the screen keeps the chosen session", () => {
     const g = withWorktree(session("m@p:idle"), inWorktree);
-    expect(reachOf(g, g.sessions[0], "/p/p")).toEqual({});
-    expect(reachOf(g, g.sessions[1], "/p/p-wt")).toEqual({});
-    expect(reachOf(withWorktree(), null, "/p/p")).toEqual({}); // no session: the main checkout
+    expect(reachOf(g, "/p/p", "/p/p")).toEqual({});
+    expect(reachOf(g, "/p/p-wt", "/p/p-wt")).toEqual({});
   });
 
   test("another checkout is reached through a session in it", () => {
     const g = withWorktree(session("m@p:idle"), inWorktree);
-    expect(reachOf(g, g.sessions[0], "/p/p-wt")).toEqual({ session: "w" });
-    expect(reachOf(g, g.sessions[1], "/p/p")).toEqual({ session: "m" });
+    expect(reachOf(g, "/p/p", "/p/p-wt")).toEqual({ session: "w" });
+    expect(reachOf(g, "/p/p-wt", "/p/p")).toEqual({ session: "m" });
   });
 
-  test("the main checkout needs no session", () => {
-    const g = withWorktree(inWorktree);
-    expect(reachOf(g, g.sessions[0], "/p/p")).toEqual({ main: true });
+  test("a checkout with no session is reached by its folder", () => {
+    expect(reachOf(withWorktree(inWorktree), "/p/p-wt", "/p/p")).toEqual({ dir: "/p/p" });
+    expect(reachOf(withWorktree(session("m@p:idle")), "/p/p", "/p/p-wt")).toEqual({ dir: "/p/p-wt" });
   });
 
-  test("a worktree with no session, while another checkout shows, is out of reach", () => {
-    expect(reachOf(withWorktree(session("m@p:idle")), null, "/p/p-wt")).toBeNull();
-    expect(reachOf(groupsOf({ projects: [], sessions: [session("x")] })[0], null, "/p/x")).toBeNull(); // Folders has no code room
+  test("a worktree that is gone, and a folder of no Project, are out of reach", () => {
+    expect(reachOf(withWorktree(session("m@p:idle")), "/p/p", "/p/p-gone")).toBeNull();
+    expect(reachOf(groupsOf({ projects: [], sessions: [session("x")] })[0], "", "/p/x")).toBeNull(); // Folders has no code room
   });
 });
 

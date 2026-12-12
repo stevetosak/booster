@@ -19,6 +19,8 @@ export interface ActionPlace {
   agent: boolean;
   /** The code room shows a file. */
   file: boolean;
+  /** The Shells view keeps a shell that the Operator picked. */
+  shellKept: boolean;
 }
 
 export interface WindowAction {
@@ -46,6 +48,10 @@ const entries: Entry[] = [
   { name: "Changes view", keys: "Ctrl+Shift+3", command: { do: "view", view: "changes" }, when: (p) => p.project },
   { name: "Activity view", keys: "Ctrl+Shift+4", command: { do: "view", view: "activity" } },
   { name: "Ask about code", keys: "Ctrl+Shift+Y", command: { do: "view", view: "ask" }, when: (p) => p.project },
+  { name: "Shells view", keys: "Ctrl+Shift+`", command: { do: "view", view: "shells" } },
+  { name: "Open a shell here", keys: "", command: { do: "shell" } },
+  { name: "Let Shells follow the session", keys: "", command: { do: "followSession" }, when: (p) => p.shellKept },
+  { name: "Show another checkout", keys: "", command: { do: "checkout" }, when: (p) => p.code },
   { name: "Settings", keys: "Ctrl+,", command: { do: "settings" } },
   { name: "Open the settings file", keys: "", command: { do: "settingsFile" } },
   { name: "Reset the layout", keys: "", command: { do: "resetLayout" } },

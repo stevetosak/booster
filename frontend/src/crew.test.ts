@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { crewOf, membersOf, seatOf, type Crew } from "./crew";
+import { checkoutsOf, crewOf, membersOf, seatOf, type Crew } from "./crew";
 import { agent, node, project, session, thread, tree } from "./fixtures";
 import { groupsOf } from "./model";
 import { treeView } from "./tree";
 
 const projects = ["infra", "doma", "booster", "lone"].map((n) => project(n));
-const live = ["m@infra:idle", "w@infra:working", "q@infra:idle", "t@doma:idle", "y@infra:idle", "k@booster:idle", "sh@doma", "x:idle", "l@lone:idle", "ls@lone"].map(session);
+const live = ["m@infra:idle", "w@infra:working", "q@infra:idle", "t@doma:idle", "y@infra:idle", "k@booster:idle", "x:idle", "l@lone:idle", "ls@lone:idle"].map(session);
 const view = treeView(
   tree(
     [
@@ -29,8 +29,7 @@ describe("the crew of the agents' room", () => {
     for (const id of ["m", "w", "q", "t", "y"]) expect(short(crew(id))).toBe("infra/m: w q t y");
   });
 
-  test("of a shell and of a Project with no session is the owner's of the Project", () => {
-    expect(short(crew("sh"))).toBe("infra/m: w q t y");
+  test("of a Project with no session is the owner's of the Project", () => {
     expect(short(crew(null, "doma"))).toBe("infra/m: w q t y");
   });
 
@@ -39,7 +38,7 @@ describe("the crew of the agents' room", () => {
     expect(short(crewOf(view, groupsOf({ projects, sessions: live }).find((g) => g.key === "booster")!, fresh))).toBe("infra/m: w q t y");
   });
 
-  test("with no Agent, or with no tree, is the group's, the shells too", () => {
+  test("with no Agent, or with no tree, is the group's", () => {
     expect(short(crew("l"))).toBe("-/-: l ls");
     expect(short(crew("ls"))).toBe("-/-: l ls");
     expect(short(crew("x"))).toBe("-/-: x");
@@ -53,4 +52,24 @@ test("Alt+1 is the main session, also when there is none, and the others follow"
   expect(seats(crew("k"))).toBe("- k - -"); // an Agent with no store has no main session
   expect(seats(crew("l"))).toBe("l ls - -");
   expect(membersOf(crew("y")).map((s) => s.id)).toEqual(["m", "w", "q", "t", "y"]);
+});
+
+describe("the checkouts of the code room's picker", () => {
+  const several = [project("p", "wt"), project("q")];
+  const rows = (own: string, owner: ReturnType<typeof agent> | undefined) =>
+    checkoutsOf(several.find((p) => p.name === own)!, owner, several, [session("a@p:idle"), session("b@p:idle"), { ...session("c@p:idle"), worktree: "/p/p-wt" }]).map((r) => `${r.project} ${r.branch} ${r.agents}`);
+  const owner = agent("infra", { repositories: ["q", "gone", "p"].map((p) => ({ key: p, project: p })) });
+
+  test("are those of every repository of the Agent, in one order whichever shows", () => {
+    for (const own of ["p", "q"]) expect(rows(own, owner)).toEqual(["q main 0", "p main 2", "p wt 1"]);
+  });
+
+  test("are the Project's own when no Agent owns it, and come first when the Agent does not", () => {
+    expect(rows("p", undefined)).toEqual(["p main 2", "p wt 1"]);
+    expect(rows("p", agent("finki", { repositories: [{ key: "q", project: "q" }] }))).toEqual(["p main 2", "p wt 1", "q main 0"]);
+  });
+
+  test("are named as everywhere: the Project, with the branch of a worktree", () => {
+    expect(checkoutsOf(several[0], undefined, several, []).map((r) => r.name)).toEqual(["p", "p · wt"]);
+  });
 });

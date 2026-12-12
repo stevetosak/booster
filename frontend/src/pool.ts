@@ -18,8 +18,8 @@ export class TerminalPool {
     private readonly onState: (session: string, s: AttachState) => void,
   ) {}
 
-  /** Makes the terminals follow the live sessions, and shows one of them. */
-  sync(ids: string[], shown: string | null): void {
+  /** Makes the terminals follow the live sessions, and shows one of them, which takes the keys when it is another one; without keys it leaves them where they are. */
+  sync(ids: readonly string[], shown: string | null, keys = true): void {
     for (const [id, t] of this.terminals) {
       if (ids.includes(id)) continue;
       t.dispose();
@@ -33,7 +33,7 @@ export class TerminalPool {
     }
     const t = shown ? this.terminals.get(shown) : undefined;
     t?.show();
-    if (shown !== this.shownID) t?.focus();
+    if (keys && shown !== this.shownID) t?.focus();
     this.shownID = shown;
   }
 

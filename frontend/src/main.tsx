@@ -10,6 +10,7 @@ import "./styles/tree.css";
 import "./styles/tabs.css";
 import "./styles/room.css";
 import "./styles/activity.css";
+import "./styles/shells.css";
 import "./styles/board.css";
 import "./styles/notes.css";
 import "./styles/dialogs.css";

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Note } from "./core";
-import { project, session } from "./fixtures";
+import { project, session, shell } from "./fixtures";
 import { agentsFor, clock, contextOf, openByProject, openCount, openCounts, projectFor, sentNotes, sentTo } from "./notes";
 
 const note = (id: string, project: string, sentAt?: string): Note => ({
@@ -35,7 +35,7 @@ test("the last sent note comes first", () => {
 });
 
 test("a note goes to the agents of its Project, never to a shell", () => {
-  const sessions = [session("a@p:idle"), session("b@p"), session("c@q:working"), session("d@p:waiting")];
+  const sessions = [session("a@p:idle"), shell("b@p"), session("c@q:working"), session("d@p:waiting")];
   expect(agentsFor(note("1", "p"), sessions).map((s) => s.id)).toEqual(["a", "d"]);
 });
 
