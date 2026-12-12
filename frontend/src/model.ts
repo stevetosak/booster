@@ -49,12 +49,6 @@ export function tabTitle(s: Session): string {
   return s.name || (prompt ? baseName(prompt[1]) : s.title) || kindNames[s.kind];
 }
 
-/** The branch of a session outside its Project's main checkout, else "". */
-export function tabBranch(s: Session, project: Project | null): string {
-  if (!project || !s.worktree || s.worktree === project.dir) return "";
-  return s.branch || baseName(s.worktree);
-}
-
 export function statusText(status: AgentStatus | undefined): string {
   if (!status) return "";
   if (status.detail) return `${status.state}: ${status.detail}`;
