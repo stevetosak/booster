@@ -168,6 +168,8 @@ export interface Note {
   context?: string;
   created: string;
   sent?: NoteSent;
+  /** When the Operator marked it done; it can be put back. */
+  done?: string;
 }
 
 /** What is open now. */
@@ -646,18 +648,29 @@ export class Core {
     return this.call("PUT", `/api/notes/${id}`, { project, text });
   }
 
+  /** Takes an open note out of the open ones; the core keeps it for two weeks. */
+  markNoteDone(id: string): Promise<Note> {
+    return this.call("PUT", `/api/notes/${id}/done`);
+  }
+
+  /** Brings back a note that was marked done. */
+  reopenNote(id: string): Promise<Note> {
+    return this.call("DELETE", `/api/notes/${id}/done`);
+  }
+
+  /** Deletes a note for good. */
   removeNote(id: string): Promise<void> {
     return this.call("DELETE", `/api/notes/${id}`);
   }
 
-  /** Types the note into an agent session; the core marks it sent once it arrived. */
-  sendNote(id: string, session: string): Promise<Note> {
-    return this.call("POST", `/api/notes/${id}/send`, { session });
+  /** Types notes into an agent session as one prompt, in this order; the core marks them sent once it arrived, all or none. */
+  sendNotes(notes: readonly string[], session: string): Promise<Note[]> {
+    return this.call("POST", "/api/notes/send", { notes, session });
   }
 
-  /** Starts an agent session with the note as its first prompt. */
-  startNote(id: string, kind: Kind, dir: string, size: Size): Promise<{ note: Note; session: SessionInfo }> {
-    return this.call("POST", `/api/notes/${id}/start`, { kind, dir, size });
+  /** Starts an agent session with notes as its one first prompt. */
+  startNotes(notes: readonly string[], kind: Kind, dir: string, size: Size): Promise<{ notes: Note[]; session: SessionInfo }> {
+    return this.call("POST", "/api/notes/start", { notes, kind, dir, size });
   }
 
   /** Puts a Project at a place in the rail, 0 the first. */

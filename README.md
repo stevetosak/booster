@@ -79,8 +79,7 @@ opens its card: what its Sections did, its next step, its goal and, while it is
 open, a button to its session or to a new one in its checkout. Tab reaches each
 of these, Enter presses it and Esc closes the card. The field at the top
 filters the Board, and what kalfa could not read stands in red under its
-Project. The Operator's notes sit in a pane beside it, folded to a strip with
-the count of open notes until the Operator opens it.
+Project.
 
 On the left the Agents tree (Ctrl+Shift+1) has one group for each kalfa Agent.
 Its header is the Agent's main session, with the count of its sessions that
@@ -105,22 +104,22 @@ there, folds it. The status bar shows how much of the Claude account's 5-hour
 and 7-day limits is used, and each one's reset in its tip.
 
 The Projects view, the next button on the stripe, is the rail of Projects, and
-the way in where kalfa has no Agents. It lists the Board, then the Projects in
-the Operator's own order, each with the strongest state of its agents (waiting,
-working, idle) and its open notes, then Folders under a rule. A row moves by
-drag, or by Alt+Shift+Up and Down when it has the focus; the core keeps the
-order. Add a Project (the + in the rail's header, the last row of Switch
-Project, or Search Everywhere) takes a folder in a path field with the folder
-completion of New session; a line under the field says what Enter does before
-anything changes: add the repository around the folder, make a repository in it
-(git init, with git's own default branch), make the folder and a repository, or
-open the Project it is already in. A name in use, a file or a new folder inside
-another repository is refused there. The new Project opens with New session.
-Folders holds the sessions in a folder outside every Project, for work that
-belongs to no code base. The top bar names the place and its branch, and counts
-the agents that wait; the status bar counts the working and waiting ones and
-says when the core is lost, while a banner counts down to the next try to reach
-it.
+the way in where kalfa has no Agents. It lists the Board and Notes, as the tree
+does, then the Projects in the Operator's own order, each with the strongest
+state of its agents (waiting, working, idle) and its open notes, then Folders
+under a rule. A row moves by drag, or by Alt+Shift+Up and Down when it has the
+focus; the core keeps the order. Add a Project (the + in the rail's header, the
+last row of Switch Project, or Search Everywhere) takes a folder in a path
+field with the folder completion of New session; a line under the field says
+what Enter does before anything changes: add the repository around the folder,
+make a repository in it (git init, with git's own default branch), make the
+folder and a repository, or open the Project it is already in. A name in use, a
+file or a new folder inside another repository is refused there. The new
+Project opens with New session. Folders holds the sessions in a folder outside
+every Project, for work that belongs to no code base. The top bar names the
+place and its branch, and counts the agents that wait; the status bar counts
+the working and waiting ones and says when the core is lost, while a banner
+counts down to the next try to reach it.
 
 The agents' room is the selected Agent's main session, with the Activity view
 (Ctrl+Shift+4) at its right. Another session, opened from the tree or the feed,
@@ -194,15 +193,32 @@ Notes are the Operator's ideas, written down while using what is being built,
 for an agent to do. Ctrl+Shift+N opens a box anywhere in the window: the note
 is for the Project on the screen, and booster adds what the window showed (the
 session's title, kind and folder, or the Board). Ctrl+Enter saves it; Esc
-closes the box and keeps the draft. The Notes pane on the Board lists the open
-notes per Project, the current one first, each to edit (a click on its text) or
-to send. Send types the note into an agent session of
-its Project and submits it, or starts a new Claude Code or pi session with the
-note as its first prompt, which a resume does not send again. The agent gets
-the note in a frame that says where it comes from: "The Operator's note,
-written in booster while the window showed …". A note is marked sent only
-once it has arrived, and a shell never gets one, since it would run it as
-commands. Sent notes stay folded for two weeks. The core keeps the notes in
+closes the box and keeps the draft.
+
+Notes (Ctrl+Shift+M, or its row under the Board's) is their place: the list on
+the left, the current Project first, with chips that narrow it to one Project,
+and on the right the selected note whole, with when it was written and what the
+window showed then. Send to a session types the note into an agent session of
+its Project and submits it; New session with it starts Claude Code or pi with
+the note as the first prompt, which a resume does not send again. The agent
+gets the note in a frame that says where it comes from: "The Operator's note,
+written in booster while the window showed …". A note is marked sent only once
+it has arrived, and a shell never gets one, since it would run it as commands.
+Done closes a note without an agent; Undo, beside the next note, or Put it back
+on the done note opens it again. Sent and done notes stay for two weeks, folded
+under their count at the foot of the list.
+
+Ctrl and a click pick several notes, also of several Projects, and so do the
+keys in the list: Up and Down show a note, Ctrl+Up and Ctrl+Down only go to it,
+Space picks it and Esc ends the choice. They go to an agent as one prompt, in
+the list's order, each with its own Project and what the window showed. All of
+them are marked sent or none, and one that was sent or removed in the meantime
+stops the whole prompt. A new session starts in the Project of the first
+picked note. Search Everywhere has Send, New session, Edit, Done and Put back as
+actions, and Enter on a note there opens it in Notes.
+
+The Notes view (Ctrl+Shift+5) lists the open notes one line each beside any
+place, and a click opens the note in Notes. The core keeps the notes in
 `$XDG_STATE_HOME/booster/notes.json`; a file it cannot read is kept beside it
 as `notes.json.bad-<time>`, and the list starts empty.
 
@@ -260,9 +276,10 @@ the same with a Cyrillic layout; every other key goes to the program.
 | Ctrl+Shift+J | The next session that waits for the Operator |
 | Ctrl+Shift+B | The Board, and back to the Project |
 | Ctrl+Shift+1 | The Agents tree: opens it with the keys, and folds it from there |
-| Ctrl+Shift+2, Ctrl+Shift+3, Ctrl+Shift+4 | Show or hide Files, Changes, Activity |
+| Ctrl+Shift+2 to Ctrl+Shift+5 | Show or hide Files, Changes, Activity, Notes |
 | Ctrl+Shift+` | Shells: opens them with the keys, and folds them from there |
 | Ctrl+Shift+N | Write a note |
+| Ctrl+Shift+M | Notes, at the current Project's notes, and back |
 | Ctrl+, | Settings, and back |
 | Ctrl+Shift+F | Search the scrollback; in the code room, find in files |
 | Ctrl+Shift+E | Recent, and again to move down the list; Ctrl+E in the editor |

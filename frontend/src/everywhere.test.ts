@@ -20,8 +20,8 @@ function sources(): Sources {
     sessions: feed.sessions,
     settings: settingDefs.map((def): SettingHit => ({ def, value: valueText(def, def.default), ...(def.control === "switch" ? { on: true } : {}) })),
     notes: [note("n1", "\n  make the notes   pane wider\nsecond line"), note("n2", "Board filter", new Date(2026, 11, 1, 21, 21).toISOString())],
-    actions: actionsAt({ group: true, project: true, code: true, session: false, transcript: false, ordered: false, agent: false, file: true, shellKept: false }),
-    files: { project: "booster", paths: ["internal/notes/notes.go", "frontend/src/NotesPane.tsx", "README.md"] },
+    actions: actionsAt({ group: true, project: true, code: true, session: false, transcript: false, ordered: false, agent: false, file: true, shellKept: false, notes: 0, doneNote: false }),
+    files: { project: "booster", paths: ["internal/notes/notes.go", "frontend/src/NotesPlace.tsx", "README.md"] },
   };
 }
 
@@ -30,9 +30,10 @@ const titles = (q: string, scope: Parameters<typeof sectionsOf>[2] = "all") => s
 describe("sectionsOf", () => {
   test("a query matches across every section that has a match", () => {
     expect(titles("notes")).toEqual([
-      ["Files in booster", ["notes.go", "NotesPane.tsx"]],
+      ["Files in booster", ["notes.go", "NotesPlace.tsx"]],
       ["Sessions", ["Notes test"]],
       ["Notes", ["make the notes pane wider"]],
+      ["Actions", ["Notes view", "Open the Notes"]],
     ]);
   });
 
@@ -43,7 +44,7 @@ describe("sectionsOf", () => {
 
   test("files show with no query only in their own scope", () => {
     expect(titles("").map(([t]) => t)).not.toContain("Files in booster");
-    expect(titles("", "files")).toEqual([["Files in booster", ["notes.go", "NotesPane.tsx", "README.md"]]]);
+    expect(titles("", "files")).toEqual([["Files in booster", ["notes.go", "NotesPlace.tsx", "README.md"]]]);
   });
 
   test("All shows a few rows of each section", () => {
@@ -64,7 +65,7 @@ describe("sectionsOf", () => {
 
   test("a row carries what opening it needs, with the typed letters marked", () => {
     const [files] = sectionsOf(sources(), "NP", "files", now);
-    expect(files.rows[0]).toMatchObject({ kind: "file", path: "frontend/src/NotesPane.tsx", labelMarks: [{ start: 0, end: 1 }, { start: 5, end: 6 }] });
+    expect(files.rows[0]).toMatchObject({ kind: "file", path: "frontend/src/NotesPlace.tsx", labelMarks: [{ start: 0, end: 1 }, { start: 5, end: 6 }] });
     const [actions] = sectionsOf(sources(), "find in files", "actions", now);
     expect(actions.rows[0]).toMatchObject({ kind: "action", command: { do: "search" }, where: "Ctrl+Shift+F" });
   });
@@ -152,7 +153,7 @@ test("firstLine", () => {
 describe("actionsAt", () => {
   const names = (p: Parameters<typeof actionsAt>[0]) => actionsAt(p).map((a) => a.name);
   test("the Board has the actions that work everywhere", () => {
-    const board = names({ group: false, project: false, code: false, session: false, transcript: false, ordered: false, agent: false, file: false, shellKept: false });
+    const board = names({ group: false, project: false, code: false, session: false, transcript: false, ordered: false, agent: false, file: false, shellKept: false, notes: 0, doneNote: false });
     expect(board).toContain("Switch Project");
     expect(board).toContain("Add a Project");
     expect(board).not.toContain("New session");
@@ -161,10 +162,10 @@ describe("actionsAt", () => {
     expect(board).not.toContain("Find in files");
   });
   test("a pinned shell can follow again", () => {
-    expect(names({ group: false, project: false, code: false, session: false, transcript: false, ordered: false, agent: false, file: false, shellKept: true })).toContain("Let Shells follow the session");
+    expect(names({ group: false, project: false, code: false, session: false, transcript: false, ordered: false, agent: false, file: false, shellKept: true, notes: 0, doneNote: false })).toContain("Let Shells follow the session");
   });
   test("Written order is a Project's, and the list of its sessions needs the order on", () => {
-    const here = { group: true, project: true, code: false, session: true, transcript: false, ordered: false, agent: true, file: false, shellKept: false };
+    const here = { group: true, project: true, code: false, session: true, transcript: false, ordered: false, agent: true, file: false, shellKept: false, notes: 0, doneNote: false };
     expect(names(here)).toContain("Written order");
     expect(names(here)).not.toContain("Number another session's writes");
     expect(names({ ...here, ordered: true })).toContain("Number another session's writes");
@@ -172,7 +173,16 @@ describe("actionsAt", () => {
     expect(names({ ...here, transcript: true })).not.toContain("Search the scrollback");
   });
   test("the code room has find in files and save, a terminal its scrollback", () => {
-    expect(names({ group: true, project: true, code: true, session: false, transcript: false, ordered: false, agent: false, file: true, shellKept: false })).toEqual(expect.arrayContaining(["Find in files", "Save the files", "Close the file", "Show another checkout"]));
-    expect(names({ group: true, project: true, code: false, session: true, transcript: false, ordered: false, agent: true, file: false, shellKept: false })).toEqual(expect.arrayContaining(["Search the scrollback", "End the session"]));
+    expect(names({ group: true, project: true, code: true, session: false, transcript: false, ordered: false, agent: false, file: true, shellKept: false, notes: 0, doneNote: false })).toEqual(expect.arrayContaining(["Find in files", "Save the files", "Close the file", "Show another checkout"]));
+    expect(names({ group: true, project: true, code: false, session: true, transcript: false, ordered: false, agent: true, file: false, shellKept: false, notes: 0, doneNote: false })).toEqual(expect.arrayContaining(["Search the scrollback", "End the session"]));
   });
+});
+
+test("the Notes place has its ways out as actions, for one note or for the picked ones", () => {
+  const nowhere = { group: false, project: false, code: false, session: false, transcript: false, ordered: false, agent: false, file: false, shellKept: false };
+  const names = (notes: number, doneNote = false) => actionsAt({ ...nowhere, notes, doneNote }).map((a) => a.name).filter((n) => /\bnotes?\b/.test(n) && n !== "Write a note");
+  expect(names(0)).toEqual([]);
+  expect(names(1)).toEqual(["Send the note to a session", "New session with the note", "Edit the note", "Mark the note done"]);
+  expect(names(3)).toEqual(["Send the picked notes to a session", "New session with the picked notes"]);
+  expect(names(0, true)).toEqual(["Put the done note back"]);
 });

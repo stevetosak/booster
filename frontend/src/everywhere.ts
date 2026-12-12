@@ -12,6 +12,7 @@ import type { Note, OutputFound, OutputHit, Session } from "./core";
 import type { Command } from "./keys";
 import { fileFields, matchItems, type Fields, type Marks, type Mode } from "./match";
 import { groupSummary, sessionState, tabTitle, type Group } from "./model";
+import { closedAt } from "./notes";
 import type { SettingDef } from "./settingDefs";
 import { turnText } from "./transcript";
 
@@ -153,7 +154,7 @@ export function sectionsOf(src: Sources, query: string, scope: Scope, now = new 
   add("notes", "Notes", () =>
     rows(src.notes, "notes", (n) => ({ label: firstLine(n.text), description: n.project }), (n) => ({
       ...base, kind: "note", id: `note:${n.id}`, note: n, label: firstLine(n.text),
-      where: `${n.project}, ${n.sent ? `sent ${dayTime(n.sent.at, now)}` : `written ${dayTime(n.created, now)}`}`,
+      where: `${n.project}, ${n.sent ? "sent" : n.done ? "done" : "written"} ${dayTime(closedAt(n) || n.created, now)}`,
     }), "words"),
   );
   // The settings show once something is typed, as the files do: they are few, but not what an empty field is for.

@@ -3,11 +3,13 @@
 import type { ViewId } from "./views";
 
 export type Command =
-  | { do: "switch" | "new" | "close" | "board" | "search" | "nextWaiting" | "copy" | "paste" | "rename" | "note" | "room" | "save" | "recent" | "everywhere" | "addProject" | "resetLayout" | "settings" | "settingsFile" }
+  | { do: "switch" | "new" | "close" | "board" | "search" | "nextWaiting" | "copy" | "paste" | "rename" | "note" | "notes" | "room" | "save" | "recent" | "everywhere" | "addProject" | "resetLayout" | "settings" | "settingsFile" }
   /** In the Shells view: opens the shell of the checkout on the screen, or sets the view to follow the session again. */
   | { do: "shell" | "followSession" }
   /** In the code room: the list of checkouts. */
   | { do: "checkout" }
+  /** In Notes: sends the chosen notes to a running session or starts one with them, or edits, closes or brings back the note on the right. */
+  | { do: "sendNotes" | "startNotes" | "editNote" | "noteDone" | "noteBack" }
   /** In Files and Changes: numbers the files that a session wrote or shows them as before, or opens the list of the sessions that wrote. */
   | { do: "writtenOrder" | "orderSession" }
   /** Opens a view in the place, or folds it. */
@@ -36,11 +38,13 @@ const withCtrlShift: Record<string, Command> = {
   KeyV: { do: "paste" },
   KeyR: { do: "rename" },
   KeyN: { do: "note" },
+  KeyM: { do: "notes" },
   KeyE: { do: "recent" },
   Digit1: { do: "view", view: "agents" },
   Digit2: { do: "view", view: "files" },
   Digit3: { do: "view", view: "changes" },
   Digit4: { do: "view", view: "activity" },
+  Digit5: { do: "view", view: "notes" },
   KeyY: { do: "view", view: "ask" },
   Backquote: { do: "view", view: "shells" },
   Space: { do: "room" },

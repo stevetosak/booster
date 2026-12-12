@@ -9,7 +9,7 @@ const slotsOf = (l: Layout) =>
 
 describe("the layout at the start", () => {
   test("puts each view in its own slot and opens the first views of each place", () => {
-    expect(slotsOf(defaults)).toEqual(["leftTop: agents projects files changes", "rightTop: activity ask", "bottom: shells"]);
+    expect(slotsOf(defaults)).toEqual(["leftTop: agents projects files changes", "rightTop: activity notes ask", "bottom: shells"]);
     expect(["board", "agents", "code"].map((p) => openIn(defaults, p as "board", "bottom", false))).toEqual([null, "shells", null]);
     expect(openIn(defaults, "board", "leftTop", false)).toBe("agents");
     expect(openIn(defaults, "agents", "leftTop", true)).toBe("agents");
@@ -28,7 +28,7 @@ describe("the layout at the start", () => {
 describe("reading the settings' layout", () => {
   test("keeps the order of each slot, leaves out ids booster does not know, and puts a view in no slot in its own", () => {
     const l = readLayout({ slots: { bottom: ["changes", "terminal"], rightBottom: ["files", "projects", "files"], middle: ["ask"] } });
-    expect(slotsOf(l)).toEqual(["rightTop: activity ask", "rightBottom: files agents projects", "bottom: changes shells"]);
+    expect(slotsOf(l)).toEqual(["rightTop: activity notes ask", "rightBottom: files agents projects", "bottom: changes shells"]);
   });
 
   test("a view named in two slots stays in the first", () => {
@@ -73,11 +73,11 @@ describe("a layout from before the Agents view", () => {
 
   test("gives Agents the place of Projects, and keeps all the rest", () => {
     const l = readLayout(old);
-    expect(slotsOf(l)).toEqual(["leftTop: files agents projects", "leftBottom: changes", "rightTop: activity", "bottom: shells ask"]);
+    expect(slotsOf(l)).toEqual(["leftTop: files agents projects", "leftBottom: changes", "rightTop: activity notes", "bottom: shells ask"]);
     expect(layoutSetting(l)).toEqual({
       ...old,
-      slots: { ...old.slots, leftTop: ["files", "agents", "projects"], rightTop: ["activity"], bottom: ["shells", "ask"] },
-      open: { ...old.open, board: { leftTop: "agents" }, agents: { leftTop: "agents", rightTop: "activity", bottom: "ask" } },
+      slots: { ...old.slots, leftTop: ["files", "agents", "projects"], rightTop: ["activity", "notes"], bottom: ["shells", "ask"] },
+      open: { ...old.open, board: { leftTop: "agents" }, agents: { leftTop: "agents", rightTop: "activity", bottom: "ask" }, notes: { leftTop: "agents" } },
     });
   });
 
@@ -107,14 +107,14 @@ describe("a layout from before the Activity view", () => {
   test("gets it first in the right top slot, open in the agents' room, and keeps all the rest", () => {
     expect(layoutSetting(readLayout(old))).toEqual({
       ...old,
-      slots: { ...old.slots, rightTop: ["activity", "ask"], bottom: ["shells"] },
-      open: { ...old.open, agents: { leftBottom: "changes", rightTop: "activity", bottom: "shells" } },
+      slots: { ...old.slots, rightTop: ["activity", "ask", "notes"], bottom: ["shells"] },
+      open: { ...old.open, agents: { leftBottom: "changes", rightTop: "activity", bottom: "shells" }, notes: { leftTop: "agents" } },
     });
   });
 
   test("keeps the view that the Operator has open there", () => {
     const l = readLayout({ ...old, open: { ...old.open, agents: { rightTop: "ask" } } });
-    expect(slotsOf(l)).toContain("rightTop: activity ask");
+    expect(slotsOf(l)).toContain("rightTop: activity ask notes");
     expect(l.open.agents.rightTop).toBe("ask");
   });
 
@@ -135,8 +135,8 @@ describe("a layout from before the Shells view", () => {
   test("gets it first in the bottom panel, open in the agents' room, and keeps all the rest", () => {
     expect(layoutSetting(readLayout(old))).toEqual({
       ...old,
-      slots: { ...old.slots, bottom: ["shells", "ask"] },
-      open: { ...old.open, agents: { ...old.open.agents, bottom: "shells" } },
+      slots: { ...old.slots, rightTop: ["activity", "notes"], bottom: ["shells", "ask"] },
+      open: { ...old.open, agents: { ...old.open.agents, bottom: "shells" }, notes: { leftTop: "agents" } },
     });
   });
 
@@ -176,7 +176,7 @@ describe("opening and folding", () => {
 describe("moving a view", () => {
   test("goes to the end of another slot, opens there in the place where it moved, and folds where it was", () => {
     const l = move(defaults, "agents", "changes", "rightBottom");
-    expect(slotsOf(l)).toEqual(["leftTop: agents projects files", "rightTop: activity ask", "rightBottom: changes", "bottom: shells"]);
+    expect(slotsOf(l)).toEqual(["leftTop: agents projects files", "rightTop: activity notes ask", "rightBottom: changes", "bottom: shells"]);
     expect(openIn(l, "agents", "rightBottom", true)).toBe("changes");
     expect(openIn(l, "code", "rightBottom", true)).toBeNull();
   });
@@ -194,14 +194,30 @@ describe("moving a view", () => {
     const nowhere = move(defaults, null, "ask", "leftBottom");
     expect(slotOf(nowhere, "ask")).toBe("leftBottom");
     expect(nowhere.open).toEqual(defaults.open); // moved in Settings, it opens in no place
-    expect(slotsOf(move(defaults, "code", "ask", "leftTop", "files"))).toEqual(["leftTop: agents projects ask files changes", "rightTop: activity", "bottom: shells"]);
+    expect(slotsOf(move(defaults, "code", "ask", "leftTop", "files"))).toEqual(["leftTop: agents projects ask files changes", "rightTop: activity notes", "bottom: shells"]);
     const within = move(defaults, "code", "changes", "leftTop", "projects");
-    expect(slotsOf(within)).toEqual(["leftTop: agents changes projects files", "rightTop: activity ask", "bottom: shells"]);
+    expect(slotsOf(within)).toEqual(["leftTop: agents changes projects files", "rightTop: activity notes ask", "bottom: shells"]);
     expect(within.open).toBe(defaults.open);
-    expect(slotsOf(move(defaults, "code", "projects", "leftTop"))).toEqual(["leftTop: agents files changes projects", "rightTop: activity ask", "bottom: shells"]);
+    expect(slotsOf(move(defaults, "code", "projects", "leftTop"))).toEqual(["leftTop: agents files changes projects", "rightTop: activity notes ask", "bottom: shells"]);
   });
 });
 
 test("a resize keeps each size within its limits", () => {
   expect(resize(defaults, { left: 100, bottom: 1000, rightSplit: 0.333 }).size).toEqual({ ...defaults.size, left: 200, bottom: 520, rightSplit: 0.333 });
+});
+
+describe("a layout from before the Notes view", () => {
+  const old = {
+    slots: { leftTop: ["agents", "files"], leftBottom: ["projects", "changes"], rightTop: ["ask", "activity"], bottom: ["shells"] },
+    open: { board: {}, agents: { leftTop: "agents", rightTop: "ask" }, code: { leftTop: "files" }, settings: {} },
+    size: { left: 310, right: 250, leftSplit: 0.6, rightSplit: 0.5, bottom: 240 },
+  };
+
+  test("gets its button last in the right top slot, open nowhere, and keeps all the rest", () => {
+    expect(layoutSetting(readLayout(old))).toEqual({
+      ...old,
+      slots: { ...old.slots, rightTop: ["ask", "activity", "notes"] },
+      open: { ...old.open, notes: { leftTop: "agents" } }, // the Notes place is new too, and opens as at the start
+    });
+  });
 });

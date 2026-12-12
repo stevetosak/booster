@@ -1,4 +1,4 @@
-/* The Board: a row per Project, with time from left to right, and the notes beside it. */
+/* The Board: a row per Project, with time from left to right. */
 .allboard { display: flex; flex-direction: column; flex: 1; min-height: 0; background: var(--color-paper-deep); }
 .bar-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-xs) var(--space-md); padding: var(--space-sm) var(--space-md); flex: none; }
 .bar-row .hint { color: var(--color-muted); font-size: var(--text-xs); }
@@ -10,8 +10,7 @@
 .filter input::placeholder { color: var(--color-faint); }
 .filter input:focus-visible { outline: none; }
 .filter svg { color: var(--color-muted); }
-.bsplit { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr); }
-.bscroll { container: board / inline-size; min-height: 0; overflow: auto; padding-bottom: var(--space-xl); }
+.bscroll { container: board / inline-size; flex: 1; min-height: 0; overflow: auto; padding-bottom: var(--space-xl); }
 
 .board-cols { display: grid; grid-template-columns: 148px minmax(0, 0.95fr) minmax(0, 1.2fr) minmax(0, 1.15fr); }
 .board-cols > * { min-width: 0; padding-inline: var(--space-md); }

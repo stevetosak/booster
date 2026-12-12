@@ -4,9 +4,8 @@ import { allOpen, boardView, cardOf, flipped, flippedAll, isEmpty, readAgo, type
 import { BoardCard } from "./BoardCard";
 import { BoardRows } from "./BoardRows";
 import { useNow } from "./clock";
-import type { AgentsTree, Board, Core, Note } from "./core";
+import type { AgentsTree, Board, Core } from "./core";
 import type { Group } from "./model";
-import { NotesPane } from "./NotesPane";
 import type { Point } from "./popup";
 import { Skeleton } from "./Skeleton";
 
@@ -24,26 +23,18 @@ interface Props {
   /** The open rows and lists, which the window keeps while the Board is away. */
   unfolded: ReadonlySet<string>;
   onUnfolded(next: ReadonlySet<string>): void;
-  notes: Note[] | null;
-  /** The Notes pane is open; it folds to a strip. */
-  notesOpen: boolean;
-  onNotesToggle(): void;
   onShow(session: string): void;
   onOpen(group: string): void;
   /** Starts a session in a group, in the given folder. */
   onStart(group: string, dir: string): void;
   /** kalfa was read again, so the tree is to be asked for too. */
   onReadAgain(): void;
-  onNewNote(): void;
-  onEditNote(note: string): void;
-  onSendNote(note: string): void;
-  onStartNote(note: Note): void;
 }
 
 /**
  * The Board of every Project, the big picture of the work: a row per Project
- * with what was done, what is under way and what comes next; the Operator's
- * notes in a pane beside it. The sessions and the threads are in the Agents tree.
+ * with what was done, what is under way and what comes next. The sessions and
+ * the threads are in the Agents tree, and the Operator's notes in Notes.
  */
 export function BoardPage(p: Props) {
   const { core, tree, current, unfolded, onUnfolded, onReadAgain } = p;
@@ -84,8 +75,6 @@ export function BoardPage(p: Props) {
   const live = useMemo(() => groups.flatMap((g) => g.sessions), [groups]);
   const view = useMemo(() => boardView(board, groups, tree, current, now, query), [board, groups, tree, current, now, query]);
   const shownCard = card && cardOf(board, card.of, tree, live, now);
-  const projects = groups.flatMap((g) => (g.project ? [g.project] : []));
-  const ordered = [...projects.filter((x) => x.name === current), ...projects.filter((x) => x.name !== current)];
   const filter = query.trim();
   const everyOpen = allOpen(view, unfolded);
 
@@ -113,43 +102,29 @@ export function BoardPage(p: Props) {
         </button>
       </div>
       {error && <p className="banner">The Board cannot be read: {error}</p>}
-      <div className="bsplit">
-        <div className="bscroll">
-          {board === null && !error && <Skeleton rows={8} />}
-          {board && !isEmpty(view) && (
-            <BoardRows
-              view={view}
-              filtered={filter !== ""}
-              unfolded={unfolded}
-              onFlip={(key) => onUnfolded(flipped(unfolded, key))}
-              onProject={p.onOpen}
-              onCard={(of, from) => {
-                const box = from.getBoundingClientRect();
-                opener.current = from;
-                setCard({ of, at: { x: box.left, y: box.bottom + 4 } });
-              }}
-            />
-          )}
-          {board && isEmpty(view) && !filter && (
-            <div className="empty-state whole">
-              <strong>The Board is empty.</strong>
-              <span>kalfa’s Tasks, Plans and deferred items of each Project show here.</span>
-            </div>
-          )}
-          {board && isEmpty(view) && filter && <p className="board-quiet">Nothing on the Board names “{filter}”.</p>}
-        </div>
-        <NotesPane
-          notes={p.notes}
-          projects={ordered}
-          sessions={live}
-          now={now}
-          open={p.notesOpen}
-          onToggle={p.onNotesToggle}
-          onNew={p.onNewNote}
-          onEdit={p.onEditNote}
-          onSend={p.onSendNote}
-          onStart={p.onStartNote}
-        />
+      <div className="bscroll">
+        {board === null && !error && <Skeleton rows={8} />}
+        {board && !isEmpty(view) && (
+          <BoardRows
+            view={view}
+            filtered={filter !== ""}
+            unfolded={unfolded}
+            onFlip={(key) => onUnfolded(flipped(unfolded, key))}
+            onProject={p.onOpen}
+            onCard={(of, from) => {
+              const box = from.getBoundingClientRect();
+              opener.current = from;
+              setCard({ of, at: { x: box.left, y: box.bottom + 4 } });
+            }}
+          />
+        )}
+        {board && isEmpty(view) && !filter && (
+          <div className="empty-state whole">
+            <strong>The Board is empty.</strong>
+            <span>kalfa’s Tasks, Plans and deferred items of each Project show here.</span>
+          </div>
+        )}
+        {board && isEmpty(view) && filter && <p className="board-quiet">Nothing on the Board names “{filter}”.</p>}
       </div>
       {card && shownCard && (
         <BoardCard

@@ -1,11 +1,11 @@
-import { Activity, Ellipsis, FolderTree, GitCompare, Layers, MessageCircleQuestion, Network, PanelBottomClose, PanelLeftClose, PanelRightClose, SquareTerminal, type LucideIcon } from "lucide-react";
+import { Activity, Ellipsis, FolderTree, GitCompare, Layers, MessageCircleQuestion, Network, NotebookPen, PanelBottomClose, PanelLeftClose, PanelRightClose, SquareTerminal, type LucideIcon } from "lucide-react";
 import { useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { keepFocus } from "./input";
 import { clampSize, openIn, serves, type Layout, type Sizes } from "./layout";
 import type { Point } from "./popup";
 import { sideOf, titled, viewOf, type Place, type Slot, type ViewId } from "./views";
 
-export const viewIcons: Record<ViewId, LucideIcon> = { agents: Network, projects: Layers, files: FolderTree, changes: GitCompare, activity: Activity, ask: MessageCircleQuestion, shells: SquareTerminal };
+export const viewIcons: Record<ViewId, LucideIcon> = { agents: Network, projects: Layers, files: FolderTree, changes: GitCompare, activity: Activity, notes: NotebookPen, ask: MessageCircleQuestion, shells: SquareTerminal };
 
 const foldIcons: Record<"left" | "right" | "bottom", LucideIcon> = { left: PanelLeftClose, right: PanelRightClose, bottom: PanelBottomClose };
 

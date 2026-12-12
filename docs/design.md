@@ -78,13 +78,20 @@ together, which loses where each Project stands.
 
 The Operator's **notes** have a place of their own, **Notes**, apart from
 kalfa's items: the notes listed on the left, the current Project first, with
-chips that narrow the list to one Project and the sent notes folded under a
-count; the selected note whole on the right, with when it was written and what
-the window showed then, and its ways out: Send to a session, New session with
-it, Edit and Done. Ctrl+click picks several notes, which go to one new
-session, or to a running one, as one first prompt, for example to shape them
-into a Plan. The Notes view lists the open notes one line each beside any
-place, and a click opens the note in Notes; it replaces the Board's notes
+chips that narrow the list to one Project and the sent and done notes folded
+under a count; the selected note whole on the right, with when it was written
+and what the window showed then, and its ways out: Send to a session, New
+session with it, Edit and Done. Ctrl+click, or Space on a row, picks several
+notes, which go to one new session, or to a running one, as one first prompt,
+for example to shape them into a Plan. Each note keeps its own frame in that
+prompt, and either all of them are marked sent or none. Notes of two Projects
+may go together: a new session then starts in the Project of the first one in
+the list, where the checkout is picked as for any new session, and a running
+one may be an agent of any of their Projects. Done keeps the note for two
+weeks, as a sent one is kept, so a slip loses no idea: a line with Undo stands
+over the next note, and a done note opened from the fold can be put back or
+deleted for good. The Notes view lists the open notes one line each beside any
+place, and a click opens the note in Notes; it replaced the Board's notes
 pane, and the Board opens with it folded, so the Board has the full width
 until the Operator wants the notes. Rejected: the notes as tabs of the main
 area, and a third room of a Project.
@@ -360,22 +367,23 @@ started one; it means Claude Code now, and the file stays as it is.
 ## Views in slots
 
 Every side panel is a **view** in a **slot**, as in JetBrains. Each side has a
-top slot and a bottom slot, and a bottom panel lies under the main area. A
-slot shows one view at a time, so a side shows at most two views, split by a
-line that drags; a side's inner edge drags to its width. A view is a button on
-its side's stripe, and the bottom panel's buttons sit at the status bar's
-left end. A click opens or folds the view; a drag moves its button to another
-slot's group (each half of a stripe is its slot's drop zone), and its menu (a right click, or the view's own menu) moves it to
-any of the five slots. A view keeps its slot in every place, and each place
-remembers which views are open: the agents' room opens with Agents, Activity
-and Shells, the code room with Files, the Board and Notes with Agents, Settings
-with none. A view that serves only a Project (Files,
-Changes, Ask about code) leaves the stripe on the Board, in Notes and in
-Settings. The layout is the `layout` key of the settings file: the window
-writes it when a view moves, a hand edit moves the view, and Reset the layout
-brings back the defaults. A faulty hand edit shows its fault in the window and
-moves nothing; until the file is fixed, the window saves no change to it, a
-move or Reset the layout included.
+top slot and a bottom slot, and a bottom panel lies under the main area. A slot
+shows one view at a time, so a side shows at most two views, split by a line
+that drags; a side's inner edge drags to its width. A view is a button on its
+side's stripe, and the bottom panel's buttons sit at the status bar's left end.
+A click opens or folds the view; a drag moves its button to another slot's
+group (each half of a stripe is its slot's drop zone), and its menu (a right
+click, or the view's own menu) moves it to any of the five slots. A view keeps
+its slot in every place, and each place remembers which views are open: the
+agents' room opens with Agents, Activity and Shells, the code room with Files,
+the Board and Notes with Agents, Settings with none. A view that serves only a
+Project (Files, Changes, Ask about code) leaves the stripe on the Board, in
+Notes and in Settings. The layout is the `layout` key of the settings file: the
+window writes it when a view moves, a hand edit moves the view, and Reset the
+layout brings back the defaults. A layout from before the Notes view keeps its
+views where they are; Notes joins the right top slot, open nowhere. A faulty
+hand edit shows its fault in the window and moves nothing; until the file is
+fixed, the window saves no change to it, a move or Reset the layout included.
 
 | Slot | Its views, at the start |
 |---|---|
@@ -527,10 +535,11 @@ JetBrains' editor keys; the terminal keeps all of its own.
 | Ctrl+Shift+Y | ask about the selected code |
 | Ctrl+Shift+1 to 5 | the views Agents, Files, Changes, Activity and Notes |
 | Ctrl+Shift+` | Shells |
-| Ctrl+Shift+M | Notes, at the current Project's notes |
+| Ctrl+Shift+M | Notes, at the current Project's notes, and back |
 | Ctrl+, | Settings, GNOME's key for Preferences |
 | Ctrl+Shift+C, Ctrl+Shift+V | copy and paste in a terminal |
 | Shift Shift | Search Everywhere |
+| Up, Down, Ctrl+Up, Ctrl+Down, Space, Esc | in Notes: show the next note, only go to it, pick it, end the choice |
 | Esc | close the overlay or the menu, then leave a transcript or Settings; outside a terminal, back to the main session |
 | Alt+Shift+Up, Alt+Shift+Down | move the focused rail row |
 

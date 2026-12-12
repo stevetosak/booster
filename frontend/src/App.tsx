@@ -5,6 +5,7 @@ import { ActivityTool } from "./ActivityTool";
 import { AgentsTool, foldersGroup, hasRow } from "./AgentsTool";
 import { agentsOf, AskWatch, draftOf, noteOf, turnKey } from "./ask";
 import { AskDrawer } from "./AskDrawer";
+import { plural } from "./board";
 import { BoardPage } from "./BoardPage";
 import { agentsIn, changesAt, firstToReview, totals } from "./changes";
 import { ChangesTool } from "./ChangesTool";
@@ -19,7 +20,7 @@ import { checkoutsOf, crewOf, membersOf, seatOf, startPlaces } from "./crew";
 import { Core, CoreError, readParams, type AgentKind, type AskQuote, type Project, type Session, type ThemesState } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog, SendDialog } from "./dialogs";
 import { Events } from "./events";
-import type { Row, SettingHit } from "./everywhere";
+import { firstLine, type Row, type SettingHit } from "./everywhere";
 import { FilesTool } from "./FilesTool";
 import { noFind, type FindState } from "./find";
 import { FindInFiles } from "./FindInFiles";
@@ -30,7 +31,11 @@ import { isOpen, layoutSetting, move as moveView, readLayout, resize, serves, sl
 import { checkoutName, neighbor, reachOf, shortDir, stateCounts, tabTitle, type Group } from "./model";
 import { NewSession } from "./NewSession";
 import { Menu, Overlay, type MenuItem, type Point } from "./popup";
-import { agentsFor, contextOf, openCounts, projectFor } from "./notes";
+import { agentsFor, contextOf, isOpenNote, notesCount, notesText, openByProject, openCounts, projectFor } from "./notes";
+import { notesList } from "./notesList";
+import { focusNotes, NotesPlace, type NoteWays } from "./NotesPlace";
+import { NotesTool } from "./NotesTool";
+import type { PlaceRowsProps } from "./PlaceRows";
 import { wails } from "./platform";
 import { TerminalPool } from "./pool";
 import { routeShellKey, terminalInput, type KeyOwner, type ShellKey } from "./shellKeys";
@@ -63,7 +68,7 @@ import { setCurrentLook, terminalTheme, type AttachedTerminal, type AttachState,
 import { TopBar } from "./TopBar";
 import { Transcript } from "./Transcript";
 import { treeView } from "./tree";
-import { agentsGroup, agentsSession, codePlace, currentGroup, currentSession, escapeOf, followedPlace, groups, initial, placeIn, projectPlace, reduce, roomOf, shownSession, viewPlace, type ProjectPlace } from "./ui";
+import { agentsGroup, agentsSession, codePlace, currentGroup, currentSession, escapeOf, followedPlace, groups, initial, notesSource, placeIn, projectPlace, reduce, roomOf, shownSession, viewPlace, type ProjectPlace } from "./ui";
 import { useAgentsTree } from "./useAgentsTree";
 import { useConfigRoom } from "./useConfigRoom";
 import { UsagesPopup } from "./UsagesPopup";
@@ -136,7 +141,7 @@ function keysInShells(): boolean {
 
 /**
  * The window: the top bar, the views in their slots on both sides and in the
- * bottom panel, and the Board of every Project, Settings, or one of two rooms:
+ * bottom panel, and the Board of every Project, Notes, Settings, or one of two rooms:
  * the terminal of the Agent's main session, or of the session in its place, or
  * the code of that session's checkout; the status bar below. Closing the window
  * leaves the sessions running in the core.
@@ -184,6 +189,11 @@ export function App() {
   const room = roomOf(ui);
   const inCode = room === "code";
   const onBoard = ui.view === "board";
+  const onNotes = ui.view === "notes";
+  /** What the Notes place lists and what is chosen in it. */
+  const noteList = useMemo(() => notesList(notesSource(ui), ui.notes), [ui]);
+  /** The Notes place, which takes the keys when it opens. */
+  const notesRoot = useRef<HTMLElement>(null);
   const onSettings = ui.view === "settings";
   /** The files that Settings edits, and the one on the screen. */
   const config = useConfigRoom(core, onSettings, themes);
@@ -338,6 +348,10 @@ export function App() {
     const ended = session !== null && !sessions.some((s) => s.id === session);
     if (room && (room !== from || (shown && shown.id !== session && !ended))) inShells.current = false;
   }, [shown, room, sessions]);
+  // So does the Notes place, whose list is for the keys.
+  useLayoutEffect(() => {
+    if (onNotes) inShells.current = false;
+  }, [onNotes]);
 
   useLayoutEffect(() => {
     pool.current?.sync(sessions.map((s) => s.id), shown?.id ?? null, !inShells.current);
@@ -413,13 +427,14 @@ export function App() {
     if (usagesId !== undefined) dispatch({ type: "dialog", dialog: { kind: "usages" } });
   }, [usagesId]);
 
-  /** Gives the keys to the room: to its session's program, or to the editor. */
+  /** Gives the keys to the place: to its session's program, to the editor, or to the list of the notes. */
   const keysToRoom = useCallback(() => {
     if (inCode) code.focus();
+    else if (onNotes) focusNotes(notesRoot.current);
     else if (editingConfig) config.room.focus();
     else if (transcript) transcriptList.current?.focus();
     else pool.current?.shown()?.focus();
-  }, [inCode, code, editingConfig, config.room, transcript]);
+  }, [inCode, code, onNotes, editingConfig, config.room, transcript]);
   /** Gives the keys back to what had them: the shell, or the room. */
   const keysBack = useCallback(() => {
     if (!inShells.current || !shellTerminals.focus()) keysToRoom();
@@ -620,10 +635,10 @@ export function App() {
   );
 
   const create = (kind: AgentKind, dir: string) => {
-    const note = ui.dialog?.kind === "new" ? ui.dialog.note : undefined;
+    const sent = ui.dialog?.kind === "new" ? ui.dialog.notes : undefined;
     dispatch({ type: "dialog", dialog: null });
     const size = pool.current!.measure();
-    const started = note ? core.startNote(note, kind, dir, size).then((r) => r.session) : core.create(kind, dir, size);
+    const started = sent ? core.startNotes(sent, kind, dir, size).then((r) => r.session) : core.create(kind, dir, size);
     attempt(started.then((s) => dispatch({ type: "session", id: s.id })));
   };
 
@@ -693,6 +708,20 @@ export function App() {
 
   const toSession = (id: string | null | undefined) => id && dispatch({ type: "session", id });
 
+  /** The ways out of the notes: the chosen ones go to a session together, in the list's order. */
+  const noteWays = useMemo((): NoteWays => {
+    const chosen = noteList.chosen.map((n) => n.id);
+    return {
+      onSend: () => dispatch({ type: "dialog", dialog: { kind: "send", notes: chosen } }),
+      // A session has one Project: that of the first note in the list.
+      onStart: () => dispatch({ type: "dialog", dialog: { kind: "new", group: noteList.chosen[0].project, notes: chosen } }),
+      onEdit: (note) => dispatch({ type: "dialog", dialog: { kind: "note", note } }),
+      onDone: (note) => attempt(core.markNoteDone(note).then(() => dispatch({ type: "notes", change: { do: "done", note } }))),
+      onReopen: (note) => attempt(core.reopenNote(note).then(() => dispatch({ type: "notes", change: { do: "show", note } }))),
+      onDelete: (note) => attempt(core.removeNote(note)),
+    };
+  }, [noteList, attempt]);
+
   const run = useCallback(
     (c: Command) => {
       // With the keys in the Shells view, the terminal's commands are the shell's.
@@ -757,8 +786,22 @@ export function App() {
           return code.focus();
         case "board":
           return dispatch({ type: "view", view: "board" });
+        case "notes":
+          return dispatch({ type: "view", view: "notes" });
         case "note":
           return openNote();
+        case "sendNotes":
+          return noteWays.onSend();
+        case "startNotes":
+          return noteWays.onStart();
+        case "editNote":
+          return noteList.shown && noteWays.onEdit(noteList.shown.id);
+        case "noteDone":
+          return noteList.shown && noteWays.onDone(noteList.shown.id);
+        case "noteBack": {
+          const done = noteList.shown?.done ? noteList.shown : noteList.undo;
+          return done && noteWays.onReopen(done.id);
+        }
         case "everywhere":
         case "recent":
           return dispatch({ type: "dialog", dialog: { kind: c.do } });
@@ -770,7 +813,7 @@ export function App() {
           return dispatch({ type: c.do });
       }
     },
-    [ui, shown, crew, members, close, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, followShells, transcript, switchOrder],
+    [ui, shown, crew, members, close, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, followShells, transcript, switchOrder, noteList, noteWays],
   );
 
   useEffect(() => {
@@ -841,13 +884,13 @@ export function App() {
   const aboutShell = about && shells.tabs.find((t) => t.shell?.id === about.id);
   const dismiss = () => dispatch({ type: "dialog", dialog: null });
   /** The checkouts that New session offers; a note goes to a session in its own Project. */
-  const startOf = (d: { group: string; dir?: string; note?: string }) => {
+  const startOf = (d: { group: string; dir?: string; notes?: readonly string[] }) => {
     const to = all.find((g) => g.key === d.group) ?? null;
-    return startPlaces(to, d.note === undefined ? crewOf(tree, to, null).agent : undefined, ui.feed?.projects ?? [], d.dir);
+    return startPlaces(to, d.notes === undefined ? crewOf(tree, to, null).agent : undefined, ui.feed?.projects ?? [], d.dir);
   };
-  const openNoteOf = (id: string | undefined) => notes.find((n) => n.id === id && !n.sent);
-  const editing = dialog?.kind === "note" ? openNoteOf(dialog.note) : undefined;
-  const sending = dialog?.kind === "send" ? openNoteOf(dialog.note) : undefined;
+  const openNotesOf = (ids: readonly string[]) => ids.flatMap((id) => notes.filter((n) => n.id === id && isOpenNote(n)));
+  const editing = dialog?.kind === "note" && dialog.note ? openNotesOf([dialog.note])[0] : undefined;
+  const sending = dialog?.kind === "send" ? openNotesOf(dialog.notes) : [];
   /** The answer that the send dialog offers to an agent of the code room's checkout. */
   const answer = dialog?.kind === "sendAnswer" && askState.thread ? askState.thread.turns[dialog.turn] : undefined;
   const quote = askQuote && askAt && askQuote.dir === askAt.dir ? askQuote.quote : null;
@@ -859,6 +902,9 @@ export function App() {
   const projectNames = ui.feed?.projects.map((p) => p.name) ?? [];
   const nextWaiting = () => dispatch({ type: "nextWaiting" });
   const toBoard = () => dispatch({ type: "view", view: "board", open: true });
+  const openNotes = notes.filter(isOpenNote).length;
+  /** The rows of the Board and of Notes, in the Agents and the Projects views. */
+  const placeRows: PlaceRowsProps = { place: onBoard ? "board" : onNotes ? "notes" : null, openNotes, onPlace: (view) => dispatch({ type: "view", view, open: true }) };
   const now = new Date();
   /** The path of a file of the config folder, as the window names it. */
   const configPath = (path: string) => shortHome(`${prefs.file.slice(0, prefs.file.lastIndexOf("/"))}/${path}`);
@@ -882,9 +928,7 @@ export function App() {
       case "session":
         return dispatch({ type: "session", id: row.session });
       case "note":
-        if (!row.note.sent) return dispatch({ type: "dialog", dialog: { kind: "note", note: row.note.id } });
-        toBoard();
-        return dispatch({ type: "notesPane", shown: true });
+        return dispatch({ type: "note", id: row.note.id });
       case "setting":
         return showSetting(row.setting.def.key);
       case "action":
@@ -897,7 +941,7 @@ export function App() {
 
   /** The views in their slots, once the core sent the settings. */
   const slotsAt: SlotPlace | null = prefs.ready ? { layout, place: slotPlace, project: !!projectAt } : null;
-  const badges = { changes: changeTotals?.files ?? 0 };
+  const badges = { changes: changeTotals?.files ?? 0, notes: openNotes };
   const openViewMenu = (view: ViewId, at: { x: number; y: number }) => dispatch({ type: "dialog", dialog: { kind: "viewMenu", view, x: at.x, y: at.y } });
   /** Where a moved view opens: none in Settings, where it is moved for the other places. */
   const opensAt = onSettings ? null : slotPlace;
@@ -957,14 +1001,13 @@ export function App() {
               error={agents.error}
               live={everySession}
               home={params.home}
-              onBoard={onBoard}
+              {...placeRows}
               current={shown?.id ?? null}
               folded={folded}
               onFolded={setFolded}
               wantsKeys={treeKeys}
               onKeysTaken={treeKeysTaken}
               onLeave={keysBack}
-              onToBoard={toBoard}
               onSession={(id) => {
                 dispatch({ type: "session", id });
                 if (id === shown?.id) keysToRoom(); // another session takes the keys when it shows
@@ -987,9 +1030,9 @@ export function App() {
             <Rail
               frame={frame}
               groups={ui.feed ? all : null}
-              current={onBoard ? "board" : onSettings ? null : ui.group}
+              {...placeRows}
+              current={room ? ui.group : null}
               notes={openCounts(notes)}
-              onBoard={toBoard}
               onSelect={(key) => dispatch({ type: "group", key })}
               onMove={move}
               onAdd={() => openAdd()}
@@ -1048,6 +1091,12 @@ export function App() {
               home={params.home}
               onSession={(id) => dispatch({ type: "session", id })}
             />
+          </Region>
+        );
+      case "notes":
+        return (
+          <Region name="Notes" onReload={reload}>
+            <NotesTool frame={frame} groups={ui.feed && openByProject(notesSource(ui))} onOpen={(id) => dispatch({ type: "note", id })} onNew={openNote} />
           </Region>
         );
       case "shells":
@@ -1115,7 +1164,7 @@ export function App() {
       <div className="window" {...slotDrag.handlers}>
         <Region name="The top bar" line frame={(view) => <header className="topbar">{view}</header>}>
           <TopBar
-            place={onSettings ? "settings" : onBoard || !group ? "board" : group}
+            place={ui.view === "sessions" ? (group ?? "board") : ui.view}
             branch={place.branch}
             waiting={counts.waiting}
             rooms={
@@ -1162,19 +1211,13 @@ export function App() {
                   current={ui.group}
                   unfolded={unfolded}
                   onUnfolded={setUnfolded}
-                  notes={ui.feed ? notes : null}
-                  notesOpen={ui.notesPane}
-                  onNotesToggle={() => dispatch({ type: "notesPane" })}
                   onShow={(id) => dispatch({ type: "session", id })}
                   onOpen={(key) => dispatch({ type: "group", key })}
                   onStart={openNew}
                   onReadAgain={readTree}
-                  onNewNote={openNote}
-                  onEditNote={(note) => dispatch({ type: "dialog", dialog: { kind: "note", note } })}
-                  onSendNote={(note) => dispatch({ type: "dialog", dialog: { kind: "send", note } })}
-                  onStartNote={(note) => dispatch({ type: "dialog", dialog: { kind: "new", group: note.project, note: note.id } })}
                 />
               )}
+              {onNotes && <NotesPlace {...noteWays} list={ui.feed && noteList} state={ui.notes} sessions={sessions} now={now} root={notesRoot} onChange={(change) => dispatch({ type: "notes", change })} />}
               {onSettings && config.file && (
                 <SettingsFile
                   file={config.file}
@@ -1261,8 +1304,10 @@ export function App() {
           <StatusBar
             place={
               onBoard
-                ? { board: true, counts: ui.feed && { projects: ui.feed.projects.length, sessions: sessions.length } }
-                : { board: false, branch: place.branch, dir: onSettings ? configPath(config.file?.path ?? settingsFile) : shortHome(place.dir) }
+                ? { counts: ui.feed ? `${plural(ui.feed.projects.length, "Project", "Projects")}, ${plural(sessions.length, "session", "sessions")}` : "" }
+                : onNotes
+                  ? { counts: ui.feed ? notesCount(notes) : "" }
+                  : { branch: place.branch, dir: onSettings ? configPath(config.file?.path ?? settingsFile) : shortHome(place.dir) }
             }
             limits={ui.feed?.limits}
             working={counts.working}
@@ -1308,7 +1353,7 @@ export function App() {
               sessions: everySession,
               notes,
               settings: settingHits,
-              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode, session: !!shown, transcript: !!transcript, ordered: showsWrites && !!order?.session, agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept }),
+              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode, session: !!shown, transcript: !!transcript, ordered: showsWrites && !!order?.session, notes: onNotes ? noteList.chosen.length : 0, doneNote: onNotes && !!(noteList.shown?.done ?? noteList.undo), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept }),
             }}
             files={projectAt ? { project: projectAt.project, load: () => core.paths(projectAt.project, projectAt.dir) } : null}
             symbols={
@@ -1324,7 +1369,7 @@ export function App() {
                 : null
             }
             output={{
-              // In a room the sessions of its Agent; on the Board and in Settings every agent's.
+              // In a room the sessions of its Agent; elsewhere every agent's.
               find: (query, signal) => core.output(query, (room ? members : sessions).map((s) => s.id), signal),
             }}
             now={now}
@@ -1380,7 +1425,7 @@ export function App() {
             sessions={sessions}
             preferred={dialog.dir}
             home={params.home}
-            forNote={dialog.note !== undefined}
+            notes={dialog.notes?.length}
             firstKind={page.sessionKind}
             now={now}
             onStart={create}
@@ -1416,26 +1461,22 @@ export function App() {
               dismiss();
               attempt(core.editNote(editing.id, d.project, d.text));
             }}
-            onDelete={() => {
-              dismiss();
-              attempt(core.removeNote(editing.id));
-            }}
             onDismiss={dismiss}
           />
         )}
-        {sending && (
+        {sending.length > 0 && (
           <SendDialog
-            what="the note"
-            to={`an agent of ${sending.project}`}
-            text={sending.text}
+            what={notesText(sending.length)}
+            to={`an agent of ${[...new Set(sending.map((n) => n.project))].join(" or ")}`}
+            text={sending.length === 1 ? sending[0].text : sending.map((n, i) => `${i + 1}. ${firstLine(n.text)}`).join("\n")}
             sessions={agentsFor(sending, sessions)}
             home={params.home}
             verb="send"
             onSend={(id) => {
               dismiss();
-              attempt(core.sendNote(sending.id, id).then(() => dispatch({ type: "session", id })));
+              attempt(core.sendNotes(sending.map((n) => n.id), id).then(() => dispatch({ type: "session", id })));
             }}
-            onNew={() => dispatch({ type: "dialog", dialog: { kind: "new", group: sending.project, note: sending.id } })}
+            onNew={noteWays.onStart}
             onDismiss={dismiss}
           />
         )}

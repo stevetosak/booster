@@ -101,6 +101,17 @@ func TestNotesOverSocket(t *testing.T) {
 	if len(list) != 1 || list[0].Text != edited.Text {
 		t.Fatalf("list: %+v", list)
 	}
+	var done notes.Note
+	if code := call(t, p, "PUT", "/api/notes/"+n.ID+"/done", nil, &done); code != http.StatusOK || done.Done == nil {
+		t.Fatalf("done: %d, %+v", code, done)
+	}
+	if code := call(t, p, "PUT", "/api/notes/"+n.ID, noteRequest{Project: "app", Text: "changed"}, nil); code != http.StatusConflict {
+		t.Errorf("edit a done note: %d, want 409", code)
+	}
+	var back notes.Note
+	if code := call(t, p, "DELETE", "/api/notes/"+n.ID+"/done", nil, &back); code != http.StatusOK || back.Done != nil || back.Text != edited.Text {
+		t.Fatalf("take done back: %d, %+v", code, back)
+	}
 	if code := call(t, p, "DELETE", "/api/notes/"+n.ID, nil, nil); code != http.StatusOK {
 		t.Fatalf("remove: %d", code)
 	}
@@ -109,49 +120,145 @@ func TestNotesOverSocket(t *testing.T) {
 	}
 }
 
+// TestNotesArePrivate: over TCP only the window's token reads the notes, and
+// the page's cache, which is on the disk, keeps none of them.
+func TestNotesArePrivate(t *testing.T) {
+	_, _, info := startCore(t)
+	for token, want := range map[string]int{"": http.StatusForbidden, "Bearer " + info.Token: http.StatusOK} {
+		req, _ := http.NewRequest(http.MethodGet, "http://"+info.Addr+"/api/notes", nil)
+		req.Header.Set("Authorization", token)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		if res.StatusCode != want || want == http.StatusOK && res.Header.Get("Cache-Control") != "no-store" {
+			t.Errorf("GET /api/notes with the token %q: %d, Cache-Control %q", token, res.StatusCode, res.Header.Get("Cache-Control"))
+		}
+	}
+}
+
+func createIn(t *testing.T, srv *Server, kind session.Kind, dir string) session.Info {
+	t.Helper()
+	info, err := srv.backend.Create(session.Spec{Kind: kind, Dir: dir, Size: session.Size{Cols: 200, Rows: 30}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return info
+}
+
+// openNotes are the texts of the notes that are still open.
+func openNotes(t *testing.T, p Paths) []string {
+	t.Helper()
+	var list []notes.Note
+	call(t, p, "GET", "/api/notes", nil, &list)
+	texts := []string{}
+	for _, n := range list {
+		if n.Sent == nil && n.Done == nil {
+			texts = append(texts, n.Text)
+		}
+	}
+	return texts
+}
+
 // TestANoteIsSentToAnAgent: the agent gets the framed note as a prompt and
 // the note is sent; a shell, a program without bracketed paste and a sent
 // note get nothing, and the note stays as it was.
 func TestANoteIsSentToAnAgent(t *testing.T) {
 	p, srv, app := notesCore(t)
 	n := addNote(t, p, "first line\nsecond line")
-	create := func(kind session.Kind) session.Info {
-		info, err := srv.backend.Create(session.Spec{Kind: kind, Dir: app, Size: session.Size{Cols: 200, Rows: 20}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return info
+	shell, plain, agent := createIn(t, srv, "echo", app), createIn(t, srv, "agent", app), createIn(t, srv, "paste", app)
+	send := func(to string, out any) int {
+		return call(t, p, "POST", "/api/notes/send", sendNotesRequest{Notes: []string{n.ID}, Session: to}, out)
 	}
-	shell, plain, agent := create("echo"), create("agent"), create("paste")
 	screen(t, srv, shell.ID, "ready")
 	screen(t, srv, agent.ID, "args:")
 
-	if code := call(t, p, "POST", "/api/notes/"+n.ID+"/send", sendNoteRequest{Session: shell.ID}, nil); code != http.StatusBadRequest {
+	if code := send(shell.ID, nil); code != http.StatusBadRequest {
 		t.Errorf("send to a shell: %d, want 400", code)
 	}
-	if code := call(t, p, "POST", "/api/notes/"+n.ID+"/send", sendNoteRequest{Session: plain.ID}, nil); code != http.StatusUnprocessableEntity {
+	if code := send(plain.ID, nil); code != http.StatusUnprocessableEntity {
 		t.Errorf("send a multi-line note to a program without bracketed paste: %d, want 422", code)
 	}
-	if code := call(t, p, "POST", "/api/notes/"+n.ID+"/send", sendNoteRequest{Session: "nope"}, nil); code != http.StatusNotFound {
+	if code := send("nope", nil); code != http.StatusNotFound {
 		t.Errorf("send to no session: %d, want 404", code)
 	}
-	var list []notes.Note
-	call(t, p, "GET", "/api/notes", nil, &list)
-	if list[0].Sent != nil {
-		t.Fatalf("a note that did not arrive is sent: %+v", list[0].Sent)
+	if len(openNotes(t, p)) != 1 {
+		t.Fatal("a note that did not arrive is sent")
 	}
 
-	var sent notes.Note
-	if code := call(t, p, "POST", "/api/notes/"+n.ID+"/send", sendNoteRequest{Session: agent.ID}, &sent); code != http.StatusOK {
+	var sent []notes.Note
+	if code := send(agent.ID, &sent); code != http.StatusOK {
 		t.Fatalf("send: %d", code)
 	}
-	if sent.Sent == nil || sent.Sent.Session != agent.ID {
+	if len(sent) != 1 || sent[0].Sent == nil || sent[0].Sent.Session != agent.ID {
 		t.Fatalf("the sent note: %+v", sent)
 	}
 	screen(t, srv, agent.ID, "second line")
 	screen(t, srv, agent.ID, "The Operator's note, written in booster while the window showed the Board:")
-	if code := call(t, p, "POST", "/api/notes/"+n.ID+"/send", sendNoteRequest{Session: agent.ID}, nil); code != http.StatusConflict {
+	if code := send(agent.ID, nil); code != http.StatusConflict {
 		t.Errorf("send again: %d, want 409", code)
+	}
+}
+
+// TestSeveralNotesArriveAsOnePrompt: a running agent gets the picked notes in
+// one prompt, each in its own frame, and all are sent; when the delivery fails
+// or one of them went elsewhere, none is.
+func TestSeveralNotesArriveAsOnePrompt(t *testing.T) {
+	p, srv, app := notesCore(t)
+	one, two, three, four := addNote(t, p, "first idea"), addNote(t, p, "second idea"), addNote(t, p, "third idea"), addNote(t, p, "fourth idea")
+	shell, plain, agent := createIn(t, srv, "echo", app), createIn(t, srv, "agent", app), createIn(t, srv, "paste", app)
+	screen(t, srv, shell.ID, "ready")
+	screen(t, srv, agent.ID, "args:")
+	send := func(to string, list ...notes.Note) (int, []notes.Note) {
+		req := sendNotesRequest{Session: to}
+		for _, n := range list {
+			req.Notes = append(req.Notes, n.ID)
+		}
+		var sent []notes.Note
+		return call(t, p, "POST", "/api/notes/send", req, &sent), sent
+	}
+
+	if code, _ := send(shell.ID, one, two); code != http.StatusBadRequest {
+		t.Errorf("send two to a shell: %d, want 400", code)
+	}
+	if code, _ := send(plain.ID, one, two); code != http.StatusUnprocessableEntity {
+		t.Errorf("a delivery that fails: %d, want 422", code)
+	}
+	if got := openNotes(t, p); len(got) != 4 {
+		t.Fatalf("open after two sends that did not arrive: %q", got)
+	}
+
+	code, sent := send(agent.ID, three, one, two)
+	if code != http.StatusOK || len(sent) != 3 {
+		t.Fatalf("send three: %d, %+v", code, sent)
+	}
+	for _, n := range sent {
+		if n.Sent == nil || n.Sent.Session != agent.ID {
+			t.Errorf("not marked sent: %+v", n)
+		}
+	}
+	got := screen(t, srv, agent.ID, "second idea")
+	at := 0
+	for _, want := range []string{"The Operator's 3 notes, written in booster.", "Note 1 of 3, for the Project app, written while the window showed the Board:", "third idea", "Note 2 of 3", "first idea", "Note 3 of 3", "second idea"} {
+		i := strings.Index(got[at:], want)
+		if i < 0 {
+			t.Fatalf("no %q after the ones before it on the screen:\n%q", want, got)
+		}
+		at += i
+	}
+
+	// One that went out since the pick, or was removed, keeps the other open.
+	if code, _ := send(agent.ID, four, one); code != http.StatusConflict {
+		t.Errorf("send one that was sent already with another: %d, want 409", code)
+	}
+	gone := addNote(t, p, "removed idea")
+	call(t, p, "DELETE", "/api/notes/"+gone.ID, nil, nil)
+	if code, _ := send(agent.ID, four, gone); code != http.StatusNotFound {
+		t.Errorf("send one that was removed with another: %d, want 404", code)
+	}
+	if got := openNotes(t, p); len(got) != 1 || got[0] != "fourth idea" {
+		t.Errorf("open at the end: %q", got)
 	}
 }
 
@@ -160,16 +267,36 @@ func TestANoteIsSentToAnAgent(t *testing.T) {
 func TestANoteStartsAnAgent(t *testing.T) {
 	p, srv, app := notesCore(t)
 	n := addNote(t, p, "an idea")
-	if code := call(t, p, "POST", "/api/notes/"+n.ID+"/start", session.Spec{Kind: "echo", Dir: app}, nil); code != http.StatusBadRequest {
+	start := func(kind session.Kind, dir string, list []string) (int, startNotesReply) {
+		var reply startNotesReply
+		code := call(t, p, "POST", "/api/notes/start", startNotesRequest{Notes: list, Spec: session.Spec{Kind: kind, Dir: dir, Size: session.Size{Cols: 200, Rows: 20}}}, &reply)
+		return code, reply
+	}
+	if code, _ := start("echo", app, []string{n.ID}); code != http.StatusBadRequest {
 		t.Errorf("start a shell with a note: %d, want 400", code)
 	}
-	var reply startNoteReply
-	if code := call(t, p, "POST", "/api/notes/"+n.ID+"/start", session.Spec{Kind: "paste", Dir: app, Size: session.Size{Cols: 200, Rows: 20}}, &reply); code != http.StatusOK {
+	code, reply := start("paste", app, []string{n.ID})
+	if code != http.StatusOK {
 		t.Fatalf("start: %d", code)
 	}
-	if reply.Session.ID == "" || reply.Note.Sent == nil || reply.Note.Sent.Session != reply.Session.ID {
+	if reply.Session.ID == "" || len(reply.Notes) != 1 || reply.Notes[0].Sent == nil || reply.Notes[0].Sent.Session != reply.Session.ID {
 		t.Fatalf("reply: %+v", reply)
 	}
 	screen(t, srv, reply.Session.ID, "args:"+reply.Session.Agent+" The Operator's note, written in booster while the window showed the Board:")
 	screen(t, srv, reply.Session.ID, "an idea|")
+
+	two, three := addNote(t, p, "second idea"), addNote(t, p, "third idea")
+	if code, _ := start("paste", filepath.Join(app, "nowhere"), []string{two.ID, three.ID}); code != http.StatusUnprocessableEntity || len(openNotes(t, p)) != 2 {
+		t.Errorf("a session that cannot start: %d, want 422 and both notes open: %q", code, openNotes(t, p))
+	}
+	if code, _ := start("paste", app, []string{two.ID, n.ID}); code != http.StatusConflict || len(srv.backend.List()) != 1 {
+		t.Errorf("start with one that was sent already: %d, want 409 and no new session", code)
+	}
+	code, reply = start("paste", app, []string{two.ID, three.ID})
+	if code != http.StatusOK || len(reply.Notes) != 2 || len(openNotes(t, p)) != 0 {
+		t.Fatalf("start with two: %d, %+v, open %q", code, reply, openNotes(t, p))
+	}
+	screen(t, srv, reply.Session.ID, "args:"+reply.Session.Agent+" The Operator's 2 notes, written in booster.")
+	screen(t, srv, reply.Session.ID, "second idea")
+	screen(t, srv, reply.Session.ID, "third idea|")
 }

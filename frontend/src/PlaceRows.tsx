@@ -1,0 +1,40 @@
+import { NotebookPen, SquareKanban } from "lucide-react";
+import { plural } from "./board";
+
+/** A place of every Project, which has a row of its own. */
+export type SharedPlace = "board" | "notes";
+
+/** The first rows of the Agents and the Projects views, and where they lead. */
+export interface PlaceRowsProps {
+  /** The place on the screen; null for another one. */
+  place: SharedPlace | null;
+  /** The open notes of every Project. */
+  openNotes: number;
+  onPlace(to: SharedPlace): void;
+}
+
+/** The rows of the places that are of every Project: the Board, and Notes with the count of the open ones. */
+export function PlaceRows({ place, openNotes, onPlace }: PlaceRowsProps) {
+  return (
+    <ul className="rail">
+      <li>
+        <button className="row" type="button" data-nav aria-current={place === "board"} onClick={() => onPlace("board")}>
+          <SquareKanban />
+          <span className="name">Board</span>
+          <kbd className="end">Ctrl+Shift+B</kbd>
+        </button>
+      </li>
+      <li>
+        <button className="row" type="button" data-nav aria-current={place === "notes"} title="Notes (Ctrl+Shift+M)" onClick={() => onPlace("notes")}>
+          <NotebookPen />
+          <span className="name">Notes</span>
+          {openNotes > 0 && (
+            <span className="end" title={plural(openNotes, "open note", "open notes")}>
+              {openNotes}
+            </span>
+          )}
+        </button>
+      </li>
+    </ul>
+  );
+}

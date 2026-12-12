@@ -130,7 +130,7 @@
   "additionalProperties": false,
   "$defs": {
     "view": {
-      "description": "A view's id, such as agents, projects, files, changes, activity, ask or shells. An id booster does not know is left out.",
+      "description": "A view's id, such as agents, projects, files, changes, activity, notes, ask or shells. An id booster does not know is left out.",
       "type": "string",
       "minLength": 1
     },
@@ -202,7 +202,7 @@
           "additionalProperties": false
         },
         "open": {
-          "description": "The open views of each place: the Board, a Project's agents' room and code room, and Settings.",
+          "description": "The open views of each place: the Board, a Project's agents' room and code room, Notes, and Settings.",
           "type": "object",
           "properties": {
             "board": {
@@ -212,6 +212,9 @@
               "$ref": "#/$defs/openViews"
             },
             "code": {
+              "$ref": "#/$defs/openViews"
+            },
+            "notes": {
               "$ref": "#/$defs/openViews"
             },
             "settings": {

@@ -1,9 +1,10 @@
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FolderGit2, RotateCw, SquareKanban } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FolderGit2, RotateCw } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import type { AgentsTree, Core, Session, TreeRepository } from "./core";
 import { keepFocus, takeKey } from "./input";
 import { sessionState, tabTitle } from "./model";
 import { NameField } from "./NameField";
+import { PlaceRows, type PlaceRowsProps } from "./PlaceRows";
 import type { Point } from "./popup";
 import { Skeleton } from "./Skeleton";
 import { ViewFrame, type FrameOf } from "./Slots";
@@ -22,7 +23,7 @@ export function hasRow(view: TreeView | null, folded: ReadonlySet<string>, id: s
   return !!view && (view.groups.some(inGroup) || (!folded.has(foldersGroup) && among(view.folders.rows)));
 }
 
-interface Props {
+interface Props extends PlaceRowsProps {
   frame: FrameOf;
   core: Core;
   /** The core's tree; none before its first answer. */
@@ -33,8 +34,6 @@ interface Props {
   error: string;
   live: Session[];
   home: string;
-  /** The Board is on the screen. */
-  onBoard: boolean;
   /** The session on the screen. */
   current: string | null;
   /** The folded groups, by their Agents' names; foldersGroup for Folders. */
@@ -45,7 +44,6 @@ interface Props {
   onKeysTaken(): void;
   /** Esc gives the keys back to the program. */
   onLeave(): void;
-  onToBoard(): void;
   onSession(id: string): void;
   /** The session whose name is a field in its row. */
   renaming: string | null;
@@ -289,15 +287,7 @@ export function AgentsTool(p: Props) {
       }
     >
       <div className="scroll atree" ref={root} onMouseDown={keepFocus} onKeyDown={onKeyDown} {...card.handlers}>
-        <ul className="rail">
-          <li>
-            <button className="row" type="button" data-nav aria-current={p.onBoard} onClick={p.onToBoard}>
-              <SquareKanban />
-              <span className="name">Board</span>
-              <kbd className="end">Ctrl+Shift+B</kbd>
-            </button>
-          </li>
-        </ul>
+        <PlaceRows place={p.place} openNotes={p.openNotes} onPlace={p.onPlace} />
         {!view && !p.error && <Skeleton />}
         {p.error && <p className="gfault">The Agents cannot be read: {p.error}</p>}
         {view && view.groups.length === 0 && (

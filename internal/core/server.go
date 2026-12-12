@@ -358,7 +358,7 @@ func (s *Server) reply(w http.ResponseWriter, err error, v any) {
 	case errors.Is(err, session.ErrUnknownKind), errors.Is(err, session.ErrBadReport), errors.Is(err, session.ErrNoPrompt), errors.Is(err, session.ErrBadAgent), errors.Is(err, errNoShell),
 		errors.Is(err, project.ErrInvalid), errors.Is(err, notes.ErrInvalid), errors.Is(err, settings.ErrInvalid):
 		http.Error(w, err.Error(), http.StatusBadRequest)
-	case errors.Is(err, project.ErrConflict), errors.Is(err, notes.ErrSent), errors.Is(err, settings.ErrFaulty), errors.Is(err, session.ErrQueueFull):
+	case errors.Is(err, project.ErrConflict), errors.Is(err, notes.ErrSent), errors.Is(err, notes.ErrDone), errors.Is(err, settings.ErrFaulty), errors.Is(err, session.ErrQueueFull):
 		http.Error(w, err.Error(), http.StatusConflict)
 	case err != nil:
 		http.Error(w, err.Error(), http.StatusUnprocessableEntity)

@@ -67,7 +67,7 @@ A named, repeatable agent request offered as an IDE feature: a prompt template, 
 _Avoid_: macro, command, shortcut
 
 **Note**:
-An idea the Operator writes down in booster, in their own words, for an agent to do; raw input that stays open until it is sent to an Agent session, from where the agent's own work carries it.
+An idea the Operator writes down in booster, in their own words, for an agent to do; raw input that stays open until it is sent to an Agent session, from where the agent's own work carries it, or until the Operator marks it done.
 _Avoid_: todo, ticket, deferred item (kalfa's shaped work for later)
 
 **Board**:
