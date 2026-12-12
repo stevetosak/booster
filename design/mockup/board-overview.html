@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>booster: the Board as the big picture</title>
+<meta name="description" content="booster's Board with a row per Project: what was done in fourteen days, what is under way, and what comes next, in the window's real frame, three widths and three themes.">
+<!-- The page's own fonts, tokens and styles, in the page's order: run npm ci in frontend/ first for the fonts. -->
+<link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/rethink-sans/index.css">
+<link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/jetbrains-mono/index.css">
+<link rel="stylesheet" href="../../frontend/src/theme/tokens.css">
+<link rel="stylesheet" href="../../frontend/src/styles/base.css">
+<link rel="stylesheet" href="../../frontend/src/styles/frame.css">
+<link rel="stylesheet" href="../../frontend/src/styles/rail.css">
+<link rel="stylesheet" href="../../frontend/src/styles/tree.css">
+<link rel="stylesheet" href="../../frontend/src/styles/shells.css">
+<link rel="stylesheet" href="../../frontend/src/styles/board.css">
+<link rel="stylesheet" href="../../frontend/src/styles/notes.css">
+<link rel="stylesheet" href="../../frontend/src/styles/states.css">
+<link rel="stylesheet" href="board-overview/themes.css">
+<link rel="stylesheet" href="board-overview/page.css">
+<link rel="stylesheet" href="board-overview/overview.css">
+</head>
+<body>
+<main class="bg-page">
+  <header class="bg-intro">
+    <h1>The Board as the big picture</h1>
+    <p>Each Project is one row, and time runs from left to right: what was done in the last fourteen days, what is under way, and what comes next. The sessions and the threads stay in the Agents tree; a Task here has a mark only while an agent works on it or waits for you.</p>
+    <p>The bars in Done count the Tasks closed on each day, on one scale for every Project. Click a Task to read what it did.</p>
+    <div class="bg-switches">
+      <nav id="sources" aria-label="The data"></nav>
+      <nav id="widths" aria-label="The window's width"></nav>
+      <nav id="themes" aria-label="The theme"></nav>
+      <nav id="extras" aria-label="What else the Board shows"></nav>
+    </div>
+  </header>
+  <div class="bg-frame" id="frame"></div>
+</main>
+<script src="part5/icons.js"></script>
+<script src="board-overview/data.js"></script>
+<!-- Only on the Operator's machine: node design/mockup/board-overview/real-data.mjs writes it. -->
+<script src="board-overview/real-data.local.js"></script>
+<script src="board-overview/model.js"></script>
+<script src="board-overview/draw.js"></script>
+<script src="board-overview/page.js"></script>
+</body>
+</html>

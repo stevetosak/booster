@@ -1,0 +1,107 @@
+/* booster, the Board as the big picture: a row per Project, with time from left to right. The lit
+   column is Now: it runs down the whole Board, the past stands quiet at its left and the future at its right. */
+.ov { min-width: 0; }
+.bscroll:has(> .ov) { padding: 0 0 var(--space-xl); }
+.ov-cols { display: grid; grid-template-columns: 148px minmax(0, 0.95fr) minmax(0, 1.2fr) minmax(0, 1.15fr); }
+.ov-cols > * { min-width: 0; padding-inline: var(--space-md); }
+
+/* The headings stay while the Projects scroll. */
+.ov-heads { position: sticky; top: 0; z-index: var(--z-raised); background: var(--color-paper-deep); box-shadow: 0 1px 0 var(--color-rule-strong); }
+.ov-head { display: flex; flex-direction: column; padding-block: var(--space-xs); }
+.ov-head.now { background: var(--color-paper-2); }
+.bscroll .ov-head h3 { display: block; padding: 0; margin: 0; border: 0; color: var(--color-ink); font-size: var(--text-md); font-weight: 600; }
+.ov-head.done h3 { color: var(--color-ink-2); }
+.ov-head span { overflow: hidden; color: var(--color-muted); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
+
+/* One Project. Its name and Done run beside all its lines; the last line takes the height that is left, so the lit column never breaks. */
+.ov-row { --ov-pad: var(--space-sm); grid-template-rows: repeat(calc(var(--lines) - 1), auto) 1fr; border-bottom: 1px solid var(--color-rule-strong); }
+.ov-row.full { --ov-pad: var(--space-md); }
+.ov-row > :is(.ov-name, .ov-done) { grid-row: 1 / span var(--lines); padding-block: var(--ov-pad); }
+.ov-row > .ov-name { grid-column: 1; padding-left: var(--space-xs); }
+.ov-row > .ov-done { grid-column: 2; }
+.ov-row > .ov-now { grid-column: 3; background: var(--color-paper-2); }
+.ov-row > .ov-next { grid-column: 4; }
+.ov-row.full > .first { padding-top: var(--space-xs); }
+.ov-row > :is(.ov-now, .ov-next):nth-child(-n + 4) { padding-top: var(--ov-pad); }
+.ov-row > :is(.ov-now, .ov-next):nth-last-child(-n + 2) { padding-bottom: var(--ov-pad); }
+.ov-row.full > .rest:not(:nth-child(-n + 4)) { padding-top: var(--space-xs); }
+
+.ov-name { display: flex; gap: var(--space-3xs); }
+.ov-name > div { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.ov-name > div:first-child { padding-left: 26px; }
+.ov-name div :is(button, b) { max-width: 100%; overflow-wrap: anywhere; color: var(--color-ink); font-size: var(--text-md); font-weight: 600; line-height: 24px; text-align: left; }
+.ov-name div button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ov-name span { color: var(--color-muted); font-size: var(--text-xs); }
+.ov-fold { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: var(--radius-ctl); color: var(--color-muted); }
+.ov-fold:hover { background: var(--color-paper-3); color: var(--color-ink); }
+.ov-fold svg { width: 14px; height: 14px; }
+.ov-row[aria-current="true"] > .ov-name { box-shadow: inset 2px 0 0 var(--color-accent); }
+
+/* What every line shares: a text that gives way, and a short word at its end. */
+.ov .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov .d { flex: none; color: var(--color-muted); font-size: var(--text-xs); }
+.ov-line, .ov-plan { display: flex; align-items: center; gap: var(--space-xs); min-width: 0; min-height: 24px; text-align: left; }
+.ov-line { flex: 1; padding-inline: var(--space-2xs); margin-inline: calc(-1 * var(--space-2xs)); border-radius: var(--radius-ctl); transition: background-color var(--dur-micro) var(--ease-out); }
+.ov-line:hover { background: var(--color-paper-3); }
+.ov-line:active { background: var(--color-paper-4); }
+.ov-none { color: var(--color-faint); font-size: var(--text-xs); line-height: 24px; }
+.ov-more { flex: none; min-height: 24px; padding: 0; color: var(--color-muted); font-size: var(--text-xs); }
+.ov-more:hover { color: var(--color-ink); text-decoration: underline; text-underline-offset: 3px; }
+
+/* Done: the pace of fourteen days, then the last Tasks with the day where it changes. */
+.ov-pace { display: flex; align-items: flex-end; gap: var(--space-sm); height: 24px; margin-bottom: var(--space-2xs); }
+.ov-pace > div { display: flex; align-items: flex-end; flex: 1; gap: 3px; height: 22px; }
+.ov-pace > .d { width: 52px; line-height: 1; text-align: right; }
+.ov-pace i { flex: 1; max-width: 18px; height: max(3px, calc(var(--h) * 100%)); border-radius: 1px; background: var(--color-muted); }
+.ov-pace i.none { height: 1px; background: var(--color-edge); }
+.ov-pace i:last-child:not(.none) { background: var(--color-ink); }
+.ov-done li, .ov-plan-done { display: flex; align-items: center; gap: var(--space-sm); color: var(--color-ink-2); }
+.ov-plan-done { gap: var(--space-xs); min-height: 24px; color: var(--color-ink); }
+.ov-plan-done svg { width: 14px; height: 14px; color: var(--color-ok); }
+
+/* Now: a Plan with how far it is; opened, the Tasks that are open on it stand under it. */
+.ov-now .ov-line { width: calc(100% + 2 * var(--space-2xs)); color: var(--color-ink); }
+.ov-now .ov-plan { color: var(--color-ink-2); }
+.ov-now .ov-plan.moves { color: var(--color-ink); font-weight: 600; }
+.ov-plan .n { flex: none; width: 40px; color: var(--color-muted); font-size: var(--text-xs); font-weight: 400; text-align: right; font-variant-numeric: tabular-nums; }
+.ov-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--color-edge); }
+.ov .d.waits { color: var(--color-waiting); font-weight: 600; }
+.ov .d.still { color: var(--color-faint); }
+
+/* Next: the step that follows, beside the Plan it belongs to; then what nobody began. */
+.ov-step { overflow: hidden; color: var(--color-ink-2); line-height: 24px; text-overflow: ellipsis; white-space: nowrap; }
+.full .ov-step { display: -webkit-box; margin-block: 3px; line-height: 18px; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.ov-step.small { color: var(--color-muted); }
+.ov-next.rest { display: flex; align-items: flex-start; gap: var(--space-sm); }
+.ov-later { display: flex; align-items: baseline; flex: 1; gap: var(--space-xs); min-width: 0; color: var(--color-ink-2); line-height: 24px; }
+.full > .ov-next.rest { flex-direction: column; gap: var(--space-2xs); }
+.full .ov-later { line-height: 20px; }
+.full .ov-later .t { overflow: visible; white-space: normal; }
+.ov-next.rest:has(ul) { flex-direction: column; gap: 0; }
+.ov-deferred ul { display: flex; flex-direction: column; gap: var(--space-2xs); padding-bottom: var(--space-2xs); color: var(--color-ink-2); font-size: var(--text-xs); }
+.ov-deferred li { padding-left: var(--space-sm); text-indent: calc(-1 * var(--space-sm)); overflow-wrap: anywhere; }
+.ov-deferred li::before { content: "– "; color: var(--color-faint); }
+.ov-deferred li span { color: var(--color-muted); }
+.ov-row > .ov-fault { grid-column: 2 / -1; padding: var(--space-xs) var(--space-md) var(--space-sm); color: var(--color-stop); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.ov-quiet { padding: var(--space-md) var(--space-md) 0 34px; color: var(--color-muted); font-size: var(--text-xs); }
+
+/* A Task's card. */
+.ov-card { position: absolute; z-index: var(--z-dropdown); width: 380px; max-height: 440px; overflow: auto; padding: var(--space-sm) var(--space-md) var(--space-md); border-radius: var(--radius-pop); background: var(--color-paper-3); box-shadow: 0 0 0 1px var(--color-rule-strong), 0 12px 32px oklch(0 0 0 / 0.45); user-select: text; }
+.ov-card header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); }
+.ov-card h3 { font-size: var(--text-md); font-weight: 600; }
+.ov-card .meta { color: var(--color-muted); font-size: var(--text-xs); }
+.ov-card h4 { margin: var(--space-sm) 0 var(--space-3xs); color: var(--color-muted); font-size: var(--text-xs); font-weight: 600; }
+.ov-card :is(li, p) { color: var(--color-ink-2); line-height: 1.45; overflow-wrap: anywhere; }
+.ov-card ol { display: flex; flex-direction: column; gap: var(--space-2xs); margin: 0; padding-left: 18px; }
+.ov-card .goal { font-size: var(--text-xs); }
+
+/* Narrow, as beside the tree on half a screen: the name and Done go over Now and Next. */
+@container board (max-width: 760px) {
+  .ov-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ov-heads > :is(.name, .done) { display: none; }
+  .ov-row { grid-template-rows: auto repeat(var(--lines), auto); }
+  .ov-row > :is(.ov-name, .ov-done) { grid-row: 1; padding-bottom: var(--space-xs); }
+  .ov-row > .ov-now { grid-column: 1; }
+  .ov-row > .ov-next { grid-column: 2; }
+  .ov-row > .ov-fault { grid-column: 1 / -1; }
+}

@@ -1,4 +1,4 @@
-/* booster, the Board's groups: the window's frame as it is after the Shells panel, the switches above
+/* booster, the Board as the big picture: the window's frame as it is after the Shells panel, the switches above
    it, and what a click does. Plain script, no build; the window draws again after each change. */
 (() => {
   "use strict";
@@ -17,52 +17,12 @@
   const ic = (name) => ICONS[name] ?? "";
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
-  const data = window.BoardData;
-  const model = window.boardModel(data);
-  const { plural } = model;
-  const draw = window.boardWays({ esc, ic, plural });
+  // The Operator's own Board, where real-data.mjs wrote it; only the invented one is in git.
+  const SOURCES = { ...(window.BoardReal && { yours: window.BoardReal }), invented: window.BoardData };
   const frame = document.getElementById("frame");
 
   // ---------------------------------------------------------------- The switches above the window
 
-  // Pixels are of this data in the usual window, with the Shells folded.
-  const WAYS = [
-    {
-      id: "now", title: "As it is now",
-      what: "Agents and Now have a small grey heading, and each Project a hair rule over its name, 4 px under the last line of the Project before it.",
-      good: "Nothing to learn again, and the tiles of Now catch the eye.",
-      costs: "One even sheet of lines: the rule is faint, the rows are as close as the groups, and the marks stand in the middle of a row, so amber has no place of its own.",
-      core: "",
-    },
-    {
-      id: "spine", title: "Spine", chosen: "recommended",
-      what: "The tree's metro line. Each group is a line that starts at its name and runs through the marks of its rows: an Agent's sessions, the threads, Now, and each Project's Plans and Tasks. A short branch stands where no session runs, and the ring is the Project you came from.",
-      good: "The Board reads as the tree beside it does, and every mark stands at the left edge of its group, so a wait shows at once. No rule, no box and no grey pill is left.",
-      costs: "A tenth more height than now (1,538 px, not 1,390), since an Agent's sessions stand one under the other. A mark stands by the Plan, so in a wide window it is far from its Task.",
-      core: "Nothing.",
-    },
-    {
-      id: "margin", title: "Margin",
-      what: "Each group's name stands in a column of its own at the left, with its deferred items under it and its rows beside it. A name stays at the top while its rows scroll.",
-      good: "The names are one list to run down, and nothing else stands there. The shortest of the ways with one column (1,340 px), and a long Project never loses its name.",
-      costs: "170 px of every row, so 7 of the 12 Tasks and two threads lose the end of their title here. A narrow window has no room for the column: there the names go back above their rows.",
-      core: "Nothing.",
-    },
-    {
-      id: "bars", title: "Bars",
-      what: "Each group has a bar over its whole width, with its name, the marks of what runs in it and its count of Tasks. The bar folds the group, and stays at the top while its rows scroll.",
-      good: "The strongest edge between two groups. With every group folded, the whole Board is one screen of names and counts.",
-      costs: "The most ink: a Project with one line gets a bar as large as the line. A fold is one more thing to keep in order, and it can hide what changed.",
-      core: "Nothing. The window has to remember which groups are folded.",
-    },
-    {
-      id: "sides", title: "Two columns",
-      what: "The Agents, their threads and Now stand in a column at the left, and the Projects on a lighter sheet at the right. Each side scrolls on its own. A Project's name is larger, with space above it and no rule.",
-      good: "The Projects start at the top of the Board, and the Agents stay on the screen while the Projects scroll.",
-      costs: "The column repeats the tree that stands beside it, Now falls under its edge, and a third of every row goes, so 11 of the 12 Tasks lose the end of their title here. A narrow window shows one column, with the Projects last.",
-      core: "Nothing.",
-    },
-  ];
   const THEMES = [["tosak-dark", "tosak Dark"], ["tosak-dusk", "tosak Dusk"], ["tosak-contrast", "tosak Contrast"]];
   // A window on half of a 1920 px screen, the size of the earlier mockups, and a whole 1920 px screen.
   const WIDTHS = [["960", "Narrow, 960 px", 1000], ["1400", "Usual, 1400 px", 900], ["1920", "Wide, 1920 px", 1080]];
@@ -70,7 +30,7 @@
   const asked = new URLSearchParams(location.search);
   const pick = (name, options, first) => (options.includes(asked.get(name)) ? asked.get(name) : first);
   const S = {
-    way: pick("way", WAYS.map((w) => w.id), "spine"),
+    source: pick("data", Object.keys(SOURCES), Object.keys(SOURCES)[0]),
     theme: pick("theme", THEMES.map(([id]) => id), "tosak-dark"),
     width: pick("width", WIDTHS.map(([id]) => id), "1400"),
     fault: asked.has("fault"),
@@ -80,19 +40,27 @@
     notes: false,
     toast: "",
     groups: new Set(["folders"]), // the tree's folded groups
-    ui: { open: new Set(), deferred: new Set(), folded: new Set(), rest: "" },
+    ui: { full: new Set((asked.get("open") ?? "").split(",").filter(Boolean)), open: new Set() }, // the Projects that show all, and the lists
+    card: null, // the Task whose card is open, and where
   };
+
+  let data, model, plural, draw;
+  function load() {
+    data = SOURCES[S.source];
+    model = window.boardModel(data);
+    plural = model.plural;
+    draw = window.boardDraw({ esc, ic, plural, limits: model.limits });
+  }
+  load();
 
   const pressed = (attr, id, on, title, more = "") => `<button type="button" data-${attr}="${id}" aria-pressed="${on}">${title}${more}</button>`;
 
   function page() {
     document.documentElement.dataset.theme = S.theme;
-    document.getElementById("ways").innerHTML = `<span>The Board</span>${WAYS.map((w, i) => pressed("way", w.id, S.way === w.id, `<b>${i}</b> ${w.title}`, w.chosen ? ` <span class="bg-chosen">${w.chosen}</span>` : "")).join("")}`;
+    document.getElementById("sources").innerHTML = `<span>The data</span>${Object.keys(SOURCES).map((id) => pressed("source", id, S.source === id, id === "yours" ? "Your Projects" : "Invented")).join("")}`;
     document.getElementById("themes").innerHTML = `<span>The theme</span>${THEMES.map(([id, title]) => pressed("theme", id, S.theme === id, title)).join("")}`;
     document.getElementById("widths").innerHTML = `<span>The window</span>${WIDTHS.map(([id, title]) => pressed("width", id, S.width === id, title)).join("")}`;
     document.getElementById("extras").innerHTML = `<span>Also</span>${pressed("extra", "fault", S.fault, "A read that failed")}`;
-    const w = WAYS.find((x) => x.id === S.way);
-    document.getElementById("about").innerHTML = `<h2>${w.title}</h2><p>${w.what}</p><dl><dt>Does well</dt><dd>${w.good}</dd><dt>Costs</dt><dd>${w.costs}</dd>${w.core ? `<dt>From the core</dt><dd>${w.core}</dd>` : ""}</dl>`;
     const [id, , height] = WIDTHS.find(([x]) => x === S.width);
     frame.style.width = `${id}px`;
     frame.style.height = `${height}px`;
@@ -117,17 +85,25 @@
         ${stripe("right", [["activity", "activity", "Activity (Ctrl+Shift+4)", false]])}
       </div>
       ${statusbar()}
-    </div>${S.toast ? `<div class="bg-toast" role="status">${esc(S.toast)}</div>` : ""}`;
+    </div>${S.toast ? `<div class="bg-toast" role="status">${esc(S.toast)}</div>` : ""}${S.card ? draw.card(model.cardOf(S.card.project, S.card.id)) : ""}`;
     drawBoard();
+    placeCard();
   }
 
   /** The Board's own part; a filter draws only this, so its field keeps the keys. */
   function drawBoard() {
     const v = model.view(S.query, S.fault);
-    const at = frame.querySelector(".bscroll");
-    const nothing = !v.band && v.tiles.length + v.blocks.length + v.rest.deferred.length + v.rest.quiet.length === 0;
-    at.className = `bscroll bg-way-${S.way}`;
-    at.innerHTML = nothing ? `<p class="board-rest">Nothing on the Board names “${esc(v.query)}”.</p>` : draw[S.way](v, { ...S.ui, folded: v.filtered ? new Set() : S.ui.folded });
+    const nothing = v.rows.length + v.quiet.length + v.personal.length === 0;
+    frame.querySelector(".bscroll").innerHTML = nothing ? `<p class="board-rest">Nothing on the Board names “${esc(v.query)}”.</p>` : draw.board(v, S.ui);
+  }
+
+  /** The card stands beside its Task, inside the window. */
+  function placeCard() {
+    const card = frame.querySelector(".ov-card");
+    if (!card) return;
+    const keep = (at, size, room) => Math.max(8, Math.min(at, room - size - 8));
+    card.style.left = `${keep(S.card.x, card.offsetWidth, frame.clientWidth)}px`;
+    card.style.top = `${keep(S.card.y, card.offsetHeight, frame.clientHeight)}px`;
   }
 
   function topbar() {
@@ -135,7 +111,7 @@
       <div class="right">
         <button class="tool-btn" type="button" title="Search Everywhere (Shift Shift)" ${say("Opens Search Everywhere.")}>${ic("search")}<span class="label">Search</span><kbd>Shift Shift</kbd></button>
         <button class="tool-btn" type="button" title="Write a note (Ctrl+Shift+N)" ${say("Opens the note box.")}>${ic("notebookPen")}<span class="label">Note</span></button>
-        <button class="tool-btn waiting" type="button" title="Go to the next agent that waits" ${say(`Goes to the session “${model.titleOf(model.firstWaiting)}”.`)}>${ic("hand")}<span class="label">${model.waiting} waiting</span><kbd>Ctrl+Shift+J</kbd></button>
+        ${model.waiting ? `<button class="tool-btn waiting" type="button" title="Go to the next agent that waits" ${say(`Goes to the session “${model.titleOf(model.firstWaiting)}”.`)}>${ic("hand")}<span class="label">${model.waiting} waiting</span><kbd>Ctrl+Shift+J</kbd></button>` : ""}
         ${iconButton("settings", "Settings (Ctrl+,)", say("Opens Settings."))}
       </div></header>`;
   }
@@ -151,9 +127,9 @@
     return `<footer class="statusbar">
       <div class="panel-btns"><button type="button" data-shells aria-pressed="${S.shells}" title="Shells (Ctrl+Shift+\`)">${ic("squareTerminal")}Shells</button></div>
       <span class="item">${plural(model.projects, "Project", "Projects")}, ${plural(model.sessions, "session", "sessions")}</span><span class="fill"></span>
-      ${limit("5h", data.feed.limits.fiveHour)}${limit("7d", data.feed.limits.sevenDay)}
+      ${data.feed.limits ? limit("5h", data.feed.limits.fiveHour) + limit("7d", data.feed.limits.sevenDay) : ""}
       <button class="item" type="button" title="The Board (Ctrl+Shift+B)" ${say("You are on the Board.")}><span class="state working"></span>${model.working} working</button>
-      <button class="item waiting" type="button" title="The next agent that waits (Ctrl+Shift+J)" ${say(`Goes to the session “${model.titleOf(model.firstWaiting)}”.`)}><span class="state waiting"></span>${model.waiting} waiting</button>
+      ${model.waiting ? `<button class="item waiting" type="button" title="The next agent that waits (Ctrl+Shift+J)" ${say(`Goes to the session “${model.titleOf(model.firstWaiting)}”.`)}><span class="state waiting"></span>${model.waiting} waiting</button>` : ""}
     </footer>`;
   }
 
@@ -162,7 +138,7 @@
       <div class="bar-row">
         <label class="filter">${ic("search")}<span class="visually-hidden">Filter the Board</span><input type="text" value="${esc(S.query)}" placeholder="Type to filter the Board" autocomplete="off" spellcheck="false"></label>
         <span class="hint">Read from kalfa 22 s ago</span>
-        ${S.way === "bars" ? `<button class="btn bg-fold-all" type="button" data-fold-all title="Fold or open every group">${ic("chevronsDownUp")}<span class="label">Fold or open every group</span></button>` : ""}
+        <button class="btn bg-fold-all" type="button" data-full-all title="Show all of every Project, or fold them again">${ic("chevronsUpDown")}<span class="label">Open or fold all</span></button>
         <button class="btn" type="button" title="Read kalfa again, past the core's minute" ${say("Reads kalfa again.")}>${ic("rotate")}Read again</button>
       </div>
       <div class="bsplit"><div class="bscroll"></div>${notesPane()}</div></section>`;
@@ -221,8 +197,6 @@ Filesystem      Size  Used Avail Use% Mounted on
 
   const flip = (set, key) => (set.has(key) ? set.delete(key) : set.add(key));
 
-  /** The groups a fold of every group folds: those of the way or of the tree. */
-  const barKeys = () => ["Agents", "Threads", "Now", ...model.view("", S.fault).blocks.map((b) => b.name)];
   const treeKeys = () => [...model.treeView().groups.map((g) => g.name), "folders"];
   const flipAll = (set, keys) => (keys.every((k) => set.has(k)) ? set.clear() : keys.forEach((k) => set.add(k)));
 
@@ -234,10 +208,15 @@ Filesystem      Size  Used Avail Use% Mounted on
     group: (key) => flip(S.groups, key),
     groups: () => flipAll(S.groups, treeKeys()),
     more: (key) => flip(S.ui.open, key),
-    deferred: (key) => flip(S.ui.deferred, key),
-    fold: (key) => flip(S.ui.folded, key),
-    foldAll: () => flipAll(S.ui.folded, barKeys()),
-    rest: (key) => (S.ui.rest = S.ui.rest === key ? "" : key),
+    full: (key) => flip(S.ui.full, key),
+    fullAll: () => flipAll(S.ui.full, model.view("", false).rows.map((r) => r.name)),
+    close: () => {},
+    card: (key, at) => {
+      const cut = key.indexOf("/");
+      const box = at.getBoundingClientRect();
+      const origin = frame.getBoundingClientRect();
+      S.card = { project: key.slice(0, cut), id: key.slice(cut + 1), x: box.left - origin.left, y: box.bottom - origin.top + 4 };
+    },
   };
 
   const scrollers = ".bscroll, [data-scroll], .atree";
@@ -252,9 +231,10 @@ Filesystem      Size  Used Avail Use% Mounted on
   frame.addEventListener("click", (ev) => {
     const t = ev.target.closest("button, [role=tab]");
     const name = t && Object.keys(actions).find((k) => k in t.dataset);
-    if (!name) return;
+    if (!name && (!S.card || ev.target.closest(".ov-card"))) return;
     S.toast = "";
-    actions[name](t.dataset[name]);
+    S.card = null;
+    if (name) actions[name](t.dataset[name], t);
     again();
     clearTimeout(quiet);
     if (S.toast) quiet = setTimeout(() => frame.querySelector(".bg-toast")?.remove(), 4000);
@@ -269,15 +249,21 @@ Filesystem      Size  Used Avail Use% Mounted on
     const d = ev.target.closest("button")?.dataset;
     if (!d) return;
     if (d.extra) S.fault = !S.fault;
-    for (const name of ["way", "theme", "width"]) if (d[name]) S[name] = d[name];
+    for (const name of ["source", "theme", "width"]) if (d[name]) S[name] = d[name];
+    if (d.source) {
+      load();
+      S.ui.open.clear();
+      S.ui.full.clear();
+    }
     S.toast = "";
+    S.card = null;
     render();
   });
 
   document.addEventListener("keydown", (ev) => {
-    if (ev.target.matches("input") || ev.ctrlKey || ev.altKey || ev.metaKey || !WAYS[ev.key]) return;
-    S.way = WAYS[ev.key].id;
-    render();
+    if (ev.key !== "Escape" || !S.card) return;
+    S.card = null;
+    again();
   });
 
   if (asked.has("only")) document.body.dataset.only = "";
