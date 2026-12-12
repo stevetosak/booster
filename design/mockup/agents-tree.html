@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>booster: Agent first, the Agents tree, the main session and its workers, and the shells</title>
+<meta name="description" content="booster's window with kalfa's Agents as its way in: the Agents tree in the rail's place, six ways for an Agent's main session and its workers to share the room, and the shells in the bottom panel, drawn with the page's own styles, to choose from.">
+<!-- The page's own fonts, tokens and styles: run npm ci in frontend/ first. -->
+<link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/rethink-sans/index.css">
+<link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/jetbrains-mono/index.css">
+<link rel="stylesheet" href="../../frontend/src/theme/tokens.css">
+<link rel="stylesheet" href="../../frontend/src/styles/base.css">
+<link rel="stylesheet" href="../../frontend/src/styles/frame.css">
+<link rel="stylesheet" href="../../frontend/src/styles/rail.css">
+<link rel="stylesheet" href="../../frontend/src/styles/tabs.css">
+<link rel="stylesheet" href="../../frontend/src/styles/code.css">
+<link rel="stylesheet" href="../../frontend/src/styles/states.css">
+<link rel="stylesheet" href="part5/part5.css">
+<link rel="stylesheet" href="agents-tree/agents-tree.css">
+</head>
+<body>
+<main class="page">
+  <header class="intro">
+    <h1>Agent first</h1>
+    <p>You talk to an Agent, and its main session starts the workers. The Agents tree takes the rail's place, the main session keeps the room with the Agent's activity beside it, and the shells sit in the bottom panel. Three rounds (12 December) chose the Activity feed for the room and Metro for the spine that holds each Agent's sessions together. The other ways stay on the switches as the record of what was compared.</p>
+    <p>The four spine designs share one grid and one type scale: the Agent's name at 15 px, sessions at 13 px, headings and repositories at 12 px. An Agent's header is its name and, under it, its main session: a click on the header goes to main. A row holds one session with at most one word at its end, the repository when it is not the Agent's store. A thread you receive is one small heading over its workers, the sessions you started sit under Yours, and the repositories are one line at the group's foot.</p>
+    <p>The data is one moment. You talk to the Kalfa Agent's main session about this window. It started two workers, one in booster and one in kalfa for <code>kalfa worker</code>, which waits for your yes; a third finished. The Work and Infra Agents work on a chain of two threads about doma. Amber marks only what waits for you.</p>
+    <div class="try">
+      <section>
+        <h2>Try</h2>
+        <ul>
+          <li>Click an Agent's name to go to its main session. The arrow at the left of the name, shown on hover, folds the Agent.</li>
+          <li>Click a worker in the tree or a line of the feed; the back bar, Alt+1 or Esc returns to main.</li>
+          <li>Hover a row for its card: who started it, its Task, its checkout.</li>
+          <li>Ctrl+Shift+J goes to the worker that waits.</li>
+          <li>The Shells panel follows the session on the screen. A checkout with no shell offers one.</li>
+          <li>A repository's name at a group's foot opens its code room.</li>
+        </ul>
+      </section>
+      <section>
+        <h2>What changes from today</h2>
+        <ul>
+          <li>The Agents tree takes the rail's place, and the Sessions view of Part 5 merges into it.</li>
+          <li>The agents' room shows the main session with the Agent's activity beside it, and no tab strip: the tree and the feed open a session.</li>
+          <li>Shells leave the tabs. One shell per checkout opens the first time you use it, and a shell in <code>~</code> stays.</li>
+          <li>Projects stay: as each Agent's repositories, and as the Projects view in a slot.</li>
+          <li>From kalfa: <code>kalfa worker</code> (a worker with no thread), the session that started each session, and a worker that closes after its Task. The main session's screen uses <code>kalfa worker</code>, which does not exist yet.</li>
+        </ul>
+      </section>
+    </div>
+    <nav class="jump trees" aria-label="The tree"></nav>
+    <section class="tree-about" id="tree-about" aria-live="polite"></section>
+    <nav class="jump variants" aria-label="The room"></nav>
+    <section class="about" id="about" aria-live="polite"></section>
+  </header>
+  <div class="frame" id="frame"></div>
+</main>
+<script src="part5/icons.js"></script>
+<script src="agents-tree/agents-tree.js"></script>
+</body>
+</html>
