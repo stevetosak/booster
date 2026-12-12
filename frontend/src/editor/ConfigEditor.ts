@@ -8,6 +8,7 @@ import * as monaco from "monaco-editor";
 import type { Cursor, FoundSymbol, Look, Place, Preview, Stepped, TextEvents, Texts } from "../codeRoom";
 import { configPlace, configSchemas, modelPath } from "../configFiles";
 import type { ShellKey } from "../shellKeys";
+import { FileTexts } from "./files";
 import { setJsonSchemas, startEditor } from "./monaco";
 import { FilePreview } from "./preview";
 import { replaceText } from "./replace";
@@ -17,6 +18,8 @@ const scheme = "booster-config";
 
 interface Open {
   model: monaco.editor.ITextModel;
+  /** Keeps the model while the file is open; disposing it destroys the model. */
+  held: Promise<monaco.IDisposable>;
   /** The alternative version id of the text on disk: the same id is the same text, also after an undo. */
   saved: number;
   view: monaco.editor.ICodeEditorViewState | null;
@@ -26,7 +29,10 @@ interface Open {
 /** Starts Monaco and makes the editor in host; themes gives the ids of the themes there are when a file opens. */
 export async function createConfigEditor(host: HTMLElement, events: TextEvents, themes: () => readonly string[]): Promise<Texts> {
   await startEditor();
-  return new ConfigEditor(host, events, themes);
+  const files = await FileTexts.start(async (path) => {
+    throw new Error(`${path} is not open in Settings`);
+  }, scheme);
+  return new ConfigEditor(host, events, themes, files);
 }
 
 class ConfigEditor implements Texts {
@@ -42,6 +48,7 @@ class ConfigEditor implements Texts {
     host: HTMLElement,
     private readonly events: TextEvents,
     private readonly themes: () => readonly string[],
+    private readonly files: FileTexts,
   ) {
     this.editor = monaco.editor.create(host, { model: null, automaticLayout: true });
     this.editor.onDidBlurEditorText(() => events.blur());
@@ -53,9 +60,15 @@ class ConfigEditor implements Texts {
     this.drop(path);
     setJsonSchemas(configSchemas(this.themes())).catch((e: unknown) => console.warn("the schemas of the settings:", e));
     const uri = monaco.Uri.from({ scheme, path: modelPath(path) });
-    monaco.editor.getModel(uri)?.dispose();
-    const model = monaco.editor.createModel(text, "json", uri);
-    const entry: Open = { model, saved: model.getAlternativeVersionId(), view: null, changes: { dispose() {} } };
+    // A file closed a moment ago can still have its model.
+    const had = monaco.editor.getModel(uri);
+    had?.setValue(text);
+    const model = had ?? monaco.editor.createModel(text, "json", uri);
+    const held = this.files.hold(uri).catch((e: unknown) => {
+      console.warn(`hold ${uri.path}:`, e);
+      return model; // with no reference, the file disposes its model itself
+    });
+    const entry: Open = { model, held, saved: model.getAlternativeVersionId(), view: null, changes: { dispose() {} } };
     entry.changes = model.onDidChangeContent(() => {
       if (!this.reloading) this.events.dirty(configPlace.dir, path, model.getAlternativeVersionId() !== entry.saved);
     });
@@ -125,6 +138,7 @@ class ConfigEditor implements Texts {
   dispose(): void {
     for (const path of [...this.open.keys()]) this.drop(path);
     this.editor.dispose();
+    this.files.dispose();
   }
 
   // The config folder has no changes to review, no jumps and no language servers.
@@ -160,7 +174,7 @@ class ConfigEditor implements Texts {
     if (!entry) return;
     if (this.shown === path) this.leave();
     entry.changes.dispose();
-    entry.model.dispose();
+    void entry.held.then((h) => h.dispose());
     this.open.delete(path);
   }
 }

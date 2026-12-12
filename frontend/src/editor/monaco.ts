@@ -26,7 +26,7 @@ import "@codingame/monaco-vscode-typescript-basics-default-extension";
 import "@codingame/monaco-vscode-xml-default-extension";
 import "@codingame/monaco-vscode-yaml-default-extension";
 import "vscode/localExtensionHost";
-import { initialize } from "@codingame/monaco-vscode-api";
+import { getService, initialize, IWorkbenchThemeService } from "@codingame/monaco-vscode-api";
 import { registerExtension, type RegisterLocalExtensionResult } from "@codingame/monaco-vscode-api/extensions";
 import getConfigurationServiceOverride, { initUserConfiguration, updateUserConfiguration } from "@codingame/monaco-vscode-configuration-service-override";
 import getEditorServiceOverride, { type OpenEditor } from "@codingame/monaco-vscode-editor-service-override";
@@ -38,6 +38,7 @@ import getThemeServiceOverride from "@codingame/monaco-vscode-theme-service-over
 import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker.js?worker";
 import TextMateWorker from "@codingame/monaco-vscode-textmate-service-override/worker?worker";
 import type { JsonSchema } from "../configFiles";
+import { serveExtensionWorkers } from "./extensionWorker";
 import { findUsagesId } from "./navigation";
 import { onTheme, pageTheme, themeName, type Theme } from "./theme";
 
@@ -84,13 +85,29 @@ function registerTheme(theme: Theme): { id: string; ext: RegisterLocalExtensionR
   return { id, ext };
 }
 
+/** The changes of theme, one after the other. */
+let changes: Promise<void> = Promise.resolve();
+
 /** The editor takes a new theme, once its services run. */
-async function setTheme(theme: Theme): Promise<void> {
+function setTheme(theme: Theme): Promise<void> {
+  const change = changes.then(() => changeTheme(theme));
+  changes = change.catch(() => {}); // a theme that fails does not stop the next one
+  return change;
+}
+
+async function changeTheme(theme: Theme): Promise<void> {
   await started;
   const { id, ext } = registerTheme(theme);
   await ext.whenReady();
   config["workbench.colorTheme"] = id;
   await updateUserConfiguration(JSON.stringify(config));
+  // The service reads the configuration some time later, and it answers the end
+  // of a theme in use with its own default, which it writes to the
+  // configuration: so the theme before goes only once the new one is in use.
+  const service = await getService(IWorkbenchThemeService);
+  const next = (await service.getColorThemes()).find((t) => t.settingsId === id);
+  if (!next) throw new Error("the editor does not find it");
+  await service.setColorTheme(next.id, undefined);
   const old = themeExt;
   themeExt = ext;
   await old?.dispose();
@@ -131,6 +148,7 @@ async function start(): Promise<void> {
       return new W();
     },
   };
+  serveExtensionWorkers();
   // A theme comes as an extension's file, as VS Code's own themes do.
   const { id, ext } = registerTheme(pageTheme());
   themeExt = ext;
