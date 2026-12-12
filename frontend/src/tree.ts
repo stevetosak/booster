@@ -47,6 +47,22 @@ export interface TreeView {
   faults: string[];
 }
 
+/** What the agents have done, as their states with their starts: it stays the same while all rest. */
+export function agentMoves(live: readonly Session[]): string {
+  return live.map((s) => `${s.id} ${s.status?.state} ${s.status?.since}`).join("\n");
+}
+
+/** How long a tree of agents at rest is good, in ms: the Operator can still change kalfa's records by hand. */
+const restingFor = 10 * 60_000;
+
+/** What a read may take, in ms: a move in that time may have come too late for it. */
+const readTakes = 10_000;
+
+/** kalfa may say something new since it was read: an agent works, or changed its state since, or the read is old. */
+export function readDue(live: readonly Session[], { readAt, movedAt }: { readAt: number; movedAt: number }, now: number): boolean {
+  return live.some((s) => s.status?.state === "working") || movedAt > readAt - readTakes || now - readAt >= restingFor;
+}
+
 /** The tree with what the feed says of each session. A session that ended since the core's answer is left out, and what it started stays. */
 export function treeView(tree: AgentsTree, live: readonly Session[]): TreeView {
   const byId = new Map(live.map((s) => [s.id, s]));

@@ -250,6 +250,16 @@ rule or box. The Agent's name is 15 px, a session 13 px, and headings and
 repositories 12 px; the marks centre on one line and every text starts at one
 edge, 14 px to the right of it, whatever the size of the mark; a branch moves
 both 16 px in. The arrow that folds an Agent shows on hover, left of its name.
+Folders starts folded, since its count says enough until a session there waits.
+
+The tree takes the keys as a JetBrains tool window does: Ctrl+Shift+1 opens it
+on the row of the session on the screen, and pressed again there it folds and
+gives the keys back. A click does not take them, so the Operator types on in
+the session a click opened. The Projects view has no key of its own.
+
+A layout from before the tree names Projects and not Agents. The tree then
+takes the place of Projects in its slot, and opens where Projects was open;
+the rest of the Operator's layout stays.
 
 Rejected: the first, nested tree (the main session as a row of its own, each
 thread under both its Agents, subagents as rows, and bordered pills for roles

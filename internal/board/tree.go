@@ -102,6 +102,12 @@ func treeOf(k known, all []session.Info) Tree {
 		p.place(s)
 	}
 	t := Tree{Agents: make([]Group, 0, len(k.agents.agents)), Folders: p.nodes(spot{noAgent, folders, ""}), Reading: k.agents.Reading.lists()}
+	// Each read has an age of its own, and the tree is as old as the oldest.
+	for _, w := range k.work {
+		if w.ReadAt.Before(t.ReadAt) {
+			t.ReadAt = w.ReadAt
+		}
+	}
 	for i, a := range k.agents.agents {
 		g := Group{
 			Name: a.Name, Store: a.Store, Systems: list(a.Systems), Main: p.main[i],

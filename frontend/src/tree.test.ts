@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { AgentsTree, BoardTask, Session, TreeAgent, TreeNode, TreeThread } from "./core";
 import { session } from "./fixtures";
-import { changesText, footOf, nowOf, repositoryName, starterOf, subagentLines, taskText, threadText, tokensText, toolText, treeView, type TreeRow } from "./tree";
+import { agentMoves, changesText, footOf, nowOf, readDue, repositoryName, starterOf, subagentLines, taskText, threadText, tokensText, toolText, treeView, type TreeRow } from "./tree";
 
 const now = new Date("2026-12-12T11:00:00Z");
 const node = (id: string, more: Partial<TreeNode> = {}): TreeNode => ({ id, started: [], ...more });
@@ -74,6 +74,17 @@ describe("treeView", () => {
     const done = node("w", { role: "worker", task: task("t", { status: "closed" }) });
     expect(treeView(tree([agent("infra", { main: "m", workers: [done] })]), ["m@infra:idle", "w@infra:idle"].map(session)).groups[0].count).toBeNull();
   });
+});
+
+test("the tree is read again while an agent works, after one did, and rarely at rest", () => {
+  const rest = ["a@p:idle", "b@p:waiting"].map(session);
+  const at = (readAt: number, movedAt: number) => ({ readAt, movedAt });
+  expect(readDue(rest, at(100_000, 80_000), 160_000)).toBe(false);
+  expect(readDue(rest, at(100_000, 95_000), 160_000)).toBe(true); // while kalfa was read
+  expect(readDue(rest, at(100_000, 130_000), 160_000)).toBe(true);
+  expect(readDue(rest, at(100_000, 80_000), 700_000)).toBe(true);
+  expect(readDue(["a@p:working"].map(session), at(100_000, 80_000), 160_000)).toBe(true);
+  expect(agentMoves(rest)).not.toBe(agentMoves(["a@p:idle", "b@p:idle"].map(session)));
 });
 
 describe("who started a session", () => {

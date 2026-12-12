@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AgentsTree, Core, Feed } from "./core";
+import { agentMoves, readDue } from "./tree";
 
-/** How often a tree on the screen is read again; the core reads kalfa at most as often. */
-const readEvery = 60_000;
+/** How often the window looks whether the tree on the screen is to be read again; the core reads kalfa at most as often. */
+const lookEvery = 60_000;
 
 export interface AgentsTreeState {
   /** None before the first answer. */
@@ -14,19 +15,29 @@ export interface AgentsTreeState {
 }
 
 /**
- * The core's Agents tree while a view shows it: read at once, every minute,
- * and when a session or a Project comes or goes, since the feed tells those.
- * An answer that says the same as the last one changes nothing, so a window
+ * The core's Agents tree while a view shows it: read at once, when a session
+ * or a Project comes or goes, since the feed tells those, and every minute
+ * while an agent works or after one did, since only that changes what kalfa
+ * says; a read runs kalfa a few times per Project. An answer that says the same as the last one changes nothing, so a window
  * at rest draws nothing.
  */
 export function useAgentsTree(core: Core, on: boolean, connected: boolean, feed: Feed | null): AgentsTreeState {
   const [state, setState] = useState<{ tree: AgentsTree | null; error: string }>({ tree: null, error: "" });
   const last = useRef("");
+  const sessions = useRef(feed?.sessions ?? []);
+  /** When kalfa was read for the tree, and when an agent last changed its state, with the states then. */
+  const times = useRef({ readAt: 0, movedAt: 0, moves: "" });
+  useEffect(() => {
+    sessions.current = feed?.sessions ?? [];
+    const moves = agentMoves(sessions.current);
+    if (moves !== times.current.moves) times.current = { ...times.current, moves, movedAt: Date.now() };
+  }, [feed]);
 
   const read = useCallback(
     (refresh: boolean) => {
       core.agents(refresh).then(
         (tree) => {
+          times.current.readAt = Date.parse(tree.readAt);
           const says = JSON.stringify({ ...tree, readAt: "" });
           if (says === last.current) return;
           last.current = says;
@@ -49,7 +60,7 @@ export function useAgentsTree(core: Core, on: boolean, connected: boolean, feed:
   }, [reads, open, read]);
   useEffect(() => {
     if (!reads) return;
-    const t = setInterval(() => read(false), readEvery);
+    const t = setInterval(() => readDue(sessions.current, times.current, Date.now()) && read(false), lookEvery);
     return () => clearInterval(t);
   }, [reads, read]);
 
