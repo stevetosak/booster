@@ -9,26 +9,37 @@ import (
 	"github.com/stevetosak/booster/internal/session"
 )
 
-// The notes API. The core frames a note and delivers it, and marks it sent
-// only when the delivery succeeded.
+// The notes API. The core frames the notes and delivers them, one or several as
+// one prompt, and marks them sent only when the delivery succeeded. A note is
+// the Operator's private text: none of it goes to the log, and no answer is to
+// be stored, since WebKit has a cache on the disk.
 type (
 	noteRequest struct {
 		Project string `json:"project"`
 		Text    string `json:"text"`
 		Context string `json:"context,omitempty"` // what the window shows
 	}
-	sendNoteRequest struct {
-		Session string `json:"session"`
+	// sendNotesRequest names the notes in the order that the agent gets them.
+	sendNotesRequest struct {
+		Notes   []string `json:"notes"`
+		Session string   `json:"session"`
 	}
-	// startNoteReply is the note and the session it started.
-	startNoteReply struct {
-		Note    notes.Note   `json:"note"`
+	startNotesRequest struct {
+		Notes []string `json:"notes"`
+		session.Spec
+	}
+	// startNotesReply is the notes and the session they started.
+	startNotesReply struct {
+		Notes   []notes.Note `json:"notes"`
 		Session session.Info `json:"session"`
 	}
 )
 
 func (s *Server) noteRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/notes", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.notes.List()) })
+	mux.HandleFunc("GET /api/notes", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, s.notes.List())
+	})
 	mux.HandleFunc("POST /api/notes", func(w http.ResponseWriter, r *http.Request) {
 		var req noteRequest
 		if !decode(w, r, &req) {
@@ -56,8 +67,16 @@ func (s *Server) noteRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/notes/{id}", func(w http.ResponseWriter, r *http.Request) {
 		s.reply(w, s.notes.Remove(r.PathValue("id")), nil)
 	})
-	mux.HandleFunc("POST /api/notes/{id}/send", s.handleSendNote)
-	mux.HandleFunc("POST /api/notes/{id}/start", s.handleStartNote)
+	mux.HandleFunc("PUT /api/notes/{id}/done", func(w http.ResponseWriter, r *http.Request) {
+		n, err := s.notes.MarkDone(r.PathValue("id"))
+		s.reply(w, err, n)
+	})
+	mux.HandleFunc("DELETE /api/notes/{id}/done", func(w http.ResponseWriter, r *http.Request) {
+		n, err := s.notes.Reopen(r.PathValue("id"))
+		s.reply(w, err, n)
+	})
+	mux.HandleFunc("POST /api/notes/send", s.handleSendNotes)
+	mux.HandleFunc("POST /api/notes/start", s.handleStartNotes)
 }
 
 // projectName is the registered name of a Project; a note's Project must be
@@ -70,15 +89,15 @@ func (s *Server) projectName(name string) (string, error) {
 	return d.Name, err
 }
 
-// handleSendNote types a note into an agent session and submits it. A
-// session with no agent (a shell) would run the note as commands, so it gets
+// handleSendNotes types notes into an agent session as one prompt and submits
+// it. A session with no agent (a shell) would run them as commands, so it gets
 // none.
-func (s *Server) handleSendNote(w http.ResponseWriter, r *http.Request) {
-	var req sendNoteRequest
+func (s *Server) handleSendNotes(w http.ResponseWriter, r *http.Request) {
+	var req sendNotesRequest
 	if !decode(w, r, &req) {
 		return
 	}
-	n, err := s.notes.Send(r.PathValue("id"), func(n notes.Note) (notes.Sent, error) {
+	sent, err := s.notes.Send(req.Notes, func(list []notes.Note) (notes.Sent, error) {
 		info, err := s.session(req.Session)
 		if err != nil {
 			return notes.Sent{}, err
@@ -86,32 +105,35 @@ func (s *Server) handleSendNote(w http.ResponseWriter, r *http.Request) {
 		if info.Agent == "" {
 			return notes.Sent{}, fmt.Errorf("%w: session %s runs no agent", session.ErrNoPrompt, info.ID)
 		}
-		if _, err := s.backend.Prompt(info.ID, session.Prompt{Text: notes.Prompt(n), Submit: true}); err != nil {
+		if _, err := s.backend.Prompt(info.ID, session.Prompt{Text: notes.Prompt(list...), Submit: true}); err != nil {
 			return notes.Sent{}, err
 		}
-		return notes.Sent{Session: info.ID, Title: titleOf(info), At: time.Now()}, nil
+		return sentTo(info), nil
 	})
-	s.reply(w, err, n)
+	s.reply(w, err, sent)
 }
 
-// handleStartNote starts a new agent session with the note as its first
-// prompt.
-func (s *Server) handleStartNote(w http.ResponseWriter, r *http.Request) {
-	var spec session.Spec
-	if !decode(w, r, &spec) {
+// handleStartNotes starts a new agent session with notes as its first prompt.
+func (s *Server) handleStartNotes(w http.ResponseWriter, r *http.Request) {
+	var req startNotesRequest
+	if !decode(w, r, &req) {
 		return
 	}
 	var started session.Info
-	n, err := s.notes.Send(r.PathValue("id"), func(n notes.Note) (notes.Sent, error) {
-		spec.Prompt = notes.Prompt(n)
-		info, err := s.backend.Create(spec)
+	sent, err := s.notes.Send(req.Notes, func(list []notes.Note) (notes.Sent, error) {
+		req.Prompt = notes.Prompt(list...)
+		info, err := s.backend.Create(req.Spec)
 		if err != nil {
 			return notes.Sent{}, err
 		}
 		started = info
-		return notes.Sent{Session: info.ID, Title: titleOf(info), At: time.Now()}, nil
+		return sentTo(info), nil
 	})
-	s.reply(w, err, startNoteReply{Note: n, Session: started})
+	s.reply(w, err, startNotesReply{Notes: sent, Session: started})
+}
+
+func sentTo(info session.Info) notes.Sent {
+	return notes.Sent{Session: info.ID, Title: titleOf(info), At: time.Now()}
 }
 
 func (s *Server) session(id string) (session.Info, error) {
