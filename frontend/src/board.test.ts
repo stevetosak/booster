@@ -25,8 +25,8 @@ function rowOf(p: BoardProject, { sessions = [], agents = null, query = "" }: { 
 }
 const rowNames = (v: BoardView) => v.rows.map((r) => r.project.name);
 /** A line in short: what Now says, then the step beside it. */
-const short = ({ plan, task, mark, still, step }: Line) =>
-  `${plan ? `[${plan.name} ${plan.done}/${plan.total}${mark === "none" ? "" : ` ${mark}`}${still && ` ${still}`}]` : `${task!.name} (${task!.when})`}${step && ` → ${step}`}`;
+const short = ({ plan, task, shared, mark, still, step }: Line) =>
+  `${plan ? `[${plan.name} ${plan.done}/${plan.total}${mark === "none" ? "" : ` ${mark}`}${still && ` ${still}`}]` : `${shared || task!.name} (${task!.when})`}${step && ` → ${step}`}`;
 
 describe("Done", () => {
   test("the Tasks closed in fourteen days, the last one first, and how many on each day", () => {
@@ -159,10 +159,60 @@ describe("Now and Next", () => {
     ]);
   });
 
-  test("a folded row shows three lines and says what it leaves out", () => {
-    const hidden = (plans: number, tasks: number) =>
-      hiddenText(rowOf(project("p", { plans: Array.from({ length: plans }, (_, i) => plan(`${i}.md`, 1, 2)), tasks: Array.from({ length: tasks }, (_, i) => task(`t${i}`, { updated: at(12 - i) })) })));
-    expect([hidden(3, 0), hidden(4, 0), hidden(5, 0), hidden(1, 4), hidden(0, 4)]).toEqual(["", "1 more Plan under way", "2 more Plans under way", "2 more under way", "1 more open Task"]);
+  describe("a folded row", () => {
+    const plans = (n: number) => Array.from({ length: n }, (_, i) => plan(`${i + 1}.md`, 1, 2));
+    const folded = (p: Partial<BoardProject>, on: { sessions?: string[]; agents?: AgentsTree } = {}) => {
+      const row = rowOf(project("p", p), on);
+      return [...linesOf(row, false).map(short), hiddenText(row)];
+    };
+    const night = task("feat-night-mode", { updated: at(12), next: "Try it at night" });
+    const print = task("feat-print-view", { updated: at(11), next: "Draw the page" });
+    const search = task("fix-slow-search", { updated: at(3) });
+
+    test("the Plans come first, and the Tasks with no Plan share one line, the last touched first", () => {
+      expect(folded({ plans: plans(2), tasks: [search, print, night] })).toEqual([
+        "[Plan 1.md 1/2]", "[Plan 2.md 1/2]", "3 Tasks: Night mode, Print view, Slow search (today 09:05) → Try it at night", "",
+      ]);
+    });
+
+    test("the shared line says in its tips each Task's time, and whose step stands beside it", () => {
+      const [line] = linesOf(rowOf(project("p", { tasks: [print, night] })), false);
+      expect([line.tasks, line.tip]).toEqual([["Night mode: today 09:05", "Print view: yesterday"], "Night mode: Try it at night"]);
+    });
+
+    test("one Task with no Plan has a line of its own after the Plans", () => {
+      expect(folded({ plans: plans(1), tasks: [night] })).toEqual(["[Plan 1.md 1/2]", "Night mode (today 09:05) → Try it at night", ""]);
+    });
+
+    test("with no such Task, the Plans have all three lines", () => {
+      expect(folded({ plans: plans(3) })).toEqual(["[Plan 1.md 1/2]", "[Plan 2.md 1/2]", "[Plan 3.md 1/2]", ""]);
+      expect(folded({ plans: plans(5) }).slice(2)).toEqual(["[Plan 3.md 1/2]", "2 more Plans under way"]);
+    });
+
+    test("with more Plans than lines, the Tasks keep the last line, one or several", () => {
+      expect(folded({ plans: plans(3), tasks: [night] }).slice(1)).toEqual(["[Plan 2.md 1/2]", "Night mode (today 09:05) → Try it at night", "1 more Plan under way"]);
+      expect(folded({ plans: plans(4), tasks: [night, print] }).slice(1)).toEqual(["[Plan 2.md 1/2]", "2 Tasks: Night mode, Print view (today 09:05) → Try it at night", "2 more Plans under way"]);
+    });
+
+    test("the Task that waits stands first on the shared line and gives it its mark, then the one at work", () => {
+      const seen = (...sessions: string[]) => {
+        const row = rowOf(project("p", { tasks: [night, print, search] }), { sessions, agents: tree([agent("p", { workers: [node("s", { task: print }), node("i", { task: search })] })]) });
+        const [line] = linesOf(row, false);
+        return [line.task!.state, short(line)];
+      };
+      expect(seen("s@p:working", "i@p:waiting")).toEqual(["waiting", "3 Tasks: Slow search, Print view, Night mode (waits for you)"]);
+      expect(seen("s@p:working", "i@p:idle")).toEqual(["working", "3 Tasks: Print view, Night mode, Slow search (now) → Draw the page"]);
+    });
+
+    test("Tasks that all stand still say since when the last one does", () => {
+      expect(folded({ tasks: [search, task("older", { updated: at(1) })] })).toEqual(["2 Tasks: Slow search, Older (still since 3 Dec)", ""]);
+    });
+
+    test("opened, each Task has its own line again, in the order of the last touched", () => {
+      expect(linesOf(rowOf(project("p", { plans: plans(1), tasks: [night, print] })), true).map(short)).toEqual([
+        "Night mode (today 09:05) → Try it at night", "Print view (yesterday) → Draw the page", "[Plan 1.md 1/2]",
+      ]);
+    });
   });
 });
 

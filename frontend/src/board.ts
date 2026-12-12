@@ -242,15 +242,17 @@ export interface Line {
   key: string;
   /** The Plan of a Plan's line; a Task's line has none. */
   plan?: Entry["plan"];
-  /** The Task of a Task's line. */
+  /** The Task of a Task's line; of a shared line the first it names, whose mark, time and step the line has. */
   task?: OpenTask;
+  /** What a line says that several Tasks with no Plan share, as "3 Tasks: Night mode, Print view, Slow search"; "" on every other line. */
+  shared: string;
   /** The Plan of the line has a Task that moves. */
   moves: boolean;
   /** On the one line of a folded Plan, the mark that its Tasks' own lines would show. */
   mark: TaskState;
   /** On the same line, the day one of its Tasks was last touched, where they all stand still. */
   still: string;
-  /** Its Tasks, each with when it was last touched, for the tip of that line. */
+  /** The Tasks of a folded Plan's line or of a shared one, each with when it was last touched, for its tip. */
   tasks: string[];
   step: string;
   tip: string;
@@ -260,25 +262,56 @@ export interface Line {
   under: boolean;
 }
 
-const line = (key: string, more: Partial<Line>): Line => ({ key, moves: false, mark: "none", still: "", tasks: [], step: "", tip: "", first: true, under: false, ...more });
+const line = (key: string, more: Partial<Line>): Line => ({ key, shared: "", moves: false, mark: "none", still: "", tasks: [], step: "", tip: "", first: true, under: false, ...more });
 
-/** A row's lines: folded, one per entry and at most three; open, each Plan with its Tasks under it. */
+/** A row's lines: folded, at most three; open, each Plan with its Tasks under it. */
 export function linesOf(row: Row, open: boolean): Line[] {
-  return open ? row.entries.flatMap(openLines) : row.entries.slice(0, shown.now).map(foldedLine);
+  if (open) return row.entries.flatMap(openLines);
+  const { plans, loose } = foldedParts(row);
+  return [...plans.map(planLine), ...looseLines(loose)];
 }
 
-function foldedLine({ plan, tasks, moves, next, tip }: Entry): Line {
+/** What a folded row names: the Plans first, then the Tasks with no Plan, which keep the last line, so that however many Plans there are, work under way is not left out. */
+function foldedParts(row: Row): { plans: Entry[]; hidden: number; loose: OpenTask[] } {
+  const plans = row.entries.filter((e) => e.plan);
+  const loose = row.entries.filter((e) => !e.plan).flatMap((e) => e.tasks);
+  const room = shown.now - (loose.length > 0 ? 1 : 0);
+  return { plans: plans.slice(0, room), hidden: Math.max(0, plans.length - room), loose };
+}
+
+/** The states in the order that the Operator needs to see them. */
+const byNeed: TaskState[] = ["waiting", "working", "none"];
+
+const timed = (tasks: OpenTask[]) => tasks.map((t) => `${t.name}: ${t.when}`);
+
+function planLine({ plan, tasks, moves, next, tip }: Entry): Line {
   const [first] = tasks;
-  if (!plan) return line(first.task.id, { task: first, step: first.next, tip: first.task.next });
-  return line(plan.path, {
+  return line(plan!.path, {
     plan,
     moves,
-    mark: (["waiting", "working"] as const).find((s) => tasks.some((t) => t.state === s)) ?? "none",
+    mark: byNeed.find((s) => tasks.some((t) => t.state === s)) ?? "none",
     still: first && !moves ? first.day : "",
-    tasks: tasks.map((t) => `${t.name}: ${t.when}`),
+    tasks: timed(tasks),
     step: next || (first?.next ?? ""),
     tip: next ? tip : first?.task.next,
   });
+}
+
+/** The one line of the Tasks with no Plan, if there are any: a single Task has it alone; of several, the one that waits or works stands first, so the cut never takes the name that the mark belongs to. */
+function looseLines(loose: OpenTask[]): Line[] {
+  const tasks = [...loose].sort((a, b) => byNeed.indexOf(a.state) - byNeed.indexOf(b.state));
+  const [first] = tasks;
+  if (!first) return [];
+  if (tasks.length === 1) return [line(first.task.id, { task: first, step: first.next, tip: first.task.next })];
+  return [
+    line("tasks", {
+      task: first,
+      shared: `${tasks.length} Tasks: ${tasks.map((t) => t.name).join(", ")}`,
+      tasks: timed(tasks),
+      step: first.next,
+      tip: `${first.name}: ${first.task.next}`,
+    }),
+  ];
 }
 
 function openLines({ plan, tasks, moves, next, tip }: Entry): Line[] {
@@ -293,11 +326,8 @@ const isSameStep = (a: string, b: string) => b !== "" && a.slice(0, 24) === b.sl
 
 /** What a folded row leaves out of Now, as "2 more Plans under way"; "" for nothing. */
 export function hiddenText(row: Row): string {
-  const hidden = row.entries.slice(shown.now);
-  const plans = hidden.filter((e) => e.plan).length;
-  if (hidden.length === 0) return "";
-  if (plans === 0) return plural(hidden.length, "more open Task", "more open Tasks");
-  return `${plans === hidden.length ? plural(plans, "more Plan", "more Plans") : `${hidden.length} more`} under way`;
+  const { hidden } = foldedParts(row);
+  return hidden === 0 ? "" : `${plural(hidden, "more Plan", "more Plans")} under way`;
 }
 
 /** What Done names of a row, how many Tasks it leaves to a click, and what it names after it. */
