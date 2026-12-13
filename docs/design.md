@@ -948,6 +948,10 @@ the terminal sees them. The physical key counts, not its character, so the
 keys hold with a Cyrillic layout. While the editor has the focus it also takes
 JetBrains' editor keys; the terminal keeps all of its own.
 
+The keys in this document are those of Linux. macOS has a table of its own, with
+Cmd where Linux has Ctrl (decision 41 in [plan.md](plan.md)); the
+[README](../README.md#build-and-run) has both.
+
 | Keys | Command |
 |---|---|
 | Ctrl+Shift+Space | switch the room |

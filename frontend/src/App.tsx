@@ -29,9 +29,9 @@ import type { Row, SettingHit } from "./everywhere";
 import { FilesTool } from "./FilesTool";
 import { noFind, type FindState } from "./find";
 import { FindInFiles } from "./FindInFiles";
-import { keepFocus, takeKey } from "./input";
+import { keepFocus, takeKey, textHasKeys } from "./input";
 import { Kept, keptElement } from "./Kept";
-import { commandOf, DoubleShift, type Command } from "./keys";
+import { commandFor, DoubleShift, keyOf, leaves, windowKey, type Command } from "./keys";
 import { isOpen, layoutSetting, move as moveView, readLayout, resize, serves, slotOf, toggle, type Layout, type Sizes } from "./layout";
 import { marksOf } from "./marks";
 import { checkoutName, neighbor, reachOf, shortDir, stateCounts, tabTitle, type Group } from "./model";
@@ -42,7 +42,7 @@ import type { PlaceRowsProps } from "./PlaceRows";
 import { wails } from "./platform";
 import { TerminalPool } from "./pool";
 import { ProjectMarks } from "./ProjectMark";
-import { routeShellKey, terminalInput, type KeyOwner, type ShellKey } from "./shellKeys";
+import { routeShellKey, terminalInput, withheld, type KeyOwner, type ShellKey } from "./shellKeys";
 import { Rail } from "./Rail";
 import { Recent, type FileAt } from "./Recent";
 import { Region } from "./Region";
@@ -343,6 +343,13 @@ export function App() {
     const owners = [cards, { take: (k: ShellKey) => code.edit(k) || config.room.edit(k) }, terminal(() => pool.current?.shown(), shownKind), terminal(shellTerminals.shown, "shell")];
     return wails.onShellKey((key) => routeShellKey(key, owners, (k) => document.execCommand(k)));
   }, [code, config.room, shownKind, shellTerminals, board.undo]);
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      if (shownKind && withheld(shownKind, ev) && pool.current?.shown()?.hasKeys()) takeKey(ev);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [shownKind]);
 
   useEffect(() => {
     const onFocus = (ev: FocusEvent) => {
@@ -879,20 +886,12 @@ export function App() {
 
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
-      const c = commandOf(ev);
-      if (!c) return;
-      // In a dialog's field the browser's own copy and paste work.
-      if (ui.dialog && (c.do === "copy" || c.do === "paste")) return;
+      const key = windowKey(ev);
+      if (!key) return;
       // The editor has the keys, or a terminal: the room's, or a shell over either room.
-      const inEditor = (inCode || editingConfig) && !keysInShells();
-      const inFile = inCode && inEditor;
-      // The terminal's keys belong to an editor on the screen, and Ctrl+S to the program in a terminal.
-      if (inEditor ? ["copy", "paste", "rename"].includes(c.do) : c.do === "save") return;
-      // Ctrl+E is the program's in a terminal; in Recent the key that opened it moves down.
-      if (c.do === "recent" && ((!inFile && !ev.shiftKey) || ui.dialog?.kind === "recent")) return;
-      // F7 and F4 are the window's only in a review, back and forward only in the code room.
-      if ((c.do === "change" || c.do === "edit") && (ui.dialog || !inFile || !code.reviewing())) return;
-      if (c.do === "travel" && (ui.dialog || !inFile)) return;
+      const editor = (inCode || editingConfig) && !keysInShells();
+      if (leaves(key, { dialog: ui.dialog?.kind ?? null, editor, file: inCode && editor, review: code.reviewing(), text: textHasKeys() })) return;
+      const c = commandFor(key);
       ev.preventDefault();
       ev.stopPropagation(); // before the terminal sends it to the program
       if (!ev.repeat || c.do === "step" || c.do === "change" || c.do === "travel") run(c);
@@ -900,6 +899,7 @@ export function App() {
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [run, ui.dialog, inCode, editingConfig, code]);
+  useEffect(() => wails.onMenu((command) => run({ do: command })), [run]);
 
   // Esc leaves the file that Settings edits, then Settings; a field, a menu and the editor take their own Esc first.
   useEffect(() => {
@@ -1383,6 +1383,8 @@ export function App() {
                 : { branch: place.branch, dir: onSettings ? configPath(config.file?.path ?? settingsFile) : shortHome(place.dir) }
             }
             limits={ui.feed?.limits}
+            notices={ui.feed?.notices}
+            onNoticeSettings={(url) => attempt(wails.openSettings(url))}
             working={counts.working}
             waiting={counts.waiting}
             lost={!connected}
@@ -1723,7 +1725,7 @@ function Empty({ group, hasProjects, onNew }: { group: Group; hasProjects: boole
   return (
     <div className="empty-state whole">
       <strong>No sessions in {group.name}.</strong>
-      <span>{group.project ? "Ctrl+Shift+T starts an agent in one of its checkouts." : "Ctrl+Shift+T starts an agent in a folder outside every Project."}</span>
+      <span>{group.project ? `${keyOf("new")} starts an agent in one of its checkouts.` : `${keyOf("new")} starts an agent in a folder outside every Project.`}</span>
       {!hasProjects && (
         <span>
           No Projects yet. <code>booster project import ~/Projects/Active</code> adds each repository of a folder.

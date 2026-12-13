@@ -112,6 +112,7 @@ func runCore(e env, args []string) error {
 	var feeds *feed.Feed
 	var sorts *sorter.Sorter
 	var gives *cardwork.Giver
+	var notifications *desktop.Notifications
 	kept := cards.New(state, func() {
 		feeds.Changed()
 		sorts.Changed()
@@ -170,16 +171,23 @@ func runCore(e env, args []string) error {
 		Past:     past,
 	})
 	deck := cardwork.New(kept, cardwork.Sources{Sessions: live, Projects: projects.Overview, Tasks: tasks.Tasks})
-	feeds = feed.New(feed.Sources{Sessions: live, Finished: past.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, Sort: sorts.State, Results: waiting.Waiting, Limits: func() *agentwork.Limits { return host.Limits() }})
+	feeds = feed.New(feed.Sources{Sessions: live, Finished: past.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, Sort: sorts.State, Results: waiting.Waiting, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }})
 	var keep *keeper.Keeper // set before the first program starts
-	var notifications *desktop.Notifications
-	notifications = desktop.New(e.inst.AppName(), func(about attention.Subject) {
-		if about.Session != "" {
-			openWindow(e.inst, self, about.Session)
+	var srv *core.Server    // set before the first click
+	show := func(id string) {
+		if desktop.ClickOpensApp {
+			srv.Show(id)
 			return
 		}
-		go openMain(e.inst, self, about.Agent, keep, notifications)
-	})
+		openWindow(e.inst, self, id)
+	}
+	notifications = desktop.New(e.inst.AppName(), func(about attention.Subject) {
+		if about.Session != "" {
+			show(about.Session)
+			return
+		}
+		go openMain(about.Agent, keep, notifications, show)
+	}, feeds.Changed)
 	host = ptyhost.New(ptyhost.Options{
 		Scrollback: func() int { return settings.Get[int](prefs, "terminal.scrollback") },
 		Programs:   programs(files),
@@ -228,7 +236,7 @@ func runCore(e env, args []string) error {
 			log.Printf("results: those seen in session %s: %v", id, err)
 		}
 	})
-	srv, err := core.Listen(core.Config{
+	srv, err = core.Listen(core.Config{
 		Paths:      e.paths(),
 		Backend:    host,
 		Projects:   projects,
@@ -294,7 +302,7 @@ func runCore(e env, args []string) error {
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
 	go func() { <-sig; srv.Stop() }()
 	log.Printf("core %d (instance %s) listening: %s", os.Getpid(), e.inst.Name, srv)
-	srv.Serve()
+	desktop.Main(srv.Serve)
 	stop()
 	<-sorted // a sort that runs ends with the core
 	log.Printf("core %d stopped", os.Getpid())
@@ -357,16 +365,16 @@ func openWindow(inst instance.Instance, self, id string) {
 	go func() { _ = cmd.Wait() }()
 }
 
-// openMain opens a window on the Agent's main session, and starts that one when
-// none runs. A failure is told as a notice, since there is no window to say it.
-func openMain(inst instance.Instance, self, agent string, keep *keeper.Keeper, notifier attention.Notifier) {
+// openMain shows the Agent's main session, and starts that one when none runs. A
+// failure is told as a notice, since there is no window to say it.
+func openMain(agent string, keep *keeper.Keeper, notifier attention.Notifier, show func(session string)) {
 	info, err := keep.Open(context.Background(), agent, session.Size{})
 	if err != nil {
 		log.Printf("open the Agent %s: %v", agent, err)
 		notifier.Show(attention.Notice{Title: agent, Body: err.Error(), Urgent: true})
 		return
 	}
-	openWindow(inst, self, info.ID)
+	show(info.ID)
 }
 
 // childEnviron is the environment of the core's children (the sessions, the

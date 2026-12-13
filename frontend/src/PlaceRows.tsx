@@ -1,4 +1,5 @@
 import { ChartGantt, SquareKanban } from "lucide-react";
+import { keyOf } from "./keys";
 import { plural } from "./overview";
 
 /** A place of every Project, which has a row of its own. */
@@ -18,7 +19,7 @@ export function PlaceRows({ place, forYou, onPlace }: PlaceRowsProps) {
   return (
     <ul className="rail">
       <li>
-        <button className="row" type="button" data-nav aria-current={place === "board"} title="The Board (Ctrl+Shift+B)" onClick={() => onPlace("board")}>
+        <button className="row" type="button" data-nav aria-current={place === "board"} title={`The Board (${keyOf("board")})`} onClick={() => onPlace("board")}>
           <SquareKanban />
           <span className="name">Board</span>
           {forYou > 0 && (
@@ -29,7 +30,7 @@ export function PlaceRows({ place, forYou, onPlace }: PlaceRowsProps) {
         </button>
       </li>
       <li>
-        <button className="row" type="button" data-nav aria-current={place === "overview"} title="The Overview (Ctrl+Shift+O)" onClick={() => onPlace("overview")}>
+        <button className="row" type="button" data-nav aria-current={place === "overview"} title={`The Overview (${keyOf("overview")})`} onClick={() => onPlace("overview")}>
           <ChartGantt />
           <span className="name">Overview</span>
         </button>

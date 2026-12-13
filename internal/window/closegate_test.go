@@ -81,3 +81,44 @@ func TestCloseWhileThePageSavesAsksOnce(t *testing.T) {
 	case <-time.After(20 * time.Millisecond):
 	}
 }
+
+// TestQuitWaitsForThePageToSave: a quit serves the main thread until the page
+// answers, and a close that comes after it goes through.
+func TestQuitWaitsForThePageToSave(t *testing.T) {
+	g := newGate(time.Minute)
+	turns := 0
+	g.quitting(func() {
+		if turns++; turns == 3 {
+			g.saved()
+		}
+	})
+	if turns != 3 || g.asks.Load() != 1 {
+		t.Errorf("%d turns and %d asks, want 3 and 1", turns, g.asks.Load())
+	}
+	if !g.closeWindow() {
+		t.Error("the close after the quit was held")
+	}
+	g.quitting(func() { t.Error("a second quit waited") })
+}
+
+func TestQuitGoesOnAfterTheLimit(t *testing.T) {
+	g := newGate(20 * time.Millisecond)
+	g.quitting(func() { time.Sleep(time.Millisecond) })
+	if !g.closeWindow() {
+		t.Error("the close after the quit was held")
+	}
+}
+
+// TestQuitWhileTheWindowCloses: the page is asked once, and its one answer lets
+// both go on.
+func TestQuitWhileTheWindowCloses(t *testing.T) {
+	g := newGate(time.Minute)
+	if g.closeWindow() {
+		t.Fatal("the first close went through before the page saved")
+	}
+	g.quitting(g.saved)
+	if g.asks.Load() != 1 {
+		t.Errorf("the page was asked %d times, want 1", g.asks.Load())
+	}
+	g.waitClosed(t, time.Second)
+}

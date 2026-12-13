@@ -62,10 +62,17 @@ type (
 // makes worktrees and changes branches on its own.
 const refreshEvery = 30 * time.Second
 
+// openLimit is how long a window that the Operator's click opens may take until
+// its page asks for events.
+const openLimit = time.Minute
+
 // windows are the windows that listen for events.
 type windows struct {
 	mu   sync.Mutex
 	open map[*window]struct{}
+	// next is the session for the first window that opens until nextUntil.
+	next      string
+	nextUntil time.Time
 }
 
 type window struct {
@@ -80,6 +87,10 @@ func (ws *windows) add() *window {
 		ws.open = map[*window]struct{}{}
 	}
 	ws.open[w] = struct{}{}
+	if ws.next != "" && time.Now().Before(ws.nextUntil) {
+		w.show <- ws.next
+	}
+	ws.next = ""
 	return w
 }
 
@@ -92,6 +103,23 @@ func (ws *windows) remove(w *window) {
 func (ws *windows) showAll(session string) {
 	ws.mu.Lock()
 	defer ws.mu.Unlock()
+	ws.tell(session)
+}
+
+// showOrNext has the session shown in each open window; with none open, in the
+// first that opens.
+func (ws *windows) showOrNext(session string) {
+	ws.mu.Lock()
+	defer ws.mu.Unlock()
+	if len(ws.open) == 0 {
+		ws.next, ws.nextUntil = session, time.Now().Add(openLimit)
+		return
+	}
+	ws.tell(session)
+}
+
+// tell has each open window show a session. The lock is held.
+func (ws *windows) tell(session string) {
 	for w := range ws.open {
 		select { // only the last one asked for counts
 		case <-w.show:
@@ -100,6 +128,10 @@ func (ws *windows) showAll(session string) {
 		w.show <- session
 	}
 }
+
+// Show makes each open window show a session. With no window open, the one that
+// the system opens now shows it.
+func (s *Server) Show(session string) { s.windows.showOrNext(session) }
 
 // handleShow makes each open window show a session.
 func (s *Server) handleShow(w http.ResponseWriter, r *http.Request) {

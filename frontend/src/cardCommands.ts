@@ -7,6 +7,7 @@
 import type { CardGroup } from "./board";
 import { beforeWork, mayGiveAgain, mayGo, mayPlace, startSession, startStuck } from "./cards";
 import type { Card } from "./core";
+import { isKey, keyOf } from "./keys";
 
 export type CardCommand =
   | "open"
@@ -66,16 +67,16 @@ export function cardMenu(c: Card): Offer<CardCommand>[] {
   const work = c.work;
   if (c.mark && c.column === "inbox") group({ command: "confirm", label: closeLabel(c) }, { command: "refuse", label: "Keep it" });
   group(
-    c.column === "inbox" && mayGo(c).includes("ready") && { command: "ready", label: "Move to Ready", keys: "Alt+Shift+Right" },
+    c.column === "inbox" && mayGo(c).includes("ready") && { command: "ready", label: "Move to Ready", keys: keyOf("moveRight") },
     mayPlace(c) && { command: "topic", label: "Move to a topic", keys: "T" },
     mayPlace(c) && (c.later ? { command: "outOfLater", label: "Out of Later", keys: "L" } : { command: "later", label: "Later", keys: "L" }),
-    c.column === "ready" && { command: "up", label: "Move up", keys: "Alt+Shift+Up" },
-    c.column === "ready" && { command: "down", label: "Move down", keys: "Alt+Shift+Down" },
-    c.column === "ready" && { command: "inbox", label: "Back to Inbox", keys: "Alt+Shift+Left" },
-    work?.result && { command: "accept", label: "Accept", keys: "Alt+Shift+Right" },
+    c.column === "ready" && { command: "up", label: "Move up", keys: keyOf("moveUp") },
+    c.column === "ready" && { command: "down", label: "Move down", keys: keyOf("moveDown") },
+    c.column === "ready" && { command: "inbox", label: "Back to Inbox", keys: keyOf("moveLeft") },
+    work?.result && { command: "accept", label: "Accept", keys: keyOf("moveRight") },
     work?.result && { command: "sendBack", label: "Send back" },
     mayGiveAgain(c) && againWay,
-    hasSession(c) && { command: "session", label: sessionLabel(c), keys: "Ctrl+Enter" },
+    hasSession(c) && { command: "session", label: sessionLabel(c), keys: keyOf("cardSession") },
   );
   if (maySend(c)) group({ command: "send", label: "Send to a session…" }, { command: "start", label: "New session with it…" });
   if (beforeWork(c)) group({ command: "edit", label: "Edit", keys: "F2" }, { command: "pick", label: "Pick it with others", keys: "Space" }, { command: "hand", label: "Done by hand" });
@@ -97,7 +98,7 @@ export function sessionLabel(c: Card): string {
 
 /** The ways out of an open card, the first one in the accent. */
 export function cardWays(c: Card): (Offer<CardCommand> & { primary?: boolean })[] {
-  const session = { command: "session" as const, label: sessionLabel(c), tip: c.work?.session || startSession(c) ? "Ctrl+Enter" : "In the checkout of its Task (Ctrl+Enter)" };
+  const session = { command: "session" as const, label: sessionLabel(c), tip: c.work?.session || startSession(c) ? keyOf("cardSession") : `In the checkout of its Task (${keyOf("cardSession")})` };
   if (c.column === "done") return [{ command: "putBack", label: "Put it back in Inbox", tip: "The card is open again" }];
   if (c.mark && c.column === "inbox") {
     return [
@@ -107,7 +108,7 @@ export function cardWays(c: Card): (Offer<CardCommand> & { primary?: boolean })[
   }
   if (c.column === "inbox") {
     return [
-      { command: "ready", label: "Move to Ready", tip: "Your yes to it: an agent starts it now (Alt+Shift+Right)", primary: true },
+      { command: "ready", label: "Move to Ready", tip: `Your yes to it: an agent starts it now (${keyOf("moveRight")})`, primary: true },
       { command: "edit", label: "Edit", tip: "Change its words (F2)" },
       c.later ? { command: "outOfLater", label: "Out of Later", tip: "Back to its topic (L)" } : { command: "later", label: "Later", tip: "Not for now: it goes to the foot of Inbox (L)" },
       { command: "hand", label: "Done by hand", tip: "No agent does it: the card goes to Done" },
@@ -117,14 +118,14 @@ export function cardWays(c: Card): (Offer<CardCommand> & { primary?: boolean })[
     const stuck = startStuck(c);
     return [
       ...(stuck ? [{ ...againWay, primary: true }] : []),
-      { command: "inbox", label: "Back to Inbox", tip: "No agent starts it (Alt+Shift+Left)", primary: !stuck },
+      { command: "inbox", label: "Back to Inbox", tip: `No agent starts it (${keyOf("moveLeft")})`, primary: !stuck },
       { command: "edit", label: "Edit", tip: "Change its words (F2)" },
       ...(c.start?.state === "waits" ? [againWay] : startSession(c) ? [session] : []),
     ];
   }
   if (c.work?.result) {
     const answers: (Offer<CardCommand> & { primary?: boolean })[] = [
-      { command: "accept", label: "Accept", tip: "The card goes to Done (Alt+Shift+Right)", primary: true },
+      { command: "accept", label: "Accept", tip: `The card goes to Done (${keyOf("moveRight")})`, primary: true },
       { command: "sendBack", label: "Send back", tip: "Say what is missing" },
     ];
     return c.work.session ? [...answers, session] : answers;
@@ -155,8 +156,9 @@ export const asksMenu = (k: Keys) => k.key === "ContextMenu" || (k.shiftKey && !
 
 /** The command of a key on a card; the letters by their place, so that they hold with another alphabet. Null for every other key. */
 export function cardKey(k: Keys, c: Card): CardCommand | null {
-  if (k.altKey && k.shiftKey && !k.ctrlKey) return arrowCommand(k.key, c);
-  if (k.ctrlKey && !k.altKey && !k.shiftKey && k.key === "Enter") return hasSession(c) ? "session" : null;
+  const move = moves.find((name) => isKey(k, name));
+  if (move) return moveCommand(move, c);
+  if (isKey(k, "cardSession")) return hasSession(c) ? "session" : null;
   if (!bare(k)) return null;
   if (k.key === "Enter") return "open";
   if (k.key === " ") return "pick";
@@ -166,18 +168,20 @@ export function cardKey(k: Keys, c: Card): CardCommand | null {
   return k.code === "KeyL" ? (c.later ? "outOfLater" : "later") : null;
 }
 
-/** Alt+Shift and an arrow moves a card, as it moves a row of the Projects view. A marked card has no yes yet, so it opens. */
-function arrowCommand(key: string, c: Card): CardCommand | null {
-  if (key === "ArrowRight") {
+const moves = ["moveUp", "moveDown", "moveLeft", "moveRight"] as const;
+
+/** The keys that move a row of the Projects view move a card too. A marked card has no yes yet, so it opens. */
+function moveCommand(move: (typeof moves)[number], c: Card): CardCommand | null {
+  if (move === "moveRight") {
     if (c.column === "inbox") return c.mark ? "open" : "ready";
     return c.work?.result ? "accept" : null;
   }
   if (c.column !== "ready") return null;
-  return key === "ArrowLeft" ? "inbox" : key === "ArrowUp" ? "up" : key === "ArrowDown" ? "down" : null;
+  return ({ moveLeft: "inbox", moveUp: "up", moveDown: "down" } as const)[move];
 }
 
 /** The keys that move a card: on one that no hand moves they say why. */
-export const asksMove = (k: Keys) => k.altKey && k.shiftKey && !k.ctrlKey && k.key.startsWith("Arrow");
+export const asksMove = (k: Keys) => moves.some((name) => isKey(k, name));
 
 /** The command of a key on a group's row. */
 export function groupKey(k: Keys, g: CardGroup): GroupCommand | null {

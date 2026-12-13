@@ -1,6 +1,7 @@
 import { FolderPlus, LayoutGrid } from "lucide-react";
 import { useRef, useState } from "react";
 import { keepFocus } from "./input";
+import { keyOf } from "./keys";
 import { groupSummary, matchGroups, type Group } from "./model";
 import { Marked, moved, Overlay, useSelectedInView } from "./popup";
 import { ProjectMark } from "./ProjectMark";
@@ -78,7 +79,7 @@ export function SwitchProject({ groups, onSelect, onAdd, onDismiss }: Props) {
       </div>
       <footer>
         <span>Enter opens</span>
-        <span>Ctrl+Shift+O shows the Overview</span>
+        <span>{keyOf("overview")} shows the Overview</span>
         <span>Esc closes</span>
       </footer>
     </Overlay>

@@ -9,6 +9,7 @@ import { dayTime } from "./overview";
 import type { Core, FolderChoice, RecentList } from "./core";
 import { foundRows, usedRows, type FolderRow } from "./folders";
 import { takeKey } from "./input";
+import { isKey, keyOf } from "./keys";
 import { fullDir } from "./model";
 import { Marked, moved } from "./popup";
 
@@ -41,7 +42,7 @@ export function FolderLine({ row, selected, now, onSelect, onChoose, onAdd }: Li
         <span
           role="button"
           className="btn sm end"
-          title="Add the repository as a Project (Alt+A)"
+          title={`Add the repository as a Project (${keyOf("addRepository")})`}
           onClick={(ev) => {
             ev.stopPropagation();
             onAdd();
@@ -135,7 +136,7 @@ export function useFolders(core: Pick<Core, "folders" | "recent" | "addProject">
       // From the typed text Down goes to the first row and Up to the last; past the ends, back to the text.
       const next = moved(ev, sel + 1, rows.length + 1, "ArrowUp", "ArrowDown");
       if (next !== null) setAt(next - 1);
-      else if (ev.code === "KeyA" && ev.altKey && !ev.ctrlKey && rows[sel]?.repo && !rows[sel].project) {
+      else if (isKey(ev, "addRepository") && rows[sel]?.repo && !rows[sel].project) {
         takeKey(ev);
         add(rows[sel]);
       }
