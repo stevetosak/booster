@@ -180,6 +180,37 @@ func TestAnEventOpensTheSessionThatDidIt(t *testing.T) {
 	}
 }
 
+// TestAnOrchestratorsTaskIsTheWorkOfTheSessionItNames: kalfa names the last
+// session that had it, so what came before that one, or at no known time, is of
+// no session; and the orchestrator never did the work of the main branch's Task.
+func TestAnOrchestratorsTaskIsTheWorkOfTheSessionItNames(t *testing.T) {
+	// m starts at 12:00, o at 12:01, and gone ran from 11:00 to 11:30.
+	tell := func(t *testing.T, tasks ...kalfa.Task) []string {
+		w := treeWorld(of("m", kalfa.RoleMain, ""), of("o", kalfa.RoleOrchestrator, "m"))
+		w.now = *at(11, 30)
+		w.src.Past.Ended(session.Info{ID: "gone", Kind: session.KindClaude, Dir: "/src/kalfa", KalfaAgent: "kalfa", KalfaRole: kalfa.RoleOrchestrator, StartedBy: "m", Started: *at(11, 0)})
+		w.now = noon.Add(8 * time.Hour)
+		w.kalfa.tasks = map[string][]kalfa.Task{"/src/kalfa": tasks}
+		return slices.DeleteFunc(w.activity(t, "kalfa"), func(line string) bool { return strings.Contains(line, " start ") })
+	}
+	task := func(s *kalfa.HostSession, times ...*time.Time) kalfa.Task {
+		return kalfa.Task{
+			ID: "t", Goal: "The whole", Status: kalfa.StatusClosed, Started: "2026-12-01", Closed: "2026-12-01", Starter: booster("m"), Session: s,
+			SectionTitles: []string{"One", "Two"}, SectionTimes: times, ClosedAt: at(13, 0),
+		}
+	}
+	expect(t, tell(t, task(booster("o"), at(11, 10), at(12, 30))), "01 13:00 task o", "01 12:30 section o Two", "01 11:10 section - One")
+	expect(t, tell(t, task(booster("o"), nil, at(12, 30))), "01 13:00 task o", "01 12:30 section o Two", "2026-12-01 section - One")
+	// Another session may close the Task for the one that ended.
+	expect(t, tell(t, task(booster("gone"), at(11, 10), at(11, 20))), "01 13:00 task -", "01 11:20 section gone Two", "01 11:10 section gone One")
+	// An older kalfa, another host, and a session that no one remembers.
+	for _, s := range []*kalfa.HostSession{nil, {Host: "herdr", ID: "o"}, booster("long ago")} {
+		expect(t, tell(t, task(s, at(12, 20), at(12, 30))), "01 13:00 task -", "01 12:30 section - Two", "01 12:20 section - One")
+	}
+	// The last that started in the checkout is the orchestrator, but the branch is not its own.
+	expect(t, tell(t, kalfa.Task{ID: "t", Branch: "main", Status: kalfa.StatusOpen, Started: "2026-12-01", Updated: noon, SectionTitles: []string{"One"}, SectionTimes: []*time.Time{at(12, 30)}}), "01 12:30 section m One")
+}
+
 func TestTheMovesOfAThreadShowUnderBothAgents(t *testing.T) {
 	w := treeWorld(of("m", kalfa.RoleMain, ""), of("q", kalfa.RoleRequest, ""), session.Info{ID: "i", Dir: "/src/infra", KalfaAgent: "infra", KalfaRole: kalfa.RoleMain})
 	w.now = noon.Add(4 * time.Hour)

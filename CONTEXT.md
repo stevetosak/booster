@@ -23,7 +23,7 @@ One running agent (Claude Code or pi) in its own PTY, owned by the session host 
 _Avoid_: pane, agent (when the running instance is meant)
 
 **kalfa Agent**:
-The named owner of one repository, its store, in kalfa's Agent registry (kalfa's ADR 0005), so an Agent has one Project; an Agent session may work for one, in the role main (the Operator's way in to the Agent, which booster starts when the Operator opens the Agent and keeps until they close it), request (one session per request thread, which kalfa starts and which works that thread only) or worker. booster passes both to the session as KALFA_AGENT and KALFA_AGENT_ROLE, keeps them across a core restart and lists them as `kalfaAgent` and `kalfaRole`, since `agent` holds the agent's own session id.
+The named owner of one repository, its store, in kalfa's Agent registry (kalfa's ADR 0005), so an Agent has one Project; an Agent session may work for one, in the role main (the Operator's way in to the Agent, which booster starts when the Operator opens the Agent and keeps until they close it), orchestrator (a session that holds one piece of work with several parts together, through workers of its Agent and requests to others), request (one session per request thread, which kalfa starts and which works that thread only) or worker. booster passes both to the session as KALFA_AGENT and KALFA_AGENT_ROLE, keeps them across a core restart and lists them as `kalfaAgent` and `kalfaRole`, since `agent` holds the agent's own session id.
 _Avoid_: Agent alone (an Agent session is meant), owner
 
 **Agents tree**:
@@ -31,7 +31,7 @@ The view that groups the sessions by the kalfa Agent they work for, with the Age
 _Avoid_: rail (the Projects view), Sessions view (its old name), graph (a later place on the Board)
 
 **Request thread**:
-One request from a kalfa Agent to another, with the messages that follow it (a question back, an answer), kept by kalfa; live while it is open, taken, asked back or answered. booster shows each live one in the Agents tree, under the Agent that received it, and nudges an Agent that has not taken its own.
+One request from a kalfa Agent to another, with the messages that follow it (a question back, an answer), kept by kalfa; live while it is open, taken, asked back or answered. booster shows each live one in the Agents tree, under the Agent that received it and as a line under the orchestrator that sent it, and nudges an Agent that has not taken its own.
 _Avoid_: brief, ticket, message (one entry of a thread is meant)
 
 **Waiting result**:

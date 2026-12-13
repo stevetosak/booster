@@ -2,6 +2,7 @@ package kalfa
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -15,6 +16,7 @@ func TestCheckAgent(t *testing.T) {
 		{"work-2", RoleWorker, true},
 		{"kalfa", RoleMain, true},
 		{"infra", RoleRequest, true},
+		{"infra", RoleOrchestrator, true},
 		{"", RoleMain, false},
 		{"Infra", "", false},
 		{"2nd", "", false},
@@ -26,10 +28,24 @@ func TestCheckAgent(t *testing.T) {
 	}
 }
 
+// TestAnUnknownRoleIsRefusedInTheWordsThatKalfaReads: kalfa finds "is not a
+// role" in the error and then says that this booster is too old for the role.
+func TestAnUnknownRoleIsRefusedInTheWordsThatKalfaReads(t *testing.T) {
+	err := CheckAgent("infra", "boss")
+	if want := `"boss" is not a role: main, orchestrator, request, worker`; err == nil || err.Error() != want {
+		t.Errorf("%v, want %s", err, want)
+	}
+}
+
 func TestRoleRank(t *testing.T) {
-	got := []int{RoleRank(RoleMain), RoleRank(RoleRequest), RoleRank(RoleWorker), RoleRank("")}
-	if !reflect.DeepEqual(got, []int{0, 1, 2, 3}) {
-		t.Errorf("RoleRank: %v, want main, request, worker, none", got)
+	got := []int{RoleRank(RoleMain), RoleRank(RoleOrchestrator), RoleRank(RoleRequest), RoleRank(RoleWorker), RoleRank("")}
+	if !reflect.DeepEqual(got, []int{0, 1, 2, 3, 4}) {
+		t.Errorf("RoleRank: %v, want main, orchestrator, request, worker, none", got)
+	}
+	for _, role := range []string{RoleMain, RoleOrchestrator, RoleRequest, RoleWorker} {
+		if !strings.Contains(RoleNames(), role) {
+			t.Errorf("RoleNames %q leaves out %s", RoleNames(), role)
+		}
 	}
 }
 

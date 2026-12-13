@@ -20,9 +20,9 @@ type Agents struct {
 	Reading
 }
 
-// Agent is an Agent with its live sessions: its main session first, then its
-// request sessions and its workers, then the sessions in its repositories that
-// name no Agent; each in the order they started.
+// Agent is an Agent with its live sessions in the order of their roles
+// (kalfa.RoleRank), those in its repositories that name no Agent last; of one
+// role in the order they started.
 type Agent struct {
 	kalfa.Agent
 	Sessions []AgentSession `json:"sessions"`
@@ -31,8 +31,8 @@ type Agent struct {
 // AgentSession is a live session of an Agent.
 type AgentSession struct {
 	ID string `json:"id"`
-	// Role is kalfa.RoleMain, kalfa.RoleRequest or kalfa.RoleWorker; none for a session that
-	// works in one of the Agent's repositories and names no Agent.
+	// Role is one of kalfa's roles (kalfa.RoleMain and the others); none for a
+	// session that works in one of the Agent's repositories and names no Agent.
 	Role string `json:"role,omitempty"`
 }
 

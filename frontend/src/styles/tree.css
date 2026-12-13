@@ -5,10 +5,10 @@
 .atree .rail { padding-inline: var(--space-xs); }
 .atree .ag-groups { --ground: var(--color-paper-2); --line: var(--color-rule-strong); margin-top: var(--space-sm); padding: 0 var(--space-xs) var(--space-md); }
 .atree .ag-group + .ag-group { margin-top: var(--space-lg); }
-.atree .gh, .atree .gr, .atree .gsub { position: relative; width: auto; margin-inline: 10px 0; border-radius: var(--radius-ctl); transition: background-color var(--dur-micro) var(--ease-out); }
-.atree .gh:hover, .atree .gr:hover, .atree .gsub.thread:hover { background: var(--color-paper-3); }
+.atree .gh, .atree .gr, .atree .gsub, .atree .gsent { position: relative; width: auto; margin-inline: 10px 0; border-radius: var(--radius-ctl); transition: background-color var(--dur-micro) var(--ease-out); }
+.atree .gh:hover, .atree .gr:hover, .atree .gsub.thread:hover, .atree .gsent:hover { background: var(--color-paper-3); }
 .atree .gh.here, .atree .gr.here, .atree .gsub.here { background: var(--color-paper-4); }
-.atree :is(.to-main, .gr, .gsub, .rp):focus-visible { outline-offset: -2px; }
+.atree :is(.to-main, .gr, .gsub, .gsent, .rp):focus-visible { outline-offset: -2px; }
 
 /* The header: the Agent's name with what its sessions do, then its main session. */
 .atree .to-main {
@@ -47,15 +47,23 @@
 .atree .gr .state.waiting { margin-inline: 0; }
 .atree .gr.here { color: var(--color-ink); }
 .atree .gr .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.atree .gr .end, .atree .gsub .end, .atree .gtopic .end { margin-left: auto; flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-faint); font-size: var(--text-xs); }
+.atree :is(.gr, .gsub, .gsent, .gtopic) .end { margin-left: auto; flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-faint); font-size: var(--text-xs); }
 .atree :is(.gr, .gsub) .gresult + .end { margin-left: 0; }
 .atree .gr.done .name, .atree .gr.done .state { opacity: 0.5; }
+
+/* An orchestrator: its row is the heading of its branch. */
+.atree .gbranch.led { padding-top: 3px; }
+.atree .gr.lead { color: var(--color-ink); }
+.atree .gr.lead .name { font-weight: 600; }
+/* A thread it sent: a small line that leaves the branch with an arrow in the place of a mark. */
+.atree .gsent { display: flex; align-items: center; gap: 8px; width: calc(100% - 10px); min-height: 22px; padding: 0 10px 0 20px; color: var(--color-muted); font-size: var(--text-xs); }
+.atree .gsent > svg { flex: none; width: 12px; height: 12px; color: var(--color-faint); }
 
 /* A heading: a thread the Agent received, or the Operator's own sessions. */
 .atree .gsub { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 4px 10px 0 34px; color: var(--color-muted); font-size: var(--text-xs); }
 .atree .gsub.thread { width: calc(100% - 10px); }
-.atree .gsub .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.atree .gsub b { margin-right: 2px; color: var(--color-ink-2); font-weight: 600; }
+.atree :is(.gsub, .gsent) .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atree :is(.gsub, .gsent) b { margin-right: 2px; color: var(--color-ink-2); font-weight: 600; }
 .atree .end.held { color: var(--color-waiting); font-weight: 600; }
 .atree .gsub.here .t { color: var(--color-accent); }
 
@@ -71,12 +79,18 @@
 .atree .gh .state, .atree .gr .state { position: relative; z-index: 1; }
 .atree .ag-group:not(.folders) { --stop: 7px; }
 .atree .ag-group.open:not(.folders, .bare) .gh::after { content: ""; position: absolute; left: 9px; top: 44px; bottom: -2px; width: 2px; background: var(--line); }
-.atree .ag-group:not(.folders) .gr::before {
+.atree .ag-group:not(.folders) :is(.gr, .gsent)::before {
   content: ""; position: absolute; left: 9px; top: 0; bottom: 0; width: 2px;
   background: linear-gradient(var(--line), var(--line)) top / 2px calc(50% - var(--stop)) no-repeat, linear-gradient(var(--line), var(--line)) bottom / 2px calc(50% - var(--stop)) no-repeat;
 }
-.atree .ag-group:not(.folders) .gr.last::before { background: linear-gradient(var(--line), var(--line)) top / 2px calc(50% - var(--stop)) no-repeat; }
-.atree .ag-group:not(.folders) .gr.d1::before { left: 25px; }
+.atree .ag-group:not(.folders) :is(.gr, .gsent).last::before { background: linear-gradient(var(--line), var(--line)) top / 2px calc(50% - var(--stop)) no-repeat; }
+.atree .ag-group:not(.folders) :is(.gr.d1, .gsent)::before { left: 25px; }
+/* The branch of an orchestrator begins at its mark: from the spine to it, then down. */
+.atree .ag-group:not(.folders) .gr.lead::before {
+  left: 10px; width: 17px;
+  background: linear-gradient(var(--line), var(--line)) left / calc(16px - var(--stop)) 2px no-repeat, linear-gradient(var(--line), var(--line)) bottom right / 2px calc(50% - var(--stop)) no-repeat;
+}
+.atree .ag-group:not(.folders) .gr.lead.last::before { background: linear-gradient(var(--line), var(--line)) left / calc(16px - var(--stop)) 2px no-repeat; }
 .atree .ag-group:not(.folders) .gr:is(.waits, .here) { --stop: 9px; }
 .atree .gbranch { position: relative; }
 .atree .gbranch::before { content: ""; position: absolute; z-index: 1; left: 19px; top: 0; bottom: 0; width: 2px; background: var(--line); }

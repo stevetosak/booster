@@ -47,6 +47,9 @@ func outlines(g Group) map[string]string {
 	add("main", g.Main)
 	add("workers", outline(g.Workers))
 	add("yours", outline(g.Yours))
+	for _, o := range g.Orchestrators {
+		add(o.ID, strings.TrimSpace(outline(o.Started)+" → "+strings.Join(o.Sent, " ")))
+	}
 	for _, t := range g.Threads {
 		add(t.ID, strings.TrimSpace(t.Session+": "+outline(t.Workers)))
 	}
@@ -66,6 +69,12 @@ func thread(id, from, to string, taker, asker, receiver *kalfa.HostSession) kalf
 			Receiver *kalfa.HostSession `json:"receiver,omitempty"`
 		}{asker, receiver}
 	}
+	return r
+}
+
+// by makes s the session that sent r.
+func by(s *kalfa.HostSession, r kalfa.Request) kalfa.Request {
+	r.From.Session = s
 	return r
 }
 
@@ -102,7 +111,7 @@ func in(s session.Info, dir string) session.Info {
 }
 
 func TestTheTreeShowsWhoStartedWhat(t *testing.T) {
-	const worker, request, main = kalfa.RoleWorker, kalfa.RoleRequest, kalfa.RoleMain
+	const worker, request, main, orchestrator = kalfa.RoleWorker, kalfa.RoleRequest, kalfa.RoleMain, kalfa.RoleOrchestrator
 	for _, c := range []struct {
 		name     string
 		sessions []session.Info
@@ -196,6 +205,28 @@ func TestTheTreeShowsWhoStartedWhat(t *testing.T) {
 			want:     map[string]string{"workers": "w"},
 		},
 		{
+			name:     "an orchestrator is a branch of its own, whoever started it, over its workers",
+			sessions: []session.Info{of("m", main, ""), of("o", orchestrator, "m"), of("w", worker, "o"), of("deep", "", "w"), of("w2", worker, "m"), of("o2", orchestrator, ""), of("o3", orchestrator, "w2"), of("o4", orchestrator, "o")},
+			want:     map[string]string{"main": "m", "workers": "w2", "o": "w(deep) →", "o2": "→", "o3": "→", "o4": "→"},
+		},
+		{
+			name:     "a worker whose orchestrator ended stays a worker",
+			sessions: []session.Info{of("m", main, ""), of("w", worker, "o")},
+			want:     map[string]string{"main": "m", "workers": "w"},
+		},
+		{
+			name:     "a thread that an orchestrator sent itself stands under both",
+			sessions: []session.Info{of("o", orchestrator, ""), of("q", request, "")},
+			threads:  []kalfa.Request{by(booster("o"), thread("r-1", "kalfa", "kalfa", nil, nil, booster("q")))},
+			want:     map[string]string{"o": "→ r-1", "r-1": "q:"},
+		},
+		{
+			name:     "an orchestrator of an Agent that is gone is no Agent's",
+			sessions: []session.Info{{ID: "o", Dir: "/src/kalfa", KalfaAgent: "retired", KalfaRole: orchestrator}, {ID: "w", Dir: "/src/kalfa", KalfaAgent: "retired", KalfaRole: worker, StartedBy: "o"}},
+			want:     map[string]string{},
+			folders:  "o(w)",
+		},
+		{
 			name:     "no Agent owns it",
 			sessions: []session.Info{{ID: "tmp", Dir: "/tmp"}, {ID: "sub", Dir: "/tmp", StartedBy: "tmp"}, of("gone", main, ""), {ID: "retired", Dir: "/src/kalfa", KalfaAgent: "retired", KalfaRole: main}},
 			want:     map[string]string{"main": "gone"},
@@ -257,6 +288,66 @@ func TestANodeNamesItsWork(t *testing.T) {
 	}
 }
 
+// TestAnOrchestratorNamesTheThreadsItSent: a thread has a line under the
+// orchestrator that sent it, and stays under the Agent that received it.
+func TestAnOrchestratorNamesTheThreadsItSent(t *testing.T) {
+	w := treeWorld(
+		of("m", kalfa.RoleMain, ""), of("o", kalfa.RoleOrchestrator, "m"), of("o2", kalfa.RoleOrchestrator, "m"), of("w", kalfa.RoleWorker, "o"),
+		session.Info{ID: "i", Dir: "/src/infra", KalfaAgent: "infra", KalfaRole: kalfa.RoleMain},
+		session.Info{ID: "q", Dir: "/src/infra", KalfaAgent: "infra", KalfaRole: kalfa.RoleRequest},
+	)
+	done := by(booster("o"), thread("done", "kalfa", "infra", nil, nil, nil))
+	done.Status = "done"
+	w.kalfa.requests = []kalfa.Request{
+		by(booster("o"), thread("first", "kalfa", "infra", nil, nil, booster("q"))),
+		by(booster("o2"), thread("other", "kalfa", "infra", nil, nil, nil)),
+		by(booster("o"), thread("second", "kalfa", "infra", booster("i"), nil, nil)),
+		done,
+		by(booster("o"), thread("lost", "kalfa", "retired", nil, nil, nil)), // no Agent has it
+		by(&kalfa.HostSession{Host: "herdr", ID: "o"}, thread("elsewhere", "kalfa", "infra", nil, nil, nil)),
+		by(booster("m"), thread("main's", "kalfa", "infra", nil, nil, nil)), // only an orchestrator gets lines
+		by(booster("w"), thread("worker's", "kalfa", "infra", nil, nil, nil)),
+		thread("no session", "kalfa", "infra", nil, nil, nil),
+	}
+	got := w.tree(t)
+	if o, want := outlines(got.Agents[1]), map[string]string{"main": "m", "o": "w → first second", "o2": "→ other"}; !reflect.DeepEqual(o, want) {
+		t.Errorf("the Agent that asks:\n got %v\nwant %v", o, want)
+	}
+	want := map[string]string{"main": "i", "first": "q:", "second": "i:", "other": ":", "elsewhere": ":", "main's": ":", "worker's": ":", "no session": ":"}
+	if o := outlines(got.Agents[0]); !reflect.DeepEqual(o, want) {
+		t.Errorf("the Agent that is asked:\n got %v\nwant %v", o, want)
+	}
+}
+
+// TestAnOrchestratorsTaskNamesItsSession: the branch of its checkout, the main
+// one, says nothing of its Task.
+func TestAnOrchestratorsTaskNamesItsSession(t *testing.T) {
+	onMain := kalfa.Task{ID: "on-main", Branch: "main", Status: kalfa.StatusOpen}
+	named := func(id, status string, s *kalfa.HostSession) kalfa.Task {
+		return kalfa.Task{ID: id, Status: status, Closed: "2026-12-01", Starter: booster("m"), Session: s}
+	}
+	for _, c := range []struct {
+		name  string
+		tasks []kalfa.Task
+		want  string
+	}{
+		{"its Task, and not the one of the branch", []kalfa.Task{onMain, named("other", kalfa.StatusOpen, booster("o2")), named("own", kalfa.StatusOpen, booster("o"))}, "own"},
+		{"also once it is closed", []kalfa.Task{onMain, named("own", kalfa.StatusClosed, booster("o"))}, "own"},
+		{"none from an older kalfa", []kalfa.Task{onMain, named("own", kalfa.StatusOpen, nil)}, ""},
+		{"none of another host's session", []kalfa.Task{named("own", kalfa.StatusOpen, &kalfa.HostSession{Host: "herdr", ID: "o"})}, ""},
+	} {
+		w := treeWorld(of("m", kalfa.RoleMain, ""), of("o", kalfa.RoleOrchestrator, "m"))
+		w.kalfa.tasks = map[string][]kalfa.Task{"/src/kalfa": c.tasks}
+		g, got := w.tree(t).Agents[1], ""
+		if o := g.Orchestrators[0]; o.Task != nil {
+			got = o.Task.ID
+		}
+		if got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
 func TestAnAgentNamesItsRepositories(t *testing.T) {
 	w := treeWorld()
 	w.kalfa.problems = map[string][]string{"agents /home/op": {"agents.yaml: x"}}
@@ -315,7 +406,7 @@ func TestAnEmptyTreeHasNoNullInJSON(t *testing.T) {
 func TestEachSessionIsInTheTreeOnce(t *testing.T) {
 	sessions := []session.Info{{ID: "sh", Kind: session.KindShell, Dir: "/src/kalfa"}}
 	for _, agent := range []string{"", "kalfa", "infra", "retired"} {
-		for _, role := range []string{"", kalfa.RoleMain, kalfa.RoleRequest, kalfa.RoleWorker} {
+		for _, role := range []string{"", kalfa.RoleMain, kalfa.RoleOrchestrator, kalfa.RoleRequest, kalfa.RoleWorker} {
 			for i, dir := range []string{"/src/kalfa", "/src/booster-feat", "/tmp"} {
 				by := sessions[i*(len(sessions)-1)/2].ID // the shell, one in the middle, the last one
 				sessions = append(sessions, session.Info{ID: fmt.Sprintf("s%d", len(sessions)), Dir: dir, KalfaAgent: agent, KalfaRole: role, StartedBy: by})
@@ -337,6 +428,9 @@ func TestEachSessionIsInTheTreeOnce(t *testing.T) {
 			seen[g.Main]++
 		}
 		count(g.Workers, seen)
+		for _, o := range g.Orchestrators {
+			count([]Node{o.Node}, seen)
+		}
 		count(g.Yours, seen)
 	}
 	for _, s := range sessions {

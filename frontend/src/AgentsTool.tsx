@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FolderGit2, Inbox, RotateCw } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FolderGit2, Inbox, RotateCw } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import type { AgentsTree, Core, Session, TreeRepository, WaitingResult } from "./core";
 import { keepFocus, takeKey } from "./input";
@@ -10,7 +10,7 @@ import { newIn, newOf, type Results } from "./results";
 import { Skeleton } from "./Skeleton";
 import { ViewFrame, type FrameOf } from "./Slots";
 import { StateMark } from "./StateMark";
-import { footOf, isHeld, repositoryName, type Count, type TreeBranch, type TreeGroup, type TreeRow, type TreeView } from "./tree";
+import { footOf, isHeld, repositoryName, rowsOf, type Count, type ThreadLine, type TreeBranch, type TreeGroup, type TreeRow, type TreeView } from "./tree";
 import { TreeCard, type CardOf } from "./TreeCard";
 import { useTreeCard } from "./useTreeCard";
 import { heldOf } from "./waiting";
@@ -21,7 +21,7 @@ export const foldersGroup = " folders";
 /** The session has a row or a header on the screen, where its name can be a field; one on a thread has only the thread's heading. */
 export function hasRow(view: TreeView | null, folded: ReadonlySet<string>, id: string): boolean {
   const among = (rows: readonly TreeRow[]) => rows.some((r) => r.session.id === id);
-  const inGroup = (g: TreeGroup) => g.main?.session.id === id || (!folded.has(g.agent.name) && (among(g.line) || g.branches.some((b) => among(b.rows))));
+  const inGroup = (g: TreeGroup) => g.main?.session.id === id || (!folded.has(g.agent.name) && (among(g.line) || g.branches.some((b) => among(rowsOf(b)))));
   return !!view && (view.groups.some(inGroup) || (!folded.has(foldersGroup) && among(view.folders.rows)));
 }
 
@@ -69,8 +69,9 @@ interface Props extends PlaceRowsProps {
 /**
  * The Agents tree: a group per kalfa Agent, whose header is its main session,
  * or starts one when the Agent has none.
- * The spine runs from there through the sessions it started; each thread the
- * Agent received and the Operator's own sessions branch off at their heading.
+ * The spine runs from there through the sessions it started; each orchestrator
+ * with its workers and the threads it sent, each thread the Agent received and
+ * the Operator's own sessions branch off at their heading.
  * A group ends with the Agent's repositories, and the tree with Folders. What
  * a row does not say is in its card, on hover and on focus. A click leaves the
  * keys where they are, and a right click opens the session's menu.
@@ -136,15 +137,15 @@ export function AgentsTool(p: Props) {
   const cardOf = (key: string): CardOf | null => {
     const [kind, id] = [key.slice(0, 1), key.slice(2)];
     if (kind === "t") {
-      const branch = view?.groups.flatMap((g) => g.branches).find((b) => b.key === id);
-      const thread = branch?.thread;
+      const lines = view?.groups.flatMap((g) => g.branches).flatMap((b) => [b, ...b.sent]);
+      const thread = lines?.find((l) => l.key === id)?.thread;
       if (!thread) return null;
       const session = thread.session ? live.find((s) => s.id === thread.session) : undefined;
       return { thread, row: session && { session, node: { id: session.id, role: session.kalfaRole, started: [] }, end: "", done: false } };
     }
     const groups = view?.groups ?? [];
     const agent = groups.find((g) => g.main?.session.id === id);
-    const row = agent?.main ?? [...groups.flatMap((g) => [...g.line, ...g.branches.flatMap((b) => b.rows)]), ...(view?.folders.rows ?? [])].find((r) => r.session.id === id);
+    const row = agent?.main ?? [...groups.flatMap((g) => [...g.line, ...g.branches.flatMap(rowsOf)]), ...(view?.folders.rows ?? [])].find((r) => r.session.id === id);
     return row ? { agent: agent?.agent, row } : null;
   };
   const shown = card.at && tree && cardOf(card.at.key);
@@ -156,12 +157,14 @@ export function AgentsTool(p: Props) {
   };
   const field = (s: Session) => <NameField session={s} onEnd={(name) => p.onRenamed(s.id, name)} />;
 
-  const row = (r: TreeRow, depth: 0 | 1, last: boolean): ReactNode => {
+  /** A session's row: on the spine, or a step in on a branch; there an orchestrator's is the heading. */
+  const row = (r: TreeRow, on: "spine" | "branch" | "lead", last: boolean): ReactNode => {
     const state = sessionState(r.session);
     const here = r.session.id === current;
+    const place = words("gr", on !== "spine" && "d1", on === "lead" && "lead", last && "last", state === "waiting" && "waits", here && "here");
     if (r.session.id === renaming) {
       return (
-        <div key={r.session.id} className={words("gr", depth === 1 && "d1", last && "last", state === "waiting" && "waits", here && "here")}>
+        <div key={r.session.id} className={place}>
           <StateMark state={state} bare />
           {field(r.session)}
         </div>
@@ -171,7 +174,7 @@ export function AgentsTool(p: Props) {
       <button
         key={r.session.id}
         type="button"
-        className={words("gr", depth === 1 && "d1", last && "last", r.done && "done", state === "waiting" && "waits", here && "here")}
+        className={words(place, r.done && "done")}
         data-nav
         data-card={`s:${r.session.id}`}
         aria-current={here}
@@ -187,35 +190,69 @@ export function AgentsTool(p: Props) {
     );
   };
 
+  const threadButton = ({ key, target }: ThreadLine, className: string, here: boolean, says: ReactNode) => (
+    <button
+      key={key}
+      type="button"
+      className={className}
+      data-nav
+      data-card={`t:${key}`}
+      aria-current={here}
+      aria-describedby={card.at?.key === `t:${key}` ? cardId : undefined}
+      onClick={() => target && p.onSession(target.id)}
+      onContextMenu={menu(target?.id)}
+    >
+      {says}
+    </button>
+  );
+
+  /** The heading of a thread that the Agent received, which stands for the session on it. */
+  const threadHead = (l: ThreadLine, alone: boolean): ReactNode => {
+    const { thread, target } = l;
+    const here = !!thread.session && thread.session === current;
+    return threadButton(
+      l,
+      words("gsub thread", alone && "alone", here && "here"),
+      here,
+      <>
+        <span className="t">
+          <b>{thread.from.agent}</b> {thread.summary}
+        </span>
+        {thread.session && <ResultMark of={newIn(results, thread.session)} />}
+        {isHeld(thread) ? held : thread.session && target && isStuck(target) && stuck}
+      </>,
+    );
+  };
+
+  /** A thread that an orchestrator sent: only a way there. The session on it, and what it says of itself, is under its own Agent. */
+  const sentLine = (l: ThreadLine, last: boolean): ReactNode =>
+    threadButton(
+      l,
+      words("gsent", last && "last"),
+      false,
+      <>
+        <ArrowRight />
+        <span className="t">
+          <span className="visually-hidden">Asked </span>
+          <b>{l.thread.to}</b> {l.thread.summary}
+        </span>
+        {isHeld(l.thread) && held}
+      </>,
+    );
+
   const branch = (b: TreeBranch, last: boolean): ReactNode => {
-    const { thread, target } = b;
-    const here = !!thread?.session && thread.session === current;
-    const key = `t:${b.key}`;
+    const { thread, lead, rows, sent } = b;
     return (
-      <div key={b.key} className={words("gbranch", last && "last")}>
-        {thread ? (
-          <button
-            type="button"
-            className={words("gsub thread", b.rows.length === 0 && "alone", here && "here")}
-            data-nav
-            data-card={key}
-            aria-current={here}
-            aria-describedby={card.at?.key === key ? cardId : undefined}
-            onClick={() => target && p.onSession(target.id)}
-            onContextMenu={menu(target?.id)}
-          >
-            <span className="t">
-              <b>{thread.from.agent}</b> {thread.summary}
-            </span>
-            {thread.session && <ResultMark of={newIn(results, thread.session)} />}
-            {isHeld(thread) ? <span className="end held">waits</span> : thread.session && target && isStuck(target) && stuck}
-          </button>
-        ) : (
+      <div key={b.key} className={words("gbranch", lead && "led", last && "last")}>
+        {lead && row(lead, "lead", rows.length + sent.length === 0)}
+        {thread && threadHead({ ...b, thread }, rows.length === 0)}
+        {!lead && !thread && (
           <div className="gsub">
             <span className="t">Yours</span>
           </div>
         )}
-        {b.rows.map((r, i) => row(r, 1, i === b.rows.length - 1))}
+        {rows.map((r, i) => row(r, "branch", sent.length === 0 && i === rows.length - 1))}
+        {sent.map((l, i) => sentLine(l, i === sent.length - 1))}
       </div>
     );
   };
@@ -286,7 +323,7 @@ export function AgentsTool(p: Props) {
         )}
         {open && (
           <div className="grows">
-            {line.map((r, i) => row(r, 0, branches.length === 0 && i === line.length - 1))}
+            {line.map((r, i) => row(r, "spine", branches.length === 0 && i === line.length - 1))}
             {branches.map((b, i) => branch(b, i === branches.length - 1))}
             {agent.repositories.length > 0 && <Repositories list={agent.repositories} onOpen={p.onRepository} />}
           </div>
@@ -300,7 +337,7 @@ export function AgentsTool(p: Props) {
     rows.length > 0 && (
       <section className={words("ag-group folders", folded.has(foldersGroup) ? "folded" : "open")} aria-label="Folders: the sessions that no Agent owns">
         {header(foldersGroup, "Folders", !folded.has(foldersGroup), count, null, null, { onClick: () => fold(foldersGroup) })}
-        {!folded.has(foldersGroup) && <div className="grows">{rows.map((r) => row(r, 0, false))}</div>}
+        {!folded.has(foldersGroup) && <div className="grows">{rows.map((r) => row(r, "spine", false))}</div>}
       </section>
     );
 
@@ -355,6 +392,8 @@ export function AgentsTool(p: Props) {
 /** A prompt waits in the session until the Operator sends or clears their text, or closes a menu. */
 const isStuck = (s: Session) => !!heldOf(s)?.yours;
 const stuck = <span className="end held">prompt waits</span>;
+/** A thread waits for the Operator's release. */
+const held = <span className="end held">waits</span>;
 
 /** Results that the Operator has not seen, with their number when there are more. */
 function ResultMark({ of }: { of: Results | null }) {

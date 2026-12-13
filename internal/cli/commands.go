@@ -372,7 +372,7 @@ func runNew(e env, args []string) error {
 	kind := flags.String("kind", string(session.KindShell), "claude, pi or shell")
 	dir := flags.String("dir", homeDir(), "working folder")
 	agent := flags.String("agent", "", "the kalfa Agent the session works for")
-	role := flags.String("role", "", "the session's role for its Agent: main or worker")
+	role := flags.String("role", "", "the session's role for its Agent: "+kalfa.RoleNames())
 	prompt := flags.String("prompt", "", "the agent's first prompt")
 	if err := parse(flags, args); err != nil {
 		return err

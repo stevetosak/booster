@@ -10,21 +10,33 @@ export interface TreeRow {
   node: TreeNode;
   /** Its one word at the end: the repository, when it is not the Agent's store. */
   end: string;
-  /** A worker that closed its Task: it dims until its session closes, unless it works again. */
+  /** A worker or an orchestrator that closed its Task: it dims until its session closes, unless it works again. */
   done: boolean;
 }
 
-/** A heading that branches off the main line, and its sessions: a thread the Agent received, or the Operator's own sessions. */
-export interface TreeBranch {
+/** A request thread as one line: its heading under the Agent that received it, or the line under the orchestrator that sent it. */
+export interface ThreadLine {
+  /** Of this line: a thread can have both. */
   key: string;
-  /** None for the Operator's own sessions. */
-  thread?: TreeThread;
+  thread: TreeThread;
   /** The live session on the thread, for which the heading stands. */
   session?: Session;
-  /** Where a click on the thread goes: its session, else the Agent's main one. */
+  /** Where a click goes: that session, else the main one of the Agent that received the thread. */
   target?: Session;
-  rows: TreeRow[];
 }
+
+/** A heading that branches off the main line, and its sessions: an orchestrator, a thread the Agent received, or, with neither, the Operator's own sessions. */
+export interface TreeBranch extends Partial<ThreadLine> {
+  key: string;
+  /** The orchestrator, whose row is the heading. */
+  lead?: TreeRow;
+  rows: TreeRow[];
+  /** The live threads that the orchestrator sent. */
+  sent: ThreadLine[];
+}
+
+/** The sessions of a branch that have a row, the orchestrator first. */
+export const rowsOf = (b: TreeBranch): TreeRow[] => (b.lead ? [b.lead, ...b.rows] : b.rows);
 
 /** What the end of a header says: the sessions that wait, else those that work, else how many are idle. */
 export interface Count {
@@ -72,20 +84,33 @@ export function treeView(tree: AgentsTree, live: readonly Session[]): TreeView {
     const own = session ? [{ session, node, end: placeName(session, store), done: isDone(session, node) }] : [];
     return [...own, ...node.started.flatMap((n) => rowOf(n, store))];
   };
+  const threadLines = new Map(
+    tree.agents.flatMap((a) =>
+      a.threads.map((thread): [string, ThreadLine] => {
+        const session = byId.get(thread.session ?? "");
+        return [thread.id, { key: thread.id, thread, session, target: session ?? byId.get(a.main ?? "") }];
+      }),
+    ),
+  );
   const groups = tree.agents.map((agent): TreeGroup => {
     const store = agent.repositories.find((r) => r.key === agent.store)?.project;
     const rows = (nodes: TreeNode[]) => nodes.flatMap((n) => rowOf(n, store));
     const main = agent.main ? rowOf({ id: agent.main, role: "main", started: [] }, store)[0] : undefined;
-    const line = rows(agent.workers);
-    const threads = agent.threads.map((t): TreeBranch => {
-      const session = byId.get(t.session ?? "");
-      return { key: t.id, thread: t, session, target: session ?? main?.session, rows: rows(t.workers) };
-    });
+    const orchestrators = agent.orchestrators ?? [];
+    // With its orchestrator gone a worker is one like the others.
+    const line = rows([...agent.workers, ...orchestrators.filter((o) => !byId.has(o.id))]);
+    const led = orchestrators
+      .filter((o) => byId.has(o.id))
+      .map((o): TreeBranch => {
+        const [lead, ...own] = rowOf(o, store);
+        return { key: o.id, lead, rows: own, sent: o.sent.flatMap((id) => threadLines.get(id) ?? []).map((l) => ({ ...l, key: `sent ${l.key}` })) };
+      });
+    const threads = agent.threads.map((t): TreeBranch => ({ ...threadLines.get(t.id)!, rows: rows(t.workers), sent: [] }));
     const yours = rows(agent.yours);
-    const branches = [...threads, ...(yours.length > 0 ? [{ key: "yours", rows: yours }] : [])];
-    // The sessions on the threads have no row: the heading stands for them.
+    const branches = [...led, ...threads, ...(yours.length > 0 ? [{ key: "yours", rows: yours, sent: [] }] : [])];
+    // The sessions on the threads have no row: the heading stands for them, and a sent thread's is of its own Agent.
     const heads = threads.flatMap((b) => b.session ?? []);
-    const listed = [...line, ...branches.flatMap((b) => b.rows)].filter((r) => !r.done).map((r) => r.session);
+    const listed = [...line, ...branches.flatMap(rowsOf)].filter((r) => !r.done).map((r) => r.session);
     const others = new Map([...heads, ...listed].map((s) => [s.id, s]));
     if (main) others.delete(main.session.id);
     return { agent, main, line, branches, count: countOf(main?.session, [...others.values()]) };
@@ -102,7 +127,7 @@ function placeName(s: Session, store: string | undefined): string {
 
 function isDone(s: Session, node: TreeNode): boolean {
   const state = s.status?.state;
-  return node.role === "worker" && node.task?.status === "closed" && state !== "working" && state !== "waiting";
+  return (node.role === "worker" || node.role === "orchestrator") && node.task?.status === "closed" && state !== "working" && state !== "waiting";
 }
 
 /** The main session shows its own state in the header, so it counts where it waits or works, and not among the idle ones. */
@@ -134,13 +159,14 @@ export function starterOf(row: TreeRow, tree: AgentsTree, live: readonly Session
     const t = threads.find((t) => t.session === session.id || t.id === node.thread);
     if (t) return { who: `the thread from ${t.from.agent} to ${t.to}`, what: t.summary };
   }
-  if (!session.startedBy) return { who: node.role === "worker" ? "kalfa" : "you" };
+  if (!session.startedBy) return { who: node.role === "worker" || node.role === "orchestrator" ? "kalfa" : "you" };
   const starter = live.find((s) => s.id === session.startedBy);
   if (!starter) return { who: "a session that ended" };
   if (starter.kind === "shell") return { who: "you", what: "from a shell" };
   const thread = threads.find((t) => t.session === starter.id);
   if (thread && starter.kalfaRole === "request") return { who: `${thread.to}'s request session`, what: thread.summary };
   if (starter.kalfaRole === "main") return { who: `${starter.kalfaAgent}'s main session`, what: tabTitle(starter) };
+  if (starter.kalfaRole === "orchestrator") return { who: `${starter.kalfaAgent}'s orchestrator`, what: tabTitle(starter) };
   return { who: "the session", what: tabTitle(starter) };
 }
 

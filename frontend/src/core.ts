@@ -269,8 +269,8 @@ export interface Board {
   personal: Reading & { deferred: BoardDeferred[] };
 }
 
-/** A session's role for its Agent: its main session, a request session (one per thread) or a worker. */
-export type AgentRole = "main" | "request" | "worker";
+/** A session's role for its Agent: its main session, an orchestrator (which holds work with several parts together), a request session (one per thread) or a worker. */
+export type AgentRole = "main" | "orchestrator" | "request" | "worker";
 
 /** kalfa's Agents with their sessions by who started what, then the sessions no Agent owns. It names sessions by id; the feed has what each does. */
 export interface AgentsTree extends Reading {
@@ -290,6 +290,8 @@ export interface TreeAgent {
   main?: string;
   /** The sessions that its main session started. */
   workers: TreeNode[];
+  /** Its orchestrators, whoever started them; none from a core older than them. */
+  orchestrators?: TreeOrchestrator[];
   /** The live request threads it received. */
   threads: TreeThread[];
   /** The sessions the Operator started. */
@@ -342,11 +344,16 @@ export interface ThreadEvent {
 export interface TreeNode {
   id: string;
   role?: AgentRole;
-  /** Its checkout's Task: an open one, and for a worker also the one it closed. */
+  /** Its checkout's Task: an open one, and for a worker also the one it closed. An orchestrator's is the one that names it. */
   task?: TreeTask;
   /** The thread of a request session that works for the asking side. */
   thread?: string;
   started: TreeNode[];
+}
+
+/** An orchestrator, with the workers it started and the live request threads it sent, by their ids: each stands under the Agent that received it. */
+export interface TreeOrchestrator extends TreeNode {
+  sent: string[];
 }
 
 /** A Task as kalfa lists it; the Board adds the checkout and its sessions. */

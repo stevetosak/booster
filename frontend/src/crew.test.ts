@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Session } from "./core";
 import { agentToOpen, checkoutsOf, crewOf, membersOf, seatOf, type Crew } from "./crew";
-import { agent, node, project, session, thread, tree } from "./fixtures";
+import { agent, node, orchestrator, project, session, thread, tree } from "./fixtures";
 import { groupsOf } from "./model";
 import { treeView } from "./tree";
 
@@ -28,6 +28,15 @@ const short = (c: Crew) => `${c.agent?.name ?? "-"}/${c.main?.id ?? "-"}: ${c.ot
 describe("the crew of the agents' room", () => {
   test("is the Agent's, in the tree's order, with the session on a thread at its heading", () => {
     for (const id of ["m", "w", "q", "t", "y"]) expect(short(crew(id))).toBe("infra/m: w q t y");
+  });
+
+  test("has an orchestrator and its workers between the main session's workers and the threads, and not the sessions it asked", () => {
+    const all = ["m@infra:idle", "w@infra:idle", "o@infra:waiting", "ow@infra:idle", "q@infra:idle", "d@doma:idle"].map(session);
+    const asks = agent("infra", { main: "m", workers: [node("w")], orchestrators: [orchestrator("o", { started: [node("ow")], sent: ["r2"] })], threads: [thread("r1", { session: "q" })] });
+    const v = treeView(tree([asks, agent("doma", { threads: [thread("r2", { to: "doma", session: "d" })] })]), all);
+    const of = (id: string) => short(crewOf(v, null, all.find((s) => s.id === id)!));
+    for (const id of ["m", "o", "ow"]) expect(of(id)).toBe("infra/m: w o ow q");
+    expect(of("d")).toBe("doma/-: d");
   });
 
   test("of a Project with no session is the owner's of the Project", () => {

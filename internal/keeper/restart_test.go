@@ -205,6 +205,32 @@ func TestARestartWhileOneIsDown(t *testing.T) {
 	check(t, "an hour later", c.Keep(ctx), "infra@"+filepath.Join(m.dir, "infra"))
 }
 
+// TestAnOrchestratorIsNoMainSession: the next core has it with its role, as it
+// has a worker; but it opens no Agent, and one that ends is not started again.
+func TestAnOrchestratorIsNoMainSession(t *testing.T) {
+	m := newMachine(t, "infra")
+	c := m.start()
+	o, err := c.Create(session.Spec{Kind: session.KindClaude, Dir: filepath.Join(m.dir, "infra"), Size: size, KalfaAgent: "infra", KalfaRole: kalfa.RoleOrchestrator})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.settle()
+	want := []string{o.ID + " infra/orchestrator"}
+	same(t, "before the restart", c.list(), want)
+	c.Shutdown()
+	c = m.start()
+	same(t, "after the restart", c.list(), want)
+
+	c.exit(o.ID)
+	c.now = c.now.Add(time.Hour)
+	check(t, "an hour after it ended by itself", c.Keep(ctx))
+	if d := c.DueMains(); len(d) != 0 {
+		t.Errorf("due: %+v", d)
+	}
+	c.Shutdown()
+	same(t, "the next start", m.start().list(), []string{})
+}
+
 // TestAMainSessionThatTheCoreCannotStartIsNotLost: its checkout is away while
 // the core starts, over two cores.
 func TestAMainSessionThatTheCoreCannotStartIsNotLost(t *testing.T) {

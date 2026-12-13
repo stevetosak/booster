@@ -1,7 +1,7 @@
 /** The Activity feed: what waits for the Operator, from the feed, over what an Agent's sessions did, from the core's tree. No DOM, no React. */
 
 import { months } from "./board";
-import type { ActivityActor, ActivityEvent, AgentsTree, Session, ThreadEvent } from "./core";
+import type { ActivityActor, ActivityEvent, AgentRole, AgentsTree, Session, ThreadEvent } from "./core";
 import { kindNames, tabTitle } from "./model";
 import { isHeld, toolText } from "./tree";
 
@@ -98,14 +98,16 @@ function questionOf(agent: string | undefined, s: Session, home: string, now: Da
 
 /**
  * A session in the feed of an Agent: one of another Agent by that Agent, else
- * by its role, where the Agent has one of it, else by its name. With no Agent
- * a role says nothing, so each goes by its name.
+ * by its role, where the Agent has one of it, else by its name; an orchestrator
+ * by both, since the Agent may have several. With no Agent a role says nothing,
+ * so each goes by its name.
  */
 function whoOf(agent: string | undefined, actor: ActivityActor | undefined, live: Session | undefined): string {
   if (agent === undefined) return nameOf(actor, live);
   const of = live?.kalfaAgent ?? actor?.agent;
   if (of && of !== agent) return of;
   const role = live?.kalfaRole ?? actor?.role;
+  if (role === "orchestrator") return `${role} ${nameOf(actor, live)}`;
   return role === "main" || role === "request" ? role : nameOf(actor, live);
 }
 
@@ -129,13 +131,15 @@ function lineOf(agent: string | undefined, e: ActivityEvent, i: number, live: Ma
   }
 }
 
+const startedAs: Record<AgentRole, string> = { main: "a main session", orchestrator: "an orchestrator", request: "a request session", worker: "a worker" };
+
 /** A start, by the session that started it; one started from a shell is the Operator's. */
 function startOf(agent: string | undefined, e: ActivityEvent, session: Session | undefined, live: Map<string, Session>): Pick<Line, "who" | "words" | "what"> {
   const role = session?.kalfaRole ?? e.session?.role;
   const what = nameOf(e.session, session);
   const place = e.place ? ` in ${e.place}` : "";
   if (role === "main") return { who: agent === undefined ? "a main session" : "main", words: `started${place}:`, what };
-  const words = `started ${role === "worker" ? "a worker" : role === "request" ? "a request session" : "a session"}${place}:`;
+  const words = `started ${role ? startedAs[role] : "a session"}${place}:`;
   const by = e.by && live.get(e.by.id);
   if (e.by && (by?.kind ?? e.by.kind) !== "shell") return { who: whoOf(agent, e.by, by), words, what };
   return { who: role ? "kalfa" : "you", words, what };

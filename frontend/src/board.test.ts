@@ -4,7 +4,7 @@ import {
   type BoardView, type Line, type Row,
 } from "./board";
 import type { AgentsTree, Board, BoardPlan, BoardProject } from "./core";
-import { agent, boardTask as task, node, project as feedProject, session, thread, tree } from "./fixtures";
+import { agent, boardTask as task, node, orchestrator, project as feedProject, session, thread, tree } from "./fixtures";
 import { groupsOf } from "./model";
 
 /** Saturday 12 December 2026, 10:42, on the Operator's clock. */
@@ -132,12 +132,12 @@ describe("Now and Next", () => {
     expect(v.rows.map((r) => r.entries[0].tasks[0].state)).toEqual(["working", "none"]);
   });
 
-  test("every place of the tree gives its mark: a worker, one it started, one on a thread, and Folders", () => {
-    const tasks = ["a", "b", "c", "d"].map((id) => task(id));
-    const [a, b, c, d] = tasks;
-    const agents = tree([agent("p", { workers: [node("sa", { task: a, started: [node("sb", { task: b })] })], threads: [thread("r", { workers: [node("sc", { task: c })] })] })], [node("sd", { task: d })]);
-    const row = rowOf(project("p", { tasks }), { sessions: ["sa@p:working", "sb@p:working", "sc@p:working", "sd:working"], agents });
-    expect(row.entries.map((e) => e.tasks[0].state)).toEqual(["working", "working", "working", "working"]);
+  test("every place of the tree gives its mark: a worker, one it started, one on a thread, an orchestrator, one it started, and Folders", () => {
+    const tasks = ["a", "b", "c", "d", "e", "f"].map((id) => task(id));
+    const [a, b, c, d, e, f] = tasks;
+    const agents = tree([agent("p", { workers: [node("sa", { task: a, started: [node("sb", { task: b })] })], orchestrators: [orchestrator("se", { task: e, started: [node("sf", { task: f })] })], threads: [thread("r", { workers: [node("sc", { task: c })] })] })], [node("sd", { task: d })]);
+    const row = rowOf(project("p", { tasks }), { sessions: ["sa@p:working", "sb@p:working", "sc@p:working", "sd:working", "se@p:working", "sf@p:working"], agents });
+    expect(row.entries.map((e) => e.tasks[0].state)).toEqual(tasks.map(() => "working"));
   });
 
   test("a folded Plan shows the strongest mark of its Tasks, and what they say in its tip", () => {

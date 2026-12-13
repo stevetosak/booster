@@ -18,16 +18,22 @@ const (
 
 	// RoleMain is the Agent's one main session, the Operator's way in to the
 	// Agent, which lives from when they open the Agent until they close it
-	// (internal/keeper); RoleRequest is a session kalfa starts for one request
-	// thread, which works that thread only; RoleWorker is a session a request
-	// session starts for a Task.
-	RoleMain    = "main"
-	RoleRequest = "request"
-	RoleWorker  = "worker"
+	// (internal/keeper); RoleOrchestrator is a session that holds one piece of
+	// the Operator's work with several parts together, through workers of its
+	// own Agent and requests to others; RoleRequest is a session kalfa starts
+	// for one request thread, which works that thread only; RoleWorker is a
+	// session that one of the others starts for a Task.
+	RoleMain         = "main"
+	RoleOrchestrator = "orchestrator"
+	RoleRequest      = "request"
+	RoleWorker       = "worker"
 )
 
 // roles are the roles a session may have, in the order booster shows them.
-var roles = []string{RoleMain, RoleRequest, RoleWorker}
+var roles = []string{RoleMain, RoleOrchestrator, RoleRequest, RoleWorker}
+
+// RoleNames are the roles a session may have, as a text for the Operator.
+func RoleNames() string { return strings.Join(roles, ", ") }
 
 // agentName is the shape of a name in kalfa's Agent registry.
 var agentName = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
@@ -45,14 +51,15 @@ func CheckAgent(name, role string) error {
 		return fmt.Errorf("%q is not an Agent name: lower-case letters, digits and dashes", name)
 	}
 	if role != "" && !slices.Contains(roles, role) {
-		return fmt.Errorf("%q is not a role: %s", role, strings.Join(roles, ", "))
+		// kalfa finds "is not a role" in it, to say that this booster is too old.
+		return fmt.Errorf("%q is not a role: %s", role, RoleNames())
 	}
 	return nil
 }
 
 // RoleRank is a role's place in the order booster shows an Agent's sessions:
-// the main session, the request sessions, the workers, then the sessions with
-// no role.
+// the main session, the orchestrators, the request sessions, the workers, then
+// the sessions with no role.
 func RoleRank(role string) int {
 	if i := slices.Index(roles, role); i >= 0 {
 		return i
