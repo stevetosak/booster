@@ -82,7 +82,7 @@ func TestChildrenOfACore(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			got := childrenOfACore(t, c.instance, c.set)
-			for _, name := range []string{"claude", "pi", "shell", "ask", "gopls", "go", "kalfa"} {
+			for _, name := range []string{"claude", "pi", "shell", "ask", "sort", "gopls", "go", "kalfa"} {
 				if v := got[name]; len(v) != 1 || v[0] != c.children {
 					t.Errorf("%s started with %s %q, want %q", name, noUpdates, v, c.children)
 				}
@@ -116,7 +116,7 @@ func childrenOfACore(t *testing.T, inst string, set bool) map[string][]string {
 		}
 	}
 	note := `note() { echo "$1 ${` + noUpdates + `-unset}" >> "` + started + `"; }` + "\n"
-	script(t, filepath.Join(bin, "claude"), note+"case \" $* \" in *' -p '*) note ask ;; *) note claude; exec cat ;; esac\n")
+	script(t, filepath.Join(bin, "claude"), note+"case \" $* \" in *--no-session-persistence*) note sort ;; *' -p '*) note ask ;; *) note claude; exec cat ;; esac\n")
 	script(t, filepath.Join(bin, "pi"), note+"note pi\nexec cat\n")
 	script(t, filepath.Join(bin, "kalfa"), note+"note kalfa\nexit 1\n")
 	script(t, filepath.Join(bin, "rg"), note+"note rg\nexit 1\n") // 1: no match
@@ -180,6 +180,18 @@ func childrenOfACore(t *testing.T, inst string, set bool) map[string][]string {
 		t.Fatal(err)
 	}
 	_ = ask.Body.Close()
+	// Only the window writes a card and asks for a sort.
+	info, err := core.ReadInfo(paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, call := range [][2]string{{"/api/cards", `{"project":"app","text":"why?"}`}, {"/api/cards/sort", ""}} {
+		resp, err := http.Post("http://"+info.Addr+call[0]+"?token="+info.Token, "application/json", strings.NewReader(call[1]))
+		if err != nil || resp.StatusCode != http.StatusOK {
+			t.Fatalf("%s: %v, %v", call[0], resp, err)
+		}
+		_ = resp.Body.Close()
+	}
 	find, err := overSocket.Get(api + "find?text=x&dir=" + url.QueryEscape(app)) // ripgrep
 	if err != nil {
 		t.Fatal(err)
@@ -201,7 +213,7 @@ func childrenOfACore(t *testing.T, inst string, set bool) map[string][]string {
 				got[name] = append(got[name], value)
 			}
 		}
-		return len(got) == 9
+		return len(got) == 10
 	})
 	return got
 }

@@ -1,0 +1,54 @@
+{
+  "type": "object",
+  "properties": {
+    "cards": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "description": "The card's id, as given." },
+          "title": { "type": "string", "maxLength": 120 },
+          "goal": { "type": "string", "maxLength": 600 },
+          "doneWhen": { "type": "string", "maxLength": 400 },
+          "topic": { "type": "string", "maxLength": 60, "description": "The name of the topic. Leave it out for a card that stands alone." },
+          "later": { "type": "boolean" },
+          "duplicate": {
+            "type": "object",
+            "properties": {
+              "of": { "type": "string", "description": "The id of the card that says the same and stays." },
+              "reason": { "type": "string", "maxLength": 200 }
+            },
+            "required": ["of", "reason"],
+            "additionalProperties": false
+          },
+          "built": {
+            "type": "object",
+            "properties": {
+              "project": { "type": "string", "description": "The Project whose repository has the commit." },
+              "commit": { "type": "string", "description": "The hash of the commit, from its git log." },
+              "reason": { "type": "string", "maxLength": 200 }
+            },
+            "required": ["project", "commit", "reason"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      }
+    },
+    "topics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "maxLength": 60 },
+          "about": { "type": "string", "maxLength": 80 }
+        },
+        "required": ["name", "about"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["cards", "topics"],
+  "additionalProperties": false
+}

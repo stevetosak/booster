@@ -21,6 +21,8 @@ type state struct {
 	board   []Card
 	topics  []Topic
 	archive []Card // in the order in which they left Done
+	// sorted is when the last sort read the cards; the zero time for never.
+	sorted time.Time
 	// taken is what was taken from an older booster's notes, by the note's id.
 	taken map[string]takenNote
 }

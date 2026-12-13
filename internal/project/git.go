@@ -62,6 +62,21 @@ func MainWorktree(dir string) (Worktree, error) {
 	return list[0], nil
 }
 
+// mainLines are where a repository's finished work may be, the best first: what
+// GitHub has is ahead of a main checkout that nobody pulled.
+var mainLines = []string{"origin/HEAD", "origin/main", "origin/master", "main", "master", "HEAD"}
+
+// MainLine names the revision with the finished work of the repository around
+// dir; "" when it has no commit.
+func MainLine(dir string) string {
+	for _, rev := range mainLines {
+		if _, err := git(dir, "rev-parse", "--verify", "--quiet", rev+"^{commit}"); err == nil {
+			return rev
+		}
+	}
+	return ""
+}
+
 // repoRoot returns the nearest folder at or above dir that holds a .git
 // entry (a folder, or a file in a linked worktree), as kalfa's repoRootOf
 // finds a project's root; "" when there is none.

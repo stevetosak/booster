@@ -127,10 +127,11 @@ func (s *Store) Add(d Draft) (Card, error) {
 	case text == "":
 		return Card{}, fmt.Errorf("%w: it has no text", ErrInvalid)
 	}
-	c := Card{Project: d.Project, Column: Inbox, Notes: []Note{{Text: text, Written: s.now(), Context: d.Context}}}
+	c := Card{Project: d.Project, Column: Inbox, Notes: []Note{{Text: text, Context: d.Context}}}
 	_ = set(Operator, &c.Yours, PartTitle, &c.Title, title)
 	err := s.change(func(st *state) error {
-		c.ID = st.newID()
+		// Here, where no sort reads the cards: one that does so later finds it.
+		c.ID, c.Notes[0].Written = st.newID(), s.now()
 		st.add(c)
 		return nil
 	})
@@ -308,14 +309,18 @@ func (s *Store) Shape(id string, sh Shape) (Card, error) {
 		if err != nil {
 			return err
 		}
-		if err := c.setWords(Agent, sh.Title, sh.Goal, sh.DoneWhen); err != nil {
-			return err
-		}
-		if err := st.shapePlace(c, sh); err != nil {
-			return err
-		}
-		return st.shapeMark(c, sh)
+		return st.shape(c, sh)
 	})
+}
+
+func (s *state) shape(c *Card, sh Shape) error {
+	if err := c.setWords(Agent, sh.Title, sh.Goal, sh.DoneWhen); err != nil {
+		return err
+	}
+	if err := s.shapePlace(c, sh); err != nil {
+		return err
+	}
+	return s.shapeMark(c, sh)
 }
 
 func (s *state) shapePlace(c *Card, sh Shape) error {

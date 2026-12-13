@@ -25,6 +25,7 @@ import (
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/results"
 	"github.com/stevetosak/booster/internal/session"
+	"github.com/stevetosak/booster/internal/sorter"
 )
 
 // View is what is open at one moment. Its subscribers share it and must not
@@ -35,6 +36,7 @@ type View struct {
 	Finished []Finished        `json:"finished"` // the first ended first
 	Cards    []cardwork.Card   `json:"cards"`    // of the Board, in its order, with their work
 	Topics   []cards.Topic     `json:"topics"`   // the first made first
+	Sort     sorter.State      `json:"sort"`     // of Inbox
 	Notes    []notes.Note      `json:"notes"`    // the cards as notes, the oldest first
 	Results  []results.Waiting `json:"results"`  // the oldest first
 	// Limits are the account's usage limits; none until an agent reported
@@ -73,6 +75,7 @@ type Sources struct {
 	// Cards gives the cards, with the work that the sessions do; none without it.
 	Cards  func([]session.Info, []project.Detail) []cardwork.Card
 	Topics func() []cards.Topic // none without it
+	Sort   func() sorter.State  // none without it
 	Notes  func() []notes.Note  // none without it
 	// Results gives the results that wait, for the sessions that live; none
 	// without it.
@@ -109,9 +112,8 @@ func New(src Sources) *Feed {
 	return &Feed{src: src, sessions: make(chan struct{}, 1), projects: make(chan struct{}, 1), firstWait: firstWait, subs: map[chan View]struct{}{}}
 }
 
-// Changed says that the sessions, live or finished, the results or the cards may
-// have changed. It
-// does not block.
+// Changed says that the sessions, live or finished, the results, the cards or
+// their sort may have changed. It does not block.
 func (f *Feed) Changed() { poke(f.sessions) }
 
 // Refresh asks for the Projects to be read again. It does not block.
@@ -177,7 +179,7 @@ func (f *Feed) Run(ctx context.Context) {
 			start()
 		}
 		if first == nil {
-			f.publish(View{Projects: projects, Sessions: place(sessions, projects), Finished: f.finished(sessions, projects), Cards: f.cards(sessions, projects), Topics: listOf(f.src.Topics), Notes: listOf(f.src.Notes), Results: f.results(sessions), Limits: f.limits(), Error: fault})
+			f.publish(View{Projects: projects, Sessions: place(sessions, projects), Finished: f.finished(sessions, projects), Cards: f.cards(sessions, projects), Topics: listOf(f.src.Topics), Sort: f.sort(), Notes: listOf(f.src.Notes), Results: f.results(sessions), Limits: f.limits(), Error: fault})
 		}
 
 		var tick <-chan time.Time
@@ -219,6 +221,13 @@ func listOf[T any](source func() []T) []T {
 		return []T{}
 	}
 	return append([]T{}, source()...)
+}
+
+func (f *Feed) sort() sorter.State {
+	if f.src.Sort == nil {
+		return sorter.State{}
+	}
+	return f.src.Sort()
 }
 
 func (f *Feed) finished(sessions []session.Info, projects []project.Detail) []Finished {

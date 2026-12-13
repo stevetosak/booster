@@ -41,6 +41,8 @@ type (
 	boardFile struct {
 		Cards  []Card  `json:"cards"`
 		Topics []Topic `json:"topics"`
+		// Sorted is when the last sort read the cards.
+		Sorted time.Time `json:"sorted,omitzero"`
 		// Taken is what was taken from notes.json, by the note's id: a card that
 		// the Operator deleted does not come in again, and what an older booster
 		// changed since does.
@@ -63,7 +65,7 @@ func (d *disk) load() (state, error) {
 	}
 	once := slices.DeleteFunc(slices.Clone(archive.Cards), func(c Card) bool { return indexOf(board.Cards, c.ID) >= 0 })
 	d.archiveBehind = len(once) != len(archive.Cards)
-	return state{board: board.Cards, topics: board.Topics, taken: board.Taken, archive: once}, nil
+	return state{board: board.Cards, topics: board.Topics, sorted: board.Sorted, taken: board.Taken, archive: once}, nil
 }
 
 // read loads one file. One that cannot be read is kept beside it and its list
@@ -111,8 +113,8 @@ func (d *disk) save(last, next state) error {
 			return err
 		}
 	}
-	if !same(next.board, last.board) || !same(next.topics, last.topics) || !reflect.DeepEqual(next.taken, last.taken) {
-		file := boardFile{Cards: next.board, Topics: next.topics, Taken: next.taken}
+	if !same(next.board, last.board) || !same(next.topics, last.topics) || !next.sorted.Equal(last.sorted) || !reflect.DeepEqual(next.taken, last.taken) {
+		file := boardFile{Cards: next.board, Topics: next.topics, Sorted: next.sorted, Taken: next.taken}
 		if err := d.write(d.path(boardName), file); err != nil {
 			return err
 		}

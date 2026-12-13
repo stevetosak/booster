@@ -3,6 +3,7 @@ package ask
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -15,6 +16,8 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+
+	"github.com/stevetosak/booster/internal/headless"
 )
 
 // system is added to Claude Code's system prompt.
@@ -23,23 +26,13 @@ const system = "You answer the Operator's questions about the code of this check
 	"you cannot change anything, so do not offer to. Answer briefly: a few short paragraphs or a short list, " +
 	"with code only where it helps. Name places as path:line, relative to the checkout."
 
-// args are Claude Code's arguments for a run: headless, with the
-// conversation as JSON lines both ways, and read-only.
-func args(resume string, c Choice) []string {
-	a := []string{
-		"-p",
-		// No settings files of the Operator's or the checkout's (so no
-		// hooks), no MCP servers, no plugins' language servers, and the
-		// file tools confined to the checkout.
-		"--restricted", "--strict-mcp-config",
-		"--tools", "Read,Grep,Glob,Bash",
-		// No allow rule: Bash runs only Claude Code's own set of read-only
-		// commands (read-only git among them) and refuses every other.
-		"--permission-mode", "dontAsk",
-		"--model", c.Model, "--effort", c.Effort,
+// args are Claude Code's arguments for a run: the conversation as JSON lines
+// both ways.
+func args(resume string, c headless.Choice) []string {
+	a := headless.Args(c,
 		"--input-format", "stream-json", "--output-format", "stream-json", "--include-partial-messages", "--verbose",
 		"--append-system-prompt", system,
-	}
+	)
 	if resume != "" {
 		a = append(a, "--resume", resume)
 	}
@@ -90,13 +83,9 @@ type run struct {
 // start starts a run in th's checkout, which resumes th's conversation when
 // it has one, and asks text. Called with a.mu held.
 func (a *Asker) start(th *thread, text string) error {
-	cmd := exec.Command(a.program, args(th.session, a.opts.choice())...)
-	cmd.Dir, cmd.Env = th.Dir, a.env
-	// The commands it runs end with it.
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd := headless.Command(context.Background(), a.program, th.Dir, a.env, args(th.session, a.opts.choice()))
 	r := &run{cmd: cmd, stderr: &tail{prefix: "ask " + th.Dir + ": "}, exited: make(chan struct{})}
 	cmd.Stderr = r.stderr
-	cmd.WaitDelay = time.Second
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		return err
@@ -165,7 +154,7 @@ func (r *run) end() {
 		case <-time.After(endGrace):
 		}
 		// What it started may outlive it; the group goes too.
-		_ = syscall.Kill(-r.cmd.Process.Pid, syscall.SIGKILL)
+		_ = headless.Kill(r.cmd)
 	}()
 }
 
