@@ -440,7 +440,7 @@ Every instance keeps the ones that were opened in it.
 
 Each agent reports its state to the core: starting, working, waiting for the
 Operator (with what it asks) or idle (with the number of background tasks that
-run on). `booster list`, the tree and the Board show it. The
+run on). `booster list`, the tree and the Overview show it. The
 reporting is added on the agent's command line, so nothing goes into the
 user's own settings, and an agent started elsewhere does not report. Claude
 Code gets `--settings` with hooks that run `booster hook claude`, beside the

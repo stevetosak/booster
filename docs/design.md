@@ -204,7 +204,7 @@ Overlays open over any place: **Search Everywhere**, **Switch Project**,
 box**. Search Everywhere has JetBrains' tabs (All, Projects, Files, Symbols,
 Sessions, Notes, Settings, Actions and Output), Tab moves to the next, and
 each place shows only the tabs it has: its Files are those of the checkout on
-the screen, so the Board and Folders have none. Every group matches with VS
+the screen, so the Overview and Folders have none. Every group matches with VS
 Code's fuzzyScorer, which the editor's packages carry. Symbols are the
 checkout's own, from its language servers; they show only in their own tab,
 since a search starts the servers it asks. Settings finds each setting, and
