@@ -76,7 +76,7 @@ export function SwitchProject({ groups, onSelect, onAdd, onDismiss }: Props) {
       </div>
       <footer>
         <span>Enter opens</span>
-        <span>Ctrl+Shift+B shows the Board</span>
+        <span>Ctrl+Shift+O shows the Overview</span>
         <span>Esc closes</span>
       </footer>
     </Overlay>

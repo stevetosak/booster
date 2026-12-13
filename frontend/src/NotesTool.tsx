@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react";
-import { dayOf } from "./board";
+import { dayOf } from "./overview";
 import { useToday } from "./clock";
 import { firstLine } from "./everywhere";
 import { keepFocus } from "./input";

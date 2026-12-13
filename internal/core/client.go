@@ -140,11 +140,11 @@ func (c *Client) MoveProject(name string, to int) error {
 	return c.do(http.MethodPost, "/api/projects/"+url.PathEscape(name)+"/move", moveProjectRequest{To: to}, nil)
 }
 
-// Board is the Board; refresh reads every Project again, whatever the age of
-// what the core has. The core bounds each kalfa run, and many may queue, so
+// Overview is the Overview; refresh reads every Project again, whatever the age
+// of what the core has. The core bounds each kalfa run, and many may queue, so
 // only ctx bounds the call.
-func (c *Client) Board(ctx context.Context, refresh bool) (board.View, error) {
-	path := "/api/board"
+func (c *Client) Overview(ctx context.Context, refresh bool) (board.View, error) {
+	path := "/api/overview"
 	if refresh {
 		path += "?refresh=1"
 	}

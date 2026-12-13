@@ -1,6 +1,6 @@
 /** The Agents tree, worked out from the core's answer and the feed: what each group, row and card says. No DOM, no React. */
 
-import { lastSection, plural } from "./board";
+import { lastSection, plural } from "./overview";
 import type { AgentsTree, Changes, FinishedSession, Session, Subagent, ToolNow, TreeAgent, TreeNode, TreeRepository, TreeTask, TreeThread } from "./core";
 import { baseName, shortDir, tabTitle } from "./model";
 

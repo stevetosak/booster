@@ -1,6 +1,6 @@
 /** The Operator's notes as the window names, sorts and counts them. No DOM, no React. */
 
-import { plural } from "./board";
+import { plural } from "./overview";
 import type { Kind, Note, Project, Session } from "./core";
 import { kindNames, shortDir, tabTitle } from "./model";
 import type { View } from "./ui";
@@ -10,7 +10,7 @@ import type { View } from "./ui";
  * where the Operator was when they wrote it.
  */
 export function contextOf(view: View, shown: Session | null, home: string, file?: { path: string; dir: string }): string {
-  if (view === "board") return "the Board";
+  if (view === "overview") return "the Overview";
   if (view === "notes") return "Notes";
   if (view === "settings") return "Settings";
   if (file) return `the file "${file.path}" (in ${shortDir(file.dir, home)})`;

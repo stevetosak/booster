@@ -202,7 +202,7 @@
           "additionalProperties": false
         },
         "open": {
-          "description": "The open views of each place: the Board, a Project's agents' room and code room, Notes, and Settings.",
+          "description": "The open views of each place: the Overview under board, its name from before, which an older booster knows too; a Project's agents' room and code room; Notes; and Settings.",
           "type": "object",
           "properties": {
             "board": {

@@ -1,7 +1,7 @@
 /** What the tests share: what they make the feed from, and how they reach an element of a component. */
 
 import { isValidElement, type ReactNode } from "react";
-import type { AgentsTree, AgentStatus, BoardTask, FinishedSession, Note, Project, Session, TreeAgent, TreeNode, TreeOrchestrator, TreeThread, WaitingResult } from "./core";
+import type { AgentsTree, AgentStatus, OverviewTask, FinishedSession, Note, Project, Session, TreeAgent, TreeNode, TreeOrchestrator, TreeThread, WaitingResult } from "./core";
 
 /** An agent's session as "id@project:state"; with no state it has not reported yet. */
 export function session(text: string): Session {
@@ -31,7 +31,7 @@ export function project(name: string, ...worktrees: string[]): Project {
 }
 
 /** An open Task of kalfa's. */
-export const boardTask = (id: string, more: Partial<BoardTask> = {}): BoardTask => ({ id, goal: `goal ${id}`, status: "open", record: `/r/${id}.md`, updated: "2026-12-12T09:00:00Z", ...more });
+export const overviewTask = (id: string, more: Partial<OverviewTask> = {}): OverviewTask => ({ id, goal: `goal ${id}`, status: "open", record: `/r/${id}.md`, updated: "2026-12-12T09:00:00Z", ...more });
 
 /** A session's place in the Agents tree. */
 export const node = (id: string, more: Partial<TreeNode> = {}): TreeNode => ({ id, started: [], ...more });

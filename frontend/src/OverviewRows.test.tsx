@@ -1,11 +1,11 @@
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
-import { boardView, cardOf, rowKey } from "./board";
-import { BoardCard } from "./BoardCard";
-import { BoardRows } from "./BoardRows";
-import type { Board, BoardProject } from "./core";
-import { agent, boardTask as task, node, project as feedProject, session, tree } from "./fixtures";
+import { overviewOf, cardOf, rowKey } from "./overview";
+import { OverviewCard } from "./OverviewCard";
+import { OverviewRows } from "./OverviewRows";
+import type { Overview, OverviewProject } from "./core";
+import { agent, overviewTask as task, node, project as feedProject, session, tree } from "./fixtures";
 import { groupsOf } from "./model";
 
 const now = new Date(2026, 11, 12, 10, 42);
@@ -14,7 +14,7 @@ const reading = { readAt: "", problems: [], errors: [] };
 const closed = (id: string, day: number, plan?: string) => task(id, { status: "closed", closedAt: at(day), updated: at(day), plan });
 
 const mine = task("feat-second-layout", { plan: "layout.md", branch: "master", sessions: ["w"], updated: at(12), next: "Draw the narrow one", worktree: "/p/app" });
-const app: BoardProject = {
+const app: OverviewProject = {
   name: "app", dir: "/p/app", ...reading, errors: ["kalfa defer list: no"],
   plans: [
     { path: "layout.md", title: "Layout: two of them", status: "proposed", progress: { done: 30, total: 33 }, next: { label: "The narrow window" } },
@@ -24,27 +24,27 @@ const app: BoardProject = {
   tasks: [mine, task("fix-tab-arrows", { branch: "master", sessions: ["w"], updated: at(3) }), closed("feat-restart", 11, "meter.md"), closed("feat-index", 11), closed("feat-slots", 11)],
   deferred: [{ id: "d", summary: "A plugin for the mail", created: "2026-11-30", condition: "a week is free" }],
 };
-const board: Board = { projects: [app, { name: "lib", dir: "/p/lib", tasks: [], plans: [], deferred: [], ...reading }], personal: { ...reading, deferred: [{ id: "q", summary: "A quiz", created: "2026-11-30" }] } };
+const overview: Overview = { projects: [app, { name: "lib", dir: "/p/lib", tasks: [], plans: [], deferred: [], ...reading }], personal: { ...reading, deferred: [{ id: "q", summary: "A quiz", created: "2026-11-30" }] } };
 const groups = groupsOf({ projects: [feedProject("app"), feedProject("lib")], sessions: [session("w@app:waiting")] });
 const agents = tree([agent("app", { yours: [node("w", { task: mine })] })]);
 
 const nothing = () => {};
 const drawn = (unfolded: string[] = [], query = "") =>
-  renderToStaticMarkup(<BoardRows view={boardView(board, groups, agents, "app", now, query)} filtered={query !== ""} unfolded={new Set(unfolded)} onFlip={nothing} onProject={nothing} onCard={nothing} />);
+  renderToStaticMarkup(<OverviewRows view={overviewOf(overview, groups, agents, "app", now, query)} filtered={query !== ""} unfolded={new Set(unfolded)} onFlip={nothing} onProject={nothing} onCard={nothing} />);
 /** The texts of the page, one per element. */
 const says = (html: string) => html.split(/<[^>]*>/).map((t) => t.replace(/&#x27;/g, "'").trim()).filter(Boolean);
 const between = (html: string, from: string, to: string) => html.slice(html.indexOf(from), html.indexOf(to, html.indexOf(from)));
 
-describe("the Board's rows", () => {
+describe("the Overview's rows", () => {
   test("the headings count each column", () => {
-    expect(says(between(drawn(), "board-heads", "<section"))).toEqual(expect.arrayContaining(["Done", "3 Tasks since 29 Nov", "Now", "1 Plan under way, 2 open Tasks", "Next", "1 Plan not begun, 2 deferred"]));
+    expect(says(between(drawn(), "overview-heads", "<section"))).toEqual(expect.arrayContaining(["Done", "3 Tasks since 29 Nov", "Now", "1 Plan under way, 2 open Tasks", "Next", "1 Plan not begun, 2 deferred"]));
   });
 
   test("a folded row: the pace, what ended, one line per thing under way, and what comes next", () => {
     const html = drawn();
     const row = between(html, 'aria-label="app"', "</section>");
     expect(html).toContain('aria-label="app" aria-current="true"');
-    expect(row).toContain('<button class="board-fold" type="button" aria-expanded="false" title="Show all of app">');
+    expect(row).toContain('<button class="overview-fold" type="button" aria-expanded="false" title="Show all of app">');
     expect(says(row).slice(1)).toEqual([
       "app", "today", "Done", "3 done", "The meter", "Plan finished", "Restart", "yesterday",
       "Layout", "30/33", "The narrow window",
@@ -53,15 +53,15 @@ describe("the Board's rows", () => {
     ]);
     // The Plan's one line carries the mark of its Task; the other Task of the branch has none.
     expect(row.match(/class="state waiting"/g)).toHaveLength(1);
-    expect(row.match(/class="board-dot"/g)).toHaveLength(1);
-    expect(row).toContain('<p class="board-fault">kalfa defer list: no</p>');
+    expect(row.match(/class="overview-dot"/g)).toHaveLength(1);
+    expect(row).toContain('<p class="overview-fault">kalfa defer list: no</p>');
   });
 
   test("a folded row with several Tasks on no Plan: one line under the Plans, with the mark of the Task that waits", () => {
     const waits = task("fix-tab-arrows", { updated: at(3), next: "Try it on two screens" });
-    const b: Board = { ...board, projects: [{ ...app, tasks: [task("feat-index", { updated: at(12) }), task("feat-slots", { updated: at(11) }), waits] }] };
-    const view = boardView(b, groups, tree([agent("app", { workers: [node("w", { task: waits })] })]), "app", now);
-    const row = (open: string[]) => between(renderToStaticMarkup(<BoardRows view={view} filtered={false} unfolded={new Set(open)} onFlip={nothing} onProject={nothing} onCard={nothing} />), 'aria-label="app"', "</section>");
+    const b: Overview = { ...overview, projects: [{ ...app, tasks: [task("feat-index", { updated: at(12) }), task("feat-slots", { updated: at(11) }), waits] }] };
+    const view = overviewOf(b, groups, tree([agent("app", { workers: [node("w", { task: waits })] })]), "app", now);
+    const row = (open: string[]) => between(renderToStaticMarkup(<OverviewRows view={view} filtered={false} unfolded={new Set(open)} onFlip={nothing} onProject={nothing} onCard={nothing} />), 'aria-label="app"', "</section>");
 
     const folded = row([]);
     expect(says(folded).slice(5, 11)).toEqual(["Layout", "30/33", "The narrow window", "3 Tasks: Tab arrows, Index, Slots", "waits for you", "Try it on two screens"]);
@@ -76,12 +76,12 @@ describe("the Board's rows", () => {
   test("a folded row with more waiting Plans than lines: the line of those left out has the mark", () => {
     const tasks = [1, 2, 3, 4].map((n) => task(`t-${n}`, { plan: `${n}.md`, updated: at(12 - n) }));
     const plans = tasks.map((t) => ({ path: t.plan!, title: t.plan!, status: "active", progress: { done: 1, total: 2 } }));
-    const b: Board = { ...board, projects: [{ ...app, plans, tasks }] };
+    const b: Overview = { ...overview, projects: [{ ...app, plans, tasks }] };
     const last = (states: string[]) => {
       const sessions = groupsOf({ projects: [feedProject("app")], sessions: states.map((s, i) => session(`w${i + 1}@app:${s}`)) });
-      const view = boardView(b, sessions, tree([agent("app", { workers: tasks.map((t, i) => node(`w${i + 1}`, { task: t })) })]), "app", now);
-      const html = renderToStaticMarkup(<BoardRows view={view} filtered={false} unfolded={new Set()} onFlip={nothing} onProject={nothing} onCard={nothing} />);
-      return /<button class="board-more" type="button">(.*? under way)<\/button>/.exec(html)![1];
+      const view = overviewOf(b, sessions, tree([agent("app", { workers: tasks.map((t, i) => node(`w${i + 1}`, { task: t })) })]), "app", now);
+      const html = renderToStaticMarkup(<OverviewRows view={view} filtered={false} unfolded={new Set()} onFlip={nothing} onProject={nothing} onCard={nothing} />);
+      return /<button class="overview-more" type="button">(.*? under way)<\/button>/.exec(html)![1];
     };
     expect(last(["waiting", "waiting", "waiting", "waiting"])).toBe('<span class="state waiting" role="img" aria-label="waits for you"></span>1 more Plan under way');
     // The one that waits has a line of its own, so nothing is left to say.
@@ -92,7 +92,7 @@ describe("the Board's rows", () => {
     const row = between(drawn([rowKey("app")]), 'aria-label="app"', "</section>");
     expect(says(row)).toEqual(expect.arrayContaining(["Restart", "Index", "Slots", "Layout", "Second layout", "waits for you", "Draw the narrow one"]));
     expect(row).toContain('aria-expanded="true" title="Show less of app"');
-    expect(row).toContain('class="board-plan moves"');
+    expect(row).toContain('class="overview-plan moves"');
   });
 
   test("a filter opens what it finds, with nothing to fold", () => {
@@ -117,7 +117,7 @@ describe("the Board's rows", () => {
 
 describe("a Task's card", () => {
   const card = (id: string, sessions = [session("w@app:waiting")]): ReactElement => (
-    <BoardCard card={cardOf(board, { project: "app", record: `/r/${id}.md` }, agents, sessions, now)!} at={{ x: 0, y: 0 }} onDismiss={nothing} onSession={nothing} onStart={nothing} />
+    <OverviewCard card={cardOf(overview, { project: "app", record: `/r/${id}.md` }, agents, sessions, now)!} at={{ x: 0, y: 0 }} onDismiss={nothing} onSession={nothing} onStart={nothing} />
   );
 
   test("an open Task: the way to its session, its next step and its goal", () => {
@@ -130,8 +130,8 @@ describe("a Task's card", () => {
   });
 
   test("a closed Task: what its Sections did, and no way to a session", () => {
-    const b: Board = { ...board, projects: [{ ...app, tasks: [task("done", { status: "closed", closedAt: at(10), sectionTitles: ["The core", "The page"], next: "nothing" })] }] };
-    const html = renderToStaticMarkup(<BoardCard card={cardOf(b, { project: "app", record: "/r/done.md" }, agents, [], now)!} at={{ x: 0, y: 0 }} onDismiss={nothing} onSession={nothing} onStart={nothing} />);
+    const b: Overview = { ...overview, projects: [{ ...app, tasks: [task("done", { status: "closed", closedAt: at(10), sectionTitles: ["The core", "The page"], next: "nothing" })] }] };
+    const html = renderToStaticMarkup(<OverviewCard card={cardOf(b, { project: "app", record: "/r/done.md" }, agents, [], now)!} at={{ x: 0, y: 0 }} onDismiss={nothing} onSession={nothing} onStart={nothing} />);
     expect(says(html)).toEqual(["Done", "Close", "closed 10 Dec", "What was done", "The core", "The page", "Goal", "goal done"]);
   });
 });

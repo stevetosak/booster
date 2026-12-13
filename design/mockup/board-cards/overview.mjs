@@ -1,4 +1,4 @@
-// Draws the Overview, today's Board under its new name, with the page's own components (frontend/src/BoardRows.tsx),
+// Draws the Overview with the page's own components (frontend/src/OverviewRows.tsx),
 // so that the mockup shows it as it is: node design/mockup/board-cards/overview.mjs writes overview.js from the
 // invented work below. It stands still in the mockup, since nothing in it changes but its name.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -10,22 +10,22 @@ const here = import.meta.dirname;
 const frontend = join(here, "../../../frontend");
 const fromPage = (name) => createRequire(join(frontend, "package.json")).resolve(name);
 
-/** The Overview's HTML for a core's answers: the Board, the Projects with their sessions, and the Agents tree. */
+/** The Overview's HTML for a core's answers: `booster overview -json` (board), the Projects with their sessions, and the Agents tree. */
 export async function overviewHtml({ board, groups, tree, current, now }) {
   const { createServer } = await import(pathToFileURL(join(frontend, "node_modules/vite/dist/node/index.js")));
   const vite = await createServer({ root: frontend, server: { middlewareMode: true, ws: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true } });
   try {
     const React = (await import(pathToFileURL(fromPage("react")))).default;
     const { renderToStaticMarkup } = (await import(pathToFileURL(fromPage("react-dom/server")))).default;
-    const { BoardRows } = await vite.ssrLoadModule("/src/BoardRows.tsx");
-    const { boardView } = await vite.ssrLoadModule("/src/board.ts");
+    const { OverviewRows } = await vite.ssrLoadModule("/src/OverviewRows.tsx");
+    const { overviewOf } = await vite.ssrLoadModule("/src/overview.ts");
     const icons = await vite.ssrLoadModule("lucide-react");
     const icon = (name) => renderToStaticMarkup(React.createElement(icons[name]));
     const nothing = () => {};
-    const rows = renderToStaticMarkup(React.createElement(BoardRows, { view: boardView(board, groups, tree, current, now, ""), filtered: false, unfolded: new Set(), onFlip: nothing, onProject: nothing, onCard: nothing }));
-    // The line over the rows, as BoardPage.tsx has it.
+    const rows = renderToStaticMarkup(React.createElement(OverviewRows, { view: overviewOf(board, groups, tree, current, now, ""), filtered: false, unfolded: new Set(), onFlip: nothing, onProject: nothing, onCard: nothing }));
+    // The line over the rows, as OverviewPage.tsx has it.
     const bar = `<div class="bar-row"><label class="filter">${icon("Search")}<input type="text" placeholder="Type to filter the Overview" autocomplete="off" spellcheck="false" data-field="overview"></label><span class="hint">Read from kalfa 22 s ago</span><button class="btn" type="button" data-say="Opens or folds every row, as today.">${icon("ChevronsUpDown")}<span class="label">Open or fold all</span></button><button class="btn" type="button" data-say="Reads kalfa again, as today.">${icon("RotateCw")}Read again</button></div>`;
-    return `<section class="allboard" aria-label="The Overview of every Project">${bar}<div class="bscroll" data-say="As today: the Overview does not change, so it stands still here.">${rows}</div></section>`;
+    return `<section class="overview" aria-label="The Overview of every Project">${bar}<div class="overview-scroll" data-say="As today: the Overview does not change, so it stands still here.">${rows}</div></section>`;
   } finally {
     await vite.close();
   }

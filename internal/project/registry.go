@@ -138,7 +138,7 @@ func (r *Registry) Remove(name string) error {
 
 // Move puts a Project at place to of the list, counted from 0; the others
 // keep their order. The list's order is the Operator's: the window's rail,
-// the Board and Switch Project show the Projects in it.
+// the Overview and Switch Project show the Projects in it.
 func (r *Registry) Move(name string, to int) error {
 	return r.change(func(f *registryFile) error {
 		i := f.index(name)

@@ -1,6 +1,6 @@
 ---
 title: "booster: the design of the window"
-description: "The places of booster's full window (the Board of every Project, the agents' room and the code room, Notes and Settings), the Agents tree, the cards that the notes become, the views in slots, what the agents wrote, how an agent asks for attention, the look and its themes, settings and plugins, the keys, and what the core needs for it."
+description: "The places of booster's full window (the Overview of every Project, the agents' room and the code room, Notes and Settings), the Agents tree, the cards that the notes become, the views in slots, what the agents wrote, how an agent asks for attention, the look and its themes, settings and plugins, the keys, and what the core needs for it."
 type: design
 status: active
 topics: [ide, ui]
@@ -20,26 +20,29 @@ themes were shaped in a fourth round (2026-12-04), drawn in
 styles. The Agents tree, the agents' room with its Activity feed and the
 Shells panel were shaped in a fifth round (2026-12-12), drawn in
 [`design/mockup/agents-tree.html`](../design/mockup/agents-tree.html), and the
-Board in a sixth the same day, in
+Overview in a sixth the same day, in
 [`design/mockup/board-overview.html`](../design/mockup/board-overview.html).
 
 ## The places
 
-The window opens on the **Board of every Project**, the big picture of the
+The window opens on the **Overview of every Project**, the big picture of the
 work: what was done, what is under way and what comes next. Who works and who
-waits is the Agents tree's to say, and the Board does not say it again.
+waits is the Agents tree's to say, and the Overview does not say it again. It
+was named the Board until the notes became cards, which get a board of their
+own (decision 38 of [plan.md](plan.md)); the mockups before that, and the
+decisions before 38, name it so. `booster overview` prints it.
 
 Each Project has one row, and time runs through it from left to right in three
 columns whose headings stay at the top. The **Now** column is lit down the
-whole Board, so the eye finds the present first. **Done** covers fourteen days:
-a bar per day, on one scale for every Project, so that a quiet week and a busy
-one can be told apart; the Plans that ended; and the last closed Tasks. **Now**
-holds the Plans under way, each with its meter of done steps, and the open
-Tasks. A Plan is under way when a Task on it is open, a step of it is done or
-its status is active, since "proposed" stays on Plans that are nearly finished;
-it is bold when a Task of it moved in the last seven days, and work that no one
-touched for longer says since when. **Next** has each Plan's next step beside
-that Plan, then the Plans not begun and the deferred items.
+whole Overview, so the eye finds the present first. **Done** covers fourteen
+days: a bar per day, on one scale for every Project, so that a quiet week and a
+busy one can be told apart; the Plans that ended; and the last closed Tasks.
+**Now** holds the Plans under way, each with its meter of done steps, and the
+open Tasks. A Plan is under way when a Task on it is open, a step of it is done
+or its status is active, since "proposed" stays on Plans that are nearly
+finished; it is bold when a Task of it moved in the last seven days, and work
+that no one touched for longer says since when. **Next** has each Plan's next
+step beside that Plan, then the Plans not begun and the deferred items.
 
 A row is short, so that every Project stands on one screen, and opens in place
 to all of it; one button opens or folds every row, and what is open stays so
@@ -69,10 +72,10 @@ Now and Next, and Done, which has no column there, says its own name.
 
 It was chosen in a sixth round of the mockup
 ([`design/mockup/board-overview.html`](../design/mockup/board-overview.html)).
-The Board before it had a tile per live session, a band of the Agents with
+The one before it had a tile per live session, a band of the Agents with
 their request threads, and a block of Plans per Project; the tree had taken
 over the first two, and the third did not show what was done. Rejected for the
-new one: the tree's spine drawn through the Board (it repeats the tree and adds
+new one: the tree's spine drawn through it (it repeats the tree and adds
 nothing), a time line per Plan, and the three columns once for all Projects
 together, which loses where each Project stands.
 
@@ -92,8 +95,8 @@ weeks, as a sent one is kept, and the archive after that ([The
 cards](#the-cards)), so a slip loses no idea: a line with Undo stands over the
 next note, and a done note opened from the fold can be put back or
 deleted for good. The Notes view lists the open notes one line each beside any
-place, and a click opens the note in Notes; it replaced the Board's notes
-pane, and the Board opens with it folded, so the Board has the full width
+place, and a click opens the note in Notes; it replaced the Overview's notes
+pane, and the Overview opens with it folded, so the rows have the full width
 until the Operator wants the notes. Rejected: the notes as tabs of the main
 area, and a third room of a Project.
 
@@ -102,8 +105,8 @@ session, which starts workers when the work needs them, and watches the other
 sessions. An Agent has one Project, the repository that is its store (kalfa's
 ADR 0005), but a list of Projects still leaves open which of a Project's
 sessions to ask and who started the others. On the left, the **Agents tree**
-(the Agents view) therefore takes the place the Project rail had, with the Board
-and Notes as its first rows. It is described [below](#the-agents-tree).
+(the Agents view) therefore takes the place the Project rail had, with the
+Overview and Notes as its first rows. It is described [below](#the-agents-tree).
 
 The **Project rail** (the Projects view) stays as a view for the work that
 starts from a code base: every Project in the Operator's own order, and the
@@ -111,7 +114,7 @@ way in where kalfa has no Agents. A row moves by drag, or by
 Alt+Shift+Up and Down when it has the focus, and a new Project goes to the
 end. Rows never move by themselves. Each row carries one mark, the strongest
 agent state of the Project, and a count of its open notes. Switch Project and
-the Board keep the same order, so there is one order to learn. A + in the
+the Overview keep the same order, so there is one order to learn. A + in the
 rail's header, a last row of Switch Project and a command of Search Everywhere
 open **Add a Project**: a path field with New session's folder completion and,
 under it, a line that says what Enter does, from the core's plan before
@@ -209,7 +212,7 @@ Enter on a switch flips it there; All shows settings only for a query. Output se
 said and were told, from their transcripts, since a fullscreen agent leaves no
 scrollback in its terminal, and Enter opens the transcript read-only at the
 hit. The place's sessions are those of the Agent whose room it is, and every
-agent's on the Board; the hits show only in their own tab, the last said first.
+agent's on the Overview; the hits show only in their own tab, the last said first.
 Prefixes in the field were rejected for the tabs. The
 Changed view is what the agents touched last: the changed files of every
 checkout with a session, newest first. **Find in files** is a popup as in
@@ -233,11 +236,11 @@ its prompt, without Enter, and the window then shows that session.
 
 Rejected on the way: a Projects home of live blocks with terminal previews
 (too much per Project, "unintuitive and cluttered"), Project tabs on top like
-Herdr workspaces, the Board and the notes as tool windows hidden on a stripe,
-the notes as a Board column, and find in files as a tool window or as a popup
-that pins to one. For search: every Project's files in Search Everywhere
+Herdr workspaces, the Overview and the notes as tool windows hidden on a stripe,
+the notes as a column of the Overview, and find in files as a tool window or as
+a popup that pins to one. For search: every Project's files in Search Everywhere
 (after the current one's), and Recent's Changed view cut to the shown
-checkout. For the Board itself: a table with Tasks and Plans in separate
+checkout. For the Overview itself: a table with Tasks and Plans in separate
 columns (a Task's Plan did not show), a card per Project with the Tasks under
 their Plans (clear, but tall), and every Task by when it was last worked on
 (Plans only as a fold).
@@ -256,16 +259,17 @@ An Agent has a main session from when the Operator opens the Agent until they
 close it. Before that its header has a hollow mark and the words "no main
 session runs" in the faint grey of things that are off, and a click starts one
 and shows it; so does the row of its Project in Switch Project. The Projects
-view, the Board and Search Everywhere start none, so a look at a Project's code
-costs no agent. What was opened stays: a main session that ends by itself starts
-again, and a restart of the core brings back the ones that were open, also one
-with no turn yet. booster's own saved session list alone says which they are. At
-first every Agent with a store had a main session at all times. With an Agent
-per repository that is about ten Claude Code processes of 130 to 190 MB each,
-most of them where nothing happens, so a quiet Agent now costs a start on its
-first click instead. Rejected: names in booster's settings and a mark in kalfa's
-registry, each a second list of what the session list already says. A request
-waits for none of this, since its thread has sessions of its own.
+view, the Overview and Search Everywhere start none, so a look at a Project's
+code costs no agent. What was opened stays: a main session that ends by itself
+starts again, and a restart of the core brings back the ones that were open,
+also one with no turn yet. booster's own saved session list alone says which
+they are. At first every Agent with a store had a main session at all times.
+With an Agent per repository that is about ten Claude Code processes of 130 to
+190 MB each, most of them where nothing happens, so a quiet Agent now costs a
+start on its first click instead. Rejected: names in booster's settings and a
+mark in kalfa's registry, each a second list of what the session list already
+says. A request waits for none of this, since its thread has sessions of its
+own.
 
 Under the header come the workers that the main session started, then the
 Agent's orchestrators, then each request thread the Agent received, as one small
@@ -399,7 +403,7 @@ and states), which was too cluttered to tell one Agent from the next. To set
 the Agents apart: a rule between them, and a panel round each. For the spine:
 one line at the group's left edge, a file tree's connectors (they cut the names
 at 300 px), and a bracket round the group. A graph of the Agents and their
-threads comes later, as a place on the Board.
+threads comes later, as a place on the Overview.
 
 ## The Activity feed
 
@@ -439,7 +443,7 @@ changed last, and the main session docked at the right.
 Shells are for the Operator's own commands and not for an Agent's work, so they
 are not in the tree. The **Shells** view, in the bottom panel, has one shell per
 checkout, made the first time it is used, and one in `~` that is always there,
-on the Board too. The panel follows the session on the screen: it shows the
+on the Overview too. The panel follows the session on the screen: it shows the
 shell of that session's checkout, or offers to open one. A click on another
 shell pins that one, until the panel is set to follow again. Rejected: shells
 among the sessions, as the tabs had them, and one shell for everything, which
@@ -531,14 +535,19 @@ group (each half of a stripe is its slot's drop zone), and its menu (a right
 click, or the view's own menu) moves it to any of the five slots. A view keeps
 its slot in every place, and each place remembers which views are open: the
 agents' room opens with Agents, Activity and Shells, the code room with Files,
-the Board and Notes with Agents, Settings with none. A view that serves only a
-Project (Files, Changes, Ask about code) leaves the stripe on the Board, in
+the Overview and Notes with Agents, Settings with none. A view that serves only
+a Project (Files, Changes, Ask about code) leaves the stripe on the Overview, in
 Notes and in Settings. The layout is the `layout` key of the settings file: the
 window writes it when a view moves, a hand edit moves the view, and Reset the
 layout brings back the defaults. A layout from before the Notes view keeps its
-views where they are; Notes joins the right top slot, open nowhere. A faulty
-hand edit shows its fault in the window and moves nothing; until the file is
-fixed, the window saves no change to it, a move or Reset the layout included.
+views where they are; Notes joins the right top slot, open nowhere. The file
+names the Overview `board`, as it did before, so a layout from then keeps its
+open views, and an older booster reads the file too: its schema refuses the
+whole file for a place that it does not know. A new place therefore takes the
+name of a place that goes, so the Board of cards takes `notes` when the Notes
+place goes. A faulty hand edit shows its fault in the window and moves nothing;
+until the file is fixed, the window saves no change to it, a move or Reset the
+layout included.
 
 | Slot | Its views, at the start |
 |---|---|
@@ -585,7 +594,7 @@ Rejected: a view of its own, and Changes sorted by time.
 ## Attention
 
 An agent's state has one shape and one colour wherever it shows: in the tree,
-on the rail, the Board, Search and the status bar.
+on the rail, the Overview, Search and the status bar.
 
 | State | Mark | Colour |
 |---|---|---|
@@ -615,7 +624,7 @@ and code in JetBrains Mono. The window is dark only.
 
 | Token | Meaning |
 |---|---|
-| `paper-deep` | the agents' room and the Board, one step darker than the code room, so the room shows at the edge of the eye |
+| `paper-deep` | the agents' room and the Overview, one step darker than the code room, so the room shows at the edge of the eye |
 | `paper` to `paper-4` | the code room, then raised surfaces, hover and the selected row |
 | `ink`, `ink-2`, `muted`, `faint` | text, from the main line to hints |
 | `rule`, `rule-strong` | dividers; `edge` is the 3:1 edge of a field |
@@ -679,7 +688,7 @@ JetBrains' editor keys; the terminal keeps all of its own.
 | Keys | Command |
 |---|---|
 | Ctrl+Shift+Space | switch the room |
-| Ctrl+Shift+B | the Board, and back to the same Project and room |
+| Ctrl+Shift+O | the Overview, and back to the same Project and room; Ctrl+Shift+B leads there too until the Board of cards takes it |
 | Ctrl+Shift+P | Switch Project, which also starts the main session of its Agent when none runs |
 | Ctrl+Shift+T, Ctrl+Shift+W | a new session, close the session, the file or the transcript |
 | Ctrl+Shift+R | rename the session, in the tree |
@@ -738,11 +747,11 @@ gets them back as they were, and a reload saves the files with edits first.
 ## What the core needs
 
 Most of the frame reads what the core already serves: Projects, sessions and
-their state, the Board, notes and notifications. Folders is Part 3's
+their state, the Overview, notes and notifications. Folders is Part 3's
 Elsewhere under a new name. New in the core:
 
 - for the frame: the rail's order, saved in the Project registry and changed
-  through the API; each Task's last Section on the Board, which kalfa's JSON
+  through the API; each Task's last Section on the Overview, which kalfa's JSON
   has (`sectionTitles`) and the core's kalfa types drop today;
 - for the code room: a worktree's files (the tree, a file's text, a save) and
   a watch that reports the files the agents change; the git state of the
@@ -766,11 +775,12 @@ Elsewhere under a new name. New in the core:
   running subagents and the files it wrote, in order, from Claude Code's hooks
   and booster's pi extension; and a search over the sessions' transcripts,
   with a transcript served read-only at a hit;
-- for the Board: the Plans that ended, each with its title, where a closed Task
-  that the Board still shows worked on it; kalfa keeps every Plan it ever had,
-  and the rest of them would only make the answer large;
+- for the Overview (`GET /api/overview`): the Plans that ended, each with its
+  title, where a closed Task that it still shows worked on it; kalfa keeps
+  every Plan it ever had, and the rest of them would only make the answer
+  large;
 - for the Agents tree: kalfa's registry and its live request threads, read with
-  the Board, and for each session the one that started it, joined into one
+  the Overview, and for each session the one that started it, joined into one
   answer that puts each session in one place (`GET /api/agents`); and the main
   session of an Agent the Operator opens, the one that lives or else a new one
   (`POST /api/agents/<name>/main`); and the results that wait and the sessions

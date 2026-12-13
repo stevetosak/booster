@@ -1,6 +1,6 @@
-/** The Board: what was done, what is under way and what comes next, per Project, worked out from kalfa's Board, the Agents tree and the feed. No DOM, no React. */
+/** The Overview: what was done, what is under way and what comes next, per Project, worked out from the core's reads of kalfa, the Agents tree and the feed. No DOM, no React. */
 
-import type { AgentsTree, Board, BoardDeferred, BoardPlan, BoardProject, BoardTask, Session, TreeNode } from "./core";
+import type { AgentsTree, Overview, OverviewDeferred, OverviewPlan, OverviewProject, OverviewTask, Session, TreeNode } from "./core";
 import { strongest, tabTitle, type Group } from "./model";
 
 /** How many days Done counts, today with them. */
@@ -12,7 +12,7 @@ const stillAfter = 7;
 
 /** A line of Done: a closed Task. */
 export interface DoneTask {
-  task: BoardTask;
+  task: OverviewTask;
   name: string;
   /** The day it was closed, as dayOf names it. */
   day: string;
@@ -32,7 +32,7 @@ export interface Done {
 export type TaskState = "waiting" | "working" | "none";
 
 export interface OpenTask {
-  task: BoardTask;
+  task: OverviewTask;
   name: string;
   state: TaskState;
   /** No agent is on it, and no one touched it for more than a week. */
@@ -65,7 +65,7 @@ export interface Entry {
 
 /** One Project. */
 export interface Row {
-  project: BoardProject;
+  project: OverviewProject;
   /** The Operator came from it. */
   current: boolean;
   /** The day one of its Tasks was last touched; "" for a Project with none. */
@@ -74,17 +74,17 @@ export interface Row {
   entries: Entry[];
   /** The Plans that no one began. */
   later: PlanName[];
-  deferred: BoardDeferred[];
+  deferred: OverviewDeferred[];
   /** Reads that failed, pages that kalfa left out. */
   faults: string[];
 }
 
-export interface BoardView {
+export interface OverviewView {
   rows: Row[];
   /** The Projects with nothing done, open or planned. */
   quiet: string[];
   /** The deferred items of no one Project. */
-  personal: { deferred: BoardDeferred[]; faults: string[] };
+  personal: { deferred: OverviewDeferred[]; faults: string[] };
   /** The names of the days of Done, today last. */
   days: string[];
   /** The most Tasks that a Project closed on one day: the scale of every Project's bars. */
@@ -93,16 +93,16 @@ export interface BoardView {
 }
 
 /**
- * The Board: a row per Project with anything to show, in the rail's order
+ * The Overview: a row per Project with anything to show, in the rail's order
  * with the current one first. A query narrows every part to what it names.
  */
-export function boardView(board: Board | null, groups: Group[], tree: AgentsTree | null, current: string, now = new Date(), query = ""): BoardView {
+export function overviewOf(overview: Overview | null, groups: Group[], tree: AgentsTree | null, current: string, now = new Date(), query = ""): OverviewView {
   const q = query.trim().toLowerCase();
   const names = (...texts: (string | undefined)[]) => !q || texts.some((t) => t?.toLowerCase().includes(q));
   const agents = agentsOnTasks(tree, groups.flatMap((g) => g.sessions));
   const rows: Row[] = [];
   const quiet: string[] = [];
-  for (const project of railOrder(board?.projects ?? [], groups, current)) {
+  for (const project of railOrder(overview?.projects ?? [], groups, current)) {
     const named = names(project.name);
     const has = (...texts: (string | undefined)[]) => named || names(...texts);
     const done = doneOf(project, has, now);
@@ -117,7 +117,7 @@ export function boardView(board: Board | null, groups: Group[], tree: AgentsTree
     const last = touched.length > 0 ? dayOf(new Date(Math.max(...touched.map(Number))), now) : "";
     rows.push({ project, current: project.name === current, last, done, entries, later, deferred, faults });
   }
-  const personal = { deferred: (board?.personal.deferred ?? []).filter((d) => names("personal", d.summary)), faults: names("personal") ? faultsOf(board?.personal) : [] };
+  const personal = { deferred: (overview?.personal.deferred ?? []).filter((d) => names("personal", d.summary)), faults: names("personal") ? faultsOf(overview?.personal) : [] };
   const sum = (of: (r: Row) => number) => rows.reduce((n, r) => n + of(r), 0);
   return {
     rows,
@@ -135,12 +135,12 @@ export function boardView(board: Board | null, groups: Group[], tree: AgentsTree
   };
 }
 
-/** Nothing stands on the Board. */
-export const isEmpty = (v: BoardView) => v.rows.length + v.quiet.length + v.personal.deferred.length + v.personal.faults.length === 0;
+/** Nothing stands on the Overview. */
+export const isEmpty = (v: OverviewView) => v.rows.length + v.quiet.length + v.personal.deferred.length + v.personal.faults.length === 0;
 
-/** The Board's Projects in the rail's order, the current one first. */
-function railOrder(projects: BoardProject[], groups: Group[], current: string): BoardProject[] {
-  const place = (p: BoardProject) => {
+/** The Overview's Projects in the rail's order, the current one first. */
+function railOrder(projects: OverviewProject[], groups: Group[], current: string): OverviewProject[] {
+  const place = (p: OverviewProject) => {
     if (p.name === current) return -1;
     const i = groups.findIndex((g) => g.key === p.name);
     return i < 0 ? groups.length : i;
@@ -151,7 +151,7 @@ function railOrder(projects: BoardProject[], groups: Group[], current: string): 
 type Has = (...texts: (string | undefined)[]) => boolean;
 
 /** What was closed in the days of Done. A Plan ended in them when one of its Tasks did, since kalfa keeps no day for a Plan. */
-function doneOf(project: BoardProject, has: Has, now: Date): Done {
+function doneOf(project: OverviewProject, has: Has, now: Date): Done {
   const finished = project.finished ?? [];
   const tasks = project.tasks
     .filter((t) => t.status === "closed" && daysAgo(closedAt(t), now) < doneDays)
@@ -167,13 +167,13 @@ function doneOf(project: BoardProject, has: Has, now: Date): Done {
 }
 
 /** A Plan is under way when a Task is open on it or a step is done: "proposed" alone can stand on a Plan that is nearly finished. */
-const isBegun = (plan: BoardPlan, tasks: BoardTask[]) => tasks.length > 0 || plan.status === "active" || plan.progress.done > 0;
+const isBegun = (plan: OverviewPlan, tasks: OverviewTask[]) => tasks.length > 0 || plan.status === "active" || plan.progress.done > 0;
 
 /** What is under way, the last touched first, and the Plans not begun, as kalfa lists them. */
-function aheadOf(project: BoardProject, has: Has, agents: Agents, now: Date): { entries: Entry[]; later: PlanName[] } {
+function aheadOf(project: OverviewProject, has: Has, agents: Agents, now: Date): { entries: Entry[]; later: PlanName[] } {
   const open = project.tasks.filter((t) => t.status === "open").sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated));
-  const found = (t: BoardTask) => has(t.id, taskName(t), t.goal);
-  const entryOf = (tasks: BoardTask[], plan?: BoardPlan): Entry => {
+  const found = (t: OverviewTask) => has(t.id, taskName(t), t.goal);
+  const entryOf = (tasks: OverviewTask[], plan?: OverviewPlan): Entry => {
     const lines = tasks.map((t) => openTask(t, agents, now));
     return {
       ...(plan && { plan: { ...nameOf(plan, project), ...plan.progress } }),
@@ -197,13 +197,13 @@ function aheadOf(project: BoardProject, has: Has, agents: Agents, now: Date): { 
   return { entries: entries.sort((a, b) => touched(b) - touched(a)), later };
 }
 
-const nameOf = (plan: BoardPlan, project: BoardProject): PlanName => ({ path: plan.path, name: planName(plan.title, project.name), title: plan.title });
+const nameOf = (plan: OverviewPlan, project: OverviewProject): PlanName => ({ path: plan.path, name: planName(plan.title, project.name), title: plan.title });
 
-function nextOf({ progress, next }: BoardPlan): string {
+function nextOf({ progress, next }: OverviewPlan): string {
   return progress.total > 0 && progress.done === progress.total ? "Every step is done: close the Plan" : firstStep(next?.label);
 }
 
-function openTask(task: BoardTask, agents: Agents, now: Date): OpenTask {
+function openTask(task: OverviewTask, agents: Agents, now: Date): OpenTask {
   const strong = strongest(agents.of.get(task.record) ?? []);
   const state = strong === "waiting" || strong === "working" ? strong : "none";
   const touched = new Date(task.updated);
@@ -227,11 +227,11 @@ export function flipped(unfolded: ReadonlySet<string>, key: string): Set<string>
   return next;
 }
 
-/** Every row of the Board is open. */
-export const allOpen = (v: BoardView, unfolded: ReadonlySet<string>) => v.rows.length > 0 && v.rows.every((r) => unfolded.has(rowKey(r.project.name)));
+/** Every row of the Overview is open. */
+export const allOpen = (v: OverviewView, unfolded: ReadonlySet<string>) => v.rows.length > 0 && v.rows.every((r) => unfolded.has(rowKey(r.project.name)));
 
 /** Every row open, or where they all are, everything folded. */
-export function flippedAll(v: BoardView, unfolded: ReadonlySet<string>): Set<string> {
+export function flippedAll(v: OverviewView, unfolded: ReadonlySet<string>): Set<string> {
   return allOpen(v, unfolded) ? new Set() : new Set([...unfolded, ...v.rows.map((r) => rowKey(r.project.name))]);
 }
 
@@ -363,7 +363,7 @@ export interface CardOf {
 }
 
 export interface TaskCard {
-  task: BoardTask;
+  task: OverviewTask;
   name: string;
   /** When it was closed or last touched, and its Plan. */
   about: string;
@@ -378,9 +378,9 @@ export interface TaskCard {
   };
 }
 
-/** What the Task's card says; null once the Board has the Task no more. */
-export function cardOf(board: Board | null, at: CardOf, tree: AgentsTree | null, live: Session[], now = new Date()): TaskCard | null {
-  const project = board?.projects.find((p) => p.name === at.project);
+/** What the Task's card says; null once the Overview has the Task no more. */
+export function cardOf(overview: Overview | null, at: CardOf, tree: AgentsTree | null, live: Session[], now = new Date()): TaskCard | null {
+  const project = overview?.projects.find((p) => p.name === at.project);
   const task = project?.tasks.find((t) => t.record === at.record);
   if (!project || !task) return null;
   const plan = [...project.plans, ...(project.finished ?? [])].find((p) => p.path === task.plan)?.title;
@@ -459,7 +459,7 @@ const asideKinds = /^(docs|design|test|spike|proof|refactor)-(.+)$/;
 const acronyms = /\b(ui|ux|ci|cd|api|seo|dns|cli|pr|ssh|css)\b/gi;
 
 /** A Task's name from its id, since a goal is often a whole prompt; for an id that says nothing, the first words of the goal. */
-export function taskName(task: Pick<BoardTask, "id" | "goal">): string {
+export function taskName(task: Pick<OverviewTask, "id" | "goal">): string {
   if (trunk.test(task.id)) return upTo(task.goal, [": ", ", ", "; ", ". ", " ("]);
   return upper(
     task.id
@@ -476,7 +476,7 @@ export function firstStep(text = ""): string {
 }
 
 /** The title of a Task's last closed Section: what was done last. */
-export function lastSection(task: Pick<BoardTask, "sectionTitles">): string {
+export function lastSection(task: Pick<OverviewTask, "sectionTitles">): string {
   const titles = task.sectionTitles ?? [];
   return titles[titles.length - 1] ?? "";
 }
@@ -513,7 +513,7 @@ function daysAgo(t: Date, now: Date): number {
  * that the record names, at the moment it was last written when that was the
  * same day.
  */
-function closedAt(t: BoardTask): Date {
+function closedAt(t: OverviewTask): Date {
   if (t.closedAt) return new Date(t.closedAt);
   const written = new Date(t.updated);
   const [y, m, d] = (t.closed ?? "").split("-").map(Number);
@@ -521,7 +521,7 @@ function closedAt(t: BoardTask): Date {
   return Number.isNaN(day.getTime()) || daysBefore(written, 0).getTime() === day.getTime() ? written : day;
 }
 
-/** A day as the Board names it: "today", "yesterday", "23 Nov", or "23 Nov 2025" in another year. */
+/** A day as the Overview names it: "today", "yesterday", "23 Nov", or "23 Nov 2025" in another year. */
 export function dayOf(t: Date, now: Date): string {
   if (Number.isNaN(t.getTime())) return "";
   const ago = daysAgo(t, now);
@@ -548,9 +548,9 @@ function timeOf(t: Date): string {
   return `${pad(t.getHours())}:${pad(t.getMinutes())}`;
 }
 
-/** How long ago the oldest part of the Board was read from kalfa: "12 s ago", "3 min ago". */
-export function readAgo(board: Board, now = new Date()): string {
-  const times = [...board.projects, board.personal].map((r) => Date.parse(r.readAt)).filter((t) => !Number.isNaN(t));
+/** How long ago the oldest part of the Overview was read from kalfa: "12 s ago", "3 min ago". */
+export function readAgo(overview: Overview, now = new Date()): string {
+  const times = [...overview.projects, overview.personal].map((r) => Date.parse(r.readAt)).filter((t) => !Number.isNaN(t));
   if (times.length === 0) return "";
   const s = Math.max(0, Math.round((now.getTime() - Math.min(...times)) / 1000));
   if (s < 60) return `${s} s ago`;

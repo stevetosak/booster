@@ -31,7 +31,7 @@ interface Press {
 }
 
 /**
- * The Project rail: the Board and Notes, then the Projects in the Operator's own order,
+ * The Project rail: the Overview and Notes, then the Projects in the Operator's own order,
  * each with its strongest agent state and its open notes, then Folders under a
  * rule. A row moves by drag, or by Alt+Shift+Up and Down when it has the focus.
  * A click leaves the keys where they are.

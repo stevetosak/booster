@@ -15,10 +15,10 @@ registry, crates.io and the Go module proxy on 2026-11-19.
 
 ```
 shell (Wails 3, Go, thin)         windows, menus, native dialogs, starts the core
-  └─ web frontend (TypeScript)    the IDE: layout, tool windows, editor, terminals, Board
+  └─ web frontend (TypeScript)    the IDE: layout, tool windows, editor, terminals, Overview
         │  one socket protocol
 booster core (Go, same binary)    Projects, session host, Actions, config, analytics,
-                                  Board, git, search, LSP and DAP brokering
+                                  Overview, git, search, LSP and DAP brokering
   └─ agent PTYs, language servers, debug adapters, git, ripgrep
 ```
 

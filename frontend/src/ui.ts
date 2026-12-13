@@ -44,8 +44,8 @@ export type Dialog =
   /** The sessions that wrote in the checkout, under the button that names the one whose files have numbers. */
   | { kind: "writers"; x: number; y: number };
 
-/** What the main area shows: the selected group's sessions, the Board of every Project, the Operator's notes, or Settings. */
-export type View = "sessions" | "board" | "notes" | "settings";
+/** What the main area shows: the selected group's sessions, the Overview of every Project, the Operator's notes, or Settings. */
+export type View = "sessions" | "overview" | "notes" | "settings";
 
 /** A Project's two rooms: its agents' sessions, and the code of a checkout. */
 export type Room = "agents" | "code";
@@ -66,7 +66,7 @@ export interface UI {
   shells: Session[];
   /** A shell that the Shells view is to show; a new object each time, so that the same one is shown again. */
   shell: { id: string } | null;
-  /** The selected group's key; on the Board and in Notes, the group the Operator came from. */
+  /** The selected group's key; on the Overview and in Notes, the group the Operator came from. */
   group: string;
   /** The chosen session of each group. */
   chosen: Record<string, string | undefined>;
@@ -98,8 +98,8 @@ export type Action =
   /** Says which session is the main one of the Agent whose room it is; "" for none. */
   | { type: "main"; id: string }
   | { type: "nextWaiting" }
-  /** Opens the Board, or Notes at the current Project's notes; or closes it when open is not given and it is open. */
-  | { type: "view"; view: "board" | "notes"; open?: boolean }
+  /** Opens the Overview, or Notes at the current Project's notes; or closes it when open is not given and it is open. */
+  | { type: "view"; view: "overview" | "notes"; open?: boolean }
   /** Opens Notes at a note. */
   | { type: "note"; id: string }
   /** Changes what is chosen in Notes. */
@@ -118,9 +118,9 @@ export type Action =
   /** With only, it changes the dialog only while one of that kind is open. */
   | { type: "dialog"; dialog: Dialog | null; only?: Dialog["kind"] };
 
-/** The window's state before the first feed: the Board, or the wanted session. */
+/** The window's state before the first feed: the Overview, or the wanted session. */
 export function initial(group: string, wanted: string): UI {
-  return { feed: null, shells: [], shell: null, group, chosen: {}, view: wanted ? "sessions" : "board", back: "board", setting: null, room: "agents", at: null, notes: firstNotes, search: false, transcript: null, dialog: null, wanted, main: "" };
+  return { feed: null, shells: [], shell: null, group, chosen: {}, view: wanted ? "sessions" : "overview", back: "overview", setting: null, room: "agents", at: null, notes: firstNotes, search: false, transcript: null, dialog: null, wanted, main: "" };
 }
 
 export function groups(ui: UI): Group[] {
@@ -159,18 +159,18 @@ export function notesSource(ui: UI): NotesSource {
   return { notes: ui.feed?.notes ?? [], projects: ui.feed?.projects.map((p) => p.name) ?? [], current: ui.group };
 }
 
-/** The room on the screen: none on the Board, in Notes and in Settings; Folders has only the agents' room. */
+/** The room on the screen: none on the Overview, in Notes and in Settings; Folders has only the agents' room. */
 export function roomOf(ui: UI): Room | null {
   if (ui.view !== "sessions") return null;
   return currentGroup(ui)?.project ? ui.room : "agents";
 }
 
-/** The place whose open views the window shows: the Board, Notes, Settings, or the room on the screen. */
+/** The place whose open views the window shows: the Overview, Notes, Settings, or the room on the screen. */
 export function viewPlace(ui: UI): Place {
   return ui.view === "sessions" ? roomOf(ui)! : ui.view;
 }
 
-/** The session on the screen: none while the Board, Notes, Settings or the code room covers it. */
+/** The session on the screen: none while the Overview, Notes, Settings or the code room covers it. */
 export function shownSession(ui: UI): Session | null {
   return roomOf(ui) === "agents" ? currentSession(ui) : null;
 }
@@ -216,7 +216,7 @@ export function escapeOf(ui: UI): Action | null {
 export function reduce(ui: UI, a: Action): UI {
   const changed = change(ui, a);
   const next = changed.transcript && shownSession(changed)?.id !== changed.transcript.session ? { ...changed, transcript: null } : changed;
-  // The Board, Notes and Settings cover the code room, which stays as it was.
+  // The Overview, Notes and Settings cover the code room, which stays as it was.
   const left = next.at !== null && next.view === "sessions" && (roomOf(next) !== "code" || next.group !== next.at.group);
   if (!left) return next;
   const back = a.type === "room" && groups(next).some((g) => g.key === next.at!.back) ? next.at!.back! : next.group;

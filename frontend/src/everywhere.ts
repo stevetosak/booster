@@ -6,7 +6,7 @@
  */
 
 import type { WindowAction } from "./actions";
-import { dayTime } from "./board";
+import { dayTime } from "./overview";
 import type { FoundSymbol } from "./codeRoom";
 import type { Note, OutputFound, OutputHit, Session } from "./core";
 import type { Command } from "./keys";
@@ -86,7 +86,7 @@ export interface Sources {
   notes: Note[];
   settings: readonly SettingHit[];
   actions: WindowAction[];
-  /** The current Project's files; null on the Board and in Folders. */
+  /** The current Project's files; null on the Overview and in Folders. */
   files: { project: string; paths: string[] } | null;
   /** The current Project's symbols that its language servers found for the query; null while none were asked. */
   symbols?: { project: string; found: FoundSymbol[] } | null;

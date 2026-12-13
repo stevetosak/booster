@@ -1,7 +1,10 @@
 package core
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -15,9 +18,9 @@ import (
 	"github.com/stevetosak/booster/internal/session"
 )
 
-// TestBoardOverSocket drives the Board API as the CLI does, with a stand-in
+// TestOverviewOverSocket drives the Overview's API as the CLI does, with a stand-in
 // for kalfa that counts its runs.
-func TestBoardOverSocket(t *testing.T) {
+func TestOverviewOverSocket(t *testing.T) {
 	gittest.Isolate(t)
 	app := gittest.Repo(t, filepath.Join(gittest.Dir(t), "app"))
 	p, _, _ := startCore(t)
@@ -27,9 +30,9 @@ func TestBoardOverSocket(t *testing.T) {
 	}
 	view := func(refresh bool, wantRuns string) {
 		t.Helper()
-		v, err := c.Board(context.Background(), refresh)
+		v, err := c.Overview(context.Background(), refresh)
 		if err != nil || len(v.Projects) != 1 || len(v.Projects[0].Tasks) != 1 {
-			t.Fatalf("Board: %+v, %v", v, err)
+			t.Fatalf("Overview: %+v, %v", v, err)
 		}
 		if task := v.Projects[0].Tasks[0]; task.ID != "build" || task.Worktree != app {
 			t.Errorf("Task: %+v", task)
@@ -47,6 +50,12 @@ func TestBoardOverSocket(t *testing.T) {
 	view(false, "......")
 	view(false, "......")
 	view(true, "............")
+
+	// The name from before answers the same.
+	var overview, before json.RawMessage
+	if err := errors.Join(c.do(http.MethodGet, "/api/overview", nil, &overview), c.do(http.MethodGet, "/api/board", nil, &before)); err != nil || !bytes.Equal(overview, before) {
+		t.Errorf("/api/board: %v\n%s\nwant what /api/overview says:\n%s", err, before, overview)
+	}
 
 	// The Agents tree comes from the same reads.
 	var tree board.Tree

@@ -1,4 +1,4 @@
-import { Bot, ChevronDown, CodeXml, GitBranch, Hand, NotebookPen, Plus, Search, Settings, SquareKanban } from "lucide-react";
+import { Bot, ChartGantt, ChevronDown, CodeXml, GitBranch, Hand, NotebookPen, Plus, Search, Settings } from "lucide-react";
 import { keepFocus } from "./input";
 import type { Group } from "./model";
 import type { Room, View } from "./ui";
@@ -17,7 +17,7 @@ interface Props {
   branch: string;
   /** How many agents wait for the Operator, in every Project. */
   waiting: number;
-  /** The room switch; none on the Board, in Notes, in Settings and in Folders. */
+  /** The room switch; none on the Overview, in Notes, in Settings and in Folders. */
   rooms: Rooms | null;
   onSwitch(): void;
   /** Opens New session. */
@@ -30,7 +30,7 @@ interface Props {
 }
 
 /**
- * The top bar: where the window is (the Board, Notes, Settings, or a Project with its
+ * The top bar: where the window is (the Overview, Notes, Settings, or a Project with its
  * branch), the Project's two rooms, and on the right New session, Search
  * Everywhere, a new note, the waiting agents and Settings.
  */
@@ -59,8 +59,8 @@ export function TopBar({ place, branch, waiting, rooms, onSwitch, onNew, onSearc
           </span>
         ) : (
           <span className="place-title">
-            {place === "notes" ? <NotebookPen /> : <SquareKanban />}
-            <strong>{place === "notes" ? "Notes" : "Board"}</strong>
+            {place === "notes" ? <NotebookPen /> : <ChartGantt />}
+            <strong>{place === "notes" ? "Notes" : "Overview"}</strong>
             <span className="label">every Project</span>
           </span>
         )}

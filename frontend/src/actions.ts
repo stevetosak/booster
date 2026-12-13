@@ -7,7 +7,7 @@ import type { Command } from "./keys";
 
 /** Where the window is: it decides which actions work now. */
 export interface ActionPlace {
-  /** A Project or Folders is on the screen, not the Board, Notes or Settings. */
+  /** A Project or Folders is on the screen, not the Overview, Notes or Settings. */
   group: boolean;
   /** A Project is on the screen, in either room. */
   project: boolean;
@@ -46,7 +46,7 @@ interface Entry extends WindowAction {
 const entries: Entry[] = [
   { name: "Switch Project", keys: "Ctrl+Shift+P", command: { do: "switch" } },
   { name: "Add a Project", keys: "", command: { do: "addProject" } },
-  { name: "The Board of every Project", keys: "Ctrl+Shift+B", command: { do: "board" } },
+  { name: "The Overview of every Project", keys: "Ctrl+Shift+O", command: { do: "overview" } },
   { name: "Recent sessions and files", keys: "Ctrl+Shift+E", command: { do: "recent" } },
   { name: "Write a note", keys: "Ctrl+Shift+N", command: { do: "note" } },
   { name: "Open the Notes", keys: "Ctrl+Shift+M", command: { do: "notes" } },

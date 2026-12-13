@@ -10,8 +10,8 @@ const slotsOf = (l: Layout) =>
 describe("the layout at the start", () => {
   test("puts each view in its own slot and opens the first views of each place", () => {
     expect(slotsOf(defaults)).toEqual(["leftTop: agents projects files changes", "rightTop: activity notes ask", "bottom: shells"]);
-    expect(["board", "agents", "code"].map((p) => openIn(defaults, p as "board", "bottom", false))).toEqual([null, "shells", null]);
-    expect(openIn(defaults, "board", "leftTop", false)).toBe("agents");
+    expect((["overview", "agents", "code"] as const).map((p) => openIn(defaults, p, "bottom", false))).toEqual([null, "shells", null]);
+    expect(openIn(defaults, "overview", "leftTop", false)).toBe("agents");
     expect(openIn(defaults, "agents", "leftTop", true)).toBe("agents");
     expect(openIn(defaults, "agents", "rightTop", false)).toBe("activity");
     expect(openIn(defaults, "code", "leftTop", true)).toBe("files");
@@ -39,7 +39,7 @@ describe("reading the settings' layout", () => {
     const l = readLayout({ open: { agents: { leftTop: null, rightTop: "ask" } } });
     expect(l.open.agents).toEqual({ leftTop: null, leftBottom: null, rightTop: "ask", rightBottom: null, bottom: null });
     expect(l.open.code.leftTop).toBe("files");
-    expect(l.open.board.leftTop).toBe("agents");
+    expect(l.open.overview.leftTop).toBe("agents");
   });
 
   test("a view that a hand edit moved opens in its new slot, unless that slot names another", () => {
@@ -57,10 +57,18 @@ describe("reading the settings' layout", () => {
   });
 
   test("reads what the window writes as the same layout", () => {
-    const l = move(toggle(move(defaults, "code", "ask", "bottom"), "board", "agents", false), "agents", "projects", "rightBottom");
+    const l = move(toggle(move(defaults, "code", "ask", "bottom"), "overview", "agents", false), "agents", "projects", "rightBottom");
     const written = JSON.parse(JSON.stringify(layoutSetting(l)));
     expect(readLayout(written)).toEqual(l);
     expect(written.open.board).toEqual({});
+  });
+
+  test("the file names the places as an older booster knows them, which refuses any other name: the Overview is board", () => {
+    const old = { slots: { leftTop: ["agents", "projects", "files", "changes"], rightTop: ["activity", "notes", "ask"], bottom: ["shells"] }, open: { board: { leftTop: "projects", rightTop: "notes" }, agents: {}, code: { leftTop: "changes" }, notes: { bottom: "shells" }, settings: {} }, size: defaults.size };
+    const l = readLayout(old);
+    expect(l.open.overview).toMatchObject({ leftTop: "projects", rightTop: "notes" });
+    expect(layoutSetting(l)).toEqual(old);
+    expect(Object.keys((layoutSetting(defaults) as typeof old).open)).toEqual(["board", "agents", "code", "notes", "settings"]);
   });
 });
 
@@ -83,7 +91,7 @@ describe("a layout from before the Agents view", () => {
 
   test("keeps a fold, and a view that the Operator opened in the place of Projects", () => {
     const l = readLayout({ ...old, open: { board: {}, agents: { leftTop: "files" } } });
-    expect([l.open.board.leftTop, l.open.agents.leftTop]).toEqual([null, "files"]);
+    expect([l.open.overview.leftTop, l.open.agents.leftTop]).toEqual([null, "files"]);
   });
 
   test("is moved once: Projects opened since then stays open", () => {
@@ -93,7 +101,7 @@ describe("a layout from before the Agents view", () => {
   });
 
   test("a hand edit that names no slot of Projects is taken as it is", () => {
-    expect(readLayout({ open: { board: { leftTop: "projects" } } }).open.board.leftTop).toBe("projects");
+    expect(readLayout({ open: { board: { leftTop: "projects" } } }).open.overview.leftTop).toBe("projects");
   });
 });
 
@@ -167,9 +175,9 @@ describe("opening and folding", () => {
   });
 
   test("a Project's view does not show where no Project is", () => {
-    const l = toggle(defaults, "board", "files");
-    expect(openIn(l, "board", "leftTop", false)).toBeNull();
-    expect(openIn(l, "board", "leftTop", true)).toBe("files");
+    const l = toggle(defaults, "overview", "files");
+    expect(openIn(l, "overview", "leftTop", false)).toBeNull();
+    expect(openIn(l, "overview", "leftTop", true)).toBe("files");
   });
 });
 
@@ -183,7 +191,7 @@ describe("moving a view", () => {
 
   test("stays open in the other places where it was open, unless its new slot shows another view there", () => {
     const asking = toggle(toggle(defaults, "code", "ask"), "agents", "ask");
-    const l = move(toggle(asking, "agents", "files"), "board", "files", "rightTop");
+    const l = move(toggle(asking, "agents", "files"), "overview", "files", "rightTop");
     expect(l.open.agents).toMatchObject({ leftTop: null, rightTop: "ask" });
     expect(l.open.code).toMatchObject({ leftTop: null, rightTop: "ask" });
     const free = move(defaults, "agents", "files", "bottom");

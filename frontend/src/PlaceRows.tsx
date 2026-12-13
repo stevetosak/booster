@@ -1,8 +1,8 @@
-import { NotebookPen, SquareKanban } from "lucide-react";
-import { plural } from "./board";
+import { ChartGantt, NotebookPen } from "lucide-react";
+import { plural } from "./overview";
 
 /** A place of every Project, which has a row of its own. */
-export type SharedPlace = "board" | "notes";
+export type SharedPlace = "overview" | "notes";
 
 /** The first rows of the Agents and the Projects views, and where they lead. */
 export interface PlaceRowsProps {
@@ -13,15 +13,15 @@ export interface PlaceRowsProps {
   onPlace(to: SharedPlace): void;
 }
 
-/** The rows of the places that are of every Project: the Board, and Notes with the count of the open ones. */
+/** The rows of the places that are of every Project: the Overview, and Notes with the count of the open ones. */
 export function PlaceRows({ place, openNotes, onPlace }: PlaceRowsProps) {
   return (
     <ul className="rail">
       <li>
-        <button className="row" type="button" data-nav aria-current={place === "board"} onClick={() => onPlace("board")}>
-          <SquareKanban />
-          <span className="name">Board</span>
-          <kbd className="end">Ctrl+Shift+B</kbd>
+        <button className="row" type="button" data-nav aria-current={place === "overview"} onClick={() => onPlace("overview")}>
+          <ChartGantt />
+          <span className="name">Overview</span>
+          <kbd className="end">Ctrl+Shift+O</kbd>
         </button>
       </li>
       <li>

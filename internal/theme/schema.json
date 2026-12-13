@@ -24,7 +24,7 @@
       "properties": {
         "paper-deep": {
           "$ref": "#/$defs/color",
-          "description": "The agents' room and the Board, one step darker than the code room."
+          "description": "The agents' room and the Overview, one step darker than the code room."
         },
         "paper": {
           "$ref": "#/$defs/color",

@@ -1,6 +1,6 @@
 import { CircleCheck, Pencil, Send, SquarePlus, Trash2, Undo2 } from "lucide-react";
 import { useLayoutEffect, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
-import { dayAndTime } from "./board";
+import { dayAndTime } from "./overview";
 import type { Note, Session } from "./core";
 import { firstLine } from "./everywhere";
 import { takeKey } from "./input";

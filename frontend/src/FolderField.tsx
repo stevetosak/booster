@@ -5,7 +5,7 @@
 
 import { Folder, FolderGit2 } from "lucide-react";
 import { useEffect, useState, type KeyboardEvent } from "react";
-import { dayTime } from "./board";
+import { dayTime } from "./overview";
 import type { Core, FolderChoice, RecentList } from "./core";
 import { foundRows, usedRows, type FolderRow } from "./folders";
 import { takeKey } from "./input";

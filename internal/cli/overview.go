@@ -18,23 +18,23 @@ import (
 	"github.com/stevetosak/booster/internal/kalfa"
 )
 
-// boardTimeout bounds `booster board`: every Project's reads, when each kalfa
+// overviewTimeout bounds `booster overview`: every Project's reads, when each kalfa
 // is slow.
-const boardTimeout = 2 * time.Minute
+const overviewTimeout = 2 * time.Minute
 
-func runBoard(e env, args []string) error {
-	flags := flag.NewFlagSet("board", flag.ContinueOnError)
+func runOverview(e env, args []string) error {
+	flags := flag.NewFlagSet("overview", flag.ContinueOnError)
 	refresh := flags.Bool("refresh", false, "read every Project again, even when the core's answer is fresh")
 	asJSON := flags.Bool("json", false, "print the core's answer as JSON")
 	if err := parse(flags, args); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 {
-		return usageError("usage: booster board [-refresh] [-json]")
+		return usageError("usage: booster overview [-refresh] [-json]")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), boardTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), overviewTimeout)
 	defer cancel()
-	v, err := e.client().Board(ctx, *refresh)
+	v, err := e.client().Overview(ctx, *refresh)
 	if err != nil {
 		return err
 	}
@@ -43,15 +43,15 @@ func runBoard(e env, args []string) error {
 		enc.SetIndent("", "  ")
 		return enc.Encode(v)
 	}
-	printBoard(os.Stdout, v, time.Now())
+	printOverview(os.Stdout, v, time.Now())
 	return nil
 }
 
-// printBoard prints what waits for the Operator, the kalfa Agents and their
+// printOverview prints what waits for the Operator, the kalfa Agents and their
 // threads, each Project that has something to show, the sessions in no
 // Project, the personal deferred items, and the names of the Projects with
 // nothing.
-func printBoard(w io.Writer, v board.View, now time.Time) {
+func printOverview(w io.Writer, v board.View, now time.Time) {
 	if lines := waitingLines(v, now); len(lines) > 0 {
 		printBlock(w, "waiting for you", lines)
 	}

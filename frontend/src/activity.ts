@@ -1,6 +1,6 @@
 /** The Activity feed: what waits for the Operator, from the feed, over what an Agent's sessions did, from the core's tree. No DOM, no React. */
 
-import { months } from "./board";
+import { months } from "./overview";
 import type { ActivityActor, ActivityEvent, AgentRole, AgentsTree, Session, ThreadEvent } from "./core";
 import { kindNames, tabTitle } from "./model";
 import { isHeld, toolText } from "./tree";

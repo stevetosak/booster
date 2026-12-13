@@ -1,6 +1,6 @@
 import { FileCode } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { dayTime } from "./board";
+import { dayTime } from "./overview";
 import { StatusIcon, statusNames } from "./ChangesTool";
 import type { Core, Project, RecentList, Session, TouchedFile } from "./core";
 import { keepFocus, takeKey } from "./input";
