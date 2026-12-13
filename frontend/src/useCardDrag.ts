@@ -180,12 +180,14 @@ export function useCardDrag(board: BoardWays) {
     }
     p.drag = begin(p, ev);
   };
-  const up = () => {
+  const up = (ev: PointerEvent<HTMLElement>) => {
     const p = press.current;
     const d = p?.drag;
     if (p && d) {
       ended.current = true;
-      const { to, ids } = d;
+      const { ids } = d;
+      d.at = { x: ev.clientX, y: ev.clientY };
+      const to = dropAt(p, d); // not d.to: a busy page has not drawn the last moves, and a card let go past Ready must not start
       const { source, place, move, topicToReady } = ways.current;
       stop();
       if ("topic" in p.of) {
