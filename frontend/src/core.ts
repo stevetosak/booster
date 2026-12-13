@@ -360,7 +360,15 @@ export interface Feed {
   /** The repositories of kalfa's Agents that no Project has. None from a core older than them. */
   offers?: Offer[];
   limits?: Limits;
+  /** What keeps the desktop notifications away; none while they come. */
+  notices?: NoticeFault;
   error?: string;
+}
+
+/** Why the Operator gets no desktop notifications, and the address of the system's settings that change it. */
+export interface NoticeFault {
+  why: string;
+  settings: string;
 }
 
 export interface Step {

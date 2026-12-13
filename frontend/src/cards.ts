@@ -1,12 +1,13 @@
 /** A card of the Board: what it is called, what it says and where a hand may put it. No DOM, no React. */
 
 import type { Card, CardClosed, CardNote, Column, Session } from "./core";
+import { keyOf } from "./keys";
 import { sessionState, tabTitle } from "./model";
 import { dayAndTime, dayOf, plural } from "./overview";
 import { nowOf, type Now } from "./tree";
 
 export const columns: readonly { id: Column; title: string; /** What it says while it is empty. */ fills: string }[] = [
-  { id: "inbox", title: "Inbox", fills: "Your notes land here. Some minutes after your last one an agent sorts them into topics, and starts nothing. Ctrl+Shift+N writes one from anywhere." },
+  { id: "inbox", title: "Inbox", fills: `Your notes land here. Some minutes after your last one an agent sorts them into topics, and starts nothing. ${keyOf("note")} writes one from anywhere.` },
   { id: "ready", title: "Ready", fills: "What you said yes to: an agent of its Project starts it at once. No agent starts another card." },
   { id: "work", title: "In work", fills: "What an agent works on now, with what its session does." },
   { id: "you", title: "For you", fills: "A question that waits for your answer, or a result to accept." },

@@ -5,6 +5,7 @@ import { fitting } from "./boardNav";
 import { cardAge, columns, sessionOf } from "./cards";
 import { CardTile, tileProps, type TileOf } from "./CardTile";
 import type { Card, Column } from "./core";
+import { keyOf } from "./keys";
 import { NameField } from "./NameField";
 import { plural } from "./overview";
 import type { Point } from "./popup";
@@ -90,7 +91,7 @@ function Head({ id, list, of, onNew }: { id: Column; list: readonly Card[]; of: 
         {list.length > 0 && <span className="n">{list.length}</span>}
       </h3>
       {onNew && (
-        <button className="icon-btn" type="button" title="Write a note (Ctrl+Shift+N)" onClick={onNew}>
+        <button className="icon-btn" type="button" title={`Write a note (${keyOf("note")})`} onClick={onNew}>
           <Plus />
           <span className="visually-hidden">Write a note</span>
         </button>

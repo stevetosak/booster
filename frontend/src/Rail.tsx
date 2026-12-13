@@ -1,6 +1,7 @@
 import { FolderPlus, GripVertical, SquareKanban } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { keepFocus } from "./input";
+import { isKey, keyOf } from "./keys";
 import type { Group } from "./model";
 import { OfferLine, type OfferLineProps } from "./OfferLine";
 import { plural } from "./overview";
@@ -89,9 +90,10 @@ export function Rail({ frame, groups, current, cards, place, forYou, onPlace, of
     setDrag(null);
   };
   const keys = (ev: KeyboardEvent, i: number) => {
-    if (!ev.altKey || !ev.shiftKey || ev.ctrlKey || (ev.key !== "ArrowUp" && ev.key !== "ArrowDown")) return;
+    const up = isKey(ev, "moveUp");
+    if (!up && !isKey(ev, "moveDown")) return;
     ev.preventDefault();
-    const to = stepTo(i, ev.key === "ArrowUp" ? -1 : 1, projects.length);
+    const to = stepTo(i, up ? -1 : 1, projects.length);
     if (to === i) return;
     refocus.current = projects[i].key;
     onMove(projects[i].key, to);
@@ -151,7 +153,7 @@ export function Rail({ frame, groups, current, cards, place, forYou, onPlace, of
                   onClick={() => !dragged.current && onSelect(g.key)}
                   onKeyDown={(ev) => keys(ev, i)}
                 >
-                  <span className="grip" title="Drag to move, or Alt+Shift+Up and Down">
+                  <span className="grip" title={`Drag to move, or ${keyOf("moveUp")} and Down`}>
                     <GripVertical />
                   </span>
                   <StateMark state={g.state} />

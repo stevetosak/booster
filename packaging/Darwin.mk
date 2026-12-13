@@ -19,8 +19,9 @@ export CGO_LDFLAGS := -O2 -g -mmacosx-version-min=$(OLDEST)
 # that made it, which is the one that runs it.
 app: page
 	rm -rf $(STAGED)
-	mkdir -p $(STAGED)/Contents/MacOS
+	mkdir -p $(STAGED)/Contents/MacOS $(STAGED)/Contents/Resources
 	cp packaging/macos/Info.plist $(STAGED)/Contents/Info.plist
+	cp packaging/macos/booster.icns $(STAGED)/Contents/Resources/booster.icns
 	go build -tags '$(TAGS),production' -trimpath $(STAMP_MAIN) -o $(STAGED)/Contents/MacOS/booster .
 	codesign --force --sign - $(STAGED)
 	codesign --verify --strict $(STAGED)

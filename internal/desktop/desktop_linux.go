@@ -11,6 +11,7 @@ import (
 	"github.com/godbus/dbus/v5"
 
 	"github.com/stevetosak/booster/internal/attention"
+	"github.com/stevetosak/booster/internal/feed"
 )
 
 const (
@@ -22,48 +23,36 @@ const (
 	soundName = "message-new-instant"
 	// actionOpen is the action of a click on the notification itself.
 	actionOpen = "default"
-	// queueSize is how many requests may wait for the bus; more are dropped.
-	queueSize = 64
 )
 
 // Notifications is an attention.Notifier over D-Bus
 // (org.freedesktop.Notifications). Run must run for it to show any.
 type Notifications struct {
+	requests
 	entry string // the desktop entry that the notifications belong to
 	open  func(attention.Subject)
 	dial  func() (*dbus.Conn, error)
-	queue chan request
-}
-
-// request is a notice to show, or the withdrawal of a subject's.
-type request struct {
-	notice   attention.Notice
-	withdraw bool
 }
 
 // New makes notifications of the desktop entry named entry; open runs for the
-// subject whose notification the Operator clicked, and must not block.
-func New(entry string, open func(attention.Subject)) *Notifications {
+// subject whose notification the Operator clicked, and must not block. The
+// desktop asks for no permission, so changed never runs.
+func New(entry string, open func(attention.Subject), changed func()) *Notifications {
 	return newOn(entry, open, func() (*dbus.Conn, error) { return dbus.ConnectSessionBus() })
 }
 
 func newOn(entry string, open func(attention.Subject), dial func() (*dbus.Conn, error)) *Notifications {
-	return &Notifications{entry: entry, open: open, dial: dial, queue: make(chan request, queueSize)}
+	return &Notifications{requests: newRequests(), entry: entry, open: open, dial: dial}
 }
 
-func (n *Notifications) Show(notice attention.Notice) { n.push(request{notice: notice}) }
+// Fault is nil: the desktop asks for no permission.
+func (n *Notifications) Fault() *feed.NoticeFault { return nil }
 
-func (n *Notifications) Withdraw(about attention.Subject) {
-	n.push(request{notice: attention.Notice{About: about}, withdraw: true})
-}
+// ClickOpensApp is false: the program opens its window at a click.
+const ClickOpensApp = false
 
-func (n *Notifications) push(r request) {
-	select {
-	case n.queue <- r:
-	default:
-		log.Printf("notifications: the bus does not keep up; one of %s is dropped", nameOf(r.notice.About))
-	}
-}
+// Main runs run; D-Bus needs no thread of its own.
+func Main(run func()) { run() }
 
 // Run serves the requests until ctx ends. It connects to the bus for the
 // first one and again after the connection breaks.
@@ -88,7 +77,7 @@ func (n *Notifications) Run(ctx context.Context) {
 				continue
 			}
 			c.signal(s, n.open)
-		case r := <-n.queue:
+		case r := <-n.requests:
 			if c == nil {
 				var err error
 				if c, err = n.connect(); err != nil {
@@ -192,17 +181,6 @@ func (c *connection) signal(s *dbus.Signal, open func(attention.Subject)) {
 		}
 		return
 	}
-}
-
-// nothing is the subject of a notice that opens nothing.
-var nothing attention.Subject
-
-// nameOf names a subject for the log.
-func nameOf(about attention.Subject) string {
-	if about.Session == "" && about.Agent != "" {
-		return "Agent " + about.Agent
-	}
-	return "session " + about.Session
 }
 
 // markup escapes what the body's markup gives a meaning.

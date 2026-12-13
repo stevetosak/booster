@@ -8,6 +8,8 @@
 	<string>booster</string>
 	<key>CFBundleExecutable</key>
 	<string>booster</string>
+	<key>CFBundleIconFile</key>
+	<string>booster</string>
 	<key>CFBundleIdentifier</key>
 	<string>io.github.stevetosak.booster</string>
 	<key>CFBundleShortVersionString</key>

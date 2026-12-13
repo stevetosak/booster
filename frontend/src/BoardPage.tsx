@@ -9,6 +9,7 @@ import { cardsText, mayPlace } from "./cards";
 import { useNow } from "./clock";
 import type { Session } from "./core";
 import { takeKey } from "./input";
+import { hasClickModifier, keyOf } from "./keys";
 import type { Point } from "./popup";
 import { onScreen, type BoardWays } from "./useBoard";
 import { useCardDrag } from "./useCardDrag";
@@ -68,7 +69,7 @@ export function BoardPage({ board, sessions, home, covered, onNew, onProjects }:
     if (card) {
       if (command) return board.run(command as CardCommand, card);
       board.goTo(card.id);
-      if (ev.ctrlKey) return board.run("pick", card);
+      if (hasClickModifier(ev)) return board.run("pick", card);
       return state.open === card.id ? board.change({ do: "card", card: null }) : board.run("open", card);
     }
     const id = key.dataset.group!;
@@ -224,7 +225,7 @@ function PickBar({ board }: { board: BoardWays }) {
       ) : (
         <>
           {cards.some((c) => c.column === "inbox") && (
-            <button className="btn primary" type="button" title="Your yes to them: an agent starts them now (Alt+Shift+Right)" onClick={() => board.move(picked, "ready")}>
+            <button className="btn primary" type="button" title={`Your yes to them: an agent starts them now (${keyOf("moveRight")})`} onClick={() => board.move(picked, "ready")}>
               <ArrowRight />
               Move to Ready
             </button>

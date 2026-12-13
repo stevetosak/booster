@@ -1,6 +1,7 @@
 import { CloudDownload, FolderPlus, LayoutGrid } from "lucide-react";
 import { useRef, useState } from "react";
 import { keepFocus } from "./input";
+import { keyOf } from "./keys";
 import { groupSummary, matchGroups, type Group } from "./model";
 import type { Offer } from "./core";
 import { offerFor } from "./offers";
@@ -94,7 +95,7 @@ export function SwitchProject({ groups, offers, onSelect, onOffer, onAdd, onDism
       </div>
       <footer>
         <span>Enter opens</span>
-        <span>Ctrl+Shift+O shows the Overview</span>
+        <span>{keyOf("overview")} shows the Overview</span>
         <span>Esc closes</span>
       </footer>
     </Overlay>

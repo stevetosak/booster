@@ -4,8 +4,9 @@
 // running. A page that loses its core asks the window for core.json, and the
 // window finds the core, or starts one. An instance has one window: a second
 // start brings it to the front. The keys the shell takes before the page sees
-// them reach the page as events (shellKeys), and a close waits for the page to
-// save its files (closeGate).
+// them reach the page as events (shellKeyEvent), and a close, and on macOS a
+// quit, waits for the page to save its files (closeGate). What a system's
+// windows need beyond that is in its system_*.go.
 package window
 
 import (
@@ -47,13 +48,15 @@ type Options struct {
 // Run opens the window and returns when it closes.
 func Run(opts Options) error {
 	var current atomic.Pointer[application.WebviewWindow]
+	gate := newCloseGate(func() { current.Load().EmitEvent(closingEvent) }, func() { current.Load().Close() }, closeLimit)
 	app := application.New(application.Options{
 		Name:   "booster",
 		Assets: application.AssetOptions{Handler: assets(opts, application.AssetFileServerFS(opts.Page))},
 		Linux:  application.LinuxOptions{ProgramName: opts.App},
 		// As on Linux: a closed window ends the app, and the next start makes a
 		// new one. An app with no window would only come to the front.
-		Mac: application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+		Mac:        application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+		ShouldQuit: shouldQuit(gate),
 		// The core tells the page which session to show, so a second start
 		// has only to raise the window.
 		SingleInstance: &application.SingleInstanceOptions{
@@ -72,12 +75,10 @@ func Run(opts Options) error {
 		BackgroundColour: application.NewRGB(24, 24, 27),
 		URL:              pageURL(opts),
 		DevToolsEnabled:  true,
+		Mac:              macWindow,
 	})
 	current.Store(win)
-	for accelerator, key := range shellKeys {
-		win.RegisterKeyBinding(accelerator, func(application.Window) { win.EmitEvent(shellKeyEvent, key) })
-	}
-	gate := newCloseGate(func() { win.EmitEvent(closingEvent) }, win.Close, closeLimit)
+	fit(app, win)
 	win.RegisterHook(events.Common.WindowClosing, gate.closing)
 	app.Event.On(savedEvent, func(*application.CustomEvent) { gate.saved() })
 	if opts.X >= 0 && opts.Y >= 0 {
@@ -86,15 +87,23 @@ func Run(opts Options) error {
 	return app.Run()
 }
 
-// Wails' GTK window takes Ctrl+Z and Ctrl+Shift+Z before the page sees them
-// and, with no binding of its own for them, runs the web view's undo and redo
-// of a text field: the editor reads that as a new edit, and a terminal's
-// program never gets the key. booster binds them, and the page sends each to
-// what has the keys (frontend/src/shellKeys.ts).
-var shellKeys = map[string]string{"Ctrl+Z": "undo", "Ctrl+Shift+Z": "redo"}
+// macWindow is the window's look on macOS: the title bar takes the page's
+// background, which is dark in each of booster's themes. Esc stays in the page,
+// where it stops an agent, and does not end the full screen.
+var macWindow = application.MacWindow{
+	TitleBar:                     application.MacTitleBar{AppearsTransparent: true},
+	Appearance:                   application.NSAppearanceNameDarkAqua,
+	TabbingMode:                  application.MacWindowTabbingModeDisallowed,
+	DisableEscapeExitsFullscreen: true,
+}
 
-// shellKeyEvent is the event that carries a key the shell took to the page.
-const shellKeyEvent = "booster:key"
+// shellKeyEvent is the event that carries an undo or a redo to the page where
+// the shell takes its key or its menu item (frontend/src/shellKeys.ts).
+const (
+	shellKeyEvent = "booster:key"
+	shellUndo     = "undo"
+	shellRedo     = "redo"
+)
 
 // The window asks the page to save the files with edits before it closes,
 // and the page answers when the saves end (frontend/src/platform.ts); the
