@@ -16,8 +16,8 @@ import (
 	"github.com/stevetosak/booster/internal/session"
 )
 
-// call makes one request over the core's Unix socket and decodes a reply
-// with status 200 into out.
+// call makes one request over the core's Unix socket and decodes a reply that is
+// JSON into out.
 func call(t *testing.T, p Paths, method, path string, in, out any) int {
 	t.Helper()
 	var body io.Reader
@@ -34,7 +34,7 @@ func call(t *testing.T, p Paths, method, path string, in, out any) int {
 }
 
 // callAsWindow makes one request as the window does, over TCP with the core's
-// token, and decodes a reply with status 200 into out.
+// token, and decodes a reply that is JSON into out.
 func callAsWindow(t *testing.T, p Paths, method, path string, in, out any) int {
 	t.Helper()
 	info, err := ReadInfo(p)
@@ -55,7 +55,7 @@ func callAsWindow(t *testing.T, p Paths, method, path string, in, out any) int {
 func answer(t *testing.T, resp *http.Response, out any) int {
 	t.Helper()
 	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusOK && out != nil {
+	if out != nil && resp.Header.Get("Content-Type") == "application/json" {
 		if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
 			t.Fatal(err)
 		}

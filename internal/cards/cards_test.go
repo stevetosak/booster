@@ -2,6 +2,8 @@ package cards
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -12,7 +14,7 @@ import (
 // open is a store over the folder dir, as a core that starts has it.
 func open(t *testing.T, dir string, onChange func()) *Store {
 	t.Helper()
-	s := New(dir, onChange)
+	s := New(dir, nil, onChange)
 	if err := s.Load(); err != nil {
 		t.Fatal(err)
 	}
@@ -27,10 +29,23 @@ func newStore(t *testing.T) (*Store, *atomic.Int32) {
 	return s, &changes
 }
 
-// again is the store of the next core in the same folder.
+// putQuick writes as jsonfile.PutBytesDurable does, without its wait for the disk.
+func putQuick(path string, b []byte) error {
+	if _, err := os.Stat(filepath.Dir(path)); err != nil {
+		return err
+	}
+	return errors.Join(os.WriteFile(path+".tmp", b, 0o600), os.Rename(path+".tmp", path))
+}
+
+// again is the store of the next core in the same folder, with the same clock.
 func again(t *testing.T, s *Store) *Store {
 	t.Helper()
-	return open(t, s.disk.dir, nil)
+	next := New(s.disk.dir, s.places, nil)
+	next.now, next.disk.put = s.now, putQuick
+	if err := next.Load(); err != nil {
+		t.Fatal(err)
+	}
+	return next
 }
 
 func add(t *testing.T, s *Store, text string) Card {
@@ -119,7 +134,7 @@ func TestAnAgentShapesACard(t *testing.T) {
 func TestWhatTheOperatorGaveIsTheirs(t *testing.T) {
 	s, changes := newStore(t)
 	must := must(t)
-	mine, err := s.AddTopic(Operator, "Berths", "")
+	mine, err := s.AddTopic(Operator, "", "Berths", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +171,7 @@ func TestWhatTheOperatorGaveIsTheirs(t *testing.T) {
 	if got := must(s.Shape(c.ID, Shape{Title: new("The agent's")})); got.Title != "The agent's" {
 		t.Errorf("a title that the Operator emptied is free again: %+v", got)
 	}
-	theirs, err := s.AddTopic(Agent, "Mail", "")
+	theirs, err := s.AddTopic(Agent, "", "Mail", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +222,7 @@ func TestPlace(t *testing.T) {
 	if _, err := s.Place(b.ID, Place{Topic: new("nope")}); !errors.Is(err, ErrNoTopic) {
 		t.Errorf("a topic that is gone: %v", err)
 	}
-	topic, _ := s.AddTopic(Operator, "Berths", "")
+	topic, _ := s.AddTopic(Operator, "", "Berths", "")
 	must(s.Place(b.ID, Place{Topic: &topic.ID}))
 	if got := must(s.Place(b.ID, Place{Later: new(true)})); !got.Later || got.Topic != topic.ID {
 		t.Errorf("a card in Later remembers its topic: %+v", got)
@@ -351,12 +366,12 @@ func TestLink(t *testing.T) {
 func TestTopics(t *testing.T) {
 	s, _ := newStore(t)
 	must := must(t)
-	topic, err := s.AddTopic(Operator, " The  mail ", "the gate")
+	topic, err := s.AddTopic(Operator, "", " The  mail ", "the gate")
 	if err != nil || topic.Name != "The mail" || !slices.Equal(topic.Yours, []Part{PartName, PartAbout}) {
 		t.Fatalf("AddTopic = %+v, %v", topic, err)
 	}
 	for _, name := range []string{"", "the mail"} {
-		if _, err := s.AddTopic(Operator, name, ""); !errors.Is(err, ErrInvalid) {
+		if _, err := s.AddTopic(Operator, "", name, ""); !errors.Is(err, ErrInvalid) {
 			t.Errorf("AddTopic(%q) = %v", name, err)
 		}
 	}
@@ -404,11 +419,11 @@ func TestAFaultSaysNoPrivateText(t *testing.T) {
 	s, _ := newStore(t)
 	const secret = "quicksilver"
 	c, _ := s.Add(Draft{Project: "harbor", Title: secret, Text: secret})
-	topic, _ := s.AddTopic(Operator, secret, secret)
+	topic, _ := s.AddTopic(Operator, "", secret, secret)
 	_, _ = s.Place(c.ID, Place{Topic: &topic.ID})
 	_, title := s.Shape(c.ID, Shape{Title: new("x")})
 	_, place := s.Shape(c.ID, Shape{TopicName: new("")})
-	_, name := s.AddTopic(Agent, strings.ToUpper(secret), "")
+	_, name := s.AddTopic(Agent, "", strings.ToUpper(secret), "")
 	_, closed := s.Close(c.ID, Closing{How: Built})
 	for _, err := range []error{title, place, name, closed} {
 		if err == nil || strings.Contains(strings.ToLower(err.Error()), secret) {

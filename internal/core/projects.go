@@ -33,7 +33,7 @@ func (s *Server) projectRoutes(mux *http.ServeMux) {
 				add = s.projects.Create
 			}
 			p, err := add(req.Dir, req.Name)
-			s.feed.Refresh()
+			s.projectsChanged()
 			s.reply(w, err, p)
 		}
 	})
@@ -48,14 +48,14 @@ func (s *Server) projectRoutes(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("DELETE /api/projects/{name}", func(w http.ResponseWriter, r *http.Request) {
 		err := s.projects.Remove(r.PathValue("name"))
-		s.feed.Refresh()
+		s.projectsChanged()
 		s.reply(w, err, nil)
 	})
 	mux.HandleFunc("POST /api/projects/{name}/move", func(w http.ResponseWriter, r *http.Request) {
 		var req moveProjectRequest
 		if decode(w, r, &req) {
 			err := s.projects.Move(r.PathValue("name"), req.To)
-			s.feed.Refresh()
+			s.projectsChanged()
 			s.reply(w, err, nil)
 		}
 	})
@@ -63,8 +63,15 @@ func (s *Server) projectRoutes(mux *http.ServeMux) {
 		var req importRequest
 		if decode(w, r, &req) {
 			rep, err := s.projects.Import(req.Dir)
-			s.feed.Refresh()
+			s.projectsChanged()
 			s.reply(w, err, rep)
 		}
 	})
+}
+
+// projectsChanged has the windows get the list of the Projects, and the cards find
+// their places by it.
+func (s *Server) projectsChanged() {
+	s.feed.Refresh()
+	s.cards.Look()
 }

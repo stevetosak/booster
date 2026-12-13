@@ -138,12 +138,20 @@ func (g *Giver) look(ctx context.Context) {
 			continue
 		}
 		i := slices.IndexFunc(list, func(c cards.Card) bool { return c.ID == id })
-		if i < 0 || !given.For(list[i]) {
+		switch {
+		case i < 0 && starts.Unsure && !g.knows(id): // its file cannot be read now
+		case i < 0, !given.For(list[i]), !starts.Here(list[i]):
 			g.revoke(id, given, g.whyGone(id, given, i, list))
 		}
 	}
 	g.release()
 	g.give(ctx)
+}
+
+// knows says that a card is there, on the Board, in the archive or in another one.
+func (g *Giver) knows(id string) bool {
+	_, err := g.deck.Get(id)
+	return !errors.Is(err, cards.ErrNotFound)
 }
 
 // logged writes a fault of the store to the log; it has no word of a card.
@@ -245,6 +253,8 @@ func (g *Giver) whyGone(id string, given cards.Given, at int, list []cards.Card)
 		return "the Operator closed it"
 	case c.Column != cards.Ready:
 		return "the Operator moved it back to Inbox"
+	case given.For(c):
+		return "the Operator has the machine " + c.ReadyOn + " start it"
 	}
 	return "the Operator changed what they said yes to, and it is given anew"
 }
@@ -277,7 +287,7 @@ func (g *Giver) release() {
 	var n now
 	for _, id := range slices.Sorted(maps.Keys(starts.Waits)) {
 		w, waits := starts.WaitsOn(id)
-		if !waits {
+		if !waits || starts.Unsure && !g.knows(w.For) {
 			continue
 		}
 		if n.stored == nil { // the first that waits
@@ -303,7 +313,7 @@ func (g *Giver) give(ctx context.Context) {
 	broken := map[string]trouble{} // by the Agent, so that each is tried once in a look
 	sessions := g.src.Sessions()
 	for _, c := range list {
-		if c.Column != cards.Ready || c.Closed != nil || c.Task != nil || c.Approved == nil {
+		if c.Column != cards.Ready || c.Closed != nil || c.Task != nil || c.Approved == nil || !starts.Here(c) {
 			continue
 		}
 		if _, waits := starts.WaitsOn(c.ID); waits {

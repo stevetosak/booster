@@ -50,13 +50,13 @@ func topicOf(t *testing.T, s *Store, id string) string {
 // note written while the sort runs is for the next one.
 func TestWhatIsFresh(t *testing.T) {
 	s, now := clocked(t, t.TempDir())
-	if n, _, at := s.Fresh(); n != 0 || !at.IsZero() {
-		t.Fatalf("a store with no card: %d new, sorted %v", n, at)
+	if n := s.News(); n.All != 0 || !n.Sorted.IsZero() {
+		t.Fatalf("a store with no card: %+v", n)
 	}
 	first := add(t, s, "the gate sticks")
 	ready := add(t, s, "paint the pier")
 	must(t)(s.Place(ready.ID, Place{Column: new(Ready)}))
-	r := s.Read() // in the same moment as the note, which it has
+	r := s.Read(Kind{}) // in the same moment as the note, which it has
 	if !slices.Equal(ids(r.Fresh), []string{first.ID}) || !slices.Equal(ids(r.Others), []string{ready.ID}) {
 		t.Fatalf("read %v new and %v others", ids(r.Fresh), ids(r.Others))
 	}
@@ -64,10 +64,10 @@ func TestWhatIsFresh(t *testing.T) {
 	during := add(t, s, "a bell for fog")
 	sorted(t, s, Sorting{At: r.At})
 	for name, s := range map[string]*Store{"this core": s, "the next core": again(t, s)} {
-		if n, newest, at := s.Fresh(); n != 1 || !newest.Equal(during.Notes[0].Written) || !at.Equal(r.At) {
-			t.Errorf("%s: %d new, the newest of %v, sorted %v", name, n, newest, at)
+		if n := s.News(); n.Own != 1 || n.All != 1 || !n.Newest.Equal(during.Notes[0].Written) || !n.Sorted.Equal(r.At) {
+			t.Errorf("%s: %+v", name, n)
 		}
-		if r := s.Read(); !slices.Equal(ids(r.Fresh), []string{during.ID}) {
+		if r := s.Read(Kind{}); !slices.Equal(ids(r.Fresh), []string{during.ID}) {
 			t.Errorf("%s: the next sort reads %v", name, ids(r.Fresh))
 		}
 	}
@@ -81,7 +81,7 @@ func TestSortFillsWhatIsEmpty(t *testing.T) {
 	named := must(t)(s.Add(Draft{Project: "harbor", Title: "My own title", Text: "the bell"}))
 	placed := add(t, s, "leave me alone")
 	must(t)(s.Place(placed.ID, Place{Topic: new("")}))
-	mail, err := s.AddTopic(Operator, "Mail", "what guests get")
+	mail, err := s.AddTopic(Operator, "", "Mail", "what guests get")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,11 +211,11 @@ func TestANewTopicNeedsTwoCards(t *testing.T) {
 func TestASortThatIsNotSaved(t *testing.T) {
 	s, _ := newStore(t)
 	c := add(t, s, "a")
-	s.disk.write = func(string, any) error { return errors.New("the disk is full") }
+	s.disk.put = func(string, []byte) error { return errors.New("the disk is full") }
 	if _, err := s.Sort(Sorting{At: s.now(), Cards: []Found{{Card: c.ID, Title: "A"}}}); err == nil {
 		t.Fatal("a write that failed gives no error")
 	}
-	if n, _, at := s.Fresh(); n != 1 || !at.IsZero() || must(t)(s.Get(c.ID)).Title != "" {
-		t.Errorf("%d new, sorted %v, %+v", n, at, must(t)(s.Get(c.ID)))
+	if n := s.News(); n.Own != 1 || !n.Sorted.IsZero() || must(t)(s.Get(c.ID)).Title != "" {
+		t.Errorf("%+v, %+v", n, must(t)(s.Get(c.ID)))
 	}
 }

@@ -165,3 +165,12 @@ const (
 	// HostBooster names booster as a session's host.
 	HostBooster = "booster"
 )
+
+// NotesPlace is the folder for the notes of one project. kalfa names it and keeps
+// what is in it; the files are booster's.
+type NotesPlace struct {
+	Key string `json:"key"` // of the project; none for what belongs to no repository
+	Dir string `json:"dir"`
+	// Shared says that every machine of the Operator's that syncs gets the folder.
+	Shared bool `json:"shared"`
+}

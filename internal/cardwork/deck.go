@@ -189,12 +189,13 @@ func (d *Deck) Merge(ids []string, asPlan bool) (Card, error) {
 	return d.shown(d.Store.Merge(ids, asPlan))
 }
 
-// Split gives the cards back that one was made of, before its work begins.
-func (d *Deck) Split(id string) ([]Card, error) {
+// Split gives the cards back that one was made of, before its work begins. yes is
+// the Operator's to what goes to their other machines by it (see cards.Share).
+func (d *Deck) Split(id, yes string) ([]Card, error) {
 	if err := d.free(id); err != nil {
 		return nil, err
 	}
-	parts, err := d.Store.Split(id)
+	parts, err := d.Store.Split(id, yes)
 	if err != nil {
 		return nil, err
 	}

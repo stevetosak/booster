@@ -65,8 +65,25 @@ type Card struct {
 	// PullRequest is the address of the pull request with the work.
 	PullRequest string  `json:"pullRequest,omitempty"`
 	Closed      *Closed `json:"closed,omitempty"` // on each card of Done
-	// Archived is when the card left Done for the archive.
+	// Archived is when the card left Done for the archive. It follows from the
+	// time of the close, and no file has it.
 	Archived *time.Time `json:"archived,omitempty"`
+
+	// Fresh says that no sort has read the card, and Shared that its file goes to
+	// the Operator's other machines. They follow from the others too.
+	Fresh  bool `json:"fresh,omitempty"`
+	Shared bool `json:"shared,omitempty"`
+
+	// Machine is the machine that the card was written on, and ReadyOn the one on
+	// which the Operator moved it to Ready: only there it is sorted and given by
+	// itself.
+	Machine string `json:"-"`
+	ReadyOn string `json:"-"`
+	// Rank is where a card of Ready stands among the others (see rankReady).
+	Rank float64 `json:"-"`
+	// Unasked says that the Operator moved the card to its Project while nobody
+	// knew whether that one is shared.
+	Unasked bool `json:"-"`
 }
 
 // Note is one idea in the Operator's own words.
@@ -75,6 +92,8 @@ type Note struct {
 	Written time.Time `json:"written"`
 	// Context is what the window showed when the note was written.
 	Context string `json:"context,omitempty"`
+	// Of is the Project that the window showed; none where that is not known.
+	Of string `json:"-"`
 }
 
 // Part is something of a card or a topic that the Operator can give it.
@@ -150,6 +169,8 @@ type SentBack struct {
 type Session struct {
 	ID    string `json:"id"`
 	Title string `json:"title"` // its title then
+	// Project is the one that the session stood in; none where that is not known.
+	Project string `json:"-"`
 }
 
 // Task is the kalfa Task that a card became.
@@ -165,7 +186,25 @@ type Topic struct {
 	About string `json:"about,omitempty"`
 	// Yours names what the Operator wrote of it.
 	Yours []Part `json:"yours,omitempty"`
+	// Of says which cards it may have; it follows from what it has.
+	Of Reach `json:"of,omitempty"`
+
+	Made time.Time `json:"-"`
+	// Project is the one that the topic's words are of; none before its first card.
+	Project string `json:"-"`
+	// Local says that its words are of several Projects of this machine, or of none
+	// with a place of its own: it never leaves the machine again.
+	Local bool `json:"-"`
 }
+
+// Reach says which cards a topic may have: those that go to the Operator's other
+// machines have topics of their own. One with no card yet takes any.
+type Reach string
+
+const (
+	OfShared Reach = "shared"
+	OfLocal  Reach = "local"
+)
 
 // By says who asks for a change.
 type By int
@@ -181,6 +220,7 @@ type Draft struct {
 	Title   string
 	Text    string
 	Context string // what the window shows
+	Of      string // the Project that the window shows; "" for none or several
 }
 
 // Edit is what the Operator changes on a card; nil leaves a field as it is.
@@ -190,6 +230,8 @@ type Edit struct {
 	Title    *string `json:"title"`
 	Goal     *string `json:"goal"`
 	DoneWhen *string `json:"doneWhen"`
+	// Share is the yes to what goes to the other machines with it (see Share).
+	Share string `json:"share"`
 }
 
 // Place is where the Operator puts a card; nil leaves a field as it is.
@@ -200,6 +242,7 @@ type Place struct {
 	Before *string `json:"before"`
 	Topic  *string `json:"topic"` // a topic's id, "" for none
 	Later  *bool   `json:"later"`
+	Share  string  `json:"share"` // see Edit
 }
 
 // Shape is what an agent makes of a card; nil leaves a field as it is. It
@@ -282,7 +325,7 @@ type Back struct {
 // putBack makes a closed card an open one of Inbox: what the Operator puts back
 // is theirs to say yes to again.
 func (c *Card) putBack(b Back) {
-	c.Column, c.Closed, c.Archived, c.Approved = Inbox, nil, nil, nil
+	c.Column, c.Closed, c.Archived, c.Approved, c.ReadyOn = Inbox, nil, nil, nil, ""
 	if c.Mark != nil && !b.Mark {
 		c.refuseMark()
 	}
@@ -293,14 +336,8 @@ func (c *Card) refuseMark() {
 	give(&c.Yours, PartMark, true)
 }
 
-// edit changes the card as the Operator asks.
+// edit changes the words of the card as the Operator asks.
 func (c *Card) edit(e Edit) error {
-	if e.Project != nil {
-		if *e.Project == "" {
-			return fmt.Errorf("%w: it has no Project", ErrInvalid)
-		}
-		c.Project = *e.Project
-	}
 	if e.Text != nil {
 		if err := c.setText(*e.Text); err != nil {
 			return err

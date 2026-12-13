@@ -3,9 +3,6 @@ package cards
 import (
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -86,16 +83,16 @@ func TestMergeAndItsUndo(t *testing.T) {
 
 	next := again(t, s)
 	sameCards(t, "after a restart", snapshot(next), map[string]Card{m.ID: m})
-	parts, err := next.Split(m.ID)
+	parts, err := next.Split(m.ID, "")
 	if err != nil || len(parts) != 3 {
 		t.Fatalf("split: %v, %v", ids(parts), err)
 	}
 	sameCards(t, "undone", snapshot(next), before)
 	sameCards(t, "undone, after a restart", snapshot(again(t, next)), before)
-	if _, err := next.Split(list[0]); !errors.Is(err, ErrInvalid) {
+	if _, err := next.Split(list[0], ""); !errors.Is(err, ErrInvalid) {
 		t.Errorf("split of a card of its own: %v", err)
 	}
-	if _, err := next.Split(m.ID); !errors.Is(err, ErrNotFound) {
+	if _, err := next.Split(m.ID, ""); !errors.Is(err, ErrNotFound) {
 		t.Errorf("a second undo: %v", err)
 	}
 }
@@ -116,11 +113,11 @@ func TestAMergeOfMerges(t *testing.T) {
 	if _, holder, ok := s.Part(list[0]); !ok || holder != all.ID {
 		t.Errorf("a part of a part is in %q, %v", holder, ok)
 	}
-	if _, err := s.Split(all.ID); err != nil {
+	if _, err := s.Split(all.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	sameCards(t, "one step back", snapshot(s), between)
-	if _, err := s.Split(one.ID); err != nil {
+	if _, err := s.Split(one.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	sameCards(t, "both steps back", snapshot(s), before)
@@ -304,8 +301,8 @@ func TestADeletedCardTakesItsPartsAlong(t *testing.T) {
 	if c, _ := s.Get(twin.ID); c.Mark != nil {
 		t.Errorf("marked as the same as a card that is gone: %+v", c.Mark)
 	}
-	if b := string(contents(t, filepath.Join(s.disk.dir, joinedName))); strings.Contains(b, "words") {
-		t.Errorf("the file still has them: %s", b)
+	if files := filesIn(t, s.disk.own().Dir); len(files) != 2 || strings.Contains(fmt.Sprint(files), "first words") {
+		t.Errorf("the files still have them: %v", files)
 	}
 }
 
@@ -315,7 +312,7 @@ func TestAStopBetweenTheWritesOfAMerge(t *testing.T) {
 	for name, do := range map[string]func(s *Store, ids []string) error{
 		"merge": func(s *Store, ids []string) error { _, err := s.Merge(ids, false); return err },
 		"undo": func(s *Store, _ []string) error {
-			_, err := s.Split(s.List()[0].ID)
+			_, err := s.Split(s.List()[0].ID, "")
 			return err
 		},
 		"delete": func(s *Store, _ []string) error { return s.Delete(s.List()[0].ID) },
@@ -339,105 +336,10 @@ func TestAStopBetweenTheWritesOfAMerge(t *testing.T) {
 				t.Errorf("%s, stopped after %d writes: %d notes", name, writes, notes)
 			}
 			// The disk takes writes again: the next change makes the files right.
-			s.disk.write = jsonfile.WriteDurable
+			s.disk.put = jsonfile.PutBytesDurable
 			add(t, s, "one more")
 			sameCards(t, name+", then another change", snapshot(again(t, s)), snapshot(s))
-			var f joinedFile
-			if _, err := jsonfile.Read(filepath.Join(s.disk.dir, joinedName), &f); err != nil || len(f.Joined) != len(joinedOf(s.state)) {
-				t.Errorf("%s, stopped after %d writes: the file has %d cards of others, %v, want %d", name, writes, len(f.Joined), err, len(joinedOf(s.state)))
-			}
 		}
-	}
-}
-
-// TestABoosterThatKnowsNoMerge reads the cards and writes them without what it
-// does not know; a round through it costs nothing.
-func TestABoosterThatKnowsNoMerge(t *testing.T) {
-	s, list := threeCards(t)
-	before := snapshot(s)
-	m, err := s.Merge(list, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	merged := snapshot(s)
-	path := filepath.Join(s.disk.dir, boardName)
-	if b := string(contents(t, path)); strings.Contains(b, "joined") || strings.Count(b, "words") != 3 {
-		t.Errorf("its file has not the notes of one card alone:\n%s", b)
-	}
-	var f boardFile
-	if _, err := jsonfile.Read(path, &f); err != nil || len(f.Cards) != 1 {
-		t.Fatalf("%+v, %v", f.Cards, err)
-	}
-	f.Cards[0].Goal = "a goal from there"
-	if err := jsonfile.Write(path, f); err != nil {
-		t.Fatal(err)
-	}
-	next := again(t, s)
-	card := merged[m.ID]
-	card.Goal = "a goal from there"
-	sameCards(t, "back from it", snapshot(next), map[string]Card{m.ID: card})
-	if _, err := next.Split(m.ID); err != nil {
-		t.Fatal(err)
-	}
-	sameCards(t, "and undone", snapshot(next), before)
-
-	// There the Operator deleted the one card: its parts do not come back.
-	if _, err := next.Merge(list, false); err != nil {
-		t.Fatal(err)
-	}
-	if err := jsonfile.Write(path, boardFile{}); err != nil {
-		t.Fatal(err)
-	}
-	last := again(t, next)
-	add(t, last, "one more")
-	if b := string(contents(t, filepath.Join(s.disk.dir, joinedName))); strings.Contains(b, "words") {
-		t.Errorf("the deleted words are still there: %s", b)
-	}
-}
-
-// TestAnOlderNoteOfAMergedCard: a booster from before the cards knows each note
-// alone, and what it changed on one reaches the card that has it now.
-func TestAnOlderNoteOfAMergedCard(t *testing.T) {
-	dir := t.TempDir()
-	list := older()
-	olderFile(t, dir, list...)
-	s := open(t, dir, nil)
-	b := add(t, s, "a newer one")
-	m, err := s.Merge([]string{"a1", b.ID}, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	list[0].Text = "changed there"
-	olderFile(t, dir, list...)
-	next := again(t, s)
-	c, err := next.Get(m.ID)
-	if err != nil || !slices.Equal(texts(c), []string{"a newer one", "changed there"}) {
-		t.Errorf("the card: %q, %v", texts(c), err)
-	}
-	if _, err := next.Split(m.ID); err != nil {
-		t.Fatal(err)
-	}
-	if c, _ := next.Get("a1"); texts(c)[0] != "changed there" {
-		t.Errorf("the card undone: %q", texts(c))
-	}
-}
-
-// TestABrokenBoardKeepsWhatItsCardsWereMadeOf beside it, for the hand that
-// repairs the file.
-func TestABrokenBoardKeepsWhatItsCardsWereMadeOf(t *testing.T) {
-	s, list := threeCards(t)
-	if _, err := s.Merge(list, false); err != nil {
-		t.Fatal(err)
-	}
-	want := contents(t, filepath.Join(s.disk.dir, joinedName))
-	if err := os.WriteFile(filepath.Join(s.disk.dir, boardName), []byte("{"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	next := again(t, s)
-	add(t, next, "one more")
-	kept, _ := filepath.Glob(filepath.Join(s.disk.dir, joinedName+".bad-*"))
-	if len(kept) != 1 || !reflect.DeepEqual(contents(t, kept[0]), want) {
-		t.Errorf("kept: %v", kept)
 	}
 }
 
@@ -447,14 +349,14 @@ func TestAMergedCardIsNewToTheSort(t *testing.T) {
 	if _, err := s.Sort(Sorting{At: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
-	if n, _, _ := s.Fresh(); n != 0 {
-		t.Fatalf("%d new cards after a sort", n)
+	if n := s.News(); n.Own != 0 || n.All != 0 {
+		t.Fatalf("%+v after a sort", n)
 	}
 	m, err := s.Merge(list[:2], false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n, newest, _ := s.Fresh(); n != 1 || !newest.Equal(m.Joined.At) {
-		t.Errorf("%d new cards, the last from %v", n, newest)
+	if n := s.News(); n.Own != 1 || !n.Newest.Equal(m.Joined.At) {
+		t.Errorf("after a merge: %+v", n)
 	}
 }

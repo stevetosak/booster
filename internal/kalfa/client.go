@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -117,6 +118,41 @@ func (c *Client) Requests(ctx context.Context, dir string) (requests []Request, 
 func (c *Client) Nudge(ctx context.Context, dir string) (out string, err error) {
 	stdout, err := c.exec(ctx, dir, "request", "nudge")
 	return strings.TrimSpace(string(stdout)), err
+}
+
+// Notes are the places for the notes of the project in each folder, in their
+// order, and what the Operator should know of them. Every folder has one, also one
+// that is gone or in no repository; nothing needs to be there yet.
+func (c *Client) Notes(ctx context.Context, folders ...string) (places []NotesPlace, problems []string, err error) {
+	places, problems, err = c.notes(ctx, folders...)
+	if err == nil && len(places) != len(folders) {
+		err = fmt.Errorf("kalfa notes named %d places for %d folders", len(places), len(folders))
+	}
+	return places, problems, err
+}
+
+// AllNotes are the places that hold notes now, also those of a project with no
+// checkout here.
+func (c *Client) AllNotes(ctx context.Context) (places []NotesPlace, problems []string, err error) {
+	return c.notes(ctx, "--all")
+}
+
+// notes runs in no repository: a run in a project that other machines have is
+// refused the places of those that stay here.
+func (c *Client) notes(ctx context.Context, args ...string) ([]NotesPlace, []string, error) {
+	var doc struct {
+		Places   []NotesPlace `json:"places"`
+		Problems []string     `json:"problems"`
+	}
+	if err := c.run(ctx, "/", &doc, append([]string{"notes"}, args...)...); err != nil {
+		return nil, nil, err
+	}
+	for _, p := range doc.Places {
+		if !filepath.IsAbs(p.Dir) {
+			return nil, nil, fmt.Errorf("kalfa notes named %q, which is no whole path", p.Dir)
+		}
+	}
+	return doc.Places, doc.Problems, nil
 }
 
 // run runs `kalfa <args> --json` in dir and reads its document into doc.

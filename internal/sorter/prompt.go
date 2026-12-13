@@ -74,7 +74,7 @@ func question(r cards.Reading, places []place) []byte {
 			count[c.Topic]++
 			out[i] = askedCard{
 				ID: c.ID, Project: c.Project, Title: c.Title, Goal: c.Goal, DoneWhen: c.DoneWhen,
-				Topic: names[c.Topic], Later: c.Later, Alone: c.Alone(), Column: c.Column, Theirs: c.Yours,
+				Topic: names[c.Topic], Later: c.Later, Alone: c.Alone() && r.Takes(c), Column: c.Column, Theirs: c.Yours,
 			}
 			for j, n := range c.Notes {
 				if j == 0 { // the newest
@@ -136,20 +136,20 @@ func (a answer) has(id string) bool {
 // only its topic, and "built" only with a proof that was looked up here.
 // unproven counts those that had none.
 func (a answer) sorting(r cards.Reading, places []place) (out cards.Sorting, unproven int) {
-	out = cards.Sorting{At: r.At, About: map[string]string{}}
-	isFresh := func(id string) bool {
-		return slices.ContainsFunc(r.Fresh, func(c cards.Card) bool { return c.ID == id })
-	}
+	out = cards.Sorting{Kind: r.Kind, At: r.At, About: map[string]string{}}
 	for _, c := range a.Cards {
 		f := cards.Found{Card: c.ID, Topic: c.Topic}
-		if !isFresh(c.ID) {
+		i := slices.IndexFunc(r.Fresh, func(card cards.Card) bool { return card.ID == c.ID })
+		if i < 0 {
 			out.Cards = append(out.Cards, f)
 			continue
 		}
 		f.Title, f.Goal, f.DoneWhen, f.Later = c.Title, c.Goal, c.DoneWhen, c.Later
 		switch {
 		case c.Built != nil:
-			if p, ok := placeNamed(places, c.Built.Project); ok {
+			// What stays here has its proof from its own Project alone: one day that
+			// may go to the other machines, with the mark.
+			if p, ok := placeNamed(places, c.Built.Project); ok && (r.Shared || strings.EqualFold(p.Project, r.Fresh[i].Project)) {
 				if proof, err := p.proof(c.Built.Commit); err == nil {
 					f.Mark = &cards.Mark{Kind: cards.Built, Reason: c.Built.Reason, Proof: proof}
 					break

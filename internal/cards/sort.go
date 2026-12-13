@@ -17,9 +17,22 @@ import (
 // row of Inbox under its own name.
 const inNewTopic = 2
 
+// Kind says which cards a sort is for.
+type Kind struct {
+	// Shared has those that go to the Operator's other machines, and else those that
+	// stay here. Each of the two has runs of its own, which see nothing of the other:
+	// what a run writes on a card can have a word of all that it read.
+	Shared bool
+	// ByHand says that the Operator asked for the sort. It also takes the new cards
+	// of their other machines, which sort their own by themselves.
+	ByHand bool
+}
+
 // Reading is what a sort works on: the open cards at one moment.
 type Reading struct {
-	At time.Time
+	Kind
+	At      time.Time
+	machine string
 	// Fresh are the cards of Inbox that were written or merged since the last
 	// sort, the newest first, and Others the other open ones.
 	Fresh, Others []Card
@@ -39,6 +52,7 @@ type Found struct {
 
 // Sorting is what a sort found in a Reading.
 type Sorting struct {
+	Kind            // the Reading's
 	At    time.Time // the Reading's
 	Cards []Found
 	// About says what topics are about, by their names.
@@ -55,42 +69,94 @@ func (c Card) Alone() bool {
 // its work has begun, and shows where it stands.
 func (c Card) waits() bool { return c.Column == Inbox && c.Task == nil }
 
-// Read gives what a sort works on. A note that is written from then on is for
-// the next one.
-func (s *Store) Read() Reading {
+// Takes says that a sort may change a card of the Reading.
+func (r Reading) Takes(c Card) bool { return r.ByHand || c.Machine == r.machine }
+
+// Read gives what a sort works on. A note that is written from then on is for the
+// next one.
+func (s *Store) Read(k Kind) Reading {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	r := Reading{At: s.now(), Topics: append([]Topic{}, s.state.topics...)}
-	for _, c := range s.state.listed() {
+	st := &s.state
+	r := Reading{Kind: k, At: s.clock(), machine: st.machine, Topics: []Topic{}}
+	for _, t := range st.topics {
+		if st.folderOfTopic(t).Shared == k.Shared {
+			r.Topics = append(r.Topics, t)
+		}
+	}
+	for _, c := range st.listed() {
 		switch {
-		case s.state.fresh(c):
-			r.Fresh = append(r.Fresh, c)
-		case c.Closed == nil:
-			r.Others = append(r.Others, c)
+		case c.Closed != nil || st.shared(c) != k.Shared:
+		case c.Fresh && r.Takes(c):
+			r.Fresh = append(r.Fresh, st.ownWords(c))
+		default:
+			r.Others = append(r.Others, st.ownWords(c))
 		}
 	}
 	return r
 }
 
-// Fresh says how many cards no sort has seen, when the newest of them was
-// written, and when the last sort read the cards; the zero time for never.
-func (s *Store) Fresh() (count int, newest, sorted time.Time) {
+// ownWords is a card without what its file does not say: of one that goes to the
+// other machines a sort sees only that.
+func (s *state) ownWords(c Card) Card {
+	folder := s.folderOf(c)
+	if !folder.Shared {
+		return c
+	}
+	return s.where.card(s.where.cardFile(c, folder, nil), folder, nil)
+}
+
+// News says how many cards no sort has seen. Own are those of this machine, which
+// it sorts by itself; Newest is when the last of them was written. Sorted is when
+// the last sort read the cards, the zero time for never.
+type News struct {
+	Own, All       int
+	Newest, Sorted time.Time
+}
+
+// News gives what is new in Inbox.
+func (s *Store) News() News {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	out := News{Sorted: s.state.sorted}
 	for _, c := range s.state.board {
 		if !s.state.fresh(c) {
 			continue
 		}
-		count++
-		if at := c.since(); at.After(newest) {
-			newest = at
+		out.All++
+		if c.Machine != s.state.machine {
+			continue
+		}
+		out.Own++
+		if at := c.since(); at.After(out.Newest) {
+			out.Newest = at
 		}
 	}
-	return count, newest, s.state.sorted
+	return out
 }
 
+// fresh says that no sort has read a card. The machine on which it was written
+// knows that; of a card from another one only its look tells.
 func (s *state) fresh(c Card) bool {
-	return c.waits() && c.since().After(s.sorted)
+	switch {
+	case !c.waits():
+		return false
+	case c.Machine != s.machine:
+		return c.Title == "" && c.Alone()
+	}
+	return s.missed[c.ID] || c.since().After(s.sorted)
+}
+
+// sortedNow says that a sort read the cards of one kind at that moment. What was
+// new of the other kind then stays so.
+func (s *state) sortedNow(shared bool, at time.Time) {
+	missed := map[string]bool{}
+	for _, c := range s.board {
+		if c.Machine == s.machine && s.fresh(c) && !c.since().After(at) && s.shared(c) != shared {
+			missed[c.ID] = true
+		}
+	}
+	s.sorted, s.missed = at, missed
 }
 
 // since is when a card came to be as it is: when its newest note was written, or
@@ -118,24 +184,40 @@ func (s *Store) Sort(so Sorting) (refused []error, err error) {
 			*st = next
 		}
 		for _, f := range so.Cards {
+			if err := st.ofKind(f.Card, so.Kind); err != nil {
+				refused = append(refused, err)
+				continue
+			}
 			each(func(next *state) error { return next.sortCard(f) })
 			if f.Mark != nil {
 				each(func(next *state) error { return next.sortMark(f.Card, *f.Mark) })
 			}
 		}
 		st.dropSmall(before)
+		st.settleTopics(so.At) // so that each topic is of one kind
 		for _, t := range st.topics {
-			if about := strings.TrimSpace(so.About[t.Name]); about != "" && !slices.Contains(t.Yours, PartAbout) {
-				each(func(next *state) error { return next.editTopic(Agent, next.topicNamed(t.Name), nil, &about) })
+			about := strings.TrimSpace(so.About[t.Name])
+			if about == "" || slices.Contains(t.Yours, PartAbout) || st.folderOfTopic(t).Shared != so.Shared {
+				continue
 			}
+			each(func(next *state) error {
+				t, err := next.topic(t.ID)
+				if err != nil {
+					return err
+				}
+				return next.editTopic(Agent, t, nil, &about)
+			})
 		}
-		st.sorted = so.At
+		st.sortedNow(so.Shared, so.At)
 		return nil
 	})
 	return refused, err
 }
 
-var errLeftInbox = errors.New("the card is no longer in Inbox")
+var (
+	errLeftInbox = errors.New("the card is no longer in Inbox")
+	errOtherKind = errors.New("the card is not one of those that the sort read")
+)
 
 // inInbox finds a card that a sort may still change: the Operator goes on
 // working while it runs.
@@ -145,6 +227,16 @@ func (s *state) inInbox(id string) (*Card, error) {
 		err = errLeftInbox
 	}
 	return c, err
+}
+
+// ofKind refuses a card that the sort is not for, such as one whose Project changed
+// in the meantime: what the sort says can have a word of the others.
+func (s *state) ofKind(id string, k Kind) error {
+	c, err := s.card(id)
+	if err == nil && (s.shared(*c) != k.Shared || !k.ByHand && c.Machine != s.machine) {
+		return errOtherKind
+	}
+	return nil
 }
 
 // sortCard gives a card the words that it does not have, and a place when it

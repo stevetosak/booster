@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -11,6 +13,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/cards"
+	"github.com/stevetosak/booster/internal/jsonfile"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/session"
 )
@@ -128,7 +131,7 @@ func (d *desk) take(id string, told bool) string {
 // restart is the next core over the same files and sessions.
 func (d *desk) restart() {
 	d.t.Helper()
-	store := cards.New(d.dir, nil)
+	store := cards.New(d.dir, nil, nil)
 	if err := store.Load(); err != nil {
 		d.t.Fatal(err)
 	}
@@ -657,7 +660,7 @@ func TestThePromptOfEachForm(t *testing.T) {
 			wants, nots = []string{"Its work is one Plan. The Operator made it of 2 cards", "more words", "kalfa orchestrator --plan", "what the words above ask for as its steps"}, nil
 		}
 		has(fmt.Sprintf("merged, a Plan %v", plan), textOf(m.ID), wants, nots)
-		if _, err := d.Split(m.ID); err != nil {
+		if _, err := d.Split(m.ID, ""); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -699,7 +702,7 @@ func TestAPartIsReadAndNotChanged(t *testing.T) {
 		}
 	}
 	d.link(m.ID, "feat-gate")
-	if _, err := d.Split(m.ID); !errors.Is(err, ErrBegun) {
+	if _, err := d.Split(m.ID, ""); !errors.Is(err, ErrBegun) {
 		t.Errorf("undone in work: %v", err)
 	}
 	if _, err := d.Merge([]string{m.ID, d.ready("harbor", "three")}, false); !errors.Is(err, ErrBegun) {
@@ -737,4 +740,100 @@ func TestStopWaitsForTheLook(t *testing.T) {
 	if troubles, _ := d.book.read(); len(troubles) != 0 {
 		t.Errorf("a stop counts as a failure: %+v", troubles)
 	}
+}
+
+// on writes the machine that starts a card of Ready into its file, as a sync from
+// that machine does, and has the store read it.
+func (d *desk) on(id, machine string) {
+	d.t.Helper()
+	path := filepath.Join(d.dir, "cards", id+".json")
+	var doc map[string]any
+	if _, err := jsonfile.Read(path, &doc); err != nil {
+		d.t.Fatal(err)
+	}
+	doc["readyOn"] = machine
+	if err := jsonfile.Write(path, doc); err != nil {
+		d.t.Fatal(err)
+	}
+	if _, err := d.AddTopic(cards.Operator, "", machine, ""); err != nil { // any change reads the files first
+		d.t.Fatal(err)
+	}
+}
+
+// TestACardOfAnotherMachine is not given here, until the Operator says so by hand.
+func TestACardOfAnotherMachine(t *testing.T) {
+	d := newDesk(t)
+	d.start("m1", "harbor")
+	id := d.ready("harbor", "open the gate")
+	d.on(id, "far")
+	d.look()
+	d.waiting("a card of another machine", "m1", 0)
+	if c := d.get(id); c.Start == nil || c.Start.State != StartElsewhere || c.Start.Machine != "far" || c.Start.Text() != "starts on the machine far" {
+		t.Fatalf("it says %+v", c.Start)
+	}
+	if _, err := d.GiveAgain(id); err != nil {
+		t.Fatal(err)
+	}
+	d.look()
+	d.waiting("given by hand", "m1", 1)
+
+	// That machine takes it back while it waits here, and then while the agent has
+	// it.
+	d.on(id, "far again")
+	d.look()
+	d.waiting("taken by the other machine", "m1", 0)
+	if _, err := d.GiveAgain(id); err != nil {
+		t.Fatal(err)
+	}
+	d.look()
+	d.take("m1", true)
+	d.look()
+	d.on(id, "far once more")
+	d.look()
+	if text := d.take("m1", true); !strings.Contains(text, "has the machine far once more start it") {
+		t.Errorf("the agent that has it gets %q", text)
+	}
+	// Its Task is in a repository over there.
+	d.link(id, "feat-far")
+	if c := d.get(id); c.Column != InWork || c.Work == nil || !strings.Contains(c.Work.Problem, "far once more") {
+		t.Errorf("with a Task over there: %+v, %+v", c.Column, c.Work)
+	}
+}
+
+// TestACardThatCannotBeReadNow is not taken back from the session that has it: it
+// is there again with its file.
+func TestACardThatCannotBeReadNow(t *testing.T) {
+	d := newDesk(t)
+	d.start("m1", "harbor")
+	first, second := d.ready("harbor", "open the gate"), d.ready("harbor", "paint the pier")
+	if _, err := d.Wait(second, first, "the paint needs it open"); err != nil {
+		t.Fatal(err)
+	}
+	d.look()
+	d.take("m1", true)
+	d.look()
+	path := filepath.Join(d.dir, "cards", first+".json")
+	good, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(b []byte) {
+		if err := os.WriteFile(path, b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := d.AddTopic(cards.Operator, "", fmt.Sprint("a topic of ", len(b)), ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write([]byte("<<<<<<< a sync that did not end"))
+	if _, err := d.Get(first); !errors.Is(err, cards.ErrNotFound) {
+		t.Fatalf("the card is read: %v", err)
+	}
+	d.look()
+	d.waiting("no word of it", "m1", 0)
+	d.says("the other one still waits", second, "waits for "+first+": the paint needs it open")
+	write(good)
+	d.look()
+	d.says("the card that is back", first, "given to session m1")
+	d.waiting("nothing new", "m1", 0)
 }

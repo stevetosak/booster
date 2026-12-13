@@ -91,17 +91,6 @@ func notesOf(list []Card) []Note {
 	return out
 }
 
-// renote gives a card the notes of its parts again, after one of them changed.
-func (c *Card) renote() {
-	if c.Joined == nil {
-		return
-	}
-	for i := range c.Joined.Cards {
-		c.Joined.Cards[i].renote()
-	}
-	c.Notes = notesOf(c.Joined.Cards)
-}
-
 // takeOff takes cards off the Board, in that order, to become part of another.
 func (s *state) takeOff(ids []string) []Card {
 	out := make([]Card, 0, len(ids))
@@ -166,7 +155,7 @@ func (s *state) topicToReady(id, before string, now time.Time) (string, error) {
 	}
 	parts := s.takeOff(ids)
 	c := Card{
-		ID: s.newID(), Project: mostIn(parts), Column: Ready, Approved: &now, Title: t.Name, Topic: id, Notes: notesOf(parts),
+		ID: s.newID(), Project: mostIn(parts), Column: Ready, Approved: &now, ReadyOn: s.machine, Title: t.Name, Topic: id, Notes: notesOf(parts),
 		Joined: &Joined{How: ByTopic, Plan: true, At: now, Cards: parts},
 	}
 	give(&c.Yours, PartTitle, slices.Contains(t.Yours, PartName))
@@ -233,21 +222,18 @@ func (s *Store) make(edit func(*state) (string, error)) (Card, error) {
 	now, err := s.changed(func(st *state) (err error) {
 		id, err = edit(st)
 		return err
-	})
+	}, "")
 	if err != nil {
 		return Card{}, err
 	}
-	c, err := now.card(id)
-	if err != nil {
-		return Card{}, err
-	}
-	return *c, nil
+	return now.shown(id)
 }
 
 // Split undoes a merge or a topic's Plan before its work starts, and gives the
-// cards as they were.
-func (s *Store) Split(id string) ([]Card, error) {
-	now, err := s.changed(func(st *state) error { return st.split(id) })
+// cards as they were. yes is the Operator's to what would go to other machines
+// with it (see Share).
+func (s *Store) Split(id, yes string) ([]Card, error) {
+	now, err := s.changed(func(st *state) error { return st.split(id) }, yes)
 	if err != nil {
 		return nil, err
 	}

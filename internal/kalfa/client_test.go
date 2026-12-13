@@ -236,6 +236,36 @@ echo "r-1: typed into infra's main session s2"`)
 	}
 }
 
+// TestNotes: the places are asked for outside every repository, since a run in a
+// project that other machines have is refused those that stay here.
+func TestNotes(t *testing.T) {
+	const doc = `{"schema":2,"places":[
+{"folder":"/","dir":"/home/x/local/notes","shared":false},
+{"folder":"/src/harbor","key":"github.com/pier/harbor","dir":"/home/x/shared/projects/github.com/pier/harbor/notes","shared":true}],"problems":["p"]}`
+	c := fake(t, `[ "$(pwd) $*" = "/ notes / /src/harbor --json" ] || { echo "got: $(pwd) $*" >&2; exit 2; }
+cat <<'DOC'
+`+doc+`
+DOC
+`)
+	want := []NotesPlace{{Dir: "/home/x/local/notes"}, {Key: "github.com/pier/harbor", Dir: "/home/x/shared/projects/github.com/pier/harbor/notes", Shared: true}}
+	if got, problems, err := c.Notes(ctx, "/", "/src/harbor"); err != nil || !slices.Equal(got, want) || !slices.Equal(problems, []string{"p"}) {
+		t.Errorf("Notes: %+v, %v, %v", got, problems, err)
+	}
+	if got, _, err := prints(t, "notes --all --json", doc).AllNotes(ctx); err != nil || !slices.Equal(got, want) {
+		t.Errorf("AllNotes: %+v, %v", got, err)
+	}
+	if _, _, err := prints(t, "notes /a --json", doc).Notes(ctx, "/a"); err == nil {
+		t.Error("two places for one folder: no error")
+	}
+	if _, _, err := prints(t, "notes --all --json", `{"schema":2,"places":[{"dir":"notes"}]}`).AllNotes(ctx); err == nil {
+		t.Error("a place that is no whole path: no error")
+	}
+	older := fake(t, "echo \"kalfa: 'notes' is no command\" >&2; exit 2")
+	if _, _, err := older.Notes(ctx, "/"); err == nil || !strings.Contains(err.Error(), "is no command") {
+		t.Errorf("a kalfa without the command: %v", err)
+	}
+}
+
 func TestRunsInTheFolderWithItsEnvironment(t *testing.T) {
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {

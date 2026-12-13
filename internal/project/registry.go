@@ -75,6 +75,14 @@ func NewRegistry(path string) *Registry {
 	return &Registry{path: path, now: time.Now}
 }
 
+// List gives the Projects alone, with no run of git.
+func (r *Registry) List() ([]Project, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	f, err := r.load()
+	return f.Projects, err
+}
+
 func (r *Registry) Overview() (Overview, error) {
 	f, marks, err := r.loadMarked()
 	if err != nil {
