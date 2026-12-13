@@ -26,9 +26,9 @@ import (
 const (
 	// After is how long after the last new note a sort starts.
 	After = 5 * time.Minute
-	// timeout ends a run that hangs; a run over some thirty notes takes a few
-	// minutes.
-	timeout = 20 * time.Minute
+	// timeout ends a run that hangs; one over twenty notes took a minute and a
+	// half at most.
+	timeout = 10 * time.Minute
 	// A sort that failed is tried again after firstPause, twice as long after
 	// each more, up to longestPause. A new note brings it forward.
 	firstPause   = time.Hour
@@ -82,14 +82,16 @@ type Options struct {
 	Env []string
 	// Dir is an empty folder of the core's, where the runs stand.
 	Dir string
-	// Timeout ends a run that hangs; 0 for twenty minutes.
+	// Timeout ends a run that hangs; 0 for ten minutes.
 	Timeout time.Duration
 	// OnChange runs after each change of the State; it must not block.
 	OnChange func()
 }
 
-// Default is the model and the effort of a run.
-var Default = headless.Choice{Model: "opus", Effort: "medium"}
+// Default is the model and the effort of a run. Over the same twenty notes
+// Sonnet found the groups and the marks that Opus found, for less than half of
+// the plan.
+var Default = headless.Choice{Model: "sonnet", Effort: "medium"}
 
 // Sorter sorts, one run at a time, while Run runs.
 type Sorter struct {
