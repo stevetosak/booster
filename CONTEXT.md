@@ -18,6 +18,10 @@ _Avoid_: folder, workspace, repo (when the unit of work is meant)
 Two letters on a colour that stand for a Project wherever a list names one, so that the Operator tells Projects apart without reading; no other Project has the letters, and a Project keeps its mark for good.
 _Avoid_: badge, avatar, icon, tag
 
+**Offer**:
+A repository that a kalfa Agent owns and that no Project on this machine has, which booster proposes to add or to clone. The Operator takes it or puts it away; booster never takes one by itself.
+_Avoid_: missing Project (no Project was lost), suggestion, import (which adds what a folder holds)
+
 **Folders**:
 The place in booster of the sessions that no kalfa Agent owns, most of them in a folder of no Project; a new session there asks for its folder.
 _Avoid_: Elsewhere (its old name), other, home, default project

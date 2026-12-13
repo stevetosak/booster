@@ -136,7 +136,10 @@ says what Enter does before anything changes: add the repository around the
 folder, make a repository in it (git init, with git's own default branch), make
 the folder and a repository, or open the Project it is already in. A name in
 use, a file or a new folder inside another repository is refused there. The new
-Project opens with New session. Folders holds the sessions in a folder outside
+Project opens with New session.
+
+A repository that kalfa's Agent registry names and that no Project has is
+[offered](#repositories-that-are-not-here) at the foot of both views. Folders holds the sessions in a folder outside
 every Project, for work that belongs to no code base. The top bar names the
 place and its branch, and counts the agents that wait; the status bar counts
 the working and waiting ones and says when the core is lost, while a banner
@@ -555,6 +558,37 @@ does not know. The next start of the newer one brings in what was written,
 changed, closed or opened again there. Two things stay as they were: a card that
 was deleted here does not come back, and a note that was deleted there keeps its
 card, since an older booster also drops what was closed two weeks ago.
+
+### Repositories that are not here
+
+kalfa's Agent registry travels with its memory to the Operator's other machines,
+and the Project list does not. So on a second machine the Agents are there and
+their repositories are not, and a request to such an Agent waits. booster
+compares the registry as the core read it last with the kalfa keys of the
+Projects. While a repository of an Agent has no Project, the Agents tree and the
+Projects view end with a line, "2 repositories are not here". It opens the list,
+as does the Agent whose repository is missing, Switch Project for a name that only
+an offer has, and "Repositories of your Agents that are not here" in Search
+Everywhere. Without kalfa, with an older one that names no Agents or with an
+empty registry there is nothing to see.
+
+Up and Down pick a repository, and a line says what Enter does before anything
+changes. A checkout of it that lies beside the other Projects is added, whatever
+its folder is called. Otherwise `git clone` brings it: the line names the address
+and the folder, the field changes the folder, and SSH or HTTPS is at first the
+way that the other Projects of that host are reached. The folder must be a new
+one. The clone runs in the core without a terminal, so git and ssh cannot ask for
+anything: a host that is not known yet, or a key with a passphrase that no agent
+holds, ends it, and the window shows git's reason. Stop ends it too. Either way
+nothing of it is left. A repository that was brought is a Project like any other,
+so kalfa finds it at its next nudge and a request that waited goes on.
+
+Put away takes an offer out of the line on this machine, and Take back returns
+it; the ones put away are in `offers.json` in the state folder. Only the window
+can take an offer, stop a clone or put one away: on the core's Unix socket, where
+the agents are, these requests get a 403, while `GET /api/offers/plan?key=` only
+tells what a yes would do. A key in the registry that is not a plain
+host/owner/name is never offered.
 
 ### Main sessions
 
