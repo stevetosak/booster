@@ -7,6 +7,7 @@ import { agentsOf, AskWatch, draftOf, noteOf, turnKey } from "./ask";
 import { AskDrawer } from "./AskDrawer";
 import { plural } from "./overview";
 import { OverviewPage } from "./OverviewPage";
+import { OffersPopup } from "./OffersPopup";
 import { agentsIn, changesAt, firstToReview, totals } from "./changes";
 import { ChangesTool } from "./ChangesTool";
 import { useNow } from "./clock";
@@ -22,7 +23,7 @@ import { agentsFor, beforeWork, nameOf, theCards } from "./cards";
 import { CardsTool } from "./CardsTool";
 import { closeQuestion } from "./closing";
 import { agentToOpen, checkoutsOf, crewOf, membersOf, seatOf, startPlaces } from "./crew";
-import { Core, CoreError, readParams, type AgentKind, type AskQuote, type FinishedSession, type Project, type Session, type ThemesState, type WaitingResult } from "./core";
+import { Core, CoreError, readParams, type AgentKind, type AskQuote, type FinishedSession, type Offer, type Project, type Session, type ThemesState, type WaitingResult } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog, SendDialog } from "./dialogs";
 import { Events } from "./events";
 import type { Row, SettingHit } from "./everywhere";
@@ -93,6 +94,7 @@ const foldedKey = "booster.agentsFolded";
 
 const noProjects: Project[] = [];
 const noResults: WaitingResult[] = [];
+const noOffers: Offer[] = [];
 const noFinished: FinishedSession[] = [];
 
 /** The page's storage can be missing; a draft then lives as long as the page. */
@@ -529,6 +531,9 @@ export function App() {
     (typed = "") => dispatch({ type: "dialog", dialog: { kind: "addProject", first: addProjectText(typed, ui.feed?.projects.map((p) => p.dir) ?? [], params.home) } }),
     [ui.feed, params.home],
   );
+  const offers = ui.feed?.offers ?? noOffers;
+  /** Opens the repositories of kalfa's Agents that are no Project here. */
+  const openOffers = useCallback((key?: string) => dispatch({ type: "dialog", dialog: { kind: "offers", key } }), []);
   /** A Project just added: the window shows it and opens New session as soon as the feed has it. */
   const [added, setAdded] = useState("");
   useEffect(() => {
@@ -793,6 +798,8 @@ export function App() {
       switch (c.do) {
         case "addProject":
           return openAdd();
+        case "offers":
+          return openOffers();
         case "switch":
           return dispatch({ type: "dialog", dialog: { kind: "switch" } });
         case "new":
@@ -1072,6 +1079,8 @@ export function App() {
               onFinished={openFinished}
               onTakeAway={takeAway}
               onOpenAgent={openAgent}
+              offers={offers}
+              onOffer={openOffers}
               opening={opening}
               renaming={renamedInTree ? renaming : null}
               onRenamed={renamed}
@@ -1098,6 +1107,8 @@ export function App() {
               onSelect={(key) => dispatch({ type: "group", key })}
               onMove={move}
               onAdd={() => openAdd()}
+              offers={offers}
+              onOffer={openOffers}
             />
           </Region>
         );
@@ -1437,11 +1448,14 @@ export function App() {
             onDismiss={dismiss}
           />
         )}
+        {dialog?.kind === "offers" && <OffersPopup core={core} home={params.home} offers={offers} first={dialog.key} onDismiss={dismiss} />}
         {dialog?.kind === "switch" && (
           <SwitchProject
             groups={all}
             onSelect={openProject}
             onAdd={openAdd}
+            offers={offers}
+            onOffer={openOffers}
             onDismiss={dismiss}
           />
         )}
@@ -1452,7 +1466,7 @@ export function App() {
               sessions: everySession,
               cards: [...cardSource.cards, ...(board.archive ?? [])],
               settings: settingHits,
-              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode, session: !!shown, prompt: !!shown && !!heldOf(shown)?.deliverable, transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept }),
+              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode, session: !!shown, prompt: !!shown && !!heldOf(shown)?.deliverable, transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept, offers: offers.length > 0 }),
             }}
             files={projectAt ? { project: projectAt.project, load: () => core.paths(projectAt.project, projectAt.dir) } : null}
             symbols={

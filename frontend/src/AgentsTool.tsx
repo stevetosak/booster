@@ -7,6 +7,7 @@ import { FinishedMark } from "./FinishedMark";
 import { keepFocus, takeKey } from "./input";
 import { sessionState, tabTitle } from "./model";
 import { SessionNameField } from "./NameField";
+import { OfferLine, type OfferLineProps } from "./OfferLine";
 import { PlaceRows, type PlaceRowsProps } from "./PlaceRows";
 import type { Point } from "./popup";
 import { ProjectMark } from "./ProjectMark";
@@ -29,7 +30,7 @@ export function hasRow(view: TreeView | null, folded: ReadonlySet<string>, id: s
   return !!view && (view.groups.some(inGroup) || (!folded.has(foldersGroup) && among(view.folders.rows)));
 }
 
-interface Props extends PlaceRowsProps {
+interface Props extends PlaceRowsProps, OfferLineProps {
   frame: FrameOf;
   core: Core;
   /** The core's tree; none before its first answer. */
@@ -82,7 +83,9 @@ interface Props extends PlaceRowsProps {
  * The spine runs from there through the sessions it started; each orchestrator
  * with its workers and the threads it sent, each thread the Agent received and
  * the Operator's own sessions branch off at their heading.
- * A group ends with the Agent's repositories, and the tree with Folders. What
+ * A group ends with the Agent's repositories, and the tree with Folders. A
+ * repository that is no Project here leads to its offer, as does the header of
+ * an Agent whose store is one: no session can start in it. What
  * a row does not say is in its card, on hover and on focus. A click leaves the
  * keys where they are, and a right click opens the session's menu. A session
  * that finished its work keeps its row after it ended: a click on it goes to
@@ -338,7 +341,8 @@ export function AgentsTool(p: Props) {
     const open = !folded.has(agent.name);
     const stations = line.length + branches.length;
     const starts = !main && p.opening.has(agent.name);
-    const none = !agent.store ? "no store, so no main session" : starts ? "its main session starts" : "no main session runs";
+    const offered = !main && p.offers.some((o) => o.key === agent.store) ? agent.store : undefined;
+    const none = !agent.store ? "no store, so no main session" : offered ? "its repository is not here" : starts ? "its main session starts" : "no main session runs";
     return (
       <section key={agent.name} className={words("ag-group", open ? "open" : "folded", stations === 0 && "bare")} aria-label={`The Agent ${agent.name}`}>
         {header(
@@ -361,16 +365,16 @@ export function AgentsTool(p: Props) {
             card: main && `s:${main.session.id}`,
             here: !!main && main.session.id === current,
             session: main?.session.id,
-            tip: !main && agent.store && !starts ? `Start ${agent.name}'s main session` : undefined,
+            tip: offered ? `Add or clone ${offered}` : !main && agent.store && !starts ? `Start ${agent.name}'s main session` : undefined,
             field: main && main.session.id === renaming && field(main.session),
-            onClick: () => (main ? p.onSession(main.session.id) : agent.store ? p.onOpenAgent(agent.name) : fold(agent.name)),
+            onClick: () => (main ? p.onSession(main.session.id) : offered ? p.onOffer(offered) : agent.store ? p.onOpenAgent(agent.name) : fold(agent.name)),
           },
         )}
         {open && (
           <div className="grows">
             {line.map((r, i) => row(r, "spine", branches.length === 0 && i === line.length - 1))}
             {branches.map((b, i) => branch(b, i === branches.length - 1))}
-            {agent.repositories.length > 0 && <Repositories list={agent.repositories} onOpen={p.onRepository} />}
+            {agent.repositories.length > 0 && <Repositories list={agent.repositories} offers={p.offers} onOpen={p.onRepository} onOffer={p.onOffer} />}
           </div>
         )}
       </section>
@@ -419,6 +423,7 @@ export function AgentsTool(p: Props) {
             {view && folders(view)}
           </div>
         )}
+        {view && <OfferLine offers={p.offers} onOffer={p.onOffer} />}
         {view && view.faults.length > 0 && (
           <p className="gfault" title={view.faults.join("\n")}>
             <span>{view.faults[0]}</span>
@@ -453,27 +458,30 @@ function ResultMark({ of }: { of: Results | null }) {
   );
 }
 
-/** The repositories of an Agent on one line, each a way into the code room. */
-function Repositories({ list, onOpen }: { list: TreeRepository[]; onOpen(project: string): void }) {
+/** The repositories of an Agent on one line, each a way into the code room, or to its offer when it is no Project here. */
+function Repositories({ list, offers, onOpen, onOffer }: OfferLineProps & { list: TreeRepository[]; onOpen(project: string): void }) {
   const [all, setAll] = useState(false);
   const { named, more } = footOf(list, all);
   return (
     <div className="grepos">
       <FolderGit2 />
       <span className="rps">
-        {named.map((r) => (
-          <button
-            key={r.key}
-            className="rp"
-            type="button"
-            data-nav
-            disabled={!r.project}
-            title={r.project ? `Open ${r.project} in the code room` : `${r.key} is not a Project in booster`}
-            onClick={() => r.project && onOpen(r.project)}
-          >
-            {repositoryName(r)}
-          </button>
-        ))}
+        {named.map((r) => {
+          const offered = !r.project && offers.some((o) => o.key === r.key);
+          return (
+            <button
+              key={r.key}
+              className={offered ? "rp offered" : "rp"}
+              type="button"
+              data-nav
+              disabled={!r.project && !offered}
+              title={r.project ? `Open ${r.project} in the code room` : offered ? `${r.key} is not here: add or clone it` : `${r.key} is not a Project in booster`}
+              onClick={() => (r.project ? onOpen(r.project) : onOffer(r.key))}
+            >
+              {repositoryName(r)}
+            </button>
+          );
+        })}
         {more > 0 && (
           <button className="rp" type="button" data-nav title={list.slice(named.length).map(repositoryName).join(", ")} onClick={() => setAll(true)}>
             {more} more

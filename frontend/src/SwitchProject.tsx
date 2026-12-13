@@ -1,7 +1,9 @@
-import { FolderPlus, LayoutGrid } from "lucide-react";
+import { CloudDownload, FolderPlus, LayoutGrid } from "lucide-react";
 import { useRef, useState } from "react";
 import { keepFocus } from "./input";
 import { groupSummary, matchGroups, type Group } from "./model";
+import type { Offer } from "./core";
+import { offerFor } from "./offers";
 import { Marked, moved, Overlay, useSelectedInView } from "./popup";
 import { ProjectMark } from "./ProjectMark";
 import { StateMark } from "./StateMark";
@@ -12,26 +14,34 @@ interface Props {
   onSelect(key: string): void;
   /** Opens Add Project with what was typed. */
   onAdd(typed: string): void;
+  /** The repositories of kalfa's Agents that are no Project here. */
+  offers: readonly Offer[];
+  onOffer(key: string): void;
   onDismiss(): void;
 }
 
-/** Opens a Project by its name; Folders stays last, and Add a Project after it, selected when no Project matches. */
-export function SwitchProject({ groups, onSelect, onAdd, onDismiss }: Props) {
+/**
+ * Opens a Project by its name; Folders stays last, then the way to a repository
+ * of kalfa's Agents that is not here, when there is one with that name, and Add
+ * a Project. With no Project of the name, the first of these two is selected.
+ */
+export function SwitchProject({ groups, offers, onSelect, onOffer, onAdd, onDismiss }: Props) {
   const [query, setQuery] = useState("");
   const [at, setAt] = useState(0);
   const list = useRef<HTMLDivElement>(null);
   const rows = matchGroups(groups, query);
-  const adding = rows.length; // the last row
+  const offer = offerFor(query, offers);
+  const adding = rows.length + (offer ? 1 : 0); // the last row
   const sel = Math.min(at, adding);
   useSelectedInView(list, sel);
-  const choose = (i: number) => (i === adding ? onAdd(query) : onSelect(rows[i].item.key));
+  const choose = (i: number) => (i < rows.length ? onSelect(rows[i].item.key) : i === adding ? onAdd(query) : onOffer(offer!.key));
   return (
     <Overlay
       label="Switch Project"
       className="popup narrow"
       onDismiss={onDismiss}
       onKeyDown={(ev) => {
-        const next = moved(ev, sel, rows.length + 1, "ArrowUp", "ArrowDown");
+        const next = moved(ev, sel, adding + 1, "ArrowUp", "ArrowDown");
         if (next !== null) setAt(next);
         else if (ev.key === "Enter") choose(sel);
       }}
@@ -70,7 +80,13 @@ export function SwitchProject({ groups, onSelect, onAdd, onDismiss }: Props) {
           </button>
         ))}
         {rows.length === 0 && <p className="nothing">No Project has this name.</p>}
-        <button type="button" tabIndex={-1} className="row add" aria-current={sel === adding} onMouseMove={() => setAt(adding)} onClick={() => choose(adding)}>
+        {offer && (
+          <button type="button" tabIndex={-1} className="row add" aria-current={sel === rows.length} onMouseMove={() => setAt(rows.length)} onClick={() => choose(rows.length)}>
+            <CloudDownload />
+            <span className="name">{offer.text}</span>
+          </button>
+        )}
+        <button type="button" tabIndex={-1} className={offer ? "row add after" : "row add"} aria-current={sel === adding} onMouseMove={() => setAt(adding)} onClick={() => choose(adding)}>
           <FolderPlus />
           <span className="name">Add a Project…</span>
           {query.trim() && <span className="where end">{query.trim()}</span>}

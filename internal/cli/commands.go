@@ -185,9 +185,9 @@ func runCore(e env, args []string) error {
 			feeds.Changed() // the registry may name a repository that is not here
 			gives.Wake()
 		},
-		Home:     homeDir(),
-		Nudge:    *nudge,
-		Past:     past,
+		Home:  homeDir(),
+		Nudge: *nudge,
+		Past:  past,
 	})
 	deck := cardwork.New(kept, cardwork.Sources{Sessions: live, Projects: projects.Overview, Tasks: tasks.Tasks})
 	feeds = feed.New(feed.Sources{Sessions: live, Finished: past.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, Sort: sorts.State, Results: waiting.Waiting, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }})
@@ -302,7 +302,7 @@ func runCore(e env, args []string) error {
 	go feeds.Run(ctx)
 	go missing.Sweep() // after Listen: the core's lock
 	go keep.Run(ctx)   // after Restore, which says which main sessions could not start
-	gives.Start()    // after Restore too, which says which prompts still wait
+	gives.Start()      // after Restore too, which says which prompts still wait
 	go watcher.Run(ctx, views)
 	go deck.Run(ctx)
 	sorted := make(chan struct{})

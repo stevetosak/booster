@@ -82,7 +82,7 @@ type Sources struct {
 	Results func([]session.Info) []results.Waiting
 	// Offers gives the repositories that no Project has; none without it.
 	Offers func([]project.Detail) []offers.Offer
-	Limits  func() *agentwork.Limits // none without it
+	Limits func() *agentwork.Limits // none without it
 }
 
 const (
