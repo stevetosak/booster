@@ -534,21 +534,8 @@ Projects may go together, to an agent of any of their Projects or to a new
 session in the first one's. All of them are closed as sent or none, and a card
 that was closed or whose work began in the meantime stops the whole prompt.
 
-The Board is one file and the archive another, so that a Board that is written
-at each change stays small. A card that moves between them is written where it
-goes before it is taken away where it was, and the Board's file has the last
-word at a start, so a stop between two writes neither loses a card nor shows it
-twice. Only one file of the code knows where the cards lie
-(`internal/cards/disk.go`), since notes may come to travel between machines as
-one file each.
-
-The notes of before came in as cards under their own ids, and their file stays
-as it was: a booster from before the cards reads and writes it as ever and
-cannot damage a card, and what it did with a note comes in at the next start of
-the newer one. Rejected: the cards in the old file, whose new fields an older
-booster would have dropped with its first write; and a note that such a booster
-no longer has as a deleted card, since it also drops what was closed two weeks
-ago.
+Each card is a file of its own, in the folder that kalfa names for its Project
+(see [The cards on more than one machine](#the-cards-on-more-than-one-machine)).
 
 ### In work and For you
 
@@ -642,7 +629,10 @@ line is given anew, one that waits there stays, and one that left it was taken.
 The line types nothing more once the core begins to stop, since a prompt that is
 typed after the last save would be typed again by the next core. A card that
 stood in Ready before booster did this is given at the first start of the new
-version.
+version. And no two machines give one card: it names the machine on which the
+Operator moved it to Ready, and only the core there gives it. On another one the
+card says which machine starts it, and Start it here moves the yes to that one,
+for when the first will not come to it.
 
 ### Cards that become one
 
@@ -693,11 +683,10 @@ part with that title yet counts whole, and the card says so. After a restart of
 the core a main checkout that is behind can show fewer steps than were done,
 until it is pulled.
 
-What the one card was made of stands in a file of its own, and so does what
-became of the cards of Ready. A booster from before them drops what it does not
-know of a card with its first write, so in the file of the cards it would have
-taken the parts with it. As it is, such a version shows the one card with every
-note and can change or close it, and the next newer one knows its parts again.
+What the one card was made of stands in its own file, so the parts travel with
+it. The new file is written before the parts lose theirs. A stop between the two,
+or a sync that brings only half of it, leaves a card both as a file and as a part;
+it shows as the part, and nothing is taken away for it.
 
 ### The sort
 
@@ -711,8 +700,11 @@ no work and closes nothing; a mark waits for the Operator.
 It is one headless run of Claude Code on the Operator's subscription, with what
 Ask about code has in common with it in `internal/headless`: read-only tools, no
 settings, hooks or MCP servers, and no API key from the environment, which
-`claude -p` would take without asking. One run sees the checkouts of all
-Projects with a new card, since topics and duplicates cross Projects. The cards
+`claude -p` would take without asking. One run sees the checkouts of several
+Projects with a new card, since topics and duplicates cross Projects. But the
+cards that go to the Operator's other machines have a run of their own, which
+sees no card, topic, checkout or name of a Project that stays, since a title that
+it writes is in a file that leaves. A kind with no new card has no run. The cards
 go in on its standard input and the answer comes back as JSON, so the run has no
 way to write and no word of a card stands in the process list, in the log or in
 a transcript.
@@ -726,9 +718,11 @@ line and writes the proof itself, as the pull request and its day, so a branch
 that is still open or an invented commit proves nothing. What is refused leaves
 its card as it was and does not stop the rest.
 
-The time of the last sort is the moment the run read the cards, and it is kept
-with them: a note written during a run is new for the next one, and a restart of
-the core neither forgets a wait nor sorts twice. A run that fails (no login, the
+The time of the last sort is the moment the run read the cards, and each machine
+keeps its own: a note written during a run is new for the next one, and a restart
+of the core neither forgets a wait nor sorts twice. By itself a core sorts only the
+cards that were written on its machine, else two would shape one card at the same
+time; Sort now takes the new cards of every machine. A run that fails (no login, the
 plan's limit, no answer in ten minutes, an answer in another form) changes no
 card and says why in a few fixed words. It is tried again at the next new note,
 or after an hour, which doubles with each failure up to a day.
@@ -739,6 +733,89 @@ the default: over the same twenty notes it found the groups and the marks that
 Opus found for less than half of the cost, in about a minute. Rejected: a run per
 Project; and a run that writes with `booster card`, which would need a way out of
 its read-only tools.
+
+### The cards on more than one machine
+
+kalfa carries its memory to the Operator's other machines: a repository is a
+**Shared** Project, whose memory goes there, or a **Local** one, whose memory never
+leaves the machine. The cards travel the same way. `kalfa notes` names a folder for
+each Project, commits what lies there and never reads it, so the form of the files
+is booster's. A card is the file `<id>.json` in the folder of its Project, and a
+topic is `topic-<id>.json`. A Project in no repository, one whose folder is gone and
+what belongs to no Project have one folder together, which is never shared.
+
+No path is made up. While kalfa is missing, too old or fails, a card lies in a
+folder of the same form in booster's state folder (`cards/`), and moves when kalfa
+answers. An instance that is not main has its cards there unless it is told otherwise
+and has a data folder of its own, so a build that is tried out cannot reach the
+Operator's. The core asks at its start, when the Project
+list changes and when a folder is gone, and it makes a folder only right after an
+answer: `kalfa sync add` takes a Project's files to the shared folder while booster
+runs, and a card that is written to the old one would come to life there.
+
+**What may lie where.** A file in the folder of a Project has no word of another
+one, unless both are Shared. This holds also while the Project is Local, since kalfa
+moves the files as they are and commits them when the Project becomes Shared, before
+booster could clean one. So:
+
+- A card names its topic by the id alone. The topic lies with its Project while all
+  its cards are of one, and with what belongs to no Project when they are of several
+  Local ones, and so does a Plan card that is made of such cards.
+- A topic or a mark joins only cards that all travel or cards that all stay. When a
+  Project becomes Shared, what would join both kinds is taken off.
+- A mark between two Local Projects keeps its kind and the other card's id without
+  the reason; the window names the other card from its id.
+- What a card has of another Project stays on the machine, in `cards-here.json`: what
+  the window showed when the note was written, the title of a session, a link to a
+  Task or a pull request, a result. The card shows it here and is without it
+  elsewhere.
+- A file names a Project by its kalfa key, since the names are per machine. The name
+  stands beside it only where two Projects have one key.
+
+The rules are plain functions (`internal/cards/boundary.go`), and a test that makes
+changes in any order looks for foreign words in every file after each one. One rest
+stays: the sort reads all the Local Projects in one run, so a title that it wrote can
+have a word of another one, and goes along when the Project becomes Shared.
+
+**The Operator's yes.** A card goes from a Local Project to a Shared one only when the
+Operator has read what goes. The core refuses the change and answers with the whole
+text and with what stays here; the window shows both and asks. The yes is tied to
+that text: when a word changed in between, it asks anew. It stands behind every way
+that leads there, also behind an edit, a split and an Undo, and an agent cannot give
+it. It is given by Ctrl+Enter, since an Enter that was meant for the list before must
+not send anything.
+
+**Changes from outside.** A sync brings, changes and removes files while booster
+runs. The core watches the folders, and looks at them once a minute for what a watch
+can miss. Before it writes a card it looks whether the file is still as it read it;
+if not, it reads the file and makes the change anew on that. It writes only the files
+that differ, each whole under a hidden name first, and keeps the fields that it does
+not know, since the machines may have two versions of booster. A file that it cannot
+read stays as it is and is named in the window.
+
+Two machines that change one card between two syncs stop the sync, and the Operator
+has to repair it. So nothing is written by the passing of time: the archive follows
+from the time of the close, with no write on the day it falls due. The place in Ready
+is a number on the card between those of its neighbours, so a move writes one file.
+And a card names the machine that it was written on, which alone
+[sorts](#the-sort) it by itself, and the one that [starts](#from-ready-to-a-session)
+it. That name is the host's as it was at the first start, so a new host name changes
+nothing.
+
+**The cards of before.** The first start makes the files from what an older booster
+has in the state folder: `notes.json` from before the cards, or the three files that
+held the cards together. Those stay as they are, with a copy beside each, and the
+core writes down which ids came in, so a start that is stopped in the middle goes on
+and makes no card twice. An older booster that runs there again finds its files as it
+left them. The next start of the newer one takes from it only what is new: what it
+changed on a card that is here already does not come over, since its state can be the
+older one. Rejected: to write the old files too, which would have two places with the
+last word.
+
+Rejected also: a sync of booster's own (a second remote, key and boundary); the rule
+on words for the Shared folders alone, which comes too late when a Project becomes
+Shared; and the topic's name in each card, which would carry it from one Project to
+the next and have a rename write every card.
 
 ## The Board
 
@@ -779,6 +856,13 @@ what it means everywhere: an agent asks. A result waits with a quiet sign, and
 only a Done when that does not hold is said in red. The columns In work and For
 you take no card from a hand, and a card that is asked to leave them says what
 it waits for.
+
+While there is something to know about where the cards lie, a button at the right end
+of the line above the columns says it: what kalfa tells, a file that cannot be read,
+or cards that wait for their folder. Where a change would bring the text of a card to
+the Operator's other machines, the window shows that text and
+[asks first](#the-cards-on-more-than-one-machine), and the list of topics has only
+those that the card may join.
 
 Every move goes by drag, by the card's menu and by a key, and a line at the foot
 says what it did, with Undo. After a key the next card has the focus, so that
@@ -1137,7 +1221,10 @@ Elsewhere under a new name. New in the core:
   `/api/cards/archive`, `/api/cards/<id>`), the topics (`/api/topics`), a
   request for each change, and one each that sends cards to a session
   (`POST /api/cards/send`) or to a new one (`/api/cards/start`), with what became
-  of each card of Ready (`start`), how far a Plan is (`work.plan`), the topics
-  and the state of the sort in the event feed;
+  of each card of Ready (`start`), how far a Plan is (`work.plan`), the topics,
+  the state of the sort and what is wrong with the cards' files (`cardProblems`)
+  in the event feed. A change that would bring text to the Operator's other
+  machines gets a 409 with that text (`share`), and is made when it comes again
+  with the `yes` of that answer;
 - from kalfa: a worker that a main session starts for the Operator's own
   request, since kalfa starts a worker only for a request thread today.
