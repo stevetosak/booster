@@ -403,13 +403,13 @@ A file of the cards that cannot be read is kept beside it as
 `cards.json.bad-<time>`, and the notes come in from `notes.json` again.
 
 The first start after the update makes a card of every note, the sent and the
-done ones too. An older booster (from before the cards, such as 5a748fe) can be installed again
-at any time: it finds `notes.json` as it left it and goes on with those notes,
-while the cards written since wait in `cards.json`, which it does not know. The
-next start of the newer one brings in what was written, changed, closed or
-opened again there. Two things stay as they were: a card that was deleted here
-does not come back, and a note that was deleted there keeps its card, since an
-older booster also drops what was closed two weeks ago.
+done ones too. An older booster (from before the cards, such as 5a748fe) can be
+installed again at any time: it finds `notes.json` as it left it and goes on
+with those notes, while the cards written since wait in `cards.json`, which it
+does not know. The next start of the newer one brings in what was written,
+changed, closed or opened again there. Two things stay as they were: a card that
+was deleted here does not come back, and a note that was deleted there keeps its
+card, since an older booster also drops what was closed two weeks ago.
 
 ### Main sessions
 

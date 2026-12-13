@@ -210,8 +210,7 @@ func copied[T any](p *T) *T {
 	if p == nil {
 		return nil
 	}
-	v := *p
-	return &v
+	return new(*p)
 }
 
 // newest is the last note that the Operator wrote on the card.

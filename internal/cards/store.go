@@ -166,17 +166,13 @@ func (s *Store) Place(id string, p Place) (Card, error) {
 				return err
 			}
 			if before == nil {
-				foot := ""
-				before = &foot
+				before = new("") // a card that comes to a column goes to its foot
 			}
 		}
-		if c.Column != Ready {
-			if p.Before != nil {
-				return fmt.Errorf("%w: only the cards of Ready have an order", ErrInvalid)
-			}
-			return nil
-		}
-		if before == nil {
+		switch {
+		case p.Before != nil && c.Column != Ready:
+			return fmt.Errorf("%w: only the cards of Ready have an order", ErrInvalid)
+		case before == nil:
 			return nil
 		}
 		return st.moveBefore(id, *before)
