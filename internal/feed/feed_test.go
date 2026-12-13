@@ -356,6 +356,8 @@ func TestSubscribers(t *testing.T) {
 		f.Changed()
 		until(t, views, id, func(v View) bool { return len(v.Sessions) == 1 && v.Sessions[0].ID == id })
 	}
+	f.mu.Lock() // the view goes to one subscriber after the other, and late may be the last
+	f.mu.Unlock()
 	if v := <-late; v.Sessions[0].ID != "c" {
 		t.Errorf("a subscriber behind got %+v, want the newest", v.Sessions)
 	}
