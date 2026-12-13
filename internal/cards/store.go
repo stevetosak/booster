@@ -22,8 +22,8 @@ const (
 	lookEvery = time.Minute
 	// askWait is the longest wait for the answer to where the cards lie.
 	askWait = 5 * time.Second
-	// askAgain is how long after an answer that failed the next one is asked for:
-	// twice as long after each more, up to askAtMost.
+	// askAgain is how long after an answer that failed, or that told of a problem,
+	// the next one is asked for: twice as long after each more, up to askAtMost.
 	askAgain  = time.Minute
 	askAtMost = time.Hour
 	// tries is how often a change begins anew that met one from outside.
@@ -53,7 +53,7 @@ type Store struct {
 type asked struct {
 	version string // of the Projects then
 	failed  error
-	fails   int // in a row
+	bad     int // the answers in a row that failed or told of a problem
 	at      time.Time
 	says    []string // kalfa's, for the Operator
 }
@@ -712,16 +712,19 @@ func (s *Store) due(ask bool) bool {
 		return false
 	}
 	wait := askAtMost
-	if n := s.asked.fails; n > 0 && n < 7 {
+	if n := s.asked.bad; n > 0 && n < 7 {
 		wait = min(askAgain<<(n-1), askAtMost)
 	}
-	return ask || s.asked.at.IsZero() || s.asked.version != s.places.Version() || s.asked.failed != nil && s.now().Sub(s.asked.at) >= wait
+	return ask || s.asked.at.IsZero() || s.asked.version != s.places.Version() || s.asked.bad > 0 && s.now().Sub(s.asked.at) >= wait
 }
 
 // ask asks where the cards lie. With no answer the last one still says where they
 // are, and nothing new goes there.
 func (s *Store) ask(w where) where {
-	s.asked.version, s.asked.at = s.places.Version(), s.now()
+	if v := s.places.Version(); v != s.asked.version { // it has another answer, also where the last ones failed
+		s.asked.version, s.asked.bad = v, 0
+	}
+	s.asked.at = s.now()
 	ctx, cancel := context.WithTimeout(context.Background(), askWait)
 	defer cancel()
 	answer, err := s.places.Ask(ctx)
@@ -730,11 +733,14 @@ func (s *Store) ask(w where) where {
 			log.Printf("cards: where they lie is not known: %v", err)
 		}
 		s.asked.failed, s.asked.says = err, nil
-		s.asked.fails++
+		s.asked.bad++
 		w.asked = false
 		return w
 	}
-	s.asked.failed, s.asked.fails, s.asked.says = nil, 0, answer.Problems
+	s.asked.failed, s.asked.says = nil, answer.Problems
+	if s.asked.bad++; len(answer.Problems) == 0 {
+		s.asked.bad = 0
+	}
 	return where{Layout: answer.Layout.remembers(w.Layout), own: w.own, asked: true}
 }
 

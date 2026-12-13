@@ -190,6 +190,10 @@ func (c *Client) exec(ctx context.Context, dir string, args ...string) ([]byte, 
 	if _, err := os.Stat(dir); err != nil {
 		return nil, err
 	}
+	within := timeout
+	if end, ok := ctx.Deadline(); ok { // the caller may wait for less
+		within = min(timeout, time.Until(end).Round(time.Second))
+	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, command, args...)
@@ -201,12 +205,13 @@ func (c *Client) exec(ctx context.Context, dir string, args ...string) ([]byte, 
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err := cmd.Run()
-	what := strings.Join(slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == "--json" }), " ")
+	// A fault stands in the window, where the folders that were asked for only fill it.
+	what := strings.Join(slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == "--json" || filepath.IsAbs(a) }), " ")
 	switch {
 	case errors.Is(err, exec.ErrNotFound):
 		return nil, ErrNotInstalled
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		return nil, fmt.Errorf("kalfa %s did not answer within %s", what, timeout)
+		return nil, fmt.Errorf("kalfa %s did not answer within %s", what, within)
 	case err != nil:
 		return nil, fmt.Errorf("kalfa %s: %s", what, reason(err, stderr.String(), args[0]))
 	}

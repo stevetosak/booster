@@ -749,8 +749,8 @@ folder of the same form in booster's state folder (`cards/`), and moves when kal
 answers. An instance that is not main has its cards there unless it is told otherwise
 and has a data folder of its own, so a build that is tried out cannot reach the
 Operator's. The core asks at its start, when the Project
-list changes and when a folder is gone, and it makes a folder only right after an
-answer: `kalfa sync add` takes a Project's files to the shared folder while booster
+list changes and when a folder is gone, and again after a while when kalfa failed or
+told of a problem. It makes a folder only right after an answer: `kalfa sync add` takes a Project's files to the shared folder while booster
 runs, and a card that is written to the old one would come to life there.
 
 **What may lie where.** A file in the folder of a Project has no word of another

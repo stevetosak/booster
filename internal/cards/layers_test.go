@@ -604,6 +604,48 @@ func TestWithNoAnswer(t *testing.T) {
 	}
 }
 
+// TestWhatKalfaTellsGoesAway once it is no longer so, also where no file changed, and
+// is not asked for all the time until then.
+func TestWhatKalfaTellsGoesAway(t *testing.T) {
+	h := newHomes(t)
+	h.says = []string{"some notes are still in the Local home"}
+	s := h.store("state")
+	now := time.Now()
+	s.now = func() time.Time { return now }
+	h.add(s, "ledger", "one")
+	if p := s.Problems(); !slices.Equal(p, h.says) {
+		t.Fatalf("problems: %v", p)
+	}
+	asks := h.asks
+	for range 60 {
+		now = now.Add(lookEvery)
+		look(t, s)
+	}
+	if n := h.asks - asks; n < 4 || n > 7 {
+		t.Errorf("it asks %d times in an hour", n)
+	}
+	h.projects = append(h.projects, homeProject{"mill", "github.com/desk/mill", false})
+	look(t, s)
+	asks = h.asks
+	now = now.Add(askAgain)
+	look(t, s)
+	if h.asks != asks+1 {
+		t.Error("after a change of the Projects the next question waits as long as the ones before")
+	}
+	h.says = nil
+	now = now.Add(askAtMost)
+	look(t, s)
+	if p := s.Problems(); len(p) != 0 {
+		t.Errorf("problems: %v", p)
+	}
+	asks = h.asks
+	now = now.Add(24 * time.Hour)
+	look(t, s)
+	if h.asks != asks {
+		t.Error("it asks again with nothing wrong")
+	}
+}
+
 // TestTheOperatorSaysYesToWhatGoes: a card of a Project that stays goes to a
 // shared one only with the yes to the text that it has then.
 func TestTheOperatorSaysYesToWhatGoes(t *testing.T) {

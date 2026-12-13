@@ -313,7 +313,12 @@ func TestAHungKalfaEndsWithItsChildren(t *testing.T) {
 	if _, err := c.Tasks(ctx, t.TempDir()); err == nil || err.Error() != "kalfa task list did not answer within 300ms" {
 		t.Fatalf("Tasks: %v", err)
 	}
-	if took := time.Since(start); took > 3*time.Second {
+	short, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	if _, _, err := fake(t, "sleep 60").Notes(short, "/a", "/b"); err == nil || err.Error() != "kalfa notes did not answer within 1s" {
+		t.Errorf("Notes for a caller that waits for less: %v", err)
+	}
+	if took := time.Since(start); took > 4*time.Second {
 		t.Errorf("took %s", took)
 	}
 	b, err := os.ReadFile(pid)
