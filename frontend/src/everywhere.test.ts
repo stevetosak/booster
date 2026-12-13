@@ -157,14 +157,14 @@ describe("actionsAt", () => {
     expect(names(here)).toContain("Deliver the waiting prompt now");
     expect(names({ ...here, prompt: false })).not.toContain("Deliver the waiting prompt now");
   });
-  test("the Board has the actions that work everywhere", () => {
-    const board = names({ group: false, project: false, code: false, session: false, prompt: false, transcript: false, ordered: false, agent: false, file: false, shellKept: false, notes: 0, doneNote: false });
-    expect(board).toContain("Switch Project");
-    expect(board).toContain("Add a Project");
-    expect(board).not.toContain("New session");
-    expect(board).toEqual(expect.arrayContaining(["Shells view", "Open a shell here"]));
-    expect(board).not.toContain("Let Shells follow the session");
-    expect(board).not.toContain("Find in files");
+  test("the Overview has the actions that work everywhere", () => {
+    const overview = names({ group: false, project: false, code: false, session: false, prompt: false, transcript: false, ordered: false, agent: false, file: false, shellKept: false, notes: 0, doneNote: false });
+    expect(overview).toContain("Switch Project");
+    expect(overview).toContain("Add a Project");
+    expect(overview).not.toContain("New session");
+    expect(overview).toEqual(expect.arrayContaining(["Shells view", "Open a shell here"]));
+    expect(overview).not.toContain("Let Shells follow the session");
+    expect(overview).not.toContain("Find in files");
   });
   test("a pinned shell can follow again", () => {
     expect(names({ group: false, project: false, code: false, session: false, prompt: false, transcript: false, ordered: false, agent: false, file: false, shellKept: true, notes: 0, doneNote: false })).toContain("Let Shells follow the session");

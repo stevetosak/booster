@@ -80,7 +80,7 @@ func runWindow(e env, args []string) error {
 
 func runCore(e env, args []string) error {
 	flags := flag.NewFlagSet("core", flag.ContinueOnError)
-	nudge := flags.Bool("nudge", e.inst.Name == instance.Main, "nudge the kalfa Agents that have not taken a request when the Board is read (default: in the main instance only)")
+	nudge := flags.Bool("nudge", e.inst.Name == instance.Main, "nudge the kalfa Agents that have not taken a request when the Overview is read (default: in the main instance only)")
 	if err := parse(flags, args); err != nil {
 		return err
 	}

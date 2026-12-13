@@ -45,7 +45,7 @@ describe("startAt", () => {
   test.each([
     ["the session on the screen is first: the one before it", { session: "s2" }, 1],
     ["the session on the screen is not first: the first", { session: "s1" }, 0],
-    ["the Board shows: the first", {}, 0],
+    ["the Overview shows: the first", {}, 0],
   ])("%s", (_, here, want) => {
     expect(startAt(rows, here)).toBe(want);
   });

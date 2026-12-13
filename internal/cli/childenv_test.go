@@ -167,7 +167,7 @@ func childrenOfACore(t *testing.T, inst string, set bool) map[string][]string {
 			t.Fatal(err)
 		}
 	}
-	if _, err := client.Board(t.Context(), true); err != nil { // kalfa
+	if _, err := client.Overview(t.Context(), true); err != nil { // kalfa
 		t.Fatal(err)
 	}
 	overSocket := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {

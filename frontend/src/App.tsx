@@ -5,8 +5,8 @@ import { ActivityTool } from "./ActivityTool";
 import { AgentsTool, foldersGroup, hasRow } from "./AgentsTool";
 import { agentsOf, AskWatch, draftOf, noteOf, turnKey } from "./ask";
 import { AskDrawer } from "./AskDrawer";
-import { plural } from "./board";
-import { BoardPage } from "./BoardPage";
+import { plural } from "./overview";
+import { OverviewPage } from "./OverviewPage";
 import { agentsIn, changesAt, firstToReview, totals } from "./changes";
 import { ChangesTool } from "./ChangesTool";
 import { useNow } from "./clock";
@@ -144,7 +144,7 @@ function keysInShells(): boolean {
 
 /**
  * The window: the top bar, the views in their slots on both sides and in the
- * bottom panel, and the Board of every Project, Notes, Settings, or one of two rooms:
+ * bottom panel, and the Overview of every Project, Notes, Settings, or one of two rooms:
  * the terminal of the Agent's main session, or of the session in its place, or
  * the code of that session's checkout; the status bar below. Closing the window
  * leaves the sessions running in the core.
@@ -191,7 +191,7 @@ export function App() {
   const notes = ui.feed?.notes ?? [];
   const room = roomOf(ui);
   const inCode = room === "code";
-  const onBoard = ui.view === "board";
+  const onOverview = ui.view === "overview";
   const onNotes = ui.view === "notes";
   /** What the Notes place lists and what is chosen in it. */
   const noteList = useMemo(() => notesList(notesSource(ui), ui.notes), [ui]);
@@ -214,14 +214,14 @@ export function App() {
   /** The ones that finished their work, while the tree keeps their rows. */
   const finished = useMemo(() => ui.feed?.finished ?? noFinished, [ui.feed]);
   const everySession = useMemo(() => [...sessions, ...ui.shells], [sessions, ui.shells]);
-  /** The core's Agents tree, which the Agents and Activity views, the agents' room, the Board and Switch Project share. */
-  const agents = useAgentsTree(core, prefs.ready && (room === "agents" || onBoard || shows("agents") || shows("activity") || ui.dialog?.kind === "switch"), connected, ui.feed);
+  /** The core's Agents tree, which the Agents and Activity views, the agents' room, the Overview and Switch Project share. */
+  const agents = useAgentsTree(core, prefs.ready && (room === "agents" || onOverview || shows("agents") || shows("activity") || ui.dialog?.kind === "switch"), connected, ui.feed);
   const tree = useMemo(() => agents.tree && treeView(agents.tree, sessions, finished), [agents.tree, sessions, finished]);
-  /** The Board read kalfa again, so the core has the tree's part of it too. */
+  /** The Overview read kalfa again, so the core has the tree's part of it too. */
   const readTree = useCallback(() => agents.read(false), [agents.read]);
-  /** What is unfolded on the Board, while the window runs. */
+  /** What is unfolded on the Overview, while the window runs. */
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set());
-  /** The sessions of the Agent whose room it is, which stays the same on the Board and in the code room. */
+  /** The sessions of the Agent whose room it is, which stays the same on the Overview and in the code room. */
   const crew = useMemo(() => crewOf(tree, agentsGroup(ui), agentsSession(ui)), [tree, ui]);
   const members = useMemo(() => membersOf(crew), [crew]);
   /** Whose questions stand on top of the Activity feed: the Agent's sessions, or all that no Agent owns. */
@@ -835,8 +835,8 @@ export function App() {
         case "edit":
           code.editReview();
           return code.focus();
-        case "board":
-          return dispatch({ type: "view", view: "board" });
+        case "overview":
+          return dispatch({ type: "view", view: "overview" });
         case "notes":
           return dispatch({ type: "view", view: "notes" });
         case "note":
@@ -955,10 +955,10 @@ export function App() {
   }, [answerGone]);
   const projectNames = ui.feed?.projects.map((p) => p.name) ?? [];
   const nextWaiting = () => dispatch({ type: "nextWaiting" });
-  const toBoard = () => dispatch({ type: "view", view: "board", open: true });
+  const toOverview = () => dispatch({ type: "view", view: "overview", open: true });
   const openNotes = notes.filter(isOpenNote).length;
-  /** The rows of the Board and of Notes, in the Agents and the Projects views. */
-  const placeRows: PlaceRowsProps = { place: onBoard ? "board" : onNotes ? "notes" : null, openNotes, onPlace: (view) => dispatch({ type: "view", view, open: true }) };
+  /** The rows of the Overview and of Notes, in the Agents and the Projects views. */
+  const placeRows: PlaceRowsProps = { place: onOverview ? "overview" : onNotes ? "notes" : null, openNotes, onPlace: (view) => dispatch({ type: "view", view, open: true }) };
   const now = new Date();
   /** The path of a file of the config folder, as the window names it. */
   const configPath = (path: string) => shortHome(`${prefs.file.slice(0, prefs.file.lastIndexOf("/"))}/${path}`);
@@ -1221,7 +1221,7 @@ export function App() {
       <div className="window" {...slotDrag.handlers}>
         <Region name="The top bar" line frame={(view) => <header className="topbar">{view}</header>}>
           <TopBar
-            place={ui.view === "sessions" ? (group ?? "board") : ui.view}
+            place={ui.view === "sessions" ? (group ?? "overview") : ui.view}
             branch={place.branch}
             waiting={counts.waiting}
             rooms={
@@ -1260,8 +1260,8 @@ export function App() {
                   {error}
                 </p>
               )}
-              {onBoard && (
-                <BoardPage
+              {onOverview && (
+                <OverviewPage
                   core={core}
                   groups={ui.feed ? all : null}
                   tree={agents.tree}
@@ -1362,7 +1362,7 @@ export function App() {
         <Region name="The status bar" line frame={(view) => <footer className="statusbar">{view}</footer>}>
           <StatusBar
             place={
-              onBoard
+              onOverview
                 ? { counts: ui.feed ? `${plural(ui.feed.projects.length, "Project", "Projects")}, ${plural(sessions.length, "session", "sessions")}` : "" }
                 : onNotes
                   ? { counts: ui.feed ? notesCount(notes) : "" }
@@ -1374,7 +1374,7 @@ export function App() {
             lost={!connected}
             code={inCode ? code : editingConfig ? config.room : null}
             onCopy={(text) => void wails.copy(text)}
-            onBoard={toBoard}
+            onOverview={toOverview}
             onNextWaiting={nextWaiting}
             panel={<PanelButtons at={slotsAt} commands={viewCommands} drag={slotDrag} />}
           />

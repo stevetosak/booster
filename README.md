@@ -70,10 +70,10 @@ bin/booster project add [folder]    # the repository around a folder, by its mai
 bin/booster project remove <name>   # off the list; the files stay
 bin/booster project move <name> <place>  # put it at a place in the rail, 1 the first
 bin/booster card list               # the Operator's notes as cards, for agents: list, show, shape and link them (booster card help; see The cards)
-bin/booster board                   # every Project's Tasks, Plans and deferred items, and the kalfa Agents; -refresh, -json
+bin/booster overview                # every Project's Tasks, Plans and deferred items, and the kalfa Agents; -refresh, -json; `booster board`, its name from before, does the same
 ```
 
-The window opens on the Board of every Project: a row for each, with what was
+The window opens on the Overview of every Project: a row for each, with what was
 done in the last 14 days, what is under way now and what comes next. Done has a
 bar per day, the Plans that ended and the last closed Tasks. Now has the Plans
 under way with their meter of done steps, bold when a Task of the Plan moved in
@@ -85,7 +85,7 @@ the Projects with nothing to show share one line at the foot. A click on a Task
 opens its card: what its Sections did, its next step, its goal and, while it is
 open, a button to its session or to a new one in its checkout. Tab reaches each
 of these, Enter presses it and Esc closes the card. The field at the top
-filters the Board, and what kalfa could not read stands in red under its
+filters the Overview, and what kalfa could not read stands in red under its
 Project.
 
 On the left the Agents tree (Ctrl+Shift+1) has one group for each kalfa Agent.
@@ -120,17 +120,17 @@ folds it. The status bar shows how much of the Claude account's 5-hour and 7-day
 limits is used, and each one's reset in its tip.
 
 The Projects view, the next button on the stripe, is the rail of Projects, and
-the way in where kalfa has no Agents. It lists the Board and Notes, as the tree
-does, then the Projects in the Operator's own order, each with the strongest
-state of its agents (waiting, working, idle) and its open notes, then Folders
-under a rule. A row moves by drag, or by Alt+Shift+Up and Down when it has the
-focus; the core keeps the order. Add a Project (the + in the rail's header, the
-last row of Switch Project, or Search Everywhere) takes a folder in a path
-field with the folder completion of New session; a line under the field says
-what Enter does before anything changes: add the repository around the folder,
-make a repository in it (git init, with git's own default branch), make the
-folder and a repository, or open the Project it is already in. A name in use, a
-file or a new folder inside another repository is refused there. The new
+the way in where kalfa has no Agents. It lists the Overview and Notes, as the
+tree does, then the Projects in the Operator's own order, each with the
+strongest state of its agents (waiting, working, idle) and its open notes, then
+Folders under a rule. A row moves by drag, or by Alt+Shift+Up and Down when it
+has the focus; the core keeps the order. Add a Project (the + in the rail's
+header, the last row of Switch Project, or Search Everywhere) takes a folder in
+a path field with the folder completion of New session; a line under the field
+says what Enter does before anything changes: add the repository around the
+folder, make a repository in it (git init, with git's own default branch), make
+the folder and a repository, or open the Project it is already in. A name in
+use, a file or a new folder inside another repository is refused there. The new
 Project opens with New session. Folders holds the sessions in a folder outside
 every Project, for work that belongs to no code base. The top bar names the
 place and its branch, and counts the agents that wait; the status bar counts
@@ -151,14 +151,14 @@ move between them, and Activity lists what the sessions of Folders did.
 Shells (Ctrl+Shift+`), in the bottom panel, holds the Operator's own shells,
 apart from the agents' sessions: one for each checkout, and one in `~`. It
 shows the shell of the checkout on the screen, or offers to open one; on the
-Board and in Settings it shows the one in `~`, which starts by itself. A click
-on another tab pins that shell, until a click on Pinned lets the view follow
-the session again. Every running shell has a tab: a second one in a checkout,
-as `booster new` starts it, stands beside the first with a number, and one in a
-folder outside every Project has the folder's name. Ctrl+Shift+` opens the view
-with the keys and, pressed there, folds it; Enter on the offer opens the shell.
-With the keys in a shell, copy, paste, search, rename and close are that
-shell's, and the code room's own keys go to its program.
+Overview and in Settings it shows the one in `~`, which starts by itself. A
+click on another tab pins that shell, until a click on Pinned lets the view
+follow the session again. Every running shell has a tab: a second one in a
+checkout, as `booster new` starts it, stands beside the first with a number,
+and one in a folder outside every Project has the folder's name. Ctrl+Shift+`
+opens the view with the keys and, pressed there, folds it; Enter on the offer
+opens the shell. With the keys in a shell, copy, paste, search, rename and
+close are that shell's, and the code room's own keys go to its program.
 
 A Project has two rooms, one key apart (Ctrl+Shift+Space, or the switch in the
 top bar): the agents' room with its sessions, and the code room with the files
@@ -208,20 +208,20 @@ Written order, and Number another session's writes.
 Notes are the Operator's ideas, written down while using what is being built,
 for an agent to do. Ctrl+Shift+N opens a box anywhere in the window: the note
 is for the Project on the screen, and booster adds what the window showed (the
-session's title, kind and folder, or the Board). Ctrl+Enter saves it; Esc
+session's title, kind and folder, or the Overview). Ctrl+Enter saves it; Esc
 closes the box and keeps the draft.
 
-Notes (Ctrl+Shift+M, or its row under the Board's) is their place: the list on
-the left, the current Project first, with chips that narrow it to one Project,
-and on the right the selected note whole, with when it was written and what the
-window showed then. Send to a session types the note into an agent session of
-its Project and submits it; New session with it starts Claude Code or pi with
-the note as the first prompt, which a resume does not send again. The agent
-gets the note in a frame that says where it comes from: "The Operator's note,
-written in booster while the window showed …". Text that stands unsent in the
-session stays there (see [below](#prompts-that-wait)). A note is marked sent
-only once it has arrived, and a shell never gets one, since it would run it as
-commands.
+Notes (Ctrl+Shift+M, or its row under the Overview's) is their place: the list
+on the left, the current Project first, with chips that narrow it to one
+Project, and on the right the selected note whole, with when it was written and
+what the window showed then. Send to a session types the note into an agent
+session of its Project and submits it; New session with it starts Claude Code
+or pi with the note as the first prompt, which a resume does not send again.
+The agent gets the note in a frame that says where it comes from: "The
+Operator's note, written in booster while the window showed …". Text that
+stands unsent in the session stays there (see [below](#prompts-that-wait)). A
+note is marked sent only once it has arrived, and a shell never gets one, since
+it would run it as commands.
 Done closes a note without an agent; Undo, beside the next note, or Put it back
 on the done note opens it again. Sent and done notes stay for two weeks, folded
 under their count at the foot of the list, and then go to the
@@ -247,7 +247,7 @@ the screen; Tab narrows it to one group at a time. It matches with VS Code's
 quick-open scorer and marks the letters that matched. Its last tab, Output,
 finds what the agents said and were told, in the transcripts that Claude Code
 and pi keep: the sessions of the Agent on the screen, or every agent's on the
-Board. Enter opens the transcript at that turn in the terminal's place,
+Overview. Enter opens the transcript at that turn in the terminal's place,
 read-only, and Esc goes back to the terminal. Find in files
 (Ctrl+Shift+F in the code room) runs ripgrep in that checkout with Match case,
 Words and Regex (Alt+C, Alt+W, Alt+X) and a file mask such as
@@ -293,7 +293,7 @@ the same with a Cyrillic layout; every other key goes to the program.
 | Ctrl+Shift+R | Name the session, in the tree, or the shell, in its tab |
 | Ctrl+Shift+J | The next session that waits for the Operator |
 | Ctrl+Shift+D | Deliver the prompt that waits in the session now |
-| Ctrl+Shift+B | The Board, and back to the Project |
+| Ctrl+Shift+O | The Overview, and back to the Project; Ctrl+Shift+B does the same until the Board of cards is built |
 | Ctrl+Shift+1 | The Agents tree: opens it with the keys, and folds it from there |
 | Ctrl+Shift+2 to Ctrl+Shift+5 | Show or hide Files, Changes, Activity, Notes |
 | Ctrl+Shift+` | Shells: opens them with the keys, and folds them from there |
@@ -328,17 +328,19 @@ checkout, and when the import last ran) and reads it again on each request,
 so an edit by hand counts at once. The worktrees come from `git worktree list`, and each
 worktree's kalfa project key is computed as kalfa computes it.
 
-The Board comes from [kalfa](https://github.com/stevetosak/kalfa)'s `--json`
-output (schema 1 or 2). The core keeps what it read of each Project and runs kalfa
-again only when a client asks and the answer is older than 60 seconds, or
-with `-refresh`. What kalfa cannot read is named on the Board and hides
-nothing else. The Agents and their threads (`kalfa agent list` and
-`kalfa request list --all`) are read the same way, and in the main instance, or
-with `booster core -nudge`, each of those reads first runs `kalfa request
-nudge`, which nudges again each Agent that has not taken its request for five
-minutes. Such a nudge needs no main session: it goes to the thread's own
-session, and kalfa starts a request session where none lives. That start is why
-no other instance nudges, since two would start two.
+The Overview comes from [kalfa](https://github.com/stevetosak/kalfa)'s `--json`
+output (schema 1 or 2). The core keeps what it read of each Project and runs
+kalfa again only when a client asks and the answer is older than 60 seconds, or
+with `-refresh`. What kalfa cannot read is named on the Overview and hides
+nothing else. `GET /api/overview` gives it; `GET /api/board` gives the same,
+for the page of an older booster that is still open after an update. The Agents
+and their threads (`kalfa agent list` and `kalfa request list --all`) are read
+the same way, and in the main instance, or with `booster core -nudge`, each of
+those reads first runs `kalfa request nudge`, which nudges again each Agent
+that has not taken its request for five minutes. Such a nudge needs no main
+session: it goes to the thread's own session, and kalfa starts a request
+session where none lives. That start is why no other instance nudges, since two
+would start two.
 
 A core that was not started through a terminal (no `TERM`) runs the login
 shell once and gives the environment it makes to the sessions and to kalfa,
@@ -493,7 +495,7 @@ and the ids of the live threads they sent, each live thread it received with
 the session on it and that session's workers, the sessions the Operator
 started themselves, and its repositories; last, the sessions no Agent owns.
 Each session is in one place, by its id, with the sessions it started under
-it; shells are left out. The tree uses the Board's reads of kalfa, and
+it; shells are left out. The tree uses the Overview's reads of kalfa, and
 `?refresh=1` reads again; a window that shows it asks each minute while an
 agent works and every ten minutes at rest, since a read runs kalfa three times
 per Project. `GET /api/projects/<name>/changes?dir=` reads the
@@ -682,7 +684,7 @@ The feed has the rows as `finished`, each a session with its `finished` (`task`,
 | `internal/attention` | What the Operator is told, and when |
 | `internal/results` | The results of the kalfa Agents' work that no session took and that wait for the Operator's next prompt, and which session gets a result |
 | `internal/desktop` | The desktop notifications, over D-Bus |
-| `internal/board` | The Board: kalfa's answers kept per Project, joined with the worktrees and the live sessions; the Agents with their sessions and threads, and the Agents tree by who started what |
+| `internal/board` | The Overview (the package has its name from before): kalfa's answers kept per Project, joined with the worktrees and the live sessions; the Agents with their sessions and threads, and the Agents tree by who started what |
 | `internal/kalfa` | Runs kalfa and reads its JSON |
 | `internal/keeper` | Starts the main session of a kalfa Agent that the Operator opens, and starts it again when its program ends by itself |
 | `internal/agentstate` | An agent's state, from its reports, its title or program status, and the Operator's Esc; its activity (turns begun, the last thing it did) |
@@ -700,7 +702,7 @@ The feed has the rows as `finished`, each a session with its `finished` (`task`,
 | `internal/session/ptyhost` | The PTY session host: each program on its own PTY, its output fed to an emulator (`charmbracelet/x/vt`) so a window that attaches later gets the screen; the saved session list, the resume after a core restart and the main sessions that are to start again; the prompts that wait for an agent's next turn |
 | `internal/window` | The Wails window, one per instance; its page talks to the core directly |
 | `internal/webviewgpu` | Draws the webview on the integrated GPU of a hybrid laptop |
-| `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `model.ts`, `ui.ts`, `keys.ts`, `rail.ts`, `board.ts`, `tree.ts`, `shells.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
+| `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `model.ts`, `ui.ts`, `keys.ts`, `rail.ts`, `overview.ts`, `tree.ts`, `shells.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
 | `packaging` | The desktop entry and the icon |
 | `spikes` | The platform and session spikes, kept as the record of Parts 1 and 2 |
 

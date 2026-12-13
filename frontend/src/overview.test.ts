@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vitest";
 import {
-  allOpen, boardView, cardOf, dayOf, dayTime, deferredKey, doneKey, doneLines, firstStep, flipped, flippedAll, hiddenPlans, isEmpty, linesOf, newDays, planName, quietText, readAgo, rowKey, taskName, wayText,
-  type BoardView, type Line, type Row,
-} from "./board";
-import type { AgentsTree, Board, BoardPlan, BoardProject } from "./core";
-import { agent, boardTask as task, node, orchestrator, project as feedProject, session, thread, tree } from "./fixtures";
+  allOpen, overviewOf, cardOf, dayOf, dayTime, deferredKey, doneKey, doneLines, firstStep, flipped, flippedAll, hiddenPlans, isEmpty, linesOf, newDays, planName, quietText, readAgo, rowKey, taskName, wayText,
+  type OverviewView, type Line, type Row,
+} from "./overview";
+import type { AgentsTree, Overview, OverviewPlan, OverviewProject } from "./core";
+import { agent, overviewTask as task, node, orchestrator, project as feedProject, session, thread, tree } from "./fixtures";
 import { groupsOf } from "./model";
 
 /** Saturday 12 December 2026, 10:42, on the Operator's clock. */
@@ -12,18 +12,18 @@ const now = new Date(2026, 11, 12, 10, 42);
 /** A moment on a day of December; 0 and below are days of November. */
 const at = (day: number, hour = 9) => new Date(2026, 11, day, hour, 5).toISOString();
 const reading = { readAt: "2026-12-12T09:00:00Z", problems: [], errors: [] };
-const plan = (path: string, done: number, total: number, more: Partial<BoardPlan> = {}): BoardPlan => ({ path, title: `Plan ${path}`, status: "active", progress: { done, total }, ...more });
+const plan = (path: string, done: number, total: number, more: Partial<OverviewPlan> = {}): OverviewPlan => ({ path, title: `Plan ${path}`, status: "active", progress: { done, total }, ...more });
 const closed = (id: string, day: number, more = {}) => task(id, { status: "closed", closedAt: at(day), updated: at(day), ...more });
 const item = (id: string, summary = `later ${id}`) => ({ id, summary, created: "2026-12-01" });
-const project = (name: string, more: Partial<BoardProject> = {}): BoardProject => ({ name, dir: `/p/${name}`, tasks: [], plans: [], finished: [], deferred: [], ...reading, ...more });
-const board = (...projects: BoardProject[]): Board => ({ projects, personal: { deferred: [], ...reading } });
+const project = (name: string, more: Partial<OverviewProject> = {}): OverviewProject => ({ name, dir: `/p/${name}`, tasks: [], plans: [], finished: [], deferred: [], ...reading, ...more });
+const overview = (...projects: OverviewProject[]): Overview => ({ projects, personal: { deferred: [], ...reading } });
 const groups = (names: string[], ...sessions: string[]) => groupsOf({ projects: names.map((n) => feedProject(n)), sessions: sessions.map(session) });
 
-/** The Board of one Project, with the sessions and the tree that say who works on it. */
-function rowOf(p: BoardProject, { sessions = [], agents = null, query = "" }: { sessions?: string[]; agents?: AgentsTree | null; query?: string } = {}): Row {
-  return boardView(board(p), groups([p.name], ...sessions), agents, "", now, query).rows[0];
+/** The Overview of one Project, with the sessions and the tree that say who works on it. */
+function rowOf(p: OverviewProject, { sessions = [], agents = null, query = "" }: { sessions?: string[]; agents?: AgentsTree | null; query?: string } = {}): Row {
+  return overviewOf(overview(p), groups([p.name], ...sessions), agents, "", now, query).rows[0];
 }
-const rowNames = (v: BoardView) => v.rows.map((r) => r.project.name);
+const rowNames = (v: OverviewView) => v.rows.map((r) => r.project.name);
 /** A line in short: what Now says, then the step beside it. */
 const short = ({ plan, task, shared, mark, still, step }: Line) =>
   `${plan ? `[${plan.name} ${plan.done}/${plan.total}${mark === "none" ? "" : ` ${mark}`}${still && ` ${still}`}]` : `${shared || task!.name} (${task!.when})`}${step && ` → ${step}`}`;
@@ -54,9 +54,9 @@ describe("Done", () => {
   });
 
   test("one scale for every Project, and the days that the bars name", () => {
-    const v = boardView(board(project("a", { tasks: [closed("x", 10), closed("y", 10), closed("z", 10)] }), project("b", { tasks: [closed("x", 9)] })), groups(["a", "b"]), null, "", now);
+    const v = overviewOf(overview(project("a", { tasks: [closed("x", 10), closed("y", 10), closed("z", 10)] }), project("b", { tasks: [closed("x", 9)] })), groups(["a", "b"]), null, "", now);
     expect([v.most, v.days[0], v.days[12], v.days[13]]).toEqual([3, "29 Nov", "yesterday", "today"]);
-    expect(boardView(board(project("q", { deferred: [item("d")] })), groups(["q"]), null, "", now).most).toBe(1);
+    expect(overviewOf(overview(project("q", { deferred: [item("d")] })), groups(["q"]), null, "", now).most).toBe(1);
   });
 
   test("a folded row names two, a Plan that ended among them; an open one eight, then the rest on a click", () => {
@@ -79,14 +79,14 @@ describe("Now and Next", () => {
   test("a Plan that says proposed and is nearly finished is under way; one that no one began is not", () => {
     const row = rowOf(project("p", {
       plans: [
-        plan("nearly.md", 30, 33, { status: "proposed", next: { label: "The Board's groups: a mockup round, then the change" } }),
+        plan("nearly.md", 30, 33, { status: "proposed", next: { label: "The Overview's groups: a mockup round, then the change" } }),
         plan("fresh.md", 0, 4, { status: "proposed" }),
         plan("chosen.md", 0, 4),
         plan("with-a-task.md", 0, 4, { status: "proposed" }),
       ],
       tasks: [task("feat-x", { plan: "with-a-task.md", updated: at(12) })],
     }));
-    expect(linesOf(row, false).map(short)).toEqual(["[Plan with-a-task.md 0/4]", "[Plan nearly.md 30/33] → The Board's groups", "[Plan chosen.md 0/4]"]);
+    expect(linesOf(row, false).map(short)).toEqual(["[Plan with-a-task.md 0/4]", "[Plan nearly.md 30/33] → The Overview's groups", "[Plan chosen.md 0/4]"]);
     expect(row.later.map((p) => p.path)).toEqual(["fresh.md"]);
   });
 
@@ -128,7 +128,7 @@ describe("Now and Next", () => {
   test("a Task of the same name in another Project does not take the mark", () => {
     const mine = { ...task("main"), record: "/p/a/.kalfa/tasks/main.md" };
     const theirs = { ...task("main"), record: "/p/b/.kalfa/tasks/main.md" };
-    const v = boardView(board(project("a", { tasks: [mine] }), project("b", { tasks: [theirs] })), groups(["a", "b"], "w@a:working"), tree([], [node("w", { task: mine })]), "", now);
+    const v = overviewOf(overview(project("a", { tasks: [mine] }), project("b", { tasks: [theirs] })), groups(["a", "b"], "w@a:working"), tree([], [node("w", { task: mine })]), "", now);
     expect(v.rows.map((r) => r.entries[0].tasks[0].state)).toEqual(["working", "none"]);
   });
 
@@ -161,7 +161,7 @@ describe("Now and Next", () => {
 
   describe("a folded row", () => {
     const plans = (n: number) => Array.from({ length: n }, (_, i) => plan(`${i + 1}.md`, 1, 2));
-    const folded = (p: Partial<BoardProject>, on: { sessions?: string[]; agents?: AgentsTree } = {}) => {
+    const folded = (p: Partial<OverviewProject>, on: { sessions?: string[]; agents?: AgentsTree } = {}) => {
       const row = rowOf(project("p", p), on);
       const hidden = hiddenPlans(row);
       return [...linesOf(row, false).map(short), hidden ? `${hidden.text}${hidden.waits ? " (waiting)" : ""}` : ""];
@@ -252,24 +252,24 @@ describe("Now and Next", () => {
   });
 });
 
-describe("the Board", () => {
+describe("the Overview", () => {
   const busy = project("busy", { plans: [plan("a.md", 1, 4)], deferred: [item("d1"), item("d2")] });
   const later = project("later", { deferred: [item("d")] });
   const doneOnly = project("done", { tasks: [closed("x", 10)] });
   const quiet = project("quiet", { tasks: [closed("long-ago", -20)] });
   const broken = project("broken", { errors: ["kalfa: no"], problems: ["a page"] });
-  const all = board(quiet, broken, later, doneOnly, busy);
+  const all = overview(quiet, broken, later, doneOnly, busy);
   const g = groups(["later", "busy", "done", "quiet", "broken"]);
 
   test("a row per Project with anything to show, in the rail's order, the one the Operator came from first; the rest in one line", () => {
-    const v = boardView(all, g, null, "done", now);
+    const v = overviewOf(all, g, null, "done", now);
     expect(v.rows.map((r) => `${r.project.name}${r.current ? "*" : ""}`)).toEqual(["done*", "later", "busy", "broken"]);
     expect(v.quiet).toEqual(["quiet"]);
     expect(v.totals).toEqual({ done: 1, plans: 1, tasks: 0, later: 0, deferred: 3 });
   });
 
   test("a read that failed gives its Project a row, also with nothing else in it", () => {
-    expect(boardView(all, g, null, "", now).rows.find((r) => r.project.name === "broken")!.faults).toEqual(["kalfa: no", "a page"]);
+    expect(overviewOf(all, g, null, "", now).rows.find((r) => r.project.name === "broken")!.faults).toEqual(["kalfa: no", "a page"]);
   });
 
   test("a row says when one of its Tasks was last touched", () => {
@@ -278,17 +278,17 @@ describe("the Board", () => {
   });
 
   test("the personal deferred items and their faults", () => {
-    const b: Board = { ...all, personal: { ...reading, deferred: [item("quiz", "A quiz")], errors: ["no home"] } };
-    expect(boardView(b, g, null, "", now).personal).toEqual({ deferred: [item("quiz", "A quiz")], faults: ["no home"] });
-    expect(boardView(b, g, null, "", now).totals.deferred).toBe(4);
-    expect(boardView(b, g, null, "", now, "quiz").personal).toEqual({ deferred: [item("quiz", "A quiz")], faults: [] });
-    expect(boardView(b, g, null, "", now, "busy").personal).toEqual({ deferred: [], faults: [] });
+    const b: Overview = { ...all, personal: { ...reading, deferred: [item("quiz", "A quiz")], errors: ["no home"] } };
+    expect(overviewOf(b, g, null, "", now).personal).toEqual({ deferred: [item("quiz", "A quiz")], faults: ["no home"] });
+    expect(overviewOf(b, g, null, "", now).totals.deferred).toBe(4);
+    expect(overviewOf(b, g, null, "", now, "quiz").personal).toEqual({ deferred: [item("quiz", "A quiz")], faults: [] });
+    expect(overviewOf(b, g, null, "", now, "busy").personal).toEqual({ deferred: [], faults: [] });
   });
 
   test("before the first read, and with no Project, it is empty", () => {
-    expect(isEmpty(boardView(null, g, null, "", now))).toBe(true);
-    expect(isEmpty(boardView(board(), g, null, "", now))).toBe(true);
-    expect(isEmpty(boardView(board(quiet), g, null, "", now))).toBe(false);
+    expect(isEmpty(overviewOf(null, g, null, "", now))).toBe(true);
+    expect(isEmpty(overviewOf(overview(), g, null, "", now))).toBe(true);
+    expect(isEmpty(overviewOf(overview(quiet), g, null, "", now))).toBe(false);
   });
 });
 
@@ -304,7 +304,7 @@ describe("a filter", () => {
     errors: ["kalfa defer list: no"],
   });
   const found = (query: string) => {
-    const v = boardView(board(p, project("other")), groups(["ledger", "other"]), null, "", now, query);
+    const v = overviewOf(overview(p, project("other")), groups(["ledger", "other"]), null, "", now, query);
     const [r] = v.rows;
     return r && { done: r.done.tasks.map((t) => t.task.id), plans: r.done.plans, now: r.entries.map((e) => e.plan?.name ?? e.tasks[0].name), later: r.later.map((l) => l.name), deferred: r.deferred.length };
   };
@@ -319,11 +319,11 @@ describe("a filter", () => {
 
   test("a Project's name keeps all of it, and a quiet one stays in its line", () => {
     expect(found("ledger")).toEqual({ done: ["feat-open-account", "feat-colours"], plans: ["Accounts"], now: ["Reports", "Rounding", "Import"], later: ["Budget"], deferred: 1 });
-    expect(boardView(board(p, project("other")), groups(["ledger", "other"]), null, "", now, "oth").quiet).toEqual(["other"]);
+    expect(overviewOf(overview(p, project("other")), groups(["ledger", "other"]), null, "", now, "oth").quiet).toEqual(["other"]);
   });
 
   test("a fault shows with what was found, and alone only under its Project's name", () => {
-    const view = (query: string) => boardView(board(p, project("torn", { errors: ["no"] })), groups(["ledger", "torn"]), null, "", now, query);
+    const view = (query: string) => overviewOf(overview(p, project("torn", { errors: ["no"] })), groups(["ledger", "torn"]), null, "", now, query);
     expect(view("rounding").rows.map((r) => r.faults)).toEqual([["kalfa defer list: no"]]);
     expect(rowNames(view("torn"))).toEqual(["torn"]);
     expect(isEmpty(view("nothing like it"))).toBe(true);
@@ -331,7 +331,7 @@ describe("a filter", () => {
 });
 
 describe("what is unfolded", () => {
-  const v = boardView(board(project("a", { deferred: [item("d")] }), project("b", { deferred: [item("d")] })), groups(["a", "b"]), null, "", now);
+  const v = overviewOf(overview(project("a", { deferred: [item("d")] }), project("b", { deferred: [item("d")] })), groups(["a", "b"]), null, "", now);
 
   test("a key flips, and leaves the others", () => {
     const one = flipped(new Set([doneKey("a")]), rowKey("a"));
@@ -345,7 +345,7 @@ describe("what is unfolded", () => {
     const every = flippedAll(v, some);
     expect([allOpen(v, some), allOpen(v, every), every.has(deferredKey("b"))]).toEqual([false, true, true]);
     expect(flippedAll(v, every).size).toBe(0);
-    expect(allOpen(boardView(null, [], null, "", now), new Set())).toBe(false);
+    expect(allOpen(overviewOf(null, [], null, "", now), new Set())).toBe(false);
   });
 });
 
@@ -353,7 +353,7 @@ describe("a Task's card", () => {
   const open = task("feat-x", { plan: "a.md", updated: at(11), sessions: ["w", "main"], worktree: "/p/app-x" });
   const other = task("feat-y", { sessions: ["w"] });
   const ended = closed("fix-z", 10, { plan: "z.md", sessions: undefined });
-  const b = board(project("app", { plans: [plan("a.md", 1, 2, { title: "Pages: all of them" })], finished: [{ path: "z.md", title: "The meter" }], tasks: [open, other, ended] }));
+  const b = overview(project("app", { plans: [plan("a.md", 1, 2, { title: "Pages: all of them" })], finished: [{ path: "z.md", title: "The meter" }], tasks: [open, other, ended] }));
   const agents = tree([agent("app", { main: "main", workers: [node("w", { task: open }), node("v", { task: open })] })]);
   const live = ["w@app:idle", "v@app:waiting", "main@app:working"].map(session);
   const of = (id: string, t: AgentsTree | null = agents, sessions = live) => cardOf(b, { project: "app", record: `/r/${id}.md` }, t, sessions, now);
@@ -430,7 +430,7 @@ test("a day with a clock change is one day", () => {
 test("no time is nothing", () => expect([dayTime(""), dayOf(new Date(""), now)]).toEqual(["", ""]));
 
 test("readAgo: the oldest read", () => {
-  const b = { ...board(project("p", { readAt: "2026-12-02T10:00:00Z" })), personal: { ...reading, deferred: [], readAt: "2026-12-02T09:59:48Z" } };
+  const b = { ...overview(project("p", { readAt: "2026-12-02T10:00:00Z" })), personal: { ...reading, deferred: [], readAt: "2026-12-02T09:59:48Z" } };
   expect(readAgo(b, new Date("2026-12-02T10:00:00Z"))).toBe("12 s ago");
   expect(readAgo(b, new Date("2026-12-02T10:03:30Z"))).toBe("3 min ago");
   expect(readAgo(b, new Date("2026-12-02T12:00:00Z"))).toBe("2 h ago");

@@ -24,7 +24,7 @@ func thread(id, status, waits, by, verb string) kalfa.Request {
 	return t
 }
 
-func TestPrintBoard(t *testing.T) {
+func TestPrintOverview(t *testing.T) {
 	open := func(id, branch, next string) kalfa.Task {
 		return kalfa.Task{ID: id, Goal: "Goal of " + id, Status: kalfa.StatusOpen, Branch: branch, Next: next}
 	}
@@ -106,7 +106,7 @@ personal
 Nothing open in quiet, silent.
 `
 	var b strings.Builder
-	printBoard(&b, v, now)
+	printOverview(&b, v, now)
 	if b.String() != want {
 		t.Errorf("got:\n%s\nwant:\n%s", b.String(), want)
 	}

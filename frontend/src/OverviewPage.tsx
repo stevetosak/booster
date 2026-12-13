@@ -1,15 +1,15 @@
 import { ChevronsDownUp, ChevronsUpDown, RotateCw, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { allOpen, boardView, cardOf, flipped, flippedAll, isEmpty, readAgo, type CardOf } from "./board";
-import { BoardCard } from "./BoardCard";
-import { BoardRows } from "./BoardRows";
+import { allOpen, overviewOf, cardOf, flipped, flippedAll, isEmpty, readAgo, type CardOf } from "./overview";
+import { OverviewCard } from "./OverviewCard";
+import { OverviewRows } from "./OverviewRows";
 import { useNow } from "./clock";
-import type { AgentsTree, Board, Core } from "./core";
+import type { AgentsTree, Overview, Core } from "./core";
 import type { Group } from "./model";
 import type { Point } from "./popup";
 import { Skeleton } from "./Skeleton";
 
-/** How often an open Board is read again; the core reads kalfa at most as often. */
+/** How often an open Overview is read again; the core reads kalfa at most as often. */
 const readEvery = 60_000;
 
 interface Props {
@@ -20,7 +20,7 @@ interface Props {
   tree: AgentsTree | null;
   /** The group the Operator came from. */
   current: string;
-  /** The open rows and lists, which the window keeps while the Board is away. */
+  /** The open rows and lists, which the window keeps while the Overview is away. */
   unfolded: ReadonlySet<string>;
   onUnfolded(next: ReadonlySet<string>): void;
   onShow(session: string): void;
@@ -32,13 +32,13 @@ interface Props {
 }
 
 /**
- * The Board of every Project, the big picture of the work: a row per Project
+ * The Overview of every Project, the big picture of the work: a row per Project
  * with what was done, what is under way and what comes next. The sessions and
  * the threads are in the Agents tree, and the Operator's notes in Notes.
  */
-export function BoardPage(p: Props) {
+export function OverviewPage(p: Props) {
   const { core, tree, current, unfolded, onUnfolded, onReadAgain } = p;
-  const [board, setBoard] = useState<Board | null>(null);
+  const [overview, setOverview] = useState<Overview | null>(null);
   const [error, setError] = useState("");
   const [reading, setReading] = useState(false);
   const [query, setQuery] = useState("");
@@ -51,10 +51,10 @@ export function BoardPage(p: Props) {
     (refresh: boolean) => {
       setReading(true);
       core
-        .board(refresh)
+        .overview(refresh)
         .then(
           (b) => {
-            setBoard(b);
+            setOverview(b);
             setError("");
             if (refresh) onReadAgain();
           },
@@ -73,8 +73,8 @@ export function BoardPage(p: Props) {
 
   const groups = useMemo(() => p.groups ?? [], [p.groups]);
   const live = useMemo(() => groups.flatMap((g) => g.sessions), [groups]);
-  const view = useMemo(() => boardView(board, groups, tree, current, now, query), [board, groups, tree, current, now, query]);
-  const shownCard = card && cardOf(board, card.of, tree, live, now);
+  const view = useMemo(() => overviewOf(overview, groups, tree, current, now, query), [overview, groups, tree, current, now, query]);
+  const shownCard = card && cardOf(overview, card.of, tree, live, now);
   const filter = query.trim();
   const everyOpen = allOpen(view, unfolded);
 
@@ -84,14 +84,14 @@ export function BoardPage(p: Props) {
   };
 
   return (
-    <section className="allboard" aria-label="The Board of every Project">
+    <section className="overview" aria-label="The Overview of every Project">
       <div className="bar-row">
         <label className="filter">
           <Search />
-          <span className="visually-hidden">Filter the Board</span>
-          <input type="text" value={query} placeholder="Type to filter the Board" autoComplete="off" spellCheck={false} onChange={(ev) => setQuery(ev.target.value)} />
+          <span className="visually-hidden">Filter the Overview</span>
+          <input type="text" value={query} placeholder="Type to filter the Overview" autoComplete="off" spellCheck={false} onChange={(ev) => setQuery(ev.target.value)} />
         </label>
-        {board && <ReadAgo board={board} />}
+        {overview && <ReadAgo overview={overview} />}
         <button className="btn" type="button" aria-pressed={everyOpen} disabled={filter !== "" || view.rows.length === 0} title="Show all of every Project, or fold them again" onClick={() => onUnfolded(flippedAll(view, unfolded))}>
           {everyOpen ? <ChevronsDownUp /> : <ChevronsUpDown />}
           <span className="label">Open or fold all</span>
@@ -101,11 +101,11 @@ export function BoardPage(p: Props) {
           {reading ? "Reading…" : "Read again"}
         </button>
       </div>
-      {error && <p className="banner">The Board cannot be read: {error}</p>}
-      <div className="bscroll">
-        {board === null && !error && <Skeleton rows={8} />}
-        {board && !isEmpty(view) && (
-          <BoardRows
+      {error && <p className="banner">The Overview cannot be read: {error}</p>}
+      <div className="overview-scroll">
+        {overview === null && !error && <Skeleton rows={8} />}
+        {overview && !isEmpty(view) && (
+          <OverviewRows
             view={view}
             filtered={filter !== ""}
             unfolded={unfolded}
@@ -118,16 +118,16 @@ export function BoardPage(p: Props) {
             }}
           />
         )}
-        {board && isEmpty(view) && !filter && (
+        {overview && isEmpty(view) && !filter && (
           <div className="empty-state whole">
-            <strong>The Board is empty.</strong>
+            <strong>The Overview is empty.</strong>
             <span>kalfa’s Tasks, Plans and deferred items of each Project show here.</span>
           </div>
         )}
-        {board && isEmpty(view) && filter && <p className="board-quiet">Nothing on the Board names “{filter}”.</p>}
+        {overview && isEmpty(view) && filter && <p className="overview-quiet">Nothing on the Overview names “{filter}”.</p>}
       </div>
       {card && shownCard && (
-        <BoardCard
+        <OverviewCard
           card={shownCard}
           at={card.at}
           onDismiss={closeCard}
@@ -143,6 +143,6 @@ export function BoardPage(p: Props) {
 }
 
 /** Counts on by itself, so that the rows are not drawn again with it. */
-function ReadAgo({ board }: { board: Board }) {
-  return <span className="hint">Read from kalfa {readAgo(board, useNow(5000))}</span>;
+function ReadAgo({ overview }: { overview: Overview }) {
+  return <span className="hint">Read from kalfa {readAgo(overview, useNow(5000))}</span>;
 }

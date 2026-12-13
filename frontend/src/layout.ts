@@ -40,12 +40,20 @@ const startSize: Sizes = { left: 276, right: 340, leftSplit: 0.55, rightSplit: 0
 
 /** The views each place opens with, by the slot they start in. */
 const startOpen: Record<Place, Partial<Record<Slot, ViewId>>> = {
-  board: { leftTop: "agents" },
+  overview: { leftTop: "agents" },
   agents: { leftTop: "agents", rightTop: "activity", bottom: "shells" },
   code: { leftTop: "files" },
   notes: { leftTop: "agents" },
   settings: {},
 };
+
+/**
+ * The name of each place under "open" in the settings file. The Overview keeps
+ * the name it had before, so that a layout from then keeps its open views. An
+ * older booster knows these names and refuses the whole file for another one,
+ * so a new place takes the name of a place that goes, never one of its own.
+ */
+const nameInFile: Record<Place, string> = { overview: "board", agents: "agents", code: "code", notes: "notes", settings: "settings" };
 
 /**
  * The layout of the settings' "layout" value. What it does not name is as at
@@ -70,7 +78,10 @@ export function readLayout(raw: unknown): Layout {
   const open = record(r.open);
   return {
     slots: inSlots,
-    open: Object.fromEntries(places.map((p) => [p, readOpen(inSlots, isRecord(open[p]) ? open[p] : startOpen[p])])) as Layout["open"],
+    open: Object.fromEntries(places.map((p) => {
+      const named = open[nameInFile[p]];
+      return [p, readOpen(inSlots, isRecord(named) ? named : startOpen[p])];
+    })) as Layout["open"],
     size: readSizes(record(r.size)),
   };
 }
@@ -123,7 +134,7 @@ export const defaults: Layout = readLayout(undefined);
 export function layoutSetting(l: Layout): object {
   return {
     slots: Object.fromEntries(slots.filter((s) => l.slots[s].length > 0).map((s) => [s, l.slots[s]])),
-    open: Object.fromEntries(places.map((p) => [p, Object.fromEntries(slots.filter((s) => l.open[p][s]).map((s) => [s, l.open[p][s]]))])),
+    open: Object.fromEntries(places.map((p) => [nameInFile[p], Object.fromEntries(slots.filter((s) => l.open[p][s]).map((s) => [s, l.open[p][s]]))])),
     size: l.size,
   };
 }

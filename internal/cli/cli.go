@@ -88,7 +88,8 @@ func commands() []command {
 		{"stop", "", "stop the core and every session", runStop},
 		{"hook", "claude", "pass an agent's event on to the core (the agents run it)", runHook},
 		{"statusline", "claude", "pass a status line's input on to the core, then run the Operator's own (Claude Code runs it)", runStatusLine},
-		{"board", "[-refresh] [-json]", "print the Tasks, Plans and deferred items of every Project", runBoard},
+		{"overview", "[-refresh] [-json]", "print the Tasks, Plans and deferred items of every Project", runOverview},
+		{"board", "[-refresh] [-json]", "the same as overview, which had this name before", runOverview},
 		{"card", "<command> ...", "list, read, shape and link the cards of the Operator's Board, for agents (booster card help)", runCard},
 		{"project", "<command> ...", "manage the Projects (booster project help)", runProject},
 	}

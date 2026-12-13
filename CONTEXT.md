@@ -28,7 +28,7 @@ _Avoid_: Agent alone (an Agent session is meant), owner
 
 **Agents tree**:
 The view that groups the sessions by the kalfa Agent they work for, with the Agent's main session as the group's header and a line that shows which session started which. A finished session keeps its place in it for a while.
-_Avoid_: rail (the Projects view), Sessions view (its old name), graph (a later place on the Board)
+_Avoid_: rail (the Projects view), Sessions view (its old name), graph (a later place on the Overview)
 
 **Request thread**:
 One request from a kalfa Agent to another, with the messages that follow it (a question back, an answer), kept by kalfa; live while it is open, taken, asked back or answered. booster shows each live one in the Agents tree, under the Agent that received it and as a line under the orchestrator that sent it, and nudges an Agent that has not taken its own.
@@ -55,7 +55,7 @@ A terminal for the Operator's own commands, one per checkout and one in the home
 _Avoid_: terminal (the widget that draws a session), session
 
 **Core**:
-The headless booster service that owns Projects, Agent sessions, Actions, agentic config, analytics and the Board; every UI talks to it.
+The headless booster service that owns Projects, Agent sessions, Actions, agentic config, analytics, the Cards and the Overview; every UI talks to it.
 _Avoid_: backend, server, daemon
 
 **Host**:
@@ -87,5 +87,9 @@ A group of Cards about one thing, with a name, across Projects.
 _Avoid_: label, tag, epic, category
 
 **Board**:
+The place that the Cards get, in columns from Inbox to Done. The Core keeps the Cards already; until the window has this place, Notes shows them as Notes.
+_Avoid_: Overview (it had this name before), kanban
+
+**Overview**:
 The big picture of the work across every Project, as kalfa holds it: what was done (closed Tasks and finished Plans), what is under way (open Tasks and Plans) and what comes next (next steps, Plans not begun, deferred items). Who works and who waits is in the Agents tree.
-_Avoid_: dashboard, kanban
+_Avoid_: Board (its old name), dashboard

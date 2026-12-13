@@ -1,11 +1,11 @@
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
-import { deferredKey, doneDays, doneKey, doneLines, hiddenPlans, linesOf, newDays, plural, quietText, rowKey, type BoardView, type CardOf, type Line, type OpenTask, type Row } from "./board";
-import type { BoardDeferred, BoardTask } from "./core";
+import { deferredKey, doneDays, doneKey, doneLines, hiddenPlans, linesOf, newDays, plural, quietText, rowKey, type OverviewView, type CardOf, type Line, type OpenTask, type Row } from "./overview";
+import type { OverviewDeferred, OverviewTask } from "./core";
 import { StateMark } from "./StateMark";
 
 interface Props {
-  view: BoardView;
+  view: OverviewView;
   /** A filter shows what it found, with nothing folded. */
   filtered: boolean;
   /** The keys of the rows and the lists that are open. */
@@ -21,17 +21,17 @@ const words = (...names: (string | false | undefined)[]) => names.filter(Boolean
 const own = (name: string, value: string | number) => ({ [name]: value }) as CSSProperties;
 
 /**
- * The Board's rows, with time from left to right: what each Project did in the
+ * The Overview's rows, with time from left to right: what each Project did in the
  * last days, what is under way, and what comes next. Now is lit down the whole
- * Board, and the headings stay at the top.
+ * Overview, and the headings stay at the top.
  */
-export function BoardRows(p: Props) {
+export function OverviewRows(p: Props) {
   const { view } = p;
   const { done, plans, tasks, later, deferred } = view.totals;
   return (
     <>
-      <div className="board-cols board-heads">
-        <div className="board-head name" />
+      <div className="overview-cols overview-heads">
+        <div className="overview-head name" />
         <Head of="done" title="Done" note={`${plural(done, "Task", "Tasks")} since ${view.days[0]}`} />
         <Head of="now" title="Now" note={`${plural(plans, "Plan", "Plans")} under way, ${plural(tasks, "open Task", "open Tasks")}`} />
         <Head of="next" title="Next" note={`${plural(later, "Plan", "Plans")} not begun, ${deferred} deferred`} />
@@ -40,14 +40,14 @@ export function BoardRows(p: Props) {
         <ProjectRow key={r.project.name} row={r} {...p} />
       ))}
       <PersonalRow {...p} />
-      {view.quiet.length > 0 && <p className="board-quiet">{quietText(view.quiet)}</p>}
+      {view.quiet.length > 0 && <p className="overview-quiet">{quietText(view.quiet)}</p>}
     </>
   );
 }
 
 function Head({ of, title, note }: { of: string; title: string; note: string }) {
   return (
-    <div className={`board-head ${of}`}>
+    <div className={`overview-head ${of}`}>
       <h3>{title}</h3>
       <span>{note}</span>
     </div>
@@ -58,19 +58,19 @@ function ProjectRow({ row, view, filtered, unfolded, onFlip, onProject, onCard }
   const { name } = row.project;
   const open = filtered || unfolded.has(rowKey(name));
   const flip = () => onFlip(rowKey(name));
-  const card = (task: BoardTask) => (from: HTMLElement) => onCard({ project: name, record: task.record }, from);
+  const card = (task: OverviewTask) => (from: HTMLElement) => onCard({ project: name, record: task.record }, from);
   const lines = linesOf(row, open);
   const hidden = open ? null : hiddenPlans(row);
   const rest = lines.length === 0 || hidden !== null || row.later.length + row.deferred.length > 0;
   const count = lines.length + (rest ? 1 : 0);
   const Chevron = open ? ChevronDown : ChevronRight;
   return (
-    <section className={words("board-cols board-row", open && "open")} style={own("--lines", count)} aria-label={name} aria-current={row.current}>
-      <div className="board-name">
+    <section className={words("overview-cols overview-row", open && "open")} style={own("--lines", count)} aria-label={name} aria-current={row.current}>
+      <div className="overview-name">
         {filtered ? (
-          <span className="board-fold" />
+          <span className="overview-fold" />
         ) : (
-          <button className="board-fold" type="button" aria-expanded={open} title={`${open ? "Show less of" : "Show all of"} ${name}`} onClick={flip}>
+          <button className="overview-fold" type="button" aria-expanded={open} title={`${open ? "Show less of" : "Show all of"} ${name}`} onClick={flip}>
             <Chevron />
           </button>
         )}
@@ -89,7 +89,7 @@ function ProjectRow({ row, view, filtered, unfolded, onFlip, onProject, onCard }
           now={<NowLine line={l} onCard={card} onOpen={open ? undefined : flip} />}
           next={
             l.step && (
-              <p className={words("board-step", l.under && "under")} title={l.tip}>
+              <p className={words("overview-step", l.under && "under")} title={l.tip}>
                 {l.step}
               </p>
             )
@@ -101,10 +101,10 @@ function ProjectRow({ row, view, filtered, unfolded, onFlip, onProject, onCard }
           className={words("rest end", lines.length === 0 && "start")}
           now={
             lines.length === 0 ? (
-              !filtered && <p className="board-none">Nothing open</p>
+              !filtered && <p className="overview-none">Nothing open</p>
             ) : (
               hidden && (
-                <button className="board-more" type="button" onClick={flip}>
+                <button className="overview-more" type="button" onClick={flip}>
                   {hidden.waits && <StateMark state="waiting" bare />}
                   {hidden.text}
                 </button>
@@ -114,7 +114,7 @@ function ProjectRow({ row, view, filtered, unfolded, onFlip, onProject, onCard }
           next={
             <>
               {row.later.length > 0 && (
-                <p className="board-later">
+                <p className="overview-later">
                   <span className="end-word">Not begun</span>
                   <span className="text">
                     {row.later.map((plan, i) => (
@@ -141,14 +141,14 @@ function PersonalRow({ view, filtered, unfolded, onFlip }: Props) {
   const { deferred, faults } = view.personal;
   if (deferred.length + faults.length === 0) return null;
   return (
-    <section className="board-cols board-row" style={own("--lines", 1)} aria-label="Personal">
-      <div className="board-name">
-        <span className="board-fold" />
+    <section className="overview-cols overview-row" style={own("--lines", 1)} aria-label="Personal">
+      <div className="overview-name">
+        <span className="overview-fold" />
         <div>
           <strong>Personal</strong>
         </div>
       </div>
-      <div className="board-done" />
+      <div className="overview-done" />
       <Pair
         className="rest start end"
         now={null}
@@ -163,20 +163,20 @@ function PersonalRow({ view, filtered, unfolded, onFlip }: Props) {
 function Pair({ className, now, next }: { className: string; now: ReactNode; next: ReactNode }) {
   return (
     <>
-      <div className={words("board-now", className)}>{now}</div>
-      <div className={words("board-next", className)}>{next}</div>
+      <div className={words("overview-now", className)}>{now}</div>
+      <div className={words("overview-next", className)}>{next}</div>
     </>
   );
 }
 
 interface DoneProps {
   row: Row;
-  view: BoardView;
+  view: OverviewView;
   open: boolean;
   all: boolean;
   filtered: boolean;
   onMore(): void;
-  onTask(task: BoardTask): (from: HTMLElement) => void;
+  onTask(task: OverviewTask): (from: HTMLElement) => void;
 }
 
 /** The pace of the days, the Plans that ended, then the last closed Tasks with the day where it changes. */
@@ -185,14 +185,14 @@ function DoneCell({ row, view, open, all, filtered, onMore, onTask }: DoneProps)
   const { plans, tasks, more } = doneLines(row, open, all);
   const days = newDays(tasks);
   return (
-    <div className="board-done">
+    <div className="overview-done">
       {/* Where the window is narrow, Done has no column and so no heading over it. */}
       <h4>Done</h4>
       {count === 0 ? (
-        !filtered && <p className="board-none">Nothing since {view.days[0]}</p>
+        !filtered && <p className="overview-none">Nothing since {view.days[0]}</p>
       ) : (
         <>
-          <div className="board-pace">
+          <div className="overview-pace">
             <div role="img" aria-label={`${plural(count, "Task", "Tasks")} closed in ${doneDays} days`}>
               {row.done.perDay.map((n, i) => (
                 <i key={i} className={n === 0 ? "none" : undefined} style={own("--h", n / view.most)} title={`${view.days[i]}: ${plural(n, "Task", "Tasks")}`} />
@@ -201,7 +201,7 @@ function DoneCell({ row, view, open, all, filtered, onMore, onTask }: DoneProps)
             <span className="end-word">{count} done</span>
           </div>
           {plans.map((name) => (
-            <p className="board-plan-done" key={name}>
+            <p className="overview-plan-done" key={name}>
               <Check />
               <span className="text">{name}</span>
               <span className="end-word">Plan finished</span>
@@ -210,7 +210,7 @@ function DoneCell({ row, view, open, all, filtered, onMore, onTask }: DoneProps)
           <ul>
             {tasks.map((t, i) => (
               <li key={t.task.id}>
-                <button className="board-line" type="button" title="What this Task did" onClick={(ev) => onTask(t.task)(ev.currentTarget)}>
+                <button className="overview-line" type="button" title="What this Task did" onClick={(ev) => onTask(t.task)(ev.currentTarget)}>
                   <span className="text">{t.name}</span>
                 </button>
                 <span className="end-word">{days[i]}</span>
@@ -218,7 +218,7 @@ function DoneCell({ row, view, open, all, filtered, onMore, onTask }: DoneProps)
             ))}
           </ul>
           {open && !filtered && more > 0 && (
-            <button className="board-more" type="button" aria-expanded={all} onClick={onMore}>
+            <button className="overview-more" type="button" aria-expanded={all} onClick={onMore}>
               {all ? "Show the last ones" : `${more} more`}
             </button>
           )}
@@ -229,7 +229,7 @@ function DoneCell({ row, view, open, all, filtered, onMore, onTask }: DoneProps)
 }
 
 /** A Plan, a Task, or the Tasks that share a line: a click on one Task opens its card, and one on what a folded row cut short opens the row. */
-function NowLine({ line, onCard, onOpen }: { line: Line; onCard(task: BoardTask): (from: HTMLElement) => void; onOpen?(): void }) {
+function NowLine({ line, onCard, onOpen }: { line: Line; onCard(task: OverviewTask): (from: HTMLElement) => void; onOpen?(): void }) {
   const { task, shared, tasks } = line;
   if (!task) return <PlanLine line={line} onClick={onOpen} />;
   if (shared) return <TaskLine task={task} text={shared} tip={tasks.join("\n")} onClick={() => onOpen?.()} />;
@@ -239,8 +239,8 @@ function NowLine({ line, onCard, onOpen }: { line: Line; onCard(task: BoardTask)
 /** A text with a Task's mark before it and its time after it. */
 function TaskLine({ task, text, tip, onClick }: { task: OpenTask; text: string; tip: string; onClick(from: HTMLElement): void }) {
   return (
-    <button className="board-line" type="button" title={tip} onClick={(ev) => onClick(ev.currentTarget)}>
-      {task.state === "none" ? <span className="board-dot" /> : <StateMark state={task.state} bare />}
+    <button className="overview-line" type="button" title={tip} onClick={(ev) => onClick(ev.currentTarget)}>
+      {task.state === "none" ? <span className="overview-dot" /> : <StateMark state={task.state} bare />}
       <span className="text">{text}</span>
       <span className={words("end-word", task.state === "waiting" && "waits", task.still && "still")}>{task.when}</span>
     </button>
@@ -259,7 +259,7 @@ function PlanLine({ line, onClick }: { line: Line; onClick?(): void }) {
       {still && <span className="end-word still">{still}</span>}
       {plan.total > 0 && (
         <>
-          <span className="board-meter" style={own("--p", `${Math.round((100 * plan.done) / plan.total)}%`)}>
+          <span className="overview-meter" style={own("--p", `${Math.round((100 * plan.done) / plan.total)}%`)}>
             <i />
           </span>
           <span className="count">
@@ -270,25 +270,25 @@ function PlanLine({ line, onClick }: { line: Line; onClick?(): void }) {
     </>
   );
   return onClick ? (
-    <button className={words("board-line board-plan", moves && "moves")} type="button" title={tip} onClick={onClick}>
+    <button className={words("overview-line overview-plan", moves && "moves")} type="button" title={tip} onClick={onClick}>
       {body}
     </button>
   ) : (
-    <p className={words("board-plan", moves && "moves")} title={tip}>
+    <p className={words("overview-plan", moves && "moves")} title={tip}>
       {body}
     </p>
   );
 }
 
-function Deferred({ items, open, fixed, onFlip }: { items: BoardDeferred[]; open: boolean; /** Always open, as under a filter. */ fixed: boolean; onFlip(): void }) {
+function Deferred({ items, open, fixed, onFlip }: { items: OverviewDeferred[]; open: boolean; /** Always open, as under a filter. */ fixed: boolean; onFlip(): void }) {
   if (items.length === 0) return null;
   const label = `${items.length} deferred`;
   return (
-    <div className="board-deferred">
+    <div className="overview-deferred">
       {fixed ? (
         <span className="end-word">{label}</span>
       ) : (
-        <button className="board-more" type="button" aria-expanded={open} title="Kept for later, on no Plan" onClick={onFlip}>
+        <button className="overview-more" type="button" aria-expanded={open} title="Kept for later, on no Plan" onClick={onFlip}>
           {label}
         </button>
       )}
@@ -309,7 +309,7 @@ function Deferred({ items, open, fixed, onFlip }: { items: BoardDeferred[]; open
 /** What kalfa could not read, in red under its Project. */
 function Faults({ texts }: { texts: string[] }) {
   return texts.map((text) => (
-    <p className="board-fault" key={text}>
+    <p className="overview-fault" key={text}>
       {text}
     </p>
   ));

@@ -220,7 +220,7 @@ export interface Step {
   label: string;
 }
 
-export interface BoardTask {
+export interface OverviewTask {
   id: string;
   goal: string;
   status: "open" | "closed";
@@ -243,7 +243,7 @@ export interface BoardTask {
   sessions?: string[];
 }
 
-export interface BoardPlan {
+export interface OverviewPlan {
   path: string;
   title: string;
   /** "active" or "proposed": an open Plan. */
@@ -252,7 +252,7 @@ export interface BoardPlan {
   next?: Step;
 }
 
-export interface BoardDeferred {
+export interface OverviewDeferred {
   id: string;
   summary: string;
   created: string;
@@ -265,19 +265,19 @@ interface Reading {
   errors: string[];
 }
 
-export interface BoardProject extends Reading {
+export interface OverviewProject extends Reading {
   name: string;
   dir: string;
-  tasks: BoardTask[];
-  plans: BoardPlan[];
+  tasks: OverviewTask[];
+  plans: OverviewPlan[];
   /** The Plans that are done and that a closed Task here worked on; none from a core older than them. */
   finished?: { path: string; title: string }[];
-  deferred: BoardDeferred[];
+  deferred: OverviewDeferred[];
 }
 
-export interface Board {
-  projects: BoardProject[];
-  personal: Reading & { deferred: BoardDeferred[] };
+export interface Overview {
+  projects: OverviewProject[];
+  personal: Reading & { deferred: OverviewDeferred[] };
 }
 
 /** A session's role for its Agent: its main session, an orchestrator (which holds work with several parts together), a request session (one per thread) or a worker. */
@@ -367,8 +367,8 @@ export interface TreeOrchestrator extends TreeNode {
   sent: string[];
 }
 
-/** A Task as kalfa lists it; the Board adds the checkout and its sessions. */
-export type TreeTask = Omit<BoardTask, "worktree" | "sessions">;
+/** A Task as kalfa lists it; the Overview adds the checkout and its sessions. */
+export type TreeTask = Omit<OverviewTask, "worktree" | "sessions">;
 
 /** A live request thread between two Agents, with the live session on it and the workers that session started. */
 export interface TreeThread {
@@ -878,8 +878,8 @@ export class Core {
     return `/api/projects/${encodeURIComponent(project)}/${route}?${new URLSearchParams({ dir, path })}`;
   }
 
-  board(refresh: boolean): Promise<Board> {
-    return this.call("GET", `/api/board${refresh ? "?refresh=1" : ""}`);
+  overview(refresh: boolean): Promise<Overview> {
+    return this.call("GET", `/api/overview${refresh ? "?refresh=1" : ""}`);
   }
 
   /** The Agents tree, from the core's reads of kalfa; refresh reads kalfa again. */

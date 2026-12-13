@@ -7,16 +7,16 @@ import { agentsGroup, agentsSession, codePlace, currentSession, escapeOf, follow
 
 const feed = (...sessions: string[]): Action => ({ type: "feed", feed: { projects: ["p", "q"].map((n) => project(n)), sessions: sessions.map(session) } });
 const run = (ui: UI, ...actions: Action[]) => actions.reduce(reduce, ui);
-/** The first feed, with the sessions on the screen instead of the Board. */
-const start = (...sessions: string[]) => run(initial("", ""), feed(...sessions), { type: "view", view: "board", open: false });
+/** The first feed, with the sessions on the screen instead of the Overview. */
+const start = (...sessions: string[]) => run(initial("", ""), feed(...sessions), { type: "view", view: "overview", open: false });
 /** The window in short: the group and the session on the screen. */
 const at = (ui: UI) => `${ui.group || "folders"}/${shownSession(ui)?.id ?? "-"}`;
 
-test("the window opens on the Board, or on the wanted session", () => {
-  const board = run(initial("q", ""), feed("a@p", "b@q"));
-  expect(board.view).toBe("board");
-  expect(board.group).toBe("q");
-  expect(currentSession(board)?.id).toBe("b");
+test("the window opens on the Overview, or on the wanted session", () => {
+  const overview = run(initial("q", ""), feed("a@p", "b@q"));
+  expect(overview.view).toBe("overview");
+  expect(overview.group).toBe("q");
+  expect(currentSession(overview)?.id).toBe("b");
   expect(at(run(initial("p", "b"), feed("a@p", "b@q")))).toBe("q/b");
   expect(initial("", "b").view).toBe("sessions");
 });
@@ -25,8 +25,8 @@ describe("the first feed", () => {
   test("shows the first group with sessions", () => expect(at(start("b@q", "a@q"))).toBe("q/b"));
   test("shows the first Project when there are none", () => expect(at(start())).toBe("p/-"));
   test("shows Folders when only it has sessions", () => expect(at(start("x"))).toBe("folders/x"));
-  test("shows the group of the last time", () => expect(at(run(initial("q", ""), feed("a@p"), { type: "view", view: "board" }))).toBe("q/-"));
-  test("forgets a group that is gone", () => expect(at(run(initial("old", ""), feed("a@q"), { type: "view", view: "board" }))).toBe("q/a"));
+  test("shows the group of the last time", () => expect(at(run(initial("q", ""), feed("a@p"), { type: "view", view: "overview" }))).toBe("q/-"));
+  test("forgets a group that is gone", () => expect(at(run(initial("old", ""), feed("a@q"), { type: "view", view: "overview" }))).toBe("q/a"));
   test("shows the wanted session", () => expect(at(run(initial("p", "b"), feed("a@p", "b@q")))).toBe("q/b"));
 });
 
@@ -60,9 +60,9 @@ test("the Agent's main session comes back when the session on the screen ends", 
   expect(at(run(ui, { type: "main", id: "" }, feed("x@p", "m@q")))).toBe("p/x"); // no Agent owns it
   const open = run(ui, { type: "dialog", dialog: { kind: "everywhere" } }, feed("x@p", "m@q"));
   expect([at(open), open.dialog]).toEqual(["q/m", { kind: "everywhere" }]);
-  // Behind the Board or the code room nothing jumps to another Project.
+  // Behind the Overview or the code room nothing jumps to another Project.
   expect(run(ui, { type: "room" }, feed("x@p", "m@q")).group).toBe("p");
-  expect(run(ui, { type: "view", view: "board" }, feed("x@p", "m@q")).group).toBe("p");
+  expect(run(ui, { type: "view", view: "overview" }, feed("x@p", "m@q")).group).toBe("p");
 });
 
 test("a group that leaves the registry gives way", () => {
@@ -84,17 +84,17 @@ describe("moving", () => {
     expect(at(run(c, { type: "nextWaiting" }))).toBe("p/b");
     expect(run(start("a@p"), { type: "nextWaiting" })).toEqual(start("a@p"));
   });
-  test("from the Board to the session that is behind it", () => {
-    const board = run(ui, { type: "session", id: "b" }, { type: "group", key: "q" }, { type: "session", id: "c" }, { type: "view", view: "board" });
-    expect(at(board)).toBe("q/-");
-    expect(currentSession(board)?.id).toBe("c");
-    expect(at(run(board, { type: "nextWaiting" }))).toBe("p/b");
-    expect(at(run(start("a@p:waiting"), { type: "view", view: "board" }, { type: "nextWaiting" }))).toBe("p/a");
+  test("from the Overview to the session that is behind it", () => {
+    const overview = run(ui, { type: "session", id: "b" }, { type: "group", key: "q" }, { type: "session", id: "c" }, { type: "view", view: "overview" });
+    expect(at(overview)).toBe("q/-");
+    expect(currentSession(overview)?.id).toBe("c");
+    expect(at(run(overview, { type: "nextWaiting" }))).toBe("p/b");
+    expect(at(run(start("a@p:waiting"), { type: "view", view: "overview" }, { type: "nextWaiting" }))).toBe("p/a");
   });
 });
 
-test("the Board opens, closes and gives way", () => {
-  const view = "board";
+test("the Overview opens, closes and gives way", () => {
+  const view = "overview";
   const ui = run(start("a@p"), { type: "view", view });
   expect(ui.view).toBe(view);
   expect(shownSession(ui)).toBeNull();
@@ -109,8 +109,8 @@ describe("Settings", () => {
   const ui = start("a@p", "b@q:waiting");
   const settings: Action = { type: "settings" };
   test("opens over the view there is, and goes back to it", () => {
-    const board = run(ui, { type: "view", view: "board" });
-    for (const from of [ui, board, run(ui, { type: "room" })]) {
+    const overview = run(ui, { type: "view", view: "overview" });
+    for (const from of [ui, overview, run(ui, { type: "room" })]) {
       const open = run(from, settings);
       expect(open.view).toBe("settings");
       expect(shownSession(open)).toBeNull();
@@ -133,9 +133,9 @@ describe("Settings", () => {
     expect(second.setting).not.toBe(first.setting);
     expect(run(second, settings, settings).setting).toBeNull();
   });
-  test("gives way to the Board, a session and a Project", () => {
+  test("gives way to the Overview, a session and a Project", () => {
     const open = run(ui, settings);
-    expect(run(open, { type: "view", view: "board" }).view).toBe("board");
+    expect(run(open, { type: "view", view: "overview" }).view).toBe("overview");
     expect(at(run(open, { type: "nextWaiting" }))).toBe("q/b");
     expect(at(run(open, { type: "group", key: "p" }))).toBe("p/a");
     expect(run(ui, { type: "settings", open: false })).toBe(ui);
@@ -202,7 +202,7 @@ test("the search belongs to the session on the screen", () => {
   expect(run(ui, { type: "search" }).search).toBe(false);
   expect(run(ui, { type: "session", id: "a" }).search).toBe(true);
   expect(run(ui, { type: "session", id: "b" }).search).toBe(false);
-  expect(run(ui, { type: "view", view: "board" }).search).toBe(false);
+  expect(run(ui, { type: "view", view: "overview" }).search).toBe(false);
   expect(run(ui, feed("a@p")).search).toBe(true);
   expect(run(ui, feed("b@p")).search).toBe(false);
   expect(run(start(), { type: "search" }).search).toBe(false);
@@ -243,7 +243,7 @@ test("the rename and the menu of a session, of any group, close with the place t
     const ui = run(start("a@p", "b@p", "c@q"), { type: "dialog", dialog });
     expect(ui.dialog).toEqual(dialog);
     expect(run(ui, { type: "notes", change: { do: "unfold" } }).dialog).toEqual(dialog);
-    for (const away of [{ type: "room" }, { type: "view", view: "board" }, { type: "group", key: "q" }, { type: "session", id: "b" }] as const) {
+    for (const away of [{ type: "room" }, { type: "view", view: "overview" }, { type: "group", key: "q" }, { type: "session", id: "b" }] as const) {
       expect(run(ui, away).dialog).toBeNull();
     }
   }
@@ -282,12 +282,12 @@ describe("the rooms", () => {
     expect(codePlace(run(start(), { type: "room", room: "code" }))).toEqual({ project: "p", dir: "/p/p", branch: "main" });
   });
 
-  test("Folders and the Board have no code room", () => {
+  test("Folders and the Overview have no code room", () => {
     const code = run(start("a@p", "x"), { type: "room", room: "code" });
     expect(roomOf(run(code, { type: "group", key: "" }))).toBe("agents");
     expect(at(run(code, { type: "group", key: "" }))).toBe("folders/x");
-    expect(codePlace(run(code, { type: "view", view: "board" }))).toBeNull();
-    expect(roomOf(run(code, { type: "view", view: "board" }, { type: "view", view: "board" }))).toBe("code"); // back from the Board
+    expect(codePlace(run(code, { type: "view", view: "overview" }))).toBeNull();
+    expect(roomOf(run(code, { type: "view", view: "overview" }, { type: "view", view: "overview" }))).toBe("code"); // back from the Overview
     expect(run(code, { type: "group", key: "" }, { type: "room" }).room).toBe("code"); // no switch in Folders
   });
 
@@ -297,11 +297,11 @@ describe("the rooms", () => {
     expect(at(run(code, { type: "session", id: "a" }))).toBe("p/a");
   });
 
-  test("the open views are the Board's, or the room's on the screen; Folders has the agents' room's", () => {
+  test("the open views are the Overview's, or the room's on the screen; Folders has the agents' room's", () => {
     const agents = start("a@p", "x");
     expect(viewPlace(agents)).toBe("agents");
     expect(viewPlace(run(agents, { type: "room" }))).toBe("code");
-    expect(viewPlace(run(agents, { type: "view", view: "board" }))).toBe("board");
+    expect(viewPlace(run(agents, { type: "view", view: "overview" }))).toBe("overview");
     expect(viewPlace(run(agents, { type: "room" }, { type: "group", key: "" }))).toBe("agents");
   });
 
@@ -325,7 +325,7 @@ describe("the rooms", () => {
     expect(agentsSession(main)).toBeNull(); // the Operator came for the repository alone
     expect(currentSession(main)?.id).toBe("c"); // the chosen session stays chosen
     const dir = (...actions: Action[]) => codePlace(run(main, ...actions))?.dir;
-    expect(dir({ type: "view", view: "board" }, { type: "view", view: "board" })).toBe("/p/q"); // back from the Board
+    expect(dir({ type: "view", view: "overview" }, { type: "view", view: "overview" })).toBe("/p/q"); // back from the Overview
     expect(dir({ type: "code", group: "q" })).toBe("/p/q"); // another file there
     expect(dir({ type: "code", group: "q", session: "c" })).toBe("/p/q-w");
     expect(dir({ type: "room" }, { type: "room" })).toBe("/p/q-w");
@@ -353,9 +353,9 @@ describe("the rooms", () => {
       expect(at(run(picked, { type: "group", key: "q" }, { type: "room" }))).toBe("q/-"); // a Project that the Operator chose stays
     });
 
-    test("stays over the Board and Settings, and through a feed, until it is gone", () => {
+    test("stays over the Overview and Settings, and through a feed, until it is gone", () => {
       const picked = run(ui, pick("p", "/p/p-two"));
-      for (const way of [[{ type: "view", view: "board" }, { type: "view", view: "board" }], [{ type: "settings" }, { type: "settings" }], [feedOf("one", "two")]] as Action[][]) {
+      for (const way of [[{ type: "view", view: "overview" }, { type: "view", view: "overview" }], [{ type: "settings" }, { type: "settings" }], [feedOf("one", "two")]] as Action[][]) {
         expect(codePlace(run(picked, ...way))?.dir).toBe("/p/p-two");
       }
       expect(codePlace(run(picked, feedOf("one")))?.dir).toBe("/p/p-one");
@@ -367,25 +367,25 @@ describe("the rooms", () => {
     });
   });
 
-  test("the Project's checkout is the same in both rooms; Folders and the Board have none", () => {
+  test("the Project's checkout is the same in both rooms; Folders and the Overview have none", () => {
     const agents = run(start("a@p", "b@p"), { type: "session", id: "b" });
     expect(projectPlace(agents)).toEqual({ project: "p", dir: "/p/p", branch: "main" });
     expect(codePlace(agents)).toBeNull();
     expect(projectPlace(run(agents, { type: "room" }))).toEqual(projectPlace(agents));
-    expect(projectPlace(run(agents, { type: "view", view: "board" }))).toBeNull();
+    expect(projectPlace(run(agents, { type: "view", view: "overview" }))).toBeNull();
     expect(projectPlace(run(start("x"), { type: "group", key: "" }))).toBeNull();
   });
 });
 
 describe("the shells", () => {
   const feedWith = (...shells: ReturnType<typeof shell>[]): Action => ({ type: "feed", feed: { projects: [project("p", "one"), project("q")], sessions: [shells[0], session("a@p"), ...shells.slice(1), session("x")] } });
-  const ui = run(initial("", ""), feedWith(shell("s@p"), shell("t")), { type: "view", view: "board", open: false });
+  const ui = run(initial("", ""), feedWith(shell("s@p"), shell("t")), { type: "view", view: "overview", open: false });
 
   test("are apart from the sessions, which they never take the place of", () => {
     expect(ui.feed?.sessions.map((s) => s.id)).toEqual(["a", "x"]);
     expect(ui.shells.map((s) => s.id)).toEqual(["s", "t"]);
     expect(at(ui)).toBe("p/a");
-    const only = run(initial("", ""), { type: "feed", feed: { projects: [project("p")], sessions: [shell("s@p")] } }, { type: "view", view: "board", open: false });
+    const only = run(initial("", ""), { type: "feed", feed: { projects: [project("p")], sessions: [shell("s@p")] } }, { type: "view", view: "overview", open: false });
     expect(at(only)).toBe("p/-");
   });
 
@@ -408,7 +408,7 @@ describe("the shells", () => {
     expect(place()).toBe("/p/p");
     expect(place({ type: "session", id: "x" })).toBe("/p/x");
     expect(place({ type: "code", group: "p", dir: "/p/p-one", pick: true })).toBe("/p/p-one");
-    expect(place({ type: "view", view: "board" })).toBe("/home/me");
+    expect(place({ type: "view", view: "overview" })).toBe("/home/me");
     expect(place({ type: "settings" })).toBe("/home/me");
     expect(place({ type: "session", id: "x" }, { type: "feed", feed: { projects: [project("p")], sessions: [] } })).toBe("/home/me"); // Folders with no session
   });
@@ -423,8 +423,8 @@ describe("a transcript", () => {
     expect(at(open)).toBe("p/b");
     expect(open.transcript).toEqual({ session: "b", turn: 2, query: "settings file" });
     expect(open.dialog).toBeNull();
-    const board = run(start("a@p", "c@q"), { type: "view", view: "board", open: true }, hit("c"));
-    expect([at(board), shows(board)]).toEqual(["q/c", "c"]);
+    const overview = run(start("a@p", "c@q"), { type: "view", view: "overview", open: true }, hit("c"));
+    expect([at(overview), shows(overview)]).toEqual(["q/c", "c"]);
     expect(shows(run(start("a@p"), { type: "room", room: "code" }, hit("a")))).toBe("a");
   });
 
@@ -438,7 +438,7 @@ describe("a transcript", () => {
   });
 
   test("closes with another session, also the same one from the tree, another room or another place", () => {
-    const leaves: Action[] = [{ type: "session", id: "a" }, { type: "session", id: "b" }, { type: "group", key: "q" }, { type: "room" }, { type: "view", view: "board" }, { type: "settings" }, feed("a@p", "c@q")];
+    const leaves: Action[] = [{ type: "session", id: "a" }, { type: "session", id: "b" }, { type: "group", key: "q" }, { type: "room" }, { type: "view", view: "overview" }, { type: "settings" }, feed("a@p", "c@q")];
     for (const a of leaves) expect(shows(run(open, a)), JSON.stringify(a)).toBeNull();
     expect(shows(run(open, { type: "settings" }, { type: "settings" }))).toBeNull();
   });

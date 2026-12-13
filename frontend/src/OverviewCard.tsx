@@ -1,6 +1,6 @@
 import { Plus, X } from "lucide-react";
 import type { KeyboardEvent } from "react";
-import { wayText, type TaskCard } from "./board";
+import { wayText, type TaskCard } from "./overview";
 import type { Session } from "./core";
 import { takeKey } from "./input";
 import { sessionState } from "./model";
@@ -16,8 +16,8 @@ interface Props {
   onStart(dir: string): void;
 }
 
-/** A Task's card on the Board: what its Sections did, its next step and its goal, and for an open Task the way to its session. */
-export function BoardCard({ card, at, onDismiss, onSession, onStart }: Props) {
+/** A Task's card on the Overview: what its Sections did, its next step and its goal, and for an open Task the way to its session. */
+export function OverviewCard({ card, at, onDismiss, onSession, onStart }: Props) {
   const { task, name, about, ways } = card;
   const way = (s: Session) => (
     <button key={s.id} className="btn sm" type="button" title="Go to the session" onClick={() => onSession(s.id)}>
@@ -26,7 +26,7 @@ export function BoardCard({ card, at, onDismiss, onSession, onStart }: Props) {
     </button>
   );
   return (
-    <Anchored label={name} at={at} className="board-card" selectable onDismiss={onDismiss} onKeyDown={cardKeys}>
+    <Anchored label={name} at={at} className="overview-card" selectable onDismiss={onDismiss} onKeyDown={cardKeys}>
       <header>
         <h3>{name}</h3>
         <button className="icon-btn" type="button" title="Close (Esc)" onClick={onDismiss}>

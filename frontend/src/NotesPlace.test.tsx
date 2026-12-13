@@ -11,7 +11,7 @@ import type { FrameOf } from "./Slots";
 
 const now = new Date("2026-12-04T12:00:00Z");
 const notes: Note[] = [
-  note("1@p", { text: "Tabs get cut\n\nand wrap <b>badly</b>", context: "the Board" }),
+  note("1@p", { text: "Tabs get cut\n\nand wrap <b>badly</b>", context: "the Overview" }),
   note("2@q"),
   note("3@p"),
   note("4@p", { text: "An old idea", ...sentAt("2026-12-02T10:00:00Z") }),
@@ -33,7 +33,7 @@ test("the place lists the notes with the current Project first, and shows its fi
   expect(text.slice(0, 6)).toEqual(["All", "3", "p", "2", "q", "1"]);
   expect(text.filter((t) => ["Tabs get cut", "idea 3", "idea 2"].includes(t))).toEqual(["Tabs get cut", "idea 3", "idea 2"]);
   expect(html).toContain('<div class="text">Tabs get cut\n\nand wrap &lt;b&gt;badly&lt;/b&gt;</div>');
-  expect(about(html)).toMatch(/^Written 1 Dec \d\d:\d\d in p, while the window showed the Board\.$/);
+  expect(about(html)).toMatch(/^Written 1 Dec \d\d:\d\d in p, while the window showed the Overview\.$/);
   expect(buttons(html)).toEqual(["Send to a session", "New session with it", "Edit", "Done"]);
   expect(html.match(/tabindex="0"/g)).toHaveLength(1); // Tab goes to the list once
 });

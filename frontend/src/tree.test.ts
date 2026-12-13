@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vitest";
-import type { BoardTask, Session, TreeAgent, TreeNode } from "./core";
-import { agent, boardTask, finished, node, orchestrator, session, shell, thread, tree } from "./fixtures";
+import type { OverviewTask, Session, TreeAgent, TreeNode } from "./core";
+import { agent, overviewTask, finished, node, orchestrator, session, shell, thread, tree } from "./fixtures";
 import { ageOf, agentMoves, changesText, footOf, lastMove, nowOf, readDue, receiverOf, repositoryName, rowsOf, starterOf, subagentLines, taskText, threadText, tokensText, toolText, treeView, type TreeRow } from "./tree";
 
 const now = new Date("2026-12-12T11:00:00Z");
-const task = (goal: string, more: Partial<BoardTask> = {}): BoardTask => boardTask(goal, { goal, updated: "", ...more });
+const task = (goal: string, more: Partial<OverviewTask> = {}): OverviewTask => overviewTask(goal, { goal, updated: "", ...more });
 const ids = (rows: TreeRow[]) => rows.map((r) => `${r.session.id}${r.end ? ` ${r.end}` : ""}${r.done ? " done" : ""}`);
 
 describe("treeView", () => {

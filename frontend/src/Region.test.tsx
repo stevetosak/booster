@@ -13,8 +13,8 @@ describe("Region", () => {
   });
 
   it("keeps the fault while the place stays, and draws again at a new place", () => {
-    const caught = { fault: boom, place: "board" };
-    expect(Region.getDerivedStateFromProps({ name: "The main area", place: "board" }, caught)).toBeNull();
+    const caught = { fault: boom, place: "overview" };
+    expect(Region.getDerivedStateFromProps({ name: "The main area", place: "overview" }, caught)).toBeNull();
     expect(Region.getDerivedStateFromProps({ name: "The main area", place: "app" }, caught)).toEqual({ fault: null, place: "app" });
   });
 

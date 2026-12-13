@@ -1,5 +1,5 @@
 /* The Agents tree: one group per Agent, held by its spine. One grid for every row: the marks centre at
-   20 px in the groups, the text starts at 34 px, under the Board's icon and its name; a branch moves both
+   20 px in the groups, the text starts at 34 px, under the Overview's icon and its name; a branch moves both
    16 px right. Type: the Agent's name 15 px, sessions 13 px, headings and the foot 12 px. */
 .agents-tool > .scroll { padding-inline: 0; }
 .atree .rail { padding-inline: var(--space-xs); }

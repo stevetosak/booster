@@ -6,7 +6,7 @@ test("the context says what the window showed", () => {
   const s = { ...session("a@p:idle"), name: "notes work" };
   expect(contextOf("sessions", s, "/home/me")).toBe('the session "notes work" (Claude Code in /p/p)');
   expect(contextOf("sessions", { ...s, worktree: "/home/me/p" }, "/home/me")).toBe('the session "notes work" (Claude Code in ~/p)');
-  expect(contextOf("board", s, "/home/me")).toBe("the Board");
+  expect(contextOf("overview", s, "/home/me")).toBe("the Overview");
   expect(contextOf("notes", s, "/home/me")).toBe("Notes");
   expect(contextOf("sessions", null, "/home/me")).toBe("");
   expect(contextOf("sessions", null, "/home/me", { path: "internal/a.go", dir: "/home/me/p" })).toBe('the file "internal/a.go" (in ~/p)');
