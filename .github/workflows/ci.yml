@@ -1,5 +1,6 @@
-# Formatting, vet, the race tests and the page build on every pull request.
-# The window builds on GTK3 (WebKitGTK 4.1), as on the Operator's laptop.
+# Formatting, vet, the race tests and the page build on every pull request, on
+# Linux and on macOS. On Linux the window builds on GTK3 (WebKitGTK 4.1), as on
+# the Operator's laptop; on macOS the installed app is also opened and checked.
 # A change of only docs, Markdown or the design mockup builds nothing.
 name: ci
 on:
@@ -54,3 +55,26 @@ jobs:
           fi
       - run: make check
       - run: make build
+
+  macos:
+    # A standard runner: free for a public repository. The larger ones
+    # (macos-26-xlarge and the like) cost money.
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: ripgrep, which the core's search runs
+        run: brew install ripgrep
+      - run: make check
+      - run: make build
+      - run: make install
+      - name: The app opens, and the core and a session outlive it
+        run: packaging/macos/check-app.sh

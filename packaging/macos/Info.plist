@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleName</key>
+	<string>booster</string>
+	<key>CFBundleExecutable</key>
+	<string>booster</string>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.stevetosak.booster</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.0</string>
+	<key>CFBundleVersion</key>
+	<string>0.1.0</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.developer-tools</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>12.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<!-- The page reaches the core over http on the loopback address. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<!-- macOS asks for these in booster's name when a program in a session needs
+	     them, and ends a program that needs one with no text here. -->
+	<key>NSAppleEventsUsageDescription</key>
+	<string>A program in one of booster's sessions wants to control another app.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>A session or a Project of booster uses the Desktop folder.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>A session or a Project of booster uses the Documents folder.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>A session or a Project of booster uses the Downloads folder.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>A program in one of booster's sessions wants to reach a device on the local network.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>A program in one of booster's sessions wants to use the microphone.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>A session or a Project of booster uses a network volume.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>A session or a Project of booster uses a removable volume.</string>
+</dict>
+</plist>
