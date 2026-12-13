@@ -19,7 +19,9 @@ import (
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/cards"
+	"github.com/stevetosak/booster/internal/cardwork"
 	"github.com/stevetosak/booster/internal/feed"
+	"github.com/stevetosak/booster/internal/jsonfile"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/recent"
@@ -90,7 +92,9 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 		},
 	})
 	projects := project.NewRegistry(filepath.Join(dir, "projects.json"))
-	deck := cards.New(dir, func() { changed() })
+	kept := cards.New(dir, func() { changed() })
+	tasks := board.New(board.Sources{Kalfa: &kalfa.Client{Command: fakeKalfa(t, dir)}, Projects: projects.Overview, Sessions: host.List, Linked: kept.Linked, OnTasks: func() { changed() }, Home: dir, Past: past})
+	deck := cardwork.New(kept, cardwork.Sources{Sessions: host.List, Projects: projects.Overview, Tasks: tasks.Tasks})
 	recents, err := recent.Open(filepath.Join(dir, "recent.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -105,14 +109,14 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 		t.Fatal(err)
 	}
 	t.Cleanup(themes.Close)
-	f := feed.New(feed.Sources{Sessions: host.List, Finished: past.Finished, Projects: projects.Overview, Cards: deck.List, Topics: deck.Topics, Notes: deck.Notes, Results: waiting.Waiting, Limits: host.Limits})
+	f := feed.New(feed.Sources{Sessions: host.List, Finished: past.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, Notes: deck.Notes, Results: waiting.Waiting, Limits: host.Limits})
 	changed = f.Changed
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	go f.Run(ctx)
 	cfg := Config{
 		Paths: p, Backend: host, PageOrigin: testOrigin, Projects: projects, Feed: f, Cards: deck, Results: waiting, Past: past, Recent: recents, Settings: prefs, Themes: themes, ConfigDir: dir, Focus: focus,
-		Board: board.New(board.Sources{Kalfa: &kalfa.Client{Command: fakeKalfa(t, dir)}, Projects: projects.Overview, Sessions: host.List, Home: dir, Past: past}),
+		Board: tasks,
 	}
 	for _, change := range set {
 		change(&cfg)
@@ -133,13 +137,26 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	return p, srv, info
 }
 
+// kalfaSays has the stand-in for kalfa answer a command, such as "task-list",
+// with v. The file comes whole, since the core may read at any time.
+func kalfaSays(t *testing.T, p Paths, command string, v any) {
+	t.Helper()
+	if err := jsonfile.Write(filepath.Join(p.Dir, "kalfa-"+command+".json"), v); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // fakeKalfa is a kalfa that has one open Task on main, one Agent and nothing
-// else; it adds a dot to dir/kalfa-runs for each run.
+// else; it adds a dot to dir/kalfa-runs for each run. A test gives it other
+// answers in the files dir/kalfa-<what>.json (see kalfaSays).
 func fakeKalfa(t *testing.T, dir string) string {
 	t.Helper()
 	path := filepath.Join(dir, "kalfa")
 	script := `#!/bin/sh
-printf . >> "$(dirname "$0")/kalfa-runs"
+here=$(dirname "$0")
+printf . >> "$here/kalfa-runs"
+said="$here/kalfa-$1-$2.json"
+[ -f "$said" ] && exec cat "$said"
 case "$1" in
 task) echo '{"schema":1,"tasks":[{"id":"build","goal":"Build it","status":"open","branch":"main","started":"2026-12-01","record":"/r","updated":"2026-12-01T10:00:00Z"}]}' ;;
 plan) echo '{"schema":1,"plans":[],"problems":[]}' ;;

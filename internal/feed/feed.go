@@ -20,6 +20,7 @@ import (
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/cards"
+	"github.com/stevetosak/booster/internal/cardwork"
 	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/results"
@@ -32,7 +33,7 @@ type View struct {
 	Projects []project.Detail  `json:"projects"` // in the registry's order
 	Sessions []Session         `json:"sessions"` // the first started first
 	Finished []Finished        `json:"finished"` // the first ended first
-	Cards    []cards.Card      `json:"cards"`    // of the Board, in its order
+	Cards    []cardwork.Card   `json:"cards"`    // of the Board, in its order, with their work
 	Topics   []cards.Topic     `json:"topics"`   // the first made first
 	Notes    []notes.Note      `json:"notes"`    // the cards as notes, the oldest first
 	Results  []results.Waiting `json:"results"`  // the oldest first
@@ -69,9 +70,10 @@ type Sources struct {
 	// without it.
 	Finished func([]session.Info) []activity.Row
 	Projects func() (project.Overview, error)
-	Cards    func() []cards.Card  // none without it
-	Topics   func() []cards.Topic // none without it
-	Notes    func() []notes.Note  // none without it
+	// Cards gives the cards, with the work that the sessions do; none without it.
+	Cards  func([]session.Info, []project.Detail) []cardwork.Card
+	Topics func() []cards.Topic // none without it
+	Notes  func() []notes.Note  // none without it
 	// Results gives the results that wait, for the sessions that live; none
 	// without it.
 	Results func([]session.Info) []results.Waiting
@@ -175,7 +177,7 @@ func (f *Feed) Run(ctx context.Context) {
 			start()
 		}
 		if first == nil {
-			f.publish(View{Projects: projects, Sessions: place(sessions, projects), Finished: f.finished(sessions, projects), Cards: listOf(f.src.Cards), Topics: listOf(f.src.Topics), Notes: listOf(f.src.Notes), Results: f.results(sessions), Limits: f.limits(), Error: fault})
+			f.publish(View{Projects: projects, Sessions: place(sessions, projects), Finished: f.finished(sessions, projects), Cards: f.cards(sessions, projects), Topics: listOf(f.src.Topics), Notes: listOf(f.src.Notes), Results: f.results(sessions), Limits: f.limits(), Error: fault})
 		}
 
 		var tick <-chan time.Time
@@ -228,6 +230,13 @@ func (f *Feed) finished(sessions []session.Info, projects []project.Detail) []Fi
 		out = append(out, Finished{Session: placeOne(r.Info, projects), Ended: r.Ended, For: r.For})
 	}
 	return out
+}
+
+func (f *Feed) cards(sessions []session.Info, projects []project.Detail) []cardwork.Card {
+	if f.src.Cards == nil {
+		return []cardwork.Card{}
+	}
+	return append([]cardwork.Card{}, f.src.Cards(sessions, projects)...) // in JSON a list is never null
 }
 
 func (f *Feed) results(sessions []session.Info) []results.Waiting {

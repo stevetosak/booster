@@ -227,7 +227,7 @@ func (s *Store) Close(id string, how Closing) (Card, error) {
 		switch how.How {
 		case "":
 			how.How = ByHand
-		case ByHand, Accepted:
+		case ByHand:
 		case Duplicate, Built:
 			if c.Mark == nil || c.Mark.Kind != how.How {
 				return fmt.Errorf("%w: no agent marked it so", ErrInvalid)
@@ -238,6 +238,44 @@ func (s *Store) Close(id string, how Closing) (Card, error) {
 		c.close(Closed{How: how.How, At: s.now(), Result: strings.TrimSpace(how.Result)})
 		return nil
 	})
+}
+
+// Accept closes an open card with the result that the Operator accepted.
+func (s *Store) Accept(id string, r Result) (Card, error) {
+	return s.changeOne(id, func(st *state) error {
+		c, err := st.open(id)
+		if err != nil {
+			return err
+		}
+		c.close(Closed{How: Accepted, At: s.now(), Result: r.Proof, Verdict: r.Verdict, Done: r.Done})
+		return nil
+	})
+}
+
+// SendBack keeps on an open card what the Operator found missing in the result
+// of its Task, once the session got the words.
+func (s *Store) SendBack(id, words string, to Session, of Task) (Card, error) {
+	return s.changeOne(id, func(st *state) error {
+		c, err := st.open(id)
+		if err != nil {
+			return err
+		}
+		c.SentBack = &SentBack{Words: words, At: s.now(), Session: to, Task: of}
+		return nil
+	})
+}
+
+// Linked are the ids of the Tasks of a Project that an open card is tied to.
+func (s *Store) Linked(project string) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var ids []string
+	for _, c := range s.state.board {
+		if c.Closed == nil && c.Task != nil && strings.EqualFold(c.Task.Project, project) {
+			ids = append(ids, c.Task.ID)
+		}
+	}
+	return ids
 }
 
 // PutBack takes a closed card out of Done or the archive, into Inbox.

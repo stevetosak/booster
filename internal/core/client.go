@@ -18,6 +18,7 @@ import (
 	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/cards"
+	"github.com/stevetosak/booster/internal/cardwork"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/shellenv"
@@ -155,20 +156,20 @@ func (c *Client) Overview(ctx context.Context, refresh bool) (board.View, error)
 }
 
 // Cards gives the cards of the Board, column by column.
-func (c *Client) Cards() ([]cards.Card, error) {
-	var out []cards.Card
+func (c *Client) Cards() ([]cardwork.Card, error) {
+	var out []cardwork.Card
 	return out, c.do(http.MethodGet, "/api/cards", nil, &out)
 }
 
 // ArchivedCards gives the cards that have left Done, the last closed first.
-func (c *Client) ArchivedCards() ([]cards.Card, error) {
-	var out []cards.Card
+func (c *Client) ArchivedCards() ([]cardwork.Card, error) {
+	var out []cardwork.Card
 	return out, c.do(http.MethodGet, "/api/cards/archive", nil, &out)
 }
 
 // Card gives one card, also from the archive.
-func (c *Client) Card(id string) (cards.Card, error) {
-	var out cards.Card
+func (c *Client) Card(id string) (cardwork.Card, error) {
+	var out cardwork.Card
 	return out, c.do(http.MethodGet, "/api/cards/"+url.PathEscape(id), nil, &out)
 }
 
@@ -178,14 +179,14 @@ func (c *Client) Topics() ([]cards.Topic, error) {
 }
 
 // ShapeCard changes an open card as an agent asks, all of it or nothing.
-func (c *Client) ShapeCard(id string, sh cards.Shape) (cards.Card, error) {
-	var out cards.Card
+func (c *Client) ShapeCard(id string, sh cards.Shape) (cardwork.Card, error) {
+	var out cardwork.Card
 	return out, c.do(http.MethodPost, "/api/cards/"+url.PathEscape(id)+"/shape", sh, &out)
 }
 
 // LinkCard ties a card to the work that it became.
-func (c *Client) LinkCard(id string, l cards.Links) (cards.Card, error) {
-	var out cards.Card
+func (c *Client) LinkCard(id string, l cards.Links) (cardwork.Card, error) {
+	var out cardwork.Card
 	return out, c.do(http.MethodPost, "/api/cards/"+url.PathEscape(id)+"/links", l, &out)
 }
 

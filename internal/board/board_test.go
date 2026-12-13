@@ -34,8 +34,9 @@ type fakeKalfa struct {
 	problems map[string][]string
 	agents   []kalfa.Agent
 	requests []kalfa.Request
-	errs     map[string]error // by what is read and the folder, "tasks dir"
-	gate     chan struct{}    // when set, each run waits for it
+	closings map[string][]kalfa.Part // by folder and Task, "dir id"
+	errs     map[string]error        // by what is read and the folder, "tasks dir"
+	gate     chan struct{}           // when set, each run waits for it
 
 	runs, now, most atomic.Int32
 
@@ -60,6 +61,10 @@ func (f *fakeKalfa) run(what, dir string) error {
 
 func (f *fakeKalfa) Tasks(_ context.Context, dir string) ([]kalfa.Task, error) {
 	return slices.Clone(f.tasks[dir]), f.run("tasks", dir)
+}
+
+func (f *fakeKalfa) Closing(_ context.Context, dir, id string) ([]kalfa.Part, error) {
+	return f.closings[dir+" "+id], f.run("closing", dir+" "+id)
 }
 
 func (f *fakeKalfa) Plans(_ context.Context, dir string) ([]kalfa.Plan, []string, error) {

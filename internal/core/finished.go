@@ -23,7 +23,11 @@ func (s *Server) handleCloseWhenIdle(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request: "+err.Error(), http.StatusBadRequest)
 		return
 	}
-	delivery, err := s.backend.CloseWhenIdle(r.PathValue("id"), req.Finished)
+	id := r.PathValue("id")
+	if info, err := s.session(id); err == nil && req.Finished != nil {
+		s.board.ChangedIn(info.Dir)
+	}
+	delivery, err := s.backend.CloseWhenIdle(id, req.Finished)
 	s.reply(w, err, delivery)
 }
 

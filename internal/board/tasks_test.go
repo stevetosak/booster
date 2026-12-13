@@ -1,0 +1,280 @@
+package board
+
+import (
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/project"
+	"github.com/stevetosak/booster/internal/session"
+)
+
+// tasksWorld is a Board of two Projects whose reads, when Changed asks for
+// them, come at once; each end of one goes to the channel.
+func tasksWorld(t *testing.T) (*world, chan struct{}) {
+	t.Helper()
+	w := newWorld(
+		detail("app", project.Worktree{Dir: "/src/app", Branch: "main", Key: "o/app"}, project.Worktree{Dir: "/src/app-gate", Branch: "feat/gate", Key: "o/app"}),
+		detail("lib", project.Worktree{Dir: "/src/lib", Branch: "main", Key: "o/lib"}),
+	)
+	w.kalfa.tasks = map[string][]kalfa.Task{}
+	w.kalfa.errs = map[string]error{}
+	w.kalfa.closings = map[string][]kalfa.Part{}
+	w.settle, w.gap = time.Millisecond, time.Millisecond
+	read := make(chan struct{}, 8)
+	w.src.OnTasks = func() { read <- struct{}{} }
+	return w, read
+}
+
+// changed asks for a read of a Project's Tasks and waits for its end.
+func (w *world) changed(t *testing.T, name string, read <-chan struct{}) {
+	t.Helper()
+	w.Changed(name)
+	select {
+	case <-read:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("no read of the Tasks of %s", name)
+	}
+}
+
+func (w *world) joined() Tasks { return w.Tasks(w.sessions, w.projects) }
+
+func agent(id, dir, role string, state agentstate.State, after int) session.Info {
+	return session.Info{ID: id, Kind: session.KindClaude, Dir: dir, KalfaRole: role, Started: noon.Add(time.Duration(after) * time.Minute), Status: &agentstate.Status{State: state}}
+}
+
+func TestChangedReadsTheTasksOfOneProject(t *testing.T) {
+	w, read := tasksWorld(t)
+	if _, err := w.joined().Find("app", "feat-gate"); err == nil || errors.Is(err, ErrNoTask) {
+		t.Errorf("before the first read: %v, want that it was not read", err)
+	}
+	w.kalfa.tasks["/src/app"] = []kalfa.Task{{ID: "feat-gate", Status: "open", Branch: "feat/gate"}}
+	w.changed(t, "APP", read)
+	if got := w.kalfa.ran; !slices.Equal(got, []string{"tasks"}) {
+		t.Errorf("the runs: %q, want the one list", got)
+	}
+	got, err := w.joined().Find("App", "feat-gate")
+	if err != nil || got.Project != "app" || got.Checkout != "/src/app-gate" || got.Session != nil || got.Closing != nil {
+		t.Errorf("Find: %+v, %v", got, err)
+	}
+	for _, c := range []struct{ project, id string }{{"app", "feat-none"}, {"gone", "feat-gate"}} {
+		if _, err := w.joined().Find(c.project, c.id); !errors.Is(err, ErrNoTask) {
+			t.Errorf("%+v: %v, want ErrNoTask", c, err)
+		}
+	}
+
+	// The Overview takes the same read, and reads only the rest.
+	w.view(t, false)
+	if n := w.kalfa.runsOf("tasks"); n != 2 {
+		t.Errorf("%d reads of Tasks, want app's and then lib's", n)
+	}
+}
+
+// TestSignsThatComeTogetherMakeOneRead: and a sign that comes during a read
+// makes another one after it, since the read may have begun before the change.
+func TestSignsThatComeTogetherMakeOneRead(t *testing.T) {
+	w, read := tasksWorld(t)
+	w.settle = 20 * time.Millisecond
+	w.kalfa.gate = make(chan struct{})
+	for range 10 {
+		w.Changed("app")
+	}
+	until(t, func() bool { return w.kalfa.runs.Load() == 1 })
+	for range 10 {
+		w.Changed("app")
+	}
+	time.Sleep(3 * w.settle)
+	if n := w.kalfa.runs.Load(); n != 1 {
+		t.Errorf("%d runs side by side for one Project", n)
+	}
+	close(w.kalfa.gate)
+	<-read
+	<-read
+	if n := w.kalfa.runs.Load(); n != 2 {
+		t.Errorf("%d runs, want 2", n)
+	}
+}
+
+func TestReadsOfOneProjectKeepTheirDistance(t *testing.T) {
+	w, read := tasksWorld(t)
+	w.gap = 150 * time.Millisecond
+	w.changed(t, "app", read)
+	start := time.Now()
+	w.changed(t, "app", read)
+	if d := time.Since(start); d < 100*time.Millisecond {
+		t.Errorf("the second read came after %v", d)
+	}
+}
+
+func until(t *testing.T, ok func() bool) {
+	t.Helper()
+	for end := time.Now().Add(5 * time.Second); !ok(); time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("it did not come")
+		}
+	}
+}
+
+// TestALinkedTaskIsReadOnceItIsClosed: how it was closed comes with the list
+// that says so, is read once, and again where kalfa failed.
+func TestALinkedTaskIsReadOnceItIsClosed(t *testing.T) {
+	w, read := tasksWorld(t)
+	linked := []string{"feat-gate", "feat-open", "feat-old"}
+	w.src.Linked = func(project string) []string {
+		if project != "app" {
+			return nil
+		}
+		return linked
+	}
+	w.kalfa.tasks["/src/app"] = []kalfa.Task{
+		{ID: "feat-gate", Status: "closed", Closed: "2026-12-01", Branch: "feat/gate"},
+		{ID: "feat-old", Status: "closed", Closed: "2026-03-01"},
+		{ID: "feat-open", Status: "open"},
+		{ID: "feat-other", Status: "closed", Closed: "2026-12-01"},
+	}
+	w.kalfa.closings["/src/app feat-gate"] = []kalfa.Part{{Name: kalfa.PartDoneWhen, Text: "holds — PR #4"}}
+	w.kalfa.errs["closing /src/app feat-old"] = errors.New("the record is broken")
+	w.changed(t, "app", read)
+
+	got, err := w.joined().Find("app", "feat-gate")
+	if err != nil || got.Closing == nil || got.Closing.Text(kalfa.PartDoneWhen) != "holds — PR #4" || got.Closing.Text(kalfa.PartDone) != "" {
+		t.Fatalf("a closed Task: %+v, %v", got, err)
+	}
+	if old, err := w.joined().Find("app", "feat-old"); err != nil || old.Closing == nil || !strings.Contains(old.Closing.Err, "broken") {
+		t.Errorf("one that the Board shows no more, and that kalfa cannot read: %+v, %v", old, err)
+	}
+	for _, id := range []string{"feat-open", "feat-other"} {
+		if got, err := w.joined().Find("app", id); err != nil || got.Closing != nil {
+			t.Errorf("%s: %+v, %v", id, got, err)
+		}
+	}
+	if n := w.kalfa.runsOf("closing"); n != 2 {
+		t.Errorf("%d closes read, want the 2 that are linked and closed", n)
+	}
+
+	delete(w.kalfa.errs, "closing /src/app feat-old")
+	w.changed(t, "app", read)
+	w.changed(t, "app", read)
+	if n := w.kalfa.runsOf("closing"); n != 3 {
+		t.Errorf("%d closes read, want one more, for the one that failed", n)
+	}
+	w.kalfa.tasks["/src/app"][0].Closed = "2026-12-02"
+	w.changed(t, "app", read)
+	if n := w.kalfa.runsOf("closing"); n != 4 {
+		t.Errorf("%d closes read, want one more, for the Task that was closed again", n)
+	}
+	linked = nil
+	w.changed(t, "app", read)
+	if got, _ := w.joined().Find("app", "feat-gate"); got.Closing != nil {
+		t.Errorf("a close that no card waits for is kept: %+v", got)
+	}
+}
+
+func TestAFailedReadTakesNoTaskAway(t *testing.T) {
+	w, read := tasksWorld(t)
+	w.kalfa.errs["tasks /src/app"] = errors.New("kalfa is away")
+	w.changed(t, "app", read)
+	if _, err := w.joined().Find("app", "feat-gate"); err == nil || errors.Is(err, ErrNoTask) || !strings.Contains(err.Error(), "kalfa is away") {
+		t.Errorf("no good read yet: %v", err)
+	}
+	delete(w.kalfa.errs, "tasks /src/app")
+	w.kalfa.tasks["/src/app"] = []kalfa.Task{{ID: "feat-gate", Status: "open"}}
+	w.changed(t, "app", read)
+	w.kalfa.errs["tasks /src/app"] = errors.New("kalfa is away")
+	w.changed(t, "app", read)
+	if got, err := w.joined().Find("app", "feat-gate"); err != nil || got.Fault != "kalfa is away" {
+		t.Errorf("after a good one: %+v, %v", got, err)
+	}
+}
+
+// TestALaterReadStays: the results of a list are read after it, so the list of an
+// earlier read can be ready after a later one.
+func TestALaterReadStays(t *testing.T) {
+	w, _ := tasksWorld(t)
+	r := w.readsOf("/src/app")
+	list := func(id string, at time.Time) taskList {
+		return taskList{all: []kalfa.Task{{ID: id}}, Reading: Reading{ReadAt: at}}
+	}
+	w.keep(w.projects[0], r, list("later", noon.Add(time.Second)))
+	w.keep(w.projects[0], r, list("earlier", noon))
+	if _, err := w.joined().Find("app", "later"); err != nil {
+		t.Errorf("the earlier read took its place: %v", err)
+	}
+}
+
+// TestTheSessionOfATask: the one that the Agents tree gives the Task to, and of
+// several the one that waits, else the last that started.
+func TestTheSessionOfATask(t *testing.T) {
+	w, read := tasksWorld(t)
+	w.kalfa.tasks["/src/app"] = []kalfa.Task{
+		{ID: "feat-gate", Status: "open", Branch: "feat/gate", Updated: noon},
+		{ID: "main", Status: "open", Branch: "main", Updated: noon.Add(-time.Hour)},
+		{ID: "whole", Status: "open", Session: booster("o1"), Updated: noon.Add(-2 * time.Hour)},
+		{ID: "idle", Status: "open", Branch: "feat/idle", Updated: noon.Add(-3 * time.Hour)},
+	}
+	w.changed(t, "app", read)
+	const worker = kalfa.RoleWorker
+	for name, c := range map[string]struct {
+		sessions []session.Info
+		want     string // "task:session", of each live one
+	}{
+		"none":         {nil, ""},
+		"one":          {[]session.Info{agent("w", "/src/app-gate/sub", worker, agentstate.Working, 1)}, "feat-gate:w"},
+		"the last":     {[]session.Info{agent("b", "/src/app-gate", "", agentstate.Idle, 2), agent("a", "/src/app-gate", worker, agentstate.Working, 1)}, "feat-gate:b"},
+		"the waiting":  {[]session.Info{agent("a", "/src/app-gate", worker, agentstate.Waiting, 1), agent("b", "/src/app-gate", "", agentstate.Working, 2)}, "feat-gate:a"},
+		"orchestrator": {[]session.Info{agent("o1", "/src/app", kalfa.RoleOrchestrator, agentstate.Working, 1)}, "whole:o1"},
+		"main":         {[]session.Info{agent("m", "/src/app", kalfa.RoleMain, agentstate.Idle, 1)}, "main:m"},
+		"a shell":      {[]session.Info{{ID: "sh", Kind: session.KindShell, Dir: "/src/app-gate"}}, ""},
+	} {
+		w.sessions = c.sessions
+		var got []string
+		for _, task := range w.joined().Live() {
+			got = append(got, task.ID+":"+task.Session.ID)
+		}
+		if s := strings.Join(got, " "); s != c.want {
+			t.Errorf("%s: %q, want %q", name, s, c.want)
+		}
+	}
+	w.sessions = nil
+	if got, err := w.joined().Find("app", "whole"); err != nil || got.Checkout != "/src/app" {
+		t.Errorf("an orchestrator's Task has the main checkout: %+v, %v", got, err)
+	}
+	if got, err := w.joined().Find("app", "idle"); err != nil || got.Checkout != "" {
+		t.Errorf("a branch that no checkout has: %+v, %v", got, err)
+	}
+}
+
+func TestTheOwnerOfAProject(t *testing.T) {
+	w, read := tasksWorld(t)
+	w.kalfa.agents = []kalfa.Agent{{Name: "harbour", Store: "o/app", Repositories: []string{"o/app"}}}
+	w.ChangedBy("harbour") // nothing was read of the Agents yet
+	if got, err := w.Owner(ctx, "APP"); err != nil || got != "harbour" {
+		t.Errorf("Owner: %q, %v", got, err)
+	}
+	for _, name := range []string{"lib", "gone"} {
+		if got, err := w.Owner(ctx, name); err == nil {
+			t.Errorf("the owner of %s: %q", name, got)
+		}
+	}
+	if n := w.kalfa.runsOf("agents"); n != 1 {
+		t.Errorf("%d reads of the Agents, want 1", n)
+	}
+	if n := w.kalfa.runsOf("tasks"); n != 0 {
+		t.Errorf("%d reads of Tasks before the registry was read", n)
+	}
+
+	w.ChangedBy("harbour")
+	<-read
+	w.ChangedIn("/src/app-gate/sub")
+	<-read
+	w.ChangedIn("/elsewhere")
+	w.ChangedBy("nobody")
+	time.Sleep(50 * time.Millisecond)
+	if n := w.kalfa.runsOf("tasks"); n != 2 {
+		t.Errorf("%d reads of Tasks, want one for each sign of app", n)
+	}
+}

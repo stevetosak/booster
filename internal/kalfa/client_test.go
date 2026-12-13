@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -44,7 +45,7 @@ func TestTasks(t *testing.T) {
 	got, err := c.Tasks(ctx, t.TempDir())
 	at := time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)
 	want := []Task{
-		{ID: "a", Goal: "Build it", Status: StatusClosed, Branch: "a/b", Plan: "docs/plan.md", Started: "2026-11-20", Closed: "2026-11-21", Record: "/r/a.md", Updated: at, Next: "the step", SectionTitles: []string{"One"}},
+		{ID: "a", Goal: "Build it", DoneWhen: "x", Status: StatusClosed, Branch: "a/b", Plan: "docs/plan.md", Started: "2026-11-20", Closed: "2026-11-21", Record: "/r/a.md", Updated: at, Next: "the step", SectionTitles: []string{"One"}},
 		{ID: "b", Goal: "Start it", Status: StatusOpen, Started: "2026-11-22", Record: "/r/b.md", Updated: at, Thread: "r-1", Starter: &HostSession{Host: HostBooster, ID: "s1"}, SectionTitles: []string{}},
 		{ID: "c", Goal: "Hold it together", Status: StatusOpen, Started: "2026-11-22", Record: "/r/c.md", Updated: at, Starter: &HostSession{Host: HostBooster, ID: "s1"}, Session: &HostSession{Host: HostBooster, ID: "o1"}, SectionTitles: []string{}},
 	}
@@ -63,6 +64,18 @@ func TestTheTimesOfATask(t *testing.T) {
 	at := func(h, m int) time.Time { return time.Date(2026, 12, 12, h, m, 0, 0, time.UTC) }
 	if a := got[0]; !a.StartedAt.Equal(at(8, 0)) || !a.ClosedAt.Equal(at(10, 0)) || len(a.SectionTimes) != 2 || a.SectionTimes[0] != nil || !a.SectionTimes[1].Equal(at(9, 30)) {
 		t.Errorf("the times: %+v", a)
+	}
+}
+
+func TestClosing(t *testing.T) {
+	c := prints(t, "task show --task feat-gate --json", `{"schema":2,"task":{"id":"feat-gate","goal":"g","status":"closed","sections":[],"close":[{"name":"Done when","text":"holds — PR #4"},{"name":"Done","text":"The gate."}]}}`)
+	got, err := c.Closing(ctx, t.TempDir(), "feat-gate")
+	if want := []Part{{PartDoneWhen, "holds — PR #4"}, {PartDone, "The gate."}}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("Closing: %+v, %v, want %+v", got, err, want)
+	}
+	open := prints(t, "task show --task feat-gate --json", `{"schema":2,"task":{"id":"feat-gate","goal":"g","status":"open","sections":[]}}`)
+	if got, err := open.Closing(ctx, t.TempDir(), "feat-gate"); err != nil || len(got) != 0 {
+		t.Errorf("of an open Task: %+v, %v", got, err)
 	}
 }
 

@@ -45,6 +45,10 @@ type Status struct {
 	Background int `json:"background,omitempty"`
 }
 
+// AtStart is the Detail of an agent that waits before it reported once: for a
+// folder to trust, or a sign-in.
+const AtStart = "start"
+
 // Event is what an agent reports.
 type Event string
 
@@ -289,7 +293,7 @@ func (t *Tracker) update() {
 	case Waiting:
 		switch {
 		case !t.heard:
-			next.Detail = "start"
+			next.Detail = AtStart
 		case t.program.state == programBlocked:
 			next.Detail = t.program.detail
 		default:

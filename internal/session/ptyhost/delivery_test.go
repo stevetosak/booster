@@ -289,6 +289,27 @@ func TestCloseWhenIdleFollowsTheWaitingPrompts(t *testing.T) {
 	}
 }
 
+// TestAPromptCanTakeBackTheCloseThatWaits: one that keeps the session open is
+// typed in place of the close; one after the close would end with the session.
+func TestAPromptCanTakeBackTheCloseThatWaits(t *testing.T) {
+	h, id, a := deliveryHost(t, fastTiming)
+	report(t, h, id, agentstate.Report{Event: agentstate.Prompted})
+	send(t, h, id, "first words")
+	closeWhenIdle(t, h, id)
+	if d, err := h.Prompt(id, session.Prompt{Text: "more to do", Submit: true, WhenIdle: true, KeepOpen: true}); err != nil || !d.Queued {
+		t.Fatalf("the prompt: %+v, %v", d, err)
+	}
+	for _, words := range []string{"first words", "more to do"} {
+		report(t, h, id, agentstate.Report{Event: agentstate.Finished})
+		readUntil(t, a, words)
+		report(t, h, id, agentstate.Report{Event: agentstate.Prompted})
+	}
+	report(t, h, id, agentstate.Report{Event: agentstate.Finished})
+	if !runsOn(t, h, id) {
+		t.Fatal("the program ended by the close that was taken back")
+	}
+}
+
 func TestCloseWhenIdleOfAShellIsAtOnce(t *testing.T) {
 	o := restoreOptions(t)
 	o.timing = fastTiming

@@ -83,7 +83,7 @@ An idea the Operator writes down in booster, in their own words, for an agent to
 _Avoid_: todo, ticket, deferred item (kalfa's shaped work for later)
 
 **Card**:
-A Note as the Core keeps it, on its way from the Operator's words to finished work: beside those words it has what an agent adds (a title, a goal, a Done when, a Topic, the kalfa Task and the pull request it became) and the column it stands in. Inbox, Ready (the Operator's yes to start it) and Done are set; a closed card goes from Done to the archive, and only the Operator deletes one.
+A Note as the Core keeps it, on its way from the Operator's words to finished work: beside those words it has what an agent adds (a title, a goal, a Done when, a Topic, the kalfa Task and the pull request it became) and the column it stands in. Inbox, Ready (the Operator's yes to start it) and Done are set; In work and For you (a question or a result waits for the Operator) follow from its Task and that Task's session. A closed card goes from Done to the archive, and only the Operator deletes one.
 _Avoid_: issue, ticket, story, item, Task (kalfa's work that a card may become)
 
 **Topic**:

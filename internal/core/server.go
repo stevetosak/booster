@@ -25,6 +25,7 @@ import (
 	"github.com/stevetosak/booster/internal/ask"
 	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/cards"
+	"github.com/stevetosak/booster/internal/cardwork"
 	"github.com/stevetosak/booster/internal/changes"
 	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/files"
@@ -52,7 +53,7 @@ type Config struct {
 	// Keeper starts the main session of an Agent that the Operator opens.
 	Keeper  *keeper.Keeper
 	Feed    *feed.Feed
-	Cards   *cards.Store
+	Cards   *cardwork.Deck
 	Results *results.Store
 	// Past has the finished sessions whose row stays in the Agents tree, as the
 	// Board's does; nil for none.
@@ -87,7 +88,7 @@ type Server struct {
 	board    *board.Board
 	keeper   *keeper.Keeper
 	feed     *feed.Feed
-	cards    *cards.Store
+	cards    *cardwork.Deck
 	results  *results.Store
 	past     *activity.Log
 	recent   *recent.Store
@@ -187,6 +188,7 @@ func (s *Server) Serve() {
 	go func() { _ = s.http.Serve(s.uds) }()
 	go func() { _ = s.http.Serve(s.tcp) }()
 	go s.followAgents()
+	go s.followTasks()
 	<-s.stopped
 }
 
@@ -388,7 +390,7 @@ func (s *Server) reply(w http.ResponseWriter, err error, v any) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	case errors.Is(err, errOperator), errors.Is(err, cards.ErrYours):
 		http.Error(w, err.Error(), http.StatusForbidden)
-	case errors.Is(err, project.ErrConflict), errors.Is(err, cards.ErrClosed), errors.Is(err, notes.ErrSent), errors.Is(err, notes.ErrDone), errors.Is(err, settings.ErrFaulty), errors.Is(err, session.ErrQueueFull),
+	case errors.Is(err, project.ErrConflict), errors.Is(err, cards.ErrClosed), errors.Is(err, cardwork.ErrBegun), errors.Is(err, cardwork.ErrMade), errors.Is(err, cardwork.ErrNoResult), errors.Is(err, notes.ErrSent), errors.Is(err, notes.ErrDone), errors.Is(err, settings.ErrFaulty), errors.Is(err, session.ErrQueueFull),
 		errors.Is(err, session.ErrNoneWaits), errors.Is(err, session.ErrDraft), errors.Is(err, session.ErrNoInput):
 		http.Error(w, err.Error(), http.StatusConflict)
 	case err != nil:
