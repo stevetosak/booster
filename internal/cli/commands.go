@@ -126,12 +126,13 @@ func runCore(e env, args []string) error {
 		return err
 	}
 	defer themes.Close()
-	feeds = feed.New(feed.Sources{Sessions: func() []session.Info { return host.List() }, Projects: projects.Overview, Notes: inbox.List, Results: waiting.Waiting, Limits: func() *agentwork.Limits { return host.Limits() }})
-	kalfaCLI := &kalfa.Client{Env: gitcli.WithoutRepoEnv(environ)}
 	past, err := activity.Open(filepath.Join(state, "activity.json"))
 	if err != nil {
 		return err
 	}
+	past.OnChange = func() { feeds.Changed() }
+	feeds = feed.New(feed.Sources{Sessions: func() []session.Info { return host.List() }, Finished: past.Finished, Projects: projects.Overview, Notes: inbox.List, Results: waiting.Waiting, Limits: func() *agentwork.Limits { return host.Limits() }})
+	kalfaCLI := &kalfa.Client{Env: gitcli.WithoutRepoEnv(environ)}
 	var keep *keeper.Keeper // set before the first program starts
 	var notifications *desktop.Notifications
 	notifications = desktop.New(e.inst.AppName(), func(about attention.Subject) {
@@ -190,6 +191,7 @@ func runCore(e env, args []string) error {
 		Feed:       feeds,
 		Notes:      inbox,
 		Results:    waiting,
+		Past:       past,
 		Recent:     recents,
 		Settings:   prefs,
 		Themes:     themes,
@@ -456,16 +458,27 @@ func runRename(e env, args []string) error {
 func runClose(e env, args []string) error {
 	flags := flag.NewFlagSet("close", flag.ContinueOnError)
 	idle := flags.Bool("idle", false, "end it once its agent's turn has ended and no background task runs, also when the session closes itself")
+	task := flags.String("finished", "", "id of the kalfa Task that the session's agent did: its work is done, so its row stays in the Agents tree, with the text, until the Operator has seen the result")
 	if err := parse(flags, args); err != nil {
 		return err
 	}
-	if flags.NArg() != 1 {
-		return usageError("usage: booster close [-idle] <id>")
+	const usage = "usage: booster close [-idle] <id>, or booster close -idle -finished <task> <id> <text | ->"
+	var finished *session.Finish
+	switch {
+	case *task == "" && flags.NArg() == 1:
+	case *task != "" && *idle && flags.NArg() == 2:
+		text, err := textOf(flags.Arg(1))
+		if err != nil {
+			return err
+		}
+		finished = &session.Finish{Task: *task, Text: text}
+	default:
+		return usageError(usage)
 	}
 	if !*idle {
 		return e.client().Close(flags.Arg(0))
 	}
-	delivery, err := e.client().CloseWhenIdle(flags.Arg(0))
+	delivery, err := e.client().CloseWhenIdle(flags.Arg(0), finished)
 	if err != nil {
 		return err
 	}

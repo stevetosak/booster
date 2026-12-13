@@ -20,6 +20,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/stevetosak/booster/internal/activity"
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/ask"
@@ -49,10 +50,13 @@ type Config struct {
 	Projects *project.Registry
 	Board    *board.Board
 	// Keeper starts the main session of an Agent that the Operator opens.
-	Keeper   *keeper.Keeper
-	Feed     *feed.Feed
-	Notes    *notes.Store
-	Results  *results.Store
+	Keeper  *keeper.Keeper
+	Feed    *feed.Feed
+	Notes   *notes.Store
+	Results *results.Store
+	// Past has the finished sessions whose row stays in the Agents tree, as the
+	// Board's does; nil for none.
+	Past     *activity.Log
 	Recent   *recent.Store
 	Settings *settings.Store
 	Themes   *theme.Store
@@ -85,6 +89,7 @@ type Server struct {
 	feed     *feed.Feed
 	notes    *notes.Store
 	results  *results.Store
+	past     *activity.Log
 	recent   *recent.Store
 	settings *settings.Store
 	themes   *theme.Store
@@ -161,7 +166,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 		return nil, err
 	}
 	s := &Server{
-		backend: cfg.Backend, projects: cfg.Projects, board: cfg.Board, keeper: cfg.Keeper, feed: cfg.Feed, notes: cfg.Notes, results: cfg.Results, recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p,
+		backend: cfg.Backend, projects: cfg.Projects, board: cfg.Board, keeper: cfg.Keeper, feed: cfg.Feed, notes: cfg.Notes, results: cfg.Results, past: cmp.Or(cfg.Past, &activity.Log{}), recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p,
 		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})), transcripts: cmp.Or(cfg.Transcripts, transcript.New(os.Environ())),
 		token: hex.EncodeToString(tok), lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
 	}
@@ -212,8 +217,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/sessions", s.handleCreate)
 	mux.HandleFunc("DELETE /api/sessions/{id}", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Has("whenIdle") {
-			delivery, err := s.backend.CloseWhenIdle(r.PathValue("id"))
-			s.reply(w, err, delivery)
+			s.handleCloseWhenIdle(w, r)
 			return
 		}
 		s.reply(w, s.backend.Close(r.PathValue("id")), nil)
@@ -245,6 +249,7 @@ func (s *Server) routes() http.Handler {
 	s.boardRoutes(mux)
 	s.noteRoutes(mux)
 	s.resultRoutes(mux)
+	s.finishedRoutes(mux)
 	s.settingRoutes(mux)
 	s.themeRoutes(mux)
 	s.fileRoutes(mux)
@@ -380,7 +385,7 @@ func (s *Server) reply(w http.ResponseWriter, err error, v any) {
 	switch {
 	case errors.Is(err, session.ErrNoSession), errors.Is(err, project.ErrNotFound), errors.Is(err, notes.ErrNotFound), errors.Is(err, transcript.ErrNone):
 		http.Error(w, err.Error(), http.StatusNotFound)
-	case errors.Is(err, session.ErrUnknownKind), errors.Is(err, session.ErrBadReport), errors.Is(err, session.ErrNoPrompt), errors.Is(err, session.ErrBadAgent), errors.Is(err, errNoShell),
+	case errors.Is(err, session.ErrUnknownKind), errors.Is(err, session.ErrBadReport), errors.Is(err, session.ErrBadFinish), errors.Is(err, session.ErrNoPrompt), errors.Is(err, session.ErrBadAgent), errors.Is(err, errNoShell),
 		errors.Is(err, project.ErrInvalid), errors.Is(err, notes.ErrInvalid), errors.Is(err, results.ErrInvalid), errors.Is(err, settings.ErrInvalid):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	case errors.Is(err, project.ErrConflict), errors.Is(err, notes.ErrSent), errors.Is(err, notes.ErrDone), errors.Is(err, settings.ErrFaulty), errors.Is(err, session.ErrQueueFull),

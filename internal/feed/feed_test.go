@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stevetosak/booster/internal/activity"
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/project"
@@ -22,6 +23,7 @@ type world struct {
 	projects []project.Detail
 	notes    []notes.Note
 	results  []results.Waiting
+	finished []activity.Row
 	err      error
 	looks    int // how often the sessions were read
 	reads    int // how often the Projects were read
@@ -67,6 +69,11 @@ func (w *world) start(t *testing.T) (*Feed, <-chan View) {
 			w.mu.Lock()
 			defer w.mu.Unlock()
 			return w.notes
+		},
+		Finished: func([]session.Info) []activity.Row {
+			w.mu.Lock()
+			defer w.mu.Unlock()
+			return slices.Clone(w.finished)
 		},
 		Results: func(live []session.Info) []results.Waiting {
 			w.mu.Lock()
@@ -295,6 +302,24 @@ func TestViewsFollowTheResults(t *testing.T) {
 	w.set(func() { w.sessions = []session.Info{{ID: "m", Dir: "/tmp"}} })
 	f.Changed()
 	until(t, views, "its session", func(v View) bool { return len(v.Results) == 1 && v.Results[0].Session == "m" })
+}
+
+// TestViewsFollowTheFinishedSessions: each is in the checkout where it worked.
+func TestViewsFollowTheFinishedSessions(t *testing.T) {
+	w := &world{projects: []project.Detail{{Project: project.Project{Name: "shop", Dir: "/src/shop"}, Worktrees: []project.Worktree{{Dir: "/src/shop", Branch: "main"}}}}}
+	f, views := w.start(t)
+	until(t, views, "the first view", func(v View) bool { return v.Finished != nil })
+	ended := time.Date(2026, 12, 13, 14, 5, 0, 0, time.UTC)
+	w.set(func() {
+		w.finished = []activity.Row{{Info: session.Info{ID: "w", Dir: "/src/shop", Finished: &session.Finish{Task: "t", Text: "merged"}}, Ended: ended, For: "m"}}
+	})
+	f.Changed()
+	until(t, views, "the finished session", func(v View) bool {
+		return len(v.Finished) == 1 && v.Finished[0].Project == "shop" && v.Finished[0].Branch == "main" && v.Finished[0].For == "m" && v.Finished[0].Ended.Equal(ended) && v.Finished[0].Finished.Text == "merged"
+	})
+	w.set(func() { w.finished = nil })
+	f.Changed()
+	until(t, views, "no finished session", func(v View) bool { return v.Finished != nil && len(v.Finished) == 0 })
 }
 
 func TestSubscribers(t *testing.T) {

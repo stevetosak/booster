@@ -10,10 +10,10 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 	"time"
-	"unicode"
+
+	"github.com/stevetosak/booster/internal/oneline"
 )
 
 const (
@@ -341,10 +341,4 @@ func (l *Log) Save() *Saved {
 }
 
 // oneLine makes s one printable line of at most maxText characters.
-func oneLine(s string) string {
-	s = strings.Join(strings.FieldsFunc(s, func(r rune) bool { return unicode.IsSpace(r) || !unicode.IsPrint(r) }), " ")
-	if r := []rune(s); len(r) > maxText {
-		s = string(r[:maxText-1]) + "…"
-	}
-	return s
-}
+func oneLine(s string) string { return oneline.Of(s, maxText) }

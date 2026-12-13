@@ -51,7 +51,7 @@ type Options struct {
 	// OnEnd, when set, runs after a session left the list because its
 	// program ended, with whether Close ended it; not during Shutdown. It
 	// must not block, and it may call the Host. info.Waiting are the prompts
-	// the agent never got.
+	// the agent never got, and info.Finished is its work when that was done.
 	OnEnd func(info session.Info, closed bool)
 	// OnPrompt, when set, runs after the agent of a session said that a prompt
 	// began its turn; not when the end of a background task did. It must not
@@ -266,6 +266,7 @@ func restartNotice(now time.Time) []byte {
 // prompts that wait go to the agent started new, or to OnEnd.
 func (h *Host) ended(s *ptySession, exitErr error) {
 	info := s.snapshotInfo()
+	info.Finished = s.finished.Load()
 	h.mu.Lock()
 	current := h.sessions[info.ID] == s
 	h.mu.Unlock()
@@ -525,12 +526,19 @@ func (h *Host) Close(id string) error {
 	return s.close()
 }
 
-func (h *Host) CloseWhenIdle(id string) (session.Delivery, error) {
+func (h *Host) CloseWhenIdle(id string, finished *session.Finish) (session.Delivery, error) {
 	s, err := h.get(id)
 	if err != nil {
 		return session.Delivery{}, err
 	}
-	return s.closeWhenIdle()
+	if finished != nil {
+		clean, err := finished.Clean()
+		if err != nil {
+			return session.Delivery{}, err
+		}
+		finished = &clean
+	}
+	return s.closeWhenIdle(finished)
 }
 
 // Shutdown ends every session and keeps the saved list for the next core.

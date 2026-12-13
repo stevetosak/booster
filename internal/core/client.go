@@ -84,10 +84,15 @@ func (c *Client) Close(id string) error {
 }
 
 // CloseWhenIdle ends the session once its agent's turn has ended; Queued
-// says it waits for that.
-func (c *Client) CloseWhenIdle(id string) (session.Delivery, error) {
+// says it waits for that. finished is the work of its agent when that is done,
+// else nil.
+func (c *Client) CloseWhenIdle(id string, finished *session.Finish) (session.Delivery, error) {
+	var body any
+	if finished != nil {
+		body = closeRequest{Finished: finished}
+	}
 	var out session.Delivery
-	return out, c.do(http.MethodDelete, "/api/sessions/"+id+"?whenIdle", nil, &out)
+	return out, c.do(http.MethodDelete, "/api/sessions/"+id+"?whenIdle", body, &out)
 }
 
 func (c *Client) Projects() (project.Overview, error) {

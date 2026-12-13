@@ -2,6 +2,7 @@ package board
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/stevetosak/booster/internal/activity"
@@ -12,8 +13,9 @@ import (
 
 // Tree is the Agents tree: kalfa's Agents, each with its sessions by who
 // started what, and last the sessions that no Agent owns. It names a session
-// by its id; the feed has what each one does. Shells are not in it: they are
-// the Operator's own and do no Agent's work.
+// by its id; the feed has what each one does. A session that finished its work
+// keeps its place after it ended, while its row stays (see package activity).
+// Shells are not in it: they are the Operator's own and do no Agent's work.
 type Tree struct {
 	Agents  []Group `json:"agents"`  // in the registry's order
 	Folders []Node  `json:"folders"` // the first started first, as in every list of nodes
@@ -90,7 +92,12 @@ func (b *Board) Tree(ctx context.Context, force bool) (Tree, error) {
 	if err != nil {
 		return Tree{}, err
 	}
-	return treeOf(k, b.src.Sessions(), b.src.Past, b.now()), nil
+	live := b.src.Sessions()
+	var finished []session.Info
+	for _, r := range b.src.Past.Finished(live) {
+		finished = append(finished, r.Info)
+	}
+	return treeOf(k, live, finished, b.src.Past, b.now()), nil
 }
 
 // spot is a list of the tree: one of an Agent's, the Folders, or the sessions
@@ -114,9 +121,11 @@ const (
 
 const noAgent = -1
 
-func treeOf(k known, all []session.Info, past *activity.Log, now time.Time) Tree {
+// treeOf is the tree of all the live sessions and the finished ones. A finished
+// one has only its own place: it is no Agent's main session, and on no thread.
+func treeOf(k known, all, finished []session.Info, past *activity.Log, now time.Time) Tree {
 	p := newPlacer(k, all)
-	for _, s := range p.sessions {
+	for _, s := range byStart(slices.Concat(p.sessions, finished)) {
 		p.place(s)
 	}
 	did := newHistorian(p, all, past).events(now)
@@ -223,6 +232,9 @@ func (p *placer) place(s session.Info) {
 		i = noAgent
 	}
 	n := Node{ID: s.ID, Role: s.KalfaRole, Task: p.taskOf(s)}
+	if s.Finished != nil {
+		n.Task = p.finishedTask(s.Finished.Task, i)
+	}
 	if i == noAgent || p.main[i] != s.ID && p.heads[s.ID] == "" {
 		at := p.spotOf(s, i, &n)
 		p.lists[at] = append(p.lists[at], n)
@@ -311,6 +323,25 @@ func (p *placer) taskOf(s session.Info) *kalfa.Task {
 	for _, t := range p.work[i].tasks {
 		if isOwn(t) {
 			return &t
+		}
+	}
+	return nil
+}
+
+// finishedTask is the Task that a session of the Agent finished, by its id: the
+// session's worktree may be gone by now.
+func (p *placer) finishedTask(id string, agent int) *kalfa.Task {
+	for i, d := range p.projects {
+		if len(d.Worktrees) == 0 {
+			continue
+		}
+		if owner, ok := p.owners.repos[d.Worktrees[0].Key]; !ok || owner != agent {
+			continue
+		}
+		for _, t := range p.work[i].tasks {
+			if t.ID == id {
+				return &t
+			}
 		}
 	}
 	return nil

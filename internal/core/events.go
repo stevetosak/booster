@@ -48,6 +48,7 @@ type (
 	windowMessage struct {
 		Type    string `json:"type"`    // "focus", "refresh", "watch" or "changes"
 		Session string `json:"session"` // focus: what has the focus, "" for no session
+		Again   bool   `json:"again"`   // focus: it had it already, with the connection before this one
 		// watch: the checkout of a Project that the code room shows, "" for
 		// none, and its folders whose changes the window wants. changes: the
 		// checkout whose changes the window shows, "" for none.
@@ -219,7 +220,7 @@ func (s *Server) readWindow(ctx context.Context, conn *websocket.Conn, win *wind
 		}
 		switch m.Type {
 		case "focus":
-			s.focus(win, m.Session)
+			s.looks(win, m.Session, m.Again)
 			if m.Session != "" {
 				if err := s.recent.Session(m.Session); err != nil {
 					log.Printf("recent: %v", err)

@@ -84,7 +84,7 @@ func commands() []command {
 		{"result", "-agent <name> [-session ID] <text | ->", "say that the result of an Agent's work waits for a session, else for the Agent's main session (kalfa runs it)", runResult},
 		{"wait", "[-timeout D] <id>", "wait until the session's agent is idle with no background task (its turn ended)", runWait},
 		{"rename", "<id> <name>", "name a session; an empty name takes the name away", runRename},
-		{"close", "[-idle] <id>", "end a session; with -idle once its agent's turn has ended", runClose},
+		{"close", "[-idle [-finished <task>]] <id> [<text | ->]", "end a session; with -idle once its agent's turn has ended; -finished: its work is done, so its row stays in the Agents tree with the text (kalfa runs it)", runClose},
 		{"stop", "", "stop the core and every session", runStop},
 		{"hook", "claude", "pass an agent's event on to the core (the agents run it)", runHook},
 		{"statusline", "claude", "pass a status line's input on to the core, then run the Operator's own (Claude Code runs it)", runStatusLine},

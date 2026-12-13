@@ -63,8 +63,10 @@ type delivery struct {
 type waitingPrompt struct {
 	text   string
 	submit bool
-	// close ends the program in place of typing a prompt.
-	close bool
+	// close ends the program in place of typing a prompt; finished is the work
+	// that is done then, nil for a close that says nothing of it.
+	close    bool
+	finished *session.Finish
 }
 
 type typedPrompt struct {
@@ -114,12 +116,16 @@ func (s *ptySession) notReady(now time.Time) session.WaitReason {
 
 // closeWhenIdle ends the program once its agent is ready for a prompt with no
 // background task, after the prompts that wait before it; a program that is
-// no agent, or an agent ready now, ends at once.
-func (s *ptySession) closeWhenIdle() (session.Delivery, error) {
-	if s.agent == nil || s.queued() == 0 && s.closable(time.Now()) {
-		return session.Delivery{}, s.close()
+// no agent, or an agent ready now, ends at once. finished is the agent's work
+// when it is done, else nil.
+func (s *ptySession) closeWhenIdle(finished *session.Finish) (session.Delivery, error) {
+	if s.agent == nil && finished != nil {
+		return session.Delivery{}, fmt.Errorf("%w: session %s is no agent", session.ErrBadFinish, s.info.ID)
 	}
-	return s.wait(waitingPrompt{close: true})
+	if s.agent == nil || s.queued() == 0 && s.closable(time.Now()) {
+		return session.Delivery{}, s.closeFinished(finished)
+	}
+	return s.wait(waitingPrompt{close: true, finished: finished})
 }
 
 // wait puts p at the end of the line.
@@ -376,7 +382,7 @@ func (s *ptySession) deliverNext(now time.Time) bool {
 			break
 		}
 		d.drop()
-		err := s.close()
+		err := s.closeFinished(next.finished)
 		if err == nil {
 			return false
 		}
