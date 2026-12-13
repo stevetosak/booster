@@ -70,7 +70,7 @@
 /* The first steps of a Plan by name, and how many of them are done. */
 .board-first { margin: var(--space-3xs) 0 0; padding: 0; list-style: none; counter-reset: step; color: var(--color-ink-2); font-size: var(--text-xs); line-height: 18px; }
 .board-first li { display: flex; gap: var(--space-2xs); counter-increment: step; }
-.board-first li::before { content: counter(step) "."; flex: none; width: 14px; text-align: right; color: var(--color-faint); } /* WebKit cuts a marker off beside a text that is cut */
+.board-first li::before { content: counter(step) "."; flex: none; width: 14px; text-align: right; color: var(--color-faint); } /* not a marker: WebKit puts that into the first line box, and cuts it off with the text or moves a mark */
 .board-first span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board-steps { margin-top: 2px; color: var(--color-muted); font-size: var(--text-xs); }
 .board-foot { display: flex; align-items: center; gap: var(--space-xs); min-height: 18px; margin-top: 2px; }
@@ -171,8 +171,9 @@ button.board-topic { flex: 0 1 auto; font-weight: 400; }
 .board-words.whole { margin-top: var(--space-sm); padding: 0; border: 0; }
 .board-words.whole p { color: var(--color-ink); font-size: var(--text-md); line-height: 1.55; }
 /* The cards that the open one was made of, each with its name and the words that it came from. */
-.board-parts { display: flex; flex-direction: column; gap: var(--space-sm); margin: var(--space-xs) 0 0; padding-left: 18px; color: var(--color-ink-2); }
-.board-parts li::marker { color: var(--color-muted); }
+.board-parts { display: flex; flex-direction: column; gap: var(--space-sm); margin: var(--space-xs) 0 0; padding-left: 18px; list-style: none; counter-reset: step; color: var(--color-ink-2); }
+.board-parts li { position: relative; counter-increment: step; }
+.board-parts li::before { content: counter(step) "."; position: absolute; left: -18px; color: var(--color-muted); }
 .board-step { display: flex; align-items: center; gap: var(--space-xs); }
 .board-step b { min-width: 0; color: var(--color-ink); font-weight: 600; }
 .board-piece > .board-words { margin-top: var(--space-2xs); }

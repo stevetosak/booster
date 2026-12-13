@@ -250,7 +250,7 @@ function Parts({ card, now }: { card: Card; now: Date }) {
       <>
         <h4>{waits ? `The steps, ${cardsText(parts.length)}` : `The topic's ${cardsText(parts.length)}`}</h4>
         {waits && <p className="dim">An agent puts them in order and writes the Plan before it starts the first.</p>}
-        <ol className="board-parts">
+        <ol className="board-parts" role="list">
           {parts.map((p) => (
             <li key={p.id}>
               <Piece part={p} of={card} now={now} waits={waits} />
