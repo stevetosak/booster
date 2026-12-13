@@ -271,9 +271,8 @@ Agent's orchestrators, then each request thread the Agent received, as one small
 heading (who asked, and what) over the workers that its request session started;
 a click on the heading goes to that request session. The sessions the Operator
 started themselves sit under **Yours**. The group ends with the Agent's
-repository, a way into the code room; while kalfa's registry still lists more of
-them for an Agent, they share that line. A thread shows only under the Agent
-that received it, with one exception below, and a running subagent only in its
+repository, a way into the code room. A thread shows only under the Agent that
+received it, with one exception below, and a running subagent only in its
 session's card.
 
 An **orchestrator** holds one piece of work with several parts together: workers

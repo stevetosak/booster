@@ -9,9 +9,9 @@ import (
 )
 
 // A kalfa Agent (kalfa's ADR 0005) owns one repository, its store, and has
-// sessions; the registry may still list more repositories. The session host
-// names the Agent a session works for, and the session's role, in two
-// environment variables that kalfa reads at the session start.
+// sessions. The session host names the Agent a session works for, and the
+// session's role, in two environment variables that kalfa reads at the session
+// start.
 const (
 	EnvAgent = "KALFA_AGENT"
 	EnvRole  = "KALFA_AGENT_ROLE"

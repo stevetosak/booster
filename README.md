@@ -97,12 +97,11 @@ received, with that thread's workers, and to Yours, the sessions the Operator
 started. A row names its repository when that is not the Agent's store, and a
 worker or an orchestrator that closed its Task dims. An Agent has one Project,
 the repository that is its store; the foot names it, and a click there opens its
-main checkout in the code room. While kalfa's registry still lists more
-repositories for an Agent, the foot names each. Folders follows, folded at
-first, with the sessions no Agent owns. A click on a row opens its session and
-leaves the keys where they are; a click on a thread, also on a sent one, goes to
-the session on it, else to the main one of the Agent that received it. A session
-is named by what the Operator called it, else by the program's title:
+main checkout in the code room. Folders follows, folded at first, with the
+sessions no Agent owns. A click on a row opens its session and leaves the keys
+where they are; a click on a thread, also on a sent one, goes to the session on
+it, else to the main one of the Agent that received it. A session is named by
+what the Operator called it, else by the program's title:
 Ctrl+Shift+R makes its name a field (Enter or a click beside it keeps the name,
 Esc the old one), and a right click opens its menu: Rename, Close (asked about
 when the agent works or waits, or a prompt waits in it) and New session in the
