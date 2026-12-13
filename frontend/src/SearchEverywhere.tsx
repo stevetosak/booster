@@ -5,6 +5,7 @@ import type { OutputFound } from "./core";
 import { listKey, scopeNames, scopesOf, sectionsOf, symbolMark, type Row, type Scope, type SettingHit, type Sources } from "./everywhere";
 import { keepFocus, takeKey } from "./input";
 import { Marked, moved, Overlay, useSelectedInView } from "./popup";
+import { ProjectMark } from "./ProjectMark";
 import { StateMark } from "./StateMark";
 
 /** The current Project's files, read once the popup opens. */
@@ -206,13 +207,16 @@ function placeholderOf(scope: Scope, symbolsOf: string, project: string | undefi
 
 /** What a row shows: its name and where it is; a hit of Output also what was said, on a second line. */
 export function RowText({ row }: { row: Row }) {
+  const mark = <ProjectMark project={row.project} named />;
   const line = (
     <>
       <RowMark row={row} />
+      {row.kind === "project" && mark}
       <span className="name">
         <Marked text={row.label} marks={row.labelMarks} />
       </span>
       <span className="where end">
+        {row.kind !== "project" && mark}
         <Marked text={row.where} marks={row.whereMarks} />
       </span>
     </>

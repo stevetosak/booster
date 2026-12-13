@@ -162,10 +162,18 @@ export interface Worktree {
   prunable?: boolean;
 }
 
+/** What tells a Project from the others without its name: letters that no other Project has, and the place of its colour in markColours. */
+export interface Mark {
+  letters: string;
+  colour: number;
+}
+
 export interface Project {
   name: string;
   /** The main checkout. */
   dir: string;
+  /** None from a core older than the marks, or one that cannot store them. */
+  mark?: Mark;
   worktrees: Worktree[] | null;
   error?: string;
 }

@@ -4,6 +4,7 @@ import { keepFocus } from "./input";
 import type { Group } from "./model";
 import { dragThreshold, dropAt, stepTo } from "./rail";
 import { PlaceRows, type PlaceRowsProps } from "./PlaceRows";
+import { ProjectMark } from "./ProjectMark";
 import { Skeleton } from "./Skeleton";
 import { ViewFrame, type FrameOf } from "./Slots";
 import { StateMark } from "./StateMark";
@@ -152,6 +153,7 @@ export function Rail({ frame, groups, current, notes, place, openNotes, onPlace,
                     <GripVertical />
                   </span>
                   <StateMark state={g.state} />
+                  <ProjectMark project={g.name} named />
                   <span className={g.project?.error ? "name broken" : "name"}>{g.name}</span>
                   {(notes[g.key] ?? 0) > 0 && (
                     <span className="end notes" title={`${notes[g.key]} open notes`}>

@@ -1,11 +1,12 @@
 import { CircleCheck, Pencil, Send, SquarePlus, Trash2, Undo2 } from "lucide-react";
-import { useLayoutEffect, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
+import { useLayoutEffect, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { dayAndTime } from "./overview";
 import type { Note, Session } from "./core";
 import { firstLine } from "./everywhere";
 import { takeKey } from "./input";
 import { closedAt, closedText, isOpenNote, sentTo } from "./notes";
 import { rowKey, type NotesChange, type NotesList, type NotesState } from "./notesList";
+import { ProjectMark } from "./ProjectMark";
 
 /** The ways out of the notes, which Search Everywhere's actions have too. */
 export interface NoteWays {
@@ -89,11 +90,12 @@ export function NotesPlace(p: Props) {
 
 /** The chips, the open notes per Project, and the sent and done ones folded under their count. */
 export function NoteList({ list, state, sessions, now, onChange }: { list: NotesList; state: NotesState; sessions: Session[]; now: Date; onChange(c: NotesChange): void }) {
-  const row = (n: Note, about: string) => (
+  const row = (n: Note, about: ReactNode) => (
     <NoteRow key={n.id} note={n} about={about} shown={list.picked.length === 0 && n.id === list.shown?.id} picked={list.picked.includes(n)} first={n.id === list.shown?.id} onChange={onChange} />
   );
   const chip = (project: string | null, label: string, count: number) => (
     <button key={label} type="button" aria-pressed={state.only === project} onClick={() => onChange({ do: "narrow", project })}>
+      <ProjectMark project={project ?? undefined} named />
       {label} <span className="count">{count}</span>
     </button>
   );
@@ -108,7 +110,10 @@ export function NoteList({ list, state, sessions, now, onChange }: { list: Notes
       <div className="np-rows">
         {list.groups.map((g) => (
           <section key={g.project} aria-label={g.project}>
-            <h3>{g.project}</h3>
+            <h3>
+              <ProjectMark project={g.project} named />
+              {g.project}
+            </h3>
             {g.notes.map((n) => row(n, dayAndTime(n.created, now)))}
           </section>
         ))}
@@ -117,14 +122,23 @@ export function NoteList({ list, state, sessions, now, onChange }: { list: Notes
             {state.unfolded ? "Fold the sent and done notes" : closedText(list.closed)}
           </button>
         )}
-        {state.unfolded && list.closed.map((n) => row(n, `${n.project}, ${n.sent ? `sent to “${sentTo(n, sessions)}”` : "done"} ${dayAndTime(closedAt(n), now)}`))}
+        {state.unfolded &&
+          list.closed.map((n) =>
+            row(
+              n,
+              <>
+                <ProjectMark project={n.project} named />
+                {`${n.project}, ${n.sent ? `sent to “${sentTo(n, sessions)}”` : "done"} ${dayAndTime(closedAt(n), now)}`}
+              </>,
+            ),
+          )}
       </div>
     </div>
   );
 }
 
 /** A note in the list: its first line, the start of the rest, and when it was written. Ctrl+click picks it with the others. */
-export function NoteRow({ note, about, shown, picked, first, onChange }: { note: Note; about: string; shown: boolean; picked: boolean; first: boolean; onChange(c: NotesChange): void }) {
+export function NoteRow({ note, about, shown, picked, first, onChange }: { note: Note; about: ReactNode; shown: boolean; picked: boolean; first: boolean; onChange(c: NotesChange): void }) {
   const [line, ...rest] = note.text.split("\n").filter((l) => l.trim());
   return (
     <button

@@ -48,6 +48,8 @@ interface Base {
   id: string;
   label: string;
   where: string;
+  /** The Project it is or is in, for its mark. */
+  project?: string;
   labelMarks: Marks;
   whereMarks: Marks;
 }
@@ -123,7 +125,7 @@ export function sectionsOf(src: Sources, query: string, scope: Scope, now = new 
   const base = { labelMarks: none, whereMarks: none };
 
   add("projects", "Projects", () =>
-    rows(src.groups, "projects", (g) => ({ label: g.name }), (g) => ({ ...base, kind: "project", id: `project:${g.key}`, group: g.key, state: g.state, label: g.name, where: groupSummary(g) })),
+    rows(src.groups, "projects", (g) => ({ label: g.name }), (g) => ({ ...base, kind: "project", id: `project:${g.key}`, group: g.key, project: g.project?.name, state: g.state, label: g.name, where: groupSummary(g) })),
   );
   // A checkout's files show once something is typed: with no query they are only a long list.
   const files = src.files;
@@ -147,13 +149,13 @@ export function sectionsOf(src: Sources, query: string, scope: Scope, now = new 
   const projectOf = (s: { project?: string }) => s.project ?? "Folders";
   add("sessions", "Sessions", () =>
     rows(src.sessions, "sessions", (s) => ({ label: tabTitle(s), description: projectOf(s) }), (s) => ({
-      ...base, kind: "session", id: `session:${s.id}`, session: s.id, state: sessionState(s), label: tabTitle(s),
+      ...base, kind: "session", id: `session:${s.id}`, session: s.id, project: s.project, state: sessionState(s), label: tabTitle(s),
       where: [projectOf(s), said[sessionState(s)]].filter(Boolean).join(", "),
     })),
   );
   add("notes", "Notes", () =>
     rows(src.notes, "notes", (n) => ({ label: firstLine(n.text), description: n.project }), (n) => ({
-      ...base, kind: "note", id: `note:${n.id}`, note: n, label: firstLine(n.text),
+      ...base, kind: "note", id: `note:${n.id}`, note: n, project: n.project, label: firstLine(n.text),
       where: `${n.project}, ${n.sent ? "sent" : n.done ? "done" : "written"} ${dayTime(closedAt(n) || n.created, now)}`,
     }), "words"),
   );

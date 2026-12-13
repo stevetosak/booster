@@ -108,7 +108,7 @@ export function treeView(tree: AgentsTree, live: readonly Session[], finished: r
     ),
   );
   const groups = tree.agents.map((agent): TreeGroup => {
-    const store = agent.repositories.find((r) => r.key === agent.store)?.project;
+    const store = projectOfAgent(agent);
     const rows = (nodes: TreeNode[]) => nodes.flatMap((n) => rowOf(n, store));
     const main = agent.main ? rowOf({ id: agent.main, role: "main", started: [] }, store)[0] : undefined;
     const orchestrators = agent.orchestrators ?? [];
@@ -133,6 +133,9 @@ export function treeView(tree: AgentsTree, live: readonly Session[], finished: r
   const folders = tree.folders.flatMap((n) => rowOf(n, undefined));
   return { groups, folders: { rows: folders, count: countOf(undefined, liveIn(folders)) }, faults: [...tree.errors, ...tree.problems] };
 }
+
+/** The Project of an Agent: its store, when booster has it. */
+export const projectOfAgent = (agent: TreeAgent): string | undefined => agent.repositories.find((r) => r.key === agent.store)?.project;
 
 /** The Project of a session outside the Agent's store, or its folder's name in no Project. */
 function placeName(s: Session, store: string | undefined): string {

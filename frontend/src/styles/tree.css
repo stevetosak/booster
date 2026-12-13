@@ -31,11 +31,14 @@
 .atree .state.off { background: none; box-shadow: inset 0 0 0 1.5px var(--color-rule-strong); }
 .atree .gh.single .to-main { grid-template-rows: 22px; }
 .atree .folders .gname { font-size: var(--text-sm); color: var(--color-ink-2); }
-/* The arrow that folds a group shows on hover, left of its name. */
+/* The arrow that folds a group shows on hover, left of its name; without a mark, a folded group always has it. */
 .atree .gfold { position: absolute; left: 1px; top: 6px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; color: var(--color-muted); opacity: 0; }
-.atree .gh:hover .gfold, .atree .to-main:focus-visible + .gfold, .atree .folded .gfold { opacity: 1; }
+.atree .gh:hover .gfold, .atree .to-main:focus-visible + .gfold, .atree .folded .gh:not(:has(.pmark)) .gfold { opacity: 1; }
 .atree .gfold:hover { color: var(--color-ink); background: var(--color-paper-4); }
 .atree .gfold svg { width: 14px; height: 14px; }
+/* The mark of the Agent's Project stands over the spine, and gives its place to the arrow on hover. */
+.atree .to-main > .pmark { grid-area: 1 / 1; }
+.atree .gh:hover .pmark, .atree .to-main:focus-visible .pmark { opacity: 0; }
 /* The main session's name as a field, over the header's second line. */
 .atree .gfield { position: absolute; left: 20px; right: 10px; bottom: 3px; display: flex; }
 

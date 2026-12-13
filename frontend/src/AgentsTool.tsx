@@ -9,11 +9,12 @@ import { sessionState, tabTitle } from "./model";
 import { NameField } from "./NameField";
 import { PlaceRows, type PlaceRowsProps } from "./PlaceRows";
 import type { Point } from "./popup";
+import { ProjectMark } from "./ProjectMark";
 import { newIn, newOf, type Results } from "./results";
 import { Skeleton } from "./Skeleton";
 import { ViewFrame, type FrameOf } from "./Slots";
 import { StateMark } from "./StateMark";
-import { footOf, isHeld, repositoryName, rowsOf, type Count, type ThreadLine, type TreeBranch, type TreeGroup, type TreeRow, type TreeView } from "./tree";
+import { footOf, isHeld, projectOfAgent, repositoryName, rowsOf, type Count, type ThreadLine, type TreeBranch, type TreeGroup, type TreeRow, type TreeView } from "./tree";
 import { TreeCard, type CardOf } from "./TreeCard";
 import { useTreeCard } from "./useTreeCard";
 import { heldOf } from "./waiting";
@@ -76,7 +77,8 @@ interface Props extends PlaceRowsProps {
 
 /**
  * The Agents tree: a group per kalfa Agent, whose header is its main session,
- * or starts one when the Agent has none.
+ * or starts one when the Agent has none. The mark of the Agent's Project stands
+ * in the header, and gives its place to the arrow that folds the group.
  * The spine runs from there through the sessions it started; each orchestrator
  * with its workers and the threads it sent, each thread the Agent received and
  * the Operator's own sessions branch off at their heading.
@@ -298,7 +300,7 @@ export function AgentsTool(p: Props) {
     );
   };
 
-  const header = (group: string, name: string, open: boolean, count: Count | null, waiting: Results | null, main: { mark: ReactNode; title: ReactNode } | null, button: { card?: string; here?: boolean; session?: string; tip?: string; field?: ReactNode; onClick(): void }) => (
+  const header = (group: string, name: string, open: boolean, count: Count | null, waiting: Results | null, main: { mark: ReactNode; title: ReactNode } | null, button: { project?: string; card?: string; here?: boolean; session?: string; tip?: string; field?: ReactNode; onClick(): void }) => (
     <div className={words("gh", !main && "single", button.here && "here")} onContextMenu={menu(button.session)}>
       <button
         type="button"
@@ -312,6 +314,7 @@ export function AgentsTool(p: Props) {
         aria-describedby={button.card && card.at?.key === button.card ? cardId : undefined}
         onClick={button.onClick}
       >
+        <ProjectMark project={button.project} named={button.project === name} />
         <span className="gname">{name}</span>
         {(waiting || count) && (
           <span className="gside">
@@ -354,6 +357,7 @@ export function AgentsTool(p: Props) {
             ),
           },
           {
+            project: projectOfAgent(agent),
             card: main && `s:${main.session.id}`,
             here: !!main && main.session.id === current,
             session: main?.session.id,

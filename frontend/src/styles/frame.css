@@ -97,6 +97,7 @@ button.widget:active { background: var(--color-paper-4); }
 .row:hover { background: var(--color-paper-3); }
 .row:active { background: var(--color-paper-4); }
 .row[aria-current="true"] { background: var(--color-paper-4); color: var(--color-ink); }
+.row > .state:not(.waiting) { margin-inline: 1px; } /* the larger mark of one that waits moves nothing after it */
 .row .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row .end { margin-left: auto; color: var(--color-muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .row svg { color: var(--color-muted); }

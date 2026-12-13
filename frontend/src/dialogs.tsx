@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Note, Session, ShellCommand } from "./core";
 import { kindNames, sessionState, shortDir, statusText, tabTitle } from "./model";
 import { moved, Overlay } from "./popup";
+import { ProjectPicker } from "./ProjectPicker";
 import { StateMark } from "./StateMark";
 
 /** A small box over the window: End, a note and Send. */
@@ -148,14 +149,7 @@ export function NoteDialog({ note, initial, projects, onChange, onSave, onDismis
         onChange={(ev) => change({ ...draft, text: ev.target.value })}
       />
       <div className="note-line">
-        <select value={draft.project} onChange={(ev) => change({ ...draft, project: ev.target.value })} title="The Project the note is for">
-          {draft.project === "" && <option value="">No Project</option>}
-          {projects.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
+        <ProjectPicker project={draft.project} projects={projects} title="The Project the note is for" onChoose={(project) => change({ ...draft, project })} />
         <span className="hint">Ctrl+Enter: save. Esc: {note ? "cancel" : "close, the draft stays"}.</span>
       </div>
       {projects.length === 0 && <p className="hint">A note needs a Project; booster has none yet.</p>}
