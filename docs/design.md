@@ -499,9 +499,9 @@ Operator's words are never changed by an agent. A title, a goal, a Done when, a
 place in Inbox or a topic's name that the Operator gave is listed with the card
 or the topic as theirs, a mark that they refused is too, and an agent's change
 of one of them is refused whole. Emptying a title gives it back to the agents.
-To add, move, close, put back or delete a card takes the window, which has the
-core's token; on the Unix socket, which agents reach, the core refuses it, so a
-program that goes past `booster card` gets no further.
+To add, move, merge, give again, close, put back or delete a card takes the
+window, which has the core's token; on the Unix socket, which agents reach, the
+core refuses it, so a program that goes past `booster card` gets no further.
 
 A closed card leaves Done after fourteen days for the **archive**, which keeps
 it with its words, its result and its links, and from which it can be put back.
@@ -566,6 +566,87 @@ runs at rest, and ten sessions with turns of 20 seconds make 20 runs a minute,
 7 % of one processor core. What changes with no agent, as by a command in a
 shell, shows with the next read. Rejected: a watch on the files of the Task
 Records, since kalfa's commands are the only way in which booster reads them.
+
+### From Ready to a session
+
+The Operator's move of a card to Ready is their yes to its work, and nobody has
+to pass it on: the core gives the card to the main session of the Agent that owns
+its Project, which starts when none lives, as a prompt of its own
+(`internal/cardwork`, the Giver). The prompt has all that the card says, what the
+yes is for and what it is not for (a payment, infrastructure, a secret), and the
+way from there: look that the yes still holds, give a raw card a goal and a Done
+when, start a worker or an orchestrator as for any work that the Operator asks
+for, and tie the card to the Task. It goes through the queue, so it disturbs
+neither a turn nor a text that the Operator is typing.
+
+There is no limit on the cards in work and no setting for one. But a session has
+one card in its line at a time, and gets the next one when its agent took that.
+Ten cards that move together all arrive, one turn after the other, which is how a
+queue would hand them over in any case. What the one place gains is that their
+order stays the one of Ready until the last moment, that the result of a worker
+comes between two cards and not behind ten, and that cards never fill the line,
+which has room for 32 prompts. Rejected: one prompt with all the cards, since an
+agent that reads ten at once starts some and forgets the others, and none of them
+could be taken back alone.
+
+While a card stands in Ready it says what became of the yes: given to which
+session and when; in that session's line; behind how many other cards; waiting
+for which card and why; or not given and why. What could not be given waits for a
+sign that it can be, so nothing is tried in a loop: an Agent for the Project in
+the registry as booster read it last, a main session of the Agent that lives, or
+room in its line. A start of the core tries all of it once more, and so does the
+Operator with Give again. A card whose session took it and then ended is not
+given again by itself, since its work may have begun without the link; it says
+that the session has ended, and the Operator decides.
+
+Where the work needs the result of another card, or changes the same files as
+work that runs, an agent says so on the card and forgets it: the core gives the
+card again when the other one has its result or is closed. Two cards cannot wait
+for each other.
+
+A card that goes back to Inbox leaves the line. Where the agent took it already,
+the session is told that the yes is gone, and so it is when the card is closed,
+deleted, merged or put into another Project before a Task is tied to it.
+
+No card is given twice, also not over a stop of the core between two steps. The
+core writes down the session and the time before the prompt goes to the line, the
+prompt waits there under a key made of both, and the saved line keeps that key.
+So the next core sees which of the two has it: a prompt that never reached the
+line is given anew, one that waits there stays, and one that left it was taken.
+The line types nothing more once the core begins to stop, since a prompt that is
+typed after the last save would be typed again by the next core. A card that
+stood in Ready before booster did this is given at the first start of the new
+version.
+
+### Cards that become one
+
+Cards of one Project that are one piece of work can be **merged**: the one card
+has every note, the newest first, stands in Inbox with the place and the topic of
+the first one, and gets its title from an agent like any other, since the titles
+of the parts name only parts. A whole topic can go to Ready as **one Plan**: one
+card with the topic's name and its cards as the steps, in the Project that most
+of them are of. What stands in the topic for later or with a mark stays behind.
+
+Both are undone until their work begins, and then each card is as it was, also
+with its column. For a topic that needs no control of its own: in Inbox its card
+would say the same as the topic, so a move back to Inbox gives the cards back.
+Accepted, both go to Done and the archive as one card that keeps every note.
+
+The session that gets a Plan card writes the Plan as a part of the repository's
+Plan page under the card's title, and starts the work as one piece. The card then
+shows how many of its steps are done, which kalfa counts. The page is read in the
+checkout of the card's Task, in those of the workers that its orchestrator
+started, and in the main one, and the one that is the furthest counts, since a
+step is ticked on a branch before the main checkout has it. A page that has no
+part with that title yet counts whole, and the card says so. After a restart of
+the core a main checkout that is behind can show fewer steps than were done,
+until it is pulled.
+
+What the one card was made of stands in a file of its own, and so does what
+became of the cards of Ready. A booster from before them drops what it does not
+know of a card with its first write, so in the file of the cards it would have
+taken the parts with it. As it is, such a version shows the one card with every
+note and can change or close it, and the next newer one knows its parts again.
 
 ### The sort
 
@@ -913,7 +994,8 @@ Elsewhere under a new name. New in the core:
   the one that runs there, else starts it);
 - for the cards: the Board, the archive and one card (`GET /api/cards`,
   `/api/cards/archive`, `/api/cards/<id>`), the topics (`/api/topics`) and a
-  request for each change, with the cards and the topics in the event feed
-  beside the notes that the Notes place still shows;
+  request for each change, with what became of each card of Ready (`start`) and
+  how far a Plan is (`work.plan`), all in the event feed beside the notes that
+  the Notes place still shows;
 - from kalfa: a worker that a main session starts for the Operator's own
   request, since kalfa starts a worker only for a request thread today.
