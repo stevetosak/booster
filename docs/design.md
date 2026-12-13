@@ -299,7 +299,7 @@ time.
 A row holds a mark, a name and at most one word at its end: the repository, when
 it is not the Agent's store, or in its place that a prompt waits for the
 Operator. A worker or an orchestrator that closed its Task dims until its
-session closes. The rest opens in a card beside the side bar on hover or focus:
+session closes; then it stays as a finished one (below). The rest opens in a card beside the side bar on hover or focus:
 who started the session, its checkout, its Task and last Section, what it does
 now (the tool it runs, or what it waits for), its changes, its model and effort,
 its context in tokens, its subagents running and finished, and the results that
@@ -341,8 +341,37 @@ turn is grey in the bar and has no word in the tree, since it needs nobody.
 Deliver now keeps the text: the agent sets it aside for the prompt and puts it
 back. The card beside the row has how the first prompt starts.
 
-The result of a worker comes with the Operator's next prompt in the session that
-started the work, so nothing moves in that session and it must be said
+A **finished** worker or orchestrator keeps its row. kalfa ends the session of
+one that did its Task, and a row that is simply gone tells the Operator neither
+that the work is done nor when. So the row stays where it was: a grey check in
+the place of the state, the name, one line on what came of the work, and the
+time. It is one line high as before, since the tree is long enough, and it is in
+no count and not among the sessions the keys go through. It asks for nothing, so
+it has no amber. A click goes to the session that got the result, which is where
+the work goes on, and takes the row away; the menu has the same two things apart,
+and Delete does the second.
+
+The row is for an Operator who looked elsewhere, so it goes once they look at
+the session that got the result. It stays for one who sits in that session when
+the worker ends, until they come back to it: a row that vanishes as it changes
+would tell them nothing. A session that the Operator closed, or that crashed,
+leaves no row, since only the close of a done Task makes one.
+
+Some results go to a session the Operator does not open: an orchestrator, or the
+request session of a thread. There the row says how far the parts are, under the
+heading of the whole, and it goes with that heading's session at the latest. By
+then the parts are no news: the orchestrator has a finished row of its own, whose
+result is for the Operator, and the end of a thread comes to the session that
+asked. Rejected: no row at all for these, which would hide half of what an
+orchestrator did while it still works; a row that stays until the Agent's main
+session is opened, which would end every part while the whole still runs; and one
+that only the Operator can take away, a pile of old rows in a tree that is too
+long already.
+
+The result of a worker is typed as a prompt of its own into the session that
+started the work, so its turn there says it, and the bar over that session while
+the prompt waits for its turn. Only a result that no session took comes with the
+Operator's next prompt. Nothing moves in the session then, and it must be said
 elsewhere. Two things say it, for two moments. The mark in the tree and the
 notification are for an Operator who looks somewhere else, and go once they open
 the session. The mark is on the Agent's header, which shows also when its group
@@ -694,8 +723,9 @@ Elsewhere under a new name. New in the core:
   the Board, and for each session the one that started it, joined into one
   answer that puts each session in one place (`GET /api/agents`); and the main
   session of an Agent the Operator opens, the one that lives or else a new one
-  (`POST /api/agents/<name>/main`); and the results that wait, which kalfa
-  gives with `booster result`;
+  (`POST /api/agents/<name>/main`); and the results that wait and the sessions
+  that finished, which kalfa gives with `booster result` and
+  `booster close -idle -finished`;
 - for the Activity feed: one list of events per Agent, joined from the
   sessions' states and starts, which the core sees itself, and kalfa's
   Sections, Tasks and threads; pull requests come later, from GitHub;

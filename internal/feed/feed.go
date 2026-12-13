@@ -1,6 +1,7 @@
 // Package feed tells what is open now: the Projects, the sessions, each
-// session with the Project it is in, the results that wait for one of them, and
-// the Operator's notes. The core pushes it to the windows and watches it for
+// session with the Project it is in, the finished ones that still have a row in
+// the Agents tree, the results that wait for a session, and the Operator's
+// notes. The core pushes it to the windows and watches it for
 // what the Operator should be told.
 //
 // A session's state comes from the session host at once. The Projects come
@@ -15,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/stevetosak/booster/internal/activity"
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/notes"
@@ -28,6 +30,7 @@ import (
 type View struct {
 	Projects []project.Detail  `json:"projects"` // in the registry's order
 	Sessions []Session         `json:"sessions"` // the first started first
+	Finished []Finished        `json:"finished"` // the first ended first
 	Notes    []notes.Note      `json:"notes"`    // the oldest first
 	Results  []results.Waiting `json:"results"`  // the oldest first
 	// Limits are the account's usage limits; none until an agent reported
@@ -46,9 +49,22 @@ type Session struct {
 	Branch   string `json:"branch,omitempty"`
 }
 
+// Finished is a session that ended since its work was done, while its row stays
+// in the Agents tree (see package activity).
+type Finished struct {
+	Session
+	Ended time.Time `json:"ended"`
+	// For is the live session that got its result; none while the Agent has no
+	// main session.
+	For string `json:"for,omitempty"`
+}
+
 // Sources is what the feed is made from.
 type Sources struct {
 	Sessions func() []session.Info
+	// Finished gives the finished sessions, for the ones that live; none
+	// without it.
+	Finished func([]session.Info) []activity.Row
 	Projects func() (project.Overview, error)
 	Notes    func() []notes.Note // none without it
 	// Results gives the results that wait, for the sessions that live; none
@@ -86,7 +102,8 @@ func New(src Sources) *Feed {
 	return &Feed{src: src, sessions: make(chan struct{}, 1), projects: make(chan struct{}, 1), firstWait: firstWait, subs: map[chan View]struct{}{}}
 }
 
-// Changed says that the sessions, the results or the notes may have changed. It
+// Changed says that the sessions, live or finished, the results or the notes may
+// have changed. It
 // does not block.
 func (f *Feed) Changed() { poke(f.sessions) }
 
@@ -153,7 +170,7 @@ func (f *Feed) Run(ctx context.Context) {
 			start()
 		}
 		if first == nil {
-			f.publish(View{Projects: projects, Sessions: place(sessions, projects), Notes: f.notes(), Results: f.results(sessions), Limits: f.limits(), Error: fault})
+			f.publish(View{Projects: projects, Sessions: place(sessions, projects), Finished: f.finished(sessions, projects), Notes: f.notes(), Results: f.results(sessions), Limits: f.limits(), Error: fault})
 		}
 
 		var tick <-chan time.Time
@@ -196,6 +213,17 @@ func (f *Feed) notes() []notes.Note {
 	return append([]notes.Note{}, f.src.Notes()...) // in JSON a list is never null
 }
 
+func (f *Feed) finished(sessions []session.Info, projects []project.Detail) []Finished {
+	out := []Finished{} // in JSON a list is never null
+	if f.src.Finished == nil {
+		return out
+	}
+	for _, r := range f.src.Finished(sessions) {
+		out = append(out, Finished{Session: placeOne(r.Info, projects), Ended: r.Ended, For: r.For})
+	}
+	return out
+}
+
 func (f *Feed) results(sessions []session.Info) []results.Waiting {
 	if f.src.Results == nil {
 		return []results.Waiting{}
@@ -230,14 +258,18 @@ func (f *Feed) publish(v View) {
 func place(sessions []session.Info, projects []project.Detail) []Session {
 	out := make([]Session, 0, len(sessions))
 	for _, info := range sessions {
-		s := Session{Info: info}
-		if i, j := project.Locate(info.Dir, projects); i >= 0 {
-			w := projects[i].Worktrees[j]
-			s.Project, s.Worktree, s.Branch = projects[i].Name, w.Dir, w.Branch
-		}
-		out = append(out, s)
+		out = append(out, placeOne(info, projects))
 	}
 	return out
+}
+
+func placeOne(info session.Info, projects []project.Detail) Session {
+	s := Session{Info: info}
+	if i, j := project.Locate(info.Dir, projects); i >= 0 {
+		w := projects[i].Worktrees[j]
+		s.Project, s.Worktree, s.Branch = projects[i].Name, w.Dir, w.Branch
+	}
+	return s
 }
 
 func idsOf(sessions []session.Info) []string {

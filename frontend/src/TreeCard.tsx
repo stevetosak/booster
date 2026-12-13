@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { clockOf } from "./activity";
 import { useNow } from "./clock";
-import type { AgentsTree, Changes, Core, Session, TreeAgent, TreeThread, WaitingResult } from "./core";
+import type { AgentsTree, Changes, Core, FinishedSession, Session, TreeAgent, TreeThread, WaitingResult } from "./core";
+import { FinishedMark } from "./FinishedMark";
 import { Meter } from "./Meter";
 import { kindNames, sessionState, shortDir, tabTitle } from "./model";
 import { broughtBy, resultsIn } from "./results";
 import { StateMark } from "./StateMark";
-import { changesText, nowOf, repositoryName, starterOf, subagentLines, taskText, threadText, tokensText, type TreeRow } from "./tree";
+import { ageOf, changesText, nowOf, receiverOf, repositoryName, starterOf, subagentLines, taskText, threadText, tokensText, type Starter, type TreeRow } from "./tree";
 import { heldOf } from "./waiting";
 
 /** What a card is of: a session, with its Agent when it is the main one, or a thread with the session on it. */
@@ -18,8 +20,8 @@ export interface CardOf {
 interface Props {
   id: string;
   of: CardOf;
-  /** The row's box on the screen. */
-  at: DOMRect;
+  /** The row that it stands beside. */
+  at: HTMLElement;
   core: Core;
   tree: AgentsTree;
   live: Session[];
@@ -47,7 +49,7 @@ export function TreeCard({ id, of, at, core, tree, live, results, home }: Props)
     if (!el || !box) return;
     const right = box.right + gap;
     el.style.left = `${right + el.offsetWidth + gap <= window.innerWidth ? right : Math.max(gap, box.left - gap - el.offsetWidth)}px`;
-    el.style.top = `${Math.max(gap, Math.min(at.top, window.innerHeight - el.offsetHeight - gap))}px`;
+    el.style.top = `${Math.max(gap, Math.min(at.getBoundingClientRect().top, window.innerHeight - el.offsetHeight - gap))}px`;
   });
 
   const { agent, thread, row } = of;
@@ -62,7 +64,8 @@ export function TreeCard({ id, of, at, core, tree, live, results, home }: Props)
             {agent.systems.length > 0 && <i>; live systems: {agent.systems.join(", ")}</i>}
           </Fact>
         )}
-        {row && <SessionFacts key={row.session.id} row={row} core={core} tree={tree} live={live} results={results} home={home} now={now} inThread={!!thread} />}
+        {row?.finished && <FinishedFacts row={row} f={row.finished} tree={tree} live={live} home={home} now={now} />}
+        {row && !row.finished && <SessionFacts key={row.session.id} row={row} core={core} tree={tree} live={live} results={results} home={home} now={now} inThread={!!thread} />}
       </dl>
     </div>
   );
@@ -71,7 +74,7 @@ export function TreeCard({ id, of, at, core, tree, live, results, home }: Props)
 function SessionHead({ agent, row }: { agent?: TreeAgent; row: TreeRow }) {
   return (
     <header>
-      <StateMark state={sessionState(row.session)} bare />
+      {row.finished ? <FinishedMark /> : <StateMark state={sessionState(row.session)} bare />}
       <strong>{tabTitle(row.session)}</strong>
       <span>{agent ? `${agent.name}, main` : (row.node.role ?? (row.session.kalfaAgent ? "yours" : kindNames[row.session.kind]))}</span>
     </header>
@@ -100,6 +103,53 @@ function ThreadFacts({ thread, now }: { thread: TreeThread; now: Date }) {
   );
 }
 
+/** What is left to say of a session that finished its work: what came of it, and where the result is. */
+function FinishedFacts({ row, f, tree, live, home, now }: { row: TreeRow; f: FinishedSession; tree: AgentsTree; live: Session[]; home: string; now: Date }) {
+  const receiver = receiverOf(f, tree, live);
+  const starter = starterOf(row, tree, live);
+  const age = ageOf(f.ended, now);
+  return (
+    <>
+      <Fact name="Result">
+        <span className="goal lines">{f.finished.text}</span>
+      </Fact>
+      <Fact name="Finished">
+        {clockOf(f.ended, now)}
+        <i>, {age === "now" ? "just now" : `${age} ago`}</i>
+      </Fact>
+      <Fact name="Result is in">{receiver ? <Named by={receiver} /> : `no session now${f.kalfaAgent ? `; a click starts ${f.kalfaAgent}'s main session` : ""}`}</Fact>
+      {f.for !== f.startedBy && (
+        <Fact name="Started by">
+          <Named by={starter} />
+        </Fact>
+      )}
+      <Place of={f} home={home} />
+      <Fact name="Task">
+        <span className="goal">{row.node.task?.goal ?? f.finished.task}</span>
+      </Fact>
+    </>
+  );
+}
+
+/** A session by whose it is, and what names it. */
+function Named({ by }: { by: Starter }) {
+  return (
+    <>
+      {by.who}
+      {by.what && <i>: {by.what}</i>}
+    </>
+  );
+}
+
+function Place({ of, home }: { of: Session; home: string }) {
+  return (
+    <Fact name="Checkout">
+      {shortDir(of.worktree ?? of.dir, home)}
+      {of.branch && <i>, {of.branch}</i>}
+    </Fact>
+  );
+}
+
 function SessionFacts({ row, core, tree, live, results, home, now, inThread }: { row: TreeRow; core: Core; tree: AgentsTree; live: Session[]; results: readonly WaitingResult[]; home: string; now: Date; inThread: boolean }) {
   const { session: s, node } = row;
   const starter = starterOf(row, tree, live);
@@ -115,14 +165,10 @@ function SessionFacts({ row, core, tree, live, results, home, now, inThread }: {
         <Fact name="Session">{tabTitle(s)}</Fact>
       ) : (
         <Fact name="Started by">
-          {starter.who}
-          {starter.what && <i>: {starter.what}</i>}
+          <Named by={starter} />
         </Fact>
       )}
-      <Fact name="Checkout">
-        {shortDir(s.worktree ?? s.dir, home)}
-        {s.branch && <i>, {s.branch}</i>}
-      </Fact>
+      <Place of={s} home={home} />
       {task && (
         <Fact name="Task">
           <span className="goal">{task.goal}</span>

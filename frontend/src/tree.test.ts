@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { BoardTask, Session, TreeAgent, TreeNode } from "./core";
-import { agent, boardTask, node, orchestrator, session, shell, thread, tree } from "./fixtures";
-import { ageOf, agentMoves, changesText, footOf, lastMove, nowOf, readDue, repositoryName, starterOf, subagentLines, taskText, threadText, tokensText, toolText, treeView, type TreeRow } from "./tree";
+import { agent, boardTask, finished, node, orchestrator, session, shell, thread, tree } from "./fixtures";
+import { ageOf, agentMoves, changesText, footOf, lastMove, nowOf, readDue, receiverOf, repositoryName, rowsOf, starterOf, subagentLines, taskText, threadText, tokensText, toolText, treeView, type TreeRow } from "./tree";
 
 const now = new Date("2026-12-12T11:00:00Z");
 const task = (goal: string, more: Partial<BoardTask> = {}): BoardTask => boardTask(goal, { goal, updated: "", ...more });
@@ -114,6 +114,44 @@ describe("treeView", () => {
   test("a finished worker is in no count", () => {
     const done = node("w", { role: "worker", task: task("t", { status: "closed" }) });
     expect(treeView(tree([agent("infra", { main: "m", workers: [done] })]), ["m@infra:idle", "w@infra:idle"].map(session)).groups[0].count).toBeNull();
+  });
+});
+
+describe("a session that finished its work", () => {
+  const live = ["m@infra:idle", "o@infra:idle", "a@infra:idle", "c@infra:idle"].map(session);
+  const marks = (rows: TreeRow[]) => rows.map((r) => (r.finished ? `${r.session.id}: ${r.finished.finished.text}` : r.session.id));
+
+  test("keeps its place in the line, with what it started after it, and is in no count", () => {
+    const t = tree([agent("infra", { main: "m", workers: [node("a"), node("w", { started: [node("c")] })] })]);
+    const before = treeView(t, [...live, session("w@infra:working")]).groups[0];
+    const after = treeView(t, live, [finished("w@infra")]).groups[0];
+    expect(marks(before.line)).toEqual(["a", "w", "c"]);
+    expect(marks(after.line)).toEqual(["a", "w: result of w", "c"]);
+    expect([before.count?.text, after.count?.text]).toEqual(["1 working", "2 idle"]);
+    expect(marks(treeView(t, live).groups[0].line)).toEqual(["a", "c"]); // with its row taken away
+  });
+
+  test("stays under the orchestrator and the thread it worked for, and as an orchestrator over its workers", () => {
+    const t = tree([agent("infra", { orchestrators: [orchestrator("o", { started: [node("w")] })], threads: [thread("r1", { session: "m", workers: [node("q")] })] })]);
+    const of = (...f: string[]) => treeView(t, live.filter((s) => !f.includes(s.id)), f.map((id) => finished(`${id}@infra`))).groups[0].branches.map((b) => `${b.key}: ${marks(rowsOf(b)).join(", ")}`);
+    expect(of("w", "q")).toEqual(["o: o, w: result of w", "r1: q: result of q"]);
+    expect(of("o", "w")).toEqual(["o: o: result of o, w: result of w", "r1: "]);
+  });
+
+  test("in Folders counts for nothing", () => {
+    const { folders } = treeView(tree([], [node("w")]), live, [finished("w")]);
+    expect([marks(folders.rows), folders.count]).toEqual([["w: result of w"], null]);
+  });
+
+  test("names who got its result", () => {
+    const t = tree([agent("infra", { main: "m", threads: [thread("r1", { session: "a" })] })]);
+    const all: Session[] = live.map((s) => ({ ...s, kalfaAgent: "infra", title: `title ${s.id}`, kalfaRole: ({ m: "main", o: "orchestrator", a: "request" } as const)[s.id] }));
+    const got = (id?: string) => receiverOf(finished("w@infra", { for: id }), t, all);
+    expect(got("m")).toEqual({ who: "infra's main session", what: "title m" });
+    expect(got("o")).toEqual({ who: "infra's orchestrator", what: "title o" });
+    expect(got("a")).toEqual({ who: "infra's request session", what: "summary r1" });
+    expect(got("c")).toEqual({ who: "the session", what: "title c" });
+    expect([got(), got("gone")]).toEqual([null, null]);
   });
 });
 

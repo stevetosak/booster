@@ -166,8 +166,8 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const clockText = (t: Date) => `${pad(t.getHours())}:${pad(t.getMinutes())}`;
 const dayText = (t: Date) => `${t.getDate()} ${months[t.getMonth()]}`;
 
-/** Since when something waits: the time today, else the day. */
-function clockOf(iso: string, now: Date): string {
+/** A moment in a few characters: the time today, else the day. */
+export function clockOf(iso: string, now: Date): string {
   const t = new Date(iso);
   if (Number.isNaN(t.getTime())) return "";
   return t.toDateString() === now.toDateString() ? clockText(t) : dayText(t);

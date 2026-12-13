@@ -145,6 +145,15 @@ export interface Session extends SessionInfo {
   branch?: string;
 }
 
+/** A session that ended since its work was done. Its row stays in the Agents tree until the Operator has seen the result or takes it away. */
+export interface FinishedSession extends Session {
+  /** The kalfa Task it did, by its id, and what came of it, on one line. */
+  finished: { task: string; text: string };
+  ended: string;
+  /** The live session that got its result; none while its Agent has no main session. */
+  for?: string;
+}
+
 export interface Worktree {
   dir: string;
   branch?: string;
@@ -197,6 +206,8 @@ export interface WaitingResult {
 export interface Feed {
   projects: Project[];
   sessions: Session[];
+  /** None from a core older than the finished sessions. */
+  finished?: FinishedSession[];
   /** None from a core older than the results. */
   results?: WaitingResult[];
   /** None from a core older than the notes. */
@@ -673,6 +684,11 @@ export class Core {
 
   close(id: string): Promise<void> {
     return this.call("DELETE", `/api/sessions/${id}`);
+  }
+
+  /** Takes the row of a finished session out of the Agents tree. */
+  takeAway(id: string): Promise<void> {
+    return this.call("DELETE", `/api/finished/${id}`);
   }
 
   addNote(project: string, text: string, context: string): Promise<Note> {

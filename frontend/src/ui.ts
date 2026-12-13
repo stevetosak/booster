@@ -19,6 +19,8 @@ export type Dialog =
   | { kind: "rename"; session: string }
   /** The menu of a session's row in the tree, or of a shell's tab, at the point of the right click. */
   | { kind: "sessionMenu"; session: string; x: number; y: number }
+  /** The menu of a finished session's row in the tree. */
+  | { kind: "finishedMenu"; finished: string; x: number; y: number }
   /** Ends a session after a yes. */
   | CloseQuestion
   /** A new note, or the open one to edit. */
@@ -258,7 +260,7 @@ function change(ui: UI, a: Action): UI {
     case "room": {
       if (roomOf(ui) === null || !currentGroup(ui)?.project) return ui;
       // The rename and the menu are of the room that the Operator leaves.
-      const dialog = ui.dialog?.kind === "rename" || ui.dialog?.kind === "sessionMenu" ? null : ui.dialog;
+      const dialog = ui.dialog && inTheTree.includes(ui.dialog.kind) ? null : ui.dialog;
       return { ...ui, room: a.room ?? (ui.room === "code" ? "agents" : "code"), search: false, dialog };
     }
     case "code": {
@@ -331,8 +333,12 @@ function takeFeed(ui: UI, all: Feed): UI {
 
 const idsOf = (sessions: Session[] | undefined) => sessions?.map((s) => s.id) ?? [];
 
-/** A dialog about a session that is gone, or about a note that is gone, sent or done, closes. */
+/** The dialogs that stand at a session's row, and so go with the place on the screen. */
+const inTheTree: readonly Dialog["kind"][] = ["rename", "sessionMenu", "finishedMenu"];
+
+/** A dialog about a session or a row that is gone, or about a note that is gone, sent or done, closes. */
 function keepDialog(d: Dialog | null, feed: Feed, shells: readonly Session[]): Dialog | null {
+  if (d?.kind === "finishedMenu" && !feed.finished?.some((s) => s.id === d.finished)) return null;
   if (d && "session" in d && ![...feed.sessions, ...shells].some((s) => s.id === d.session)) return null;
   const about = d?.kind === "note" ? (d.note ? [d.note] : []) : d && "notes" in d ? (d.notes ?? []) : [];
   if (!about.every((id) => feed.notes?.some((n) => n.id === id && isOpenNote(n)))) return null;

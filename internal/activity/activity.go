@@ -1,8 +1,9 @@
 // Package activity keeps the part of the Activity feed that nothing else
 // keeps: the sessions that ended, since the session host forgets them, and the
 // moves of kalfa's request threads, since kalfa lists only the last one of
-// each. The core keeps the log per instance in a file, so it outlives a
-// restart of the core.
+// each. Of the sessions that ended it also knows which ones finished their work
+// and still have a row in the Agents tree (finished.go). The core keeps the log
+// per instance in a file, so it outlives a restart of the core.
 package activity
 
 import (
@@ -40,11 +41,14 @@ type Session struct {
 	StartedBy  string       `json:"startedBy,omitempty"`
 	Started    time.Time    `json:"started"`
 	Ended      time.Time    `json:"ended"`
+	// Finished is the work it did to its end, while its row stays in the
+	// Agents tree.
+	Finished *session.Finish `json:"finished,omitempty"`
 }
 
 // Info is the session as it was while it lived, without what its agent did.
 func (s Session) Info() session.Info {
-	return session.Info{ID: s.ID, Kind: s.Kind, Dir: s.Dir, Name: s.Name, Title: s.Title, KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, StartedBy: s.StartedBy, Started: s.Started}
+	return session.Info{ID: s.ID, Kind: s.Kind, Dir: s.Dir, Name: s.Name, Title: s.Title, KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, StartedBy: s.StartedBy, Started: s.Started, Finished: s.Finished}
 }
 
 // Move is one move of a request thread.
@@ -64,6 +68,9 @@ type kept struct {
 // has no file.
 type Log struct {
 	Now func() time.Time // the clock; time.Now when nil
+	// OnChange, when set, runs after the rows of the finished sessions changed.
+	// It must not block.
+	OnChange func()
 
 	mu   sync.Mutex
 	path string
@@ -85,14 +92,27 @@ func Open(path string) (*Log, error) {
 	return l, nil
 }
 
-// Ended keeps a session whose program ended.
+// Ended keeps a session whose program ended. One that finished its work has a
+// row from now on.
 func (l *Log) Ended(s session.Info) {
+	if endsRows(s) {
+		l.takeAway(func(of Session) bool { return of.StartedBy == s.ID })
+	}
 	l.mu.Lock()
-	defer l.mu.Unlock()
 	l.kept.Sessions = append(l.kept.Sessions, Session{
-		ID: s.ID, Kind: s.Kind, Dir: s.Dir, Name: s.Name, Title: s.Title, KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, StartedBy: s.StartedBy, Started: s.Started, Ended: l.time(),
+		ID: s.ID, Kind: s.Kind, Dir: s.Dir, Name: s.Name, Title: s.Title, KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, StartedBy: s.StartedBy, Started: s.Started, Ended: l.time(), Finished: s.Finished,
 	})
 	l.save()
+	l.mu.Unlock()
+	if s.Finished != nil {
+		l.changed()
+	}
+}
+
+func (l *Log) changed() {
+	if l.OnChange != nil {
+		l.OnChange()
+	}
 }
 
 // Saw keeps the moves that the threads, as kalfa lists them, show and that the

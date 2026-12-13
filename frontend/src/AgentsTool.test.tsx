@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { AgentsTool, foldersGroup, hasRow } from "./AgentsTool";
-import type { AgentsTree, Core, Session, WaitingResult } from "./core";
-import { result, session, shell } from "./fixtures";
+import type { AgentsTree, Core, FinishedSession, Session, WaitingResult } from "./core";
+import { finished, result, session, shell } from "./fixtures";
 import type { FrameOf } from "./Slots";
 import { treeView } from "./tree";
 import { TreeCard, type CardOf } from "./TreeCard";
@@ -29,12 +29,12 @@ const tree: AgentsTree = {
   folders: [{ id: "f", started: [] }], activity: [], readAt: "", problems: ["a thread file is bad"], errors: [],
 };
 
-const html = (t: AgentsTree | null, folded: string[] = [], current: string | null = null, error = "", more: { live?: Session[]; results?: WaitingResult[]; renaming?: string; opening?: string[] } = {}) =>
+const html = (t: AgentsTree | null, folded: string[] = [], current: string | null = null, error = "", more: { live?: Session[]; finished?: FinishedSession[]; results?: WaitingResult[]; renaming?: string; opening?: string[] } = {}) =>
   renderToStaticMarkup(
     <AgentsTool
-      frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} openNotes={2} onPlace={nothing} current={current} folded={new Set(folded)} onFolded={nothing}
-      wantsKeys={false} onKeysTaken={nothing} onLeave={nothing} onSession={nothing} onOpenAgent={nothing} opening={new Set(more.opening)}
-      renaming={more.renaming ?? null} onRenamed={nothing} onMenu={nothing} onRepository={nothing} onProjects={nothing} onRefresh={nothing}
+      frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live, more.finished)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} openNotes={2} onPlace={nothing} current={current} folded={new Set(folded)} onFolded={nothing}
+      wantsKeys={false} onKeysTaken={nothing} onLeave={nothing} onSession={nothing} onFinished={nothing} onTakeAway={nothing} onOpenAgent={nothing} opening={new Set(more.opening)}
+      renaming={more.renaming ?? null} onRenamed={nothing} onMenu={nothing} onFinishedMenu={nothing} onRepository={nothing} onProjects={nothing} onRefresh={nothing}
     />,
   );
 /** The texts on the screen, in their order. */
@@ -72,6 +72,19 @@ describe("the Agents tree", () => {
     expect(waiting("m", "draft").join("|")).toContain("Mail reports|prompt waits");
     expect(waiting("y", "draft").join("|")).toContain("Old grafana|prompt waits");
     expect(waiting("m", "turn")).not.toContain("prompt waits");
+  });
+
+  test("a worker that finished keeps its row: what came of it and when, with nothing that asks", () => {
+    const w = finished("w@infra", { title: "DMARC reports", ended: new Date().toISOString(), finished: { task: "dmarc", text: "merged, <i>all</i> green" } });
+    const h = html(tree, [], null, "", { live: live.filter((s) => s.id !== "w"), finished: [w] });
+    const row = /<button(?:(?!<button).)*data-finished="w".*?<\/button>/.exec(h)![0];
+    expect(says(row)).toEqual(["DMARC reports", "merged, &lt;i&gt;all&lt;/i&gt; green", expect.stringMatching(/^\d\d:\d\d$/)]);
+    expect(row).toContain('aria-label="finished"');
+    expect(row).toMatch(/class="gr finished"/);
+    expect(row).not.toContain('class="state');
+    expect(says(h)).not.toContain("1 waits");
+    expect(html(tree, [], null, "", { live: live.filter((s) => s.id !== "w") })).not.toContain("data-finished");
+    expect(html(tree, [], null, "", { finished: [{ ...w, ended: "2026-12-01T12:00:00Z" }], live: live.filter((s) => s.id !== "w") })).toContain(">1 Dec<");
   });
 
   describe("a result that waits", () => {
@@ -200,14 +213,14 @@ describe("the Agents tree", () => {
 
 test("the card says how many prompts wait, why, and how the first one starts", () => {
   const row = { session: { ...live[0], waiting: { count: 2, reason: "draft" as const, first: "kalfa worker result" } }, node: { id: "m", started: [] }, end: "", done: false };
-  const text = says(renderToStaticMarkup(<TreeCard id="c" of={{ row }} at={{ top: 0 } as DOMRect} core={core} tree={tree} live={live} results={[]} home="/home/me" />)).join(" ");
+  const text = says(renderToStaticMarkup(<TreeCard id="c" of={{ row }} at={{} as HTMLElement} core={core} tree={tree} live={live} results={[]} home="/home/me" />)).join(" ");
   expect(text).toContain("Prompts 2 prompts wait: your text is not sent kalfa worker result");
 });
 
 test("the card names the results that wait for the session, as text", () => {
   const row = { session: live[0], node: { id: "m", started: [] }, end: "", done: false };
   const results = [result("a@infra:m", { text: "<b>dmarc</b> closed" }), result("b@infra:m", { seen: true }), result("c@infra:y")];
-  const h = renderToStaticMarkup(<TreeCard id="c" of={{ row }} at={{ top: 0 } as DOMRect} core={core} tree={tree} live={live} results={results} home="/home/me" />);
+  const h = renderToStaticMarkup(<TreeCard id="c" of={{ row }} at={{} as HTMLElement} core={core} tree={tree} live={live} results={results} home="/home/me" />);
   expect(h).toContain("&lt;b&gt;dmarc&lt;/b&gt; closed\nresult b</span>");
   expect(says(h).join(" ")).toContain("Results 2 results wait: your next prompt brings them");
 });
@@ -218,7 +231,20 @@ test("the card of a worker names who started it, what it does and what it used",
     status: { state: "waiting", since: "", detail: "Bash" }, tool: { name: "Bash", detail: "make check", since: "" }, subagents: [{ id: "s", type: "Explore", task: "reads", started: "" }],
   };
   const of: CardOf = { row: { session: worker, node: { id: "w", role: "worker", started: [], task: { id: "t", goal: "read the reports", status: "open", record: "/r/t.md", updated: "", sectionTitles: ["the mailbox"] } }, end: "", done: false } };
-  const h = renderToStaticMarkup(<TreeCard id="c" of={of} at={{ top: 0 } as DOMRect} core={core} tree={tree} live={live} results={[]} home="/home/me" />);
+  const h = renderToStaticMarkup(<TreeCard id="c" of={of} at={{} as HTMLElement} core={core} tree={tree} live={live} results={[]} home="/home/me" />);
   const text = says(h).join(" ");
   for (const part of ["Started by infra's main session : Mail reports", "Checkout /p/infra , main", "Task read the reports last Section: the mailbox", "Now waits for you: Bash make check", "Changes …", "it wrote 2 files", "Model Opus 5.5 , high effort", "Context 104k tokens , 13%", "Subagents Explore: reads"]) expect(text).toContain(part);
+});
+
+test("the card of a finished worker says what came of it, when, and where the result is", () => {
+  const card = (more: Partial<FinishedSession>, task?: string) => {
+    const f = finished("w@infra", { title: "DMARC reports", kalfaAgent: "infra", startedBy: "m", for: "m", ended: new Date(Date.now() - 6 * 60_000).toISOString(), finished: { task: "dmarc", text: "merged" }, ...more });
+    const node = { id: "w", role: "worker" as const, started: [], ...(task ? { task: { id: "dmarc", goal: task, status: "closed" as const, record: "/r/t.md", updated: "" } } : {}) };
+    return says(renderToStaticMarkup(<TreeCard id="c" of={{ row: { session: f, node, end: "", done: false, finished: f } }} at={{} as HTMLElement} core={core} tree={tree} live={live} results={[]} home="/home/me" />)).join(" ");
+  };
+  const text = card({}, "read the reports");
+  expect(text).toMatch(/Result merged Finished .+ , 6 min ago Result is in infra's main session : Mail reports Checkout \/p\/infra , main Task read the reports$/);
+  expect(card({})).toContain("Task dmarc");
+  expect(card({ startedBy: "gone" })).toContain("Started by a session that ended");
+  expect(card({ for: undefined })).toContain("Result is in no session now; a click starts infra's main session");
 });

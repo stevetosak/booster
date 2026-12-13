@@ -15,6 +15,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/stevetosak/booster/internal/activity"
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/feed"
@@ -61,6 +62,11 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	if err != nil {
 		t.Fatal(err)
 	}
+	past, err := activity.Open(filepath.Join(dir, "activity.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	past.OnChange = func() { changed() }
 	var host *ptyhost.Host
 	host = ptyhost.New(ptyhost.Options{
 		Programs: map[session.Kind]ptyhost.Program{
@@ -76,6 +82,7 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 		},
 		Env:      os.Environ(),
 		OnChange: func() { changed() },
+		OnEnd:    func(info session.Info, _ bool) { past.Ended(info) },
 		OnPrompt: func(id string) {
 			if err := waiting.Given(id, host.List()); err != nil {
 				t.Error(err)
@@ -101,14 +108,14 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 		t.Fatal(err)
 	}
 	t.Cleanup(themes.Close)
-	f := feed.New(feed.Sources{Sessions: host.List, Projects: projects.Overview, Notes: store.List, Results: waiting.Waiting, Limits: host.Limits})
+	f := feed.New(feed.Sources{Sessions: host.List, Finished: past.Finished, Projects: projects.Overview, Notes: store.List, Results: waiting.Waiting, Limits: host.Limits})
 	changed = f.Changed
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	go f.Run(ctx)
 	cfg := Config{
-		Paths: p, Backend: host, PageOrigin: testOrigin, Projects: projects, Feed: f, Notes: store, Results: waiting, Recent: recents, Settings: prefs, Themes: themes, ConfigDir: dir, Focus: focus,
-		Board: board.New(board.Sources{Kalfa: &kalfa.Client{Command: fakeKalfa(t, dir)}, Projects: projects.Overview, Sessions: host.List, Home: dir}),
+		Paths: p, Backend: host, PageOrigin: testOrigin, Projects: projects, Feed: f, Notes: store, Results: waiting, Past: past, Recent: recents, Settings: prefs, Themes: themes, ConfigDir: dir, Focus: focus,
+		Board: board.New(board.Sources{Kalfa: &kalfa.Client{Command: fakeKalfa(t, dir)}, Projects: projects.Overview, Sessions: host.List, Home: dir, Past: past}),
 	}
 	for _, change := range set {
 		change(&cfg)

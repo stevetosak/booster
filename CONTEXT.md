@@ -27,15 +27,19 @@ The named owner of one repository, its store, in kalfa's Agent registry (kalfa's
 _Avoid_: Agent alone (an Agent session is meant), owner
 
 **Agents tree**:
-The view that groups the sessions by the kalfa Agent they work for, with the Agent's main session as the group's header and a line that shows which session started which.
+The view that groups the sessions by the kalfa Agent they work for, with the Agent's main session as the group's header and a line that shows which session started which. A finished session keeps its place in it for a while.
 _Avoid_: rail (the Projects view), Sessions view (its old name), graph (a later place on the Board)
 
 **Request thread**:
 One request from a kalfa Agent to another, with the messages that follow it (a question back, an answer), kept by kalfa; live while it is open, taken, asked back or answered. booster shows each live one in the Agents tree, under the Agent that received it and as a line under the orchestrator that sent it, and nudges an Agent that has not taken its own.
 _Avoid_: brief, ticket, message (one entry of a thread is meant)
 
+**Finished session**:
+An Agent session that ended because its work, a kalfa Task, is done, as the close that ended it said. Its row stays in the Agents tree, with one line on what came of the work, until the Operator has seen the result in the session that got it or takes the row away. One that the Operator closed or that crashed is none.
+_Avoid_: closed session, done (a session that closed its Task and still lives)
+
 **Waiting result**:
-The result of a worker or of a request that kalfa keeps for the Agent session that started the work, or for the kalfa Agent's main session when that one does not live, and gives with the Operator's next prompt there. booster keeps one line of it, to say that it waits.
+The result of a worker, an orchestrator or a request that no Agent session took. A result normally comes as a prompt of its own to the session that started the work, else to the kalfa Agent's main session; when none lives or the prompt is refused, kalfa keeps it and gives it with the Operator's next prompt there. booster keeps one line of it, to say that it waits.
 _Avoid_: notification (which only tells of it), prompt that waits (a text the agent has not got yet)
 
 **Agent state**:

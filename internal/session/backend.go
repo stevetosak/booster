@@ -6,12 +6,14 @@ package session
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 	"unicode"
 
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/agentwork"
+	"github.com/stevetosak/booster/internal/oneline"
 )
 
 // Kind names a program the core may start. A client names a kind, never a
@@ -86,6 +88,36 @@ type Info struct {
 	// none does. In the Info of a session that ended they are the ones it
 	// never got.
 	Waiting *Waiting `json:"waiting,omitempty"`
+	// Finished is the work of a session that ended because it was done (see
+	// Backend.CloseWhenIdle); nil while a session lives, and for one that ended
+	// for another reason.
+	Finished *Finish `json:"finished,omitempty"`
+}
+
+// Finish is the work that a session did to its end.
+type Finish struct {
+	Task string `json:"task"` // the id of its kalfa Task
+	Text string `json:"text"` // what came of it, on one line
+}
+
+const (
+	// maxTask is how many characters the id of a Task may have, and
+	// maxFinishText those of the line of text.
+	maxTask       = 200
+	maxFinishText = 300
+)
+
+// Clean is f with each field on one line and the text cut when it is too long;
+// ErrBadFinish when one of them says nothing.
+func (f Finish) Clean() (Finish, error) {
+	f = Finish{Task: oneline.Of(f.Task, maxTask), Text: oneline.Of(f.Text, maxFinishText)}
+	switch {
+	case f.Task == "":
+		return Finish{}, fmt.Errorf("%w: it names no Task", ErrBadFinish)
+	case f.Text == "":
+		return Finish{}, fmt.Errorf("%w: it has no text", ErrBadFinish)
+	}
+	return f, nil
 }
 
 // Waiting are the prompts that wait in a session (see Prompt.WhenIdle).
@@ -172,7 +204,12 @@ type Backend interface {
 	// after the prompts that wait in it (see Prompt's WhenIdle); at once for a
 	// program that is no agent or an agent that is ready now. Delivery.Queued
 	// says it waits.
-	CloseWhenIdle(id string) (Delivery, error)
+	//
+	// finished, when it is not nil, says that the work of the session's agent
+	// is done. Only this close makes it a finished session (Info.Finished): one
+	// that ends before it, by Close or by itself, is none, and neither is one
+	// that the next core starts again, since a close that waits is not kept.
+	CloseWhenIdle(id string, finished *Finish) (Delivery, error)
 	// Shutdown ends every session.
 	Shutdown()
 }
@@ -254,6 +291,9 @@ var (
 	// ErrBadAgent refuses a kalfa Agent or role that is malformed, or one
 	// for a program that is no agent.
 	ErrBadAgent = errors.New("bad kalfa Agent")
+	// ErrBadFinish refuses a Finish that says nothing, or one of a program that
+	// is no agent.
+	ErrBadFinish = errors.New("bad finish")
 	// ErrBadReport refuses a report that is malformed or from no agent.
 	ErrBadReport = errors.New("bad agent report")
 	// ErrEnded closes an Attachment whose program ended.

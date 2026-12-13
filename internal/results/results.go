@@ -1,8 +1,9 @@
-// Package results keeps the results that wait: the work of a kalfa Agent that
-// ended (a worker's Task, a request), and that kalfa gives to a session the
-// Operator talks to with their next prompt there (kalfa's ADR 0005). kalfa
-// keeps the result itself; booster keeps one line of it, to tell the Operator
-// that it waits.
+// Package results keeps the results that wait. The result of a kalfa Agent's
+// work that ended (a worker's or an orchestrator's Task, a request) is a prompt
+// of its own, which kalfa types through the host's queue (kalfa's ADR 0005).
+// Only one that no session took, since none lived or the prompt was refused,
+// waits: kalfa keeps it and gives it with the Operator's next prompt. booster
+// keeps one line of it, to tell the Operator that it waits.
 //
 // A result is for the session that started the work. When that one does not
 // live it is for the Agent's main session, the live one or the next one that
@@ -18,13 +19,12 @@ import (
 	"log"
 	"os"
 	"slices"
-	"strings"
 	"sync"
 	"time"
-	"unicode"
 
 	"github.com/stevetosak/booster/internal/jsonfile"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/oneline"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -66,17 +66,25 @@ type Waiting struct {
 	Seen bool `json:"seen"`
 }
 
-// waiting finds the one that gets r: the session it names, else the first main
-// session of its Agent. No agent listens in a shell.
+// For finds the live session that gets a result of an Agent's work, as kalfa
+// does: the one that started the work, else the first main session of the
+// Agent; "" while none lives. main says that the Agent's main session gets it,
+// also one that is yet to start. No agent listens in a shell.
+func For(agent, starter string, live []session.Info) (id string, main bool) {
+	isMain := func(s session.Info) bool { return s.KalfaAgent == agent && s.KalfaRole == kalfa.RoleMain }
+	if i := slices.IndexFunc(live, isMain); i >= 0 {
+		id = live[i].ID
+	}
+	if starter != "" && starter != id && slices.ContainsFunc(live, func(s session.Info) bool { return s.ID == starter && s.Kind != session.KindShell }) {
+		return starter, false
+	}
+	return id, true
+}
+
+// waiting is r with the one that gets it.
 func (r Result) waiting(live []session.Info) Waiting {
-	w := Waiting{ID: r.ID, Agent: r.Agent, Main: true, Text: r.Text}
-	i := slices.IndexFunc(live, func(s session.Info) bool { return s.KalfaAgent == r.Agent && s.KalfaRole == kalfa.RoleMain })
-	if i >= 0 {
-		w.Session = live[i].ID
-	}
-	if r.Session != "" && r.Session != w.Session && slices.ContainsFunc(live, func(s session.Info) bool { return s.ID == r.Session && s.Kind != session.KindShell }) {
-		w.Session, w.Main = r.Session, false
-	}
+	w := Waiting{ID: r.ID, Agent: r.Agent, Text: r.Text}
+	w.Session, w.Main = For(r.Agent, r.Session, live)
 	w.Seen = w.Session != "" && w.Session == r.SeenIn
 	return w
 }
@@ -126,7 +134,7 @@ func (s *Store) Add(agent, session, text string) error {
 	if err := kalfa.CheckAgent(agent, ""); err != nil {
 		return fmt.Errorf("%w: %v", ErrInvalid, err)
 	}
-	r := Result{ID: newID(), Agent: agent, Session: session, Text: oneLine(text), At: s.now()}
+	r := Result{ID: newID(), Agent: agent, Session: session, Text: oneline.Of(text, maxText), At: s.now()}
 	if r.Text == "" {
 		return fmt.Errorf("%w: it has no text", ErrInvalid)
 	}
@@ -195,15 +203,6 @@ func (s *Store) kept(all []Result) []Result {
 		}
 	}
 	return out
-}
-
-// oneLine makes one printable line of at most maxText characters.
-func oneLine(text string) string {
-	line := strings.Join(strings.FieldsFunc(text, func(r rune) bool { return unicode.IsSpace(r) || !unicode.IsPrint(r) }), " ")
-	if r := []rune(line); len(r) > maxText {
-		line = strings.TrimSpace(string(r[:maxText-1])) + "…"
-	}
-	return line
 }
 
 func newID() string {
