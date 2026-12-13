@@ -53,9 +53,15 @@ func TestFolders(t *testing.T) {
 			t.Errorf("%s: %s, %s, %s", c.name, i.RuntimeDir(), state, config)
 		}
 	}
-	t.Setenv("XDG_STATE_HOME", "relative")
 	t.Setenv("HOME", "/home/op")
-	if state, _ := (Instance{Name: Main}).StateDir(); state != "/home/op/.local/state/booster" {
-		t.Errorf("a relative XDG_STATE_HOME: %s", state)
+	for _, base := range []string{"relative", ""} {
+		t.Setenv("XDG_STATE_HOME", base)
+		t.Setenv("XDG_CONFIG_HOME", base)
+		i := Instance{Name: Main}
+		state, _ := i.StateDir()
+		config, _ := i.ConfigDir()
+		if state != "/home/op/.local/state/booster" || config != "/home/op/.config/booster" {
+			t.Errorf("the XDG folders %q: %s, %s", base, state, config)
+		}
 	}
 }

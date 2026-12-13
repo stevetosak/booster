@@ -5,7 +5,7 @@ import type { Row } from "./everywhere";
 import { session } from "./fixtures";
 import { RowText } from "./SearchEverywhere";
 import { Transcript, Turns } from "./Transcript";
-import { queryMarks, turnText } from "./transcript";
+import { queryMarks, turnText } from "./transcriptText";
 
 const writer = { ...session("a@p:idle"), title: "Three themes" };
 const turns: TranscriptTurn[] = [

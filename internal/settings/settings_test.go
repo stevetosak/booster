@@ -226,11 +226,16 @@ func TestOwnWriteSendsOneState(t *testing.T) {
 	quiet(t, states) // the watch sees the write, and the same content
 }
 
+// The file is there before the watch starts: on macOS the watch compares lists
+// of the folder, so a file that comes and goes between two lists is not seen.
 func TestRemovedFileIsEmpty(t *testing.T) {
-	s, path := open(t)
-	if err := s.Set("layout", json.RawMessage(layout)); err != nil {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	write(t, path, `{"layout":`+layout+`}`)
+	s, err := Open(path)
+	if err != nil {
 		t.Fatal(err)
 	}
+	defer s.Close()
 	states, stop := s.Subscribe()
 	defer stop()
 	next(t, states)

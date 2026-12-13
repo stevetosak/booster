@@ -11,9 +11,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
+
+	"github.com/stevetosak/booster/internal/proctest"
 )
 
 func TestFrameRoundTrip(t *testing.T) {
@@ -200,28 +201,12 @@ func TestCloseEndsTheGroup(t *testing.T) {
 	if took := time.Since(start); took > grace+2*time.Second {
 		t.Errorf("Close took %s", took)
 	}
-	// The killed child is a zombie until its new parent reaps it.
-	for deadline := time.Now().Add(2 * time.Second); running(child); time.Sleep(20 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatalf("the server's child %d still runs", child)
-		}
+	if !proctest.Gone(t, child, 2*time.Second) {
+		t.Fatalf("the server's child %d still runs", child)
 	}
 	if _, err := pool.Start(pool.languages[0], dir); !errors.Is(err, ErrClosed) {
 		t.Errorf("Start after Close: %v, want ErrClosed", err)
 	}
-}
-
-// running reports whether the process pid runs: it exists and is no zombie.
-func running(pid int) bool {
-	if syscall.Kill(pid, 0) != nil {
-		return false
-	}
-	stat, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
-	if err != nil {
-		return false
-	}
-	_, after, _ := strings.Cut(string(stat), ") ")
-	return !strings.HasPrefix(after, "Z")
 }
 
 func TestNotInstalled(t *testing.T) {

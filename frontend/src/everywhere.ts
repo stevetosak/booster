@@ -14,7 +14,7 @@ import { fileFields, matchItems, type Fields, type Marks, type Mode } from "./ma
 import { groupSummary, sessionState, tabTitle, type Group } from "./model";
 import { closedAt } from "./notes";
 import type { SettingDef } from "./settingDefs";
-import { turnText } from "./transcript";
+import { turnText } from "./transcriptText";
 
 export type Scope = "all" | "projects" | "files" | "symbols" | "sessions" | "notes" | "settings" | "actions" | "output";
 

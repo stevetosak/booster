@@ -6,9 +6,12 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stevetosak/booster/internal/proctest"
 )
 
 // fake is a kalfa that runs script in place of the real one.
@@ -273,19 +276,7 @@ func TestAHungKalfaEndsWithItsChildren(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !gone(strings.TrimSpace(string(b))) {
+	if child, err := strconv.Atoi(strings.TrimSpace(string(b))); err != nil || !proctest.Gone(t, child, time.Second) {
 		t.Error("the hung kalfa's child still runs")
 	}
-}
-
-// gone reports whether the process ends within a second; a zombie counts.
-func gone(pid string) bool {
-	for range 50 {
-		stat, err := os.ReadFile("/proc/" + pid + "/stat")
-		if err != nil || strings.Contains(string(stat), ") Z ") {
-			return true
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	return false
 }

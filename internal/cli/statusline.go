@@ -58,13 +58,12 @@ func reportStatus(status agents.ClaudeStatus, socket, id string) {
 }
 
 // setStdin makes input this process's stdin, for the program it becomes: in a
-// file in memory, since no goroutine is left then to fill a pipe.
+// file with no name, since no goroutine is left then to fill a pipe.
 func setStdin(input []byte) error {
-	fd, err := unix.MemfdCreate("statusline", unix.MFD_CLOEXEC)
+	f, err := namelessFile()
 	if err != nil {
 		return err
 	}
-	f := os.NewFile(uintptr(fd), "statusline")
 	defer f.Close()
 	if _, err := f.Write(input); err != nil {
 		return err
@@ -72,5 +71,5 @@ func setStdin(input []byte) error {
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return err
 	}
-	return unix.Dup3(fd, 0, 0) // the copy stays open over the exec
+	return dupStdin(int(f.Fd())) // the copy stays open over the exec
 }

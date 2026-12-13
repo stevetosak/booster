@@ -57,7 +57,8 @@ func (i Instance) folder() string {
 // class and its notifications.
 func (i Instance) AppName() string { return i.folder() }
 
-// CoreUnit is the name of the systemd user service the core runs as.
+// CoreUnit is the name of the systemd user service the core runs as, where
+// there is a systemd.
 func (i Instance) CoreUnit() string { return i.folder() + "-core" }
 
 // ChildEnv is what the programs that the instance's core starts get on top of
@@ -74,35 +75,41 @@ func (i Instance) ChildEnv() []string {
 }
 
 // RuntimeDir holds the core's socket, lock, core.json and core.log: in
-// $XDG_RUNTIME_DIR, which only the user can enter, else a per-user folder in
-// the temp folder.
+// $XDG_RUNTIME_DIR, which only the user can enter, else where the platform has
+// a place for them (ownRuntimeDir).
 func (i Instance) RuntimeDir() string {
 	if base := os.Getenv("XDG_RUNTIME_DIR"); filepath.IsAbs(base) {
 		return filepath.Join(base, i.folder())
 	}
+	return i.ownRuntimeDir()
+}
+
+// tempRuntimeDir is a per-user folder in the temp folder.
+func (i Instance) tempRuntimeDir() string {
 	return filepath.Join(os.TempDir(), fmt.Sprintf("%s-%d", i.folder(), os.Getuid()))
 }
 
 // StateDir holds what outlives a reboot but is not configuration (the
 // session list): $XDG_STATE_HOME, else ~/.local/state.
-func (i Instance) StateDir() (string, error) {
-	base := os.Getenv("XDG_STATE_HOME")
-	if !filepath.IsAbs(base) {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
-		}
-		base = filepath.Join(home, ".local", "state")
-	}
-	return filepath.Join(base, i.folder()), nil
-}
+func (i Instance) StateDir() (string, error) { return i.dirIn("XDG_STATE_HOME", ".local", "state") }
 
-// ConfigDir holds the Operator's configuration (the Project list):
-// $XDG_CONFIG_HOME, else ~/.config.
-func (i Instance) ConfigDir() (string, error) {
-	base, err := os.UserConfigDir()
+// ConfigDir holds the Operator's configuration (the Project list, the settings
+// and the themes): $XDG_CONFIG_HOME, else ~/.config. It is the same on macOS,
+// where os.UserConfigDir names ~/Library/Application Support: these are files
+// that the Operator edits by hand and carries between machines, and the tools
+// beside booster (git, gh, kalfa) keep theirs in ~/.config there too.
+func (i Instance) ConfigDir() (string, error) { return i.dirIn("XDG_CONFIG_HOME", ".config") }
+
+// dirIn is the instance's folder in the XDG base folder that the variable name
+// gives, else in the one at home below the home folder. The XDG specification
+// has a relative path ignored.
+func (i Instance) dirIn(name string, home ...string) (string, error) {
+	if base := os.Getenv(name); filepath.IsAbs(base) {
+		return filepath.Join(base, i.folder()), nil
+	}
+	base, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(base, i.folder()), nil
+	return filepath.Join(base, filepath.Join(home...), i.folder()), nil
 }

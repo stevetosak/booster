@@ -2,6 +2,7 @@ package ptyhost
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -9,6 +10,7 @@ import (
 	"github.com/charmbracelet/x/vt"
 
 	"github.com/stevetosak/booster/internal/session"
+	"github.com/stevetosak/booster/internal/shellenv"
 )
 
 func newTestHost(t *testing.T, script string) (*Host, session.Info) {
@@ -189,5 +191,18 @@ func TestChildEnvDropsIdentity(t *testing.T) {
 		if !strings.Contains(got, kept) {
 			t.Errorf("%s is missing: %s", kept, got)
 		}
+	}
+}
+
+// TestChildEnvNamesALocale: only where the environment names none, and only on
+// a system whose desktop gives an app none.
+func TestChildEnvNamesALocale(t *testing.T) {
+	for _, named := range []string{"LANG=de_DE.UTF-8", "LC_CTYPE=C.UTF-8", "LC_ALL=C"} {
+		if env := childEnv([]string{"PATH=/bin", named}); !slices.Contains(env, named) || named != "LANG=de_DE.UTF-8" && shellenv.Get(env, "LANG") != "" {
+			t.Errorf("%s: %q", named, env)
+		}
+	}
+	if got := shellenv.Get(childEnv([]string{"PATH=/bin", "LANG="}), "LANG"); got != defaultLang {
+		t.Errorf("with no locale: LANG=%q, want %q", got, defaultLang)
 	}
 }

@@ -8,15 +8,17 @@ plan is in [docs/plan.md](docs/plan.md), the choice of each layer in
 
 ## Build and run
 
-The build needs Go 1.26, Node 24 and, on Ubuntu 22.04, the GTK3 and WebKitGTK
-4.1 headers (`libgtk-3-dev libwebkit2gtk-4.1-dev`): Wails' default GTK4
-backend needs GTK 4.10 or later. The core runs ripgrep (`rg`) for the files of
+booster runs on Linux and on macOS; what differs on a Mac, its prerequisites
+and its install are in [macOS](#macos). The build needs Go 1.26, Node 24 and, on
+Ubuntu 22.04, the GTK3 and WebKitGTK 4.1 headers
+(`libgtk-3-dev libwebkit2gtk-4.1-dev`): Wails' default GTK4 backend needs GTK
+4.10 or later. The core runs ripgrep (`rg`) for the files of
 Search Everywhere and for find in files; without it, those two say so and the
 rest works.
 
 ```sh
 make            # bin/booster, the dev instance: the page built and embedded, the GTK3 window
-make install    # ~/.local/bin/booster, the main instance: the daily booster, with its desktop entry
+make install    # ~/.local/bin/booster, the main instance: the daily booster, with its desktop entry (on macOS also an app)
 make check      # gofmt, go vet, the race tests and the page's tests (Vitest)
 ```
 
@@ -35,7 +37,7 @@ while the old one's unit still runs (a core that stops keeps it until its
 process ends): systemd-run refuses a unit name in use, and the fork that
 would follow puts the core in the window's cgroup.
 
-The core runs as its own systemd user service, `booster-core` (another
+On Linux the core runs as its own systemd user service, `booster-core` (another
 instance's is `booster-<instance>-core`), started with `systemd-run --user` and
 the window's environment. So the core and the agents are not in the cgroup of
 the program that started the window, which may end every process in it: GNOME
@@ -314,7 +316,7 @@ the same with a Cyrillic layout; every other key goes to the program.
 Ctrl and a click open a link in the browser (`http` and `https` only). A
 program may set the clipboard with OSC 52 and may not read it.
 
-The core notifies over D-Bus when an agent starts to wait for the Operator,
+On Linux the core notifies over D-Bus when an agent starts to wait for the Operator,
 with a sound, and when its turn ends or a result waits (see Results that wait),
 without one, unless the window has the focus on that session. A state must hold
 for a second to be told. A click on the notification opens the session, and the
@@ -322,7 +324,8 @@ notification goes when the session is looked at or goes on.
 
 The main instance's folders are named `booster`, another instance's
 `booster-<instance>`. The core's socket, `core.json` (its TCP address and
-token) and `core.log` are in `$XDG_RUNTIME_DIR/booster`. The core keeps the
+token) and `core.log` are in `$XDG_RUNTIME_DIR/booster` (on macOS in
+`~/.local/state/booster/run`). The core keeps the
 Projects in `$XDG_CONFIG_HOME/booster/projects.json` (each name and main
 checkout, and when the import last ran) and reads it again on each request,
 so an edit by hand counts at once. The worktrees come from `git worktree list`, and each
@@ -372,8 +375,57 @@ says so; a window that closes ends nothing, and the next one shows each shell's
 screen as it was. The window asks for a shell with `perCheckout` in `POST /api/sessions`: the
 core then answers the shell that runs in that folder's checkout, the first one
 started, and starts one only when none does. Before it ends a shell it reads
-`GET /api/sessions/{id}/commands`, which the core answers from `/proc` at that
-moment; `booster close` and `booster stop` ask nothing.
+`GET /api/sessions/{id}/commands`, which the core answers from the system's
+processes at that moment; `booster close` and `booster stop` ask nothing.
+
+### macOS
+
+The build needs Xcode's command line tools (clang, git, make and codesign), Go
+1.26 or later, Node 24 or later, and ripgrep:
+
+```sh
+xcode-select --install
+brew install go node ripgrep
+```
+
+Then, from a clone of this repository:
+
+```sh
+make install    # ~/Applications/booster.app, and the command ~/.local/bin/booster
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zprofile   # once: macOS does not have this folder on the PATH
+```
+
+booster opens from Spotlight, from Finder or with `booster` in a new terminal.
+An update is `git pull`, `make install` and `booster stop`: an open window then
+starts the new core, and it shows the new page once it was closed and opened
+again.
+
+The app is signed ad hoc, which needs no Apple Developer account and is meant for
+the Mac that built it: macOS stops such an app when it was downloaded. The
+signature names the exact build, so after an update macOS may ask again whether
+booster may read a folder such as Documents. `make install` replaces the whole
+app, and the command is a small script, since a program started through a link
+does not know that it is in an app. CI builds, installs and opens it on macOS 26
+on Apple silicon; other versions are not tested.
+
+What differs from Linux:
+
+- The core is a process of its own session, not a service. It and its sessions
+  live on when the window closes, when the app quits and when the terminal that
+  started it closes; a restart of the Mac ends them, and the next window starts
+  the sessions again.
+- The folders are the same as on Linux, `~/.config/booster` and
+  `~/.local/state/booster`, not `~/Library`. An app does not see a variable that
+  only a shell's start-up file sets, so with `XDG_CONFIG_HOME` or
+  `XDG_STATE_HOME` in `~/.zshrc` the app and the command would use different
+  folders.
+- The `PATH` of the sessions is the login shell's, as for any core that no
+  terminal started, so `claude`, `pi`, `kalfa` and `node` must be on it.
+- There are no desktop notifications yet; the window marks what waits. The keys
+  are those of Linux, with Ctrl. Cmd+Q ends the window without the save that
+  closing it does.
+- The watch of a folder opens each file in it, so a very large folder in the
+  code room is shown but not watched, and `core.log` says so.
 
 ### The cards
 
@@ -691,7 +743,7 @@ The feed has the rows as `finished`, each a session with its `finished` (`task`,
 | `internal/activity` | What the Activity feed needs and nothing else keeps: the sessions that ended and the moves of the request threads; and which finished sessions keep their row in the Agents tree |
 | `internal/attention` | What the Operator is told, and when |
 | `internal/results` | The results of the kalfa Agents' work that no session took and that wait for the Operator's next prompt, and which session gets a result |
-| `internal/desktop` | The desktop notifications, over D-Bus |
+| `internal/desktop` | The desktop notifications, over D-Bus; none on macOS yet |
 | `internal/board` | The Overview (the package has its name from before): kalfa's answers kept per Project, joined with the worktrees and the live sessions; the Agents with their sessions and threads, and the Agents tree by who started what |
 | `internal/kalfa` | Runs kalfa and reads its JSON |
 | `internal/keeper` | Starts the main session of a kalfa Agent that the Operator opens, and starts it again when its program ends by itself |
@@ -700,6 +752,8 @@ The feed has the rows as `finished`, each a session with its `finished` (`task`,
 | `internal/transcript` | What the agents said and were told, read and searched in the transcripts that Claude Code and pi keep |
 | `internal/agents` | What makes the agents report: Claude Code's hooks and the tap in front of its status line, pi's extension |
 | `internal/shellenv` | The login shell's environment, for a core the desktop started |
+| `internal/realpath` | A path as git and the system name it: links resolved, and on macOS the case on the disk |
+| `internal/proctest` | What processes run, for tests |
 | `internal/gittest` | Git repositories for tests, with git cut off from the user's configuration |
 | `internal/instance` | The instance and its runtime, state and config folders |
 | `internal/jsonfile` | Small JSON files, written whole |
@@ -710,8 +764,8 @@ The feed has the rows as `finished`, each a session with its `finished` (`task`,
 | `internal/session/ptyhost` | The PTY session host: each program on its own PTY, its output fed to an emulator (`charmbracelet/x/vt`) so a window that attaches later gets the screen; the saved session list, the resume after a core restart and the main sessions that are to start again; the prompts that wait for an agent's next turn |
 | `internal/window` | The Wails window, one per instance; its page talks to the core directly |
 | `internal/webviewgpu` | Draws the webview on the integrated GPU of a hybrid laptop |
-| `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `model.ts`, `ui.ts`, `keys.ts`, `rail.ts`, `overview.ts`, `tree.ts`, `shells.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
-| `packaging` | The desktop entry and the icon |
+| `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `model.ts`, `ui.ts`, `keys.ts`, `railOrder.ts`, `overview.ts`, `tree.ts`, `shells.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
+| `packaging` | What the Makefile does on each system (`Linux.mk`, `Darwin.mk`), the desktop entry and the icon, and the macOS app with the check that CI runs on it |
 | `spikes` | The platform and session spikes, kept as the record of Parts 1 and 2 |
 
 ## Known gaps

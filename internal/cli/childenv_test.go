@@ -17,6 +17,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/core"
 	"github.com/stevetosak/booster/internal/instance"
+	"github.com/stevetosak/booster/internal/realpath"
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/shellenv"
 )
@@ -158,7 +159,7 @@ func childrenOfACore(t *testing.T, inst string, set bool) map[string][]string {
 	})
 	eventually(t, "the core answers", func() bool { return client.Ping() == nil })
 
-	app := filepath.Join(dir, "app")
+	app := filepath.Join(realpath.Or(dir), "app")            // as git, and so the core, names it
 	if _, err := client.CreateProject(app, ""); err != nil { // git
 		t.Fatal(err)
 	}

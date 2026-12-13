@@ -4,7 +4,7 @@ import type { Core, Session, TranscriptTurn } from "./core";
 import { keepFocus } from "./input";
 import { tabTitle } from "./model";
 import { Marked } from "./popup";
-import { queryMarks, speaker, type TranscriptAt } from "./transcript";
+import { queryMarks, speaker, type TranscriptAt } from "./transcriptText";
 
 interface Props {
   core: Pick<Core, "transcript">;

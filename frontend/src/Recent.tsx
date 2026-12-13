@@ -7,7 +7,7 @@ import { keepFocus, takeKey } from "./input";
 import { kindNames, sessionState, tabTitle } from "./model";
 import { moved, Overlay, useSelectedInView } from "./popup";
 import { ProjectMark } from "./ProjectMark";
-import { changedRows, recentRows, startAt, type Here } from "./recent";
+import { changedRows, recentRows, startAt, type Here } from "./recentRows";
 import { StateMark } from "./StateMark";
 
 /** A file in a checkout of a Project. */

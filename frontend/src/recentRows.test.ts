@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { RecentList, TouchedFile } from "./core";
 import { project, session } from "./fixtures";
-import { changedRows, fileWhere, recentRows, startAt, type RecentRow } from "./recent";
+import { changedRows, fileWhere, recentRows, startAt, type RecentRow } from "./recentRows";
 
 const booster = project("booster", "search");
 const at = (minute: number) => new Date(2026, 11, 2, 10, minute).toISOString();

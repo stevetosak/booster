@@ -33,6 +33,7 @@ import (
 	"github.com/stevetosak/booster/internal/keeper"
 	"github.com/stevetosak/booster/internal/lsp"
 	"github.com/stevetosak/booster/internal/project"
+	"github.com/stevetosak/booster/internal/realpath"
 	"github.com/stevetosak/booster/internal/recent"
 	"github.com/stevetosak/booster/internal/results"
 	"github.com/stevetosak/booster/internal/session"
@@ -57,8 +58,9 @@ func runWindow(e env, args []string) error {
 	if err := parse(flags, args); err != nil {
 		return err
 	}
-	log.Printf("webview GL: EGL vendors %q, DMA-BUF renderer off %q",
-		os.Getenv("__EGL_VENDOR_LIBRARY_FILENAMES"), os.Getenv("WEBKIT_DISABLE_DMABUF_RENDERER"))
+	if gpu := webviewgpu.Choice(); gpu != "" {
+		log.Printf("webview GL: %s", gpu)
+	}
 	self, err := os.Executable()
 	if err != nil {
 		return err
@@ -504,8 +506,5 @@ func homeDir() string {
 	if err != nil {
 		return "/"
 	}
-	if real, err := filepath.EvalSymlinks(home); err == nil {
-		return real
-	}
-	return home
+	return realpath.Or(home)
 }

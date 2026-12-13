@@ -13,6 +13,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/stevetosak/booster/internal/gittest"
 )
 
 // fakeEnv makes the test binary a fake Claude Code, which prints lines of the
@@ -125,7 +127,7 @@ func newAsker(t *testing.T, opts Options) (*Asker, string, string) {
 	opts.Env = []string{fakeEnv + "=1", "ASK_FAKE_LOG=" + log, "PATH=" + os.Getenv("PATH"), "GORACE=atexit_sleep_ms=0", "CLAUDECODE=1", "BOOSTER_SESSION_ID=s9"}
 	a := New(opts)
 	t.Cleanup(a.Close)
-	return a, log, t.TempDir()
+	return a, log, gittest.Dir(t)
 }
 
 func runs(t *testing.T, log string) []fakeRun {

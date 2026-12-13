@@ -25,7 +25,7 @@ while IFS= read -r -d '' -n1 c; do
 		seq=''
 		while IFS= read -r -d '' -n1 c; do
 			seq+=$c
-			[[ $c == [@-~] ]] && break
+			[[ $c == [[:alpha:]~] ]] && break # a range like @-~ follows the locale in the bash of macOS
 		done
 		case $seq in
 		'200~') paste=1 ;;

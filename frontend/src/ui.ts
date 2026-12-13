@@ -5,8 +5,8 @@ import type { Feed, Session } from "./core";
 import { afterClose, folders, groupsOf, hasCheckout, nextWaiting, placeAt, placeOf, type Group } from "./model";
 import { isOpenNote, type NotesSource } from "./notes";
 import { changeNotes, firstNotes, followNotes, openAt, openHere, type NotesChange, type NotesState } from "./notesList";
-import { moveItem } from "./rail";
-import type { TranscriptAt } from "./transcript";
+import { moveItem } from "./railOrder";
+import type { TranscriptAt } from "./transcriptText";
 import type { Place, ViewId } from "./views";
 
 export type Dialog =
