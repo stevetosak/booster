@@ -33,21 +33,23 @@ const ways: { reach: Reach; name: string }[] = [
 export function OffersPopup({ core, home, offers, first, onDismiss }: Props) {
   const rows = [...offers.filter((o) => !o.away), ...offers.filter((o) => o.away)];
   const firstAway = rows.findIndex((o) => o.away);
-  const [chosen, setChosen] = useState(first);
+  const [chosen, setChosen] = useState(first ?? rows[0]?.key);
   const [edits, setEdits] = useState<OfferEdits>(noEdits);
   const [failed, setFailed] = useState<{ key: string; error: string } | null>(null);
   /** The offer that the core was asked to change, until it answers. */
   const [asked, setAsked] = useState("");
   const list = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
-  const at = Math.max(0, rows.findIndex((o) => o.key === chosen));
+  // When the chosen one becomes a Project none is chosen, so that one more Enter does not take the next.
+  const at = rows.findIndex((o) => o.key === chosen);
   useSelectedInView(list, at);
   const came = useCame(offers);
-  // A button that goes while it has the focus takes the keys of the popup with it.
+  // The field has the keys, or the list while no offer is chosen. A button that goes while it has them would take them from the popup.
   useEffect(() => {
-    if (document.activeElement === document.body) (field.current ?? list.current)?.focus();
+    const on = document.activeElement;
+    if (on === document.body || on === list.current) (field.current ?? list.current)?.focus();
   });
-  const offer = rows[at] as Offer | undefined;
+  const offer: Offer | undefined = rows[at];
   const key = offer?.key ?? "";
   const cloning = !!offer && isCloning(offer);
 
@@ -68,7 +70,7 @@ export function OffersPopup({ core, home, offers, first, onDismiss }: Props) {
     setFailed(null);
   };
   const onKeyDown = (ev: KeyboardEvent) => {
-    const next = moved(ev, at, rows.length, "ArrowUp", "ArrowDown");
+    const next = moved(ev, at < 0 && ev.key === "ArrowUp" ? 0 : at, rows.length, "ArrowUp", "ArrowDown");
     if (next !== null) return choose(next);
     if (ev.key !== "Enter" || ev.repeat) return;
     // The popup takes Enter before the control that has the focus gets it.
@@ -96,7 +98,7 @@ export function OffersPopup({ core, home, offers, first, onDismiss }: Props) {
               <FolderGit2 />
               <span className="name">{offerName(o.key)}</span>
               <span className="where">{o.key.slice(0, o.key.lastIndexOf("/"))}</span>
-              <span className={o.clone?.failed ? "where end offer-failed" : "where end"}>{offerState(o) || `of ${o.agents.join(", ")}`}</span>
+              <span className={o.clone?.failed ? "where end offer-failed" : "where end"}>{offerState(o)}</span>
             </button>
           </div>
         ))}
@@ -137,7 +139,7 @@ export function OffersPopup({ core, home, offers, first, onDismiss }: Props) {
             )}
           </div>
           <div className="offer-acts" onMouseDown={keepFocus}>
-            {!cloning && plan?.way === "clone" && (
+            {!cloning && plan?.reach && plan.way === "clone" && (
               <span className="offer-reach" role="group" aria-label={`How git reaches ${hostOf(key)}`}>
                 {ways.map((w) => (
                   <button key={w.reach} type="button" aria-pressed={plan.reach === w.reach} onClick={() => setEdits((e) => ({ ...e, reach: { ...e.reach, [hostOf(key)]: w.reach } }))}>
@@ -181,11 +183,10 @@ function Says({ plan, home }: { plan: OfferPlan; home: string }) {
       {says.into && (
         <>
           {" into "}
-          <code>{says.into}</code> and adds it
+          <code>{says.into}</code>
         </>
-      )}
-      {" as the Project "}
-      <strong>{says.name}</strong>.
+      )}{" "}
+      {says.then} <strong>{says.name}</strong>.
     </p>
   );
 }

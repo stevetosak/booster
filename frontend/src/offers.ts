@@ -39,26 +39,32 @@ export function offerFor(query: string, offers: readonly Offer[]): OffersLine | 
   return o ? { text: `${offerName(o.key)} is not here`, key: o.key, cloning: isCloning(o) } : null;
 }
 
-/** How a clone stands, at the end of its row. */
+/** What stands at the end of an offer's row: how its clone stands, else the Agents that own it, where the repository's name does not say it. */
 export function offerState(o: Offer): string {
-  if (!o.clone) return "";
+  if (!o.clone) {
+    if (o.agents.length === 1 && o.agents[0] === offerName(o.key)) return "";
+    return `${o.agents.length === 1 ? "Agent" : "Agents"} ${o.agents.join(", ")}`;
+  }
   if (o.clone.failed) return "not cloned";
   const done = /(\d{1,3})%/.exec(o.clone.progress ?? "");
   return done ? `cloning, ${done[1]}%` : "cloning";
 }
 
-/** What the yes does, before it is said: the words, with what is cloned and where it goes. */
+/** What the yes does, before it is said, in the order of the sentence. */
 export interface OfferSays {
   text: string;
   /** The address of a clone, or the checkout that is there. */
   what: string;
+  /** The new folder of a clone. */
   into?: string;
+  then: string;
+  /** The Project's name. */
   name: string;
 }
 
 export function offerSays(plan: OfferPlan, home: string): OfferSays {
-  if (plan.way === "add") return { text: "The checkout is here already. Adds", what: shortDir(plan.dir, home), name: plan.name };
-  return { text: "Clones", what: plan.address ?? "", into: shortDir(plan.dir, home), name: plan.name };
+  if (plan.way === "add") return { text: "Its checkout is here already:", what: shortDir(plan.dir, home), then: "becomes the Project", name: plan.name };
+  return { text: "Clones", what: plan.address ?? "", into: shortDir(plan.dir, home), then: "and adds it as the Project", name: plan.name };
 }
 
 /** What the Operator changed of an offer before the yes; what is missing is for the core to propose. */

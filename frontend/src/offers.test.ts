@@ -38,14 +38,15 @@ test("Switch Project names the offer that has what was typed, also one put away"
 
 test("a row says how its clone stands", () => {
   const state = (c?: OfferClone) => offerState(offer("pier", { clone: c }));
-  expect([state(), state(clone()), state(clone({ progress: "Receiving objects:  42% (21/50)" })), state(clone({ failed: "stopped" }))]).toEqual(["", "cloning", "cloning, 42%", "not cloned"]);
+  expect([state(), state(clone()), state(clone({ progress: "Receiving objects:  42% (21/50)" })), state(clone({ failed: "stopped" }))]).toEqual(["Agent harbour", "cloning", "cloning, 42%", "not cloned"]);
+  expect([offerState(offer("pier", { agents: ["pier"] })), offerState(offer("pier", { agents: ["pier", "quay"] }))]).toEqual(["", "Agents pier, quay"]);
   expect([isCloning(offer("pier")), isCloning(offer("pier", { clone: clone() })), isCloning(offer("pier", { clone: clone({ failed: "x" }) }))]).toEqual([false, true, false]);
 });
 
 test("the yes is told before it is said: what is cloned and where it goes, or which checkout is added", () => {
   const plan = { key: "git.example/harbour/pier", dir: "/home/op/Projects/pier", name: "pier" };
   expect(offerSays({ ...plan, way: "clone", address: "git@git.example:harbour/pier.git", reach: "ssh" }, "/home/op")).toEqual({
-    text: "Clones", what: "git@git.example:harbour/pier.git", into: "~/Projects/pier", name: "pier",
+    text: "Clones", what: "git@git.example:harbour/pier.git", into: "~/Projects/pier", then: "and adds it as the Project", name: "pier",
   });
-  expect(offerSays({ ...plan, way: "add" }, "/home/op")).toEqual({ text: "The checkout is here already. Adds", what: "~/Projects/pier", name: "pier" });
+  expect(offerSays({ ...plan, way: "add" }, "/home/op")).toEqual({ text: "Its checkout is here already:", what: "~/Projects/pier", then: "becomes the Project", name: "pier" });
 });

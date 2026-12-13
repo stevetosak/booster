@@ -23,7 +23,7 @@ test("the popup names each repository with its place and its Agents, the ones pu
   const html = popup([quay, pier]);
   expect(html.indexOf(">pier<")).toBeLessThan(html.indexOf("Put away</h3>"));
   expect(html.indexOf("Put away</h3>")).toBeLessThan(html.indexOf(">quay<"));
-  expect(html).toContain("of harbour, ledger");
+  expect(html).toContain("Agents harbour, ledger");
   expect(html).toContain(">git.example/harbour<");
   expect(html).toMatch(/<button type="button" class="btn primary" disabled="">Clone<\/button>/);
   expect(html).not.toContain("Enter clones");
@@ -33,7 +33,13 @@ test("the popup opens on the offer that led to it, and takes one back that is pu
   const html = popup([pier, quay], quay.key);
   expect(html).toMatch(/aria-current="true" title="git\.example\/harbour\/quay"/);
   expect(html).toContain(">Take back</button>");
-  expect(popup([pier, quay], "git.example/harbour/gone")).toMatch(/aria-current="true" title="git\.example\/harbour\/pier"/);
+});
+
+test("an offer that is gone leaves none chosen, so that no Enter takes another one", () => {
+  const html = popup([pier, quay], "git.example/harbour/gone");
+  expect(html).not.toContain('aria-current="true"');
+  expect(html).not.toContain("<input");
+  expect(html).not.toContain("btn primary");
 });
 
 test("a clone that runs says from where, to where and how far, and can only be stopped", () => {
