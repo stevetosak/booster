@@ -1,6 +1,7 @@
 /** A card of the Board: what it is called, what it says and where a hand may put it. No DOM, no React. */
 
 import type { Card, CardClosed, CardNote, Column, Session } from "./core";
+import { findCard, isTopic } from "./joined";
 import { sessionState, tabTitle } from "./model";
 import { dayAndTime, dayOf, plural } from "./overview";
 import { nowOf, type Now } from "./tree";
@@ -29,10 +30,18 @@ export function firstWords(text: string, most = nameLength): string {
 /** The last note that the Operator wrote on it; none on a card that booster made from a Task. */
 export const newestNote = (c: Card): CardNote | undefined => c.notes[0];
 
-export const nameOf = (c: Card): string => c.title || firstWords(newestNote(c)?.text ?? "") || c.task?.id || "A card";
+export const nameOf = (c: Card): string => c.title || wordsOf(c) || c.task?.id || "A card";
 
-/** No agent has shaped it yet: it has the Operator's words alone, at most under a title of theirs. */
+/** A card with no title by its newest note, and how many more it was made of. */
+function wordsOf(c: Card): string {
+  const more = c.joined ? c.notes.length - 1 : 0;
+  const words = firstWords(newestNote(c)?.text ?? "", more > 0 ? nameLength - 15 : nameLength);
+  return words && more > 0 ? `${words} and ${more} more` : words;
+}
+
+/** No agent has shaped it yet: it has the Operator's words alone, at most under a title of theirs. A whole topic has its steps. */
 export function isRaw(c: Card): boolean {
+  if (isTopic(c)) return false;
   return !c.title || (!c.goal && !c.doneWhen && !c.made && !!c.yours?.includes("title"));
 }
 
@@ -80,7 +89,7 @@ export function fixedWhy(c: Card): string {
 /** What an agent found, on one line. */
 export function markText(c: Card, all: readonly Card[]): string {
   if (!c.mark) return "";
-  const twin = c.mark.of && all.find((x) => x.id === c.mark!.of);
+  const twin = findCard(all, c.mark.of)?.card;
   if (c.mark.kind === "duplicate") return twin ? `Same as “${nameOf(twin)}”` : `A duplicate: ${c.mark.reason}`;
   return `Built: ${c.mark.proof || c.mark.reason}`;
 }

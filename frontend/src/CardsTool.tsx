@@ -1,4 +1,4 @@
-import { ChevronRight, Copy, Inbox, PackageCheck, Plus, SquareKanban } from "lucide-react";
+import { ChevronRight, Combine, Copy, Inbox, ListChecks, PackageCheck, Plus, SquareKanban } from "lucide-react";
 import { useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { inboxGroups, inColumn, noFilter, type BoardSource, type CardGroup } from "./board";
 import { ageEvery } from "./BoardPage";
@@ -8,6 +8,7 @@ import { CardGlance } from "./CardSheet";
 import { useNow } from "./clock";
 import type { Card, Session } from "./core";
 import { takeKey } from "./input";
+import { isPlan, joinedText, progressText } from "./joined";
 import { ProjectMark } from "./ProjectMark";
 import { ViewFrame, type FrameOf } from "./Slots";
 import { StateMark } from "./StateMark";
@@ -130,13 +131,14 @@ export function CardsTool({ frame, board, project, sessions, shown, home, covere
 function Line({ card, turn, owner, session, here, open, home, now }: { card: Card; turn: number; owner: boolean; session: Session | undefined; here: boolean; open: boolean; home: string; now: Date }) {
   const age = card.column === "ready" ? "" : card.column === "work" ? doingOf(card, session, home, now).age : cardAge(movedAt(card), now);
   return (
-    <button className={["cards-line", isRaw(card) && "raw", open && "open"].filter(Boolean).join(" ")} type="button" data-key={card.id} data-card={card.id} aria-current={here || undefined}>
+    <button className={["cards-line", isRaw(card) && "raw", open && "open"].filter(Boolean).join(" ")} type="button" data-key={card.id} data-card={card.id} aria-current={here || undefined} title={[joinedText(card), progressText(card)].filter(Boolean).join(", ") || undefined}>
       {card.column !== "inbox" && (
         <span className="lead">
           {card.work?.question ? <StateMark state="waiting" bare /> : card.work?.result ? <Inbox /> : card.column === "work" ? <StateMark state={doingOf(card, session, home, now).state} bare /> : turn}
         </span>
       )}
       <span className="t">{nameOf(card)}</span>
+      {card.joined && (isPlan(card) ? <ListChecks /> : <Combine />)}
       {card.mark && (card.mark.kind === "built" ? <PackageCheck /> : <Copy />)}
       {owner && <ProjectMark project={card.project} named />}
       {age && <span className="board-age">{age}</span>}

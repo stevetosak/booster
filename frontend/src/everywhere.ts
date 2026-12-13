@@ -8,6 +8,7 @@
 import type { WindowAction } from "./actions";
 import { passes } from "./board";
 import { columnTitle, movedAt, nameOf } from "./cards";
+import { allParts } from "./joined";
 import { dayTime } from "./overview";
 import type { FoundSymbol } from "./codeRoom";
 import type { Card, OutputFound, OutputHit, Session } from "./core";
@@ -156,15 +157,19 @@ export function sectionsOf(src: Sources, query: string, scope: Scope, now = new 
     })),
   );
   add("cards", "Cards", () => {
-    const row = (c: Card): Row => ({
-      ...base, kind: "card", id: `card:${c.id}`, card: c, project: c.project, label: nameOf(c),
-      where: [c.project, c.archived ? "archive" : columnTitle(c.column), dayTime(movedAt(c), now)].filter(Boolean).join(", "),
+    /** A card, or a part of one by its own name: the row leads to the card that holds it, and stands only where this one is not found by name. */
+    const row = ({ card: c, part }: { card: Card; part?: Card }): Row => ({
+      ...base, kind: "card", id: `card:${(part ?? c).id}`, card: c, project: (part ?? c).project, label: nameOf(part ?? c),
+      where: [(part ?? c).project, part && `in “${nameOf(c)}”`, c.archived ? "archive" : columnTitle(c.column), dayTime(movedAt(c), now)].filter(Boolean).join(", "),
     });
     const lately = [...src.cards].sort((a, b) => Date.parse(movedAt(b)) - Date.parse(movedAt(a)));
-    const named = rows(lately, "cards", (c) => ({ label: nameOf(c), description: c.project }), row, "words");
+    const each = lately.flatMap((card) => [{ card }, ...(query.trim() ? allParts(card).map((part) => ({ card, part })) : [])]);
+    const found = rows(each, "cards", ({ card, part }: { card: Card; part?: Card }) => ({ label: nameOf(part ?? card), description: (part ?? card).project }), row, "words");
+    const whole = new Set(found.map((r) => r.id));
+    const named = found.filter((r) => r.kind === "card" && (r.id === `card:${r.card.id}` || !whole.has(`card:${r.card.id}`)));
     // An agent may have named it: the Operator's own words find it too, after those that match by name.
-    const ids = new Set(named.map((r) => r.id));
-    const said = query.trim() ? lately.filter((c) => !ids.has(`card:${c.id}`) && passes(c, { project: "", query }, [])).map(row) : [];
+    const ids = new Set(named.map((r) => r.kind === "card" && r.card.id));
+    const said = query.trim() ? lately.filter((c) => !ids.has(c.id) && passes(c, { project: "", query }, [])).map((card) => row({ card })) : [];
     return [...named, ...said].slice(0, limit("cards"));
   });
   // The settings show once something is typed, as the files do: they are few, but not what an empty field is for.

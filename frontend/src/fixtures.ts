@@ -1,7 +1,7 @@
 /** What the tests share: what they make the feed from, and how they reach an element of a component. */
 
 import { isValidElement, type ReactNode } from "react";
-import type { AgentsTree, AgentStatus, Card, CardClosed, OverviewTask, FinishedSession, Project, Session, TreeAgent, TreeNode, TreeOrchestrator, TreeThread, WaitingResult } from "./core";
+import type { AgentsTree, AgentStatus, Card, CardClosed, CardJoined, OverviewTask, FinishedSession, Project, Session, TreeAgent, TreeNode, TreeOrchestrator, TreeThread, WaitingResult } from "./core";
 
 /** An agent's session as "id@project:state"; with no state it has not reported yet. */
 export function session(text: string): Session {
@@ -62,6 +62,12 @@ export function card(text: string, more: Partial<Card> = {}): Card {
   const [id, project] = text.split("@");
   return { id, project, column: "inbox", notes: [{ text: `idea ${id}`, written: "2026-12-01T15:00:00Z" }], ...more };
 }
+
+/** What a card has that was made of two others, or of parts. */
+export const joined = (how: CardJoined["how"], plan = how === "topic", parts = [card("j1@p"), card("j2@p")]): Pick<Card, "joined" | "notes"> => ({
+  joined: { how, ...(plan && { plan }), at: "2026-12-02T09:00:00Z", cards: parts },
+  notes: parts.flatMap((p) => p.notes),
+});
 
 /** What a closed card has: at that moment, by hand unless more says another way. */
 export const closedAt = (at: string, more: Partial<CardClosed> = {}): Pick<Card, "column" | "closed"> => ({ column: "done", closed: { how: "hand", at, ...more } });

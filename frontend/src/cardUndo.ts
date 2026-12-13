@@ -1,8 +1,13 @@
 /** The steps that bring cards back to where they stood. No DOM, no React. */
 
-import type { Card, CardPlace } from "./core";
+import type { Card, CardPlace, CardWords } from "./core";
+import { isTopic } from "./joined";
 
-export type BackStep = { card: string; place: CardPlace } | { card: string; putBack: true };
+export type BackStep =
+  | { card: string; place: CardPlace }
+  | { card: string; putBack: true }
+  /** The card of a whole topic is gone once the topic is in Inbox, so it is made anew, as topic was and in front of before. */
+  | { card: string; topic: Card; before: string };
 
 /**
  * What takes cards from where they are now to where they were: was has each as
@@ -17,8 +22,13 @@ export function stepsBack(was: readonly Card[], now: readonly Card[], ready: rea
     if (!after) continue;
     if (after.closed && !before.closed) steps.push({ card: before.id, putBack: true });
     const column = after.closed ? "inbox" : after.column;
+    const next = ready[ready.indexOf(before.id) + 1] ?? "";
+    if (before.column === "ready" && column !== "ready" && isTopic(before)) {
+      steps.push({ card: before.id, topic: before, before: next });
+      continue;
+    }
     const place: CardPlace = {};
-    if (before.column === "ready") Object.assign(place, { ...(column === "ready" ? {} : { column: "ready" }), before: ready[ready.indexOf(before.id) + 1] ?? "" });
+    if (before.column === "ready") Object.assign(place, { ...(column === "ready" ? {} : { column: "ready" }), before: next });
     else if (before.column === "inbox" && column !== "inbox") place.column = "inbox";
     if ((before.topic ?? "") !== (after.topic ?? "")) place.topic = before.topic ?? "";
     // A topic takes a card out of Later, so Later goes with it.
@@ -27,4 +37,25 @@ export function stepsBack(was: readonly Card[], now: readonly Card[], ready: rea
     if (Object.keys(place).length > 0) steps.push({ card: before.id, place });
   }
   return steps;
+}
+
+/** How many cards these steps put in Ready again, where an agent gets each of them. */
+export const startsIn = (steps: readonly BackStep[]) => steps.filter((s) => "topic" in s || ("place" in s && s.place.column === "ready")).length;
+
+/** What an Undo starts, for the word that offers it: n of all the cards that it brings back go to an agent again. */
+export function undoStarts(n: number, all: number): string {
+  if (n === 0) return "";
+  return ` Undo puts ${all === 1 ? "it" : n === all ? "them" : `${n} of them`} back in Ready, where an agent starts ${n === 1 ? "it" : "them"}.`;
+}
+
+/** What an Undo started, by the name of the one card. */
+export const startedAgain = (n: number, name: string) => (n === 1 ? `${name} is Ready again: an agent starts it now.` : `${n} cards are Ready again: an agent starts them now.`);
+
+/** What a card said that its new one does not say: the Operator's words as theirs, and an agent's as an agent's. */
+export function wordsBack(was: Card, now: Card): { yours: CardWords; agents: CardWords } {
+  const out = { yours: {} as CardWords, agents: {} as CardWords };
+  for (const part of ["title", "goal", "doneWhen"] as const) {
+    if (was[part] && was[part] !== now[part]) out[was.yours?.includes(part) ? "yours" : "agents"][part] = was[part];
+  }
+  return out;
 }

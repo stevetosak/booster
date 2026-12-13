@@ -3,7 +3,7 @@ import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "
 import { aboutColumn, archiveGroup, archiveShelves, doneGroups, inboxGroups, inColumn, isFiltered, isOpen, projectsOf, rowKey, shelfGroup, topicGroup, type BoardState, type CardGroup } from "./board";
 import { fitting } from "./boardNav";
 import { cardAge, columns, sessionOf } from "./cards";
-import { CardTile, tileProps, type TileOf } from "./CardTile";
+import { CardTile, Marks, tileProps, type TileOf } from "./CardTile";
 import type { Card, Column } from "./core";
 import { NameField } from "./NameField";
 import { plural } from "./overview";
@@ -179,22 +179,6 @@ function Group({ g, of }: { g: CardGroup; of: BoardOf }) {
         ))}
       </div>
     </Fold>
-  );
-}
-
-/** The marks of several Projects: the first two, and how many more. */
-function Marks({ projects }: { projects: readonly string[] }) {
-  return (
-    <span className="board-marks">
-      {projects.slice(0, 2).map((p) => (
-        <ProjectMark key={p} project={p} />
-      ))}
-      {projects.length > 2 && (
-        <span className="board-age" title={projects.slice(2).join(", ")}>
-          +{projects.length - 2}
-        </span>
-      )}
-    </span>
   );
 }
 

@@ -5,8 +5,9 @@
  */
 
 import type { CardGroup } from "./board";
-import { beforeWork, mayGiveAgain, mayGo, mayPlace, startSession, startStuck } from "./cards";
+import { beforeWork, cardsText, mayGiveAgain, mayGo, mayPlace, startSession, startStuck } from "./cards";
 import type { Card } from "./core";
+import { isTopic, maySplit, partsOf } from "./joined";
 
 export type CardCommand =
   | "open"
@@ -23,6 +24,8 @@ export type CardCommand =
   | "topic"
   | "later"
   | "outOfLater"
+  /** Takes a card apart into the ones that it was made of. */
+  | "split"
   /** The answer to what an agent found. */
   | "confirm"
   | "refuse"
@@ -39,7 +42,15 @@ export type CardCommand =
   | "pick"
   | "delete";
 
-export type GroupCommand = "flip" | "rename" | "topic" | "later" | "sort" | "confirmAll";
+export type GroupCommand =
+  | "flip"
+  /** The whole topic, as one Plan. */
+  | "ready"
+  | "rename"
+  | "topic"
+  | "later"
+  | "sort"
+  | "confirmAll";
 
 /** A command as a menu or a button shows it. */
 export interface Offer<C> {
@@ -52,6 +63,11 @@ export interface Offer<C> {
 }
 
 const closeLabel = (c: Card) => (c.mark?.kind === "built" ? "Close it, it is built" : "Close it as a duplicate");
+
+const backLabel = (c: Card) => (isTopic(c) ? "Back to Inbox as a topic" : "Back to Inbox");
+const splitWay = (c: Card) => ({ command: "split" as const, label: `Split into its ${cardsText(partsOf(c).length)}`, tip: "Each is a card again, as it was" });
+/** The words of a whole topic are its name and its cards, which change in Inbox. */
+const mayEdit = (c: Card) => beforeWork(c) && !isTopic(c);
 
 /** A card can go to an agent as a prompt: it is open, and nobody works on it. */
 export const maySend = (c: Card) => beforeWork(c);
@@ -71,14 +87,14 @@ export function cardMenu(c: Card): Offer<CardCommand>[] {
     mayPlace(c) && (c.later ? { command: "outOfLater", label: "Out of Later", keys: "L" } : { command: "later", label: "Later", keys: "L" }),
     c.column === "ready" && { command: "up", label: "Move up", keys: "Alt+Shift+Up" },
     c.column === "ready" && { command: "down", label: "Move down", keys: "Alt+Shift+Down" },
-    c.column === "ready" && { command: "inbox", label: "Back to Inbox", keys: "Alt+Shift+Left" },
+    c.column === "ready" && { command: "inbox", label: backLabel(c), keys: "Alt+Shift+Left" },
     work?.result && { command: "accept", label: "Accept", keys: "Alt+Shift+Right" },
     work?.result && { command: "sendBack", label: "Send back" },
     mayGiveAgain(c) && againWay,
     hasSession(c) && { command: "session", label: sessionLabel(c), keys: "Ctrl+Enter" },
   );
   if (maySend(c)) group({ command: "send", label: "Send to a session…" }, { command: "start", label: "New session with it…" });
-  if (beforeWork(c)) group({ command: "edit", label: "Edit", keys: "F2" }, { command: "pick", label: "Pick it with others", keys: "Space" }, { command: "hand", label: "Done by hand" });
+  if (beforeWork(c)) group(mayEdit(c) && { command: "edit", label: "Edit", keys: "F2" }, maySplit(c) && splitWay(c), { command: "pick", label: "Pick it with others", keys: "Space" }, { command: "hand", label: "Done by hand" });
   if (c.column === "done") group({ command: "putBack", label: "Put it back in Inbox" }, { command: "delete", label: "Delete for good…" });
   return out;
 }
@@ -111,14 +127,16 @@ export function cardWays(c: Card): (Offer<CardCommand> & { primary?: boolean })[
       { command: "edit", label: "Edit", tip: "Change its words (F2)" },
       c.later ? { command: "outOfLater", label: "Out of Later", tip: "Back to its topic (L)" } : { command: "later", label: "Later", tip: "Not for now: it goes to the foot of Inbox (L)" },
       { command: "hand", label: "Done by hand", tip: "No agent does it: the card goes to Done" },
+      ...(maySplit(c) ? [splitWay(c)] : []),
     ];
   }
   if (c.column === "ready") {
     const stuck = startStuck(c);
     return [
       ...(stuck ? [{ ...againWay, primary: true }] : []),
-      { command: "inbox", label: "Back to Inbox", tip: "No agent starts it (Alt+Shift+Left)", primary: !stuck },
-      { command: "edit", label: "Edit", tip: "Change its words (F2)" },
+      { command: "inbox", label: backLabel(c), tip: "No agent starts it (Alt+Shift+Left)", primary: !stuck },
+      ...(mayEdit(c) ? [{ command: "edit" as const, label: "Edit", tip: "Change its words (F2)" }] : []),
+      ...(maySplit(c) ? [splitWay(c)] : []),
       ...(c.start?.state === "waits" ? [againWay] : startSession(c) ? [session] : []),
     ];
   }
@@ -137,7 +155,7 @@ export function groupMenu(g: CardGroup, open: boolean): Offer<GroupCommand>[] {
   const flip: Offer<GroupCommand> = { command: "flip", label: open ? "Close the group" : "Open it", keys: "Enter" };
   switch (g.kind) {
     case "topic":
-      return [flip, { command: "rename", label: "Rename", keys: "F2", ruleAbove: true }, { command: "topic", label: "Move its cards to another topic", keys: "T" }, { command: "later", label: "Later, all of it", keys: "L" }];
+      return [flip, { command: "ready", label: g.cards.length < g.all ? `Move all ${g.all} to Ready as one Plan` : "Move to Ready as one Plan", keys: "Alt+Shift+Right", ruleAbove: true }, { command: "rename", label: "Rename", keys: "F2" }, { command: "topic", label: "Move its cards to another topic", keys: "T" }, { command: "later", label: "Later, all of it", keys: "L" }];
     case "new":
       return [flip, { command: "sort", label: "Sort them now", ruleAbove: true }];
     case "close":
@@ -160,7 +178,7 @@ export function cardKey(k: Keys, c: Card): CardCommand | null {
   if (!bare(k)) return null;
   if (k.key === "Enter") return "open";
   if (k.key === " ") return "pick";
-  if (k.key === "F2") return beforeWork(c) ? "edit" : null;
+  if (k.key === "F2") return mayEdit(c) ? "edit" : null;
   if (!mayPlace(c)) return null;
   if (k.code === "KeyT") return "topic";
   return k.code === "KeyL" ? (c.later ? "outOfLater" : "later") : null;
@@ -181,6 +199,7 @@ export const asksMove = (k: Keys) => k.altKey && k.shiftKey && !k.ctrlKey && k.k
 
 /** The command of a key on a group's row. */
 export function groupKey(k: Keys, g: CardGroup): GroupCommand | null {
+  if (g.kind === "topic" && asksMove(k) && k.key === "ArrowRight") return "ready";
   if (!bare(k)) return null;
   if (k.key === "Enter" || k.key === " ") return "flip";
   if (g.kind !== "topic") return null;
