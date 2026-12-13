@@ -1,10 +1,10 @@
 /** The window's state and how it changes. No DOM, no React. */
 
+import { changeBoard, firstBoard, followBoard, type BoardChange, type BoardSource, type BoardState } from "./board";
+import { beforeWork } from "./cards";
 import type { CloseQuestion } from "./closing";
-import type { Feed, Session } from "./core";
+import type { Card, Feed, Session, SortState } from "./core";
 import { afterClose, folders, groupsOf, hasCheckout, nextWaiting, placeAt, placeOf, type Group } from "./model";
-import { isOpenNote, type NotesSource } from "./notes";
-import { changeNotes, firstNotes, followNotes, openAt, openHere, type NotesChange, type NotesState } from "./notesList";
 import { moveItem } from "./railOrder";
 import type { TranscriptAt } from "./transcriptText";
 import type { Place, ViewId } from "./views";
@@ -13,8 +13,8 @@ export type Dialog =
   | { kind: "switch" }
   /** Adds a Project from a folder; first is what its field holds first. */
   | { kind: "addProject"; first: string }
-  /** With notes, the new agent gets them as its first prompt, in this order. */
-  | { kind: "new"; group: string; dir?: string; notes?: readonly string[] }
+  /** With cards, the new agent gets them as its first prompt, in this order. */
+  | { kind: "new"; group: string; dir?: string; cards?: readonly string[] }
   /** A session's name as a field: in its row of the Agents tree, in the room's bar when it has no row on the screen, or a shell's in its tab. */
   | { kind: "rename"; session: string }
   /** The menu of a session's row in the tree, or of a shell's tab, at the point of the right click. */
@@ -23,10 +23,21 @@ export type Dialog =
   | { kind: "finishedMenu"; finished: string; x: number; y: number }
   /** Ends a session after a yes. */
   | CloseQuestion
-  /** A new note, or the open one to edit. */
-  | { kind: "note"; note?: string }
-  /** Open notes for a running session, which gets them as one prompt in this order. */
-  | { kind: "send"; notes: readonly string[] }
+  /** A new note, which becomes a card of Inbox. */
+  | { kind: "note" }
+  /** Cards for a running session, which gets them as one prompt in this order. */
+  | { kind: "send"; cards: readonly string[] }
+  /** The menu of a card, and of a group of Inbox. */
+  | { kind: "cardMenu"; card: string; x: number; y: number }
+  | { kind: "groupMenu"; cardGroup: string; x: number; y: number }
+  /** Where cards of Inbox can go: the topics, on their own, and Later. */
+  | { kind: "topics"; cards: readonly string[]; x: number; y: number }
+  /** Another Project for a card. */
+  | { kind: "cardProject"; card: string; x: number; y: number }
+  /** The Projects whose chips do not fit on the Board's line. */
+  | { kind: "boardProjects"; projects: readonly string[]; x: number; y: number }
+  /** Deletes a closed card for good after a yes. */
+  | { kind: "deleteCard"; card: string }
   /** A turn's answer of the code room's thread of Ask about code, as a draft for an agent. */
   | { kind: "sendAnswer"; turn: number }
   /** A file tab whose edits cannot be saved now. */
@@ -44,8 +55,8 @@ export type Dialog =
   /** The sessions that wrote in the checkout, under the button that names the one whose files have numbers. */
   | { kind: "writers"; x: number; y: number };
 
-/** What the main area shows: the selected group's sessions, the Overview of every Project, the Operator's notes, or Settings. */
-export type View = "sessions" | "overview" | "notes" | "settings";
+/** What the main area shows: the Board of cards, the Overview of every Project, the selected group's sessions, or Settings. */
+export type View = "sessions" | "board" | "overview" | "settings";
 
 /** A Project's two rooms: its agents' sessions, and the code of a checkout. */
 export type Room = "agents" | "code";
@@ -66,7 +77,7 @@ export interface UI {
   shells: Session[];
   /** A shell that the Shells view is to show; a new object each time, so that the same one is shown again. */
   shell: { id: string } | null;
-  /** The selected group's key; on the Overview and in Notes, the group the Operator came from. */
+  /** The selected group's key; on the Board and on the Overview, the group the Operator came from. */
   group: string;
   /** The chosen session of each group. */
   chosen: Record<string, string | undefined>;
@@ -79,8 +90,8 @@ export interface UI {
   room: Room;
   /** The checkout the code room shows, and not the chosen session's, until the room or the group changes. */
   at: PickedCheckout | null;
-  /** What is chosen in the Notes place. */
-  notes: NotesState;
+  /** What is open, filtered and picked on the Board, and the card that is open over the window. */
+  board: BoardState;
   search: boolean;
   /** The transcript that covers the terminal of the session on the screen, until the session, the room or the place changes. */
   transcript: TranscriptAt | null;
@@ -98,12 +109,12 @@ export type Action =
   /** Says which session is the main one of the Agent whose room it is; "" for none. */
   | { type: "main"; id: string }
   | { type: "nextWaiting" }
-  /** Opens the Overview, or Notes at the current Project's notes; or closes it when open is not given and it is open. */
-  | { type: "view"; view: "overview" | "notes"; open?: boolean }
-  /** Opens Notes at a note. */
-  | { type: "note"; id: string }
-  /** Changes what is chosen in Notes. */
-  | { type: "notes"; change: NotesChange }
+  /** Opens the Board or the Overview; or closes it when open is not given and it is open. */
+  | { type: "view"; view: "board" | "overview"; open?: boolean }
+  /** Opens the Board at a card, which may be one of the archive. */
+  | { type: "card"; card: Card }
+  /** Changes what is open, filtered or picked on the Board. */
+  | { type: "board"; change: BoardChange }
   /** Opens Settings, at a setting when one is given, or goes back to the view it opened over. */
   | { type: "settings"; open?: boolean; setting?: string }
   /** Goes to a room of the Project; without room, to the other one. */
@@ -118,9 +129,9 @@ export type Action =
   /** With only, it changes the dialog only while one of that kind is open. */
   | { type: "dialog"; dialog: Dialog | null; only?: Dialog["kind"] };
 
-/** The window's state before the first feed: the Overview, or the wanted session. */
+/** The window's state before the first feed: the Board, or the wanted session. */
 export function initial(group: string, wanted: string): UI {
-  return { feed: null, shells: [], shell: null, group, chosen: {}, view: wanted ? "sessions" : "overview", back: "overview", setting: null, room: "agents", at: null, notes: firstNotes, search: false, transcript: null, dialog: null, wanted, main: "" };
+  return { feed: null, shells: [], shell: null, group, chosen: {}, view: wanted ? "sessions" : "board", back: "board", setting: null, room: "agents", at: null, board: firstBoard, search: false, transcript: null, dialog: null, wanted, main: "" };
 }
 
 export function groups(ui: UI): Group[] {
@@ -154,23 +165,27 @@ export function chosenOf(ui: UI, group: Group): Session | null {
   return group.sessions.find((s) => s.id === ui.chosen[group.key]) ?? null;
 }
 
-/** The notes, in the order that the Notes place and the Notes view have them: the group on the screen, or the one the Operator came from, first. */
-export function notesSource(ui: UI): NotesSource {
-  return { notes: ui.feed?.notes ?? [], projects: ui.feed?.projects.map((p) => p.name) ?? [], current: ui.group };
+const unsorted: SortState = { running: false };
+
+/** The cards, with what the Board makes its groups from. */
+export function boardSource(feed: Feed | null, group: string): BoardSource {
+  return { cards: feed?.cards ?? [], topics: feed?.topics ?? [], sort: feed?.sort ?? unsorted, projects: feed?.projects.map((p) => p.name) ?? [], current: group };
 }
 
-/** The room on the screen: none on the Overview, in Notes and in Settings; Folders has only the agents' room. */
+const sourceOf = (ui: UI) => boardSource(ui.feed, ui.group);
+
+/** The room on the screen: none on the Board, on the Overview and in Settings; Folders has only the agents' room. */
 export function roomOf(ui: UI): Room | null {
   if (ui.view !== "sessions") return null;
   return currentGroup(ui)?.project ? ui.room : "agents";
 }
 
-/** The place whose open views the window shows: the Overview, Notes, Settings, or the room on the screen. */
+/** The place whose open views the window shows: the Board, the Overview, Settings, or the room on the screen. */
 export function viewPlace(ui: UI): Place {
   return ui.view === "sessions" ? roomOf(ui)! : ui.view;
 }
 
-/** The session on the screen: none while the Overview, Notes, Settings or the code room covers it. */
+/** The session on the screen: none while the Board, the Overview, Settings or the code room covers it. */
 export function shownSession(ui: UI): Session | null {
   return roomOf(ui) === "agents" ? currentSession(ui) : null;
 }
@@ -214,13 +229,19 @@ export function escapeOf(ui: UI): Action | null {
 }
 
 export function reduce(ui: UI, a: Action): UI {
-  const changed = change(ui, a);
+  const changed = withoutCard(ui, a, change(ui, a));
   const next = changed.transcript && shownSession(changed)?.id !== changed.transcript.session ? { ...changed, transcript: null } : changed;
-  // The Overview, Notes and Settings cover the code room, which stays as it was.
+  // The Board, the Overview and Settings cover the code room, which stays as it was.
   const left = next.at !== null && next.view === "sessions" && (roomOf(next) !== "code" || next.group !== next.at.group);
   if (!left) return next;
   const back = a.type === "room" && groups(next).some((g) => g.key === next.at!.back) ? next.at!.back! : next.group;
   return { ...next, at: null, group: back };
+}
+
+/** An open card belongs to what is on the screen beside it, so it closes when another place, room or session shows. */
+function withoutCard(was: UI, a: Action, ui: UI): UI {
+  const stays = a.type === "card" || a.type === "feed" || (ui.view === was.view && ui.room === was.room && shownSession(ui)?.id === shownSession(was)?.id);
+  return stays || ui.board.open === null ? ui : { ...ui, board: { ...ui.board, open: null, mode: "read" } };
 }
 
 function change(ui: UI, a: Action): UI {
@@ -240,15 +261,14 @@ function change(ui: UI, a: Action): UI {
     }
     case "view": {
       const open = a.open ?? ui.view !== a.view;
-      const notes = open && a.view === "notes" ? openHere(ui.notes, notesSource(ui)) : ui.notes;
-      return { ...ui, view: open ? a.view : "sessions", notes, search: false, dialog: null };
+      return { ...ui, view: open ? a.view : "sessions", search: false, dialog: null };
     }
-    case "note": {
-      const note = ui.feed?.notes?.find((n) => n.id === a.id);
-      return note ? { ...ui, view: "notes", notes: openAt(ui.notes, note), search: false, dialog: null } : ui;
+    case "card": {
+      const shows = changeBoard(changeBoard(ui.board, { do: "reveal", card: a.card }, sourceOf(ui)), { do: "card", card: a.card.id }, sourceOf(ui));
+      return { ...ui, view: "board", board: shows, search: false, dialog: null };
     }
-    case "notes":
-      return { ...ui, notes: changeNotes(ui.notes, a.change, notesSource(ui)) };
+    case "board":
+      return { ...ui, board: changeBoard(ui.board, a.change, sourceOf(ui)) };
     case "settings": {
       const here = ui.view === "settings";
       if (a.open ?? !here) {
@@ -305,7 +325,7 @@ function chosenIn(ui: UI, s: Session): Pick<UI, "group" | "chosen"> {
 /** Takes what is open now, the shells apart from the agents' sessions. */
 function takeFeed(ui: UI, all: Feed): UI {
   const shells = all.sessions.filter((s) => s.kind === "shell");
-  const feed = { ...all, sessions: all.sessions.filter((s) => s.kind !== "shell") };
+  const feed = { ...all, sessions: all.sessions.filter((s) => s.kind !== "shell"), cards: kept(ui.feed?.cards, all.cards), topics: kept(ui.feed?.topics, all.topics) };
   const before = groups(ui);
   const now = groupsOf(feed);
   const chosen: UI["chosen"] = {};
@@ -320,14 +340,14 @@ function takeFeed(ui: UI, all: Feed): UI {
   const group = keep ? ui.group : (now.find((g) => g.sessions.length > 0) ?? now[0]).key;
   const own = ui.at && now.find((g) => g.key === ui.at!.group)?.project;
   const at = own && hasCheckout(own, ui.at!.dir) ? ui.at : null;
-  let next: UI = { ...ui, feed, shells, chosen, group, at, dialog: keepDialog(ui.dialog, feed, shells) };
+  let next: UI = { ...ui, feed, shells, chosen, group, at, dialog: keepDialog(ui.dialog, feed, shells, ui.feed) };
   // The room is the main session's, which comes back when the session on the screen ends.
   const was = shownSession(ui)?.id;
   const ended = was !== undefined && !feed.sessions.some((s) => s.id === was);
   const main = ended && feed.sessions.find((s) => s.id === ui.main);
   if (main) next = { ...next, ...chosenIn(next, main) };
   if (shownSession(next)?.id !== shownSession(ui)?.id) next.search = false;
-  next.notes = followNotes(ui.notes, notesSource(ui), notesSource(next));
+  next.board = followBoard(ui.board, sourceOf(next));
   return next.wanted && all.sessions.some((s) => s.id === next.wanted) ? show(next, next.wanted) : next;
 }
 
@@ -336,11 +356,26 @@ const idsOf = (sessions: Session[] | undefined) => sessions?.map((s) => s.id) ??
 /** The dialogs that stand at a session's row, and so go with the place on the screen. */
 const inTheTree: readonly Dialog["kind"][] = ["rename", "sessionMenu", "finishedMenu"];
 
-/** A dialog about a session or a row that is gone, or about a note that is gone, sent or done, closes. */
-function keepDialog(d: Dialog | null, feed: Feed, shells: readonly Session[]): Dialog | null {
+/** A dialog about a session or a row that is gone, or about a card that is gone or that an agent works on now, closes. */
+function keepDialog(d: Dialog | null, feed: Feed, shells: readonly Session[], before: Feed | null = null): Dialog | null {
   if (d?.kind === "finishedMenu" && !feed.finished?.some((s) => s.id === d.finished)) return null;
   if (d && "session" in d && ![...feed.sessions, ...shells].some((s) => s.id === d.session)) return null;
-  const about = d?.kind === "note" ? (d.note ? [d.note] : []) : d && "notes" in d ? (d.notes ?? []) : [];
-  if (!about.every((id) => feed.notes?.some((n) => n.id === id && isOpenNote(n)))) return null;
-  return d;
+  const has = (f: Feed | null, id: string) => !!f?.cards?.some((c) => c.id === id);
+  if (d && "card" in d && has(before, d.card) && !has(feed, d.card)) return null; // one of the archive is in no feed
+  const about = d && "cards" in d ? (d.cards ?? []) : [];
+  return about.every((id) => feed.cards?.some((c) => c.id === id && beforeWork(c))) ? d : null;
+}
+
+/**
+ * A list of the feed with the items of before where nothing of them changed,
+ * so that a change of one redraws only that one; the same list when none did.
+ */
+export function kept<T extends { id: string }>(before: T[] | undefined, now: T[] | undefined): T[] | undefined {
+  if (!before || !now) return now;
+  const old = new Map(before.map((x) => [x.id, x]));
+  const list = now.map((x) => {
+    const was = old.get(x.id);
+    return was && JSON.stringify(was) === JSON.stringify(x) ? was : x;
+  });
+  return list.length === before.length && list.every((x, i) => x === before[i]) ? before : list;
 }

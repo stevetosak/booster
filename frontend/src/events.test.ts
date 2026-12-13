@@ -142,7 +142,7 @@ test("a closed Events neither asks nor connects again", async () => {
   expect(FakeSocket.all).toHaveLength(1);
 });
 
-test("the feed reaches the window whole, notes included", () => {
+test("the feed reaches the window whole, cards included", () => {
   const got: Feed[] = [];
   const { h } = handlers();
   new Events(new Core({ base: "http://127.0.0.1:1", token: "t" }, async () => ({ base: "", token: "" })), { ...h, feed: (f) => got.push(f) });
@@ -150,7 +150,9 @@ test("the feed reaches the window whole, notes included", () => {
   const view: Feed = {
     projects: [],
     sessions: [],
-    notes: [{ id: "n1", project: "booster", text: "an idea", created: "2026-12-01T16:17:00Z" }],
+    cards: [{ id: "n1", project: "booster", column: "inbox", notes: [{ text: "an idea", written: "2026-12-01T16:17:00Z" }] }],
+    topics: [{ id: "t1", name: "Parsing" }],
+    sort: { running: false },
   };
   last().onmessage?.({ data: JSON.stringify({ type: "feed", ...view }) });
   expect(got).toEqual([view]);

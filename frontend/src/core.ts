@@ -178,25 +178,141 @@ export interface Project {
   error?: string;
 }
 
-/** The agent session that got a note. */
-export interface NoteSent {
-  session: string;
-  /** The session's title then. */
-  title: string;
+/** The columns of the Board. A hand puts a card in Inbox, Ready or Done; In work and For you follow from the card's work. */
+export type Column = "inbox" | "ready" | "work" | "you" | "done";
+
+/** The Operator's own words on a card, as they wrote them. */
+export interface CardNote {
+  text: string;
+  written: string;
+  /** What the window showed when it was written. */
+  context?: string;
+}
+
+/** A part of a card that the Operator can make theirs, so that no agent changes it. */
+export type CardPart = "title" | "goal" | "doneWhen" | "place" | "mark";
+
+/** What an agent found: the card says the same as another one, or its work exists. */
+export interface CardMark {
+  kind: "duplicate" | "built";
+  /** The card that stays, for a duplicate. */
+  of?: string;
+  reason: string;
+  proof?: string;
+}
+
+/** How a card came to Done. */
+export interface CardClosed {
+  how: "sent" | "hand" | "duplicate" | "built" | "accepted";
+  at: string;
+  /** The session that it was sent to, with its title then. */
+  session?: { id: string; title: string };
+  /** What came of it; for an accepted card, how its Done when was answered. */
+  result?: string;
+  verdict?: string;
+  /** What was done. */
+  done?: string;
+}
+
+/** What an agent asks: "asks to run" and the command. With code, what is a command or a path and no sentence. */
+export interface CardQuestion {
+  words: string;
+  what?: string;
+  code?: boolean;
+  since: string;
+}
+
+/** What a closed Task gave. */
+export interface CardResult {
+  /** Whether its Done when holds, in kalfa's words: "holds", "not met" or "not answered". */
+  verdict: string;
+  proof?: string;
+  done?: string;
   at: string;
 }
 
-/** An idea the Operator wrote down, for an agent to do. */
-export interface Note {
+/** Where the Task of an open card stands. */
+export interface CardWork {
+  name?: string;
+  status?: "open" | "closed";
+  branch?: string;
+  record?: string;
+  started?: string;
+  /** The folder with the Task's branch, where a new session for it would start. */
+  checkout?: string;
+  /** The live session that works on it. */
+  session?: string;
+  question?: CardQuestion;
+  result?: CardResult;
+  /** Why the work is not known as it is now. */
+  problem?: string;
+}
+
+/** An idea of the Operator's, from the first note to what came of it. */
+export interface Card {
   id: string;
   project: string;
-  text: string;
-  /** What the window showed when it was written. */
-  context?: string;
-  created: string;
-  sent?: NoteSent;
-  /** When the Operator marked it done; it can be put back. */
-  done?: string;
+  column: Column;
+  /** The newest first; none on a card that booster made from a Task. */
+  notes: CardNote[];
+  /** None on a raw note. */
+  title?: string;
+  goal?: string;
+  doneWhen?: string;
+  /** The id of its topic. */
+  topic?: string;
+  later?: boolean;
+  mark?: CardMark;
+  yours?: CardPart[];
+  approved?: string;
+  task?: { project: string; id: string };
+  pullRequest?: string;
+  closed?: CardClosed;
+  /** When it left Done for the archive. */
+  archived?: string;
+  /** booster made it from a Task that no card is tied to; it takes no change. */
+  made?: boolean;
+  work?: CardWork;
+  /** What the Operator found missing in the last result. */
+  sentBack?: { words: string; at: string; session: { id: string; title: string }; task: { project: string; id: string } };
+}
+
+/** Cards of Inbox that belong together. */
+export interface Topic {
+  id: string;
+  name: string;
+  about?: string;
+  yours?: ("name" | "about")[];
+}
+
+/** Where the sort of Inbox stands. */
+export interface SortState {
+  /** What was written after it is new. */
+  last?: string;
+  /** When the next one starts by itself. */
+  next?: string;
+  running: boolean;
+  /** The last one, when it failed. */
+  failed?: { at: string; why: string };
+}
+
+/** Where a card goes: what is left out stays as it is. */
+export interface CardPlace {
+  column?: "inbox" | "ready";
+  /** In Ready, the card that it goes before; "" for the foot. */
+  before?: string;
+  /** A topic's id; "" for none. */
+  topic?: string;
+  later?: boolean;
+}
+
+/** What the Operator changes of a card; what is left out stays. */
+export interface CardEdit {
+  project?: string;
+  text?: string;
+  title?: string;
+  goal?: string;
+  doneWhen?: string;
 }
 
 /** What is open now. */
@@ -218,8 +334,10 @@ export interface Feed {
   finished?: FinishedSession[];
   /** None from a core older than the results. */
   results?: WaitingResult[];
-  /** None from a core older than the notes. */
-  notes?: Note[];
+  /** The cards of the Board, in its order; the archive is apart. None from a core older than them, as the topics and the sort. */
+  cards?: Card[];
+  topics?: Topic[];
+  sort?: SortState;
   limits?: Limits;
   error?: string;
 }
@@ -613,6 +731,9 @@ export interface ThemesState {
   faults?: ThemeFault[];
 }
 
+/** The path of a card; the id of one that booster made has a colon. */
+const cardPath = (id: string, what = "") => `/api/cards/${encodeURIComponent(id)}${what && `/${what}`}`;
+
 /** A call the core answered with an error, with its HTTP status. */
 export class CoreError extends Error {
   constructor(
@@ -699,37 +820,75 @@ export class Core {
     return this.call("DELETE", `/api/finished/${id}`);
   }
 
-  addNote(project: string, text: string, context: string): Promise<Note> {
-    return this.call("POST", "/api/notes", { project, text, context });
+  /** Writes a note: a card of Inbox, with the Operator's title when they gave one. */
+  addCard(card: { project: string; title?: string; text: string; context: string }): Promise<Card> {
+    return this.call("POST", "/api/cards", card);
   }
 
-  editNote(id: string, project: string, text: string): Promise<Note> {
-    return this.call("PUT", `/api/notes/${id}`, { project, text });
+  editCard(id: string, edit: CardEdit): Promise<Card> {
+    return this.call("PUT", cardPath(id), edit);
   }
 
-  /** Takes an open note out of the open ones; the core keeps it for two weeks. */
-  markNoteDone(id: string): Promise<Note> {
-    return this.call("PUT", `/api/notes/${id}/done`);
+  placeCard(id: string, place: CardPlace): Promise<Card> {
+    return this.call("POST", cardPath(id, "place"), place);
   }
 
-  /** Brings back a note that was marked done. */
-  reopenNote(id: string): Promise<Note> {
-    return this.call("DELETE", `/api/notes/${id}/done`);
+  /** Closes a card: by hand, as what an agent marked it, or with the result that shows. */
+  closeCard(id: string, how: "hand" | "accepted" | CardMark["kind"]): Promise<Card> {
+    return this.call("POST", cardPath(id, "close"), { how });
   }
 
-  /** Deletes a note for good. */
-  removeNote(id: string): Promise<void> {
-    return this.call("DELETE", `/api/notes/${id}`);
+  /** Puts a closed card back in Inbox, also one from the archive. */
+  putCardBack(id: string): Promise<Card> {
+    return this.call("POST", cardPath(id, "back"));
   }
 
-  /** Types notes into an agent session as one prompt, in this order; the core marks them sent once it arrived, all or none. */
-  sendNotes(notes: readonly string[], session: string): Promise<Note[]> {
-    return this.call("POST", "/api/notes/send", { notes, session });
+  /** Takes away what an agent marked a card as; no agent marks it again. */
+  refuseMark(id: string): Promise<Card> {
+    return this.call("DELETE", cardPath(id, "mark"));
   }
 
-  /** Starts an agent session with notes as its one first prompt. */
-  startNotes(notes: readonly string[], kind: Kind, dir: string, size: Size): Promise<{ notes: Note[]; session: SessionInfo }> {
-    return this.call("POST", "/api/notes/start", { notes, kind, dir, size });
+  /** Sends a result back: the agent gets the words as its next prompt. The size is of the terminal of a session that starts for it. */
+  sendCardBack(id: string, words: string, size: Size): Promise<Card> {
+    return this.call("POST", cardPath(id, "sendback"), { words, size });
+  }
+
+  /** Deletes a card for good. */
+  deleteCard(id: string): Promise<void> {
+    return this.call("DELETE", cardPath(id));
+  }
+
+  /** The cards that have left Done, the last closed first. */
+  archivedCards(): Promise<Card[]> {
+    return this.call("GET", "/api/cards/archive");
+  }
+
+  /** Has an agent sort Inbox now; the feed says how it goes. */
+  sortCards(): Promise<void> {
+    return this.call("POST", "/api/cards/sort");
+  }
+
+  /** Types cards into an agent session as one prompt, in this order; the core closes them once it arrived, all or none. */
+  sendCards(cards: readonly string[], session: string): Promise<Card[]> {
+    return this.call("POST", "/api/cards/send", { cards, session });
+  }
+
+  /** Starts an agent session with cards as its one first prompt. */
+  startCards(cards: readonly string[], kind: Kind, dir: string, size: Size): Promise<{ cards: Card[]; session: SessionInfo }> {
+    return this.call("POST", "/api/cards/start", { cards, kind, dir, size });
+  }
+
+  addTopic(name: string): Promise<Topic> {
+    return this.call("POST", "/api/topics", { name });
+  }
+
+  renameTopic(id: string, name: string): Promise<Topic> {
+    return this.call("PUT", `/api/topics/${encodeURIComponent(id)}`, { name });
+  }
+
+  /** Deletes a topic; its cards stay, on their own. */
+  deleteTopic(id: string): Promise<void> {
+    return this.call("DELETE", `/api/topics/${encodeURIComponent(id)}`);
   }
 
   /** Puts a Project at a place in the rail, 0 the first. */

@@ -15,12 +15,17 @@ import { CodeRoom, monacoEditors, type Spot } from "./codeRoom";
 import { CodeView } from "./CodeView";
 import { configPlace, settingsFile } from "./configFiles";
 import { CheckoutButton, CheckoutPicker, pickerClass } from "./CheckoutPicker";
+import { archiveGroup, forYou, groupOf, isOpen as isOpenGroup, openCounts, rowKey } from "./board";
+import { BoardLayer } from "./BoardLayer";
+import { BoardPage } from "./BoardPage";
+import { agentsFor, beforeWork, nameOf, theCards } from "./cards";
+import { CardsTool } from "./CardsTool";
 import { closeQuestion } from "./closing";
 import { agentToOpen, checkoutsOf, crewOf, membersOf, seatOf, startPlaces } from "./crew";
 import { Core, CoreError, readParams, type AgentKind, type AskQuote, type FinishedSession, type Project, type Session, type ThemesState, type WaitingResult } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog, SendDialog } from "./dialogs";
 import { Events } from "./events";
-import { firstLine, type Row, type SettingHit } from "./everywhere";
+import type { Row, SettingHit } from "./everywhere";
 import { FilesTool } from "./FilesTool";
 import { noFind, type FindState } from "./find";
 import { FindInFiles } from "./FindInFiles";
@@ -32,10 +37,7 @@ import { marksOf } from "./marks";
 import { checkoutName, neighbor, reachOf, shortDir, stateCounts, tabTitle, type Group } from "./model";
 import { NewSession } from "./NewSession";
 import { Menu, Overlay, type MenuItem, type Point } from "./popup";
-import { agentsFor, contextOf, isOpenNote, notesCount, notesText, openByProject, openCounts, projectFor } from "./notes";
-import { notesList } from "./notesList";
-import { focusNotes, NotesPlace, type NoteWays } from "./NotesPlace";
-import { NotesTool } from "./NotesTool";
+import { contextOf, isWritten, noDraft, projectFor, readDraft } from "./newNote";
 import type { PlaceRowsProps } from "./PlaceRows";
 import { wails } from "./platform";
 import { TerminalPool } from "./pool";
@@ -70,8 +72,9 @@ import { setCurrentLook, terminalTheme, type AttachedTerminal, type AttachState,
 import { TopBar } from "./TopBar";
 import { Transcript } from "./Transcript";
 import { liveIn, treeView } from "./tree";
-import { agentsGroup, agentsSession, codePlace, currentGroup, currentSession, escapeOf, followedPlace, groups, initial, notesSource, placeIn, projectPlace, reduce, roomOf, shownSession, viewPlace, type ProjectPlace } from "./ui";
+import { agentsGroup, agentsSession, codePlace, boardSource, currentGroup, currentSession, escapeOf, followedPlace, groups, initial, placeIn, projectPlace, reduce, roomOf, shownSession, viewPlace, type ProjectPlace } from "./ui";
 import { useAgentsTree } from "./useAgentsTree";
+import { useBoard, type NewNote } from "./useBoard";
 import { useConfigRoom } from "./useConfigRoom";
 import { UsagesPopup } from "./UsagesPopup";
 import { slotNames, slots, viewOf, type Slot, type ViewId } from "./views";
@@ -88,14 +91,6 @@ const noteProjectKey = "booster.noteProject";
 /** Where the page keeps the folded groups of the Agents tree. */
 const foldedKey = "booster.agentsFolded";
 
-/** A new note that is not saved yet, with what the window showed when it began. */
-interface Draft {
-  project: string;
-  text: string;
-  context: string;
-}
-
-const noDraft: Draft = { project: "", text: "", context: "" };
 const noProjects: Project[] = [];
 const noResults: WaitingResult[] = [];
 const noFinished: FinishedSession[] = [];
@@ -118,16 +113,6 @@ function store(key: string, value: string): void {
   }
 }
 
-function storedDraft(): Draft {
-  try {
-    const d = JSON.parse(stored(draftKey) || "null") as Partial<Draft> | null;
-    if (typeof d?.text === "string") return { project: String(d.project ?? ""), text: d.text, context: String(d.context ?? "") };
-  } catch {
-    // a draft that cannot be read is no draft
-  }
-  return noDraft;
-}
-
 /** The folded groups of the Agents tree: Folders alone before the Operator folds one. */
 function storedFolded(): ReadonlySet<string> {
   try {
@@ -139,6 +124,12 @@ function storedFolded(): ReadonlySet<string> {
   return new Set([foldersGroup]);
 }
 
+/** The cards have the keys, on the Board, in the Cards view or in the open card, and no field in them has. */
+function onTheBoard(): boolean {
+  const at = document.activeElement;
+  return !at?.matches("input, textarea") && !!at?.closest(".board-place, .board-sheet, .cards-tool");
+}
+
 /** The Shells view has the keys: a shell in it, its tabs or its offer. */
 function keysInShells(): boolean {
   return !!document.activeElement?.closest(".shells-tool");
@@ -146,7 +137,7 @@ function keysInShells(): boolean {
 
 /**
  * The window: the top bar, the views in their slots on both sides and in the
- * bottom panel, and the Overview of every Project, Notes, Settings, or one of two rooms:
+ * bottom panel, and the Board, the Overview of every Project, Settings, or one of two rooms:
  * the terminal of the Agent's main session, or of the session in its place, or
  * the code of that session's checkout; the status bar below. Closing the window
  * leaves the sessions running in the core.
@@ -158,7 +149,7 @@ export function App() {
   const [unreachable, setUnreachable] = useState("");
   const [attach, setAttach] = useState<Record<string, AttachState>>({});
   const [error, setError] = useState("");
-  const [draft, setDraft] = useState(storedDraft);
+  const [draft, setDraft] = useState(() => readDraft(stored(draftKey)));
   /** The terminals and the editor draw themselves in elements that outlive a region's fault. */
   const [terminals] = useState(() => keptElement("terminals"));
   const [editorHost] = useState(() => keptElement("monaco"));
@@ -190,15 +181,18 @@ export function App() {
 
   const shown = shownSession(ui);
   const group = currentGroup(ui);
-  const notes = ui.feed?.notes ?? [];
   const room = roomOf(ui);
   const inCode = room === "code";
   const onOverview = ui.view === "overview";
-  const onNotes = ui.view === "notes";
-  /** What the Notes place lists and what is chosen in it. */
-  const noteList = useMemo(() => notesList(notesSource(ui), ui.notes), [ui]);
-  /** The Notes place, which takes the keys when it opens. */
-  const notesRoot = useRef<HTMLElement>(null);
+  const onBoard = ui.view === "board";
+  /** An undone note is in the note box again, with a draft that began since. */
+  const takenBack = useCallback((note: NewNote) => {
+    setDraft((d) => (isWritten(d) ? { ...note, title: note.title || d.title, text: [note.text, d.text].filter(Boolean).join("\n\n") } : note));
+    dispatch({ type: "dialog", dialog: { kind: "note" } });
+  }, []);
+  const cardSource = useMemo(() => boardSource(ui.feed, ui.group), [ui.feed, ui.group]);
+  const measure = useCallback(() => pool.current!.measure(), []);
+  const board = useBoard({ core, state: ui.board, source: cardSource, dispatch, size: measure, onTakenBack: takenBack });
   const onSettings = ui.view === "settings";
   /** The files that Settings edits, and the one on the screen. */
   const config = useConfigRoom(core, onSettings, themes);
@@ -276,7 +270,7 @@ export function App() {
   /** The scrollback search of the shown shell is open. */
   const [shellSearch, setShellSearch] = useState(false);
 
-  useEffect(() => store(draftKey, draft.text.trim() ? JSON.stringify(draft) : ""), [draft]);
+  useEffect(() => store(draftKey, isWritten(draft) ? JSON.stringify(draft) : ""), [draft]);
 
   useEffect(() => {
     const e = new Events(core, {
@@ -335,9 +329,10 @@ export function App() {
         return true;
       },
     });
-    const owners = [{ take: (k: ShellKey) => code.edit(k) || config.room.edit(k) }, terminal(() => pool.current?.shown(), shownKind), terminal(shellTerminals.shown, "shell")];
+    const cards: KeyOwner = { take: (k) => k === "undo" && onTheBoard() && board.undo() };
+    const owners = [cards, { take: (k: ShellKey) => code.edit(k) || config.room.edit(k) }, terminal(() => pool.current?.shown(), shownKind), terminal(shellTerminals.shown, "shell")];
     return wails.onShellKey((key) => routeShellKey(key, owners, (k) => document.execCommand(k)));
-  }, [code, config.room, shownKind, shellTerminals]);
+  }, [code, config.room, shownKind, shellTerminals, board.undo]);
 
   useEffect(() => {
     const onFocus = (ev: FocusEvent) => {
@@ -356,10 +351,10 @@ export function App() {
     const ended = session !== null && !sessions.some((s) => s.id === session);
     if (room && (room !== from || (shown && shown.id !== session && !ended))) inShells.current = false;
   }, [shown, room, sessions]);
-  // So does the Notes place, whose list is for the keys.
+  // So does the Board, whose cards are for the keys.
   useLayoutEffect(() => {
-    if (onNotes) inShells.current = false;
-  }, [onNotes]);
+    if (onBoard) inShells.current = false;
+  }, [onBoard]);
 
   useLayoutEffect(() => {
     pool.current?.sync(sessions.map((s) => s.id), shown?.id ?? null, !inShells.current);
@@ -435,18 +430,19 @@ export function App() {
     if (usagesId !== undefined) dispatch({ type: "dialog", dialog: { kind: "usages" } });
   }, [usagesId]);
 
-  /** Gives the keys to the place: to its session's program, to the editor, or to the list of the notes. */
+  /** Gives the keys to the place: to its session's program, to the editor, or to the Board. */
   const keysToRoom = useCallback(() => {
     if (inCode) code.focus();
-    else if (onNotes) focusNotes(notesRoot.current);
+    else if (onBoard) board.focus();
     else if (editingConfig) config.room.focus();
     else if (transcript) transcriptList.current?.focus();
     else pool.current?.shown()?.focus();
-  }, [inCode, code, onNotes, editingConfig, config.room, transcript]);
-  /** Gives the keys back to what had them: the shell, or the room. */
+  }, [inCode, code, onBoard, board.focus, editingConfig, config.room, transcript]);
+  /** Gives the keys back to what had them: the open card, the shell, or the room. */
   const keysBack = useCallback(() => {
-    if (!inShells.current || !shellTerminals.focus()) keysToRoom();
-  }, [shellTerminals, keysToRoom]);
+    if (board.sheet.current) board.focus();
+    else if (!inShells.current || !shellTerminals.focus()) keysToRoom();
+  }, [shellTerminals, keysToRoom, board.sheet, board.focus]);
 
   // A dialog, the search or a transcript that closes gives the keys back, and a transcript that opens takes them.
   useEffect(() => {
@@ -583,7 +579,7 @@ export function App() {
     const path = place && code.checkout()?.active;
     const file = place && path ? { path, dir: place.dir } : undefined;
     setDraft((d) =>
-      d.text.trim() ? d : { project: projectFor(ui.group, stored(noteProjectKey), ui.feed?.projects ?? []), text: "", context: contextOf(ui.view, shownSession(ui), params.home, file) },
+      isWritten(d) ? d : { ...noDraft, project: projectFor((ui.view === "board" && ui.board.project) || ui.group, stored(noteProjectKey), ui.feed?.projects ?? []), context: contextOf(ui.view, shownSession(ui), params.home, file) },
     );
     dispatch({ type: "dialog", dialog: { kind: "note" } });
   }, [ui, code]);
@@ -643,10 +639,10 @@ export function App() {
   );
 
   const create = (kind: AgentKind, dir: string) => {
-    const sent = ui.dialog?.kind === "new" ? ui.dialog.notes : undefined;
+    const sent = ui.dialog?.kind === "new" ? ui.dialog.cards : undefined;
     dispatch({ type: "dialog", dialog: null });
     const size = pool.current!.measure();
-    const started = sent ? core.startNotes(sent, kind, dir, size).then((r) => r.session) : core.create(kind, dir, size);
+    const started = sent ? core.startCards(sent, kind, dir, size).then((r) => r.session) : core.create(kind, dir, size);
     attempt(started.then((s) => dispatch({ type: "session", id: s.id })));
   };
 
@@ -759,19 +755,20 @@ export function App() {
 
   const toSession = (id: string | null | undefined) => id && dispatch({ type: "session", id });
 
-  /** The ways out of the notes: the chosen ones go to a session together, in the list's order. */
-  const noteWays = useMemo((): NoteWays => {
-    const chosen = noteList.chosen.map((n) => n.id);
-    return {
-      onSend: () => dispatch({ type: "dialog", dialog: { kind: "send", notes: chosen } }),
-      // A session has one Project: that of the first note in the list.
-      onStart: () => dispatch({ type: "dialog", dialog: { kind: "new", group: noteList.chosen[0].project, notes: chosen } }),
-      onEdit: (note) => dispatch({ type: "dialog", dialog: { kind: "note", note } }),
-      onDone: (note) => attempt(core.markNoteDone(note).then(() => dispatch({ type: "notes", change: { do: "done", note } }))),
-      onReopen: (note) => attempt(core.reopenNote(note).then(() => dispatch({ type: "notes", change: { do: "show", note } }))),
-      onDelete: (note) => attempt(core.removeNote(note)),
-    };
-  }, [noteList, attempt]);
+  /** The ways of picked cards to an agent, as one prompt in the order that they were picked. */
+  const sendCards = useCallback((cards: readonly string[]) => cards.length > 0 && dispatch({ type: "dialog", dialog: { kind: "send", cards } }), []);
+  // A session has one Project: that of the first card.
+  const startCards = useCallback((cards: readonly string[]) => {
+    const first = board.find(cards[0]);
+    if (first) dispatch({ type: "dialog", dialog: { kind: "new", group: first.project, cards } });
+  }, [board.find]);
+
+  /** Opens the archive at the foot of Done. */
+  const openArchive = useCallback(() => {
+    dispatch({ type: "view", view: "board", open: true });
+    if (!isOpenGroup(archiveGroup, ui.board)) board.change({ do: "flip", group: archiveGroup });
+    board.goTo(rowKey(archiveGroup), true);
+  }, [ui.board, board.change, board.goTo]);
 
   /** Types the first prompt that waits in a session now. */
   const deliver = useCallback((id: string) => attempt(core.deliverNow(id)), [attempt]);
@@ -840,28 +837,25 @@ export function App() {
           return code.focus();
         case "overview":
           return dispatch({ type: "view", view: "overview" });
-        case "notes":
-          return dispatch({ type: "view", view: "notes" });
+        case "board":
+          return dispatch({ type: "view", view: "board" });
         case "note":
           return openNote();
-        case "sendNotes":
-          return noteWays.onSend();
-        case "startNotes":
-          return noteWays.onStart();
-        case "editNote":
-          return noteList.shown && noteWays.onEdit(noteList.shown.id);
-        case "noteDone":
-          return noteList.shown && noteWays.onDone(noteList.shown.id);
-        case "noteBack": {
-          const done = noteList.shown?.done ? noteList.shown : noteList.undo;
-          return done && noteWays.onReopen(done.id);
-        }
+        case "sendCards":
+          return sendCards(ui.board.picked);
+        case "startCards":
+          return startCards(ui.board.picked);
+        case "sortCards":
+          return attempt(core.sortCards());
+        case "archive":
+          return openArchive();
         case "everywhere":
         case "recent":
           return dispatch({ type: "dialog", dialog: { kind: c.do } });
         case "search":
-          // The scrollback of the shell with the keys; find in files in the code room; in the agents' room, the terminal's scrollback.
+          // The scrollback of the shell with the keys; the Board's filter; find in files in the code room; in the agents' room, the terminal's scrollback.
           if (shell !== undefined) return setShellSearch(shell !== null && !shellSearch);
+          if (onBoard) return board.root.current?.querySelector<HTMLElement>(".board-filter input")?.focus();
           return inCode ? dispatch({ type: "dialog", dialog: { kind: "find" } }) : dispatch({ type: "search" });
         case "nextWaiting":
           return dispatch({ type: c.do });
@@ -869,7 +863,7 @@ export function App() {
           return shown && heldOf(shown)?.deliverable && deliver(shown.id);
       }
     },
-    [ui, shown, crew, members, close, deliver, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, followShells, transcript, switchOrder, noteList, noteWays],
+    [ui, shown, crew, members, close, deliver, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, followShells, transcript, switchOrder, onBoard, board.root, sendCards, startCards, openArchive, attempt],
   );
 
   useEffect(() => {
@@ -940,14 +934,12 @@ export function App() {
   const about = dialog && "session" in dialog ? everySession.find((s) => s.id === dialog.session) : undefined;
   const aboutShell = about && shells.tabs.find((t) => t.shell?.id === about.id);
   const dismiss = () => dispatch({ type: "dialog", dialog: null });
-  /** The checkouts that New session offers; a note goes to a session in its own Project. */
-  const startOf = (d: { group: string; dir?: string; notes?: readonly string[] }) => {
+  /** The checkouts that New session offers; a card goes to a session in its own Project. */
+  const startOf = (d: { group: string; dir?: string; cards?: readonly string[] }) => {
     const to = all.find((g) => g.key === d.group) ?? null;
-    return startPlaces(to, d.notes === undefined ? crewOf(tree, to, null).agent : undefined, ui.feed?.projects ?? [], d.dir);
+    return startPlaces(to, d.cards === undefined ? crewOf(tree, to, null).agent : undefined, ui.feed?.projects ?? [], d.dir);
   };
-  const openNotesOf = (ids: readonly string[]) => ids.flatMap((id) => notes.filter((n) => n.id === id && isOpenNote(n)));
-  const editing = dialog?.kind === "note" && dialog.note ? openNotesOf([dialog.note])[0] : undefined;
-  const sending = dialog?.kind === "send" ? openNotesOf(dialog.notes) : [];
+  const sending = dialog?.kind === "send" ? dialog.cards.flatMap((id) => cardSource.cards.filter((c) => c.id === id && beforeWork(c))) : [];
   /** The answer that the send dialog offers to an agent of the code room's checkout. */
   const answer = dialog?.kind === "sendAnswer" && askState.thread ? askState.thread.turns[dialog.turn] : undefined;
   const quote = askQuote && askAt && askQuote.dir === askAt.dir ? askQuote.quote : null;
@@ -958,10 +950,9 @@ export function App() {
   }, [answerGone]);
   const projectNames = ui.feed?.projects.map((p) => p.name) ?? [];
   const nextWaiting = () => dispatch({ type: "nextWaiting" });
-  const toOverview = () => dispatch({ type: "view", view: "overview", open: true });
-  const openNotes = notes.filter(isOpenNote).length;
-  /** The rows of the Overview and of Notes, in the Agents and the Projects views. */
-  const placeRows: PlaceRowsProps = { place: onOverview ? "overview" : onNotes ? "notes" : null, openNotes, onPlace: (view) => dispatch({ type: "view", view, open: true }) };
+  const toBoard = () => dispatch({ type: "view", view: "board", open: true });
+  /** The rows of the Board and of the Overview, in the Agents and the Projects views. */
+  const placeRows: PlaceRowsProps = { place: onBoard ? "board" : onOverview ? "overview" : null, forYou: forYou(cardSource.cards), onPlace: (view) => dispatch({ type: "view", view, open: true }) };
   const now = new Date();
   /** The path of a file of the config folder, as the window names it. */
   const configPath = (path: string) => shortHome(`${prefs.file.slice(0, prefs.file.lastIndexOf("/"))}/${path}`);
@@ -984,8 +975,8 @@ export function App() {
         return projectAt && openFile({ project: projectAt.project, dir: projectAt.dir, path: row.symbol.path }, { at: row.symbol.at });
       case "session":
         return dispatch({ type: "session", id: row.session });
-      case "note":
-        return dispatch({ type: "note", id: row.note.id });
+      case "card":
+        return dispatch({ type: "card", card: row.card });
       case "setting":
         return showSetting(row.setting.def.key);
       case "action":
@@ -998,7 +989,7 @@ export function App() {
 
   /** The views in their slots, once the core sent the settings. */
   const slotsAt: SlotPlace | null = prefs.ready ? { layout, place: slotPlace, project: !!projectAt } : null;
-  const badges = { changes: changeTotals?.files ?? 0, notes: openNotes };
+  const badges = { changes: changeTotals?.files ?? 0 };
   const openViewMenu = (view: ViewId, at: { x: number; y: number }) => dispatch({ type: "dialog", dialog: { kind: "viewMenu", view, x: at.x, y: at.y } });
   /** Where a moved view opens: none in Settings, where it is moved for the other places. */
   const opensAt = onSettings ? null : slotPlace;
@@ -1092,7 +1083,7 @@ export function App() {
               groups={ui.feed ? all : null}
               {...placeRows}
               current={room ? ui.group : null}
-              notes={openCounts(notes)}
+              cards={openCounts(cardSource.cards)}
               onSelect={(key) => dispatch({ type: "group", key })}
               onMove={move}
               onAdd={() => openAdd()}
@@ -1153,10 +1144,20 @@ export function App() {
             />
           </Region>
         );
-      case "notes":
+      case "cards":
         return (
-          <Region name="Notes" onReload={reload}>
-            <NotesTool frame={frame} groups={ui.feed && openByProject(notesSource(ui))} onOpen={(id) => dispatch({ type: "note", id })} onNew={openNote} />
+          <Region name="Cards" onReload={reload}>
+            <CardsTool
+              frame={frame}
+              board={board}
+              project={onBoard ? ui.board.project : ((room && group?.project?.name) || "")}
+              sessions={sessions}
+              shown={shown?.id ?? null}
+              home={params.home}
+              covered={dialog !== null}
+              onNew={openNote}
+              onBoard={toBoard}
+            />
           </Region>
         );
       case "shells":
@@ -1204,7 +1205,7 @@ export function App() {
         const turn = thread?.turns[i];
         if (!thread || !turn) return;
         const n = noteOf(thread, turn, shortDir(at.dir, params.home));
-        const kept = core.addNote(at.project, n.text, n.context);
+        const kept = core.addCard({ project: at.project, text: n.text, context: n.context });
         attempt(kept);
         await kept;
         setAskKept((s) => new Set(s).add(turnKey(thread, i)));
@@ -1224,8 +1225,9 @@ export function App() {
       <div className="window" {...slotDrag.handlers}>
         <Region name="The top bar" line frame={(view) => <header className="topbar">{view}</header>}>
           <TopBar
-            place={ui.view === "sessions" ? (group ?? "overview") : ui.view}
+            place={ui.view === "sessions" ? (group ?? "board") : ui.view}
             branch={place.branch}
+            only={onBoard ? ui.board.project : ""}
             waiting={counts.waiting}
             rooms={
               room && group?.project
@@ -1277,7 +1279,7 @@ export function App() {
                   onReadAgain={readTree}
                 />
               )}
-              {onNotes && <NotesPlace {...noteWays} list={ui.feed && noteList} state={ui.notes} sessions={sessions} now={now} root={notesRoot} onChange={(change) => dispatch({ type: "notes", change })} />}
+              {onBoard && ui.feed && <BoardPage board={board} sessions={sessions} home={params.home} covered={dialog !== null} onNew={openNote} onProjects={(projects, at) => dispatch({ type: "dialog", dialog: { kind: "boardProjects", projects, ...at } })} />}
               {onSettings && config.file && (
                 <SettingsFile
                   file={config.file}
@@ -1365,11 +1367,9 @@ export function App() {
         <Region name="The status bar" line frame={(view) => <footer className="statusbar">{view}</footer>}>
           <StatusBar
             place={
-              onOverview
+              onOverview || onBoard
                 ? { counts: ui.feed ? `${plural(ui.feed.projects.length, "Project", "Projects")}, ${plural(sessions.length, "session", "sessions")}` : "" }
-                : onNotes
-                  ? { counts: ui.feed ? notesCount(notes) : "" }
-                  : { branch: place.branch, dir: onSettings ? configPath(config.file?.path ?? settingsFile) : shortHome(place.dir) }
+                : { branch: place.branch, dir: onSettings ? configPath(config.file?.path ?? settingsFile) : shortHome(place.dir) }
             }
             limits={ui.feed?.limits}
             working={counts.working}
@@ -1377,12 +1377,31 @@ export function App() {
             lost={!connected}
             code={inCode ? code : editingConfig ? config.room : null}
             onCopy={(text) => void wails.copy(text)}
-            onOverview={toOverview}
+            onBoard={toBoard}
             onNextWaiting={nextWaiting}
             panel={<PanelButtons at={slotsAt} commands={viewCommands} drag={slotDrag} />}
           />
         </Region>
       </div>
+      <Region
+        name="The card"
+        place={ui.board.open ?? dialog?.kind}
+        frame={(view) => (
+          <Overlay
+            className="dialog"
+            label="The card cannot be shown"
+            onDismiss={() => {
+              board.change({ do: "card", card: null });
+              dismiss();
+            }}
+          >
+            {view}
+          </Overlay>
+        )}
+        onReload={reload}
+      >
+        <BoardLayer board={board} sessions={sessions} home={params.home} projects={projectNames} dialog={dialog} onDismiss={dismiss} onLeave={keysBack} />
+      </Region>
       <Region
         name="The dialog"
         place={dialog?.kind}
@@ -1420,9 +1439,9 @@ export function App() {
             sources={{
               groups: all,
               sessions: everySession,
-              notes,
+              cards: [...cardSource.cards, ...(board.archive ?? [])],
               settings: settingHits,
-              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode, session: !!shown, prompt: !!shown && !!heldOf(shown)?.deliverable, transcript: !!transcript, ordered: showsWrites && !!order?.session, notes: onNotes ? noteList.chosen.length : 0, doneNote: onNotes && !!(noteList.shown?.done ?? noteList.undo), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept }),
+              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode, session: !!shown, prompt: !!shown && !!heldOf(shown)?.deliverable, transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept }),
             }}
             files={projectAt ? { project: projectAt.project, load: () => core.paths(projectAt.project, projectAt.dir) } : null}
             symbols={
@@ -1494,14 +1513,14 @@ export function App() {
             sessions={sessions}
             preferred={dialog.dir}
             home={params.home}
-            notes={dialog.notes?.length}
+            cards={dialog.cards?.length}
             firstKind={page.sessionKind}
             now={now}
             onStart={create}
             onDismiss={dismiss}
           />
         )}
-        {dialog?.kind === "note" && !dialog.note && (
+        {dialog?.kind === "note" && (
           <NoteDialog
             initial={draft}
             projects={projectNames}
@@ -1512,7 +1531,7 @@ export function App() {
               setDraft(noDraft);
               store(noteProjectKey, d.project);
               attempt(
-                core.addNote(d.project, d.text, saved.context).catch((e: unknown) => {
+                board.add(saved).catch((e: unknown) => {
                   setDraft(saved); // nothing is lost
                   throw e;
                 }),
@@ -1521,31 +1540,19 @@ export function App() {
             onDismiss={dismiss}
           />
         )}
-        {editing && (
-          <NoteDialog
-            note={editing}
-            initial={{ project: editing.project, text: editing.text }}
-            projects={projectNames}
-            onSave={(d) => {
-              dismiss();
-              attempt(core.editNote(editing.id, d.project, d.text));
-            }}
-            onDismiss={dismiss}
-          />
-        )}
         {sending.length > 0 && (
           <SendDialog
-            what={notesText(sending.length)}
+            what={theCards(sending.length)}
             to={`an agent of ${[...new Set(sending.map((n) => n.project))].join(" or ")}`}
-            text={sending.length === 1 ? sending[0].text : sending.map((n, i) => `${i + 1}. ${firstLine(n.text)}`).join("\n")}
+            text={sending.length === 1 ? sending[0].notes.map((n) => n.text).join("\n\n") : sending.map((c, i) => `${i + 1}. ${nameOf(c)}`).join("\n")}
             sessions={agentsFor(sending, sessions)}
             home={params.home}
             verb="send"
             onSend={(id) => {
               dismiss();
-              attempt(core.sendNotes(sending.map((n) => n.id), id).then(() => dispatch({ type: "session", id })));
+              attempt(core.sendCards(sending.map((n) => n.id), id).then(() => dispatch({ type: "session", id })));
             }}
-            onNew={noteWays.onStart}
+            onNew={() => startCards(sending.map((c) => c.id))}
             onDismiss={dismiss}
           />
         )}

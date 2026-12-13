@@ -1,22 +1,21 @@
 import { describe, expect, test } from "vitest";
-import type { Note } from "./core";
+import type { Card } from "./core";
 import { listKey, scopesOf, sectionsOf } from "./everywhere";
-import { finished, note, project, sentAt, session, shell } from "./fixtures";
-import { notesList } from "./notesList";
-import { agentsGroup, agentsSession, codePlace, currentSession, escapeOf, followedPlace, initial, notesSource, projectPlace, reduce, roomOf, shownSession, viewPlace, type Action, type Dialog, type UI } from "./ui";
+import { card, closedAt, finished, project, session, shell } from "./fixtures";
+import { agentsGroup, agentsSession, codePlace, currentSession, escapeOf, followedPlace, initial, kept, projectPlace, reduce, roomOf, shownSession, viewPlace, type Action, type Dialog, type UI } from "./ui";
 
 const feed = (...sessions: string[]): Action => ({ type: "feed", feed: { projects: ["p", "q"].map((n) => project(n)), sessions: sessions.map(session) } });
 const run = (ui: UI, ...actions: Action[]) => actions.reduce(reduce, ui);
-/** The first feed, with the sessions on the screen instead of the Overview. */
-const start = (...sessions: string[]) => run(initial("", ""), feed(...sessions), { type: "view", view: "overview", open: false });
+/** The first feed, with the sessions on the screen instead of the Board. */
+const start = (...sessions: string[]) => run(initial("", ""), feed(...sessions), { type: "view", view: "board", open: false });
 /** The window in short: the group and the session on the screen. */
 const at = (ui: UI) => `${ui.group || "folders"}/${shownSession(ui)?.id ?? "-"}`;
 
-test("the window opens on the Overview, or on the wanted session", () => {
-  const overview = run(initial("q", ""), feed("a@p", "b@q"));
-  expect(overview.view).toBe("overview");
-  expect(overview.group).toBe("q");
-  expect(currentSession(overview)?.id).toBe("b");
+test("the window opens on the Board, or on the wanted session", () => {
+  const board = run(initial("q", ""), feed("a@p", "b@q"));
+  expect(board.view).toBe("board");
+  expect(board.group).toBe("q");
+  expect(currentSession(board)?.id).toBe("b");
   expect(at(run(initial("p", "b"), feed("a@p", "b@q")))).toBe("q/b");
   expect(initial("", "b").view).toBe("sessions");
 });
@@ -25,8 +24,8 @@ describe("the first feed", () => {
   test("shows the first group with sessions", () => expect(at(start("b@q", "a@q"))).toBe("q/b"));
   test("shows the first Project when there are none", () => expect(at(start())).toBe("p/-"));
   test("shows Folders when only it has sessions", () => expect(at(start("x"))).toBe("folders/x"));
-  test("shows the group of the last time", () => expect(at(run(initial("q", ""), feed("a@p"), { type: "view", view: "overview" }))).toBe("q/-"));
-  test("forgets a group that is gone", () => expect(at(run(initial("old", ""), feed("a@q"), { type: "view", view: "overview" }))).toBe("q/a"));
+  test("shows the group of the last time", () => expect(at(run(initial("q", ""), feed("a@p"), { type: "view", view: "board" }))).toBe("q/-"));
+  test("forgets a group that is gone", () => expect(at(run(initial("old", ""), feed("a@q"), { type: "view", view: "board" }))).toBe("q/a"));
   test("shows the wanted session", () => expect(at(run(initial("p", "b"), feed("a@p", "b@q")))).toBe("q/b"));
 });
 
@@ -142,46 +141,43 @@ describe("Settings", () => {
   });
 });
 
-describe("Notes", () => {
-  const withNotes = (...notes: Note[]): Action => ({ type: "feed", feed: { projects: [project("p"), project("q")], sessions: [session("a@p"), session("b@q")], notes } });
-  const ui = run(start("a@p", "b@q"), withNotes(note("1@p"), note("2@q"), note("3@q"), note("4@p", sentAt("2026-12-02T10:00:00Z"))));
-  const notesAt = (ui: UI) => notesList(notesSource(ui), ui.notes);
-  const key: Action = { type: "view", view: "notes" };
+const withCards = (...cards: Card[]): Action => ({ type: "feed", feed: { projects: [project("p"), project("q")], sessions: [session("a@p"), session("b@q")], cards, topics: [{ id: "t", name: "Parsing" }], sort: { running: false, last: "2026-12-02T10:00:00Z" } } });
 
-  test("opens at the current Project's notes, and goes back to its room", () => {
+describe("the Board", () => {
+  const ui = run(start("a@p", "b@q"), withCards(card("1@p"), card("2@q", { topic: "t" }), card("3@q", closedAt("2026-12-02T10:00:00Z"))));
+  const key: Action = { type: "view", view: "board" };
+
+  test("its key opens it, and leads back to the room", () => {
     const open = run(ui, key);
-    expect([viewPlace(open), shownSession(open), notesAt(open).shown?.id]).toEqual(["notes", null, "1"]);
+    expect([viewPlace(open), shownSession(open)]).toEqual(["board", null]);
     expect(at(run(open, key))).toBe("p/a");
-    const q = run(open, { type: "group", key: "q" }, key);
-    expect(notesAt(q).rows.map((n) => n.id)).toEqual(["2", "3", "1"]);
-    expect(notesAt(q).shown?.id).toBe("2");
-    const chosen = run(q, { type: "notes", change: { do: "show", note: "3" } }, key, key);
-    expect(notesAt(chosen).shown?.id).toBe("3"); // it stays while the Project is the same
+    expect(run(open, { type: "settings" }, { type: "settings" }).view).toBe("board");
   });
 
-  test("opens at a note that the Notes view or Search Everywhere names, also at a sent one", () => {
-    for (const id of ["3", "4"]) {
-      const found = run(ui, { type: "dialog", dialog: { kind: "everywhere" } }, { type: "note", id });
-      expect([found.view, found.dialog, notesAt(found).shown?.id]).toEqual(["notes", null, id]);
-    }
-    expect(run(ui, { type: "note", id: "gone" })).toBe(ui);
+  test("keeps what is filtered and open on it while another place shows", () => {
+    const open = run(ui, key, { type: "board", change: { do: "narrow", project: "q" } }, { type: "board", change: { do: "flip", group: "topic:t" } });
+    expect(run(open, key, key).board).toEqual(open.board);
   });
 
-  test("Enter on a note in Search Everywhere opens it there", () => {
-    const found = sectionsOf({ groups: [], sessions: [], settings: [], actions: [], files: null, notes: ui.feed!.notes! }, "idea 3", "notes")[0].rows[0];
-    const enter = listKey({ key: "Enter", shiftKey: false, ctrlKey: false, altKey: false }, found, scopesOf(true), "notes");
-    if (!enter || !("open" in enter) || enter.open.kind !== "note") throw new Error("Enter did not open a note");
-    const open = run(ui, { type: "note", id: enter.open.note.id });
-    expect([open.view, notesAt(open).shown?.id]).toEqual(["notes", "3"]);
+  test("Enter on a card in Search Everywhere opens it there, in its group", () => {
+    const found = sectionsOf({ groups: [], sessions: [], settings: [], actions: [], files: null, cards: ui.feed!.cards! }, "idea 2", "cards")[0].rows[0];
+    const enter = listKey({ key: "Enter", shiftKey: false, ctrlKey: false, altKey: false }, found, scopesOf(true), "cards");
+    if (!enter || !("open" in enter) || enter.open.kind !== "card") throw new Error("Enter did not open a card");
+    const open = run(ui, { type: "dialog", dialog: { kind: "everywhere" } }, { type: "card", card: enter.open.card });
+    expect([open.view, open.dialog, open.board.open, open.board.inbox]).toEqual(["board", null, "2", "topic:t"]);
   });
 
-  test("shows the next note when the one on the right went out", () => {
-    const two = run(ui, { type: "note", id: "2" }, withNotes(note("1@p"), note("2@q", sentAt("2026-12-02T10:00:00Z")), note("3@q")));
-    expect(notesAt(two).shown?.id).toBe("3");
+  test("an open card closes with the place, the room or the session beside it", () => {
+    const open = run(ui, { type: "board", change: { do: "card", card: "1" } });
+    expect(run(open, feed("a@p", "b@q")).board.open).toBe("1");
+    for (const away of [key, { type: "room" }, { type: "session", id: "b" }, { type: "view", view: "overview" }] as Action[]) expect(run(open, away).board.open).toBeNull();
   });
 
-  test("Settings over it goes back to it", () => {
-    expect(run(ui, key, { type: "settings" }, { type: "settings" }).view).toBe("notes");
+  test("a feed keeps the cards that say the same, so that only a changed one is drawn again", () => {
+    const next = run(ui, withCards(card("1@p"), card("2@q", { topic: "t", later: true }), card("3@q", closedAt("2026-12-02T10:00:00Z"))));
+    expect(next.feed!.cards!.map((c, i) => c === ui.feed!.cards![i])).toEqual([true, false, true]);
+    expect(next.feed!.topics).toBe(ui.feed!.topics);
+    expect(kept(undefined, [{ id: "a" }])).toEqual([{ id: "a" }]);
   });
 });
 
@@ -208,19 +204,24 @@ test("the search belongs to the session on the screen", () => {
   expect(run(start(), { type: "search" }).search).toBe(false);
 });
 
-test("a dialog about a note that is gone, sent or done closes", () => {
-  const withNotes = (...notes: Note[]): Action => ({ type: "feed", feed: { projects: [project("p")], sessions: [session("a@p")], notes } });
-  const other = note("m@p");
-  for (const dialog of [{ kind: "send", notes: ["m", "n"] }, { kind: "note", note: "n" }, { kind: "new", group: "p", notes: ["n", "m"] }] as const) {
-    const ui = run(start("a@p"), withNotes(other, note("n@p")), { type: "dialog", dialog });
-    expect(run(ui, withNotes(other, note("n@p"))).dialog).toEqual(dialog);
-    expect(run(ui, withNotes(other, note("n@p", sentAt("2026-12-02T10:00:00Z")))).dialog).toBeNull();
-    expect(run(ui, withNotes(other, note("n@p", { done: "2026-12-02T10:00:00Z" }))).dialog).toBeNull();
-    expect(run(ui, withNotes(other)).dialog).toBeNull();
+test("a dialog about a card that is gone, or that is not the Operator's to send any more, closes", () => {
+  const other = card("m@p");
+  for (const dialog of [{ kind: "send", cards: ["m", "n"] }, { kind: "topics", cards: ["n"], x: 1, y: 2 }, { kind: "new", group: "p", cards: ["n", "m"] }] as const) {
+    const ui = run(start("a@p"), withCards(other, card("n@p")), { type: "dialog", dialog });
+    expect(run(ui, withCards(other, card("n@p"))).dialog).toEqual(dialog);
+    expect(run(ui, withCards(other, card("n@p", { column: "work" }))).dialog).toBeNull();
+    expect(run(ui, withCards(other, card("n@p", closedAt("2026-12-02T10:00:00Z")))).dialog).toBeNull();
+    expect(run(ui, withCards(other)).dialog).toBeNull();
   }
   for (const dialog of [{ kind: "note" }, { kind: "new", group: "p" }] as const) {
-    expect(run(start("a@p"), { type: "dialog", dialog }, withNotes()).dialog).toEqual(dialog);
+    expect(run(start("a@p"), { type: "dialog", dialog }, withCards()).dialog).toEqual(dialog);
   }
+});
+
+test("the menu of a card closes when the card goes, and stays on one of the archive", () => {
+  const dialog: Dialog = { kind: "cardMenu", card: "n", x: 1, y: 2 };
+  expect(run(start("a@p"), withCards(card("n@p")), { type: "dialog", dialog }, withCards()).dialog).toBeNull();
+  expect(run(start("a@p"), withCards(), { type: "dialog", dialog }, withCards(card("m@p"))).dialog).toEqual(dialog);
 });
 
 test("a dialog about a session that ended closes", () => {
@@ -242,7 +243,7 @@ test("the rename and the menu of a session, of any group, close with the place t
   for (const dialog of [{ kind: "rename", session: "c" }, { kind: "sessionMenu", session: "c", x: 1, y: 2 }] as const) {
     const ui = run(start("a@p", "b@p", "c@q"), { type: "dialog", dialog });
     expect(ui.dialog).toEqual(dialog);
-    expect(run(ui, { type: "notes", change: { do: "unfold" } }).dialog).toEqual(dialog);
+    expect(run(ui, { type: "board", change: { do: "unpick" } }).dialog).toEqual(dialog);
     for (const away of [{ type: "room" }, { type: "view", view: "overview" }, { type: "group", key: "q" }, { type: "session", id: "b" }] as const) {
       expect(run(ui, away).dialog).toBeNull();
     }

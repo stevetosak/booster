@@ -1,0 +1,210 @@
+/* The Board of cards: five columns with time from left to right, each with a scroll of its own. A raw note is an
+   outline and a shaped card is solid, so the eye finds what is ready for a yes with no badge. Amber is only the
+   question that waits; the accent is only the focus, the drop and the one primary action. */
+.board-place { container: board-place / inline-size; display: flex; flex-direction: column; flex: 1; min-height: 0; background: var(--color-paper-deep); outline: none; }
+
+/* The filter, and one chip per Project on one line. */
+.board-bar { display: flex; align-items: center; gap: var(--space-sm); flex: none; padding: var(--space-xs) var(--space-sm); }
+.board-bar .filter { flex: none; width: 210px; height: 30px; }
+.board-chips { display: flex; flex: 1; gap: var(--space-3xs); min-width: 0; overflow: hidden; }
+.board-chips button { display: inline-flex; align-items: center; gap: var(--space-2xs); flex: none; height: 28px; padding-inline: var(--space-xs); border-radius: var(--radius-ctl); color: var(--color-muted); font-size: var(--text-xs); white-space: nowrap; transition: background-color var(--dur-micro) var(--ease-out); }
+.board-chips button:hover { background: var(--color-paper-3); color: var(--color-ink); }
+.board-chips button:active { background: var(--color-paper-4); }
+.board-chips button:focus-visible { outline-offset: -2px; }
+.board-chips button[aria-pressed="true"] { background: var(--color-paper-4); color: var(--color-ink); }
+.board-chips .count { color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.board-chips svg { width: 13px; height: 13px; }
+
+.board-area { container: board / inline-size; flex: 1; min-width: 0; min-height: 0; }
+
+/* -------------------------------------------------------------- The columns */
+.board-cols { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 4.1fr); height: 100%; }
+.board-rest { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1.2fr) minmax(0, 0.85fr); min-height: 0; }
+.board-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-left: var(--rule-hair) solid var(--color-rule); }
+.board-col.inbox { border-left: 0; }
+.board-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; flex: none; padding: var(--space-2xs) var(--space-sm) var(--space-xs); }
+.board-head h3 { color: var(--color-ink); font-size: var(--text-md); font-weight: 600; line-height: 24px; }
+.board-head .n { margin-left: var(--space-2xs); color: var(--color-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.board-head .sub { grid-column: 1 / -1; overflow: hidden; color: var(--color-muted); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.board-head .icon-btn { width: 24px; height: 24px; }
+.board-list { display: flex; flex-direction: column; gap: var(--space-2xs); flex: 1; min-height: 0; padding: 2px var(--space-xs) var(--space-md); overflow-y: auto; scrollbar-width: thin; }
+.board-none { padding: var(--space-2xs); color: var(--color-faint); font-size: var(--text-xs); }
+
+/* -------------------------------------------------------------- A card */
+.board-card { position: relative; flex: none; min-width: 0; padding: 6px var(--space-xs); border-radius: var(--radius-ctl); background: var(--color-paper-2); color: var(--color-ink-2); cursor: default; touch-action: none; transition: background-color var(--dur-micro) var(--ease-out); }
+.board-card.raw { background: none; box-shadow: inset 0 0 0 1px var(--color-rule); }
+.board-card:hover { background: var(--color-paper-3); }
+.board-card.open { background: var(--color-paper-4); }
+.board-card:focus { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.board-card:focus:not(:focus-visible) { outline: 0; }
+.board-card.picked { background: var(--color-accent-soft); box-shadow: inset 0 0 0 1px var(--color-accent); }
+.board-card.landed { animation: board-land 1.4s var(--ease-out); }
+@keyframes board-land { from { background: var(--color-accent-soft); box-shadow: inset 0 0 0 1px var(--color-accent); } }
+/* A state on the Board stands still: a dot that breathes would draw the whole window again all day. */
+:is(.board-place, .board-sheet, .cards-tool) .state.working { animation: none; }
+
+.board-top { display: flex; align-items: flex-start; gap: var(--space-xs); min-width: 0; }
+.board-top > .state { margin-top: 4px; }
+.board-top > svg.lucide { width: 14px; height: 14px; margin-top: 2px; color: var(--color-ink-2); }
+.board-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.board-name { display: -webkit-box; flex: 1; min-width: 0; overflow: hidden; line-height: 18px; overflow-wrap: anywhere; text-wrap: wrap; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.board-card.shaped .board-name, .board-name b { color: var(--color-ink); font-weight: 600; }
+.board-card.done .board-name { color: var(--color-ink-2); font-weight: 400; }
+/* Whose, and how old: two short words at the right edge, beside the two lines of the name. */
+.board-side { display: flex; flex-direction: column; align-items: flex-end; flex: none; line-height: 18px; }
+.board-age { color: var(--color-faint); font-size: var(--text-xs); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* A card with a second line of its own has one line for its name, so that every card of Inbox is as high as the next. */
+.board-top.short .board-name { flex: none; -webkit-line-clamp: 1; word-break: break-all; }
+.board-close { flex: none; height: 18px; margin-right: -5px; padding-inline: 5px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--color-rule-strong); color: var(--color-ink-2); font-size: var(--text-xs); line-height: 16px; }
+.board-close:hover { background: var(--color-paper-4); color: var(--color-ink); }
+.board-aside { display: flex; align-items: center; gap: var(--space-2xs); color: var(--color-ink-2); font-size: var(--text-xs); line-height: 18px; }
+.board-aside svg { width: 13px; height: 13px; }
+.board-aside span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.board-turn { flex: none; min-width: 10px; color: var(--color-faint); font-size: var(--text-xs); line-height: 18px; font-variant-numeric: tabular-nums; }
+.board-more { display: -webkit-box; margin-top: 2px; overflow: hidden; color: var(--color-muted); font-size: var(--text-xs); overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.board-foot { display: flex; align-items: center; gap: var(--space-xs); min-height: 18px; margin-top: 2px; }
+.board-foot .icon-btn { width: 22px; height: 22px; margin: -2px -4px -2px auto; }
+.board-now { display: flex; align-items: center; gap: var(--space-xs); margin-top: 2px; color: var(--color-ink-2); font-size: var(--text-xs); }
+.board-line { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-says { display: -webkit-box; margin-top: var(--space-2xs); overflow: hidden; color: var(--color-ink-2); overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.board-code { display: block; margin-top: var(--space-2xs); padding: var(--space-3xs) var(--space-2xs); overflow: hidden; border-radius: 4px; background: var(--color-paper-deep); color: var(--color-ink-2); text-overflow: ellipsis; white-space: nowrap; }
+.board-unmet { color: var(--color-stop); font-weight: 600; }
+.board-met { color: var(--color-ok); }
+.board-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs); margin-top: 6px; }
+.board-acts .btn.sm { height: 24px; }
+.board-from { display: inline-flex; align-items: center; gap: var(--space-2xs); margin-left: auto; }
+.board-end { display: flex; align-items: center; gap: var(--space-2xs); color: var(--color-muted); font-size: var(--text-xs); }
+.board-end svg { width: 12px; height: 12px; }
+.board-marks { display: inline-flex; align-items: center; gap: 3px; height: 18px; }
+
+/* -------------------------------------------------------------- A group: a row that opens in place
+   A row lies flat on the ground, so that a card that stands alone among the rows still looks like a card; open, its
+   cards lie in one tray with it. */
+.board-group { flex: none; min-width: 0; border-radius: var(--radius-ctl); }
+.board-group.open { padding-bottom: var(--space-2xs); background: var(--color-paper); }
+.board-row { position: relative; display: flex; align-items: flex-start; gap: var(--space-2xs); padding: 5px var(--space-xs) 5px 4px; border-radius: var(--radius-ctl); cursor: default; touch-action: none; transition: background-color var(--dur-micro) var(--ease-out); }
+.board-group.open > .board-row { position: sticky; top: -2px; z-index: 1; background: var(--color-paper); }
+.board-row:hover, .board-group.open > .board-row:hover { background: var(--color-paper-2); }
+.board-row:focus { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.board-row:focus:not(:focus-visible) { outline: 0; }
+.board-row.landed { animation: board-land 1.4s var(--ease-out); }
+.board-row > svg.lucide { width: 14px; height: 14px; margin-top: 2px; color: var(--color-muted); transition: transform var(--dur-micro) var(--ease-out); }
+.board-group.open > .board-row > svg.lucide { transform: rotate(90deg); }
+.board-gname { display: flex; align-items: center; gap: var(--space-2xs); line-height: 18px; white-space: nowrap; }
+.board-gname b { min-width: 0; overflow: hidden; color: var(--color-ink); font-weight: 600; text-overflow: ellipsis; }
+.board-gname .n { flex: none; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.board-gname > svg { width: 13px; height: 13px; color: var(--color-muted); }
+.board-gname .name-field { height: 20px; margin: -1px 0 -1px -4px; font-weight: 600; }
+.board-about { overflow: hidden; color: var(--color-muted); font-size: var(--text-xs); line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.board-group:is(.later, .archive, .shelf) > .board-row b { color: var(--color-ink-2); font-weight: 400; }
+.board-row .board-close { align-self: center; margin-right: 0; }
+.board-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2xs); padding-inline: var(--space-2xs); }
+.board-in h4 { margin: var(--space-2xs) var(--space-2xs) 0; overflow: hidden; color: var(--color-muted); font-size: var(--text-xs); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.board-in > .more { justify-self: start; }
+.board-in .raw, .board-shelves .raw { background: var(--color-paper-deep); }
+.board-group.archive { margin-top: auto; }
+.board-shelves { padding-inline: var(--space-2xs) 0; }
+
+/* -------------------------------------------------------------- A drag: the columns that take the card stay, the others step back */
+.board-place.in-drag, .board-place.in-drag * { cursor: grabbing !important; }
+.in-drag .board-col { transition: opacity var(--dur-micro) var(--ease-out); }
+.in-drag .board-col:not(.may, :has(.dragging)) { opacity: 0.35; }
+.board-cols .drop { background: var(--color-accent-soft); box-shadow: inset 0 0 0 1px var(--color-accent); }
+.board-card.dragging { opacity: 0.35; }
+.board-ghost { position: fixed; top: 0; left: 0; z-index: var(--z-modal); margin: 0; pointer-events: none; background: var(--color-paper-4) !important; box-shadow: 0 0 0 1px var(--color-accent), 0 10px 24px oklch(0 0 0 / 0.45); will-change: transform; }
+.board-many { position: absolute; right: -8px; top: -8px; min-width: 20px; height: 20px; padding-inline: 6px; border-radius: var(--radius-pill); background: var(--color-accent); color: var(--color-accent-ink); font-size: var(--text-xs); font-weight: 600; line-height: 20px; text-align: center; }
+.board-gap { flex: none; height: 2px; border-radius: 1px; background: var(--color-accent); }
+
+/* -------------------------------------------------------------- The card that opens */
+.board-sheet {
+  position: fixed; z-index: var(--z-dropdown); display: flex; flex-direction: column; width: 420px; max-height: calc(100vh - 16px); padding: var(--space-sm) var(--space-md) var(--space-md); border-radius: var(--radius-pop);
+  background: var(--color-paper-3); box-shadow: inset 0 0 0 1px var(--color-rule-strong), 0 12px 32px oklch(0 0 0 / 0.5); outline: 0; user-select: text;
+}
+.board-sheet.passing { pointer-events: none; }
+.board-sheet > header { display: flex; align-items: center; gap: var(--space-xs); min-width: 0; min-height: 26px; font-size: var(--text-xs); white-space: nowrap; }
+.board-sheet > header .icon-btn { flex: none; margin-left: auto; margin-right: -6px; }
+.board-sheet .dim { color: var(--color-muted); font-size: var(--text-xs); }
+.board-sheet > h3 { margin-top: var(--space-3xs); font-size: var(--text-lg); font-weight: 600; line-height: 1.3; }
+.board-task { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.board-project { display: inline-flex; align-items: center; gap: var(--space-2xs); flex: none; color: var(--color-ink-2); font-size: var(--text-xs); font-weight: 600; }
+button.board-project { height: 24px; margin-left: -2px; padding-inline: var(--space-xs) var(--space-2xs); border-radius: var(--radius-ctl); box-shadow: inset 0 0 0 1px var(--color-rule-strong); color: var(--color-ink); transition: background-color var(--dur-micro) var(--ease-out); }
+button.board-project:hover { background: var(--color-paper-4); }
+.board-project svg { width: 13px; height: 13px; color: var(--color-muted); }
+.board-topic { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+button.board-topic { flex: 0 1 auto; font-weight: 400; }
+.board-topic > span { overflow: hidden; text-overflow: ellipsis; }
+.board-body { flex: 1 1 auto; min-height: 0; margin-top: var(--space-xs); overflow-y: auto; scrollbar-width: thin; }
+.board-body h4 { margin: var(--space-sm) 0 var(--space-3xs); color: var(--color-muted); font-size: var(--text-xs); font-weight: 600; }
+.board-body > h4:first-child { margin-top: 0; }
+.board-body p { color: var(--color-ink-2); overflow-wrap: anywhere; }
+.board-body p.dim { color: var(--color-muted); }
+.board-told { white-space: pre-line; }
+.board-address { user-select: all; }
+.board-lead { display: flex; align-items: flex-start; gap: var(--space-xs); margin-bottom: var(--space-sm); padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-ctl); background: var(--color-paper); }
+.board-lead > svg.lucide { width: 15px; height: 15px; margin-top: 2px; }
+.board-lead > .state { margin-top: 5px; }
+.board-lead > div { min-width: 0; }
+.board-lead p:not(.dim, .board-met, .board-unmet) { color: var(--color-ink); }
+.board-lead p.board-unmet { color: var(--color-stop); font-weight: 400; }
+.board-lead p.board-met { color: var(--color-ok); }
+.board-lead .board-code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.board-link { color: var(--color-ink-2); font-size: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.board-link:hover { color: var(--color-ink); }
+.board-words { margin: 0 0 var(--space-xs); padding-left: var(--space-sm); border-left: 2px solid var(--color-rule-strong); }
+.board-words p { white-space: pre-wrap; }
+.board-words footer { margin-top: var(--space-3xs); color: var(--color-faint); font-size: var(--text-xs); }
+.board-words.whole { padding: 0; border: 0; }
+.board-words.whole p { color: var(--color-ink); font-size: var(--text-md); line-height: 1.55; }
+.board-yours { margin-top: var(--space-sm); }
+.board-ways { display: flex; flex-wrap: wrap; gap: var(--space-xs); flex: none; margin-top: var(--space-sm); }
+.board-hint { margin-top: var(--space-xs); color: var(--color-faint); font-size: var(--text-xs); }
+.board-edit { display: flex; flex-direction: column; gap: var(--space-xs); margin-block: var(--space-2xs) var(--space-sm); }
+.board-edit label { display: flex; flex-direction: column; gap: var(--space-3xs); }
+.board-edit span { color: var(--color-muted); font-size: var(--text-xs); }
+.board-edit textarea { width: 100%; padding: var(--space-2xs) var(--space-xs); resize: vertical; border: 0; border-radius: var(--radius-ctl); background: var(--color-paper-deep); box-shadow: inset 0 0 0 1px var(--color-edge); line-height: 1.5; }
+.board-edit textarea:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--color-accent); }
+
+/* -------------------------------------------------------------- The picked cards, and a word at the foot */
+.board-picked { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-xs); flex: none; padding: var(--space-xs) var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule-strong); background: var(--color-paper-2); }
+.board-picked strong { margin-right: var(--space-xs); font-weight: 600; }
+.board-picked .btn { height: 30px; }
+.board-picked .btn:last-child { margin-left: auto; }
+@container board-place (max-width: 760px) { .board-picked .btn svg { display: none; } }
+.board-word { position: fixed; left: 50%; bottom: calc(var(--h-status) + 12px); z-index: var(--z-toast); display: flex; align-items: center; gap: var(--space-sm); max-width: 80%; padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-sm); border-radius: var(--radius-pop); background: var(--color-paper-4); color: var(--color-ink); box-shadow: 0 8px 24px oklch(0 0 0 / 0.45); transform: translateX(-50%); }
+.board-word.raised { bottom: calc(var(--h-status) + 60px); }
+.board-word > span { min-width: 0; padding-right: var(--space-2xs); overflow-wrap: anywhere; }
+.board-word .btn { flex: none; color: var(--color-ink); }
+
+/* -------------------------------------------------------------- The Cards view, one line for each card */
+.cards-tool .scroll > section > h3 { display: flex; gap: var(--space-2xs); padding: var(--space-sm) var(--space-xs) var(--space-3xs); color: var(--color-muted); font-family: var(--font-body); font-size: var(--text-xs); font-weight: 600; }
+.cards-tool h3 .n { font-weight: 400; }
+.cards-line { display: flex; align-items: center; gap: var(--space-xs); width: 100%; min-height: var(--h-row); padding-inline: var(--space-xs); border-radius: var(--radius-ctl); color: var(--color-ink); transition: background-color var(--dur-micro) var(--ease-out); }
+.cards-line.raw { color: var(--color-ink-2); }
+.cards-line:hover { background: var(--color-paper-3); }
+.cards-line:is(.open, [aria-current="true"]) { background: var(--color-paper-4); }
+.cards-line[aria-current="true"] { box-shadow: inset 2px 0 0 var(--color-accent); }
+.cards-line:focus-visible { outline-offset: -2px; }
+.cards-line .lead { display: grid; flex: none; place-items: center; width: 16px; color: var(--color-faint); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.cards-line .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cards-line svg { width: 14px; height: 14px; color: var(--color-ink-2); }
+.cards-line.of-group > svg { transition: transform var(--dur-micro) var(--ease-out); }
+.cards-line.unfolded > svg { transform: rotate(90deg); }
+.cards-under { padding-left: 22px; }
+
+/* Wide: an open group has two cards side by side. */
+@container board (min-width: 1300px) {
+  .board-cols { grid-template-columns: minmax(0, 2.2fr) minmax(0, 4.1fr); }
+  .inbox .board-in { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+/* Narrow, as beside the tree on half a screen: Inbox at the left, and the others under each other, what waits for the Operator first. */
+@container board (max-width: 760px) {
+  .board-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .board-rest { display: flex; flex-direction: column; overflow-y: auto; border-left: var(--rule-hair) solid var(--color-rule); scrollbar-width: thin; }
+  .board-rest .board-col { flex: none; border-left: 0; }
+  .board-rest .board-col + .board-col { border-top: var(--rule-hair) solid var(--color-rule); }
+  .board-rest .you { order: -2; }
+  .board-rest .ready { order: -1; }
+  .board-rest .board-list { overflow: visible; }
+  .board-rest .board-card { scroll-margin-bottom: 72px; } /* clear of the word at the foot */
+}

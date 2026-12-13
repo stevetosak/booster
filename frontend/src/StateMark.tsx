@@ -5,6 +5,7 @@ const said: Record<string, string> = {
   idle: "idle",
   shell: "a shell",
   none: "no agent",
+  off: "no session runs",
 };
 
 /** An agent's state in the shape of the state, the same in the tree, on the rail, the room's bar, the Overview and the status bar. Bare, it has no tip, for what says the state beside it. */

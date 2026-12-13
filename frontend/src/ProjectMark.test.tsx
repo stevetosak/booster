@@ -48,7 +48,7 @@ describe("the Project picker", () => {
     expect(h).toMatch(/^<button class="project-btn" type="button" aria-haspopup="dialog" aria-expanded="false" title="The Project the note is for"><span class="pmark".*>ha<\/span><span class="name">harbor<\/span>/);
   });
   test("the New note box has it in place of the browser's list", () => {
-    const h = html(<NoteDialog initial={{ project: "ledger", text: "" }} projects={["harbor", "ledger"]} onSave={noop} onDismiss={noop} />);
+    const h = html(<NoteDialog initial={{ project: "ledger", title: "", text: "" }} projects={["harbor", "ledger"]} onChange={noop} onSave={noop} onDismiss={noop} />);
     expect(h).not.toContain("<select");
     expect(h).toContain('<span class="name">ledger</span>');
   });

@@ -3,7 +3,7 @@ import { useEffect, useRef, type MouseEvent, type WheelEvent } from "react";
 import type { Session } from "./core";
 import { keepFocus, takeKey } from "./input";
 import { Kept } from "./Kept";
-import { NameField } from "./NameField";
+import { SessionNameField } from "./NameField";
 import type { Point } from "./popup";
 import { SearchBar } from "./SearchBar";
 import { tabName, type ShellTab } from "./shells";
@@ -134,7 +134,7 @@ function ShellTabs({ tabs, shown, renaming, onRenamed, onPick, onMenu, onClose }
         >
           <SquareTerminal />
           <span className="name">{t.label}</span>
-          {t.shell && t.shell.id === renaming ? <NameField session={t.shell} onEnd={(name) => onRenamed(t.shell!.id, name)} /> : t.more && <span className="which">{t.more}</span>}
+          {t.shell && t.shell.id === renaming ? <SessionNameField session={t.shell} onEnd={(name) => onRenamed(t.shell!.id, name)} /> : t.more && <span className="which">{t.more}</span>}
           {t.shell && (
             <button
               className="x"

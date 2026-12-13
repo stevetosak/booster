@@ -1,0 +1,97 @@
+import { describe, expect, test } from "vitest";
+import { agentsFor, cardAge, doingOf, endText, firstWords, fixedWhy, isRaw, markText, mayGo, mayPlace, movedAt, nameOf, noteFoot, oneLine, theCards, verdictText } from "./cards";
+import type { Card } from "./core";
+import { card, closedAt, session, shell } from "./fixtures";
+
+const now = new Date(2026, 11, 13, 12, 0);
+const at = (day: number, hour: number, minute = 0) => new Date(2026, 11, day, hour, minute).toISOString();
+const question = { words: "Claude Code asks to run", what: "make check", code: true, since: at(13, 11, 48) };
+const result = { done: "- one\n- two", verdict: "holds", at: at(13, 9) };
+const begun = (more: Card["work"]): Partial<Card> => ({ column: "you", title: "Parser", task: { project: "p", id: "fix-parser" }, work: more });
+
+describe("a card's name", () => {
+  test("is its title, else the first words of its newest note", () => {
+    expect(nameOf(card("1@p", { title: "Faster parser" }))).toBe("Faster parser");
+    expect(nameOf(card("1@p", { notes: [{ text: "\n  the   parser\tis slow\nand more", written: "" }, { text: "older", written: "" }] }))).toBe("the parser is slow");
+    expect(nameOf(card("1@p", { notes: [], made: true, task: { project: "p", id: "fix-parser" } }))).toBe("fix-parser");
+  });
+  test("is cut at a word", () => {
+    expect(firstWords("one two three", 9)).toBe("one two…");
+    expect(firstWords("onetwothree", 6)).toBe("onetwo…");
+    expect(firstWords("one two", 7)).toBe("one two");
+  });
+});
+
+test("a card is raw until an agent gave it more than the Operator's words", () => {
+  expect(isRaw(card("1@p"))).toBe(true);
+  expect(isRaw(card("1@p", { title: "Mine", yours: ["title"] }))).toBe(true);
+  expect(isRaw(card("1@p", { title: "Its own" }))).toBe(false);
+  expect(isRaw(card("1@p", { title: "Mine", yours: ["title"], goal: "g" }))).toBe(false);
+  expect(isRaw(card("1@p", { title: "A Task", made: true, notes: [] }))).toBe(false);
+});
+
+test("a card's age counts from what it waits since, and is short", () => {
+  expect(movedAt(card("1@p", begun({ question })))).toBe(question.since);
+  expect(movedAt(card("1@p", closedAt(at(12, 9))))).toBe(at(12, 9));
+  expect([at(13, 12), at(13, 11, 48), at(13, 9, 10), at(12, 23)].map((iso) => cardAge(iso, now))).toEqual(["now", "12 min", "2 h", "yesterday"]);
+  expect(noteFoot({ text: "x", written: at(13, 9, 5), context: "the Board" }, now)).toBe("today 09:05, with the Board on the screen");
+});
+
+describe("where a hand may put it", () => {
+  const may = (more: Partial<Card>) => mayGo(card("1@p", more)).join(" ");
+  test("the Operator's own card goes to Ready, back, and to Done", () => {
+    expect(may({})).toBe("ready done");
+    expect(may({ column: "ready" })).toBe("inbox ready done");
+    expect(may(closedAt(at(12, 9)))).toBe("");
+  });
+  test("a marked card only closes, and stays where it stands", () => {
+    const marked: Partial<Card> = { mark: { kind: "built", reason: "r" } };
+    expect(may(marked)).toBe("done");
+    expect(mayPlace(card("1@p", marked))).toBe(false);
+    expect(mayPlace(card("1@p"))).toBe(true);
+  });
+  test("a card whose work has begun refuses with its reason, and only a result is for a hand", () => {
+    expect(may({ column: "work" })).toBe("");
+    expect(fixedWhy(card("1@p", { column: "work" }))).toContain("Its session says where it stands");
+    expect(may(begun({ question }))).toBe("");
+    expect(fixedWhy(card("1@p", begun({ question })))).toContain("waits for an answer");
+    expect(may(begun({ result }))).toBe("done");
+  });
+});
+
+describe("what it says", () => {
+  const twin = card("2@p", { title: "Faster parser" });
+  test("of a mark", () => {
+    const marked = (mark: Card["mark"]) => markText(card("1@p", { mark }), [twin]);
+    expect(marked({ kind: "duplicate", of: "2", reason: "the same wish" })).toBe("Same as “Faster parser”");
+    expect(marked({ kind: "duplicate", of: "gone", reason: "the same wish" })).toBe("A duplicate: the same wish");
+    expect(marked({ kind: "built", reason: "it is there", proof: "PR #12" })).toBe("Built: PR #12");
+    expect(marked(undefined)).toBe("");
+  });
+  test("of its end", () => {
+    const ended = (more: Partial<Card["closed"]>) => endText(card("1@p", closedAt(at(12, 9), more as never)), []);
+    expect(ended({})).toBe("Done by hand");
+    expect(ended({ how: "accepted" })).toBe("Accepted");
+    expect(ended({ how: "accepted", result: "Merged as PR #12" })).toBe("Merged as PR #12");
+    expect(ended({ how: "sent", session: { id: "a", title: "Parser" } })).toBe("Sent to “Parser”");
+    expect(ended({ how: "built" })).toBe("Built already");
+  });
+  test("of a Task's close", () => {
+    expect(verdictText("holds")).toEqual({ text: "Its Done when holds.", met: true });
+    expect(verdictText("not met").met).toBe(false);
+    expect(verdictText(undefined).text).toContain("does not say");
+    expect(oneLine(result.done)).toBe("one two");
+  });
+  test("of its session: what it does, or that none runs", () => {
+    const c = card("1@p", { column: "work" });
+    expect(doingOf(c, undefined, "", now)).toEqual({ state: "off", words: "No session runs", age: "" });
+    expect(doingOf(c, session("a@p:working"), "", now).state).toBe("working");
+  });
+});
+
+test("cards go to the agents of their Projects, never to a shell", () => {
+  const sessions = [session("a@p:idle"), shell("b@p"), session("c@q:working"), session("d@p:waiting"), session("e@r"), session("f")];
+  expect(agentsFor([card("1@p")], sessions).map((s) => s.id)).toEqual(["a", "d"]);
+  expect(agentsFor([card("1@p"), card("2@q")], sessions).map((s) => s.id)).toEqual(["a", "c", "d"]);
+  expect([theCards(1), theCards(3)]).toEqual(["the card", "3 cards"]);
+});
