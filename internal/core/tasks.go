@@ -5,6 +5,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/cards"
+	"github.com/stevetosak/booster/internal/cardwork"
 	"github.com/stevetosak/booster/internal/feed"
 )
 
@@ -38,7 +39,7 @@ func (s *Server) followTasks() {
 // taskSigns is what a view says of where the Tasks may change.
 type taskSigns struct {
 	agents map[string]agentSign // by the session's id
-	linked map[cards.Task]bool  // the Tasks that open cards are tied to
+	linked map[cards.Task]bool  // the Tasks that open cards are tied to, or wait for
 }
 
 type agentSign struct {
@@ -61,6 +62,11 @@ func signsOf(v feed.View) taskSigns {
 	for _, c := range v.Cards {
 		if c.Task != nil && c.Closed == nil && !c.Made {
 			out.linked[*c.Task] = true
+		}
+		if c.Start != nil {
+			if project, task, ok := cardwork.TaskOf(c.Start.For); ok {
+				out.linked[cards.Task{Project: project, ID: task}] = true
+			}
 		}
 	}
 	return out

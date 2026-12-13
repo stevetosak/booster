@@ -431,6 +431,10 @@ func TestALineThatIsFull(t *testing.T) {
 	d.sendErr = session.ErrQueueFull
 	id := d.ready("harbor", "one")
 	d.look()
+	if _, err := d.GiveAgain(id); err != nil {
+		t.Errorf("given again at once: %v", err)
+	}
+	d.look()
 	d.look()
 	d.says("full", id, "not given: the line of session m1 is full, with 2 prompts")
 	d.sendErr = nil
@@ -514,7 +518,7 @@ func TestACardThatWaitsIsGivenAgain(t *testing.T) {
 			t.Fatalf("%+v, %v", c.Start, err)
 		}
 		d.look()
-		s := d.says(name+", before", id, "waits for "+other+" the other: the same files")
+		s := d.says(name+", before", id, "waits for "+other+" (the other): the same files")
 		if s.Session == nil || s.Session.ID != "m1" || s.Since.IsZero() {
 			t.Errorf("who has it: %+v", s)
 		}
@@ -568,7 +572,7 @@ func TestWhatACardWaitsFor(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.look()
-	d.says("for a Task", id, "waits for task:harbor:feat-gate Gate: its files")
+	d.says("for a Task", id, "waits for task:harbor:feat-gate (Gate): its files")
 	d.waiting("a card that waits before it was given", "m1", 0)
 	d.closeGate()
 	d.look()

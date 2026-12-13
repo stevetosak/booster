@@ -182,7 +182,7 @@ func TestTheStartOfACardInWords(t *testing.T) {
 		"now":     {cardwork.Start{State: cardwork.StartLine}, "goes to its Agent now", ""},
 		"next":    {cardwork.Start{State: cardwork.StartLine, Before: 1}, "goes to its Agent after the card before it", ""},
 		"in line": {cardwork.Start{State: cardwork.StartLine, Before: 4}, "goes to its Agent after the 4 cards before it", ""},
-		"waits":   {cardwork.Start{State: cardwork.StartWaits, For: "c2", ForName: "The lock", Reason: "the same files", Since: at}, "waits for c2 The lock: the same files", ""},
+		"waits":   {cardwork.Start{State: cardwork.StartWaits, For: "c2", ForName: "The lock", Reason: "the same files", Since: at}, "waits for c2 (The lock): the same files", ""},
 		"failed":  {cardwork.Start{State: cardwork.StartFailed, Reason: "no Agent owns the Project harbor"}, "not given: no Agent owns the Project harbor", ""},
 	} {
 		card := cardwork.Card{Card: cards.Card{ID: "c1", Project: "harbor", Title: "The gate"}, Column: cards.Ready, Start: &c.start}

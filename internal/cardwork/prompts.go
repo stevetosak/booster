@@ -7,8 +7,9 @@ import (
 	"github.com/stevetosak/booster/internal/cards"
 )
 
-// The texts that a main session gets of the cards of Ready. The first line has
-// no word of a card, since booster shows how a prompt that waits begins.
+// The texts that a main session gets of the cards of Ready. They begin with what
+// holds for each card, since booster shows how a prompt that waits begins, also
+// in a notice on the desktop.
 
 // startPrompt is what the main session of an Agent gets with a card: all that the
 // card says, what the Operator's yes is for, and the way to a Task.
@@ -32,9 +33,8 @@ func (d *Deck) startPrompt(c cards.Card) string {
 	default:
 		line("Start the work of a card of booster's Board: the Operator moved it to Ready.")
 	}
+	line("\nThe move to Ready is the Operator's yes to this work, and to nothing that asks for a yes of its own: a payment, a change of infrastructure, a secret.")
 	b.WriteString("\n" + d.cardText(c) + "\n")
-
-	line("The move to Ready is the Operator's yes to this work, and to nothing that asks for a yes of its own: a payment, a change of infrastructure, a secret.\n")
 	step := 0
 	next := func(format string, args ...any) { step++; line("%d. "+format, append([]any{step}, args...)...) }
 	next("Look first that the yes still holds: booster card show %s has the column ready and no task. Else start nothing.", c.ID)

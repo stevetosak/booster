@@ -55,7 +55,11 @@ func (s Start) Text() string {
 	case StartQueued:
 		return fmt.Sprintf("waits for its turn in session %s", s.Session.ID)
 	case StartWaits:
-		return fmt.Sprintf("waits for %s: %s", strings.TrimSpace(s.For+" "+s.ForName), s.Reason)
+		other := s.For
+		if s.ForName != "" {
+			other += " (" + s.ForName + ")"
+		}
+		return fmt.Sprintf("waits for %s: %s", other, s.Reason)
 	case StartFailed:
 		return "not given: " + s.Reason
 	}
@@ -137,7 +141,7 @@ func (n now) nameOf(id string) string {
 			return c.Name()
 		}
 	}
-	if project, task, ok := madeOf(id); ok {
+	if project, task, ok := TaskOf(id); ok {
 		if t, err := n.tasks.Find(project, task); err == nil {
 			return t.Name()
 		}
@@ -149,7 +153,7 @@ func (n now) nameOf(id string) string {
 // isThere says that the card that another one waits for has its result, or that
 // there is none to come any more.
 func (n now) isThere(id string) bool {
-	if project, task, ok := madeOf(id); ok {
+	if project, task, ok := TaskOf(id); ok {
 		for _, c := range n.stored { // a card may be tied to the Task since
 			if c.Closed == nil && c.Task != nil && c.Task.ID == task && strings.EqualFold(c.Task.Project, project) {
 				return n.hasResult(c)

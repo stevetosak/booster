@@ -86,8 +86,8 @@ func idOf(t board.WorkedTask) string { return madeID + t.Project + ":" + t.ID }
 
 func isMade(id string) bool { return strings.HasPrefix(id, madeID) }
 
-// madeOf gives the Task in the id of a card that booster made.
-func madeOf(id string) (project, task string, ok bool) {
+// TaskOf gives the Task in the id of a card that booster made.
+func TaskOf(id string) (project, task string, ok bool) {
 	rest, ok := strings.CutPrefix(id, madeID)
 	if !ok {
 		return "", "", false

@@ -239,8 +239,6 @@ func (g *Giver) whyGone(id string, at int, list []cards.Card) string {
 		return "the Operator closed it"
 	case c.Column != cards.Ready:
 		return "the Operator moved it back to Inbox"
-	case c.Task != nil:
-		return "its work has begun"
 	}
 	return "the Operator changed what they said yes to, and it is given anew"
 }
