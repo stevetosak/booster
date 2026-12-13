@@ -58,7 +58,7 @@ bin/booster                         # the window; -session <id> shows that sessi
 bin/booster core                    # the core in the foreground; -nudge nudges the kalfa Agents that have not taken a request (on in the main instance)
 bin/booster list                    # the core's sessions
 bin/booster new -kind claude -dir ~/Projects/Active/booster
-bin/booster new -kind claude -dir <store> -agent kalfa -role main -prompt 'text'   # a session of a kalfa Agent (KALFA_AGENT, KALFA_AGENT_ROLE: main, request or worker), with its first prompt
+bin/booster new -kind claude -dir <store> -agent kalfa -role main -prompt 'text'   # a session of a kalfa Agent (KALFA_AGENT, KALFA_AGENT_ROLE: main, orchestrator, request or worker), with its first prompt
 bin/booster prompt <id> 'text'      # an Action prompt as the agent's next turn, never into text the Operator has not sent; -now types it at once, -if-ready at once or not at all, -submit=false types it only
 bin/booster result -agent <name> 'text'   # the result of a kalfa Agent's work waits for the session that started it (-session <id>), else for the Agent's main session (see Results that wait)
 bin/booster rename <id> <name>      # an empty name takes it away
@@ -91,16 +91,18 @@ On the left the Agents tree (Ctrl+Shift+1) has one group for each kalfa Agent.
 Its header is the Agent's main session, with the count of its sessions that
 wait, work or are idle. Where no main session runs the header says so, and a
 click on it starts one ([below](#main-sessions)). A line runs from there through
-the sessions it started and branches off to each request thread the Agent
+the sessions it started and branches off to each orchestrator, with its workers
+and a line for each request thread it sent, to each request thread the Agent
 received, with that thread's workers, and to Yours, the sessions the Operator
 started. A row names its repository when that is not the Agent's store, and a
-worker that closed its Task dims. An Agent has one Project, the repository that
-is its store; the foot names it, and a click there opens its main checkout in
-the code room. While kalfa's registry still lists more repositories for an
-Agent, the foot names each. Folders follows, folded at first, with the sessions
-no Agent owns. A click on a row opens its session and leaves the keys where they
-are; a click on a thread goes to the session on it, else to the main one. A
-session is named by what the Operator called it, else by the program's title:
+worker or an orchestrator that closed its Task dims. An Agent has one Project,
+the repository that is its store; the foot names it, and a click there opens its
+main checkout in the code room. While kalfa's registry still lists more
+repositories for an Agent, the foot names each. Folders follows, folded at
+first, with the sessions no Agent owns. A click on a row opens its session and
+leaves the keys where they are; a click on a thread, also on a sent one, goes to
+the session on it, else to the main one of the Agent that received it. A session
+is named by what the Operator called it, else by the program's title:
 Ctrl+Shift+R makes its name a field (Enter or a click beside it keeps the name,
 Esc the old one), and a right click opens its menu: Rename, Close (asked about
 when the agent works or waits, or a prompt waits in it) and New session in the
@@ -437,7 +439,8 @@ core restart.
 A session started from inside another one, by `booster new` or by kalfa, keeps
 which one it was (`startedBy`, from `BOOSTER_SESSION_ID`). `GET /api/agents`
 joins that with kalfa's registry, threads and Tasks into the Agents tree: for
-each Agent its main session, its workers, each live thread it received with
+each Agent its main session, its workers, its orchestrators with their workers
+and the ids of the live threads they sent, each live thread it received with
 the session on it and that session's workers, the sessions the Operator
 started themselves, and its repositories; last, the sessions no Agent owns.
 Each session is in one place, by its id, with the sessions it started under

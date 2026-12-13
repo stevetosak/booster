@@ -266,37 +266,61 @@ first click instead. Rejected: names in booster's settings and a mark in kalfa's
 registry, each a second list of what the session list already says. A request
 waits for none of this, since its thread has sessions of its own.
 
-Under the header come the workers that the main session started, then each
-request thread the Agent received, as one small heading (who asked, and what)
-over the workers that its request session started; a click on the heading goes
-to that request session. The sessions the Operator started themselves sit under
-**Yours**. The group ends with the Agent's repository, a way into the code room;
-while kalfa's registry still lists more of them for an Agent, they share that
-line. A thread shows only under the Agent that received it, and a running
-subagent only in its session's card.
+Under the header come the workers that the main session started, then the
+Agent's orchestrators, then each request thread the Agent received, as one small
+heading (who asked, and what) over the workers that its request session started;
+a click on the heading goes to that request session. The sessions the Operator
+started themselves sit under **Yours**. The group ends with the Agent's
+repository, a way into the code room; while kalfa's registry still lists more of
+them for an Agent, they share that line. A thread shows only under the Agent
+that received it, with one exception below, and a running subagent only in its
+session's card.
 
-A row holds a mark, a name and at most one word at its end: the repository,
-when it is not the Agent's store, or in its place that a prompt waits for the
-Operator. A finished worker dims until its session
-closes. The rest opens in a card beside the side bar on hover or focus: who
-started the session, its checkout, its Task and last Section, what it does now
-(the tool it runs, or what it waits for), its changes, its model and effort,
+An **orchestrator** holds one piece of work with several parts together: workers
+of its own Agent, and requests to others. Its row is a heading of its own,
+whoever started it, with the workers it started below it and then one small line
+for each live thread it sent ("→ harbour send a crate"). A click on such a line
+goes where a click on the thread's own heading goes, and its card is the
+thread's card. These lines are the one exception to the rule on threads. The
+rule is there because threads under both Agents made the tree too full to read;
+an Agent has few orchestrators, though, and what one of them waits for is mostly
+in those threads, so here the second line says more than it costs. The thread
+stays under the Agent that received it, and the session on it has its mark and
+its place in the count only there. A thread that any other session sent gets no
+second line. Rejected: the sent threads in the orchestrator's card, which takes
+no click, and one line that names all the asked Agents, which leads to none of
+them.
+
+An orchestrator runs in the main checkout, whose branch is not its own, so its
+Task is not looked for by the branch, as it is for every other session. It is
+the Task that names the session in kalfa's answer. With a kalfa that names none,
+the orchestrator shows without a Task; nothing is guessed from a title or a
+time.
+
+A row holds a mark, a name and at most one word at its end: the repository, when
+it is not the Agent's store, or in its place that a prompt waits for the
+Operator. A worker or an orchestrator that closed its Task dims until its
+session closes. The rest opens in a card beside the side bar on hover or focus:
+who started the session, its checkout, its Task and last Section, what it does
+now (the tool it runs, or what it waits for), its changes, its model and effort,
 its context in tokens, its subagents running and finished, and the results that
-wait for it. Claude Code
-gives the model, effort, context and the account's limits only to its status
-line command, so booster puts a tap in front of the Operator's own command,
-whose line shows as before; the subagents and the files written come from the
-hooks booster already adds. The limits sit once, in the status bar.
+wait for it. Claude Code gives the model, effort, context and the account's
+limits only to its status line command, so booster puts a tap in front of the
+Operator's own command, whose line shows as before; the subagents and the files
+written come from the hooks booster already adds. The limits sit once, in the
+status bar.
 
 A **spine** holds each group together, drawn as a metro line: it runs through
-the marks from the main session down, and a thread and Yours branch off at
-their heading, so the line itself shows who started what. The session on the
-screen has a magenta ring round its mark. The groups stand 24 px apart with no
-rule or box. The Agent's name is 15 px, a session 13 px, and headings and
-repositories 12 px; the marks centre on one line and every text starts at one
-edge, 14 px to the right of it, whatever the size of the mark; a branch moves
-both 16 px in. The arrow that folds an Agent shows on hover, left of its name.
-Folders starts folded, since its count says enough until a session there waits.
+the marks from the main session down, and an orchestrator, a thread and Yours
+branch off at their heading, so the line itself shows who started what. An
+orchestrator's branch runs on from its own mark, and a thread it sent leaves
+that branch with an arrow. The session on the screen has a magenta ring round
+its mark. The groups stand 24 px apart with no rule or box. The Agent's name is
+15 px, a session 13 px, and headings and repositories 12 px; the marks centre on
+one line and every text starts at one edge, 14 px to the right of it, whatever
+the size of the mark; a branch moves both 16 px in. The arrow that folds an
+Agent shows on hover, left of its name. Folders starts folded, since its count
+says enough until a session there waits.
 
 The tree takes the keys as a JetBrains tool window does: Ctrl+Shift+1 opens it
 on the row of the session on the screen, and pressed again there it folds and
@@ -358,6 +382,10 @@ narrow it to what waits, Sections, Tasks or threads, and a click on a line
 opens its session. The Operator so follows the events and not the screens while
 they talk to the main session. Merged pull requests come later, since they need
 a read of GitHub.
+
+An orchestrator goes by its role and its name, since an Agent may have several.
+kalfa names only the last session that had an orchestrator's Task, so a Section
+from before that session started, or with no known time, stands without one.
 
 A thread's move shows under both its Agents, and the feed follows the Agent of
 the session on the screen in every place. An event keeps only a time that the
