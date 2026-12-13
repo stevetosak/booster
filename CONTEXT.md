@@ -78,6 +78,14 @@ _Avoid_: macro, command, shortcut
 An idea the Operator writes down in booster, in their own words, for an agent to do; raw input that stays open until it is sent to an Agent session, from where the agent's own work carries it, or until the Operator marks it done.
 _Avoid_: todo, ticket, deferred item (kalfa's shaped work for later)
 
+**Card**:
+A Note as the Core keeps it, on its way from the Operator's words to finished work: beside those words it has what an agent adds (a title, a goal, a Done when, a Topic, the kalfa Task and the pull request it became) and the column it stands in. Inbox, Ready (the Operator's yes to start it) and Done are set; a closed card goes from Done to the archive, and only the Operator deletes one.
+_Avoid_: issue, ticket, story, item, Task (kalfa's work that a card may become)
+
+**Topic**:
+A group of Cards about one thing, with a name, across Projects.
+_Avoid_: label, tag, epic, category
+
 **Board**:
 The big picture of the work across every Project, as kalfa holds it: what was done (closed Tasks and finished Plans), what is under way (open Tasks and Plans) and what comes next (next steps, Plans not begun, deferred items). Who works and who waits is in the Agents tree.
 _Avoid_: dashboard, kanban

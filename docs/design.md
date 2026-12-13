@@ -1,6 +1,6 @@
 ---
 title: "booster: the design of the window"
-description: "The places of booster's full window (the Board of every Project, the agents' room and the code room, Notes and Settings), the Agents tree, the views in slots, what the agents wrote, how an agent asks for attention, the look and its themes, settings and plugins, the keys, and what the core needs for it."
+description: "The places of booster's full window (the Board of every Project, the agents' room and the code room, Notes and Settings), the Agents tree, the cards that the notes become, the views in slots, what the agents wrote, how an agent asks for attention, the look and its themes, settings and plugins, the keys, and what the core needs for it."
 type: design
 status: active
 topics: [ide, ui]
@@ -88,8 +88,9 @@ prompt, and either all of them are marked sent or none. Notes of two Projects
 may go together: a new session then starts in the Project of the first one in
 the list, where the checkout is picked as for any new session, and a running
 one may be an agent of any of their Projects. Done keeps the note for two
-weeks, as a sent one is kept, so a slip loses no idea: a line with Undo stands
-over the next note, and a done note opened from the fold can be put back or
+weeks, as a sent one is kept, and the archive after that ([The
+cards](#the-cards)), so a slip loses no idea: a line with Undo stands over the
+next note, and a done note opened from the fold can be put back or
 deleted for good. The Notes view lists the open notes one line each beside any
 place, and a click opens the note in Notes; it replaced the Board's notes
 pane, and the Board opens with it folded, so the Board has the full width
@@ -469,6 +470,55 @@ goes first in the bottom panel, and opens in the agents' room unless another
 view is open there. `sessions.kind` may still say `shell` from when New session
 started one; it means Claude Code now, and the file stays as it is.
 
+## The cards
+
+The Operator's notes are work for agents, and a note that only lies in a list
+does not say what became of it. So the core keeps each one as a **card**, the
+unit of the Board of cards that Part 8 of [plan.md](plan.md) builds. A card has
+the Operator's own words as a list of notes, each with when it was written and
+what the window showed, since several notes may become one card. Around them
+stands what an agent adds: a title, a goal, a Done when, a topic, and a mark
+when it finds that the card says the same as another one or is built already.
+Links tie it to its kalfa Task and its pull request.
+
+Three columns are stored. **Inbox** has what was written down, **Ready** what
+the Operator said yes to, in the order in which agents start it, and **Done**
+what is closed, with how (sent to a session, done by hand, a confirmed mark, an
+accepted result), when, and the result. In work and For you are no part of a
+card: they follow from its Task and that Task's session, so no request can set
+them.
+
+What is whose is the core's to hold, not the page's or the command's. The
+Operator's words are never changed by an agent. A title, a goal, a Done when, a
+place in Inbox or a topic's name that the Operator gave is listed with the card
+or the topic as theirs, a mark that they refused is too, and an agent's change
+of one of them is refused whole. Emptying a title gives it back to the agents.
+To add, move, close, put back or delete a card takes the window, which has the
+core's token; on the Unix socket, which agents reach, the core refuses it, so a
+program that goes past `booster card` gets no further.
+
+A closed card leaves Done after fourteen days for the **archive**, which keeps
+it with its words, its result and its links, and from which it can be put back.
+One that the Operator confirmed as a duplicate or as built goes there at once,
+since it says nothing of what was done lately. A card that is put back stands in
+Inbox and needs a new yes. Nothing deletes a card but the Operator's hand.
+
+The Board is one file and the archive another, so that a Board that is written
+at each change stays small. A card that moves between them is written where it
+goes before it is taken away where it was, and the Board's file has the last
+word at a start, so a stop between two writes neither loses a card nor shows it
+twice. Only one file of the code knows where the cards lie
+(`internal/cards/disk.go`), since notes may come to travel between machines as
+one file each.
+
+The notes of before came in as cards under their own ids, and their file stays
+as it was: a booster from before the cards reads and writes it as ever and
+cannot damage a card, and what it did with a note comes in at the next start of
+the newer one. Rejected: the cards in the old file, whose new fields an older
+booster would have dropped with its first write; and a note that such a booster
+no longer has as a deleted card, since it also drops what was closed two weeks
+ago.
+
 ## Views in slots
 
 Every side panel is a **view** in a **slot**, as in JetBrains. Each side has a
@@ -732,5 +782,9 @@ Elsewhere under a new name. New in the core:
 - for Shells: one shell per checkout, kept across a restart of the window and
   apart from the Agent sessions (`perCheckout` in `POST /api/sessions` answers
   the one that runs there, else starts it);
+- for the cards: the Board, the archive and one card (`GET /api/cards`,
+  `/api/cards/archive`, `/api/cards/<id>`), the topics (`/api/topics`) and a
+  request for each change, with the cards and the topics in the event feed
+  beside the notes that the Notes place still shows;
 - from kalfa: a worker that a main session starts for the Operator's own
   request, since kalfa starts a worker only for a request thread today.

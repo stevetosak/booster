@@ -69,6 +69,7 @@ bin/booster project list            # each Project's worktrees, branches and kal
 bin/booster project add [folder]    # the repository around a folder, by its main checkout; -name sets the name, -init makes the folder and a repository when there is none
 bin/booster project remove <name>   # off the list; the files stay
 bin/booster project move <name> <place>  # put it at a place in the rail, 1 the first
+bin/booster card list               # the Operator's notes as cards, for agents: list, show, shape and link them (booster card help; see The cards)
 bin/booster board                   # every Project's Tasks, Plans and deferred items, and the kalfa Agents; -refresh, -json
 ```
 
@@ -223,7 +224,8 @@ only once it has arrived, and a shell never gets one, since it would run it as
 commands.
 Done closes a note without an agent; Undo, beside the next note, or Put it back
 on the done note opens it again. Sent and done notes stay for two weeks, folded
-under their count at the foot of the list.
+under their count at the foot of the list, and then go to the
+[archive](#the-cards).
 
 Ctrl and a click pick several notes, also of several Projects, and so do the
 keys in the list: Up and Down show a note, Ctrl+Up and Ctrl+Down only go to it,
@@ -235,9 +237,8 @@ picked note. Search Everywhere has Send, New session, Edit, Done and Put back as
 actions, and Enter on a note there opens it in Notes.
 
 The Notes view (Ctrl+Shift+5) lists the open notes one line each beside any
-place, and a click opens the note in Notes. The core keeps the notes in
-`$XDG_STATE_HOME/booster/notes.json`; a file it cannot read is kept beside it
-as `notes.json.bad-<time>`, and the list starts empty.
+place, and a click opens the note in Notes. The core keeps each note as a
+card ([below](#the-cards)).
 
 Search Everywhere (Shift twice, or Search in the top bar) finds the Projects,
 the sessions, the notes, the settings (Enter flips a switch there) and the
@@ -363,6 +364,52 @@ core then answers the shell that runs in that folder's checkout, the first one
 started, and starts one only when none does. Before it ends a shell it reads
 `GET /api/sessions/{id}/commands`, which the core answers from `/proc` at that
 moment; `booster close` and `booster stop` ask nothing.
+
+### The cards
+
+The core keeps each note as a card, which Notes shows as a note until the Board
+of cards is built (Part 8 of [docs/plan.md](docs/plan.md)). A card has the
+Operator's words, and beside them what it grows into: a title, a goal, a Done
+when, a topic, its kalfa Task and its pull request. It stands in Inbox, in Ready
+or in Done.
+
+Agents work on the cards with `booster card`:
+
+```sh
+booster card list -column inbox      # one line per card; -project, -topic, -json
+booster card topics                  # the topics that exist, and what each is about
+booster card show 1a2b3c4d           # one card whole, with the Operator's words
+booster card shape -title 'The gate stands in the mail' -goal '…' -done-when '…' -topic 'The mail' 1a2b3c4d
+booster card shape -duplicate-of 5e6f7a8b -reason 'Both ask for the gate' 1a2b3c4d
+booster card link -task feat-gate -pr https://github.com/harbor/app/pull/4 1a2b3c4d
+```
+
+A card moves to Ready, closes, comes back and is deleted only by the Operator's
+hand, in the window. The core refuses an agent the rest, and also a change of
+what the Operator gave a card or a topic themselves (a title, a goal, a place, a
+topic's name): the window has the core's token, and what comes over the Unix
+socket counts as an agent's.
+
+The files are in `$XDG_STATE_HOME/booster`, for the user alone:
+
+| File | What it holds |
+|---|---|
+| `cards.json` | The cards of Inbox, Ready and Done, and the topics |
+| `cards-archive.json` | The cards that were closed more than two weeks ago, or as a duplicate or already built, with their words, their result and their links |
+| `notes.json` | The notes of a booster from before the cards, which the core reads and never writes |
+| `notes.json.before-cards` | That file, byte for byte, as it was when its notes first came in |
+
+A file of the cards that cannot be read is kept beside it as
+`cards.json.bad-<time>`, and the notes come in from `notes.json` again.
+
+The first start after the update makes a card of every note, the sent and the
+done ones too. An older booster (from before the cards, such as 5a748fe) can be installed again
+at any time: it finds `notes.json` as it left it and goes on with those notes,
+while the cards written since wait in `cards.json`, which it does not know. The
+next start of the newer one brings in what was written, changed, closed or
+opened again there. Two things stay as they were: a card that was deleted here
+does not come back, and a note that was deleted there keeps its card, since an
+older booster also drops what was closed two weeks ago.
 
 ### Main sessions
 
@@ -628,7 +675,9 @@ The feed has the rows as `finished`, each a session with its `finished` (`task`,
 | `internal/files` | A checkout's files for the code room: a folder's entries with git's ignored marks, a file's text with its version, a save only over that version, and the watch of the folders the window shows |
 | `internal/changes` | What changed in a checkout since its base (its merge base with the main branch, or HEAD in the main checkout), untracked files included, with each file's counts and its text at the base; the tracker that reads it again for the window that shows the checkout |
 | `internal/gitcli` | Runs git for the core, which only reads: cut off from the core's own git variables, and without optional locks |
-| `internal/feed` | What is open now, the Projects, the sessions in them, the finished ones that keep a row and the results that wait, pushed at each change |
+| `internal/cards` | The cards: what an agent and the Operator may change on one, the archive, and the notes of an older booster that come in as cards; `disk.go` alone knows the files |
+| `internal/notes` | The form of a note, as the window's Notes and an older booster's file have it, and the prompt that an agent gets |
+| `internal/feed` | What is open now, the Projects, the sessions in them, the finished ones that keep a row, the cards and the results that wait, pushed at each change |
 | `internal/activity` | What the Activity feed needs and nothing else keeps: the sessions that ended and the moves of the request threads; and which finished sessions keep their row in the Agents tree |
 | `internal/attention` | What the Operator is told, and when |
 | `internal/results` | The results of the kalfa Agents' work that no session took and that wait for the Operator's next prompt, and which session gets a result |
