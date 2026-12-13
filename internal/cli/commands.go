@@ -34,6 +34,7 @@ import (
 	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/recent"
+	"github.com/stevetosak/booster/internal/results"
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/session/ptyhost"
 	"github.com/stevetosak/booster/internal/settings"
@@ -111,6 +112,10 @@ func runCore(e env, args []string) error {
 	if err != nil {
 		return err
 	}
+	waiting, err := results.Open(filepath.Join(state, "results.json"), func() { feeds.Changed() })
+	if err != nil {
+		return err
+	}
 	prefs, err := settings.Open(filepath.Join(config, "settings.json"))
 	if err != nil {
 		return err
@@ -121,14 +126,21 @@ func runCore(e env, args []string) error {
 		return err
 	}
 	defer themes.Close()
-	feeds = feed.New(feed.Sources{Sessions: func() []session.Info { return host.List() }, Projects: projects.Overview, Notes: inbox.List, Limits: func() *agentwork.Limits { return host.Limits() }})
+	feeds = feed.New(feed.Sources{Sessions: func() []session.Info { return host.List() }, Projects: projects.Overview, Notes: inbox.List, Results: waiting.Waiting, Limits: func() *agentwork.Limits { return host.Limits() }})
 	kalfaCLI := &kalfa.Client{Env: gitcli.WithoutRepoEnv(environ)}
 	past, err := activity.Open(filepath.Join(state, "activity.json"))
 	if err != nil {
 		return err
 	}
 	var keep *keeper.Keeper // set before the first program starts
-	notifications := desktop.New(e.inst.AppName(), func(id string) { openWindow(self, id) })
+	var notifications *desktop.Notifications
+	notifications = desktop.New(e.inst.AppName(), func(about attention.Subject) {
+		if about.Session != "" {
+			openWindow(self, about.Session)
+			return
+		}
+		go openMain(self, about.Agent, keep, notifications)
+	})
 	host = ptyhost.New(ptyhost.Options{
 		Scrollback: func() int { return settings.Get[int](prefs, "terminal.scrollback") },
 		Programs:   programs(files),
@@ -143,6 +155,11 @@ func runCore(e env, args []string) error {
 				notifications.Show(attention.NotDelivered(info))
 			}
 		},
+		OnPrompt: func(id string) {
+			if err := waiting.Given(id, host.List()); err != nil {
+				log.Printf("results: those given to session %s: %v", id, err)
+			}
+		},
 	})
 	keep = keeper.New(keeper.Sources{
 		Agents:   registry(kalfaCLI),
@@ -152,7 +169,11 @@ func runCore(e env, args []string) error {
 		Drop:     host.DropMain,
 		Start:    host.Create,
 	}, keeper.Options{})
-	watcher := attention.New(notifications)
+	watcher := attention.New(notifications, func(id string) {
+		if err := waiting.Saw(id, host.List()); err != nil {
+			log.Printf("results: those seen in session %s: %v", id, err)
+		}
+	})
 	srv, err := core.Listen(core.Config{
 		Paths:    e.paths(),
 		Backend:  host,
@@ -168,6 +189,7 @@ func runCore(e env, args []string) error {
 		Keeper:     keep,
 		Feed:       feeds,
 		Notes:      inbox,
+		Results:    waiting,
 		Recent:     recents,
 		Settings:   prefs,
 		Themes:     themes,
@@ -244,6 +266,18 @@ func openWindow(self, id string) {
 		return
 	}
 	go func() { _ = cmd.Wait() }()
+}
+
+// openMain opens a window on the Agent's main session, and starts that one when
+// none runs. A failure is told as a notice, since there is no window to say it.
+func openMain(self, agent string, keep *keeper.Keeper, notifier attention.Notifier) {
+	info, err := keep.Open(context.Background(), agent, session.Size{})
+	if err != nil {
+		log.Printf("open the Agent %s: %v", agent, err)
+		notifier.Show(attention.Notice{Title: agent, Body: err.Error(), Urgent: true})
+		return
+	}
+	openWindow(self, info.ID)
 }
 
 // childEnviron is the environment of the core's children (the sessions,
@@ -354,13 +388,9 @@ func runPrompt(e env, args []string) error {
 	if flags.NArg() != 2 || *now && *ifReady {
 		return usageError("usage: booster prompt [-submit=false] [-now | -if-ready] <id> <text | ->")
 	}
-	text := flags.Arg(1)
-	if text == "-" {
-		b, err := io.ReadAll(os.Stdin)
-		if err != nil {
-			return err
-		}
-		text = strings.TrimRight(string(b), "\n")
+	text, err := textOf(flags.Arg(1))
+	if err != nil {
+		return err
 	}
 	delivery, err := e.client().Prompt(flags.Arg(0), session.Prompt{Text: text, Submit: *submit, WhenIdle: !*now, IfReady: *ifReady})
 	switch {
@@ -375,6 +405,33 @@ func runPrompt(e env, args []string) error {
 		fmt.Println("queued: the agent gets it as its next turn")
 	}
 	return nil
+}
+
+// textOf is the text that an argument gives: itself, or with "-" what stdin
+// has.
+func textOf(arg string) (string, error) {
+	if arg != "-" {
+		return arg, nil
+	}
+	b, err := io.ReadAll(os.Stdin)
+	return strings.TrimRight(string(b), "\n"), err
+}
+
+func runResult(e env, args []string) error {
+	flags := flag.NewFlagSet("result", flag.ContinueOnError)
+	agent := flags.String("agent", "", "the kalfa Agent whose work ended")
+	id := flags.String("session", "", "id of the session that started the work; without it, or when it does not live, the result waits for the Agent's main session")
+	if err := parse(flags, args); err != nil {
+		return err
+	}
+	if flags.NArg() != 1 || *agent == "" {
+		return usageError("usage: booster result -agent <name> [-session <id>] <text | ->")
+	}
+	text, err := textOf(flags.Arg(0))
+	if err != nil {
+		return err
+	}
+	return e.client().Result(*agent, *id, text)
 }
 
 func runRename(e env, args []string) error {

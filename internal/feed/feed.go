@@ -1,6 +1,7 @@
 // Package feed tells what is open now: the Projects, the sessions, each
-// session with the Project it is in, and the Operator's notes. The core pushes
-// it to the windows and watches it for what the Operator should be told.
+// session with the Project it is in, the results that wait for one of them, and
+// the Operator's notes. The core pushes it to the windows and watches it for
+// what the Operator should be told.
 //
 // A session's state comes from the session host at once. The Projects come
 // from git, which takes some 5 ms each, so the feed reads them side by side
@@ -18,15 +19,17 @@ import (
 	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/project"
+	"github.com/stevetosak/booster/internal/results"
 	"github.com/stevetosak/booster/internal/session"
 )
 
 // View is what is open at one moment. Its subscribers share it and must not
 // change it.
 type View struct {
-	Projects []project.Detail `json:"projects"` // in the registry's order
-	Sessions []Session        `json:"sessions"` // the first started first
-	Notes    []notes.Note     `json:"notes"`    // the oldest first
+	Projects []project.Detail  `json:"projects"` // in the registry's order
+	Sessions []Session         `json:"sessions"` // the first started first
+	Notes    []notes.Note      `json:"notes"`    // the oldest first
+	Results  []results.Waiting `json:"results"`  // the oldest first
 	// Limits are the account's usage limits; none until an agent reported
 	// them.
 	Limits *agentwork.Limits `json:"limits,omitempty"`
@@ -47,8 +50,11 @@ type Session struct {
 type Sources struct {
 	Sessions func() []session.Info
 	Projects func() (project.Overview, error)
-	Notes    func() []notes.Note      // none without it
-	Limits   func() *agentwork.Limits // none without it
+	Notes    func() []notes.Note // none without it
+	// Results gives the results that wait, for the sessions that live; none
+	// without it.
+	Results func([]session.Info) []results.Waiting
+	Limits  func() *agentwork.Limits // none without it
 }
 
 const (
@@ -80,7 +86,7 @@ func New(src Sources) *Feed {
 	return &Feed{src: src, sessions: make(chan struct{}, 1), projects: make(chan struct{}, 1), firstWait: firstWait, subs: map[chan View]struct{}{}}
 }
 
-// Changed says that the sessions or the notes may have changed. It does not
+// Changed says that the sessions, the results or the notes may have changed. It does not
 // block.
 func (f *Feed) Changed() { poke(f.sessions) }
 
@@ -147,7 +153,7 @@ func (f *Feed) Run(ctx context.Context) {
 			start()
 		}
 		if first == nil {
-			f.publish(View{Projects: projects, Sessions: place(sessions, projects), Notes: f.notes(), Limits: f.limits(), Error: fault})
+			f.publish(View{Projects: projects, Sessions: place(sessions, projects), Notes: f.notes(), Results: f.results(sessions), Limits: f.limits(), Error: fault})
 		}
 
 		var tick <-chan time.Time
@@ -188,6 +194,13 @@ func (f *Feed) notes() []notes.Note {
 		return []notes.Note{}
 	}
 	return append([]notes.Note{}, f.src.Notes()...) // in JSON a list is never null
+}
+
+func (f *Feed) results(sessions []session.Info) []results.Waiting {
+	if f.src.Results == nil {
+		return []results.Waiting{}
+	}
+	return append([]results.Waiting{}, f.src.Results(sessions)...) // in JSON a list is never null
 }
 
 func (f *Feed) limits() *agentwork.Limits {

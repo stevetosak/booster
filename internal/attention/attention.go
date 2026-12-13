@@ -1,5 +1,6 @@
 // Package attention decides what the Operator is told: that an agent waits
-// for them, or that its turn ended, unless they look at that session.
+// for them, that its turn ended, or that a result waits (package results),
+// unless they look at that session.
 package attention
 
 import (
@@ -15,37 +16,48 @@ import (
 	"github.com/stevetosak/booster/internal/session"
 )
 
-// Notice is one thing to tell. A session has at most one, so a new one takes
-// the place of the last. A notice of no session ("") opens nothing and stays
-// beside the others.
-type Notice struct {
+// Subject is what a notice is about, and what a click on it opens.
+type Subject struct {
 	Session string
-	Title   string
-	Body    string
-	Urgent  bool // the agent waits for the Operator
+	// Agent is set when the notice is about the results of that kalfa Agent
+	// which wait for the session, or with no Session for its main session.
+	Agent string
+}
+
+// Notice is one thing to tell. A subject has at most one, so a new one takes
+// the place of the last. A notice about nothing (the zero Subject) opens
+// nothing and stays beside the others.
+type Notice struct {
+	About  Subject
+	Title  string
+	Body   string
+	Urgent bool // the agent waits for the Operator
 }
 
 // Notifier shows the notices. Its methods must not block.
 type Notifier interface {
 	Show(Notice)
-	Withdraw(session string)
+	Withdraw(Subject)
 }
 
-// Settle is how long a state must hold before it is told. Claude Code's title
-// says that it stopped up to 0.1 s before its hook says that it asks
-// something, and a state that passes at once is no news.
+// Settle is how long a state must hold, or a result wait, before it is told.
+// Claude Code's title says that it stopped up to 0.1 s before its hook says
+// that it asks something, and what passes at once is no news: when the Operator
+// closes a session, its results go to the main one, which the window then shows.
 const Settle = time.Second
 
 // Watcher follows the feed and the windows' focus.
 type Watcher struct {
 	notifier Notifier
+	saw      func(session string)
 	now      func() time.Time
 
 	mu      sync.Mutex
 	states  map[string]agentstate.State
-	pending map[string]pending
-	shown   map[string]bool
+	pending map[Subject]pending
+	shown   map[Subject]bool
 	focus   map[any]string // per window, the session the Operator looks at
+	results toldResults
 }
 
 type pending struct {
@@ -53,12 +65,15 @@ type pending struct {
 	due    time.Time
 }
 
-func New(n Notifier) *Watcher { return newWatcher(n, time.Now) }
+// New makes a watcher. saw runs when the Operator looks at a session for which
+// results wait that they did not see there yet; it must not call the Watcher.
+func New(n Notifier, saw func(session string)) *Watcher { return newWatcher(n, saw, time.Now) }
 
-func newWatcher(n Notifier, now func() time.Time) *Watcher {
+func newWatcher(n Notifier, saw func(string), now func() time.Time) *Watcher {
 	return &Watcher{
-		notifier: n, now: now,
-		states: map[string]agentstate.State{}, pending: map[string]pending{}, shown: map[string]bool{}, focus: map[any]string{},
+		notifier: n, saw: saw, now: now,
+		states: map[string]agentstate.State{}, pending: map[Subject]pending{}, shown: map[Subject]bool{}, focus: map[any]string{},
+		results: newToldResults(),
 	}
 }
 
@@ -90,7 +105,8 @@ func (w *Watcher) Focus(window any, session string) {
 		return
 	}
 	w.focus[window] = session
-	w.drop(session)
+	w.drop(Subject{Session: session})
+	w.tellResults()
 }
 
 // update takes a new view.
@@ -108,26 +124,33 @@ func (w *Watcher) update(v feed.View) {
 			continue
 		}
 		w.states[s.ID] = state
-		w.drop(s.ID)
+		w.drop(Subject{Session: s.ID})
 		if state == agentstate.Waiting || before == agentstate.Working && state == agentstate.Idle {
-			w.pending[s.ID] = pending{notice: noticeOf(s), due: w.now().Add(Settle)}
+			w.hold(noticeOf(s))
 		}
 	}
 	for id := range w.states {
 		if !live[id] {
 			delete(w.states, id)
-			w.drop(id)
+			w.drop(Subject{Session: id})
 		}
 	}
+	w.results.waiting, w.results.sessions = v.Results, v.Sessions
+	w.tellResults()
 }
 
-// drop forgets what is to be told of a session and withdraws what was. The
+// hold keeps a notice until it is due. The lock is held.
+func (w *Watcher) hold(n Notice) {
+	w.pending[n.About] = pending{notice: n, due: w.now().Add(Settle)}
+}
+
+// drop forgets what is to be told of a subject and withdraws what was. The
 // lock is held.
-func (w *Watcher) drop(id string) {
-	delete(w.pending, id)
-	if w.shown[id] {
-		delete(w.shown, id)
-		w.notifier.Withdraw(id)
+func (w *Watcher) drop(about Subject) {
+	delete(w.pending, about)
+	if w.shown[about] {
+		delete(w.shown, about)
+		w.notifier.Withdraw(about)
 	}
 }
 
@@ -136,16 +159,16 @@ func (w *Watcher) tell() (wait time.Duration, ok bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	now := w.now()
-	for id, p := range w.pending {
+	for about, p := range w.pending {
 		if left := p.due.Sub(now); left > 0 {
 			if !ok || left < wait {
 				wait, ok = left, true
 			}
 			continue
 		}
-		delete(w.pending, id)
-		if !w.focused(id) {
-			w.shown[id] = true
+		delete(w.pending, about)
+		if !w.focused(about.Session) {
+			w.shown[about] = true
 			w.notifier.Show(p.notice)
 		}
 	}
@@ -161,11 +184,17 @@ func (w *Watcher) focused(id string) bool {
 	return false
 }
 
-func noticeOf(s feed.Session) Notice {
-	n := Notice{Session: s.ID, Title: cmp.Or(s.Project, filepath.Base(s.Dir)), Urgent: s.Status.State == agentstate.Waiting}
+// titleOf says which session a notice is about.
+func titleOf(s feed.Session) string {
+	title := cmp.Or(s.Project, filepath.Base(s.Dir))
 	if label := cmp.Or(s.Name, s.Title); label != "" {
-		n.Title += " · " + label
+		title += " · " + label
 	}
+	return title
+}
+
+func noticeOf(s feed.Session) Notice {
+	n := Notice{About: Subject{Session: s.ID}, Title: titleOf(s), Urgent: s.Status.State == agentstate.Waiting}
 	n.Body = agentName(s.Kind)
 	switch {
 	case !n.Urgent:

@@ -60,6 +60,35 @@ func TestReports(t *testing.T) {
 	}
 }
 
+// TestOnPrompt: a prompt that began a turn is told, once the state has it; the
+// end of a background task, a new conversation and a refused report are not.
+func TestOnPrompt(t *testing.T) {
+	var told []string
+	o := restoreOptions(t)
+	var h *Host
+	o.OnPrompt = func(id string) { told = append(told, id+" "+string(stateOf(t, h, id))) }
+	h = New(o)
+	defer h.Shutdown()
+	agent := create(t, h, kindAgent, t.TempDir())
+	shell := create(t, h, kindShell, t.TempDir())
+	for _, r := range []agentstate.Report{
+		{Event: agentstate.Started, Agent: agent.Agent}, {Event: agentstate.Prompted, Woken: true},
+		{Event: agentstate.Asked}, {Event: agentstate.Answered}, {Event: agentstate.Finished},
+	} {
+		report(t, h, agent.ID, r)
+	}
+	if err := h.Report(shell.ID, agentstate.Report{Event: agentstate.Prompted}); err == nil {
+		t.Error("a shell took a prompt")
+	}
+	if len(told) != 0 {
+		t.Errorf("told %q with no prompt", told)
+	}
+	report(t, h, agent.ID, agentstate.Report{Event: agentstate.Prompted})
+	if want := agent.ID + " " + string(agentstate.Working); len(told) != 1 || told[0] != want {
+		t.Errorf("told %q, want %q", told, want)
+	}
+}
+
 // TestNewAgentIDIsResumed: after /clear the agent has another session id; the
 // next core resumes that one.
 func TestNewAgentIDIsResumed(t *testing.T) {

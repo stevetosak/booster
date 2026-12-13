@@ -6,6 +6,7 @@ import (
 	"io"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/agentwork"
@@ -79,6 +80,7 @@ type ClaudeHook struct {
 	Event        string `json:"hook_event_name"`
 	Session      string `json:"session_id"`
 	Source       string `json:"source"` // SessionStart
+	Prompt       string `json:"prompt"` // UserPromptSubmit
 	Tool         string `json:"tool_name"`
 	ToolUse      string `json:"tool_use_id"`
 	MCPServer    string `json:"mcp_server_name"`
@@ -97,8 +99,13 @@ type ClaudeHook struct {
 	Response json.RawMessage `json:"tool_response"`
 }
 
-// backgroundAgent is the type of a background task that is a subagent.
-const backgroundAgent = "subagent"
+const (
+	// backgroundAgent is the type of a background task that is a subagent.
+	backgroundAgent = "subagent"
+	// notification begins the prompt that Claude Code gives itself when a
+	// background task ended.
+	notification = "<task-notification>"
+)
 
 // ReadClaudeHook reads the input of one of Claude Code's hooks.
 func ReadClaudeHook(input io.Reader) (h ClaudeHook, err error) {
@@ -119,7 +126,7 @@ func (h ClaudeHook) State() (r agentstate.Report, ok bool) {
 			r.Event = agentstate.Renewed
 		}
 	case "UserPromptSubmit":
-		r = agentstate.Report{Event: agentstate.Prompted}
+		r = agentstate.Report{Event: agentstate.Prompted, Woken: strings.HasPrefix(strings.TrimSpace(h.Prompt), notification)}
 	case "PermissionRequest":
 		r = agentstate.Report{Event: agentstate.Asked, Detail: h.Tool}
 	case "Elicitation":
