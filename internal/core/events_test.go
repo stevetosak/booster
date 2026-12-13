@@ -195,6 +195,32 @@ func TestShowDoesNotBlock(t *testing.T) {
 	}
 }
 
+// TestShowWaitsForTheWindow: a session that a click asks for is shown by the
+// window that opens for it, once.
+func TestShowWaitsForTheWindow(t *testing.T) {
+	var ws windows
+	ws.showOrNext("a")
+	w := ws.add()
+	if len(w.show) != 1 || <-w.show != "a" {
+		t.Error("the window that opened does not show the session")
+	}
+	if second := ws.add(); len(second.show) > 0 {
+		t.Errorf("a later window is to show %q", <-second.show)
+	} else {
+		ws.remove(second)
+	}
+	ws.showOrNext("b")
+	if len(w.show) != 1 || <-w.show != "b" {
+		t.Error("the open window does not show the session")
+	}
+	ws.remove(w)
+	ws.showOrNext("c")
+	ws.nextUntil = time.Now()
+	if late := ws.add(); len(late.show) > 0 {
+		t.Errorf("a window that opened much later is to show %q", <-late.show)
+	}
+}
+
 func TestEventsNeedTheToken(t *testing.T) {
 	_, _, info := startCore(t)
 	for name, c := range map[string]struct{ token, origin string }{
