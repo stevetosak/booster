@@ -408,10 +408,15 @@ Each note is a card on the Board, which has five columns:
 | Column | What stands there |
 |---|---|
 | Inbox | What was written down, in groups that open in place, one at a time: New, a row per topic, To close, Later, and the cards that belong to none |
-| Ready | What the Operator said yes to, in the order in which it is to start |
+| Ready | What the Operator said yes to and an agent starts now, in the order in which the agents get it |
 | In work | What an agent works on now, with what its session does |
 | For you | A question of an agent, or a result to accept |
 | Done | What was closed in the last 14 days, and the archive at the foot |
+
+A card that moves to Ready goes to the main session of its Project's Agent at once
+([how](#the-cards-for-agents)). It says who has it or what it waits for, and in red
+that no agent has it; Give again, in its menu and on the open card, has it given
+once more.
 
 In work and For you follow from the card's kalfa Task and its session, and nobody
 sets them ([docs/design.md](docs/design.md#in-work-and-for-you)). A card there
@@ -427,11 +432,11 @@ by keys, and Ctrl+Z or Undo at the foot takes the last change back:
 | The arrows | Go to the next card or row |
 | Enter | Keep the card open; open or close the row |
 | Alt+Shift+Right, Alt+Shift+Left | Move to Ready, or accept a result; back to Inbox |
-| Alt+Shift+Up, Alt+Shift+Down | Start a card of Ready sooner, later |
+| Alt+Shift+Up, Alt+Shift+Down | Move a card of Ready up, down |
 | T, L | Move to a topic, by its name or a new one; to Later and back |
 | F2 | Edit the card, rename the topic |
 | Space, Ctrl and a click | Pick several cards, to move or send them together |
-| Ctrl+Enter | Go to the card's session |
+| Ctrl+Enter | Go to the card's session, also to the one that a card of Ready was given to |
 
 Done by hand closes a card without an agent, and Keep it refuses what an agent
 marked as a duplicate or as built already. Put it back opens a closed card again,
@@ -469,18 +474,17 @@ booster card wait -for 5e6f7a8b -reason 'Both change the gate' 1a2b3c4d
 A card that the Operator moves to Ready goes at once to the main session of the
 Agent that owns its Project, which starts when none lives. It gets the card as a
 prompt and starts a worker for it, with no limit on the cards in work. `booster
-card list -column ready` says of each one which session has it, in whose line it
-waits, for which other card it waits, or why no session could get it, for example
-because no Agent of kalfa's registry owns the Project
-([docs/design.md](docs/design.md#from-ready-to-a-session)). A card that is in
-Ready when this version of booster starts for the first time is given then too.
+card list -column ready`, like the card on the Board, says of each one which
+session has it, in whose line it waits, for which other card it waits, or why no
+session could get it, for example because no Agent of kalfa's registry owns the
+Project ([docs/design.md](docs/design.md#from-ready-to-a-session)). A card that is
+in Ready when this version of booster starts for the first time is given then too.
 
 Cards of one Project can be merged into one that has the notes of all, and a whole
 topic can go to Ready as one Plan with its cards as the steps; before the work
 begins both can be undone. Until the Board's page has controls for these, they are
-requests of the window alone: `POST /api/cards/merge`, `/api/cards/<id>/split`,
-`/api/topics/<id>/ready` and, to have a card given again,
-`/api/cards/<id>/give`.
+requests of the window alone: `POST /api/cards/merge`, `/api/cards/<id>/split` and
+`/api/topics/<id>/ready`.
 
 Only the Operator's hand, in the window, writes a card, moves it to Ready, merges
 it, closes it, accepts its result or sends it back, puts it back or deletes it.

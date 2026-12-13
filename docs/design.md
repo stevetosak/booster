@@ -500,9 +500,9 @@ Inbox and needs a new yes; an agent's mark that closed it was wrong then and goe
 but stays where the close was a slip that Undo takes back. Nothing deletes a card
 but the Operator's hand.
 
-Until booster starts work from Ready itself, a card reaches an agent as a
-**prompt**: one card or several go to a running session through the queue, or to
-a new one as its first prompt. Each card's words stand there in a frame that says
+Ready is the way to a Task. Beside it the Operator can hand a card to an agent
+themselves, as a **prompt**: one card or several go to a running session through
+the queue, or to a new one as its first prompt. Each card's words stand there in a frame that says
 whose they are and what the window showed, with the title, the goal and the Done
 when under them where the card has these. Cards of two Projects may go together,
 to an agent of any of their Projects or to a new session in the first one's. All of
@@ -606,7 +606,8 @@ for each other.
 
 A card that goes back to Inbox leaves the line. Where the agent took it already,
 the session is told that the yes is gone, and so it is when the card is closed,
-deleted, merged or put into another Project before a Task is tied to it.
+deleted, merged, sent by hand to another session or put into another Project
+before a Task is tied to it.
 
 No card is given twice, also not over a stop of the core between two steps. The
 core writes down the session and the time before the prompt goes to the line, the
@@ -719,7 +720,11 @@ click or Enter keeps it open there until Esc or a click beside it, with the
 Operator's words, what an agent added, its links, what its session does now and
 the ways out of it. A card that no agent has shaped shows the Operator's own
 words behind an outline, a shaped one its title on a ground of its own, so the two
-are told apart without a label. Amber means on the Board what it means everywhere: an
+are told apart without a label. A card of Ready has one quiet line on what became
+of the yes, and open it says the same in sentences: which session has it, since
+when, and what comes next, with the way to that session, to the card that it waits
+for, or to give it again. Where no agent has the card, because its session ended
+or none could get it, that line is red. Amber means on the Board what it means everywhere: an
 agent asks. A result waits with a quiet sign, and only a Done when that does not
 hold is said in red. The columns In work and For you take no card from a hand,
 and a card that is asked to leave them says what it waits for.
@@ -969,7 +974,7 @@ JetBrains' editor keys; the terminal keeps all of its own.
 | the arrows | the next card or row in that direction, also while a card is open |
 | Enter, Space | a row: open or close it; a card: keep it open, pick it with others |
 | Alt+Shift+Right, Alt+Shift+Left | a card of Inbox to Ready, a result accepted; a card of Ready back to Inbox |
-| Alt+Shift+Up, Alt+Shift+Down | a card of Ready sooner, later |
+| Alt+Shift+Up, Alt+Shift+Down | a card of Ready up, down |
 | T, L | move to a topic, to Later and out of it; on a topic's row all its cards |
 | F2 | edit the card, rename the topic |
 | Ctrl+Enter | the card's session, or a new one where none lives |
