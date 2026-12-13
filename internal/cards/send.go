@@ -67,18 +67,20 @@ func (s *Store) toSend(ids []string) ([]Card, error) {
 // commands.
 func Prompt(list ...Card) string {
 	if len(list) == 1 {
-		return "The Operator's note, written in booster" + list[0].whileShowing() + ":\n\n" + list[0].words()
+		return "The Operator's note, written in booster" + list[0].whileShowing(" ") + ":\n\n" + list[0].words()
 	}
 	parts := []string{fmt.Sprintf("The Operator's %d notes, written in booster.", len(list))}
 	for i, c := range list {
-		parts = append(parts, fmt.Sprintf("Note %d of %d, for the Project %s, written%s:", i+1, len(list), c.Project, c.whileShowing()), c.words())
+		parts = append(parts, fmt.Sprintf("Note %d of %d, for the Project %s%s:", i+1, len(list), c.Project, c.whileShowing(", written ")), c.words())
 	}
 	return strings.Join(parts, "\n\n")
 }
 
-func (c Card) whileShowing() string {
+// whileShowing says what the window showed, after a joint; "" where that is not
+// known.
+func (c Card) whileShowing(joint string) string {
 	if shown := c.newest().Context; shown != "" {
-		return " while the window showed " + shown
+		return joint + "while the window showed " + shown
 	}
 	return ""
 }

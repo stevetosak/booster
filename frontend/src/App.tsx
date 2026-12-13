@@ -1233,7 +1233,7 @@ export function App() {
 
   return (
     <ProjectMarks.Provider value={projectMarks}>
-      <div className="window" {...slotDrag.handlers}>
+      <div className={onBoard ? "window on-board" : "window"} {...slotDrag.handlers}>
         <Region name="The top bar" line frame={(view) => <header className="topbar">{view}</header>}>
           <TopBar
             place={ui.view === "sessions" ? (group ?? "board") : ui.view}

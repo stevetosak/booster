@@ -94,7 +94,7 @@ function Head({ id, list, of, onNew }: { id: Column; list: readonly Card[]; of: 
           <span className="visually-hidden">Write a note</span>
         </button>
       )}
-      <span className="sub">{aboutColumn(of.board.source, id, list, working, of.now) || " "}</span>
+      <span className="sub">{aboutColumn(of.board.source, id, list, working, of.now) || "\u00a0"}</span>
     </header>
   );
 }
@@ -160,6 +160,10 @@ function Group({ g, of }: { g: CardGroup; of: BoardOf }) {
       <button className="board-close" type="button" tabIndex={-1} data-do="confirmAll" title="Yes to each: they go to the archive, with your words">
         {g.cards.length < g.all ? `Close ${g.cards.length}` : "Close all"}
       </button>
+    ) : g.kind === "new" && !of.board.source.sort.running ? (
+      <button className="board-close" type="button" tabIndex={-1} data-do="sort" title="An agent sorts them into topics now, and starts nothing">
+        Sort now
+      </button>
     ) : g.kind === "topic" ? (
       <span className="board-side">
         {!state.project && <Marks projects={projectsOf(g.cards)} />}
@@ -222,7 +226,7 @@ function Fold({ id, kind, name, count, about, tip, end, mark, of, open, drop, ch
         className={of.landed.has(id) ? "board-row landed" : "board-row"}
         role="button"
         aria-expanded={open}
-        aria-label={naming ? undefined : [name, plural(Number(count) || 0, "card", "cards"), about].filter(Boolean).join(", ")}
+        aria-label={naming ? undefined : [name, count && `${count} ${count === "1" ? "card" : "cards"}`, about].filter(Boolean).join(", ")}
         tabIndex={of.at === key ? 0 : -1}
         title={tip}
         data-key={key}

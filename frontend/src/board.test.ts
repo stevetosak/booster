@@ -75,7 +75,7 @@ describe("Done and the archive", () => {
 test("the words and the counts", () => {
   const about = (id: Card["column"], working = 0) => aboutColumn(src, id, inColumn(src, id), working, now);
   expect(about("inbox")).toBe("1 new, last sorted 10 Dec 09:00");
-  expect(about("ready")).toBe("the first one starts first");
+  expect(about("ready")).toBe("in your order");
   expect(about("work", 1)).toBe("1 agent works");
   expect(about("done")).toBe("");
   expect(chips(src)).toEqual({ all: 9, each: [{ project: "q", count: 3 }, { project: "p", count: 6 }] });

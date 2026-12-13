@@ -169,7 +169,7 @@ export function aboutColumn(src: BoardSource, column: Column, list: readonly Car
         return [fresh > 0 && `${fresh} new`, last && `${fresh > 0 ? "last sorted" : "sorted"} ${last}`];
       }
       case "ready":
-        return [list.length > 1 && "the first one starts first"];
+        return [list.length > 1 && "in your order"];
       case "work":
         return [some(working, "agent works", "agents work")];
       case "you":

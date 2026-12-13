@@ -166,7 +166,7 @@ Note 1 of 2, for the Project booster, written while the window showed the Board:
 - tab titles get cut
 - and wrap
 
-Note 2 of 2, for the Project kalfa, written:
+Note 2 of 2, for the Project kalfa:
 
 count the Sections
 

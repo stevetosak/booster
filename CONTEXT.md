@@ -79,11 +79,11 @@ A named, repeatable agent request offered as an IDE feature: a prompt template, 
 _Avoid_: macro, command, shortcut
 
 **Note**:
-An idea the Operator writes down in booster, in their own words, for an agent to do; raw input that stays open until it is sent to an Agent session, from where the agent's own work carries it, or until the Operator marks it done.
-_Avoid_: todo, ticket, deferred item (kalfa's shaped work for later)
+The Operator's own words in a Card, as they wrote them down in booster for an agent to do, with when that was and what the window showed. A Card can have several, and no agent changes one.
+_Avoid_: todo, ticket, deferred item (kalfa's shaped work for later); Card for the words alone
 
 **Card**:
-A Note as the Core keeps it, on its way from the Operator's words to finished work: beside those words it has what an agent adds (a title, a goal, a Done when, a Topic, the kalfa Task and the pull request it became) and the column it stands in. Inbox, Ready (the Operator's yes to start it, on which the Core gives it to the Main session of its Project's Agent) and Done are set; In work and For you (a question or a result waits for the Operator) follow from its Task and that Task's session. A closed card goes from Done to the archive, and only the Operator deletes one. Several cards of one Project can be merged into one, and a whole Topic can be one card, whose work is one Plan with the Topic's cards as its steps; until that work begins, both can be undone.
+An idea of the Operator on its way from their words to finished work, the unit of the Board: beside its Notes it has what an agent adds (a title, a goal, a Done when, a Topic, the kalfa Task and the pull request it became) and the column it stands in. Inbox, Ready (the Operator's yes to start it, on which the Core gives it to the Main session of its Project's Agent) and Done are set; In work and For you (a question or a result waits for the Operator) follow from its Task and that Task's session. A closed card goes from Done to the archive, and only the Operator deletes one. Several cards of one Project can be merged into one, and a whole Topic can be one card, whose work is one Plan with the Topic's cards as its steps; until that work begins, both can be undone.
 _Avoid_: issue, ticket, story, item, Task (kalfa's work that a card may become)
 
 **Topic**:
@@ -95,8 +95,8 @@ The Core's own run of an agent over the Cards that are new in Inbox: it gives th
 _Avoid_: triage, grooming, cleanup
 
 **Board**:
-The place that the Cards get, in columns from Inbox to Done. The Core keeps the Cards already; until the window has this place, Notes shows them as Notes.
-_Avoid_: Overview (it had this name before), kanban
+The place of the Cards, in columns from Inbox to Done, and the first that the window shows: here the Operator writes, sorts, approves and follows their Notes.
+_Avoid_: Overview (it had this name before), Notes (the place before it), kanban
 
 **Overview**:
 The big picture of the work across every Project, as kalfa holds it: what was done (closed Tasks and finished Plans), what is under way (open Tasks and Plans) and what comes next (next steps, Plans not begun, deferred items). Who works and who waits is in the Agents tree.

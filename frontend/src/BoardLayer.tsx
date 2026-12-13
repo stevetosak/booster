@@ -223,7 +223,7 @@ function TopicList({ board, ids, at, onDismiss }: { board: BoardWays; ids: reado
             {!d.to && <Plus />}
             <span className="name">{d.to ? d.name : `New topic “${d.name}”`}</span>
             {d.count !== undefined && <span className="end">{cardsText(d.count)}</span>}
-            {d.to === "later" && <kbd className="end">L</kbd>}
+            {d.to === "later" && <span className="end"><kbd>L</kbd></span>}
           </button>
         ))}
         {found.length === 0 && <p className="nothing">Type the name of a new topic.</p>}
