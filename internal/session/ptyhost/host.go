@@ -10,6 +10,7 @@ package ptyhost
 import (
 	"fmt"
 	"log"
+	"maps"
 	"os"
 	"os/exec"
 	"slices"
@@ -57,6 +58,10 @@ type Options struct {
 	// began its turn; not when the end of a background task did. It must not
 	// block, and it may call the Host.
 	OnPrompt func(id string)
+	// OnTyped, when set, runs after a prompt with a key was typed into the
+	// session that it waited in (see session.Prompt.Key). It must not block or
+	// call the Host.
+	OnTyped func(id, key string)
 
 	// timing paces the prompts that wait for an agent's next turn; the zero
 	// value takes defaultTiming. Only the tests change it.
@@ -211,6 +216,9 @@ func (h *Host) start(r record, resume bool, prompt string) (session.Info, error)
 		aside:    prog.Aside,
 		delivery: delivery{timing: h.opts.timing, changed: h.queueChanged},
 	}
+	if h.opts.OnTyped != nil {
+		s.delivery.told = func(key string) { h.opts.OnTyped(info.ID, key) }
+	}
 	s.delivery.restore(r.Prompts)
 	if resume && !prog.hasSession() {
 		s.scr.write(restartNotice(time.Now()))
@@ -343,12 +351,7 @@ func (h *Host) DropMain(agent string) {
 }
 
 func (h *Host) List() []session.Info {
-	h.mu.Lock()
-	all := make([]*ptySession, 0, len(h.sessions))
-	for _, s := range h.sessions {
-		all = append(all, s)
-	}
-	h.mu.Unlock()
+	all := h.all()
 	out := make([]session.Info, 0, len(all))
 	for _, s := range all {
 		out = append(out, s.snapshotInfo())
@@ -398,6 +401,14 @@ func (h *Host) Prompt(id string, p session.Prompt) (session.Delivery, error) {
 		return session.Delivery{}, err
 	}
 	return s.deliver(p)
+}
+
+func (h *Host) Withdraw(id, key string) (bool, error) {
+	s, err := h.get(id)
+	if err != nil {
+		return false, err
+	}
+	return s.withdraw(key), nil
 }
 
 func (h *Host) DeliverNow(id string) error {
@@ -539,21 +550,30 @@ func (h *Host) CloseWhenIdle(id string, finished *session.Finish) (session.Deliv
 	return s.closeWhenIdle(finished)
 }
 
-// Shutdown ends every session and keeps the saved list for the next core.
+// Shutdown ends every session and keeps the saved list for the next core. The
+// lines of prompts stop first: one that was typed after the save would be typed
+// again by the next core.
 func (h *Host) Shutdown() {
-	h.save() // the agents' work since the last change of the list
+	for _, s := range h.all() {
+		s.delivery.halt()
+	}
+	h.save() // also the agents' work since the last change of the list
 	h.mu.Lock()
 	h.stopping = true
-	all := make([]*ptySession, 0, len(h.sessions))
-	for _, s := range h.sessions {
-		all = append(all, s)
-	}
 	h.mu.Unlock()
+	all := h.all()
 	var wg sync.WaitGroup
 	for _, s := range all {
 		wg.Go(func() { _ = s.close() })
 	}
 	wg.Wait()
+}
+
+// all are the sessions at this moment, in no order.
+func (h *Host) all() []*ptySession {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return slices.AppendSeq(make([]*ptySession, 0, len(h.sessions)), maps.Values(h.sessions))
 }
 
 func (h *Host) get(id string) (*ptySession, error) {

@@ -47,11 +47,16 @@ type delivery struct {
 	// changed, when set, runs after the queue or the reason it waits changed,
 	// with whether the queue did; no lock of the session is held.
 	changed func(queue bool)
+	// told, when set, runs after a waiting prompt with a key was typed.
+	told func(key string)
 
 	// typing is held while something is written into the program, so that a
 	// key of the Operator's comes before a prompt is looked at or after its
 	// Enter. It is taken before mu, which is never held during a write.
 	typing sync.Mutex
+	// halted says that nothing is typed and nothing joins the line any more,
+	// since the next core has the line as it is now. It is guarded by typing.
+	halted bool
 
 	mu      sync.Mutex
 	waiting []waitingPrompt
@@ -64,6 +69,7 @@ type delivery struct {
 type waitingPrompt struct {
 	text   string
 	submit bool
+	key    string // see session.Prompt.Key
 	// close ends the program in place of typing a prompt; finished is the work
 	// that is done then, nil for a close that says nothing of it.
 	close    bool
@@ -87,7 +93,13 @@ func (s *ptySession) deliver(p session.Prompt) (session.Delivery, error) {
 	d := &s.delivery
 	d.typing.Lock()
 	defer d.typing.Unlock()
+	if d.halted {
+		return session.Delivery{}, session.ErrStopping
+	}
 	if s.agent == nil {
+		if p.Key != "" {
+			return session.Delivery{}, fmt.Errorf("%w: session %s runs no agent", session.ErrNoPrompt, s.info.ID)
+		}
 		paste, err := s.pasteOf(p.Text)
 		if err != nil {
 			return session.Delivery{}, err
@@ -96,6 +108,9 @@ func (s *ptySession) deliver(p session.Prompt) (session.Delivery, error) {
 	}
 	if p.KeepOpen {
 		d.dropCloses()
+	}
+	if p.Key != "" {
+		return s.wait(waitingPrompt{text: p.Text, submit: p.Submit, key: p.Key})
 	}
 	if !p.WhenIdle && !p.IfReady {
 		return session.Delivery{}, s.typeNow(p.Text, p.Submit)
@@ -314,7 +329,10 @@ func (s *ptySession) deliverNow() error {
 	d.typing.Lock()
 	defer d.typing.Unlock()
 	next, ok := d.first()
-	if !ok || next.close {
+	switch {
+	case d.halted:
+		return session.ErrStopping
+	case !ok || next.close:
 		return session.ErrNoneWaits
 	}
 	if s.agent.Activity().Status.State == agentstate.Waiting {
@@ -329,7 +347,42 @@ func (s *ptySession) deliverNow() error {
 	d.drop()
 	s.look(time.Now())
 	d.tell(true)
+	d.tellTyped(next)
 	return nil
+}
+
+// withdraw takes the prompt with that key off the line, and reports whether it
+// was still there.
+func (s *ptySession) withdraw(key string) bool {
+	d := &s.delivery
+	d.typing.Lock() // a prompt that is being typed is the agent's
+	defer d.typing.Unlock()
+	d.mu.Lock()
+	before := len(d.waiting)
+	d.waiting = slices.DeleteFunc(d.waiting, func(p waitingPrompt) bool { return key != "" && p.key == key })
+	found := len(d.waiting) < before
+	if found {
+		d.failing = false
+	}
+	d.mu.Unlock()
+	if found {
+		s.look(time.Now())
+		d.tell(true)
+	}
+	return found
+}
+
+// halt stops the line, so that what the host saves next stays true.
+func (d *delivery) halt() {
+	d.typing.Lock()
+	defer d.typing.Unlock()
+	d.halted = true
+}
+
+func (d *delivery) tellTyped(p waitingPrompt) {
+	if p.key != "" && d.told != nil {
+		d.told(p.key)
+	}
 }
 
 // first is the prompt that waits the longest.
@@ -382,8 +435,8 @@ func (s *ptySession) deliverNext(now time.Time) bool {
 	d := &s.delivery
 	d.typing.Lock()
 	defer d.typing.Unlock()
-	if s.hasEnded() {
-		return false // what waits stays for Host.ended
+	if s.hasEnded() || d.halted {
+		return false // what waits stays for Host.ended, or for the next core
 	}
 	next, ok := d.first()
 	switch {
@@ -405,6 +458,7 @@ func (s *ptySession) deliverNext(now time.Time) bool {
 			break
 		}
 		d.drop()
+		defer d.tellTyped(next)
 		defer d.tell(true)
 	}
 	if s.look(now) {
@@ -446,7 +500,7 @@ func (s *ptySession) look(now time.Time) bool {
 // restore puts back the prompts that waited when the last core stopped.
 func (d *delivery) restore(prompts []savedPrompt) {
 	for _, p := range prompts {
-		d.waiting = append(d.waiting, waitingPrompt{text: p.Text, submit: p.Submit})
+		d.waiting = append(d.waiting, waitingPrompt{text: p.Text, submit: p.Submit, key: p.Key})
 	}
 	d.reason = session.WaitTurn
 }
@@ -460,7 +514,7 @@ func (d *delivery) prompts() []savedPrompt {
 	var out []savedPrompt
 	for _, p := range d.waiting {
 		if !p.close {
-			out = append(out, savedPrompt{Text: p.text, Submit: p.submit})
+			out = append(out, savedPrompt{Text: p.text, Submit: p.submit, Key: p.key})
 		}
 	}
 	return out
@@ -472,9 +526,16 @@ func (d *delivery) info() *session.Waiting {
 	if len(prompts) == 0 {
 		return nil
 	}
+	out := &session.Waiting{Count: len(prompts), First: firstWords(prompts[0].Text)}
+	for _, p := range prompts {
+		if p.Key != "" {
+			out.Keys = append(out.Keys, p.Key)
+		}
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return &session.Waiting{Count: len(prompts), Reason: d.reason, First: firstWords(prompts[0].Text)}
+	out.Reason = d.reason
+	return out
 }
 
 // maxFirst is how many characters of a waiting prompt the windows show.

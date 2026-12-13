@@ -25,11 +25,15 @@ type state struct {
 	sorted time.Time
 	// taken is what was taken from an older booster's notes, by the note's id.
 	taken map[string]takenNote
+	// starts is what became of the cards of Ready.
+	starts Starts
+	// gone has the cards that one change split, for its answer; it is not kept.
+	gone map[string]Card
 }
 
 func (s state) clone() state {
 	s.board, s.archive = clones(s.board), clones(s.archive)
-	s.topics, s.taken = slices.Clone(s.topics), maps.Clone(s.taken)
+	s.topics, s.taken, s.starts, s.gone = slices.Clone(s.topics), maps.Clone(s.taken), s.starts.clone(), nil
 	for i := range s.topics {
 		s.topics[i].Yours = slices.Clone(s.topics[i].Yours)
 	}
@@ -74,13 +78,15 @@ func (s *state) add(c Card) { s.board = append(s.board, c) }
 // remove deletes a card for good. A card that was marked as its duplicate says
 // something of its own again.
 func (s *state) remove(id string) error {
-	if _, err := s.card(id); err != nil {
+	removed, err := s.card(id)
+	if err != nil {
 		return err
 	}
+	gone := removed.clone()
 	is := func(c Card) bool { return c.ID == id }
 	s.board, s.archive = slices.DeleteFunc(s.board, is), slices.DeleteFunc(s.archive, is)
 	for i, c := range s.board {
-		if c.Closed == nil && c.Mark != nil && c.Mark.Of == id {
+		if c.Closed == nil && c.Mark != nil && gone.holds(c.Mark.Of) {
 			s.board[i].Mark = nil
 		}
 	}
@@ -191,9 +197,7 @@ func (s *state) removeTopic(id string) error {
 	s.topics = slices.DeleteFunc(s.topics, func(t Topic) bool { return t.ID == id })
 	for _, list := range [][]Card{s.board, s.archive} {
 		for i := range list {
-			if list[i].Topic == id {
-				list[i].Topic = ""
-			}
+			list[i].clearTopic(id)
 		}
 	}
 	return nil
@@ -207,7 +211,8 @@ func (s *state) newID() string {
 		id := hex.EncodeToString(b)
 		_, cardErr := s.card(id)
 		_, topicErr := s.topic(id)
-		if _, taken := s.taken[id]; cardErr != nil && topicErr != nil && !taken {
+		part, _ := s.part(id)
+		if _, taken := s.taken[id]; cardErr != nil && topicErr != nil && part == nil && !taken {
 			return id
 		}
 	}

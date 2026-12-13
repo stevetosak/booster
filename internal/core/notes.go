@@ -131,7 +131,7 @@ func (s *Server) handleStartNotes(w http.ResponseWriter, r *http.Request) {
 }
 
 func sentTo(info session.Info) notes.Sent {
-	return notes.Sent{Session: info.ID, Title: titleOf(info), At: time.Now()}
+	return notes.Sent{Session: info.ID, Title: info.Label(), At: time.Now()}
 }
 
 func (s *Server) session(id string) (session.Info, error) {
@@ -141,16 +141,4 @@ func (s *Server) session(id string) (session.Info, error) {
 		}
 	}
 	return session.Info{}, fmt.Errorf("%w: %s", session.ErrNoSession, id)
-}
-
-// titleOf names a session as its tab does: the Operator's name, else the
-// program's title, else its kind.
-func titleOf(info session.Info) string {
-	switch {
-	case info.Name != "":
-		return info.Name
-	case info.Title != "":
-		return info.Title
-	}
-	return string(info.Kind)
 }

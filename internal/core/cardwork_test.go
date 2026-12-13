@@ -286,6 +286,9 @@ func TestTheSignsOfAChangedTask(t *testing.T) {
 		return cardwork.Card{Card: cards.Card{Task: &cards.Task{Project: project, ID: task}}}
 	}
 	sessions := func(list ...feed.Session) feed.View { return feed.View{Sessions: list} }
+	waits := func(id string) feed.View {
+		return feed.View{Cards: []cardwork.Card{{Start: &cardwork.Start{State: cardwork.StartWaits, For: id}}}}
+	}
 	const idle, working, waiting = agentstate.Idle, agentstate.Working, agentstate.Waiting
 	shell := feed.Session{Project: "app"}
 	closed, made := card("a", "app"), card("a", "app")
@@ -308,6 +311,8 @@ func TestTheSignsOfAChangedTask(t *testing.T) {
 		"a shell":             {sessions(), sessions(shell), ""},
 		"a link":              {feed.View{}, feed.View{Cards: []cardwork.Card{card("a", "app"), closed, made}}, "app"},
 		"the same link":       {feed.View{Cards: []cardwork.Card{card("a", "app")}}, feed.View{Cards: []cardwork.Card{card("a", "app")}}, ""},
+		"a wait for a Task":   {feed.View{}, waits("task:lib:a"), "lib"},
+		"a wait for a card":   {feed.View{}, waits("c1"), ""},
 		"a closed card":       {feed.View{}, feed.View{Cards: []cardwork.Card{closed}}, ""},
 		"a card that is made": {feed.View{}, feed.View{Cards: []cardwork.Card{made}}, ""},
 	} {

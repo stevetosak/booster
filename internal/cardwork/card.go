@@ -36,6 +36,11 @@ type Card struct {
 	Made bool `json:"made,omitempty"`
 	// Work is what is known of the Task of an open card; none without one.
 	Work *Work `json:"work,omitempty"`
+	// Start is what became of a card of Ready that has no Task yet.
+	Start *Start `json:"start,omitempty"`
+	// In is the card that this one is a part of now; none for one that stands on
+	// the Board or in the archive itself.
+	In string `json:"in,omitempty"`
 }
 
 // Work is where a card's Task stands.
@@ -61,6 +66,8 @@ type Work struct {
 	// Result is what the closed Task gave, until the Operator accepts it or sends
 	// it back.
 	Result *Result `json:"result,omitempty"`
+	// Plan is how far the Plan of a card that is one is.
+	Plan *board.CardPlan `json:"plan,omitempty"`
 	// Problem says why the work is not known as it is now.
 	Problem string `json:"problem,omitempty"`
 }
@@ -79,15 +86,30 @@ func idOf(t board.WorkedTask) string { return madeID + t.Project + ":" + t.ID }
 
 func isMade(id string) bool { return strings.HasPrefix(id, madeID) }
 
+// TaskOf gives the Task in the id of a card that booster made.
+func TaskOf(id string) (project, task string, ok bool) {
+	rest, ok := strings.CutPrefix(id, madeID)
+	if !ok {
+		return "", "", false
+	}
+	i := strings.LastIndex(rest, ":")
+	return rest[:max(i, 0)], rest[i+1:], true
+}
+
 // now is what the work of the cards is made from, at one moment.
 type now struct {
 	tasks    board.Tasks
 	sessions []session.Info
+	// stored are the cards of the Board, and starts what became of those of Ready.
+	stored   []cards.Card
+	starts   cards.Starts
+	troubles map[string]trouble
+	line     map[string]int
 }
 
 // show gives a stored card with its work.
 func (n now) show(c cards.Card) Card {
-	out := Card{Card: c, Column: c.Column}
+	out := Card{Card: c, Column: c.Column, Start: n.startOf(c)}
 	if c.Task == nil || c.Closed != nil {
 		return out
 	}
@@ -135,7 +157,7 @@ func columnOf(t board.WorkedTask) cards.Column {
 }
 
 func workOf(t board.WorkedTask) *Work {
-	w := &Work{Name: t.Name(), Status: t.Status, Branch: t.Branch, Record: t.Record, Started: t.StartedMoment(), Checkout: t.Checkout}
+	w := &Work{Name: t.Name(), Status: t.Status, Branch: t.Branch, Record: t.Record, Started: t.StartedMoment(), Checkout: t.Checkout, Plan: t.Plan}
 	if t.Starter != nil && t.Starter.Host == kalfa.HostBooster {
 		w.Starter = t.Starter.ID
 	}
@@ -157,11 +179,11 @@ func resultOf(t board.WorkedTask) *Result {
 }
 
 // made gives a card for each open Task with a live session that no open card of
-// the list is tied to.
-func (n now) made(list []cards.Card) []Card {
+// the Board is tied to.
+func (n now) made() []Card {
 	var out []Card
 	for _, t := range n.tasks.Live() {
-		if !slices.ContainsFunc(list, func(c cards.Card) bool { return c.Closed == nil && isTask(c.Task, t) }) {
+		if !slices.ContainsFunc(n.stored, func(c cards.Card) bool { return c.Closed == nil && isTask(c.Task, t) }) {
 			out = append(out, makeCard(t))
 		}
 	}
@@ -188,12 +210,12 @@ func makeCard(t board.WorkedTask) Card {
 // columns in their own order, In work with the last started first, and For you
 // with the questions before the results: the one that waits the longest first,
 // and then the last result first.
-func (n now) list(stored []cards.Card) []Card {
-	out := make([]Card, 0, len(stored)) // in JSON a list is never null
-	for _, c := range stored {
+func (n now) list() []Card {
+	out := make([]Card, 0, len(n.stored)) // in JSON a list is never null
+	for _, c := range n.stored {
 		out = append(out, n.show(c))
 	}
-	out = append(out, n.made(stored)...)
+	out = append(out, n.made()...)
 	order := []cards.Column{cards.Inbox, cards.Ready, InWork, ForYou, cards.Done}
 	slices.SortStableFunc(out, func(a, b Card) int {
 		if c := cmp.Compare(slices.Index(order, a.Column), slices.Index(order, b.Column)); c != 0 {

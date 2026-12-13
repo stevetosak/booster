@@ -11,6 +11,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
 	"github.com/stevetosak/booster/internal/kalfa"
@@ -32,6 +33,18 @@ a closed card goes to the archive after two weeks. In booster's window, and
 nowhere else, the Operator alone moves a card to ready, closes it, accepts its
 result or sends it back, puts it back or deletes it.
 
+booster gives a card that comes to ready to the main session of the Agent that
+owns its Project, as a prompt; "start" in -json says how far that is. Where its
+work needs the result of another card, or changes the same files as work that
+runs, the card may wait: booster card wait -for <other card> -reason "<why>"
+<id>. It is given again, also to a session that has it already, when the other
+one has its result or is closed. Nobody has to remember it.
+
+A card may be made of others, which the Operator merged, or be a whole topic that
+is one Plan: they are under "joined", each as it was. The Plan of such a card is
+a part of the repository's Plan page with the card's title as its heading, and
+the card shows how many of its steps are done, through the Task it is tied to.
+
 Nobody moves a card to work or you: it stands there by its kalfa Task and that
 Task's session ("work" in -json). So tie a card to its Task as soon as you start
 that: booster card link -task <Task> <id>. A card that was sent back has the
@@ -52,6 +65,7 @@ func cardCommands() []command {
 		{"show", "[-json] <id>", "print one card whole, with the Operator's words and where its work stands; also one of the archive", runCardShow},
 		{"topics", "[-json]", "list the topics, what each is about and how many open cards it has", runCardTopics},
 		{"shape", "[flags] <id>", "say what an open card is: -title, -goal, -done-when, -topic, -later, -duplicate-of or -built (booster card shape -h)", runCardShape},
+		{"wait", "-for ID -reason WHY <id>", "say that a card of ready waits for another card, which may be one of a Task (task:…); it is given again when that one has its result or is closed; -for \"\" takes it back", runCardWait},
 		{"link", "[-task ID [-task-project P]] [-pr URL] <id>", "tie a card, also a closed one, to its kalfa Task and its pull request; an empty value takes the link away", runCardLink},
 	}
 }
@@ -140,6 +154,9 @@ func cardLine(c cardwork.Card) string {
 	if c.Mark != nil && c.Closed == nil {
 		line += " [" + strings.TrimSpace(string(c.Mark.Kind)+" "+c.Mark.Of) + "]"
 	}
+	if c.Joined != nil {
+		line += " [" + joinedLine(*c.Joined) + "]"
+	}
 	if stands := workLine(c); stands != "" {
 		line += " [" + stands + "]"
 	}
@@ -150,10 +167,16 @@ func cardLine(c cardwork.Card) string {
 // no work.
 func workLine(c cardwork.Card) string {
 	w := c.Work
+	if c.Start != nil {
+		return clip(c.Start.Text())
+	}
 	if w == nil {
 		return ""
 	}
 	var parts []string
+	if w.Plan != nil {
+		parts = append(parts, planLine(*w.Plan))
+	}
 	if c.SentBack != nil {
 		parts = append(parts, "sent back")
 	}
@@ -168,6 +191,25 @@ func workLine(c cardwork.Card) string {
 		parts = append(parts, "no session works on it")
 	}
 	return strings.Join(parts, ", ")
+}
+
+// joinedLine says what a card was made of.
+func joinedLine(j cards.Joined) string {
+	switch {
+	case j.How == cards.ByTopic:
+		return fmt.Sprintf("a topic as one Plan, steps: %d", len(j.Cards))
+	case j.Plan:
+		return fmt.Sprintf("a Plan of %d cards", len(j.Cards))
+	}
+	return fmt.Sprintf("made of %d cards", len(j.Cards))
+}
+
+func planLine(p board.CardPlan) string {
+	of := ""
+	if p.Part == "" {
+		of = " of the whole page" // it has no part with the card's title
+	}
+	return fmt.Sprintf("%d of %d steps done%s", p.Done, p.Total, of)
 }
 
 func topicName(topics []cards.Topic, id string) string {
@@ -216,6 +258,9 @@ func printCard(w io.Writer, c cardwork.Card, topics []cards.Topic) {
 		column = archiveColumn
 	}
 	row("column", column)
+	if c.In != "" {
+		row("part of", c.In+", and changed only there")
+	}
 	row("topic", topicName(topics, c.Topic))
 	if c.Later {
 		row("later", "yes")
@@ -225,6 +270,13 @@ func printCard(w io.Writer, c cardwork.Card, topics []cards.Topic) {
 	row("done when", c.DoneWhen)
 	if m := c.Mark; m != nil {
 		row("marked", strings.TrimSpace(string(m.Kind)+" "+m.Of)+": "+strings.TrimSpace(m.Reason+" "+m.Proof))
+	}
+	if s := c.Start; s != nil {
+		text := s.Text()
+		if s.Session != nil {
+			text += ", since " + minute(s.At)
+		}
+		row("start", text)
 	}
 	if c.Task != nil {
 		row("task", c.Task.ID+" ("+c.Task.Project+")")
@@ -236,6 +288,9 @@ func printCard(w io.Writer, c cardwork.Card, topics []cards.Topic) {
 			row("session", "none works on it")
 		}
 		row("checkout", work.Checkout)
+		if p := work.Plan; p != nil {
+			row("plan", planLine(*p)+": "+strings.TrimSuffix(p.Path+", "+p.Part, ", "))
+		}
 		if work.Question != nil {
 			row("question", work.Question.Text())
 		}
@@ -258,6 +313,15 @@ func printCard(w io.Writer, c cardwork.Card, topics []cards.Topic) {
 	}
 	if len(c.Yours) > 0 {
 		row("the Operator's", strings.Join(partNames(c.Yours), ", "))
+	}
+	if c.Joined != nil {
+		for i, part := range c.Joined.Cards {
+			name := "made of"
+			if i > 0 {
+				name = " "
+			}
+			row(name, strings.Join([]string{part.ID, part.Project, part.Name()}, "  "))
+		}
 	}
 	_ = tw.Flush()
 	for _, n := range c.Notes {
@@ -373,6 +437,29 @@ func textFlag(flags *flag.FlagSet, into **string, name, usage string) {
 		*into = &s
 		return err
 	})
+}
+
+func runCardWait(e env, args []string) error {
+	flags := flag.NewFlagSet("card wait", flag.ContinueOnError)
+	var other *string
+	textFlag(flags, &other, "for", "the id of the card whose result it needs, or whose work changes the same files; \"\" when it waits for none any more")
+	reason := flags.String("reason", "", "why, for the Operator to read")
+	if err := parse(flags, args); err != nil {
+		return err
+	}
+	if flags.NArg() != 1 || other == nil || (*other == "") != (*reason == "") {
+		return usageError("usage: booster card wait -for ID -reason WHY <id>, or -for \"\" <id> to take it back")
+	}
+	c, err := e.client().WaitCard(flags.Arg(0), *other, *reason)
+	if err != nil {
+		return err
+	}
+	if c.Start == nil { // its work began meanwhile
+		fmt.Printf("%s does not wait\n", c.ID)
+		return nil
+	}
+	fmt.Printf("%s %s\n", c.ID, c.Start.Text())
+	return nil
 }
 
 func runCardLink(e env, args []string) error {

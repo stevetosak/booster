@@ -20,8 +20,8 @@ const inNewTopic = 2
 // Reading is what a sort works on: the open cards at one moment.
 type Reading struct {
 	At time.Time
-	// Fresh are the cards of Inbox that were written since the last sort, the
-	// newest first, and Others the other open ones.
+	// Fresh are the cards of Inbox that were written or merged since the last
+	// sort, the newest first, and Others the other open ones.
 	Fresh, Others []Card
 	Topics        []Topic
 }
@@ -82,7 +82,7 @@ func (s *Store) Fresh() (count int, newest, sorted time.Time) {
 			continue
 		}
 		count++
-		if at := c.newest().Written; at.After(newest) {
+		if at := c.since(); at.After(newest) {
 			newest = at
 		}
 	}
@@ -90,7 +90,16 @@ func (s *Store) Fresh() (count int, newest, sorted time.Time) {
 }
 
 func (s *state) fresh(c Card) bool {
-	return c.waits() && c.newest().Written.After(s.sorted)
+	return c.waits() && c.since().After(s.sorted)
+}
+
+// since is when a card came to be as it is: when its newest note was written, or
+// for merged ones when they became one, since no agent has read them so.
+func (c Card) since() time.Time {
+	if at := c.newest().Written; c.Joined == nil || at.After(c.Joined.At) {
+		return at
+	}
+	return c.Joined.At
 }
 
 // Sort takes over what a sort found, all in one write, with the moment at which

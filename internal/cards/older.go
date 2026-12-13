@@ -49,6 +49,8 @@ func (s *state) take(older []notes.Note) (came int) {
 		case err != nil && !known:
 			s.add(fromNote(n))
 			came++
+		case known:
+			s.followPart(n, before, now)
 		}
 	}
 	return came
@@ -87,11 +89,7 @@ func (s *state) follow(c *Card, n notes.Note, before, now takenNote) {
 		c.Project = n.Project
 	}
 	if now.Text != before.Text {
-		if len(c.Notes) == 1 && hashOf(c.Notes[0].Text) == before.Text {
-			c.Notes[0].Text = n.Text
-		} else {
-			c.Notes = append([]Note{wordsOf(n)}, c.Notes...)
-		}
+		c.followText(n, before)
 	}
 	switch {
 	case sameTime(now.Closed, before.Closed):
@@ -100,6 +98,25 @@ func (s *state) follow(c *Card, n notes.Note, before, now takenNote) {
 	case now.Closed != nil && (c.Closed == nil || sameTime(&c.Closed.At, before.Closed)):
 		c.close(*closingOf(n))
 	}
+}
+
+func (c *Card) followText(n notes.Note, before takenNote) {
+	if len(c.Notes) == 1 && hashOf(c.Notes[0].Text) == before.Text {
+		c.Notes[0].Text = n.Text
+	} else {
+		c.Notes = append([]Note{wordsOf(n)}, c.Notes...)
+	}
+}
+
+// followPart is follow for a note whose card became part of another one: only its
+// text still counts, which the other card has too.
+func (s *state) followPart(n notes.Note, before, now takenNote) {
+	p, holder := s.part(n.ID)
+	if p == nil || now.Text == before.Text {
+		return
+	}
+	p.followText(n, before)
+	holder.renote()
 }
 
 func sameTime(a, b *time.Time) bool {

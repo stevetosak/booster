@@ -63,6 +63,7 @@ type world struct {
 	read     chan struct{}
 	sessions []session.Info
 	projects []project.Detail
+	dir      string // of the store
 	*Deck
 }
 
@@ -73,7 +74,8 @@ func newWorld(t *testing.T) *world {
 		{Project: project.Project{Name: "harbor", Dir: "/src/harbor"}, Worktrees: []project.Worktree{tree("/src/harbor", "main"), tree("/src/harbor-gate", "feat/gate")}},
 		{Project: project.Project{Name: "ledger", Dir: "/src/ledger"}, Worktrees: []project.Worktree{tree("/src/ledger", "main")}},
 	}}
-	store := cards.New(t.TempDir(), nil)
+	w.dir = t.TempDir()
+	store := cards.New(w.dir, nil)
 	if err := store.Load(); err != nil {
 		t.Fatal(err)
 	}

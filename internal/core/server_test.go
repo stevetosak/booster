@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -71,6 +72,7 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	}
 	past.OnChange = func() { changed() }
 	var host *ptyhost.Host
+	var gives *cardwork.Giver
 	host = ptyhost.New(ptyhost.Options{
 		Programs: map[session.Kind]ptyhost.Program{
 			"agent": {Argv: []string{"bash", "-c", "cat", "agent"}, Start: []string{"{id}"}},
@@ -79,12 +81,13 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 			// An agent that takes a pasted prompt, as Claude Code and pi do.
 			session.KindShell: {Argv: []string{"bash", "-c", "cat"}},
 			// Agents whose transcripts the core can read.
-			session.KindClaude: {Argv: []string{"bash", "-c", "cat", "claude"}, Start: []string{"{id}"}},
+			session.KindClaude: {Argv: []string{"bash", "-c", `printf '\033[?2004h'; cat`, "claude"}, Start: []string{"{id}"}},
 			session.KindPi:     {Argv: []string{"bash", "-c", "cat", "pi"}, Start: []string{"{id}"}},
 			"paste":            {Argv: []string{"bash", "-c", `printf '\033[?2004h'; printf 'args:%s|\n' "$*"; cat`, "paste"}, Start: []string{"{id}"}, Prompt: []string{"{prompt}"}},
 		},
 		Env:      os.Environ(),
 		OnChange: func() { changed() },
+		OnTyped:  func(id, key string) { gives.Typed(id, key) },
 		OnEnd:    func(info session.Info, _ bool) { past.Ended(info) },
 		OnPrompt: func(id string) {
 			if err := waiting.Given(id, host.List()); err != nil {
@@ -94,7 +97,7 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	})
 	projects := project.NewRegistry(filepath.Join(dir, "projects.json"))
 	kept := cards.New(dir, func() { changed() })
-	tasks := board.New(board.Sources{Kalfa: &kalfa.Client{Command: fakeKalfa(t, dir)}, Projects: projects.Overview, Sessions: host.List, Linked: kept.Linked, OnTasks: func() { changed() }, Home: dir, Past: past})
+	tasks := board.New(board.Sources{Kalfa: &kalfa.Client{Command: fakeKalfa(t, dir)}, Projects: projects.Overview, Sessions: host.List, Linked: kept.Linked, Plans: kept.Plans, OnTasks: func() { changed() }, Home: dir, Past: past})
 	deck := cardwork.New(kept, cardwork.Sources{Sessions: host.List, Projects: projects.Overview, Tasks: tasks.Tasks})
 	recents, err := recent.Open(filepath.Join(dir, "recent.json"))
 	if err != nil {
@@ -113,14 +116,24 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	// Its Claude Code is a program that fails, and it sorts only when asked to.
 	sorts := sorter.New(sorter.Options{Cards: kept, Projects: projects.Overview, Program: "false", Env: os.Environ(), Dir: p.Sort, OnChange: func() { changed() }})
 	f := feed.New(feed.Sources{Sessions: host.List, Finished: past.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, Sort: sorts.State, Notes: deck.Notes, Results: waiting.Waiting, Limits: host.Limits})
-	changed = f.Changed
+	var cfg Config
+	gives = cardwork.NewGiver(deck, cardwork.GiverSources{
+		Owner: tasks.Owner, KnownOwner: tasks.KnownOwner, Sessions: host.List, Prompt: host.Prompt, Withdraw: host.Withdraw, OnChange: f.Changed,
+		Open: func(ctx context.Context, agent string) (session.Info, error) {
+			return cfg.Keeper.Open(ctx, agent, session.Size{})
+		},
+	})
+	changed = func() {
+		f.Changed()
+		gives.Wake()
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	go f.Run(ctx)
 	go sorts.Run(ctx)
-	cfg := Config{
+	cfg = Config{
 		Paths: p, Backend: host, PageOrigin: testOrigin, Projects: projects, Feed: f, Cards: deck, Sorter: sorts, Results: waiting, Past: past, Recent: recents, Settings: prefs, Themes: themes, ConfigDir: dir, Focus: focus,
-		Board: tasks,
+		Board: tasks, BeforeStop: gives.Stop,
 	}
 	for _, change := range set {
 		change(&cfg)
@@ -131,6 +144,9 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	}
 	if err := deck.Load(); err != nil {
 		t.Fatal(err)
+	}
+	if cfg.Keeper != nil { // else no card of Ready is given
+		gives.Start()
 	}
 	go srv.Serve()
 	t.Cleanup(srv.Stop)
@@ -425,7 +441,7 @@ func TestAPromptThatWaits(t *testing.T) {
 	if _, err := c.Prompt(id, session.Prompt{Text: "look at\nthe log", Submit: false, WhenIdle: true}); err != nil {
 		t.Fatal(err)
 	}
-	if list, err := c.List(); err != nil || len(list) != 1 || list[0].Waiting == nil || *list[0].Waiting != (session.Waiting{Count: 1, Reason: session.WaitTurn, First: "look at the log"}) {
+	if list, err := c.List(); err != nil || len(list) != 1 || list[0].Waiting == nil || !reflect.DeepEqual(*list[0].Waiting, session.Waiting{Count: 1, Reason: session.WaitTurn, First: "look at the log"}) {
 		t.Fatalf("the list: %+v, %v", list, err)
 	}
 
