@@ -225,6 +225,58 @@ goes on beside Part 8.
 - [ ] The window as a Mac has it. Keys: Cmd for booster's own commands and the editor's, with Ctrl left to the terminal, and the labels in the window, the menus and the README from one table per system. Notices: through macOS' notification service, which needs the app and asks once for permission, with the same rules as on Linux; a click opens the session, and the step decides whether the core or the window sends them, since the core alone sees a change while the window is closed (see 24). Quit: Cmd+Q and a logout let the page save its files as closing the window does. Polish: an icon for the app, the menu bar with only what booster has, the title bar, the scroll and the fonts, and a hidden window that does not fall behind when macOS slows it down.
 - [ ] The Operator's check on their Mac: the install from the README, the app from Spotlight, a Claude Code session before and after a closed window and after `booster stop`, a worker of kalfa in the tree, a notice and its click, and the keys in a day of work; the faults they name are fixed within this step.
 
+## 10. The cards and the Projects on more than one machine
+
+**Done when:** a note that the Operator writes on one of their machines is a card
+on the other one after kalfa's sync, nothing of a Project that stays on one
+machine is in a file that leaves it, no card is started, sorted or archived by two
+machines, a Project whose repository the second machine does not have is one
+click away, and the Operator says the part is done.
+
+kalfa carries its memory to the Operator's other machines: each repository is a
+Shared project, whose layer syncs, or a Local one, whose layer never leaves the
+machine. booster's cards are to travel with it, so kalfa names a folder for the
+notes of each Project (`kalfa notes`), commits what lies there and never reads
+it. The Project list does not travel, since its paths are per machine, but the
+Agent registry does, and it names every repository. No machine syncs yet, and
+nothing in kalfa waits for this part. What the steps build on:
+
+- **One file per card**, at the place that kalfa names for the card's Project. A
+  folder in booster's state folder has the same form. It is the place while kalfa
+  gives no answer, and always in an instance that is not main. A path is never
+  guessed, and no folder is made from an old answer, since `kalfa sync add` moves
+  a Project's files while booster runs.
+- **A file in a Project's layer holds no word of another Project**, also while the
+  layer is Local: `kalfa sync add` moves the files as they are and commits them,
+  before booster could clean one. Two Shared Projects may be joined, since they are
+  in one home. What joins several Local ones lies at the place for notes of no
+  Project, which is never shared. What a card cannot say in its file, such as what
+  the window showed of another Project, stays on the machine.
+- **A topic is a file of its own**, and a card names it by its id alone. A topic
+  or a mark joins only cards that all travel or all stay.
+- **Nothing is written by the passing of time.** The archive follows from the time
+  of the close, so two machines that see the same day write nothing. Else both
+  change one file and the sync stops.
+- **A card names two machines**: where it was written and where the Operator moved
+  it to Ready. Only the first sorts it by itself, and only the second gives it to
+  an agent. The place in Ready is a rank on the card, so that one move writes one
+  file.
+- **The sort has two runs**, one for the cards of the Shared Projects, which sees
+  nothing of a Local one, and one for the others.
+- **From a Local Project to a Shared one goes a card only with the Operator's
+  yes**, under its whole text. No agent can give it.
+
+Rejected: a sync of booster's own (a second remote, key and boundary); the rule
+on words for Shared places alone, which comes too late when a Project becomes
+Shared; the topic's name in each card, which would carry it from one Project to
+the next and make a rename write every card; the archive as a write of the day it
+falls due; a sort per Project (its cost); and a clone or a Project that is added
+by itself.
+
+- [ ] The cards at kalfa's places: the files, what may lie in which, the watch of what a sync brings, the two runs of the sort, the start from Ready on one machine, the question before a card becomes Shared, and the move of the cards and notes that are there now, with copies kept and no card lost or twice.
+- [ ] The repositories of the registry: booster offers those that its Project list does not have, to add where a checkout lies beside the other Projects and to clone where none does. Nothing is cloned, added or started without the Operator's click.
+- [ ] The Operator's check: the cards that are there now after the install, and a note, a topic and a card of Ready on two machines once kalfa's sync runs there; the faults they name are fixed within this step.
+
 ## Later parts
 
 Each is shaped when it comes, with its own Done when line: Actions with the
