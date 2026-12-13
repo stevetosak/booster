@@ -86,8 +86,8 @@ func New(src Sources) *Feed {
 	return &Feed{src: src, sessions: make(chan struct{}, 1), projects: make(chan struct{}, 1), firstWait: firstWait, subs: map[chan View]struct{}{}}
 }
 
-// Changed says that the sessions, the results or the notes may have changed. It does not
-// block.
+// Changed says that the sessions, the results or the notes may have changed. It
+// does not block.
 func (f *Feed) Changed() { poke(f.sessions) }
 
 // Refresh asks for the Projects to be read again. It does not block.
