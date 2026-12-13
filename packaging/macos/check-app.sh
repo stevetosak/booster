@@ -175,7 +175,9 @@ eventually "the page attached again" attached "$shell" "$core"
 eventually "the shell's command is listed" runs "$shell" "sleep 302"
 
 say "Cmd+Q saves a changed file, and the core and the shell's command live on"
-eventually "the page shows the repository's shell" shown "$loud" "$core"
+other=$("$booster" new -kind claude -dir "$work/repo")
+eventually "the page shows another agent's session" shown "$other" "$core"
+eventually "the window says so" looked_at "$other"
 open_app # to the front, for the keys
 sleep 2
 "$ui" key Cmd+Shift+Space Cmd+Shift+F
