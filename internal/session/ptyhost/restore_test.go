@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -334,5 +335,80 @@ func TestABadKalfaAgentIsRefused(t *testing.T) {
 	}
 	if n := len(h.List()); n != 0 {
 		t.Fatalf("%d sessions started", n)
+	}
+}
+
+// TestAMainSessionIsDueUntilOneRunsOrTheOperatorClosesIt: the saved list keeps
+// the main session of an Agent whose program ended by itself, and no other
+// session that ended.
+func TestAMainSessionIsDueUntilOneRunsOrTheOperatorClosesIt(t *testing.T) {
+	opts := restoreOptions(t)
+	h := New(opts)
+	t.Cleanup(h.Shutdown)
+	start := func(role string) session.Info {
+		t.Helper()
+		info, err := h.Create(session.Spec{Kind: kindAgent, Dir: t.TempDir(), Size: testSize, KalfaAgent: "infra", KalfaRole: role})
+		if err != nil {
+			t.Fatal(err)
+		}
+		waitSnapshot(t, h, info.ID, "args:start").Detach()
+		return info
+	}
+	exit := func(s session.Info) {
+		t.Helper()
+		if err := h.Write(s.ID, []byte{4}); err != nil { // Ctrl-D: cat ends
+			t.Fatal(err)
+		}
+	}
+	check := func(what string, due, saved []string) {
+		t.Helper()
+		eventually(t, what, func() bool {
+			got := []string{}
+			for _, s := range h.DueMains() {
+				got = append(got, s.ID)
+			}
+			return reflect.DeepEqual(got, due) && reflect.DeepEqual(savedIDs(t, opts.StateFile), saved)
+		})
+	}
+	exit(start("worker"))
+	check("a worker that ended is not due", []string{}, []string{})
+	first, second := start("main"), start("main")
+	exit(first)
+	check("only the second main session is left, and none is due beside it", []string{}, []string{second.ID})
+	exit(second)
+	check("the second one is due, and saved", []string{second.ID}, []string{second.ID})
+	third := start("main")
+	check("a new one takes its place", []string{}, []string{third.ID})
+	if err := h.Close(third.ID); err != nil {
+		t.Fatal(err)
+	}
+	check("the Operator closed it", []string{}, []string{})
+
+	exit(start("main"))
+	eventually(t, "it is due", func() bool { return len(h.DueMains()) == 1 })
+	h.DropMain("infra")
+	check("it was given up", []string{}, []string{})
+}
+
+// TestCloseReturnsOnceTheSessionLeftTheList: the next reader of the list, such
+// as an Agent that is opened again at once, does not get the closed session.
+func TestCloseReturnsOnceTheSessionLeftTheList(t *testing.T) {
+	opts := restoreOptions(t)
+	var told atomic.Bool
+	opts.OnEnd = func(session.Info, bool) {
+		time.Sleep(50 * time.Millisecond) // the list changed before this
+		told.Store(true)
+	}
+	h := New(opts)
+	t.Cleanup(h.Shutdown)
+	info, err := h.Create(session.Spec{Kind: kindAgent, Dir: t.TempDir(), Size: testSize})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Close(info.ID); err != nil {
+		t.Fatal(err)
+	}
+	if list := h.List(); len(list) != 0 || !told.Load() {
+		t.Errorf("after the close: %+v, the end told: %v", list, told.Load())
 	}
 }

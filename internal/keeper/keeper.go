@@ -1,16 +1,20 @@
-// Package keeper keeps a main session live for each kalfa Agent that has a
-// store: the session that receives the Agent's requests (kalfa's ADR 0005).
-// It starts one in the store's main checkout when the Agent has none: when
-// the core starts (after the saved sessions are resumed), when a main session
-// ends by itself, and every few minutes for a change of the registry. A main
-// session the Operator closes stays closed until the next core start, or
-// until a main session of that Agent lives again (kalfa starts one for a new
-// request).
+// Package keeper starts the main session of a kalfa Agent (kalfa's ADR 0005),
+// the Operator's way in to the Agent, in the main checkout of the Agent's
+// store. Open starts it when the Operator opens the Agent and none lives; an
+// Agent that nobody opened has none. From then on the session is kept until
+// the Operator closes it: one whose program ends by itself starts again, and
+// the next core brings back the ones that were open.
+//
+// Which ones are open stands in the session host's saved list alone (see
+// ptyhost.Host.DueMains); the keeper has no list of its own.
 package keeper
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log"
+	"slices"
 	"sync"
 	"time"
 
@@ -27,19 +31,24 @@ type Sources struct {
 	// whose main checkout has the store's kalfa project key.
 	Projects func() (project.Overview, error)
 	Sessions func() []session.Info
-	Start    func(session.Spec) (session.Info, error)
+	// Due are the main sessions that are to start again, at most one for each
+	// Agent and none for an Agent whose main session lives.
+	Due func() []session.Info
+	// Drop gives up the due main session of an Agent.
+	Drop  func(agent string)
+	Start func(session.Spec) (session.Info, error)
 }
 
 // Options tune the keeper; a zero field takes its default.
 type Options struct {
-	// Every is how often the keeper reads the registry again: 5 minutes.
+	// Every is how often the keeper tries the due main sessions again: 5
+	// minutes.
 	Every time.Duration
 	// Retry is the least time between two starts for one Agent, so a main
 	// session that ends at once is not started again and again: 1 minute.
-	// One that ended sooner waits for the next round.
+	// One that ended sooner waits for the next round. An Agent that the
+	// Operator opens does not wait.
 	Retry time.Duration
-	// Kind is the program of a main session: Claude Code.
-	Kind session.Kind
 }
 
 // Keeper keeps the main sessions. Its methods may run side by side.
@@ -49,8 +58,9 @@ type Keeper struct {
 	now  func() time.Time
 	wake chan struct{}
 
+	// mu is held from the look for a live main session to the start of one,
+	// so that an Agent opened twice at once gets one.
 	mu      sync.Mutex
-	closed  map[string]bool      // Agents whose main session the Operator closed
 	started map[string]time.Time // the last start for each Agent
 }
 
@@ -61,18 +71,10 @@ func New(src Sources, opts Options) *Keeper {
 	if opts.Retry <= 0 {
 		opts.Retry = time.Minute
 	}
-	if opts.Kind == "" {
-		opts.Kind = session.KindClaude
-	}
-	return &Keeper{
-		src: src, opts: opts, now: time.Now,
-		wake:    make(chan struct{}, 1),
-		closed:  map[string]bool{},
-		started: map[string]time.Time{},
-	}
+	return &Keeper{src: src, opts: opts, now: time.Now, wake: make(chan struct{}, 1), started: map[string]time.Time{}}
 }
 
-// Run keeps the main sessions until ctx ends: at once, after a main session
+// Run starts the due main sessions again until ctx ends: at once, after one
 // ended by itself, and every opts.Every.
 func (k *Keeper) Run(ctx context.Context) {
 	tick := time.NewTicker(k.opts.Every)
@@ -94,78 +96,141 @@ func (k *Keeper) Ended(info session.Info, closed bool) {
 	if info.KalfaAgent == "" || info.KalfaRole != kalfa.RoleMain {
 		return
 	}
-	k.mu.Lock()
-	k.closed[info.KalfaAgent] = closed
-	k.mu.Unlock()
 	if closed {
-		log.Printf("keeper: the Operator closed %s's main session %s; it stays closed until the next core start", info.KalfaAgent, info.ID)
+		log.Printf("keeper: the Operator closed %s's main session %s; none starts until they open the Agent again", info.KalfaAgent, info.ID)
 		return
 	}
+	log.Printf("keeper: %s's main session %s ended by itself", info.KalfaAgent, info.ID)
 	select {
 	case k.wake <- struct{}{}:
 	default: // a round is due already
 	}
 }
 
-// Keep starts a main session for each Agent with a store that has none and
-// may have one, and returns the sessions it started.
-func (k *Keeper) Keep(ctx context.Context) []session.Info {
+// Open gives the main session of an Agent that the Operator opened: the one
+// that lives, else a new Claude Code session with a terminal of that size. An
+// error says why there is none, for the Operator to read.
+func (k *Keeper) Open(ctx context.Context, agent string, size session.Size) (session.Info, error) {
+	if s, ok := k.live(agent); ok {
+		return s, nil
+	}
 	agents, err := k.src.Agents(ctx)
 	if err != nil {
-		log.Printf("keeper: %v", err)
+		return session.Info{}, fmt.Errorf("the main session of %s cannot start: %w", agent, err)
+	}
+	a, ok := named(agents, agent)
+	if !ok {
+		return session.Info{}, fmt.Errorf("kalfa's registry has no Agent %s", agent)
+	}
+	dir, err := k.checkout(a)
+	if err != nil {
+		return session.Info{}, fmt.Errorf("the main session of %s cannot start: %w", agent, err)
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if s, ok := k.live(agent); ok { // another window opened it meanwhile
+		return s, nil
+	}
+	info, err := k.start(session.Spec{Kind: session.KindClaude, Dir: dir, Size: size, KalfaAgent: agent}, "the Operator opened the Agent")
+	if err != nil {
+		return session.Info{}, fmt.Errorf("the main session of %s cannot start: %w", agent, err)
+	}
+	return info, nil
+}
+
+// Keep starts each due main session again that may start now, and returns the
+// new ones. With none due it reads nothing.
+func (k *Keeper) Keep(ctx context.Context) []session.Info {
+	due := k.src.Due()
+	if len(due) == 0 {
 		return nil
 	}
-	live := map[string]bool{}
-	for _, s := range k.src.Sessions() {
-		if s.KalfaRole == kalfa.RoleMain {
-			live[s.KalfaAgent] = true
-		}
+	agents, err := k.src.Agents(ctx)
+	if err == nil && len(agents) == 0 { // a registry file that is away for a moment reads so too
+		err = errors.New("kalfa's registry has no Agents")
+	}
+	if err != nil {
+		log.Printf("keeper: %d main session(s) do not start again yet: %v", len(due), err)
+		return nil
 	}
 	var started []session.Info
-	var projects *project.Overview // read once, when a session is due
-	for _, a := range agents {
-		if a.Store == "" || !k.due(a.Name, live[a.Name]) {
+	for _, d := range due {
+		a, ok := named(agents, d.KalfaAgent)
+		if !ok || a.Store == "" {
+			log.Printf("keeper: %s's main session does not start again: kalfa's registry has no such Agent with a store", d.KalfaAgent)
+			k.src.Drop(d.KalfaAgent)
 			continue
 		}
-		if projects == nil {
-			o, err := k.src.Projects()
-			if err != nil {
-				log.Printf("keeper: the Project list: %v", err)
-				return started
-			}
-			projects = &o
-		}
-		store, ok := project.WithKey(a.Store, projects.Projects)
-		if !ok {
-			log.Printf("keeper: no Project has the main checkout of %s's store %s", a.Name, a.Store)
-			continue
-		}
-		dir := store.Worktrees[0].Dir
-		info, err := k.src.Start(session.Spec{Kind: k.opts.Kind, Dir: dir, KalfaAgent: a.Name, KalfaRole: kalfa.RoleMain})
+		dir, err := k.checkout(a)
 		if err != nil {
-			log.Printf("keeper: %s's main session in %s: %v", a.Name, dir, err)
+			log.Printf("keeper: %s's main session does not start again: %v", a.Name, err)
 			continue
 		}
-		log.Printf("keeper: started %s's main session %s in %s", a.Name, info.ID, dir)
-		started = append(started, info)
+		if info, ok := k.again(d, dir); ok {
+			started = append(started, info)
+		}
 	}
 	return started
 }
 
-// due reports whether the keeper starts a main session for the Agent now,
-// and marks the start: not while one lives, not after the Operator closed
-// it, and not within opts.Retry of the last start.
-func (k *Keeper) due(agent string, live bool) bool {
+// again starts a due main session again in dir, unless it is not due any more
+// or its last start was within opts.Retry.
+func (k *Keeper) again(d session.Info, dir string) (session.Info, bool) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	if live {
-		delete(k.closed, agent) // a main session lives again: the close is over
-		return false
+	still := slices.ContainsFunc(k.src.Due(), func(s session.Info) bool { return s.KalfaAgent == d.KalfaAgent })
+	if !still || k.now().Sub(k.started[d.KalfaAgent]) < k.opts.Retry {
+		return session.Info{}, false
 	}
-	now := k.now()
-	if k.closed[agent] || now.Sub(k.started[agent]) < k.opts.Retry {
-		return false
+	info, err := k.start(session.Spec{Kind: d.Kind, Dir: dir, Size: d.Size, KalfaAgent: d.KalfaAgent}, fmt.Sprintf("the last one, %s, is down and the Operator did not close it", d.ID))
+	if err != nil {
+		log.Printf("keeper: %s's main session in %s: %v", d.KalfaAgent, dir, err)
+		return session.Info{}, false
 	}
-	k.started[agent] = now
-	return true
+	return info, true
+}
+
+// start starts a main session and logs why; k.mu is held.
+func (k *Keeper) start(spec session.Spec, why string) (session.Info, error) {
+	spec.KalfaRole = kalfa.RoleMain
+	k.started[spec.KalfaAgent] = k.now()
+	info, err := k.src.Start(spec)
+	if err == nil {
+		log.Printf("keeper: started %s's main session %s in %s: %s", spec.KalfaAgent, info.ID, spec.Dir, why)
+	}
+	return info, err
+}
+
+// live is the Agent's main session that runs, the first started one of more.
+func (k *Keeper) live(agent string) (session.Info, bool) {
+	all := k.src.Sessions()
+	i := slices.IndexFunc(all, func(s session.Info) bool { return s.KalfaAgent == agent && s.KalfaRole == kalfa.RoleMain })
+	if i < 0 {
+		return session.Info{}, false
+	}
+	return all[i], true
+}
+
+// checkout is the main checkout of the Agent's store.
+func (k *Keeper) checkout(a kalfa.Agent) (string, error) {
+	if a.Store == "" {
+		return "", errors.New("it has no store in kalfa's registry")
+	}
+	o, err := k.src.Projects()
+	if err != nil {
+		return "", fmt.Errorf("the Project list: %w", err)
+	}
+	store, ok := project.WithKey(a.Store, o.Projects)
+	if !ok {
+		return "", fmt.Errorf("booster's Project list has no checkout of its store %s", a.Store)
+	}
+	return store.Worktrees[0].Dir, nil
+}
+
+func named(agents []kalfa.Agent, name string) (kalfa.Agent, bool) {
+	i := slices.IndexFunc(agents, func(a kalfa.Agent) bool { return a.Name == name })
+	if i < 0 {
+		return kalfa.Agent{}, false
+	}
+	return agents[i], true
 }

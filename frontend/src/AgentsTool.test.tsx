@@ -29,11 +29,11 @@ const tree: AgentsTree = {
   folders: [{ id: "f", started: [] }], activity: [], readAt: "", problems: ["a thread file is bad"], errors: [],
 };
 
-const html = (t: AgentsTree | null, folded: string[] = [], current: string | null = null, error = "", more: { live?: Session[]; renaming?: string } = {}) =>
+const html = (t: AgentsTree | null, folded: string[] = [], current: string | null = null, error = "", more: { live?: Session[]; renaming?: string; opening?: string[] } = {}) =>
   renderToStaticMarkup(
     <AgentsTool
       frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live)} error={error} live={more.live ?? live} home="/home/me" place={null} openNotes={2} onPlace={nothing} current={current} folded={new Set(folded)} onFolded={nothing}
-      wantsKeys={false} onKeysTaken={nothing} onLeave={nothing} onSession={nothing}
+      wantsKeys={false} onKeysTaken={nothing} onLeave={nothing} onSession={nothing} onOpenAgent={nothing} opening={new Set(more.opening)}
       renaming={more.renaming ?? null} onRenamed={nothing} onMenu={nothing} onRepository={nothing} onProjects={nothing} onRefresh={nothing}
     />,
   );
@@ -46,6 +46,18 @@ describe("the Agents tree", () => {
     expect(text.slice(text.indexOf("infra"), text.indexOf("finki"))).toEqual(["infra", "1 waits", "Mail reports", "DMARC reports", "work", "raise the limit", "Yours", "Old grafana", "doma", "infra", "charts"]);
     expect(text).toContain("no store, so no main session");
     expect(text.slice(text.indexOf("Folders"))).toEqual(["Folders", "1 idle", "Draft", "x", "a thread file is bad", "Read again"]);
+  });
+
+  test("the header of an Agent with no main session says that none runs, and that a click starts one", () => {
+    const none = live.filter((s) => s.id !== "m");
+    const head = (opening: string[]) => {
+      const h = html(tree, [], null, "", { live: none, opening });
+      const text = says(h);
+      return { says: text[text.indexOf("infra") + 2], tips: h.match(/Start infra[^"]*/g) };
+    };
+    expect(head([])).toEqual({ says: "no main session runs", tips: ["Start infra&#x27;s main session"] }); // finki has no store, so it can have none
+    expect(head(["infra"])).toEqual({ says: "its main session starts", tips: null });
+    expect(html(tree)).not.toContain("Start infra");
   });
 
   test("a folded group keeps its header and what it counts", () => {

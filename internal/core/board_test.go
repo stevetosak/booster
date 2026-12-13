@@ -5,10 +5,14 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/gittest"
+	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/keeper"
+	"github.com/stevetosak/booster/internal/session"
 )
 
 // TestBoardOverSocket drives the Board API as the CLI does, with a stand-in
@@ -54,4 +58,46 @@ func TestBoardOverSocket(t *testing.T) {
 		t.Error(err)
 	}
 	view(false, "..................")
+}
+
+// TestOpenAnAgentOverSocket: the window opens an Agent, which starts its main
+// session once; an Agent that can have none says why.
+func TestOpenAnAgentOverSocket(t *testing.T) {
+	gittest.Isolate(t)
+	app := gittest.Repo(t, filepath.Join(gittest.Dir(t), "app"))
+	p, _, _ := startCoreAt(t, coreDir(t), func(any, string) {}, func(cfg *Config) {
+		cfg.Keeper = keeper.New(keeper.Sources{
+			Agents: func(context.Context) ([]kalfa.Agent, error) {
+				o, err := cfg.Projects.Overview()
+				if err != nil || len(o.Projects) != 1 {
+					t.Fatalf("the Projects: %+v, %v", o, err)
+				}
+				return []kalfa.Agent{{Name: "app", Store: o.Projects[0].Worktrees[0].Key}, {Name: "finki"}}, nil
+			},
+			Projects: cfg.Projects.Overview,
+			Sessions: cfg.Backend.List,
+			Start:    cfg.Backend.Create,
+		}, keeper.Options{})
+	})
+	c := NewClient(p)
+	if _, err := c.AddProject(app, ""); err != nil {
+		t.Fatal(err)
+	}
+	var first, again session.Info
+	size := map[string]any{"size": session.Size{Cols: 90, Rows: 20}}
+	if err := c.do(http.MethodPost, "/api/agents/app/main", size, &first); err != nil {
+		t.Fatal(err)
+	}
+	if first.KalfaAgent != "app" || first.KalfaRole != kalfa.RoleMain || first.Dir != app || first.Size.Cols != 90 {
+		t.Errorf("started %+v", first)
+	}
+	if err := c.do(http.MethodPost, "/api/agents/app/main", size, &again); err != nil || again.ID != first.ID {
+		t.Errorf("opened again: %+v, %v, want %s", again, err, first.ID)
+	}
+	if err := c.do(http.MethodPost, "/api/agents/finki/main", size, nil); err == nil || !strings.Contains(err.Error(), "it has no store") {
+		t.Errorf("an Agent with no store: %v", err)
+	}
+	if list, err := c.List(); err != nil || len(list) != 1 {
+		t.Errorf("the sessions: %+v, %v", list, err)
+	}
 }

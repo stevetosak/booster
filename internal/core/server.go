@@ -27,6 +27,7 @@ import (
 	"github.com/stevetosak/booster/internal/changes"
 	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/files"
+	"github.com/stevetosak/booster/internal/keeper"
 	"github.com/stevetosak/booster/internal/lsp"
 	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/project"
@@ -46,6 +47,8 @@ type Config struct {
 	Backend  session.Backend
 	Projects *project.Registry
 	Board    *board.Board
+	// Keeper starts the main session of an Agent that the Operator opens.
+	Keeper   *keeper.Keeper
 	Feed     *feed.Feed
 	Notes    *notes.Store
 	Recent   *recent.Store
@@ -76,6 +79,7 @@ type Server struct {
 	backend  session.Backend
 	projects *project.Registry
 	board    *board.Board
+	keeper   *keeper.Keeper
 	feed     *feed.Feed
 	notes    *notes.Store
 	recent   *recent.Store
@@ -154,7 +158,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 		return nil, err
 	}
 	s := &Server{
-		backend: cfg.Backend, projects: cfg.Projects, board: cfg.Board, feed: cfg.Feed, notes: cfg.Notes, recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p,
+		backend: cfg.Backend, projects: cfg.Projects, board: cfg.Board, keeper: cfg.Keeper, feed: cfg.Feed, notes: cfg.Notes, recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p,
 		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})), transcripts: cmp.Or(cfg.Transcripts, transcript.New(os.Environ())),
 		token: hex.EncodeToString(tok), lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
 	}

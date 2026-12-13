@@ -79,7 +79,7 @@ func runWindow(e env, args []string) error {
 
 func runCore(e env, args []string) error {
 	flags := flag.NewFlagSet("core", flag.ContinueOnError)
-	mainSessions := flags.Bool("main-sessions", e.inst.Name == instance.Main, "keep a main session live for each kalfa Agent with a store, and nudge the Agents that have not taken a request when the Board is read (default: in the main instance only)")
+	nudge := flags.Bool("nudge", e.inst.Name == instance.Main, "nudge the kalfa Agents that have not taken a request when the Board is read (default: in the main instance only)")
 	if err := parse(flags, args); err != nil {
 		return err
 	}
@@ -138,22 +138,20 @@ func runCore(e env, args []string) error {
 		OnChange:   feeds.Changed,
 		OnEnd: func(info session.Info, closed bool) {
 			past.Ended(info)
-			if keep != nil {
-				keep.Ended(info, closed)
-			}
+			keep.Ended(info, closed)
 			if info.Waiting != nil {
 				notifications.Show(attention.NotDelivered(info))
 			}
 		},
 	})
-	if *mainSessions {
-		keep = keeper.New(keeper.Sources{
-			Agents:   registry(kalfaCLI),
-			Projects: projects.Overview,
-			Sessions: host.List,
-			Start:    host.Create,
-		}, keeper.Options{})
-	}
+	keep = keeper.New(keeper.Sources{
+		Agents:   registry(kalfaCLI),
+		Projects: projects.Overview,
+		Sessions: host.List,
+		Due:      host.DueMains,
+		Drop:     host.DropMain,
+		Start:    host.Create,
+	}, keeper.Options{})
 	watcher := attention.New(notifications)
 	srv, err := core.Listen(core.Config{
 		Paths:    e.paths(),
@@ -164,9 +162,10 @@ func runCore(e env, args []string) error {
 			Projects: projects.Overview,
 			Sessions: host.List,
 			Home:     homeDir(),
-			Nudge:    *mainSessions, // a nudge may start a main session
+			Nudge:    *nudge,
 			Past:     past,
 		}),
+		Keeper:     keep,
 		Feed:       feeds,
 		Notes:      inbox,
 		Recent:     recents,
@@ -192,15 +191,18 @@ func runCore(e env, args []string) error {
 	for _, err := range errs {
 		log.Printf("restore: %v", err)
 	}
+	for _, s := range started {
+		if s.KalfaRole == kalfa.RoleMain {
+			log.Printf("started %s's main session %s in %s: it was open when the last core stopped", s.KalfaAgent, s.ID, s.Dir)
+		}
+	}
 	log.Printf("core %d (instance %s) restored %d sessions", os.Getpid(), e.inst.Name, len(started))
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
 	views, unsubscribe := feeds.Subscribe()
 	defer unsubscribe()
 	go feeds.Run(ctx)
-	if keep != nil {
-		go keep.Run(ctx) // after Restore: a resumed main session counts
-	}
+	go keep.Run(ctx) // after Restore, which says which main sessions could not start
 	go watcher.Run(ctx, views)
 	go notifications.Run(ctx)
 	sig := make(chan os.Signal, 1)
