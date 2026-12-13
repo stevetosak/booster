@@ -62,7 +62,7 @@ bin/booster new -kind claude -dir <store> -agent kalfa -role main -prompt 'text'
 bin/booster prompt <id> 'text'      # an Action prompt as the agent's next turn, never into text the Operator has not sent; -now types it at once, -if-ready at once or not at all, -submit=false types it only
 bin/booster result -agent <name> 'text'   # the result of a kalfa Agent's work waits for the session that started it (-session <id>), else for the Agent's main session (see Results that wait)
 bin/booster rename <id> <name>      # an empty name takes it away
-bin/booster close <id>              # -idle ends it once its agent's turn has ended, so a session can close itself
+bin/booster close <id>              # -idle ends it once its agent's turn has ended, so a session can close itself; -finished <task> with it keeps its row in the Agents tree (see Finished sessions)
 bin/booster stop                    # ends the core and every session; an open window starts a core again
 bin/booster project import          # each repository in ~/Projects/Active once; -dir sets another folder
 bin/booster project list            # each Project's worktrees, branches and kalfa project keys; -json
@@ -95,7 +95,9 @@ the sessions it started and branches off to each orchestrator, with its workers
 and a line for each request thread it sent, to each request thread the Agent
 received, with that thread's workers, and to Yours, the sessions the Operator
 started. A row names its repository when that is not the Agent's store, and a
-worker or an orchestrator that closed its Task dims. An Agent has one Project,
+worker or an orchestrator that closed its Task dims. One that finished and
+ended keeps its row, with a check, what came of it and when, until the Operator
+has seen its result ([below](#finished-sessions)). An Agent has one Project,
 the repository that is its store; the foot names it, and a click there opens its
 main checkout in the code room. Folders follows, folded at first, with the
 sessions no Agent owns. A click on a row opens its session and leaves the keys
@@ -111,7 +113,8 @@ says the rest, on hover and on focus: who started the session, its checkout, its
 Task and last Section, what it does now, its changes, its model, effort and
 context, and its subagents. pi reports only its state and the files it writes.
 Ctrl+Shift+1 gives the tree the keys (Up, Down, Home and End move, Left and
-Right fold and open a group, Enter opens, Esc goes back) and, pressed there,
+Right fold and open a group, Enter opens, Delete takes a finished row away, Esc
+goes back) and, pressed there,
 folds it. The status bar shows how much of the Claude account's 5-hour and 7-day
 limits is used, and each one's reset in its tip.
 
@@ -455,7 +458,8 @@ the closed Sections and Tasks and the moves of the request threads, at most a
 hundred for an Agent from the last fourteen days. kalfa gives only a thread's
 last move, and the session list forgets a session that ended, so the core keeps
 both in `activity.json` in its state folder. An event whose time kalfa does not
-know has only its day, or neither.
+know has only its day, or neither. The sessions whose row stays after their end
+are in that file too.
 
 Claude Code fires no hook on Esc or when a permission is answered with No, so
 its terminal title says whether it works (a spinner glyph, `✳` otherwise), and
@@ -514,11 +518,21 @@ restart; a close that waits is not kept. When the program ends before they were
 delivered, a notification says how many there were and how the first one
 starts.
 
+A `UserPromptSubmit` hook must not block a prompt that booster typed
+(`"decision": "block"`): Claude Code (2.1.346) puts the text of a blocked prompt
+back into the input, where it stands as text that the Operator has not sent and
+holds every prompt after it until someone clears it. A hook that does not want
+the prompt stops it with `"continue": false`. No turn begins then, the input
+stays empty, and the next prompt follows.
+
 ### Results that wait
 
-kalfa types nothing into a session that the Operator talks to. The result of a
-worker, or of a request, waits and comes as background with the Operator's next
-prompt there. kalfa tells the core of it when the work ends, so that the
+The result of an Agent's work (a worker's, an orchestrator's, the end of a
+request) comes as a prompt of its own: kalfa sends it with `booster prompt` to
+the session that started the work, else to the Agent's main session, and it
+waits its turn there as any other prompt does. Only a result that no session
+took, since none lived or the prompt was refused, waits in kalfa and comes with
+the Operator's next prompt. kalfa tells the core of such a one, so that the
 Operator learns that it waits:
 
 ```sh
@@ -559,6 +573,50 @@ main session and count as not seen. One that no prompt brought in 30 days is
 dropped, as in kalfa. The feed has them as `results`, `POST /api/results` takes
 one (`agent`, `session`, `text`), and the core's log has none of the text.
 
+### Finished sessions
+
+A worker that did its Task has its session ended by kalfa, and the tree lists
+the sessions that live. So that the Operator learns that it finished, the close
+can say so, and the row stays:
+
+```sh
+booster close -idle -finished fix-cart 1a2b3c4d 'holds: the cart adds up, merged as PR #12'
+```
+
+`-finished` names the kalfa Task that the session's agent did; it needs `-idle`.
+After the session's id comes one line on what came of it, or `-` for stdin, kept
+as a result's line is. The session ends as with `-idle` alone, and only this
+close makes it a finished one: a session that the Operator closes, whose program
+ends by itself, or that goes on after a core restart while the close waited is
+like any other. A close without the option keeps no row.
+
+| Status | Meaning |
+|---|---|
+| 0 | The session ended, or stdout says `queued:` and it ends with its agent's turn |
+| 1 | It does not end, and stderr says why: no core runs, no such session, an empty text, or a program that is no agent |
+| 2 | The command line is wrong; a booster older than the option answers 2 as well, and ends nothing |
+
+The row stands where the session stood, as high as before, with a grey check,
+the session's name, the line and the time of its end; the card beside it has the
+whole line, and which session has the result. A click, or Enter, opens that
+session and takes the row away; where none lives it starts the Agent's main
+session. A right click offers both, and Delete takes the row away.
+
+The row goes by itself once the Operator looks at the session that got the
+result: the one that started the work while it lives, else the Agent's main
+session. Only a look that begins after the end counts, not one in the first
+second, when a window that showed the session goes on to another one by itself,
+nor one while prompts wait in that session, since the result may be among them.
+Whoever sits in that session all the time keeps the row until they come back to
+it. The Operator may never open a request session or an orchestrator: the row of
+a worker whose result went there goes when that session ends, if not before.
+After seven days a row goes in any case.
+
+The feed has the rows as `finished`, each a session with its `finished` (`task`,
+`text`), `ended` and `for`, the session that has the result. `DELETE
+/api/sessions/{id}?whenIdle` takes `finished` in its body, and `DELETE
+/api/finished/{id}` takes a row away.
+
 ## The code
 
 | Path | What it holds |
@@ -570,9 +628,10 @@ one (`agent`, `session`, `text`), and the core's log has none of the text.
 | `internal/files` | A checkout's files for the code room: a folder's entries with git's ignored marks, a file's text with its version, a save only over that version, and the watch of the folders the window shows |
 | `internal/changes` | What changed in a checkout since its base (its merge base with the main branch, or HEAD in the main checkout), untracked files included, with each file's counts and its text at the base; the tracker that reads it again for the window that shows the checkout |
 | `internal/gitcli` | Runs git for the core, which only reads: cut off from the core's own git variables, and without optional locks |
-| `internal/feed` | What is open now, the Projects, the sessions in them and the results that wait, pushed at each change |
+| `internal/feed` | What is open now, the Projects, the sessions in them, the finished ones that keep a row and the results that wait, pushed at each change |
+| `internal/activity` | What the Activity feed needs and nothing else keeps: the sessions that ended and the moves of the request threads; and which finished sessions keep their row in the Agents tree |
 | `internal/attention` | What the Operator is told, and when |
-| `internal/results` | The results of the kalfa Agents' work that wait for a session's next prompt, and for which session each one waits |
+| `internal/results` | The results of the kalfa Agents' work that no session took and that wait for the Operator's next prompt, and which session gets a result |
 | `internal/desktop` | The desktop notifications, over D-Bus |
 | `internal/board` | The Board: kalfa's answers kept per Project, joined with the worktrees and the live sessions; the Agents with their sessions and threads, and the Agents tree by who started what |
 | `internal/kalfa` | Runs kalfa and reads its JSON |
@@ -585,6 +644,7 @@ one (`agent`, `session`, `text`), and the core's log has none of the text.
 | `internal/gittest` | Git repositories for tests, with git cut off from the user's configuration |
 | `internal/instance` | The instance and its runtime, state and config folders |
 | `internal/jsonfile` | Small JSON files, written whole |
+| `internal/oneline` | One printable line of a text from outside |
 | `internal/settings` | The settings file: its schema, which Settings draws, a change of one key, and the hand edits |
 | `internal/theme` | The themes: the three that ship and the files of the themes folder, each colour resolved |
 | `internal/session` | `session.Backend`, what the core needs from a session host |

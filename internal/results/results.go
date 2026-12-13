@@ -1,8 +1,9 @@
-// Package results keeps the results that wait: the work of a kalfa Agent that
-// ended (a worker's Task, a request), and that kalfa gives to a session the
-// Operator talks to with their next prompt there (kalfa's ADR 0005). kalfa
-// keeps the result itself; booster keeps one line of it, to tell the Operator
-// that it waits.
+// Package results keeps the results that wait. The result of a kalfa Agent's
+// work that ended (a worker's or an orchestrator's Task, a request) is a prompt
+// of its own, which kalfa types through the host's queue (kalfa's ADR 0005).
+// Only one that no session took, since none lived or the prompt was refused,
+// waits: kalfa keeps it and gives it with the Operator's next prompt. booster
+// keeps one line of it, to tell the Operator that it waits.
 //
 // A result is for the session that started the work. When that one does not
 // live it is for the Agent's main session, the live one or the next one that
