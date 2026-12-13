@@ -3,6 +3,7 @@ import { FileBars } from "./CodeView";
 import type { OpenFile } from "./code";
 import type { CodeSnapshot } from "./codeRoom";
 import { Kept } from "./Kept";
+import { keyOf } from "./keys";
 
 interface Props {
   file: OpenFile;
@@ -24,13 +25,13 @@ export function SettingsFile({ file, path, editor, host, onBack, onTakeDisk, onK
   return (
     <div className="settings-file">
       <div className="set-file-head">
-        <button className="btn sm" type="button" title="Back to the settings (Ctrl+Shift+W)" onClick={onBack}>
+        <button className="btn sm" type="button" title={`Back to the settings (${keyOf("close")})`} onClick={onBack}>
           <ArrowLeft />
           Settings
         </button>
         <FileJson />
         <span className="path">{path}</span>
-        {file.dirty && !file.conflict && <span className="unsaved">Edits not saved yet; Ctrl+S saves them</span>}
+        {file.dirty && !file.conflict && <span className="unsaved">Edits not saved yet; {keyOf("save")} saves them</span>}
       </div>
       <FileBars file={file} onTakeDisk={onTakeDisk} onKeepMine={onKeepMine} onDiscard={onDiscard} />
       <Kept className="code-host" element={host}>

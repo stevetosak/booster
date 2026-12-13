@@ -4,6 +4,7 @@ import { cardAge, closedVerdict, doingOf, endText, isRaw, markText, movedAt, nam
 import type { Card, Session } from "./core";
 import { isPlan, isTopic, joinedText, partsOf, progressText, projectsIn } from "./joined";
 import { Meter } from "./Meter";
+import { keyOf } from "./keys";
 import { ProjectMark } from "./ProjectMark";
 import { StateMark } from "./StateMark";
 
@@ -227,7 +228,7 @@ function WorkBody({ card, owner, doing }: Props) {
       <div className="board-foot">
         {owner && <Owner card={card} />}
         {doing?.age && <span className="board-age">for {doing.age}</span>}
-        <button className="icon-btn" type="button" tabIndex={-1} data-do="session" title={card.work?.session ? "Go to its session (Ctrl+Enter)" : "Start a session for it (Ctrl+Enter)"}>
+        <button className="icon-btn" type="button" tabIndex={-1} data-do="session" title={card.work?.session ? `Go to its session (${keyOf("cardSession")})` : `Start a session for it (${keyOf("cardSession")})`}>
           <SquareTerminal />
           <span className="visually-hidden">{card.work?.session ? "Go to its session" : "Start a session"}</span>
         </button>
@@ -278,13 +279,13 @@ function ForYouBody({ card, owner, age }: Props) {
       <Progress card={card} />
       <div className="board-acts">
         {question && (
-          <button className="btn sm" type="button" tabIndex={-1} data-do="session" title="Goes to its session, where the question is open (Ctrl+Enter)">
+          <button className="btn sm" type="button" tabIndex={-1} data-do="session" title={`Goes to its session, where the question is open (${keyOf("cardSession")})`}>
             Answer
           </button>
         )}
         {result && (
           <>
-            <button className="btn sm" type="button" tabIndex={-1} data-do="accept" title="The card goes to Done (Alt+Shift+Right)">
+            <button className="btn sm" type="button" tabIndex={-1} data-do="accept" title={`The card goes to Done (${keyOf("moveRight")})`}>
               Accept
             </button>
             <button className="btn sm" type="button" tabIndex={-1} data-do="sendBack" title="Say what is missing; the agent gets it as its next prompt">

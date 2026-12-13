@@ -9,6 +9,7 @@ import { useNow } from "./clock";
 import type { Card, Session } from "./core";
 import { takeKey } from "./input";
 import { isPlan, joinedText, progressText } from "./joined";
+import { keyOf } from "./keys";
 import { ProjectMark } from "./ProjectMark";
 import { ViewFrame, type FrameOf } from "./Slots";
 import { StateMark } from "./StateMark";
@@ -95,11 +96,11 @@ export function CardsTool({ frame, board, project, sessions, shown, home, covere
       of={project || "every Project"}
       acts={
         <>
-          <button className="icon-btn" type="button" title="Write a note (Ctrl+Shift+N)" onClick={onNew}>
+          <button className="icon-btn" type="button" title={`Write a note (${keyOf("note")})`} onClick={onNew}>
             <Plus />
             <span className="visually-hidden">Write a note</span>
           </button>
-          <button className="icon-btn" type="button" title="Open the Board (Ctrl+Shift+B)" onClick={onBoard}>
+          <button className="icon-btn" type="button" title={`Open the Board (${keyOf("board")})`} onClick={onBoard}>
             <SquareKanban />
             <span className="visually-hidden">Open the Board</span>
           </button>
@@ -110,7 +111,7 @@ export function CardsTool({ frame, board, project, sessions, shown, home, covere
         {sections.length === 0 && (
           <div className="empty-state">
             <strong>{project ? `No cards of ${project}.` : "No cards yet."}</strong>
-            <span>Ctrl+Shift+N writes a note from anywhere. It becomes a card in Inbox.</span>
+            <span>{keyOf("note")} writes a note from anywhere. It becomes a card in Inbox.</span>
           </div>
         )}
         {sections.map((s) => (

@@ -42,9 +42,9 @@ test("Add Project opens on its field with the first text, and waits for the core
 
 test("Switch Project ends with Add a Project, selected when no Project matches", () => {
   const feed: Feed = { projects: [project("app")], sessions: [] };
-  const html = renderToStaticMarkup(<SwitchProject groups={groupsOf(feed)} onSelect={() => {}} onAdd={() => {}} onDismiss={() => {}} />);
+  const html = renderToStaticMarkup(<SwitchProject groups={groupsOf(feed)} offers={[]} onSelect={() => {}} onOffer={() => {}} onAdd={() => {}} onDismiss={() => {}} />);
   expect(html).toMatch(/class="row add" aria-current="false"><svg[^]*?Add a Project…<\/span><\/button>/);
   expect(html.indexOf("Folders")).toBeLessThan(html.indexOf("Add a Project…"));
-  const none = renderToStaticMarkup(<SwitchProject groups={[]} onSelect={() => {}} onAdd={() => {}} onDismiss={() => {}} />);
+  const none = renderToStaticMarkup(<SwitchProject groups={[]} offers={[]} onSelect={() => {}} onOffer={() => {}} onAdd={() => {}} onDismiss={() => {}} />);
   expect(none).toContain('class="row add" aria-current="true"');
 });

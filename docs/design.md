@@ -108,6 +108,29 @@ anything changes (add the repository, make a repository, make the folder and a
 repository, or open the Project the folder is in, or why it cannot be one).
 The new Project opens with New session.
 
+A repository that a kalfa Agent owns and that no Project has is an **offer**.
+On a second machine these are the first thing that is missing: the Agent registry
+comes with kalfa's memory, and the Project list stays behind, since its paths are
+per machine. The tree and the rail then end with one faint line, "2 repositories
+are not here", and with nothing missing there is no line. It opens a list of the
+offers. For the chosen one the core's plan says what a yes does before anything
+changes: a checkout that already lies beside the other Projects, found by its
+kalfa key whatever its folder is called, is added; else the repository is cloned,
+from an address that is shown and into a folder that can be changed. The folder
+proposed is the one that holds most of the Projects, and the address follows the
+way the other Projects of that host are reached, with a switch between SSH and
+HTTPS for a machine where that is not known yet. A clone goes on when the list
+closes, the line tells of it, and it can be stopped. One that fails says so in
+git's own words. An offer that was put away counts in the line no more, on this
+machine only, and stays in the list to be taken back. The list is also reached
+from the Agent whose repository is missing, from Switch Project, which names the
+offer where no Project has the typed name, and from Search Everywhere. Once the
+chosen offer is a Project no other is chosen, so one Enter too many takes
+nothing. Rejected: a clone or an add that booster makes by itself, since it
+writes to the disk and lets sessions start there; a notification, for something
+that can wait; and the offers among the Projects in the rail, where they would
+look like ones that can be opened.
+
 The last group of the tree, and the last row of the rail, is **Folders**: the
 sessions that no Agent owns, most of them in a folder of no Project, for work
 that belongs to no code base (an upgrade of the laptop, a look into a folder).
@@ -248,18 +271,19 @@ Operator has not seen, with the number of more than one.
 An Agent has a main session from when the Operator opens the Agent until they
 close it. Before that its header has a hollow mark and the words "no main
 session runs" in the faint grey of things that are off, and a click starts one
-and shows it; so does the row of its Project in Switch Project. The Projects
-view, the Overview and Search Everywhere start none, so a look at a Project's
-code costs no agent. What was opened stays: a main session that ends by itself
-starts again, and a restart of the core brings back the ones that were open,
-also one with no turn yet. booster's own saved session list alone says which
-they are. At first every Agent with a store had a main session at all times.
-With an Agent per repository that is about ten Claude Code processes of 130 to
-190 MB each, most of them where nothing happens, so a quiet Agent now costs a
-start on its first click instead. Rejected: names in booster's settings and a
-mark in kalfa's registry, each a second list of what the session list already
-says. A request waits for none of this, since its thread has sessions of its
-own.
+and shows it; so does the row of its Project in Switch Project. Where the
+Agent's repository is not on this machine the header says that and leads to [its
+offer](#the-places), since no session could start. The Projects view, the
+Overview and Search Everywhere start none, so a look at a Project's code costs
+no agent. What was opened stays: a main session that ends by itself starts
+again, and a restart of the core brings back the ones that were open, also one
+with no turn yet. booster's own saved session list alone says which they are. At
+first every Agent with a store had a main session at all times. With an Agent
+per repository that is about ten Claude Code processes of 130 to 190 MB each,
+most of them where nothing happens, so a quiet Agent now costs a start on its
+first click instead. Rejected: names in booster's settings and a mark in kalfa's
+registry, each a second list of what the session list already says. A request
+waits for none of this, since its thread has sessions of its own.
 
 Under the header come the workers that the main session started, then the
 Agent's orchestrators, then each request thread the Agent received, as one small
@@ -974,6 +998,10 @@ the terminal sees them. The physical key counts, not its character, so the
 keys hold with a Cyrillic layout. While the editor has the focus it also takes
 JetBrains' editor keys; the terminal keeps all of its own.
 
+The keys in this document are those of Linux. macOS has a table of its own, with
+Cmd where Linux has Ctrl (decision 41 in [plan.md](plan.md)); the
+[README](../README.md#build-and-run) has both.
+
 | Keys | Command |
 |---|---|
 | Ctrl+Shift+Space | switch the room |
@@ -1061,6 +1089,18 @@ Elsewhere under a new name. New in the core:
   agent's turn ends, while it works and after a save, for the room switch,
   the Changes view and the review; language servers, one per worktree and
   language, from a table that maps a language to its command;
+- for the offers: the repositories of kalfa's registry that no Project has, in the
+  event feed with how each clone goes, from the registry as the core read it last
+  and with no read of their own; what a yes would do, with a folder and a way to
+  reach the host or with none (`GET /api/offers/plan`); and the yes, a stop, and
+  an offer put away or taken back (`POST /api/offers/take`, `/stop`, `/away`),
+  which only the window may ask, as with the cards. The registry is a file that
+  other machines write too, so only a key of the plain form host/owner/name is
+  offered, and it never becomes an option of git or a path outside the chosen
+  folder. A clone is made in a hidden folder beside its place and moved there when
+  it is whole, so a half one is never seen and no folder that exists is written
+  to; git gets no terminal and no prompt, and what a killed core leaves of a clone
+  goes at the next start;
 - for the overlays: a checkout's paths and text search through ripgrep, the
   changed files of every checkout with a session, the folders on disk whose
   path starts with what New session's field holds, and the recent list of

@@ -7,6 +7,7 @@ import { agentsOf, AskWatch, draftOf, noteOf, turnKey } from "./ask";
 import { AskDrawer } from "./AskDrawer";
 import { plural } from "./overview";
 import { OverviewPage } from "./OverviewPage";
+import { OffersPopup } from "./OffersPopup";
 import { agentsIn, changesAt, firstToReview, totals } from "./changes";
 import { ChangesTool } from "./ChangesTool";
 import { useNow } from "./clock";
@@ -22,16 +23,16 @@ import { agentsFor, beforeWork, nameOf, theCards } from "./cards";
 import { CardsTool } from "./CardsTool";
 import { closeQuestion } from "./closing";
 import { agentToOpen, checkoutsOf, crewOf, membersOf, seatOf, startPlaces } from "./crew";
-import { Core, CoreError, readParams, type AgentKind, type AskQuote, type FinishedSession, type Project, type Session, type ThemesState, type WaitingResult } from "./core";
+import { Core, CoreError, readParams, type AgentKind, type AskQuote, type FinishedSession, type Offer, type Project, type Session, type ThemesState, type WaitingResult } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog, SendDialog } from "./dialogs";
 import { Events } from "./events";
 import type { Row, SettingHit } from "./everywhere";
 import { FilesTool } from "./FilesTool";
 import { noFind, type FindState } from "./find";
 import { FindInFiles } from "./FindInFiles";
-import { keepFocus, takeKey } from "./input";
+import { keepFocus, takeKey, textHasKeys } from "./input";
 import { Kept, keptElement } from "./Kept";
-import { commandOf, DoubleShift, type Command } from "./keys";
+import { commandFor, DoubleShift, keyOf, leaves, windowKey, type Command } from "./keys";
 import { isOpen, layoutSetting, move as moveView, readLayout, resize, serves, slotOf, toggle, type Layout, type Sizes } from "./layout";
 import { marksOf } from "./marks";
 import { checkoutName, neighbor, reachOf, shortDir, stateCounts, tabTitle, type Group } from "./model";
@@ -42,7 +43,7 @@ import type { PlaceRowsProps } from "./PlaceRows";
 import { wails } from "./platform";
 import { TerminalPool } from "./pool";
 import { ProjectMarks } from "./ProjectMark";
-import { routeShellKey, terminalInput, type KeyOwner, type ShellKey } from "./shellKeys";
+import { routeShellKey, terminalInput, withheld, type KeyOwner, type ShellKey } from "./shellKeys";
 import { Rail } from "./Rail";
 import { Recent, type FileAt } from "./Recent";
 import { Region } from "./Region";
@@ -93,6 +94,7 @@ const foldedKey = "booster.agentsFolded";
 
 const noProjects: Project[] = [];
 const noResults: WaitingResult[] = [];
+const noOffers: Offer[] = [];
 const noFinished: FinishedSession[] = [];
 
 /** The page's storage can be missing; a draft then lives as long as the page. */
@@ -343,6 +345,13 @@ export function App() {
     const owners = [cards, { take: (k: ShellKey) => code.edit(k) || config.room.edit(k) }, terminal(() => pool.current?.shown(), shownKind), terminal(shellTerminals.shown, "shell")];
     return wails.onShellKey((key) => routeShellKey(key, owners, (k) => document.execCommand(k)));
   }, [code, config.room, shownKind, shellTerminals, board.undo]);
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      if (shownKind && withheld(shownKind, ev) && pool.current?.shown()?.hasKeys()) takeKey(ev);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [shownKind]);
 
   useEffect(() => {
     const onFocus = (ev: FocusEvent) => {
@@ -529,6 +538,9 @@ export function App() {
     (typed = "") => dispatch({ type: "dialog", dialog: { kind: "addProject", first: addProjectText(typed, ui.feed?.projects.map((p) => p.dir) ?? [], params.home) } }),
     [ui.feed, params.home],
   );
+  const offers = ui.feed?.offers ?? noOffers;
+  /** Opens the repositories of kalfa's Agents that are no Project here. */
+  const openOffers = useCallback((key?: string) => dispatch({ type: "dialog", dialog: { kind: "offers", key } }), []);
   /** A Project just added: the window shows it and opens New session as soon as the feed has it. */
   const [added, setAdded] = useState("");
   useEffect(() => {
@@ -793,6 +805,8 @@ export function App() {
       switch (c.do) {
         case "addProject":
           return openAdd();
+        case "offers":
+          return openOffers();
         case "switch":
           return dispatch({ type: "dialog", dialog: { kind: "switch" } });
         case "new":
@@ -879,20 +893,12 @@ export function App() {
 
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
-      const c = commandOf(ev);
-      if (!c) return;
-      // In a dialog's field the browser's own copy and paste work.
-      if (ui.dialog && (c.do === "copy" || c.do === "paste")) return;
+      const key = windowKey(ev);
+      if (!key) return;
       // The editor has the keys, or a terminal: the room's, or a shell over either room.
-      const inEditor = (inCode || editingConfig) && !keysInShells();
-      const inFile = inCode && inEditor;
-      // The terminal's keys belong to an editor on the screen, and Ctrl+S to the program in a terminal.
-      if (inEditor ? ["copy", "paste", "rename"].includes(c.do) : c.do === "save") return;
-      // Ctrl+E is the program's in a terminal; in Recent the key that opened it moves down.
-      if (c.do === "recent" && ((!inFile && !ev.shiftKey) || ui.dialog?.kind === "recent")) return;
-      // F7 and F4 are the window's only in a review, back and forward only in the code room.
-      if ((c.do === "change" || c.do === "edit") && (ui.dialog || !inFile || !code.reviewing())) return;
-      if (c.do === "travel" && (ui.dialog || !inFile)) return;
+      const editor = (inCode || editingConfig) && !keysInShells();
+      if (leaves(key, { dialog: ui.dialog?.kind ?? null, editor, file: inCode && editor, review: code.reviewing(), text: textHasKeys() })) return;
+      const c = commandFor(key);
       ev.preventDefault();
       ev.stopPropagation(); // before the terminal sends it to the program
       if (!ev.repeat || c.do === "step" || c.do === "change" || c.do === "travel") run(c);
@@ -900,6 +906,7 @@ export function App() {
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [run, ui.dialog, inCode, editingConfig, code]);
+  useEffect(() => wails.onMenu((command) => run({ do: command })), [run]);
 
   // Esc leaves the file that Settings edits, then Settings; a field, a menu and the editor take their own Esc first.
   useEffect(() => {
@@ -1072,6 +1079,8 @@ export function App() {
               onFinished={openFinished}
               onTakeAway={takeAway}
               onOpenAgent={openAgent}
+              offers={offers}
+              onOffer={openOffers}
               opening={opening}
               renaming={renamedInTree ? renaming : null}
               onRenamed={renamed}
@@ -1098,6 +1107,8 @@ export function App() {
               onSelect={(key) => dispatch({ type: "group", key })}
               onMove={move}
               onAdd={() => openAdd()}
+              offers={offers}
+              onOffer={openOffers}
             />
           </Region>
         );
@@ -1383,6 +1394,8 @@ export function App() {
                 : { branch: place.branch, dir: onSettings ? configPath(config.file?.path ?? settingsFile) : shortHome(place.dir) }
             }
             limits={ui.feed?.limits}
+            notices={ui.feed?.notices}
+            onNoticeSettings={(url) => attempt(wails.openSettings(url))}
             working={counts.working}
             waiting={counts.waiting}
             lost={!connected}
@@ -1437,11 +1450,14 @@ export function App() {
             onDismiss={dismiss}
           />
         )}
+        {dialog?.kind === "offers" && <OffersPopup core={core} home={params.home} offers={offers} first={dialog.key} onDismiss={dismiss} />}
         {dialog?.kind === "switch" && (
           <SwitchProject
             groups={all}
             onSelect={openProject}
             onAdd={openAdd}
+            offers={offers}
+            onOffer={openOffers}
             onDismiss={dismiss}
           />
         )}
@@ -1452,7 +1468,7 @@ export function App() {
               sessions: everySession,
               cards: [...cardSource.cards, ...(board.archive ?? [])],
               settings: settingHits,
-              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode, session: !!shown, prompt: !!shown && !!heldOf(shown)?.deliverable, transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept }),
+              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode, session: !!shown, prompt: !!shown && !!heldOf(shown)?.deliverable, transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept, offers: offers.length > 0 }),
             }}
             files={projectAt ? { project: projectAt.project, load: () => core.paths(projectAt.project, projectAt.dir) } : null}
             symbols={
@@ -1723,7 +1739,7 @@ function Empty({ group, hasProjects, onNew }: { group: Group; hasProjects: boole
   return (
     <div className="empty-state whole">
       <strong>No sessions in {group.name}.</strong>
-      <span>{group.project ? "Ctrl+Shift+T starts an agent in one of its checkouts." : "Ctrl+Shift+T starts an agent in a folder outside every Project."}</span>
+      <span>{group.project ? `${keyOf("new")} starts an agent in one of its checkouts.` : `${keyOf("new")} starts an agent in a folder outside every Project.`}</span>
       {!hasProjects && (
         <span>
           No Projects yet. <code>booster project import ~/Projects/Active</code> adds each repository of a folder.

@@ -15,6 +15,7 @@ import "./styles/overview.css";
 import "./styles/board.css";
 import "./styles/dialogs.css";
 import "./styles/popups.css";
+import "./styles/offers.css";
 import "./styles/states.css";
 import "./styles/code.css";
 import "./styles/diff.css";

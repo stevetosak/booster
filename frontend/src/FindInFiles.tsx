@@ -2,18 +2,19 @@ import { Filter, Search } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CodeRoom, Spot } from "./codeRoom";
 import type { Core, FindQuery, Found, Hit } from "./core";
-import { optionKeys, reselect, spotOf, summaryOf, type FindOption, type FindState } from "./find";
+import { reselect, spotOf, summaryOf, type FindOption, type FindState } from "./find";
 import { HitList, HitPreview } from "./Hits";
 import { keepFocus, takeKey } from "./input";
+import { isKey, keyOf, type PlaceKey } from "./keys";
 import { moved, Overlay } from "./popup";
 
 /** How long the typing pauses before the search runs, in ms. */
 const typingPause = 150;
 
-const options: { option: FindOption; label: string; title: string }[] = [
-  { option: "case", label: "Aa", title: "Match case (Alt+C)" },
-  { option: "word", label: "W", title: "Words (Alt+W)" },
-  { option: "regex", label: ".*", title: "Regex (Alt+X)" },
+const options: { option: FindOption; label: string; title: string; key: PlaceKey }[] = [
+  { option: "case", label: "Aa", title: "Match case", key: "matchCase" },
+  { option: "word", label: "W", title: "Words", key: "words" },
+  { option: "regex", label: ".*", title: "Regex", key: "regex" },
 ];
 
 interface Props {
@@ -94,7 +95,7 @@ export function FindInFiles({ core, room, place, last, onKeep, onOpen, onDismiss
       className="popup wide find"
       onDismiss={onDismiss}
       onKeyDown={(ev) => {
-        const option = ev.altKey && !ev.ctrlKey && !ev.metaKey ? optionKeys[ev.code] : undefined;
+        const option = options.find((o) => isKey(ev, o.key))?.option;
         const next = moved(ev, sel, hits.length, "ArrowUp", "ArrowDown");
         if (option) {
           takeKey(ev);
@@ -112,7 +113,7 @@ export function FindInFiles({ core, room, place, last, onKeep, onOpen, onDismiss
         <input ref={input} aria-label="Text to find" placeholder="Text to find" value={query.text} spellCheck={false} autoComplete="off" onChange={(ev) => change({ text: ev.target.value })} />
         <div className="options" role="group" aria-label="Options" onMouseDown={keepFocus}>
           {options.map((o) => (
-            <button key={o.option} type="button" tabIndex={-1} title={o.title} aria-pressed={query[o.option]} onClick={() => change({ [o.option]: !query[o.option] })}>
+            <button key={o.option} type="button" tabIndex={-1} title={`${o.title} (${keyOf(o.key)})`} aria-pressed={query[o.option]} onClick={() => change({ [o.option]: !query[o.option] })}>
               {o.label}
             </button>
           ))}
@@ -131,7 +132,7 @@ export function FindInFiles({ core, room, place, last, onKeep, onOpen, onDismiss
       <HitPreview room={room} dir={place.dir} hit={hit} read={read} />
       <footer>
         <span>Enter opens the file at the match</span>
-        <span>Alt+C, Alt+W, Alt+X: the options</span>
+        <span>{options.map((o) => keyOf(o.key)).join(", ")}: the options</span>
         <span>Esc closes</span>
         <span className="count">{busy ? "Searching…" : found ? summaryOf(found) : ""}</span>
       </footer>

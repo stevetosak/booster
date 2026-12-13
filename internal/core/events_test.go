@@ -17,6 +17,7 @@ import (
 	"github.com/stevetosak/booster/internal/changes"
 	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/gittest"
+	"github.com/stevetosak/booster/internal/offers"
 	"github.com/stevetosak/booster/internal/results"
 	"github.com/stevetosak/booster/internal/session"
 )
@@ -44,6 +45,7 @@ type event struct {
 	}
 	Finished []feed.Finished
 	Results  []results.Waiting
+	Offers   []offers.Offer
 }
 
 type listener struct {
@@ -192,6 +194,32 @@ func TestShowDoesNotBlock(t *testing.T) {
 	ws.showAll("c")
 	if len(w.show) > 0 {
 		t.Errorf("a window that is gone is to show %q", <-w.show)
+	}
+}
+
+// TestShowWaitsForTheWindow: a session that a click asks for is shown by the
+// window that opens for it, once.
+func TestShowWaitsForTheWindow(t *testing.T) {
+	var ws windows
+	ws.showOrNext("a")
+	w := ws.add()
+	if len(w.show) != 1 || <-w.show != "a" {
+		t.Error("the window that opened does not show the session")
+	}
+	if second := ws.add(); len(second.show) > 0 {
+		t.Errorf("a later window is to show %q", <-second.show)
+	} else {
+		ws.remove(second)
+	}
+	ws.showOrNext("b")
+	if len(w.show) != 1 || <-w.show != "b" {
+		t.Error("the open window does not show the session")
+	}
+	ws.remove(w)
+	ws.showOrNext("c")
+	ws.nextUntil = time.Now()
+	if late := ws.add(); len(late.show) > 0 {
+		t.Errorf("a window that opened much later is to show %q", <-late.show)
 	}
 }
 

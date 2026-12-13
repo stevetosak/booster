@@ -4,6 +4,7 @@ import { dayTime } from "./overview";
 import { StatusIcon, statusNames } from "./ChangesTool";
 import type { Core, Project, RecentList, Session, TouchedFile } from "./core";
 import { keepFocus, takeKey } from "./input";
+import { commandOf, keyOf } from "./keys";
 import { kindNames, sessionState, tabTitle } from "./model";
 import { moved, Overlay, useSelectedInView } from "./popup";
 import { ProjectMark } from "./ProjectMark";
@@ -89,7 +90,7 @@ export function Recent({ core, sessions, projects, here, now, onSession, onFile,
         else if (ev.key === "Tab" && !ev.ctrlKey && !ev.altKey) {
           takeKey(ev);
           switchView();
-        } else if (ev.code === "KeyE" && ev.ctrlKey && !ev.altKey && n > 0) {
+        } else if (commandOf(ev)?.do === "recent" && n > 0) {
           // The key that opened Recent, again.
           takeKey(ev);
           setAt((sel + 1) % n);
@@ -103,7 +104,7 @@ export function Recent({ core, sessions, projects, here, now, onSession, onFile,
         <button type="button" tabIndex={-1} aria-pressed={view === "changed"} onClick={() => view !== "changed" && switchView()}>
           Changed
         </button>
-        <kbd>Ctrl+Shift+E</kbd>
+        <kbd>{keyOf("recent")}</kbd>
       </div>
       <div className="results" ref={box} onMouseDown={keepFocus}>
         {view === "recent" &&
@@ -160,7 +161,7 @@ export function Recent({ core, sessions, projects, here, now, onSession, onFile,
         )}
       </div>
       <footer>
-        {view === "recent" ? <span>Ctrl+Shift+E again moves down</span> : <span>Enter opens the review</span>}
+        {view === "recent" ? <span>{keyOf("recent")} again moves down</span> : <span>Enter opens the review</span>}
         <span>Tab shows {view === "recent" ? "Changed" : "Recent"}</span>
         {view === "recent" && <span>Enter opens</span>}
         <span>Esc closes</span>

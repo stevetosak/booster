@@ -1,5 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Session, ShellCommand } from "./core";
+import { isKey, keyOf } from "./keys";
 import { kindNames, sessionState, shortDir, statusText, tabTitle } from "./model";
 import { isWritten } from "./newNote";
 import { moved, Overlay } from "./popup";
@@ -122,7 +123,7 @@ interface NoteProps {
   onDismiss(): void;
 }
 
-/** Writes a note, which becomes a card of Inbox; its title may stay empty. Ctrl+Enter saves; Esc closes, and the draft stays. */
+/** Writes a note, which becomes a card of Inbox; its title may stay empty. The key "submit" saves; Esc closes, and the draft stays. */
 export function NoteDialog({ initial, projects, onChange, onSave, onDismiss }: NoteProps) {
   const [draft, setDraft] = useState(initial);
   const words = useRef<HTMLTextAreaElement>(null);
@@ -137,9 +138,8 @@ export function NoteDialog({ initial, projects, onChange, onSave, onDismiss }: N
       label="New note"
       onDismiss={onDismiss}
       onKeyDown={(ev) => {
-        if (ev.key !== "Enter") return;
-        if (ev.ctrlKey) save();
-        else if (ev.target instanceof HTMLInputElement) words.current?.focus(); // from the title on to the words
+        if (isKey(ev, "submit")) save();
+        else if (ev.key === "Enter" && ev.target instanceof HTMLInputElement) words.current?.focus(); // from the title on to the words
       }}
     >
       <h3 className="note-head">
@@ -149,7 +149,7 @@ export function NoteDialog({ initial, projects, onChange, onSave, onDismiss }: N
       <input value={draft.title} maxLength={200} spellCheck autoComplete="off" aria-label="Title" placeholder="Title, if you have one: an agent writes it otherwise" onChange={(ev) => change({ ...draft, title: ev.target.value })} />
       <textarea ref={words} className="note-input" data-first value={draft.text} rows={8} spellCheck aria-label="The note" placeholder="Write the idea as it comes." onChange={(ev) => change({ ...draft, text: ev.target.value })} />
       <div className="note-line">
-        <span className="hint">{projects.length === 0 ? "A note needs a Project; booster has none yet." : "It lands in Inbox. Ctrl+Enter saves; Esc closes, and the draft stays."}</span>
+        <span className="hint">{projects.length === 0 ? "A note needs a Project; booster has none yet." : `It lands in Inbox. ${keyOf("submit")} saves; Esc closes, and the draft stays.`}</span>
         <button tabIndex={-1} className="btn primary" type="button" disabled={!ready} onClick={save}>
           Save
         </button>
