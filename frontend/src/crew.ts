@@ -59,8 +59,8 @@ export function seatOf(crew: Crew, index: number): Session | undefined {
  * the Project is, while no main session of it lives. An Agent's other
  * repositories open as Projects only.
  */
-export function agentToOpen(tree: AgentsTree | null, project: string, live: readonly Session[]): TreeAgent | undefined {
-  const agent = tree?.agents.find((a) => a.store !== undefined && a.repositories.some((r) => r.key === a.store && r.project === project));
+export function agentToOpen(tree: AgentsTree, project: string, live: readonly Session[]): TreeAgent | undefined {
+  const agent = tree.agents.find((a) => a.store !== undefined && a.repositories.some((r) => r.key === a.store && r.project === project));
   return agent && live.some((s) => s.kalfaAgent === agent.name && s.kalfaRole === "main") ? undefined : agent;
 }
 

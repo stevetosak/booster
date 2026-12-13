@@ -68,7 +68,6 @@ test("a row of Switch Project opens the Agent whose store it is, while that one 
   expect(opens("doma")).toBeUndefined(); // its main session would be in another Project
   expect(opens("finki")).toBeUndefined(); // no store
   expect(opens("")).toBeUndefined(); // Folders
-  expect(agentToOpen(null, "infra", [])).toBeUndefined();
 });
 
 describe("the checkouts of the code room's picker", () => {

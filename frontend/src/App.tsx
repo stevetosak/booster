@@ -655,6 +655,17 @@ export function App() {
     },
     [opening, attempt],
   );
+  /** A Project picked in Switch Project, with the main session of the Agent whose store it is. */
+  const openProject = (key: string) => {
+    dispatch({ type: "group", key });
+    const read = agents.tree ? Promise.resolve(agents.tree) : core.agents(false); // a pick can come before the first read
+    attempt(
+      read.then((tree) => {
+        const agent = agentToOpen(tree, key, sessions);
+        if (agent) openAgent(agent.name);
+      }),
+    );
+  };
 
   /**
    * The Agents view from its key, as JetBrains opens a tool window: folded, it
@@ -1370,11 +1381,7 @@ export function App() {
         {dialog?.kind === "switch" && (
           <SwitchProject
             groups={all}
-            onSelect={(key) => {
-              dispatch({ type: "group", key });
-              const agent = agentToOpen(agents.tree, key, sessions);
-              if (agent) openAgent(agent.name);
-            }}
+            onSelect={openProject}
             onAdd={openAdd}
             onDismiss={dismiss}
           />
