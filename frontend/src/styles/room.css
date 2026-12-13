@@ -38,9 +38,11 @@
 .handoff .add { color: var(--color-ok); }
 .handoff .del { color: var(--color-stop); }
 
-/* The prompts that wait in the session, in the colour of what waits for the Operator when only they can let them go on. */
+/* The results that the next prompt brings, and the prompts that wait in the session: in the colour of what waits for the
+   Operator when only they can let those go on. */
 .held-prompt { flex: 0 1 auto; display: inline-flex; align-items: center; gap: var(--space-2xs); min-width: 0; color: var(--color-muted); font-size: var(--text-xs); }
 .held-prompt.yours { color: var(--color-waiting); }
+.held-prompt.brought { flex-shrink: 8; min-width: 13px; overflow: hidden; } /* it gives its room to a prompt that waits, down to its icon */
 .held-prompt svg { flex: none; width: 13px; height: 13px; }
 .held-prompt > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .held-prompt button {

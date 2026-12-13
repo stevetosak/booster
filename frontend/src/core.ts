@@ -183,9 +183,22 @@ export interface Note {
 }
 
 /** What is open now. */
+/** The result of an Agent's work that ended, until a prompt brings it to its session. */
+export interface WaitingResult {
+  id: string;
+  agent: string;
+  /** The live session whose next prompt brings it; none while it waits for a main session to start. */
+  session?: string;
+  text: string;
+  /** The Operator opened that session since it waits. */
+  seen: boolean;
+}
+
 export interface Feed {
   projects: Project[];
   sessions: Session[];
+  /** None from a core older than the results. */
+  results?: WaitingResult[];
   /** None from a core older than the notes. */
   notes?: Note[];
   limits?: Limits;

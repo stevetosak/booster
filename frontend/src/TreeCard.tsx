@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useNow } from "./clock";
-import type { AgentsTree, Changes, Core, Session, TreeAgent, TreeThread } from "./core";
+import type { AgentsTree, Changes, Core, Session, TreeAgent, TreeThread, WaitingResult } from "./core";
 import { Meter } from "./Meter";
 import { kindNames, sessionState, shortDir, tabTitle } from "./model";
+import { broughtBy, resultsIn } from "./results";
 import { StateMark } from "./StateMark";
 import { changesText, nowOf, repositoryName, starterOf, subagentLines, taskText, threadText, tokensText, type TreeRow } from "./tree";
 import { heldOf } from "./waiting";
@@ -22,6 +23,8 @@ interface Props {
   core: Core;
   tree: AgentsTree;
   live: Session[];
+  /** The results that wait for a session. */
+  results: readonly WaitingResult[];
   home: string;
 }
 
@@ -33,7 +36,7 @@ const gap = 8;
  * shows, so the pointer and the keys pass it by. Its ages count on while it
  * is open.
  */
-export function TreeCard({ id, of, at, core, tree, live, home }: Props) {
+export function TreeCard({ id, of, at, core, tree, live, results, home }: Props) {
   const card = useRef<HTMLDivElement>(null);
   const now = useNow(10_000);
 
@@ -59,7 +62,7 @@ export function TreeCard({ id, of, at, core, tree, live, home }: Props) {
             {agent.systems.length > 0 && <i>; live systems: {agent.systems.join(", ")}</i>}
           </Fact>
         )}
-        {row && <SessionFacts key={row.session.id} row={row} core={core} tree={tree} live={live} home={home} now={now} inThread={!!thread} />}
+        {row && <SessionFacts key={row.session.id} row={row} core={core} tree={tree} live={live} results={results} home={home} now={now} inThread={!!thread} />}
       </dl>
     </div>
   );
@@ -97,7 +100,7 @@ function ThreadFacts({ thread, now }: { thread: TreeThread; now: Date }) {
   );
 }
 
-function SessionFacts({ row, core, tree, live, home, now, inThread }: { row: TreeRow; core: Core; tree: AgentsTree; live: Session[]; home: string; now: Date; inThread: boolean }) {
+function SessionFacts({ row, core, tree, live, results, home, now, inThread }: { row: TreeRow; core: Core; tree: AgentsTree; live: Session[]; results: readonly WaitingResult[]; home: string; now: Date; inThread: boolean }) {
   const { session: s, node } = row;
   const starter = starterOf(row, tree, live);
   const doing = nowOf(s, home, now);
@@ -105,6 +108,7 @@ function SessionFacts({ row, core, tree, live, home, now, inThread }: { row: Tre
   const changes = useChanges(core, s);
   const { lines, more } = subagentLines(s.subagents, now);
   const held = heldOf(s);
+  const brought = resultsIn(results, s.id);
   return (
     <>
       {inThread ? (
@@ -135,6 +139,12 @@ function SessionFacts({ row, core, tree, live, home, now, inThread }: { row: Tre
         <Fact name="Prompts" className={held.yours ? "waits" : undefined}>
           {held.text}
           <span className="goal">{held.first}</span>
+        </Fact>
+      )}
+      {brought && (
+        <Fact name="Results">
+          {brought.text}: {broughtBy(brought)}
+          <span className="goal lines">{brought.lines}</span>
         </Fact>
       )}
       {s.project && (

@@ -1,11 +1,12 @@
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FolderGit2, RotateCw } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FolderGit2, Inbox, RotateCw } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import type { AgentsTree, Core, Session, TreeRepository } from "./core";
+import type { AgentsTree, Core, Session, TreeRepository, WaitingResult } from "./core";
 import { keepFocus, takeKey } from "./input";
 import { sessionState, tabTitle } from "./model";
 import { NameField } from "./NameField";
 import { PlaceRows, type PlaceRowsProps } from "./PlaceRows";
 import type { Point } from "./popup";
+import { newIn, newOf, type Results } from "./results";
 import { Skeleton } from "./Skeleton";
 import { ViewFrame, type FrameOf } from "./Slots";
 import { StateMark } from "./StateMark";
@@ -34,6 +35,8 @@ interface Props extends PlaceRowsProps {
   /** Why the core gave none. */
   error: string;
   live: Session[];
+  /** The results that wait for a session. */
+  results: readonly WaitingResult[];
   home: string;
   /** The session on the screen. */
   current: string | null;
@@ -73,7 +76,7 @@ interface Props extends PlaceRowsProps {
  * keys where they are, and a right click opens the session's menu.
  */
 export function AgentsTool(p: Props) {
-  const { frame, tree, view, live, current, folded, renaming } = p;
+  const { frame, tree, view, live, results, current, folded, renaming } = p;
   const root = useRef<HTMLDivElement>(null);
   const cardId = useId();
   const card = useTreeCard(root);
@@ -178,6 +181,7 @@ export function AgentsTool(p: Props) {
       >
         <StateMark state={state} bare />
         <span className="name">{tabTitle(r.session)}</span>
+        <ResultMark of={newIn(results, r.session.id)} />
         {isStuck(r.session) ? stuck : r.end && <span className="end">{r.end}</span>}
       </button>
     );
@@ -203,6 +207,7 @@ export function AgentsTool(p: Props) {
             <span className="t">
               <b>{thread.from.agent}</b> {thread.summary}
             </span>
+            {thread.session && <ResultMark of={newIn(results, thread.session)} />}
             {isHeld(thread) ? <span className="end held">waits</span> : thread.session && target && isStuck(target) && stuck}
           </button>
         ) : (
@@ -215,7 +220,7 @@ export function AgentsTool(p: Props) {
     );
   };
 
-  const header = (group: string, name: string, open: boolean, count: Count | null, main: { mark: ReactNode; title: ReactNode } | null, button: { card?: string; here?: boolean; session?: string; tip?: string; field?: ReactNode; onClick(): void }) => (
+  const header = (group: string, name: string, open: boolean, count: Count | null, waiting: Results | null, main: { mark: ReactNode; title: ReactNode } | null, button: { card?: string; here?: boolean; session?: string; tip?: string; field?: ReactNode; onClick(): void }) => (
     <div className={words("gh", !main && "single", button.here && "here")} onContextMenu={menu(button.session)}>
       <button
         type="button"
@@ -230,7 +235,12 @@ export function AgentsTool(p: Props) {
         onClick={button.onClick}
       >
         <span className="gname">{name}</span>
-        {count && <span className={count.kind === "waits" ? "gwaits" : "gsum"}>{count.text}</span>}
+        {(waiting || count) && (
+          <span className="gside">
+            <ResultMark of={waiting} />
+            {count && <span className={count.kind === "waits" ? "gwaits" : "gsum"}>{count.text}</span>}
+          </span>
+        )}
         {main?.mark}
         {!button.field && main?.title}
       </button>
@@ -255,6 +265,7 @@ export function AgentsTool(p: Props) {
           agent.name,
           open,
           g.count,
+          newOf(results, agent.name),
           {
             mark: main ? <StateMark state={sessionState(main.session)} bare /> : <span className="state off" />,
             title: (
@@ -288,7 +299,7 @@ export function AgentsTool(p: Props) {
   const folders = ({ folders: { rows, count } }: TreeView): ReactNode =>
     rows.length > 0 && (
       <section className={words("ag-group folders", folded.has(foldersGroup) ? "folded" : "open")} aria-label="Folders: the sessions that no Agent owns">
-        {header(foldersGroup, "Folders", !folded.has(foldersGroup), count, null, { onClick: () => fold(foldersGroup) })}
+        {header(foldersGroup, "Folders", !folded.has(foldersGroup), count, null, null, { onClick: () => fold(foldersGroup) })}
         {!folded.has(foldersGroup) && <div className="grows">{rows.map((r) => row(r, 0, false))}</div>}
       </section>
     );
@@ -335,7 +346,7 @@ export function AgentsTool(p: Props) {
             </button>
           </p>
         )}
-        {shown && <TreeCard id={cardId} of={shown} at={card.at!.row} core={p.core} tree={tree} live={live} home={p.home} />}
+        {shown && <TreeCard id={cardId} of={shown} at={card.at!.row} core={p.core} tree={tree} live={live} results={results} home={p.home} />}
       </div>
     </ViewFrame>
   );
@@ -344,6 +355,19 @@ export function AgentsTool(p: Props) {
 /** A prompt waits in the session until the Operator sends or clears their text, or closes a menu. */
 const isStuck = (s: Session) => !!heldOf(s)?.yours;
 const stuck = <span className="end held">prompt waits</span>;
+
+/** Results that the Operator has not seen, with their number when there are more. */
+function ResultMark({ of }: { of: Results | null }) {
+  return (
+    of && (
+      <span className="gresult" title={`${of.text}:\n${of.lines}`}>
+        <Inbox />
+        {of.count > 1 && <span aria-hidden="true">{of.count}</span>}
+        <span className="visually-hidden">{of.text}</span>
+      </span>
+    )
+  );
+}
 
 /** The repositories of an Agent on one line, each a way into the code room. */
 function Repositories({ list, onOpen }: { list: TreeRepository[]; onOpen(project: string): void }) {
