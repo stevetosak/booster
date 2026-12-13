@@ -39,6 +39,7 @@ func TestClaudeWork(t *testing.T) {
 		`{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"ls"},"tool_response":{"stdout":"a"}}`:                                                                 nil,
 		`{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"x"},"tool_response":{"bashEditDiff":{"changedFiles":["/src/a","/src/b"],"deletedFiles":["/src/b"]}}}`: files("", "/src/a"),
 		`{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"x"},"tool_response":{"bashEditDiff":{"changedFiles":["/src/b"],"deletedFiles":["/src/b"]}}}`:          nil,
+
 		`{"hook_event_name":"UserPromptSubmit","prompt":"hi"}`: turn,
 	} {
 		h, err := ReadClaudeHook(strings.NewReader(input))
