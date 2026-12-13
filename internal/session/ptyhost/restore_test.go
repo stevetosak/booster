@@ -266,14 +266,28 @@ func TestAKalfaAgentReachesTheProgramAndStaysAfterARestart(t *testing.T) {
 	opts := restoreOptions(t)
 	opts.Programs[kindAgent] = Program{Argv: []string{"bash", "-c", `printf 'for:%s/%s\n' "$KALFA_AGENT" "$KALFA_AGENT_ROLE"; cat`, "agent"}, Start: []string{"start", idArg}, Resume: []string{"resume", idArg}}
 	first := New(opts)
-	info, err := first.Create(session.Spec{Kind: kindAgent, Dir: t.TempDir(), Size: testSize, KalfaAgent: "infra", KalfaRole: "main"})
-	if err != nil {
-		t.Fatal(err)
+	ids := map[string]string{} // by role
+	check := func(when string, h *Host) {
+		t.Helper()
+		got := map[string]string{}
+		for _, s := range h.List() {
+			waitSnapshot(t, h, s.ID, "for:infra/"+s.KalfaRole).Detach()
+			if s.KalfaAgent == "infra" {
+				got[s.KalfaRole] = s.ID
+			}
+		}
+		if !reflect.DeepEqual(got, ids) {
+			t.Fatalf("%s: %v, want %v", when, got, ids)
+		}
 	}
-	waitSnapshot(t, first, info.ID, "for:infra/main").Detach()
-	if l := first.List(); len(l) != 1 || l[0].KalfaAgent != "infra" || l[0].KalfaRole != "main" {
-		t.Fatalf("List: %+v", l)
+	for _, role := range []string{"main", "orchestrator"} {
+		info, err := first.Create(session.Spec{Kind: kindAgent, Dir: t.TempDir(), Size: testSize, KalfaAgent: "infra", KalfaRole: role})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids[role] = info.ID
 	}
+	check("List", first)
 	first.Shutdown()
 
 	next := New(opts)
@@ -281,10 +295,7 @@ func TestAKalfaAgentReachesTheProgramAndStaysAfterARestart(t *testing.T) {
 	if _, errs := next.Restore(); len(errs) != 0 {
 		t.Fatal(errs)
 	}
-	waitSnapshot(t, next, info.ID, "for:infra/main").Detach()
-	if l := next.List(); len(l) != 1 || l[0].KalfaAgent != "infra" || l[0].KalfaRole != "main" {
-		t.Fatalf("List after Restore: %+v", l)
-	}
+	check("List after Restore", next)
 }
 
 // TestTheStartingSessionStaysAfterARestart: a session names the one that

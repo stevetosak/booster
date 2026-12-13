@@ -161,12 +161,13 @@ func TestAnOpenedAgentStartsOneInItsStoresMainCheckout(t *testing.T) {
 	check(t, "a round after it", k.Keep(ctx))
 }
 
-// TestOnlyAMainSessionCounts: a worker of the Agent, or another Agent's main
-// session, is not what the Operator opened.
+// TestOnlyAMainSessionCounts: a worker or an orchestrator of the Agent, or
+// another Agent's main session, is not what the Operator opened.
 func TestOnlyAMainSessionCounts(t *testing.T) {
 	w := newWorld()
 	w.sessions = []session.Info{
 		{ID: "w", KalfaAgent: "infra", KalfaRole: kalfa.RoleWorker},
+		{ID: "o", KalfaAgent: "infra", KalfaRole: kalfa.RoleOrchestrator},
 		{ID: "m", KalfaAgent: "kalfa", KalfaRole: kalfa.RoleMain},
 	}
 	k, _ := clocked(w)
@@ -334,9 +335,10 @@ func TestClosedWhileARoundReads(t *testing.T) {
 func TestOtherSessionsAreNotKept(t *testing.T) {
 	k := New(newWorld().sources(), Options{})
 	k.Ended(session.Info{ID: "x", KalfaAgent: "infra", KalfaRole: kalfa.RoleWorker}, false)
+	k.Ended(session.Info{ID: "o", KalfaAgent: "infra", KalfaRole: kalfa.RoleOrchestrator}, false)
 	k.Ended(session.Info{ID: "y"}, false)
 	if len(k.wake) != 0 {
-		t.Error("a worker or a plain session that ended woke the keeper")
+		t.Error("a worker, an orchestrator or a plain session that ended woke the keeper")
 	}
 }
 
