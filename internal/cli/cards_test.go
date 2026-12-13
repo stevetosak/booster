@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"encoding/json"
 	"io"
 	"net"
@@ -11,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
 	"github.com/stevetosak/booster/internal/kalfa"
@@ -143,7 +145,13 @@ func TestTheWorkOfACardInWords(t *testing.T) {
 			w.Status, w.Result = kalfa.StatusClosed, &cardwork.Result{Result: cards.Result{Verdict: "holds", Proof: "PR #4", Done: "It opens."}, At: at}
 		})), "The gate [Done when: holds]", []string{"result    2026-12-01 12:00 holds: PR #4", "done      It opens."}},
 		"sent back": {back, "The gate [sent back]", []string{"sent back  2026-12-01 12:00 to session s2: it squeaks", "session    s2"}},
-		"no Task":   {card(cardwork.Work{Problem: "no such Task: gone"}), "The gate [no such Task: gone]", []string{"problem  no such Task: gone"}},
+		"a Plan": {card(with(func(w *cardwork.Work) {
+			w.Session, w.Plan = "s1", &board.CardPlan{Path: "docs/plan.md", Title: "The app", Part: "2. Gates", Done: 2, Total: 5}
+		})), "The gate [2 of 5 steps done]", []string{"plan      2 of 5 steps done: docs/plan.md, 2. Gates"}},
+		"a Plan with no part yet": {card(with(func(w *cardwork.Work) {
+			w.Session, w.Plan = "s1", &board.CardPlan{Path: "docs/plan.md", Title: "The app", Done: 37, Total: 43}
+		})), "The gate [37 of 43 steps done of the whole page]", []string{"plan      37 of 43 steps done of the whole page: docs/plan.md"}},
+		"no Task": {card(cardwork.Work{Problem: "no such Task: gone"}), "The gate [no such Task: gone]", []string{"problem  no such Task: gone"}},
 	} {
 		if got := cardLine(c.card); got != c.line {
 			t.Errorf("%s: %q, want %q", name, got, c.line)
@@ -155,6 +163,62 @@ func TestTheWorkOfACardInWords(t *testing.T) {
 				t.Errorf("%s: no %q in\n%s", name, want, out.String())
 			}
 		}
+	}
+}
+
+// TestTheStartOfACardInWords: what the list and one card say of each card of
+// Ready, and of one that was made of others.
+func TestTheStartOfACardInWords(t *testing.T) {
+	at := time.Date(2026, 12, 1, 12, 0, 0, 0, time.Local)
+	to := &cards.Session{ID: "s1", Title: "pilot"}
+	for name, c := range map[string]struct {
+		start cardwork.Start
+		line  string
+		row   string // "" where it is the line
+	}{
+		"given":   {cardwork.Start{State: cardwork.StartGiven, Session: to, At: at}, "given to session s1", "given to session s1, since 2026-12-01 12:00"},
+		"ended":   {cardwork.Start{State: cardwork.StartGiven, Session: to, At: at, Ended: true}, "given to session s1, which has ended", "given to session s1, which has ended, since 2026-12-01 12:00"},
+		"queued":  {cardwork.Start{State: cardwork.StartQueued, Session: to, At: at}, "waits for its turn in session s1", "waits for its turn in session s1, since 2026-12-01 12:00"},
+		"now":     {cardwork.Start{State: cardwork.StartLine}, "goes to its Agent now", ""},
+		"next":    {cardwork.Start{State: cardwork.StartLine, Before: 1}, "goes to its Agent after the card before it", ""},
+		"in line": {cardwork.Start{State: cardwork.StartLine, Before: 4}, "goes to its Agent after the 4 cards before it", ""},
+		"waits":   {cardwork.Start{State: cardwork.StartWaits, For: "c2", ForName: "The lock", Reason: "the same files", Since: at}, "waits for c2 The lock: the same files", ""},
+		"failed":  {cardwork.Start{State: cardwork.StartFailed, Reason: "no Agent owns the Project harbor"}, "not given: no Agent owns the Project harbor", ""},
+	} {
+		card := cardwork.Card{Card: cards.Card{ID: "c1", Project: "harbor", Title: "The gate"}, Column: cards.Ready, Start: &c.start}
+		if got, want := cardLine(card), "The gate ["+c.line+"]"; got != want {
+			t.Errorf("%s: %q, want %q", name, got, want)
+		}
+		var out strings.Builder
+		printCard(&out, card, nil)
+		if want := "start    " + cmp.Or(c.row, c.line) + "\n"; !strings.Contains(out.String(), want) {
+			t.Errorf("%s: no %q in\n%s", name, want, out.String())
+		}
+	}
+
+	parts := []cards.Card{{ID: "c2", Project: "harbor", Title: "The lock"}, {ID: "c3", Project: "ledger", Notes: []cards.Note{{Text: "a raw\none"}}}}
+	for _, c := range []struct {
+		joined cards.Joined
+		line   string
+	}{
+		{cards.Joined{How: cards.ByMerge, Cards: parts}, "made of 2 cards"},
+		{cards.Joined{How: cards.ByMerge, Plan: true, Cards: parts}, "a Plan of 2 cards"},
+		{cards.Joined{How: cards.ByTopic, Plan: true, Cards: parts}, "a topic as one Plan, steps: 2"},
+	} {
+		card := cardwork.Card{Card: cards.Card{ID: "c1", Project: "harbor", Title: "Gates", Joined: &c.joined}, Column: cards.Ready}
+		if got, want := cardLine(card), "Gates ["+c.line+"]"; got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
+		var out strings.Builder
+		printCard(&out, card, nil)
+		if want := "made of  c2  harbor  The lock\n         c3  ledger  a raw one\n"; !strings.Contains(out.String(), want) {
+			t.Errorf("no %q in\n%s", want, out.String())
+		}
+	}
+	var out strings.Builder
+	printCard(&out, cardwork.Card{Card: parts[0], Column: cards.Ready, In: "c1"}, nil)
+	if !strings.Contains(out.String(), "part of  c1, and changed only there\n") {
+		t.Errorf("a part:\n%s", out.String())
 	}
 }
 
@@ -205,6 +269,10 @@ func TestCardShapeAndLink(t *testing.T) {
 		"a link taken away":  {[]string{"link", "-task", "", "c1"}, `/api/cards/c1/links {"task":{"project":"","id":""}}`},
 		"no link":            {[]string{"link", "c1"}, ""},
 		"a Project alone":    {[]string{"link", "-task-project", "ledger", "-pr", "https://x.org/1", "c1"}, ""},
+		"a wait":             {[]string{"wait", "-for", "c3", "-reason", "the same files", "c1"}, `/api/cards/c1/wait {"for":"c3","reason":"the same files"}`},
+		"no wait any more":   {[]string{"wait", "-for", "", "c1"}, `/api/cards/c1/wait {"for":"","reason":""}`},
+		"a wait for no why":  {[]string{"wait", "-for", "c3", "c1"}, ""},
+		"a wait for nothing": {[]string{"wait", "-reason", "r", "c1"}, ""},
 		"no such command":    {[]string{"ready", "c1"}, ""},
 		"the Operator's own": {[]string{"close", "c1"}, ""},
 	} {
@@ -233,7 +301,7 @@ func TestCardHelp(t *testing.T) {
 	if status != 0 {
 		t.Errorf("status %d", status)
 	}
-	for _, want := range []string{"the Operator alone moves a card to ready", "Nobody moves a card to work or you", "Cards are private", "  shape [flags] <id>", "  link "} {
+	for _, want := range []string{"the Operator alone moves a card to ready", "Nobody moves a card to work or you", "Cards are private", "  shape [flags] <id>", "  link ", "  wait -for ID -reason WHY <id>", "booster gives a card that comes to ready"} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("no %q in\n%s", want, stdout)
 		}
