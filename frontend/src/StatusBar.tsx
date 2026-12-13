@@ -1,9 +1,10 @@
-import { CircleAlert, GitBranch, Unplug } from "lucide-react";
+import { BellOff, CircleAlert, GitBranch, Unplug } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { CodeRoom } from "./codeRoom";
-import type { Limits } from "./core";
+import type { Limits, NoticeFault } from "./core";
 import type { ServerState } from "./editor/servers";
 import { keepFocus } from "./input";
+import { keyOf } from "./keys";
 import { limitTexts, untilReset } from "./limits";
 import { Meter } from "./Meter";
 import { StateMark } from "./StateMark";
@@ -13,6 +14,10 @@ interface Props {
   place: { counts: string } | { branch: string; dir: string };
   /** The Claude account's usage limits, once an agent reported them. */
   limits?: Limits;
+  /** What keeps the desktop notifications away. */
+  notices?: NoticeFault;
+  /** Opens the system's settings that let them through. */
+  onNoticeSettings(url: string): void;
   working: number;
   waiting: number;
   lost: boolean;
@@ -26,8 +31,8 @@ interface Props {
   panel?: ReactNode;
 }
 
-/** The status bar: the bottom panel's buttons and the place on the left; the account's limits, the working and waiting agents and a lost core on the right. */
-export function StatusBar({ place, limits, working, waiting, lost, code, onCopy, onOverview, onNextWaiting, panel }: Props) {
+/** The status bar: the bottom panel's buttons and the place on the left; the account's limits, what keeps the notifications away, the working and waiting agents and a lost core on the right. */
+export function StatusBar({ place, limits, notices, onNoticeSettings, working, waiting, lost, code, onCopy, onOverview, onNextWaiting, panel }: Props) {
   return (
     <footer className="statusbar" onMouseDown={keepFocus}>
       {panel}
@@ -51,14 +56,20 @@ export function StatusBar({ place, limits, working, waiting, lost, code, onCopy,
       <span className="fill" />
       {code && <CursorPlace code={code} onCopy={onCopy} />}
       <AccountLimits limits={limits} />
+      {notices && (
+        <button className="item" type="button" title={`${notices.why}\nA click opens the settings.`} onClick={() => onNoticeSettings(notices.settings)}>
+          <BellOff />
+          No notifications
+        </button>
+      )}
       {working > 0 && (
-        <button className="item" type="button" title="The Overview (Ctrl+Shift+O)" onClick={onOverview}>
+        <button className="item" type="button" title={`The Overview (${keyOf("overview")})`} onClick={onOverview}>
           <StateMark state="working" />
           {working} working
         </button>
       )}
       {waiting > 0 && (
-        <button className="item waiting" type="button" title="The next agent that waits (Ctrl+Shift+J)" onClick={onNextWaiting}>
+        <button className="item waiting" type="button" title={`The next agent that waits (${keyOf("nextWaiting")})`} onClick={onNextWaiting}>
           <StateMark state="waiting" />
           {waiting} waiting
         </button>

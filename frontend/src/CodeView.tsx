@@ -7,6 +7,7 @@ import type { Changes } from "./core";
 import { placeText } from "./editor/diff";
 import { keepFocus } from "./input";
 import { Kept } from "./Kept";
+import { keyOf } from "./keys";
 
 interface Props {
   /** The checkout on the screen. */
@@ -67,7 +68,7 @@ function noteFor(editor: Props["editor"], checkout: CheckoutState, active: OpenF
     return (
       <div className="empty-state whole">
         <strong>No file is open.</strong>
-        <span>Files (Ctrl+Shift+2) opens one, Changes (Ctrl+Shift+3) reviews one. Ctrl+Shift+Space goes back to the agents.</span>
+        <span>Files ({keyOf("files")}) opens one, Changes ({keyOf("changes")}) reviews one. {keyOf("room")} goes back to the agents.</span>
       </div>
     );
   if (editor.editor !== "ready" || active?.state === "loading") return <p>Reading {active?.path ?? "the file"}…</p>;
@@ -115,7 +116,7 @@ function FileTabs({ files, active, onSelect, onClose, onKeep }: { files: OpenFil
             {trouble ? <TriangleAlert className="trouble" /> : f.review ? <GitCompare /> : outside ? <Lock /> : <FileCode />}
             <span className="name">{names[i]}</span>
             {twin && <span className="dir">{parentOf(f.path) || "/"}</span>}
-            <button className="x" title="Close (Ctrl+Shift+W)" onMouseDown={(ev) => ev.stopPropagation()} onClick={() => onClose(f.path)}>
+            <button className="x" title={`Close (${keyOf("close")})`} onMouseDown={(ev) => ev.stopPropagation()} onClick={() => onClose(f.path)}>
               <X />
               <span className="dot" />
             </button>
@@ -169,16 +170,16 @@ function ReviewHead({ file, note, room, onStep, onEdit }: { file: OpenFile; note
         <span className="num">{placeText(place)}</span>
         <button type="button" title="The change before; before the first, the file before" onClick={() => onStep(-1)}>
           <ArrowUp />
-          Shift+F7
+          {keyOf("previousChange")}
         </button>
         <button type="button" title="The next change; after the last, the next file" onClick={() => onStep(1)}>
           <ArrowDown />
-          F7
+          {keyOf("nextChange")}
         </button>
         {file.version !== "" && (
           <button type="button" title="Edit the file at this line; the review is read-only" onClick={onEdit}>
             <FileCode />
-            Edit F4
+            Edit {keyOf("editFile")}
           </button>
         )}
       </span>
@@ -193,7 +194,7 @@ export function FileBars({ file, onTakeDisk, onKeepMine, onDiscard }: { file: Op
   return (
     <div className="code-bar" role="alert">
       <TriangleAlert />
-      <span>The last save failed: {file.error}. booster tries again when the editor loses the keys, or on Ctrl+S.</span>
+      <span>The last save failed: {file.error}. booster tries again when the editor loses the keys, or on {keyOf("save")}.</span>
     </div>
   );
 }

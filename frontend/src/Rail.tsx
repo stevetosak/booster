@@ -1,6 +1,7 @@
 import { FolderPlus, GripVertical, NotebookPen } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { keepFocus } from "./input";
+import { isKey, keyOf } from "./keys";
 import type { Group } from "./model";
 import { dragThreshold, dropAt, stepTo } from "./railOrder";
 import { PlaceRows, type PlaceRowsProps } from "./PlaceRows";
@@ -87,9 +88,10 @@ export function Rail({ frame, groups, current, notes, place, openNotes, onPlace,
     setDrag(null);
   };
   const keys = (ev: KeyboardEvent, i: number) => {
-    if (!ev.altKey || !ev.shiftKey || ev.ctrlKey || (ev.key !== "ArrowUp" && ev.key !== "ArrowDown")) return;
+    const up = isKey(ev, "rowUp");
+    if (!up && !isKey(ev, "rowDown")) return;
     ev.preventDefault();
-    const to = stepTo(i, ev.key === "ArrowUp" ? -1 : 1, projects.length);
+    const to = stepTo(i, up ? -1 : 1, projects.length);
     if (to === i) return;
     refocus.current = projects[i].key;
     onMove(projects[i].key, to);
@@ -149,7 +151,7 @@ export function Rail({ frame, groups, current, notes, place, openNotes, onPlace,
                   onClick={() => !dragged.current && onSelect(g.key)}
                   onKeyDown={(ev) => keys(ev, i)}
                 >
-                  <span className="grip" title="Drag to move, or Alt+Shift+Up and Down">
+                  <span className="grip" title={`Drag to move, or ${keyOf("rowUp")} and Down`}>
                     <GripVertical />
                   </span>
                   <StateMark state={g.state} />

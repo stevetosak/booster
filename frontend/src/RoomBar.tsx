@@ -2,6 +2,7 @@ import { ArrowLeft, GitCompare, Hourglass, Inbox } from "lucide-react";
 import type { Session, WaitingResult } from "./core";
 import type { Crew } from "./crew";
 import { keepFocus } from "./input";
+import { keyOf } from "./keys";
 import { kindNames, sessionState, shortDir, statusText, tabTitle } from "./model";
 import { NameField } from "./NameField";
 import { broughtBy, resultsIn } from "./results";
@@ -44,10 +45,10 @@ export function RoomBar({ crew, session, results, home, renaming, onRenamed, onM
   return (
     <div className="session-bar" onMouseDown={keepFocus} title={[kindNames[session.kind], session.dir, statusText(session.status)].filter(Boolean).join("\n")}>
       {main && !isMain && (
-        <button className="back" type="button" title={`Back to ${agent!.name}'s main session (Alt+1)`} onClick={onMain}>
+        <button className="back" type="button" title={`Back to ${agent!.name}'s main session (${keyOf("tab1")})`} onClick={onMain}>
           <ArrowLeft />
           main
-          <kbd>Alt+1</kbd>
+          <kbd>{keyOf("tab1")}</kbd>
         </button>
       )}
       <StateMark state={sessionState(session)} />
@@ -76,7 +77,7 @@ export function RoomBar({ crew, session, results, home, renaming, onRenamed, onM
           <Hourglass />
           <span>{held.text}</span>
           {held.deliverable && (
-            <button type="button" title={`Deliver it now (Ctrl+Shift+D); your unsent text stays in the input\n${held.first}`} onClick={onDeliver}>
+            <button type="button" title={`Deliver it now (${keyOf("deliver")}); your unsent text stays in the input\n${held.first}`} onClick={onDeliver}>
               Deliver now
             </button>
           )}
@@ -90,7 +91,7 @@ export function RoomBar({ crew, session, results, home, renaming, onRenamed, onM
           {changes.removed > 0 && <span className="del">-{changes.removed}</span>}
         </button>
       )}
-      {isMain && <kbd>Alt+1</kbd>}
+      {isMain && <kbd>{keyOf("tab1")}</kbd>}
     </div>
   );
 }

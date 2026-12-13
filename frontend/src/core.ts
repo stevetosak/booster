@@ -221,7 +221,15 @@ export interface Feed {
   /** None from a core older than the notes. */
   notes?: Note[];
   limits?: Limits;
+  /** What keeps the desktop notifications away; none while they come. */
+  notices?: NoticeFault;
   error?: string;
+}
+
+/** Why the Operator gets no desktop notifications, and the address of the system's settings that change it. */
+export interface NoticeFault {
+  why: string;
+  settings: string;
 }
 
 export interface Step {

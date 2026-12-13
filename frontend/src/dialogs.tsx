@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Note, Session, ShellCommand } from "./core";
+import { isKey, keyOf } from "./keys";
 import { kindNames, sessionState, shortDir, statusText, tabTitle } from "./model";
 import { moved, Overlay } from "./popup";
 import { ProjectPicker } from "./ProjectPicker";
@@ -122,7 +123,7 @@ interface NoteProps {
   onDismiss(): void;
 }
 
-/** Writes a note, or changes an open one. Ctrl+Enter saves; Esc closes. */
+/** Writes a note, or changes an open one. The key "submit" saves; Esc closes. */
 export function NoteDialog({ note, initial, projects, onChange, onSave, onDismiss }: NoteProps) {
   const [draft, setDraft] = useState(initial);
   const change = (d: NoteDraft) => {
@@ -136,7 +137,7 @@ export function NoteDialog({ note, initial, projects, onChange, onSave, onDismis
       label={note ? "Edit the note" : "New note"}
       onDismiss={onDismiss}
       onKeyDown={(ev) => {
-        if (ev.key === "Enter" && ev.ctrlKey) save();
+        if (isKey(ev, "submit")) save();
       }}
     >
       <h3>{note ? "Edit the note" : "New note"}</h3>
@@ -150,7 +151,9 @@ export function NoteDialog({ note, initial, projects, onChange, onSave, onDismis
       />
       <div className="note-line">
         <ProjectPicker project={draft.project} projects={projects} title="The Project the note is for" onChoose={(project) => change({ ...draft, project })} />
-        <span className="hint">Ctrl+Enter: save. Esc: {note ? "cancel" : "close, the draft stays"}.</span>
+        <span className="hint">
+          {keyOf("submit")}: save. Esc: {note ? "cancel" : "close, the draft stays"}.
+        </span>
       </div>
       {projects.length === 0 && <p className="hint">A note needs a Project; booster has none yet.</p>}
       <div className="dialog-actions">

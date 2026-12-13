@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { keepFocus, takeKey } from "./input";
+import { isKey } from "./keys";
 import { parts, type Marks } from "./match";
 
 interface OverlayProps {
@@ -38,7 +39,7 @@ export function Overlay({ label, className, onDismiss, onKeyDown, children }: Ov
         onMouseDown={(ev) => ev.stopPropagation()}
         onKeyDown={(ev) => {
           // Enter is a new line in a text box; the box's own keys save it.
-          const newLine = ev.target instanceof HTMLTextAreaElement && !ev.ctrlKey;
+          const newLine = ev.target instanceof HTMLTextAreaElement && !isKey(ev, "submit");
           if (ev.key === "Escape" || (ev.key === "Enter" && !newLine)) takeKey(ev);
           if (ev.key === "Escape") onDismiss();
           else onKeyDown?.(ev);

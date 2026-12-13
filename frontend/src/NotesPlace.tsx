@@ -4,6 +4,7 @@ import { dayAndTime } from "./overview";
 import type { Note, Session } from "./core";
 import { firstLine } from "./everywhere";
 import { takeKey } from "./input";
+import { keyOf } from "./keys";
 import { closedAt, closedText, isOpenNote, sentTo } from "./notes";
 import { rowKey, type NotesChange, type NotesList, type NotesState } from "./notesList";
 import { ProjectMark } from "./ProjectMark";
@@ -239,7 +240,7 @@ export function NoteReader({ list, sessions, now, onChange, onSend, onStart, onE
       ) : (
         <div className="empty-state">
           <strong>No open notes.</strong>
-          <span>Ctrl+Shift+N writes one from anywhere, with what the window shows.</span>
+          <span>{keyOf("note")} writes one from anywhere, with what the window shows.</span>
         </div>
       )}
     </div>

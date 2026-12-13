@@ -21,9 +21,6 @@ export const noFind: FindState = { query: { text: "", case: false, word: false, 
 
 export type FindOption = "case" | "word" | "regex";
 
-/** The option that Alt and a key turn on or off, by the key's code, as in JetBrains' Find in Files. */
-export const optionKeys: Record<string, FindOption> = { KeyC: "case", KeyW: "word", KeyX: "regex" };
-
 /** Where a hit opens: its line, with its first match selected. */
 export function spotOf(hit: Hit): Spot {
   const first = hit.columns[0];

@@ -1,4 +1,5 @@
 import { ChartGantt, NotebookPen } from "lucide-react";
+import { keyOf } from "./keys";
 import { plural } from "./overview";
 
 /** A place of every Project, which has a row of its own. */
@@ -21,11 +22,11 @@ export function PlaceRows({ place, openNotes, onPlace }: PlaceRowsProps) {
         <button className="row" type="button" data-nav aria-current={place === "overview"} onClick={() => onPlace("overview")}>
           <ChartGantt />
           <span className="name">Overview</span>
-          <kbd className="end">Ctrl+Shift+O</kbd>
+          <kbd className="end">{keyOf("overview")}</kbd>
         </button>
       </li>
       <li>
-        <button className="row" type="button" data-nav aria-current={place === "notes"} title="Notes (Ctrl+Shift+M)" onClick={() => onPlace("notes")}>
+        <button className="row" type="button" data-nav aria-current={place === "notes"} title={`Notes (${keyOf("notes")})`} onClick={() => onPlace("notes")}>
           <NotebookPen />
           <span className="name">Notes</span>
           {openNotes > 0 && (

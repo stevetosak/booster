@@ -3,6 +3,7 @@ import { dayOf } from "./overview";
 import { useToday } from "./clock";
 import { firstLine } from "./everywhere";
 import { keepFocus } from "./input";
+import { keyOf } from "./keys";
 import type { NoteGroup } from "./notes";
 import { ProjectMark } from "./ProjectMark";
 import { Skeleton } from "./Skeleton";
@@ -26,7 +27,7 @@ export function NotesTool({ frame, groups, onOpen, onNew }: Props) {
       frame={frame}
       className="notes-tool"
       acts={
-        <button className="icon-btn" type="button" title="Write a note (Ctrl+Shift+N)" onClick={onNew}>
+        <button className="icon-btn" type="button" title={`Write a note (${keyOf("note")})`} onClick={onNew}>
           <Plus />
           <span className="visually-hidden">Write a note</span>
         </button>
@@ -37,7 +38,7 @@ export function NotesTool({ frame, groups, onOpen, onNew }: Props) {
         {groups?.length === 0 && (
           <div className="empty-state">
             <strong>No open notes.</strong>
-            <span>Ctrl+Shift+N writes one from anywhere, with what the window shows.</span>
+            <span>{keyOf("note")} writes one from anywhere, with what the window shows.</span>
           </div>
         )}
         {groups && <NoteLines groups={groups} today={today} onOpen={onOpen} />}

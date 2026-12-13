@@ -1,5 +1,7 @@
 /** The views of the window's slots, the slots and the places. No DOM, no React. */
 
+import { keyOf } from "./keys";
+
 /** The slots: the top and the bottom of each side, and the bottom panel under the main area. */
 export const slots = ["leftTop", "leftBottom", "rightTop", "rightBottom", "bottom"] as const;
 export type Slot = (typeof slots)[number];
@@ -23,14 +25,14 @@ export interface ViewInfo {
 
 /** Every view, in the order that their buttons start in. */
 export const views: readonly ViewInfo[] = [
-  { id: "agents", title: "Agents", keys: "Ctrl+Shift+1", home: "leftTop", project: false },
+  { id: "agents", title: "Agents", keys: keyOf("agents"), home: "leftTop", project: false },
   { id: "projects", title: "Projects", keys: "", home: "leftTop", project: false },
-  { id: "files", title: "Files", keys: "Ctrl+Shift+2", home: "leftTop", project: true },
-  { id: "changes", title: "Changes", keys: "Ctrl+Shift+3", home: "leftTop", project: true },
-  { id: "activity", title: "Activity", keys: "Ctrl+Shift+4", home: "rightTop", project: false },
-  { id: "notes", title: "Notes", keys: "Ctrl+Shift+5", home: "rightTop", project: false },
-  { id: "ask", title: "Ask about code", keys: "Ctrl+Shift+Y", home: "rightTop", project: true },
-  { id: "shells", title: "Shells", keys: "Ctrl+Shift+`", home: "bottom", project: false },
+  { id: "files", title: "Files", keys: keyOf("files"), home: "leftTop", project: true },
+  { id: "changes", title: "Changes", keys: keyOf("changes"), home: "leftTop", project: true },
+  { id: "activity", title: "Activity", keys: keyOf("activity"), home: "rightTop", project: false },
+  { id: "notes", title: "Notes", keys: keyOf("notesView"), home: "rightTop", project: false },
+  { id: "ask", title: "Ask about code", keys: keyOf("ask"), home: "rightTop", project: true },
+  { id: "shells", title: "Shells", keys: keyOf("shells"), home: "bottom", project: false },
 ];
 
 export function viewOf(id: ViewId): ViewInfo {
