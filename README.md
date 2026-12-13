@@ -57,7 +57,7 @@ data folder its updater would point `~/.local/bin/claude` into that folder, and
 
 ```sh
 bin/booster                         # the window; -session <id> shows that session
-bin/booster core                    # the core in the foreground; -nudge nudges the kalfa Agents that have not taken a request (on in the main instance)
+bin/booster core                    # the core in the foreground; -nudge nudges the kalfa Agents that have not taken a request (on in the main instance); -sort-after sets the wait before a sort of Inbox (5m in the main instance, 0 for never in any other)
 bin/booster list                    # the core's sessions
 bin/booster new -kind claude -dir ~/Projects/Active/booster
 bin/booster new -kind claude -dir <store> -agent kalfa -role main -prompt 'text'   # a session of a kalfa Agent (KALFA_AGENT, KALFA_AGENT_ROLE: main, orchestrator, request or worker), with its first prompt
@@ -457,11 +457,20 @@ the two apart by the way in: the window has the core's token, and what comes ove
 the Unix socket is an agent's. A card whose work has begun takes no move, no edit
 and no mark from anybody: its result is accepted or sent back.
 
+Five minutes after the last new note the core has Claude Code sort what is new
+in Inbox: each card gets a topic, a title, a goal and a Done when, and a mark
+when it repeats another card or is built already, which the Operator confirms.
+The run only reads, starts no work and changes nothing that a card already has.
+It uses the Claude subscription that `claude` is logged in with, never an API
+key. Settings, Inbox switches it off and sets its model and effort. Another
+instance sorts by itself only with `booster core -sort-after 5m`. When a sort
+fails, the core's log says why, with no text of a card.
+
 The files are in `$XDG_STATE_HOME/booster`, for the user alone:
 
 | File | What it holds |
 |---|---|
-| `cards.json` | The cards of Inbox, Ready and Done, and the topics |
+| `cards.json` | The cards of Inbox, Ready and Done, the topics, and when Inbox was sorted last |
 | `cards-archive.json` | The cards that were closed more than two weeks ago, or as a duplicate or already built, with their words, their result and their links |
 | `notes.json` | The notes of a booster from before the cards, which the core reads and never writes |
 | `notes.json.before-cards` | That file, byte for byte, as it was when its notes first came in |
@@ -744,6 +753,8 @@ The feed has the rows as `finished`, each a session with its `finished` (`task`,
 | `internal/gitcli` | Runs git for the core, which only reads: cut off from the core's own git variables, and without optional locks |
 | `internal/cards` | The cards: what an agent and the Operator may change on one, the archive, and the notes of an older booster that come in as cards; `disk.go` alone knows the files |
 | `internal/cardwork` | The cards with their work: In work and For you from a card's Task and its session, the cards of Tasks that have none, what a card in work refuses, and Send back |
+| `internal/sorter` | The sort of Inbox: when it runs, what the run is asked (`system.md`) and answers (`answer.schema.json`), and the proof of what is already built |
+| `internal/headless` | A headless, read-only run of Claude Code, as Ask about code and the sort use it |
 | `internal/notes` | The form of a note, as the window's Notes and an older booster's file have it, and the prompt that an agent gets |
 | `internal/feed` | What is open now, the Projects, the sessions in them, the finished ones that keep a row, the cards and the results that wait, pushed at each change |
 | `internal/activity` | What the Activity feed needs and nothing else keeps: the sessions that ended and the moves of the request threads; and which finished sessions keep their row in the Agents tree |

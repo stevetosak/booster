@@ -17,7 +17,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/stevetosak/booster/internal/shellenv"
+	"github.com/stevetosak/booster/internal/headless"
 )
 
 // Quote is the code a thread is about.
@@ -113,36 +113,23 @@ const watchBuffer = 1024
 type Options struct {
 	// Program is Claude Code's program; "" for claude on the core's PATH.
 	Program string
-	// Env is the runs' environment, the login shell's; the variables of the
-	// terminal or agent session the core runs in are removed from it.
+	// Env is the runs' environment, the login shell's; headless.Env says what
+	// is removed from it.
 	Env []string
 	// Idle is how long a run waits for a follow-up; 0 for ten minutes.
 	Idle time.Duration
 	// Choice gives the model and the effort of a run that starts now; nil,
 	// or an empty field, for Opus at medium effort.
-	Choice func() Choice
-}
-
-// Choice is the model and the effort of a run, as Claude Code's --model and
-// --effort name them.
-type Choice struct {
-	Model  string
-	Effort string
+	Choice func() headless.Choice
 }
 
 // choice is the Choice of a run that starts now, with the defaults filled in.
-func (o Options) choice() Choice {
-	var c Choice
+func (o Options) choice() headless.Choice {
+	var c headless.Choice
 	if o.Choice != nil {
 		c = o.Choice()
 	}
-	if c.Model == "" {
-		c.Model = "opus"
-	}
-	if c.Effort == "" {
-		c.Effort = "medium"
-	}
-	return c
+	return c.Or(headless.Choice{Model: "opus", Effort: "medium"})
 }
 
 // Asker holds the threads of the checkouts, by their folder.
@@ -172,13 +159,13 @@ type watcher struct{ events chan Event }
 // New returns an Asker.
 func New(opts Options) *Asker {
 	if opts.Program == "" {
-		opts.Program = "claude"
+		opts.Program = headless.Program
 	}
 	if opts.Idle == 0 {
 		opts.Idle = idle
 	}
 	return &Asker{
-		program: opts.Program, env: shellenv.WithoutIdentity(opts.Env), idle: opts.Idle, opts: opts,
+		program: opts.Program, env: headless.Env(opts.Env), idle: opts.Idle, opts: opts,
 		threads: map[string]*thread{}, watchers: map[string]map[*watcher]struct{}{},
 	}
 }

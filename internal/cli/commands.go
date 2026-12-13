@@ -29,6 +29,7 @@ import (
 	"github.com/stevetosak/booster/internal/desktop"
 	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/gitcli"
+	"github.com/stevetosak/booster/internal/headless"
 	"github.com/stevetosak/booster/internal/instance"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/keeper"
@@ -41,6 +42,7 @@ import (
 	"github.com/stevetosak/booster/internal/session/ptyhost"
 	"github.com/stevetosak/booster/internal/settings"
 	"github.com/stevetosak/booster/internal/shellenv"
+	"github.com/stevetosak/booster/internal/sorter"
 	"github.com/stevetosak/booster/internal/theme"
 	"github.com/stevetosak/booster/internal/transcript"
 	"github.com/stevetosak/booster/internal/window"
@@ -84,6 +86,7 @@ func runWindow(e env, args []string) error {
 func runCore(e env, args []string) error {
 	flags := flag.NewFlagSet("core", flag.ContinueOnError)
 	nudge := flags.Bool("nudge", e.inst.Name == instance.Main, "nudge the kalfa Agents that have not taken a request when the Overview is read (default: in the main instance only)")
+	sortAfter := flags.Duration("sort-after", sortAfter(e.inst), "how long after the last new note an agent sorts Inbox by itself, 0 for never (default: 5m in the main instance, never in any other, since each sort takes some of the Operator's Claude plan)")
 	if err := parse(flags, args); err != nil {
 		return err
 	}
@@ -107,7 +110,11 @@ func runCore(e env, args []string) error {
 	projects := project.NewRegistry(filepath.Join(config, "projects.json"))
 	var host *ptyhost.Host // the feed reads it once it runs
 	var feeds *feed.Feed
-	kept := cards.New(state, func() { feeds.Changed() })
+	var sorts *sorter.Sorter
+	kept := cards.New(state, func() {
+		feeds.Changed()
+		sorts.Changed()
+	})
 	recents, err := recent.Open(filepath.Join(state, "recent.json"))
 	if err != nil {
 		return err
@@ -126,6 +133,18 @@ func runCore(e env, args []string) error {
 		return err
 	}
 	defer themes.Close()
+	sorts = sorter.New(sorter.Options{
+		Cards:    kept,
+		Projects: projects.Overview,
+		After:    *sortAfter,
+		On:       func() bool { return settings.Get[bool](prefs, "inbox.sort") },
+		Choice: func() headless.Choice {
+			return headless.Choice{Model: settings.Get[string](prefs, "inbox.sortModel"), Effort: settings.Get[string](prefs, "inbox.sortEffort")}
+		},
+		Env:      environ,
+		Dir:      e.paths().Sort,
+		OnChange: func() { feeds.Changed() },
+	})
 	past, err := activity.Open(filepath.Join(state, "activity.json"))
 	if err != nil {
 		return err
@@ -144,7 +163,7 @@ func runCore(e env, args []string) error {
 		Past:     past,
 	})
 	deck := cardwork.New(kept, cardwork.Sources{Sessions: live, Projects: projects.Overview, Tasks: tasks.Tasks})
-	feeds = feed.New(feed.Sources{Sessions: live, Finished: past.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, Notes: deck.Notes, Results: waiting.Waiting, Limits: func() *agentwork.Limits { return host.Limits() }})
+	feeds = feed.New(feed.Sources{Sessions: live, Finished: past.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, Sort: sorts.State, Notes: deck.Notes, Results: waiting.Waiting, Limits: func() *agentwork.Limits { return host.Limits() }})
 	var keep *keeper.Keeper // set before the first program starts
 	var notifications *desktop.Notifications
 	notifications = desktop.New(e.inst.AppName(), func(about attention.Subject) {
@@ -195,6 +214,7 @@ func runCore(e env, args []string) error {
 		Keeper:     keep,
 		Feed:       feeds,
 		Cards:      deck,
+		Sorter:     sorts,
 		Results:    waiting,
 		Past:       past,
 		Recent:     recents,
@@ -204,8 +224,8 @@ func runCore(e env, args []string) error {
 		Focus:      watcher.Focus,
 		PageOrigin: window.PageOrigin,
 		Servers:    lsp.NewPool(lsp.Languages(), environ),
-		Asker: ask.New(ask.Options{Env: environ, Choice: func() ask.Choice {
-			return ask.Choice{Model: settings.Get[string](prefs, "ask.model"), Effort: settings.Get[string](prefs, "ask.effort")}
+		Asker: ask.New(ask.Options{Env: environ, Choice: func() headless.Choice {
+			return headless.Choice{Model: settings.Get[string](prefs, "ask.model"), Effort: settings.Get[string](prefs, "ask.effort")}
 		}}),
 		Transcripts: transcript.New(environ),
 	})
@@ -239,14 +259,46 @@ func runCore(e env, args []string) error {
 	go keep.Run(ctx) // after Restore, which says which main sessions could not start
 	go watcher.Run(ctx, views)
 	go deck.Run(ctx)
+	sorted := make(chan struct{})
+	go func() {
+		defer close(sorted)
+		sorts.Run(ctx)
+	}()
+	go follow(ctx, prefs, sorts.Changed)
 	go notifications.Run(ctx)
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
 	go func() { <-sig; srv.Stop() }()
 	log.Printf("core %d (instance %s) listening: %s", os.Getpid(), e.inst.Name, srv)
 	srv.Serve()
+	stop()
+	<-sorted // a sort that runs ends with the core
 	log.Printf("core %d stopped", os.Getpid())
 	return nil
+}
+
+// sortAfter is how long after the last new note an instance sorts Inbox by
+// itself. Another instance than the main one is for a test of booster, often
+// with copied notes, and must not spend the Operator's Claude plan on them.
+func sortAfter(inst instance.Instance) time.Duration {
+	if inst.Name != instance.Main {
+		return 0
+	}
+	return sorter.After
+}
+
+// follow calls changed after each change of the settings until ctx ends.
+func follow(ctx context.Context, prefs *settings.Store, changed func()) {
+	states, stop := prefs.Subscribe()
+	defer stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-states:
+			changed()
+		}
+	}
 }
 
 // registry reads kalfa's Agent registry for the keeper and logs the faults

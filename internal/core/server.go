@@ -37,6 +37,7 @@ import (
 	"github.com/stevetosak/booster/internal/results"
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/settings"
+	"github.com/stevetosak/booster/internal/sorter"
 	"github.com/stevetosak/booster/internal/theme"
 	"github.com/stevetosak/booster/internal/transcript"
 )
@@ -51,9 +52,11 @@ type Config struct {
 	Projects *project.Registry
 	Board    *board.Board
 	// Keeper starts the main session of an Agent that the Operator opens.
-	Keeper  *keeper.Keeper
-	Feed    *feed.Feed
-	Cards   *cardwork.Deck
+	Keeper *keeper.Keeper
+	Feed   *feed.Feed
+	Cards  *cardwork.Deck
+	// Sorter sorts Inbox.
+	Sorter  *sorter.Sorter
 	Results *results.Store
 	// Past has the finished sessions whose row stays in the Agents tree, as the
 	// Board's does; nil for none.
@@ -89,6 +92,7 @@ type Server struct {
 	keeper   *keeper.Keeper
 	feed     *feed.Feed
 	cards    *cardwork.Deck
+	sorter   *sorter.Sorter
 	results  *results.Store
 	past     *activity.Log
 	recent   *recent.Store
@@ -164,7 +168,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 		return nil, err
 	}
 	s := &Server{
-		backend: cfg.Backend, projects: cfg.Projects, board: cfg.Board, keeper: cfg.Keeper, feed: cfg.Feed, cards: cfg.Cards, results: cfg.Results, past: cmp.Or(cfg.Past, &activity.Log{}), recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p,
+		backend: cfg.Backend, projects: cfg.Projects, board: cfg.Board, keeper: cfg.Keeper, feed: cfg.Feed, cards: cfg.Cards, sorter: cfg.Sorter, results: cfg.Results, past: cmp.Or(cfg.Past, &activity.Log{}), recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p,
 		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})), transcripts: cmp.Or(cfg.Transcripts, transcript.New(os.Environ())),
 		token: hex.EncodeToString(tok), lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
 	}
@@ -390,7 +394,7 @@ func (s *Server) reply(w http.ResponseWriter, err error, v any) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	case errors.Is(err, errOperator), errors.Is(err, cards.ErrYours):
 		http.Error(w, err.Error(), http.StatusForbidden)
-	case errors.Is(err, project.ErrConflict), errors.Is(err, cards.ErrClosed), errors.Is(err, cardwork.ErrBegun), errors.Is(err, cardwork.ErrMade), errors.Is(err, cardwork.ErrNoResult), errors.Is(err, notes.ErrSent), errors.Is(err, notes.ErrDone), errors.Is(err, settings.ErrFaulty), errors.Is(err, session.ErrQueueFull),
+	case errors.Is(err, project.ErrConflict), errors.Is(err, cards.ErrClosed), errors.Is(err, cardwork.ErrBegun), errors.Is(err, cardwork.ErrMade), errors.Is(err, cardwork.ErrNoResult), errors.Is(err, sorter.ErrRunning), errors.Is(err, sorter.ErrNothing), errors.Is(err, notes.ErrSent), errors.Is(err, notes.ErrDone), errors.Is(err, settings.ErrFaulty), errors.Is(err, session.ErrQueueFull),
 		errors.Is(err, session.ErrNoneWaits), errors.Is(err, session.ErrDraft), errors.Is(err, session.ErrNoInput):
 		http.Error(w, err.Error(), http.StatusConflict)
 	case err != nil:

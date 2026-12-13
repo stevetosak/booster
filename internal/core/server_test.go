@@ -29,6 +29,7 @@ import (
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/session/ptyhost"
 	"github.com/stevetosak/booster/internal/settings"
+	"github.com/stevetosak/booster/internal/sorter"
 	"github.com/stevetosak/booster/internal/theme"
 )
 
@@ -109,13 +110,16 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 		t.Fatal(err)
 	}
 	t.Cleanup(themes.Close)
-	f := feed.New(feed.Sources{Sessions: host.List, Finished: past.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, Notes: deck.Notes, Results: waiting.Waiting, Limits: host.Limits})
+	// Its Claude Code is a program that fails, and it sorts only when asked to.
+	sorts := sorter.New(sorter.Options{Cards: kept, Projects: projects.Overview, Program: "false", Env: os.Environ(), Dir: p.Sort, OnChange: func() { changed() }})
+	f := feed.New(feed.Sources{Sessions: host.List, Finished: past.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, Sort: sorts.State, Notes: deck.Notes, Results: waiting.Waiting, Limits: host.Limits})
 	changed = f.Changed
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	go f.Run(ctx)
+	go sorts.Run(ctx)
 	cfg := Config{
-		Paths: p, Backend: host, PageOrigin: testOrigin, Projects: projects, Feed: f, Cards: deck, Results: waiting, Past: past, Recent: recents, Settings: prefs, Themes: themes, ConfigDir: dir, Focus: focus,
+		Paths: p, Backend: host, PageOrigin: testOrigin, Projects: projects, Feed: f, Cards: deck, Sorter: sorts, Results: waiting, Past: past, Recent: recents, Settings: prefs, Themes: themes, ConfigDir: dir, Focus: focus,
 		Board: tasks,
 	}
 	for _, change := range set {

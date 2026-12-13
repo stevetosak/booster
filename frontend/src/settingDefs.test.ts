@@ -5,20 +5,23 @@ import { groupOnScreen, groupsOf, isSet, matches, parseNumber, parseText, readSc
 const defs = readSchema(schema);
 const def = (key: string) => defs.find((d) => d.key === key)!;
 
-test("the shipped schema gives the ten settings in its order, with their controls", () => {
+test("the shipped schema gives the thirteen settings in its order, with their controls", () => {
   expect(defs.map((d) => [d.key, d.control])).toEqual([
     ["theme", "theme"],
     ["layout", "layout"],
     ["sessions.kind", "choice"],
     ["ask.model", "choice"],
     ["ask.effort", "choice"],
+    ["inbox.sort", "switch"],
+    ["inbox.sortModel", "choice"],
+    ["inbox.sortEffort", "choice"],
     ["files.writtenOrder", "switch"],
     ["editor.autosave", "switch"],
     ["languageServers.idleMinutes", "number"],
     ["terminal.fontSize", "number"],
     ["terminal.scrollback", "number"],
   ]);
-  expect(groupsOf(defs)).toEqual(["Appearance", "Layout", "Agents", "Ask about code", "Files", "Editor", "Terminal"]);
+  expect(groupsOf(defs)).toEqual(["Appearance", "Layout", "Agents", "Ask about code", "Inbox", "Files", "Editor", "Terminal"]);
   expect(def("sessions.kind").choices).toEqual([
     { value: "claude", label: "Claude Code" },
     { value: "pi", label: "pi" },

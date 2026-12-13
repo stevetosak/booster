@@ -64,6 +64,10 @@ func (s *Server) cardRoutes(mux *http.ServeMux) {
 	route("POST /api/cards/{id}/links", s.handleLinkCard)
 
 	operators("POST /api/cards", s.handleAddCard)
+	// Sort them now; the feed tells how it goes.
+	operators("POST /api/cards/sort", func(w http.ResponseWriter, r *http.Request) {
+		s.reply(w, s.sorter.Now(), nil)
+	})
 	operators("PUT /api/cards/{id}", s.handleEditCard)
 	operators("DELETE /api/cards/{id}", func(w http.ResponseWriter, r *http.Request) {
 		s.reply(w, s.cards.Delete(r.PathValue("id")), nil)

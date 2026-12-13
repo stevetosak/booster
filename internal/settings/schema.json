@@ -82,6 +82,46 @@
       "default": "medium",
       "x-group": "Ask about code"
     },
+    "inbox.sort": {
+      "title": "Sort Inbox on its own",
+      "description": "Five minutes after your last new note an agent puts the new cards in topics, gives them a title and marks what is there twice or built already. It only reads, and starts no work; each sort takes a little of your Claude plan. Off: Inbox is sorted only when you ask for it.",
+      "type": "boolean",
+      "default": true,
+      "x-group": "Inbox"
+    },
+    "inbox.sortModel": {
+      "title": "Model",
+      "description": "The model of the sort's read-only run, as Claude Code's --model names it.",
+      "type": "string",
+      "enum": [
+        "opus",
+        "sonnet",
+        "fable",
+        "haiku"
+      ],
+      "enumItemLabels": [
+        "Opus",
+        "Sonnet",
+        "Fable",
+        "Haiku"
+      ],
+      "default": "sonnet",
+      "x-group": "Inbox"
+    },
+    "inbox.sortEffort": {
+      "title": "Effort",
+      "description": "How long the sort thinks before it answers, as Claude Code's --effort names it.",
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "default": "medium",
+      "x-group": "Inbox"
+    },
     "files.writtenOrder": {
       "title": "Written order at the start",
       "description": "Files and Changes open with the order of the writes shown: the files that a session wrote have numbers, 1 for the first, and the others are dimmed. The switch in their headers changes it for the window.",
