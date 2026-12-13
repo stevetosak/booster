@@ -63,6 +63,8 @@ function inventedWork() {
     project("tally", { plans: [plan("plan-import", "Tally reads a bank's export", 0, 6, "", "proposed")], tasks: [open("perf-first-second", at(13, "10:39"), "Tally opens in half a second", "Measure on the oldest phone"), ...closed([[10, "feat-three-second-entry"]])] }),
     project("fieldnotes", { tasks: closed([[13, "feat-search-years"], [3, "feat-one-tap"]]), deferred: [item("d-3", "Speak a note")] }),
     project("atlas", { plans: [plan("plan-offline", "Maps with no network", 1, 6, "How large the island is")], tasks: [open("feat-small-tiles", at(13, "10:16"), "Smaller tiles for old phones", "The oldest test phone"), ...closed([[8, "feat-island-names"]])] }),
+    project("shop-docs"),
+    project("shop-net"),
     project("orchard"),
     project("sketchbook"),
   ];
