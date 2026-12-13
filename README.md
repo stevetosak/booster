@@ -406,7 +406,9 @@ signature names the exact build, so after an update macOS may ask again whether
 booster may read a folder such as Documents. `make install` replaces the whole
 app, and the command is a small script, since a program started through a link
 does not know that it is in an app. CI builds, installs and opens it on macOS 26
-on Apple silicon; other versions are not tested.
+on Apple silicon; other versions are not tested. The check
+(`packaging/macos/check-app.sh`) presses real keys, clicks a notification and
+quits with Cmd+Q, and is for a Mac where booster was never used.
 
 What differs from Linux:
 
@@ -421,9 +423,18 @@ What differs from Linux:
   folders.
 - The `PATH` of the sessions is the login shell's, as for any core that no
   terminal started, so `claude`, `pi`, `kalfa` and `node` must be on it.
-- There are no desktop notifications yet; the window marks what waits. The keys
-  are those of Linux, with Ctrl. Cmd+Q ends the window without the save that
-  closing it does.
+- Cmd stands where Linux has Ctrl, and a Ctrl key goes to the program; the table
+  of the keys above has both. F4 and F7 need Fn on a keyboard whose top row sets
+  the brightness and the sound. Option and the mouse select text in a program
+  that takes the mouse itself, as Claude Code does, and Cmd and a click open a
+  link.
+- macOS asks once whether booster may show notifications, at the first start of
+  the core. Until the answer, and after a no, the status bar says "No
+  notifications", and a click there opens the settings that change it. They come
+  from the installed app only, not from a `make build`. The permission stays
+  after an update.
+- Cmd+Q, Quit in the Dock and a logout save the files with edits, as closing the
+  window does.
 - The watch of a folder opens each file in it, so a very large folder in the
   code room is shown but not watched, and `core.log` says so.
 
