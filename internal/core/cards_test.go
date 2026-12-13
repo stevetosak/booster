@@ -28,7 +28,7 @@ func addCard(t *testing.T, p Paths, req addCardRequest) cards.Card {
 // TestACardFromInboxToTheArchive: the window's way of one card through every
 // route, and what each wrong request gets.
 func TestACardFromInboxToTheArchive(t *testing.T) {
-	p, _, _ := notesCore(t)
+	p, _, _ := cardsCore(t)
 	c := addCard(t, p, addCardRequest{Project: "APP", Title: "The gate", Text: "which gate?", Context: "the Board"})
 	if c.Project != "app" || c.Column != cards.Inbox || c.Title != "The gate" || c.Notes[0].Context != "the Board" {
 		t.Fatalf("the card: %+v (the Project takes its registered name)", c)
@@ -103,7 +103,7 @@ func TestACardFromInboxToTheArchive(t *testing.T) {
 // shaped and linked. What is the Operator's is refused there by the core, also
 // for a program that does not use booster card.
 func TestWhatAnAgentMayDo(t *testing.T) {
-	p, _, _ := notesCore(t)
+	p, _, _ := cardsCore(t)
 	c := addCard(t, p, addCardRequest{Project: "app", Title: "Mine", Text: "the Operator's words"})
 	raw := addCard(t, p, addCardRequest{Project: "app", Text: "a raw note"})
 	path := "/api/cards/" + c.ID
@@ -129,13 +129,8 @@ func TestWhatAnAgentMayDo(t *testing.T) {
 		{"POST", path + "/shape", map[string]string{"title": "The agent's"}},
 		{"POST", path + "/shape", map[string]string{"topicName": "Another"}},
 		{"POST", path + "/shape", map[string]bool{"later": true}},
-		{"POST", "/api/notes", noteRequest{Project: "app", Text: "x"}},
-		{"PUT", "/api/notes/" + c.ID, noteRequest{Project: "app", Text: "other words"}},
-		{"DELETE", "/api/notes/" + c.ID, nil},
-		{"PUT", "/api/notes/" + c.ID + "/done", nil},
-		{"DELETE", "/api/notes/" + c.ID + "/done", nil},
-		{"POST", "/api/notes/send", sendNotesRequest{Notes: []string{c.ID}}},
-		{"POST", "/api/notes/start", startNotesRequest{Notes: []string{c.ID}}},
+		{"POST", "/api/cards/send", sendCardsRequest{Cards: []string{c.ID}}},
+		{"POST", "/api/cards/start", startCardsRequest{Cards: []string{c.ID}}},
 	} {
 		if code := call(t, p, r.method, r.path, r.in, nil); code != http.StatusForbidden {
 			t.Errorf("%s %s as an agent: %d, want 403", r.method, r.path, code)
@@ -182,14 +177,14 @@ func TestCardsArePrivate(t *testing.T) {
 	var logged bytes.Buffer
 	log.SetOutput(&logged)
 	t.Cleanup(func() { log.SetOutput(os.Stderr) })
-	p, srv, _ := notesCore(t)
+	p, srv, _ := cardsCore(t)
 	c := addCard(t, p, addCardRequest{Project: "app", Title: "quicksilver", Text: "quicksilver"})
 	info, err := ReadInfo(p)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, r := range []struct{ method, path, body string }{
-		{"GET", "/api/cards", ""}, {"GET", "/api/cards/archive", ""}, {"GET", "/api/topics", ""}, {"GET", "/api/notes", ""},
+		{"GET", "/api/cards", ""}, {"GET", "/api/cards/archive", ""}, {"GET", "/api/topics", ""},
 		{"GET", "/api/cards/" + c.ID, ""}, {"GET", "/api/cards/nope", ""}, {"PUT", "/api/cards/" + c.ID, `{"goal":"quicksilver"}`},
 		{"POST", "/api/cards/" + c.ID + "/shape", `{"goal":"other"}`}, {"PUT", "/api/cards/" + c.ID, `{"goal":quicksilver`},
 	} {
@@ -214,7 +209,7 @@ func TestCardsArePrivate(t *testing.T) {
 
 // TestAWindowHearsOfTheCards: a change comes with the next feed message.
 func TestAWindowHearsOfTheCards(t *testing.T) {
-	p, _, _ := notesCore(t)
+	p, _, _ := cardsCore(t)
 	info, err := ReadInfo(p)
 	if err != nil {
 		t.Fatal(err)

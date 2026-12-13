@@ -9,7 +9,7 @@ const marked: Partial<Card> = { mark: { kind: "duplicate", reason: "r" } };
 const ready: Partial<Card> = { column: "ready" };
 const work: Partial<Card> = { column: "work", work: { session: "a" } };
 const asks: Partial<Card> = { column: "you", work: { session: "a", question: { words: "asks", since } } };
-const result: Partial<Card> = { column: "you", work: { result: { at: since } } };
+const result: Partial<Card> = { column: "you", work: { result: { verdict: "holds", at: since } } };
 const done = closedAt(since);
 
 /** A key as "alt+shift+ArrowRight". */

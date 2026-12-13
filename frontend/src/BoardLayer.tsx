@@ -1,6 +1,6 @@
 import { Plus, Search, Undo2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { destinations, inboxGroups, isOpen, type CardGroup } from "./board";
+import { destinations, doneGroups, inboxGroups, isOpen, type CardGroup } from "./board";
 import { beside, type Arrow } from "./boardNav";
 import { ageEvery } from "./BoardPage";
 import { cardMenu, groupMenu, type Offer } from "./cardCommands";
@@ -101,7 +101,8 @@ function BoardDialog({ board, projects, dialog, onDismiss }: { board: BoardWays;
       return card ? <Menu label={`The card ${nameOf(card)}`} at={dialog} items={items(cardMenu(card), (c) => board.run(c, card))} onDismiss={onDismiss} /> : null;
     }
     case "groupMenu": {
-      const g = inboxGroups(source, state, new Date()).find((g): g is CardGroup => g.id === dialog.cardGroup);
+      const now = new Date();
+      const g = [...inboxGroups(source, state, now), ...doneGroups(source, state, now)].find((g): g is CardGroup => g.id === dialog.cardGroup);
       return g ? <Menu label={g.name} at={dialog} items={items(groupMenu(g, isOpen(g.id, state)), (c) => board.runGroup(c, g))} onDismiss={onDismiss} /> : null;
     }
     case "topics":

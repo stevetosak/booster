@@ -24,7 +24,7 @@ type Store struct {
 	onChange func()
 	now      func() time.Time
 
-	sending sync.Mutex // one send at a time, so that a note goes out once
+	sending sync.Mutex // one send at a time, so that a card goes out once
 
 	mu    sync.Mutex
 	state state

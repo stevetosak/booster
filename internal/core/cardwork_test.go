@@ -260,7 +260,7 @@ func TestAMadeCardOverHTTP(t *testing.T) {
 		t.Errorf("the card: %+v", got)
 	}
 	path := "/api/cards/" + url.PathEscape("task:app:feat-gate")
-	for _, r := range []struct{ method, path string }{{"GET", path}, {"PUT", path}, {"DELETE", path}, {"POST", path + "/place"}, {"POST", path + "/close"}, {"POST", path + "/back"}, {"POST", path + "/shape"}, {"POST", path + "/links"}, {"DELETE", path + "/mark"}, {"DELETE", "/api/notes/" + url.PathEscape("task:app:feat-gate")}} {
+	for _, r := range []struct{ method, path string }{{"GET", path}, {"PUT", path}, {"DELETE", path}, {"POST", path + "/place"}, {"POST", path + "/close"}, {"POST", path + "/back"}, {"POST", path + "/shape"}, {"POST", path + "/links"}, {"DELETE", path + "/mark"}} {
 		want := http.StatusConflict
 		if r.method == "GET" {
 			want = http.StatusOK

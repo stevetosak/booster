@@ -16,7 +16,7 @@ import (
 // TestSortThemNow: the window asks for a sort, and an agent on the socket does
 // not; the feed tells the window how it went.
 func TestSortThemNow(t *testing.T) {
-	p, _, _ := notesCore(t)
+	p, _, _ := cardsCore(t)
 	info, err := ReadInfo(p)
 	if err != nil {
 		t.Fatal(err)

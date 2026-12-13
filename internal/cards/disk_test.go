@@ -84,10 +84,21 @@ func TestTheFirstStartTakesEveryNote(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got := c.note()
-		if got.Text != n.Text || got.Project != n.Project || got.Context != n.Context || !got.Created.Equal(n.Created) || !sameTime(got.Done, n.Done) ||
-			(got.Sent == nil) != (n.Sent == nil) || got.Sent != nil && (got.Sent.Session != n.Sent.Session || got.Sent.Title != n.Sent.Title || !got.Sent.At.Equal(n.Sent.At)) {
-			t.Errorf("the note %+v came in as %+v", n, got)
+		first := c.Notes[0]
+		if len(c.Notes) != 1 || first.Text != n.Text || c.Project != n.Project || first.Context != n.Context || !first.Written.Equal(n.Created) {
+			t.Errorf("the note %+v came in as %+v", n, c)
+		}
+		switch end := c.Closed; {
+		case n.Sent != nil:
+			if end == nil || !end.At.Equal(n.Sent.At) || end.Session == nil || *end.Session != (Session{ID: n.Sent.Session, Title: n.Sent.Title}) {
+				t.Errorf("the sent note %+v is closed as %+v", n, end)
+			}
+		case n.Done != nil:
+			if end == nil || !end.At.Equal(*n.Done) {
+				t.Errorf("the done note %+v is closed as %+v", n, end)
+			}
+		case end != nil:
+			t.Errorf("the open note %+v is closed as %+v", n, end)
 		}
 	}
 	if c, _ := s.Get("a3"); c.Closed.How != Sent {
@@ -176,8 +187,8 @@ func TestTheArchive(t *testing.T) {
 	tick(inDone + time.Minute)
 	archived := map[string]string{open.ID: "board inbox", closed.ID: "archive done", gone.ID: "archive done"}
 	samePlaces(t, "after two weeks", s, archived)
-	if changes.Load() != before+1 || len(s.Notes()) != 1 {
-		t.Errorf("changes %d, notes %+v", changes.Load()-before, s.Notes())
+	if changes.Load() != before+1 || len(s.List()) != 1 {
+		t.Errorf("changes %d, cards %+v", changes.Load()-before, s.List())
 	}
 	next := again(t, s)
 	samePlaces(t, "after a restart", next, archived)

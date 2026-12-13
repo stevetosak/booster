@@ -193,6 +193,11 @@ export function App() {
   const cardSource = useMemo(() => boardSource(ui.feed, ui.group), [ui.feed, ui.group]);
   const measure = useCallback(() => pool.current!.measure(), []);
   const board = useBoard({ core, state: ui.board, source: cardSource, dispatch, size: measure, onTakenBack: takenBack });
+  const searches = ui.dialog?.kind === "everywhere";
+  const { readArchive } = board;
+  useEffect(() => {
+    if (searches) readArchive(); // Search Everywhere finds its cards too
+  }, [searches, readArchive]);
   const onSettings = ui.view === "settings";
   /** The files that Settings edits, and the one on the screen. */
   const config = useConfigRoom(core, onSettings, themes);

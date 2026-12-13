@@ -8,7 +8,6 @@ import (
 
 	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/cards"
-	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 )
@@ -332,27 +331,20 @@ func (d *Deck) Delete(id string) error {
 	return d.Store.Delete(id)
 }
 
-// EditNote, MarkDone and Send are what the window's Notes do with a card that
-// nobody works on.
-func (d *Deck) EditNote(id, project, text string) (notes.Note, error) {
-	if err := d.free(id); err != nil {
-		return notes.Note{}, err
-	}
-	return d.Store.EditNote(id, project, text)
-}
-
-func (d *Deck) MarkDone(id string) (notes.Note, error) {
-	if err := d.free(id); err != nil {
-		return notes.Note{}, err
-	}
-	return d.Store.MarkDone(id)
-}
-
-func (d *Deck) Send(ids []string, deliver func([]notes.Note) (notes.Sent, error)) ([]notes.Note, error) {
+// Send gives cards that nobody works on to deliver (see cards.Store.Send).
+func (d *Deck) Send(ids []string, deliver func([]cards.Card) (cards.Session, error)) ([]Card, error) {
 	for _, id := range ids {
 		if err := d.free(id); err != nil {
 			return nil, err
 		}
 	}
-	return d.Store.Send(ids, deliver)
+	sent, err := d.Store.Send(ids, deliver)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Card, len(sent))
+	for i, c := range sent {
+		out[i] = now{}.show(c) // a closed card needs none of the sources
+	}
+	return out, nil
 }
