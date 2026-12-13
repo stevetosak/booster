@@ -157,6 +157,9 @@ func (s *Store) Place(id string, p Place) (Card, error) {
 			return err
 		}
 		if p.Topic != nil || p.Later != nil {
+			if c.isTopic() {
+				return fmt.Errorf("%w: it is a whole topic, whose cards have their places in Inbox", ErrInvalid)
+			}
 			if err := st.group(c, p); err != nil {
 				return err
 			}
@@ -268,11 +271,15 @@ func (s *Store) SendBack(id, words string, to Session, of Task) (Card, error) {
 
 // Linked are the ids of the Tasks of a Project that an open card is tied to.
 func (s *Store) Linked(project string) []string {
+	return s.linked(project, func(Card) bool { return true })
+}
+
+func (s *Store) linked(project string, is func(Card) bool) []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var ids []string
 	for _, c := range s.state.board {
-		if c.Closed == nil && c.Task != nil && strings.EqualFold(c.Task.Project, project) {
+		if c.Closed == nil && c.Task != nil && strings.EqualFold(c.Task.Project, project) && is(c) {
 			ids = append(ids, c.Task.ID)
 		}
 	}
@@ -406,6 +413,10 @@ func (s *Store) Link(id string, l Links) (Card, error) {
 			if t.ID == "" {
 				c.Task = nil
 			}
+			if g, ok := st.starts.Given[id]; ok {
+				g.Begun = c.Task != nil
+				st.starts.Given[id] = g
+			}
 		}
 		if l.PullRequest != nil {
 			if err := checkAddress(*l.PullRequest); err != nil {
@@ -467,6 +478,9 @@ func (s *Store) changeOne(id string, edit func(*state) error) (Card, error) {
 	if err != nil {
 		return Card{}, err
 	}
+	if c, split := now.gone[id]; split {
+		return c, nil // as it was when it became its cards again
+	}
 	c, err := now.card(id)
 	if err != nil {
 		return Card{}, err
@@ -486,8 +500,12 @@ func (s *Store) changed(edit func(*state) error) (state, error) {
 	s.mu.Lock()
 	next, differs := s.state.clone(), false
 	err := edit(&next)
+	var gone map[string]Card
 	if err == nil {
+		next.splitTopics()
+		next.dropWaits()
 		next.archiveDue(s.now())
+		gone, next.gone = next.gone, nil
 		err = s.disk.save(s.state, next)
 	}
 	if err == nil {
@@ -498,5 +516,6 @@ func (s *Store) changed(edit func(*state) error) (state, error) {
 	if differs {
 		s.onChange()
 	}
+	next.gone = gone
 	return next, err
 }
