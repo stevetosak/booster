@@ -38,7 +38,7 @@ func TestACardIsSentOnlyWhenItArrives(t *testing.T) {
 	if _, err := s.Send([]string{c.ID}, func([]Card) (Session, error) { called = true; return Session{}, nil }); !errors.Is(err, ErrClosed) || called {
 		t.Errorf("a second Send = %v, delivered %v", err, called)
 	}
-	if _, err := s.PutBack(c.ID); err != nil {
+	if _, err := s.PutBack(c.ID, Back{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Send([]string{c.ID}, toSession("s")); err != nil {

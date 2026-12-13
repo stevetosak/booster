@@ -248,7 +248,11 @@ func TestAMarkWaitsForTheOperator(t *testing.T) {
 	if got := must(s.Close(built.ID, Closing{How: Built})); got.Archived == nil || got.Mark == nil || got.Closed.How != Built {
 		t.Errorf("a confirmed card goes straight to the archive: %+v", got)
 	}
-	if got := must(s.PutBack(built.ID)); got.Mark != nil || got.Column != Inbox || got.Archived != nil {
+	if got := must(s.PutBack(built.ID, Back{Mark: true})); got.Mark == nil || got.Column != Inbox || got.Archived != nil || slices.Contains(got.Yours, PartMark) {
+		t.Errorf("a confirmed card whose close is undone: %+v", got)
+	}
+	must(s.Close(built.ID, Closing{How: Built}))
+	if got := must(s.PutBack(built.ID, Back{})); got.Mark != nil || got.Column != Inbox || got.Archived != nil {
 		t.Errorf("a confirmed card that is put back: %+v", got)
 	}
 	if got := must(s.RefuseMark(twin.ID)); got.Mark != nil {
@@ -279,7 +283,7 @@ func TestCloseAndPutBack(t *testing.T) {
 			t.Errorf("Close as %q = %v", how, err)
 		}
 	}
-	if _, err := s.PutBack(c.ID); !errors.Is(err, ErrInvalid) {
+	if _, err := s.PutBack(c.ID, Back{}); !errors.Is(err, ErrInvalid) {
 		t.Errorf("PutBack of an open card = %v", err)
 	}
 	must(s.Link(c.ID, Links{Task: &Task{ID: "feat-gate"}}))
@@ -293,7 +297,7 @@ func TestCloseAndPutBack(t *testing.T) {
 	if _, err := s.Edit(c.ID, Edit{Text: new("x")}); !errors.Is(err, ErrClosed) {
 		t.Errorf("Edit of a closed card = %v", err)
 	}
-	if got := must(s.PutBack(c.ID)); got.Column != Inbox || got.Closed != nil || got.Approved != nil || got.Task == nil {
+	if got := must(s.PutBack(c.ID, Back{})); got.Column != Inbox || got.Closed != nil || got.Approved != nil || got.Task == nil {
 		t.Errorf("PutBack = %+v: it needs a new yes, and keeps its links", got)
 	}
 }

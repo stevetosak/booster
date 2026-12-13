@@ -94,7 +94,7 @@ func (s *state) follow(c *Card, n notes.Note, before, now takenNote) {
 	switch {
 	case sameTime(now.Closed, before.Closed):
 	case now.Closed == nil && c.Closed != nil:
-		_ = s.putBack(c.ID) // it is closed, so there is no fault
+		_ = s.putBack(c.ID, Back{}) // it is closed, so there is no fault
 	case now.Closed != nil && (c.Closed == nil || sameTime(&c.Closed.At, before.Closed)):
 		c.close(*closingOf(n))
 	}

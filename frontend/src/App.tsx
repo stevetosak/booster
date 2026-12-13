@@ -37,7 +37,7 @@ import { marksOf } from "./marks";
 import { checkoutName, neighbor, reachOf, shortDir, stateCounts, tabTitle, type Group } from "./model";
 import { NewSession } from "./NewSession";
 import { Menu, Overlay, type MenuItem, type Point } from "./popup";
-import { contextOf, isWritten, noDraft, projectFor, readDraft } from "./newNote";
+import { contextOf, isWritten, noDraft, projectFor, readDraft, type Draft } from "./newNote";
 import type { PlaceRowsProps } from "./PlaceRows";
 import { wails } from "./platform";
 import { TerminalPool } from "./pool";
@@ -149,7 +149,13 @@ export function App() {
   const [unreachable, setUnreachable] = useState("");
   const [attach, setAttach] = useState<Record<string, AttachState>>({});
   const [error, setError] = useState("");
-  const [draft, setDraft] = useState(() => readDraft(stored(draftKey)));
+  /** The note that is not saved yet. The box draws what is typed, and the window has nothing to draw for it. */
+  const draft = useRef<Draft | null>(null);
+  draft.current ??= readDraft(stored(draftKey));
+  const keepDraft = useCallback((d: Draft) => {
+    draft.current = d;
+    store(draftKey, isWritten(d) ? JSON.stringify(d) : "");
+  }, []);
   /** The terminals and the editor draw themselves in elements that outlive a region's fault. */
   const [terminals] = useState(() => keptElement("terminals"));
   const [editorHost] = useState(() => keptElement("monaco"));
@@ -187,9 +193,10 @@ export function App() {
   const onBoard = ui.view === "board";
   /** An undone note is in the note box again, with a draft that began since. */
   const takenBack = useCallback((note: NewNote) => {
-    setDraft((d) => (isWritten(d) ? { ...note, title: note.title || d.title, text: [note.text, d.text].filter(Boolean).join("\n\n") } : note));
+    const d = draft.current!;
+    keepDraft(isWritten(d) ? { ...note, title: note.title || d.title, text: [note.text, d.text].filter(Boolean).join("\n\n") } : note);
     dispatch({ type: "dialog", dialog: { kind: "note" } });
-  }, []);
+  }, [keepDraft]);
   const cardSource = useMemo(() => boardSource(ui.feed, ui.group), [ui.feed, ui.group]);
   const measure = useCallback(() => pool.current!.measure(), []);
   const board = useBoard({ core, state: ui.board, source: cardSource, dispatch, size: measure, onTakenBack: takenBack });
@@ -274,8 +281,6 @@ export function App() {
   const inShells = useRef(false);
   /** The scrollback search of the shown shell is open. */
   const [shellSearch, setShellSearch] = useState(false);
-
-  useEffect(() => store(draftKey, isWritten(draft) ? JSON.stringify(draft) : ""), [draft]);
 
   useEffect(() => {
     const e = new Events(core, {
@@ -583,11 +588,12 @@ export function App() {
     const place = codePlace(ui);
     const path = place && code.checkout()?.active;
     const file = place && path ? { path, dir: place.dir } : undefined;
-    setDraft((d) =>
-      isWritten(d) ? d : { ...noDraft, project: projectFor((ui.view === "board" && ui.board.project) || ui.group, stored(noteProjectKey), ui.feed?.projects ?? []), context: contextOf(ui.view, shownSession(ui), params.home, file) },
-    );
+    if (!isWritten(draft.current!)) {
+      const about = (ui.view === "board" && ui.board.project) || ui.group;
+      keepDraft({ ...noDraft, project: projectFor(about, stored(noteProjectKey), ui.feed?.projects ?? []), context: contextOf(ui.view, shownSession(ui), params.home, file) });
+    }
     dispatch({ type: "dialog", dialog: { kind: "note" } });
-  }, [ui, code]);
+  }, [ui, code, keepDraft]);
 
   /** Closes a file's tab once its edits are saved; one whose edits cannot be saved asks first. */
   const closeFile = useCallback(
@@ -1527,17 +1533,17 @@ export function App() {
         )}
         {dialog?.kind === "note" && (
           <NoteDialog
-            initial={draft}
+            initial={draft.current}
             projects={projectNames}
-            onChange={(d) => setDraft((old) => ({ ...old, ...d }))}
+            onChange={(d) => keepDraft({ ...draft.current!, ...d })}
             onSave={(d) => {
-              const saved = { ...draft, ...d };
+              const saved = { ...draft.current!, ...d };
               dismiss();
-              setDraft(noDraft);
+              keepDraft(noDraft);
               store(noteProjectKey, d.project);
               attempt(
                 board.add(saved).catch((e: unknown) => {
-                  setDraft(saved); // nothing is lost
+                  keepDraft(saved); // nothing is lost
                   throw e;
                 }),
               );

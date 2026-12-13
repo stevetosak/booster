@@ -150,7 +150,8 @@ export function useBoard({ core, state, source, dispatch, size, onTakenBack }: P
   }, []);
 
   const focus = useCallback(() => {
-    const key = now.current.at;
+    const { at: key, renames } = now.current;
+    if (renames) return; // the menu that opened the topic's name closes, and its field has the keys
     const held = key && root.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`);
     (sheet.current ?? (held || root.current))?.focus({ preventScroll: true });
   }, []);
@@ -197,7 +198,7 @@ export function useBoard({ core, state, source, dispatch, size, onTakenBack }: P
       if (done.length > 0) {
         const was = list.slice(0, done.length);
         keepUndo(async () => {
-          for (const s of stepsBack(was, done, ready)) await ("place" in s ? core.placeCard(s.card, s.place) : core.putCardBack(s.card));
+          for (const s of stepsBack(was, done, ready)) await ("place" in s ? core.placeCard(s.card, s.place) : core.putCardBack(s.card, true));
           await after.undone?.();
           goTo(was[0].id, byKeys.current);
           land(was.map((c) => c.id));

@@ -45,9 +45,17 @@ function useKeysOnCards({ at, takeKeys, root, state }: BoardWays, covered: boole
   const had = useRef(false);
   useEffect(() => {
     const onFocus = (ev: FocusEvent) => (had.current = !!(ev.target as Element).closest?.(".board-place, .board-sheet, .cards-tool"));
+    // The card that the last command named may never show, as in a closed group: the next key or click goes on from where the keys are.
+    const onNext = () => (takeKeys.current = false);
     window.addEventListener("focusin", onFocus);
-    return () => window.removeEventListener("focusin", onFocus);
-  }, []);
+    window.addEventListener("keydown", onNext, true);
+    window.addEventListener("pointerdown", onNext, true);
+    return () => {
+      window.removeEventListener("focusin", onFocus);
+      window.removeEventListener("keydown", onNext, true);
+      window.removeEventListener("pointerdown", onNext, true);
+    };
+  }, [takeKeys]);
   useLayoutEffect(() => {
     if (covered || state.open) return;
     const lost = had.current && document.activeElement === document.body;

@@ -199,7 +199,7 @@ func TestTheArchive(t *testing.T) {
 	if err := next.Delete(gone.ID); err != nil {
 		t.Fatal(err)
 	}
-	if back := must(next.PutBack(closed.ID)); back.Column != Inbox || back.Archived != nil || back.PullRequest == "" || back.Notes[0].Text != "closed" {
+	if back := must(next.PutBack(closed.ID, Back{})); back.Column != Inbox || back.Archived != nil || back.PullRequest == "" || back.Notes[0].Text != "closed" {
 		t.Errorf("PutBack = %+v", back)
 	}
 	after := map[string]string{open.ID: "board inbox", closed.ID: "board inbox"}
@@ -225,8 +225,8 @@ func TestAStopBetweenTwoWrites(t *testing.T) {
 	every := []string{"a1", "a2", "a3", "a4"}
 	for name, do := range map[string]func(*Store) error{
 		"the move to the archive": func(s *Store) error { later(s, inDone+time.Hour); return s.change(func(*state) error { return nil }) },
-		"put back":                func(s *Store) error { _, err := s.PutBack("a4"); return err },
-		"put back, and a move":    func(s *Store) error { later(s, inDone+time.Hour); _, err := s.PutBack("a4"); return err },
+		"put back":                func(s *Store) error { _, err := s.PutBack("a4", Back{}); return err },
+		"put back, and a move":    func(s *Store) error { later(s, inDone+time.Hour); _, err := s.PutBack("a4", Back{}); return err },
 	} {
 		for writes := range 3 {
 			dir := t.TempDir()
@@ -281,7 +281,7 @@ func TestAStopBetweenTwoWrites(t *testing.T) {
 func TestADeletedCardStaysDeleted(t *testing.T) {
 	for name, move := range map[string]func(*Store, string){
 		"to the archive":   func(s *Store, _ string) { later(s, inDone+time.Hour); _ = s.change(func(*state) error { return nil }) },
-		"from the archive": func(s *Store, id string) { _, _ = s.PutBack(id) },
+		"from the archive": func(s *Store, id string) { _, _ = s.PutBack(id, Back{}) },
 	} {
 		for writes := range 3 {
 			s, _ := newStore(t)

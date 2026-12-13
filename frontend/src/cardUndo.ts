@@ -7,8 +7,7 @@ export type BackStep = { card: string; place: CardPlace } | { card: string; putB
 /**
  * What takes cards from where they are now to where they were: was has each as
  * it was, with the order of Ready then. A card that was closed is put back
- * first. An agent's mark on it does not come back, since the core takes a card
- * that is put back for one whose mark was wrong.
+ * first, with the mark that an agent gave it.
  */
 export function stepsBack(was: readonly Card[], now: readonly Card[], ready: readonly string[]): BackStep[] {
   const steps: BackStep[] = [];

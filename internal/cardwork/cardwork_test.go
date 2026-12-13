@@ -450,7 +450,7 @@ func TestATaskWithNoCardShowsAsOne(t *testing.T) {
 		"close":       second(w.Close(c.ID, cards.Closing{})),
 		"accept":      second(w.Close(c.ID, cards.Closing{How: cards.Accepted})),
 		"send back":   second(w.SendBack(c.ID, "more", nil)),
-		"put back":    second(w.PutBack(c.ID)),
+		"put back":    second(w.PutBack(c.ID, cards.Back{})),
 		"refuse mark": second(w.RefuseMark(c.ID)),
 		"delete":      w.Delete(c.ID),
 		"send":        second(w.Send([]string{c.ID}, nil)),

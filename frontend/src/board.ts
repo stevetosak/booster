@@ -175,7 +175,7 @@ export function aboutColumn(src: BoardSource, column: Column, list: readonly Car
       case "you":
         return [some(list.filter((c) => c.work?.question).length, "question", "questions"), some(list.filter((c) => c.work?.result).length, "result", "results")];
       case "done":
-        return [list.length > 0 && "14 days, then the archive"];
+        return [list.length > 0 && "14 days"];
     }
   };
   return words().filter(Boolean).join(", ");
@@ -232,6 +232,8 @@ export const firstBoard: BoardState = { ...noFilter, inbox: null, done: "today",
 
 /** The archive's row in Done. */
 export const archiveGroup = "archive";
+/** The row of one Project in the archive. */
+export const shelfGroup = (project: string) => `shelf:${project}`;
 const inDone: readonly string[] = ["today", "week", "before", archiveGroup];
 
 /** With a filter each group with a hit is open, or closed where they would not fit, and a click turns one over; with none, one group is. */
@@ -321,6 +323,20 @@ export function nextTo(ids: readonly string[], src: BoardSource, state: BoardSta
   const at = groups.findIndex((g) => g.cards.some((x) => x.id === c.id));
   const near = groups[at + 1] ?? groups[at - 1];
   return beside(groups[at]?.cards ?? []) ?? (near ? (near.kind === "alone" ? near.id : rowKey(near.id)) : null);
+}
+
+/** The cards and the rows on the screen, by their keys: where the arrow keys stop. */
+export function stopsOf(src: BoardSource, state: BoardState, archive: readonly Card[] | null, now: Date): string[] {
+  const ids = (cards: readonly Card[]) => cards.map((c) => c.id);
+  const shown = (g: CardGroup) => (g.kind === "alone" ? [g.id] : [rowKey(g.id), ...(isOpen(g.id, state) ? ids(g.cards) : [])]);
+  const shelves = archive && isOpen(archiveGroup, state) ? archiveShelves(archive, state, src.topics) : [];
+  return [
+    ...inboxGroups(src, state, now).flatMap(shown),
+    ...(["ready", "work", "you"] as const).flatMap((id) => ids(inColumn(src, id, state))),
+    ...doneGroups(src, state, now).flatMap(shown),
+    rowKey(archiveGroup),
+    ...shelves.flatMap((s) => [rowKey(shelfGroup(s.project)), ...(isFiltered(state) || state.shelf === s.project ? s.topics.flatMap((t) => ids(t.cards)) : [])]),
+  ];
 }
 
 /** Where cards of Inbox can go: the topics, on their own, and Later; not where all of them stand. */

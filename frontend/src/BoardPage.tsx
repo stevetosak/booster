@@ -1,6 +1,6 @@
 import { ArrowRight, Folder, Hourglass, Search, SendHorizontal, SquarePlus, X } from "lucide-react";
 import { useCallback, useMemo, useRef, type KeyboardEvent, type MouseEvent } from "react";
-import { archiveGroup, chips, doneGroups, inboxGroups, isOpen, rowKey, type CardGroup } from "./board";
+import { archiveGroup, chips, doneGroups, inboxGroups, isOpen, rowKey, shelfGroup, stopsOf, type CardGroup } from "./board";
 import { beside, isArrow, type Arrow, type Box } from "./boardNav";
 import { Chips, DoneColumn, InboxColumn, PlainColumn, type BoardOf } from "./BoardParts";
 import { asksMenu, asksMove, cardKey, groupKey, groupMenu, type CardCommand, type GroupCommand } from "./cardCommands";
@@ -43,12 +43,15 @@ export function BoardPage({ board, sessions, home, covered, onNew, onProjects }:
   const hover = useHoverCard(root);
   const glance = useRef<HTMLElement>(null);
   const cards = useMemo(() => [...source.cards, ...(board.archive ?? [])], [source.cards, board.archive]);
-  const of: BoardOf = { board, cards, sessions, home, now, project: state.project, picked: state.picked, open: state.open, landed: board.landed, at: board.at };
+  // The Tab key comes to the card or the row that had the keys last, or to the first one.
+  const stopsNow = stopsOf(source, state, board.archive, now);
+  const stop = board.at && stopsNow.includes(board.at) ? board.at : stopsNow[0];
+  const of: BoardOf = { board, cards, sessions, home, now, project: state.project, picked: state.picked, open: state.open, landed: board.landed, at: stop };
 
   const groupAt = useCallback((id: string): CardGroup | undefined => [...inboxGroups(source, state, new Date()), ...doneGroups(source, state, new Date())].find((g) => g.id === id), [source, state]);
 
   const flip = (id: string) => {
-    if (id.startsWith("shelf:")) return board.change({ do: "shelf", project: id.slice("shelf:".length) });
+    if (id.startsWith(shelfGroup(""))) return board.change({ do: "shelf", project: id.slice(shelfGroup("").length) });
     const g = groupAt(id);
     if (g) board.runGroup("flip", g);
     else if (id === archiveGroup) board.change({ do: "flip", group: id });

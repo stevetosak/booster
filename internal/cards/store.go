@@ -288,8 +288,8 @@ func (s *Store) eachLinked(project string, fn func(Card)) {
 }
 
 // PutBack takes a closed card out of Done or the archive, into Inbox.
-func (s *Store) PutBack(id string) (Card, error) {
-	return s.changeOne(id, func(st *state) error { return st.putBack(id) })
+func (s *Store) PutBack(id string, b Back) (Card, error) {
+	return s.changeOne(id, func(st *state) error { return st.putBack(id, b) })
 }
 
 // RefuseMark takes an agent's mark away; no agent marks the card again.

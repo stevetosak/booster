@@ -838,9 +838,9 @@ export class Core {
     return this.call("POST", cardPath(id, "close"), { how });
   }
 
-  /** Puts a closed card back in Inbox, also one from the archive. */
-  putCardBack(id: string): Promise<Card> {
-    return this.call("POST", cardPath(id, "back"));
+  /** Puts a closed card back in Inbox, also one from the archive. With mark, as an Undo does it, what an agent found waits again; without it the mark was wrong. */
+  putCardBack(id: string, mark = false): Promise<Card> {
+    return this.call("POST", cardPath(id, "back"), { mark });
   }
 
   /** Takes away what an agent marked a card as; no agent marks it again. */

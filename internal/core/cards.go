@@ -120,8 +120,7 @@ func (s *Server) cardRoutes(mux *http.ServeMux) {
 	})
 	operators("POST /api/cards/{id}/sendback", s.handleSendBack)
 	operators("POST /api/cards/{id}/back", func(w http.ResponseWriter, r *http.Request) {
-		c, err := s.cards.PutBack(r.PathValue("id"))
-		s.reply(w, err, c)
+		changeCard(s, w, r, s.cards.PutBack)
 	})
 	operators("DELETE /api/cards/{id}/mark", func(w http.ResponseWriter, r *http.Request) {
 		c, err := s.cards.RefuseMark(r.PathValue("id"))

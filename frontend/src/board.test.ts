@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { aboutColumn, archiveGroup, archiveShelves, changeBoard, chips, destinations, doneGroups, firstBoard, followBoard, groupOf, inboxGroups, inColumn, isOpen, nextTo, noFilter, openCounts, passes, projectsOf, rowKey, sortText, topicGroup, type BoardChange, type BoardSource, type BoardState } from "./board";
+import { aboutColumn, archiveGroup, archiveShelves, changeBoard, chips, destinations, doneGroups, firstBoard, followBoard, groupOf, inboxGroups, inColumn, isOpen, nextTo, noFilter, openCounts, passes, projectsOf, rowKey, sortText, stopsOf, topicGroup, type BoardChange, type BoardSource, type BoardState } from "./board";
 import type { Card } from "./core";
 import { card, closedAt } from "./fixtures";
 
@@ -123,6 +123,17 @@ describe("the choice of several", () => {
     expect(followBoard(s, src)).toBe(s);
     expect(followBoard(s, { ...src, cards: [cards[1]] })).toMatchObject({ picked: ["a"], project: "" });
   });
+});
+
+test("the keys stop at each row and at the cards of what is open", () => {
+  const stops = (state: BoardState, archive: readonly Card[] | null = null) => stopsOf(src, state, archive, now).join(" ");
+  const rest = "r1 r2 w row:archive";
+  expect(stops(firstBoard)).toBe(`row:new row:topic:t alone row:close row:later ${rest}`);
+  expect(stops(run(firstBoard, { do: "flip", group: topicGroup("t") }))).toBe(`row:new row:topic:t b a alone row:close row:later ${rest}`);
+  const old = [card("old@p", { ...closedAt(at(1)), archived: at(12) })];
+  const inArchive = run(firstBoard, { do: "flip", group: archiveGroup });
+  expect(stops(inArchive, old)).toContain(`${rest} row:shelf:p`);
+  expect(stops(run(inArchive, { do: "shelf", project: "p" }), old)).toContain("row:shelf:p old");
 });
 
 describe("the keys after a card left", () => {

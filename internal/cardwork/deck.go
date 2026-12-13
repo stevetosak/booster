@@ -308,11 +308,11 @@ func (d *Deck) Link(id string, l cards.Links) (Card, error) {
 }
 
 // PutBack takes a closed card out of Done or the archive.
-func (d *Deck) PutBack(id string) (Card, error) {
+func (d *Deck) PutBack(id string, b cards.Back) (Card, error) {
 	if err := d.own(id); err != nil {
 		return Card{}, err
 	}
-	return d.shown(d.Store.PutBack(id))
+	return d.shown(d.Store.PutBack(id, b))
 }
 
 // RefuseMark takes an agent's mark away.
