@@ -159,7 +159,7 @@ func childrenOfACore(t *testing.T, inst string, set bool) map[string][]string {
 	})
 	eventually(t, "the core answers", func() bool { return client.Ping() == nil })
 
-	app := filepath.Join(realpath.Or(dir), "app") // as git, and so the core, names it
+	app := filepath.Join(realpath.Or(dir), "app")            // as git, and so the core, names it
 	if _, err := client.CreateProject(app, ""); err != nil { // git
 		t.Fatal(err)
 	}

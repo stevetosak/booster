@@ -43,6 +43,9 @@ commands_of() { curl -sf --unix-socket "$run/core.sock" "http://core/api/session
 runs() { commands_of "$1" | grep -q "\"line\":\"$2\",\"state\":\"foreground\""; }
 # attached SESSION CORE: the page attached to the session in that core.
 attached() { sed -n "/core $2 .*listening/,\$p" "$run/core.log" | grep -q "session $1: attached from 127.0.0.1"; }
+# shown SESSION CORE: asks the open window for the session until its page has
+# attached to it; a page that still loads does not hear the first call.
+shown() { "$booster" window -session "$1" && sleep 1 && attached "$1" "$2"; }
 new_core() { "$booster" list && [ "$(core_pid)" != "$1" ]; }
 
 if "$booster" list >/dev/null 2>&1; then fail "a core of the main instance runs"; fi
@@ -66,8 +69,7 @@ eventually "the shell's command is listed" runs "$shell" "sleep 301"
 commands_of "$shell"
 
 say "the page shows the session: it loaded, ran and reached the core"
-"$booster" window -session "$shell"
-eventually "the page attached" attached "$shell" "$core"
+eventually "the page attached" shown "$shell" "$core"
 sleep 2
 picture
 
