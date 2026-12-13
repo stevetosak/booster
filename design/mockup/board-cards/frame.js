@@ -47,11 +47,11 @@
         const n = (state) => live.filter((s) => s.state === state).length;
         const sum = n("waiting") ? `<span class="gwaits">${plural(n("waiting"), "waits", "wait")}</span>` : n("working") ? `<span class="gsum">${n("working")} working</span>` : "";
         const result = a.results ? `<span class="gresult" title="${plural(a.results, "result waits", "results wait")}">${ic("inbox")}</span>` : "";
-        return `<section class="${cls("ag-group open", !a.workers.length && "bare")}" aria-label="The Agent ${a.name}"><div class="${cls("gh", here(a.main) && "here")}"><button type="button" class="to-main" ${main ? `data-session="${a.main}"` : say(`Starts ${a.name}'s main session.`)}><span class="gname">${a.name}</span>${sum || result ? `<span class="gside">${result}${sum}</span>` : ""}<span class="state ${main ? main.state : "off"}"></span><span class="${cls("gtopic", !main && "off")}"><span class="name">${main ? esc(main.title) : "no main session runs"}</span></span></button></div>
+        return `<section class="${cls("ag-group open", !a.workers.length && "bare")}" aria-label="The Agent ${a.name}"><div class="${cls("gh", here(a.main) && "here")}"><button type="button" class="to-main" ${main ? `data-session="${a.main}"` : say(`Starts ${a.name}'s main session.`)}>${draw.tile(a.project ?? a.name)}<span class="gname">${a.name}</span>${sum || result ? `<span class="gside">${result}${sum}</span>` : ""}<span class="state ${main ? main.state : "off"}"></span><span class="${cls("gtopic", !main && "off")}"><span class="name">${main ? esc(main.title) : "no main session runs"}</span></span></button><button type="button" class="gfold" tabindex="-1" title="Fold ${a.name}" ${say(`Folds ${a.name}, as today.`)}>${ic("chevronDown")}</button></div>
           <div class="grows">${a.workers.map((id, i) => row(id, i === a.workers.length - 1)).join("")}<div class="grepos">${ic("folderGit")}<span class="rps"><button class="rp" type="button" ${say(`Opens ${a.name} in the code room.`)}>${a.name}</button></span></div></div></section>`;
       };
       const outside = `<section class="ag-group folders folded"><div class="gh single"><button type="button" class="to-main" ${say("Opens Folders.")}><span class="gname">Folders</span><span class="gside"><span class="gsum">${data.folders.length} idle</span></span></button></div></section>`;
-      return `<aside class="side left" style="width:276px"><div class="slot-box"><section class="slot-view agents-tool" aria-label="Agents"><header><h2>Agents</h2><span class="acts">${iconButton("foldAll", "Fold or open every group", say("Folds every group."))}${iconButton("ellipsis", "Move the view", say("Opens the menu that moves the view."))}${iconButton("panelLeftClose", "Fold Agents (Ctrl+Shift+1)", "data-fold-agents")}</span></header>
+      return `<aside class="side left cb-tree" style="width:276px"><div class="slot-box"><section class="slot-view agents-tool" aria-label="Agents"><header><h2>Agents</h2><span class="acts">${iconButton("foldAll", "Fold or open every group", say("Folds every group."))}${iconButton("ellipsis", "Move the view", say("Opens the menu that moves the view."))}${iconButton("panelLeftClose", "Fold Agents (Ctrl+Shift+1)", "data-fold-agents")}</span></header>
         <div class="scroll atree">${placeRows(S)}<div class="ag-groups">${data.agents.map(group).join("")}${data.folders.length ? outside : ""}</div></div></section></div></aside><div class="edge"></div>`;
     }
 
@@ -92,21 +92,26 @@
     }
     const cardOf = (session) => model.columns.flatMap((col) => model.inColumn(col.id)).find((c) => c.task?.session === session && c.at !== "done");
 
-    /** The Cards view: the Board's cards of one Project in one list, what waits for the Operator first. */
+    /** The Cards view: the Board's cards of one Project in one list, what waits for the Operator first; Inbox has its groups here too. */
     function cardsView(S, ui) {
       const project = S.place === "room" ? sessionOf(S.session).project : S.project;
-      const group = (id) => {
+      const line = (c, i) => {
+        const state = c.ask ? "waiting" : c.at === "work" ? draw.doingOf(c).state : "";
+        const when = c.at === "ready" ? "" : c.at === "inbox" ? model.age(model.written(c)) : c.at === "you" ? model.age((c.ask ?? c.result).at) : draw.doingOf(c).age ?? "";
+        return `<div class="${cls("cb-line", model.isRaw(c) && "raw", ui.open === c.id && "open")}" data-id="${c.id}" role="option" tabindex="-1" aria-current="${S.place === "room" && c.task?.session === S.session}">${c.at === "inbox" ? "" : `<span class="lead">${state ? `<span class="state ${state}"></span>` : c.result ? ic("inbox") : i + 1}</span>`}<span class="t">${esc(model.nameOf(c))}</span>${c.mark ? ic(c.mark.kind === "duplicate" ? "copy" : "built") : ""}${project ? "" : draw.tiles(model.projectsOf([c]))}<span class="cb-age">${when}</span></div>`;
+      };
+      const groupLine = (g) => {
+        if (g.kind === "card") return line(g.cards[0]);
+        const open = ui.viewGroups.includes(g.id);
+        return `<div class="${cls("cb-line", "of-group", open && "unfolded")}" data-viewrow="${g.id}" role="button" aria-expanded="${open}" tabindex="-1" title="${esc(g.about)}">${ic("chevronRight")}<span class="t">${esc(g.name)}</span><span class="cb-age">${g.cards.length}</span></div>${open ? `<div class="cb-lines">${g.cards.map(line).join("")}</div>` : ""}`;
+      };
+      const section = (id) => {
         const list = model.inColumn(id, { project });
-        const line = (c) => {
-          const mark = c.ask ? "waiting" : c.at === "work" ? draw.doingOf(c).state : "";
-          const when = c.at === "ready" ? "" : c.at === "inbox" ? model.age(model.written(c)) : c.at === "you" ? model.age((c.ask ?? c.result).at) : draw.doingOf(c).age ?? "";
-          return `<div class="${cls("cb-line", model.isRaw(c) && "raw", ui.open === c.id && "open")}" data-id="${c.id}" role="option" tabindex="-1" aria-current="${S.place === "room" && c.task?.session === S.session}">${c.at === "inbox" ? "" : `<span class="lead">${mark ? `<span class="state ${mark}"></span>` : c.result ? ic("inbox") : list.indexOf(c) + 1}</span>`}<span class="t">${esc(model.nameOf(c))}</span>${c.mark ? ic(c.mark.kind === "duplicate" ? "copy" : "built") : ""}<span class="cb-age">${when}</span></div>`;
-        };
         const title = model.columns.find((col) => col.id === id).title;
-        return list.length ? `<section aria-label="${title}"><h3>${title}<span class="n">${list.length}</span></h3>${list.map(line).join("")}</section>` : "";
+        return list.length ? `<section aria-label="${title}"><h3>${title}<span class="n">${list.length}</span></h3>${id === "inbox" ? model.groups({ project }).map(groupLine).join("") : list.map(line).join("")}</section>` : "";
       };
       return `<div class="edge"></div><aside class="side right" style="width:320px"><div class="slot-box"><section class="slot-view cards-view" aria-label="Cards"><header><h2>Cards<span class="of">${esc(project || "every Project")}</span></h2><span class="acts">${iconButton("plus", "Write a note (Ctrl+Shift+N)", 'data-act="new"')}${iconButton("kanban", "Open the Board (Ctrl+Shift+B)", 'data-place="board"')}${iconButton("ellipsis", "Move the view", say("Opens the menu that moves the view."))}${iconButton("panelRightClose", "Fold Cards (Ctrl+Shift+5)", "data-fold-cards")}</span></header>
-        <div class="scroll">${["you", "work", "ready", "inbox"].map(group).join("")}</div></section></div></aside>`;
+        <div class="scroll">${["you", "work", "ready", "inbox"].map(section).join("")}</div></section></div></aside>`;
     }
 
     return { topbar, tree, left, right, statusbar, room, cardsView, sessionOf, cardOf, firstWaiting };

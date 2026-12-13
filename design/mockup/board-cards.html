@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>booster: the Board of cards</title>
-<meta name="description" content="booster's notes as a real Board: Inbox, Ready, In work, For you and Done, in the window's real frame, three widths and three themes, with the open points behind switches.">
+<meta name="description" content="booster's notes as a real Board: Inbox, Ready, In work, For you and Done, in the window's real frame, three widths and three themes, with Inbox in groups that an agent sorts, a mark for each Project, and the open points behind switches.">
 <!-- The page's own fonts, tokens and styles, in the page's order: run npm ci in frontend/ first for the fonts. -->
 <link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/rethink-sans/index.css">
 <link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/jetbrains-mono/index.css">
@@ -29,12 +29,12 @@
 <main class="bg-page">
   <header class="bg-intro">
     <h1>The Board of cards</h1>
-    <p>Your notes become cards. You write one in Inbox, an agent gives it a title, a goal and a Done when, and nothing starts before you move it to Ready. From there on its session says where it stands, until you accept the result.</p>
+    <p>Your notes become cards. You write one in Inbox, an agent sorts it into a topic and gives it a title, a goal and a Done when, and nothing starts before you move it to Ready. From there on its session says where it stands, until you accept the result.</p>
     <div class="bg-switches">
-      <nav id="states" aria-label="The state to look at"></nav>
-      <nav id="forms" aria-label="How a card opens"></nav>
-      <nav id="marks" aria-label="How a card says its Project"></nav>
-      <nav id="lines" aria-label="The height of a card in Inbox"></nav>
+      <nav id="round" aria-label="The states of Inbox"></nav>
+      <nav id="states" aria-label="The states of the rest of the Board"></nav>
+      <nav id="openings" aria-label="What a click on a group does"></nav>
+      <nav id="hitforms" aria-label="What a chip or a filter opens"></nav>
       <nav id="agents-part" aria-label="What an agent does"></nav>
       <nav id="widths" aria-label="The window's width"></nav>
       <nav id="themes" aria-label="The theme"></nav>
@@ -52,6 +52,7 @@
   // Only on the Operator's machine, and only when ?data=yours asks for it: node design/mockup/board-cards/real-data.mjs writes it.
   if (new URLSearchParams(location.search).get("data") === "yours") document.write('<script src="board-cards/real-data.local.js"><\/script>');
 </script>
+<script src="board-cards/marks.js"></script>
 <script src="board-cards/model.js"></script>
 <script src="board-cards/draw.js"></script>
 <script src="board-cards/frame.js"></script>

@@ -2,14 +2,20 @@
    One moment: Sunday 13 December 2026, 10:42.
 
    A card is a note that can grow: `notes` holds the Operator's own words and never changes; an agent adds
-   `title`, `goal` and `done` (its Done when); `task` is the kalfa Task that the card became. `at` is its column. */
+   `title`, `goal` and `done` (its Done when); `task` is the kalfa Task that the card became. `at` is its column, and
+   in Inbox `topic`, `later` or a `mark` says its group. `placed` is a place that the Operator gave. */
 (() => {
   "use strict";
 
   const now = "2026-12-13T10:42:00";
   const dec = (day, time) => `2026-${day > 0 ? "12" : "11"}-${String(day > 0 ? day : 30 + day).padStart(2, "0")}T${time}:00`;
 
-  const projects = ["harbor", "ledger", "tally", "fieldnotes", "atlas", "orchard", "sketchbook"];
+  const projects = ["harbor", "ledger", "tally", "fieldnotes", "atlas", "shop-docs", "shop-net", "orchard", "sketchbook"];
+  /** Each Project's mark, as the core keeps it: given by marks.js when the Project was added, the colour by its number there. */
+  const marks = {
+    harbor: { letters: "ha", colour: 0 }, ledger: { letters: "le", colour: 2 }, tally: { letters: "ta", colour: 3 }, fieldnotes: { letters: "fi", colour: 1 }, atlas: { letters: "at", colour: 4 },
+    orchard: { letters: "or", colour: 5 }, sketchbook: { letters: "sk", colour: 6 }, "shop-docs": { letters: "sd", colour: 8 }, "shop-net": { letters: "sn", colour: 9 },
+  };
 
   // ---------------------------------------------------------------- The Agents and their sessions
 
@@ -27,6 +33,7 @@
     session("f-main", "fieldnotes", "main", "idle", "Search in old notes", "main", 41),
     session("a-main", "atlas", "main", "idle", "Maps for the islands", "main", 90),
     session("a-tiles", "atlas", "worker", "idle", "Smaller tiles", "feat/small-tiles", 26),
+    session("s-net", "shop-net", "main", "idle", "The shop's server this month", "main", 120),
   ];
   const agents = [
     { name: "harbor", main: "h-main", workers: ["h-calendar", "h-signout", "h-remind", "h-photos"], results: 1 },
@@ -34,16 +41,37 @@
     { name: "tally", main: "t-main", workers: ["t-start"] },
     { name: "fieldnotes", main: "f-main", workers: [], results: 1 },
     { name: "atlas", main: "a-main", workers: ["a-tiles"] },
+    { name: "shop-docs", workers: [] },
+    { name: "shop-net", main: "s-net", workers: [] },
     { name: "orchard", workers: [] },
     { name: "sketchbook", workers: [] },
   ];
   const folders = [{ id: "x-photos", state: "idle", title: "Sort the photos by year" }];
 
-  // ---------------------------------------------------------------- Inbox
+  // ---------------------------------------------------------------- Inbox: its topics, then its cards
+
+  /** An agent sorted the notes five minutes after the last one, that of 10:21. */
+  const sortedAt = dec(13, "10:26");
+  const topics = [
+    { id: "t-booking", name: "Booking on a phone", about: "the 31st, a deposit, two at once" },
+    { id: "t-mail", name: "The confirmation mail", about: "the gate, the phone, spam" },
+    { id: "t-finding", name: "Finding the right berth", about: "photos, the map, length, colours", yours: true },
+    { id: "t-books", name: "The year's books", about: "last year beside it, a PDF" },
+  ];
+  /** Where each card of Inbox stands; one that is named nowhere stands alone. */
+  const places = {
+    "t-booking": ["c-calendar-31", "c-pay", "c-empty-month", "c-same-minute", "c-length-first"],
+    "t-mail": ["c-gate", "c-mail-phone", "c-mail-spam", "c-arrival-mail"],
+    "t-finding": ["c-photo-size", "c-sort-length", "c-map-start", "c-boat-name", "c-price-unit", "c-upside-down", "c-red-orange"],
+    "t-books": ["c-last-year", "c-year-pdf", "c-category"],
+  };
+  /** In Later: two whose words say so, so the agent put them there, and three that the Operator put there. */
+  const laterOnes = { "c-offline": {}, "c-down": {}, "c-shift-note": { placed: true }, "c-arrivals": { placed: true }, "c-place-names": { placed: true } };
+  const standing = (c) => ({ ...c, topic: Object.keys(places).find((id) => places[id].includes(c.id)), ...(laterOnes[c.id] && { later: true, ...laterOnes[c.id] }) });
 
   const note = (written, text, context = "") => ({ written, text, context });
   const raw = (id, project, written, text, context) => ({ id, project, at: "inbox", notes: [note(written, text, context)] });
-  const shaped = (id, project, notes, title, goal, done, more = {}) => ({ id, project, at: "inbox", notes, title, goal, done, shaped: { by: `${project}, main` }, ...more });
+  const shaped = (id, project, notes, title, goal, done, more = {}) => ({ id, project, at: "inbox", notes, title, goal, done, shaped: { by: project }, ...more });
 
   const inbox = [
     raw("c-calendar-31", "harbor", dec(13, "10:21"), "when i book two nights on the phone and the first is the 31st, the second day jumps to the next month and the page loses the berth i picked. saw it twice today, it also happens when you go back with the arrow and pick again", "the session “The calendar on a phone”"),
@@ -75,6 +103,7 @@
       "A month with no bookings says so",
       "The calendar shows a white page when a month has no booking. Say that the month is free, and lead to the first free berth.",
       "January 2027 shows the line and the link, on a phone and on a desk."),
+    raw("c-down", "shop-net", dec(12, "17:02"), "some day: the shop was gone for a few minutes last night and a customer told me, i want to know it before they do"),
     raw("c-same-minute", "harbor", dec(12, "16:44"), "what happens if two people book the same berth in the same minute???"),
     shaped("c-year-pdf", "ledger", [note(dec(12, "15:10"), "the accountant wants the year as a file, she does not want to log in anywhere", "the session “The books of this year”")],
       "The year as one PDF for the accountant",
@@ -88,11 +117,13 @@
     raw("c-boat-name", "harbor", dec(11, "15:03"), "search box: a boat name finds nothing"),
     shaped("c-logout-office", "harbor", [note(dec(11, "11:48"), "second time i forget to log out on the office computer, do it for me after some time")],
       "Log out on the office computer", "", "", { mark: { kind: "duplicate", of: "c-signout", text: "A worker builds this now: “Sign out after an hour”." } }),
-    raw("c-offline", "atlas", dec(11, "09:37"), "offline maps!! the whole island is one dead zone"),
+    raw("c-offline", "atlas", dec(11, "09:37"), "offline maps!! the whole island is one dead zone. not now, after the summer"),
     shaped("c-shift-note", "harbor", [note(dec(10, "19:55"), "when my shift ends i tell the next one what is open, on paper. there must be a better way")],
       "A note for the next shift",
       "One text field on the day list that the next shift sees first, with who wrote it and when.",
       "A note written at 14:00 stands on top of the day list for the next sign-in, and goes when it is marked read."),
+    shaped("c-returns", "shop-docs", [note(dec(10, "15:44"), "the page about returns says 14 days and the shop says 30, which one is it")],
+      "One number of days for a return", "", "", { mark: { kind: "built", text: "Both pages say 30 days since 12 December.", proof: "PR #4" } }),
     raw("c-price-unit", "harbor", dec(10, "13:20"), "price per metre or per berth? the table mixes both"),
     raw("c-arrivals", "harbor", dec(9, "16:12"), "print a day's arrivals on one page for the office wall, big letters, the boat first and then the name"),
     shaped("c-month-total", "tally", [note(dec(9, "08:15"), "a total at the bottom of the month please")],
@@ -108,7 +139,7 @@
       "One rename changes every note of the place, and a search finds the old name too."),
     raw("c-red-orange", "harbor", dec(5, "12:34"), "the red for a taken berth is too close to the orange for a reserved one, my father can not tell them apart"),
     raw("c-length-first", "harbor", dec(4, "17:06"), "ask for the boat's length before the dates, then show only what fits"),
-  ];
+  ].map(standing);
 
   // ---------------------------------------------------------------- Ready, in the order in which agents start them
 
@@ -213,5 +244,13 @@
     "when i book two nights": { title: "A stay that starts on the 31st", goal: "The second day of a stay jumps a month when the first is the 31st, and the berth is lost. Count the days from the first one.", done: "A test books from the 31st over every month's end, and goes back with the arrow once." },
   };
 
-  window.CardsData = { now, projects, sessions, agents, folders, cards: [...inbox, ...ready, ...work, ...you, ...done], current: "harbor", together: ["c-gate", "c-mail-phone", "c-mail-spam"], shapes, limits: { fiveHour: 31, sevenDay: 58 } };
+  // Three notes of the last minutes, and where an agent puts them, by the start of their words: two in a topic that is there, one alone.
+  const fresh = [
+    { project: "harbor", written: dec(13, "10:34"), text: "the mail should say the weather of the day they arrive, they ask for it every time" },
+    { project: "harbor", written: dec(13, "10:37"), text: "on the phone the button to book sits under the thumb bar, i pressed back three times by mistake" },
+    { project: "orchard", written: dec(13, "10:40"), text: "the list of the trees should print in the order in which i walk, not by name" },
+  ];
+  const sorting = { "the mail should say": { topic: "t-mail" }, "on the phone the button": { topic: "t-booking" }, "the list of the trees": {}, "a guest with a trailer": {}, "a guest asked where": {} };
+
+  window.CardsData = { now, projects, marks, topics, sortedAt, fresh, sorting, sessions, agents, folders, cards: [...inbox, ...ready, ...work, ...you, ...done], current: "harbor", together: ["c-gate", "c-mail-phone", "c-mail-spam"], shapes, limits: { fiveHour: 31, sevenDay: 58 } };
 })();
