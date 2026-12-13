@@ -28,6 +28,7 @@ import { keepFocus, takeKey } from "./input";
 import { Kept, keptElement } from "./Kept";
 import { commandOf, DoubleShift, type Command } from "./keys";
 import { isOpen, layoutSetting, move as moveView, readLayout, resize, serves, slotOf, toggle, type Layout, type Sizes } from "./layout";
+import { marksOf } from "./marks";
 import { checkoutName, neighbor, reachOf, shortDir, stateCounts, tabTitle, type Group } from "./model";
 import { NewSession } from "./NewSession";
 import { Menu, Overlay, type MenuItem, type Point } from "./popup";
@@ -38,6 +39,7 @@ import { NotesTool } from "./NotesTool";
 import type { PlaceRowsProps } from "./PlaceRows";
 import { wails } from "./platform";
 import { TerminalPool } from "./pool";
+import { ProjectMarks } from "./ProjectMark";
 import { routeShellKey, terminalInput, type KeyOwner, type ShellKey } from "./shellKeys";
 import { Rail } from "./Rail";
 import { Recent, type FileAt } from "./Recent";
@@ -213,6 +215,7 @@ export function App() {
   const sessions = useMemo(() => ui.feed?.sessions ?? [], [ui.feed]);
   /** The ones that finished their work, while the tree keeps their rows. */
   const finished = useMemo(() => ui.feed?.finished ?? noFinished, [ui.feed]);
+  const projectMarks = useMemo(() => marksOf(ui.feed?.projects ?? noProjects), [ui.feed]);
   const everySession = useMemo(() => [...sessions, ...ui.shells], [sessions, ui.shells]);
   /** The core's Agents tree, which the Agents and Activity views, the agents' room, the Overview and Switch Project share. */
   const agents = useAgentsTree(core, prefs.ready && (room === "agents" || onOverview || shows("agents") || shows("activity") || ui.dialog?.kind === "switch"), connected, ui.feed);
@@ -1217,7 +1220,7 @@ export function App() {
   const reload = () => void savedOrLate(saveBoth(code, config.room)).finally(() => location.reload());
 
   return (
-    <>
+    <ProjectMarks.Provider value={projectMarks}>
       <div className="window" {...slotDrag.handlers}>
         <Region name="The top bar" line frame={(view) => <header className="topbar">{view}</header>}>
           <TopBar
@@ -1642,7 +1645,7 @@ export function App() {
           />
         )}
       </Region>
-    </>
+    </ProjectMarks.Provider>
   );
 }
 

@@ -14,6 +14,10 @@ _Avoid_: user (in design text), owner
 A code base the Operator works on, opened by name from booster, not by folder; it may span a main checkout and its worktrees.
 _Avoid_: folder, workspace, repo (when the unit of work is meant)
 
+**Project mark**:
+Two letters on a colour that stand for a Project wherever a list names one, so that the Operator tells Projects apart without reading; no other Project has the letters, and a Project keeps its mark for good.
+_Avoid_: badge, avatar, icon, tag
+
 **Folders**:
 The place in booster of the sessions that no kalfa Agent owns, most of them in a folder of no Project; a new session there asks for its folder.
 _Avoid_: Elsewhere (its old name), other, home, default project

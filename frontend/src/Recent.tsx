@@ -6,6 +6,7 @@ import type { Core, Project, RecentList, Session, TouchedFile } from "./core";
 import { keepFocus, takeKey } from "./input";
 import { kindNames, sessionState, tabTitle } from "./model";
 import { moved, Overlay, useSelectedInView } from "./popup";
+import { ProjectMark } from "./ProjectMark";
 import { changedRows, recentRows, startAt, type Here } from "./recent";
 import { StateMark } from "./StateMark";
 
@@ -113,6 +114,7 @@ export function Recent({ core, sessions, projects, here, now, onSession, onFile,
                   <StateMark state={sessionState(row.session)} />
                   <span className="name">{tabTitle(row.session)}</span>
                   <span className="where end">
+                    <ProjectMark project={row.session.project} named />
                     {row.session.project ?? "Folders"}, {kindNames[row.session.kind]}
                   </span>
                 </>
@@ -122,7 +124,10 @@ export function Recent({ core, sessions, projects, here, now, onSession, onFile,
                   <span className="name" title={row.path}>
                     {row.path.slice(row.path.lastIndexOf("/") + 1)}
                   </span>
-                  <span className="where end">{row.where}</span>
+                  <span className="where end">
+                    <ProjectMark project={row.project} named />
+                    {row.where}
+                  </span>
                 </>
               )}
             </button>
@@ -141,7 +146,10 @@ export function Recent({ core, sessions, projects, here, now, onSession, onFile,
             >
               <StatusIcon status={file.status} />
               <span className={`name ${file.status}`}>{file.path.slice(file.path.lastIndexOf("/") + 1)}</span>
-              <span className="where">{where}</span>
+              <span className="where">
+                <ProjectMark project={file.project} named />
+                {where}
+              </span>
               <span className="end">{dayTime(file.at, now)}</span>
             </button>
           ))}

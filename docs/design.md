@@ -112,10 +112,10 @@ The **Project rail** (the Projects view) stays as a view for the work that
 starts from a code base: every Project in the Operator's own order, and the
 way in where kalfa has no Agents. A row moves by drag, or by
 Alt+Shift+Up and Down when it has the focus, and a new Project goes to the
-end. Rows never move by themselves. Each row carries one mark, the strongest
-agent state of the Project, and a count of its open notes. Switch Project and
-the Overview keep the same order, so there is one order to learn. A + in the
-rail's header, a last row of Switch Project and a command of Search Everywhere
+end. Rows never move by themselves. Each row carries the strongest agent state
+of the Project, its [mark](#project-marks) and a count of its open notes. Switch
+Project and the Overview keep the same order, so there is one order to learn. A +
+in the rail's header, a last row of Switch Project and a command of Search Everywhere
 open **Add a Project**: a path field with New session's folder completion and,
 under it, a line that says what Enter does, from the core's plan before
 anything changes (add the repository, make a repository, make the folder and a
@@ -322,9 +322,12 @@ that branch with an arrow. The session on the screen has a magenta ring round
 its mark. The groups stand 24 px apart with no rule or box. The Agent's name is
 15 px, a session 13 px, and headings and repositories 12 px; the marks centre on
 one line and every text starts at one edge, 14 px to the right of it, whatever
-the size of the mark; a branch moves both 16 px in. The arrow that folds an
-Agent shows on hover, left of its name. Folders starts folded, since its count
-says enough until a session there waits.
+the size of the mark; a branch moves both 16 px in. Left of the Agent's name
+stands the [mark](#project-marks) of its Project, in the space of the arrow
+that folds the group, so no row is higher for it; the arrow takes the place on
+hover and under the keys. An Agent whose store is no Project here has only the
+arrow. Folders starts folded, since its count says enough until a session there
+waits.
 
 The tree takes the keys as a JetBrains tool window does: Ctrl+Shift+1 opens it
 on the row of the session on the screen, and pressed again there it folds and
@@ -613,6 +616,40 @@ and the core's notifications cover the window when it is closed or not in
 focus. The notification of a result asks the desktop to keep it (`resident`),
 since GNOME Shell takes the others away as soon as any window of booster gets
 the focus.
+
+## Project marks
+
+A name must be read, a colour is seen, and with more than ten Projects the
+lists are long. Each Project therefore has a **mark**: two small letters on a
+colour, 20 by 16 px. The letters are the initials of a name of two words, else
+the first two letters, else the next pair that is free, so no two Projects have
+the same. The colour is the one that the fewest Projects have; after twelve it
+comes again, with other letters.
+
+A mark helps only when it stays, so a Project gets it once. A new Project, a
+new order, another name or another folder changes none, and a removed Project's
+letters stay reserved for its return. The core keeps the marks in a file beside
+the Project list and not in the list itself: an older build writes the whole
+list and drops what it does not know, which would deal the marks anew after
+each way back.
+
+The mark stands wherever a list names a Project: the Agents tree, Switch
+Project, the Projects view, Notes, Search Everywhere, Recent, the checkout
+picker and the Project picker of the note box. It tells the Project's name on
+hover, and to a screen reader where the name does not stand beside it. The Overview's rows, the tree's
+session rows and the top bar have none, since one name already stands over them.
+
+The twelve colours are six hues, each in a middle and a deep tone, kept away
+from the hues of working, waiting and the current place and darker than all of
+them. They are not roles of a theme: a mark brings its own ground and ink, at
+least 5.4 to 1 in every theme, so it is the same sign in each and a theme of the
+Operator's own needs no word about it. Rejected: the colour alone, which twelve
+Projects exhaust and which some eyes do not tell apart.
+
+The **Project picker** of the note box is booster's own, since the desktop's
+list can show no marks: a button with the Project, and under it a field that
+narrows the list. A letter typed on the button starts the search, Enter takes a
+row, and Esc closes the list and leaves the box.
 
 ## The look
 

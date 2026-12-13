@@ -30,9 +30,11 @@ type Project struct {
 	Dir  string `json:"dir"`  // the main checkout
 }
 
-// Detail is a Project with its worktrees, the main checkout first.
+// Detail is a Project with its mark and its worktrees, the main checkout
+// first.
 type Detail struct {
 	Project
+	Mark      *Mark      `json:"mark,omitempty"` // none when the marks cannot be read or stored
 	Worktrees []Worktree `json:"worktrees"`
 	Error     string     `json:"error,omitempty"` // why git could not list the worktrees
 }
@@ -61,11 +63,12 @@ type registryFile struct {
 
 // Registry keeps the Projects in one JSON file. It reads the file again on
 // each call, so an edit by hand counts at once, and replaces the file whole
-// on each change.
+// on each change. The Projects' marks are in a file of their own beside it.
 type Registry struct {
-	path string
-	mu   sync.Mutex // one change at a time in this process
-	now  func() time.Time
+	path       string
+	mu         sync.Mutex // one change at a time in this process
+	now        func() time.Time
+	marksFault string // why the marks could not be read or stored the last time
 }
 
 func NewRegistry(path string) *Registry {
@@ -73,20 +76,20 @@ func NewRegistry(path string) *Registry {
 }
 
 func (r *Registry) Overview() (Overview, error) {
-	f, err := r.load()
+	f, marks, err := r.loadMarked()
 	if err != nil {
 		return Overview{}, err
 	}
 	o := Overview{Projects: make([]Detail, 0, len(f.Projects)), Import: f.Import}
-	for _, p := range f.Projects {
-		o.Projects = append(o.Projects, describe(p))
+	for i, p := range f.Projects {
+		o.Projects = append(o.Projects, describe(p, marks[i]))
 	}
 	return o, nil
 }
 
 // Get finds a Project by its name, ignoring case.
 func (r *Registry) Get(name string) (Detail, error) {
-	f, err := r.load()
+	f, marks, err := r.loadMarked()
 	if err != nil {
 		return Detail{}, err
 	}
@@ -94,7 +97,7 @@ func (r *Registry) Get(name string) (Detail, error) {
 	if i < 0 {
 		return Detail{}, fmt.Errorf("%w: %s", ErrNotFound, name)
 	}
-	return describe(f.Projects[i]), nil
+	return describe(f.Projects[i], marks[i]), nil
 }
 
 // Add registers the repository around dir, an absolute path, by its main
@@ -168,6 +171,18 @@ func (r *Registry) change(edit func(*registryFile) error) error {
 	return r.save(f)
 }
 
+// loadMarked gives the list and each Project's mark, also for one that came
+// with an edit by hand or from an older booster.
+func (r *Registry) loadMarked() (registryFile, []*Mark, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	f, err := r.load()
+	if err != nil {
+		return f, nil, err
+	}
+	return f, r.marks(f.Projects), nil
+}
+
 func (r *Registry) load() (registryFile, error) {
 	f := registryFile{Version: fileVersion}
 	if ok, err := jsonfile.Read(r.path, &f); err != nil || !ok {
@@ -211,8 +226,8 @@ func checkName(name string) error {
 	return nil
 }
 
-func describe(p Project) Detail {
-	d := Detail{Project: p, Worktrees: []Worktree{}}
+func describe(p Project, mark *Mark) Detail {
+	d := Detail{Project: p, Mark: mark, Worktrees: []Worktree{}}
 	list, err := Worktrees(p.Dir)
 	if err != nil {
 		d.Error = err.Error()

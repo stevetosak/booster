@@ -328,6 +328,14 @@ checkout, and when the import last ran) and reads it again on each request,
 so an edit by hand counts at once. The worktrees come from `git worktree list`, and each
 worktree's kalfa project key is computed as kalfa computes it.
 
+Each Project's mark (two letters and a colour) is in `project-marks.json` in
+the same folder. The core gives one to each Project that has none the next time
+it reads the list, so the first start of this version marks them all, and never
+changes one: a Project that is removed and added again gets its old mark back.
+A booster from before the marks does not know the file and leaves it as it is.
+When the file cannot be read, the window shows no marks and `core.log` says why;
+without the file, every Project gets a new mark.
+
 The Overview comes from [kalfa](https://github.com/stevetosak/kalfa)'s `--json`
 output (schema 1 or 2). The core keeps what it read of each Project and runs
 kalfa again only when a client asks and the answer is older than 60 seconds, or

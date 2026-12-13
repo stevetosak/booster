@@ -4,6 +4,7 @@ import { useToday } from "./clock";
 import { firstLine } from "./everywhere";
 import { keepFocus } from "./input";
 import type { NoteGroup } from "./notes";
+import { ProjectMark } from "./ProjectMark";
 import { Skeleton } from "./Skeleton";
 import { ViewFrame, type FrameOf } from "./Slots";
 
@@ -49,7 +50,10 @@ export function NotesTool({ frame, groups, onOpen, onNew }: Props) {
 export function NoteLines({ groups, today, onOpen }: { groups: NoteGroup[]; today: Date; onOpen(note: string): void }) {
   return groups.map((g) => (
     <section key={g.project} aria-label={g.project}>
-      <h3>{g.project}</h3>
+      <h3>
+        <ProjectMark project={g.project} named />
+        {g.project}
+      </h3>
       {g.notes.map((n) => (
         <button key={n.id} className="nline" type="button" title="Open in Notes" onClick={() => onOpen(n.id)}>
           <span className="t">{firstLine(n.text)}</span>

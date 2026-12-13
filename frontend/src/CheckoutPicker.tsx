@@ -4,6 +4,7 @@ import type { CheckoutRow } from "./crew";
 import { keepFocus } from "./input";
 import { matchItems } from "./match";
 import { Anchored, Marked, moved, useSelectedInView, type Point } from "./popup";
+import { ProjectMark } from "./ProjectMark";
 
 /** Where the button that names the checkout is, for the list that drops from it. */
 export const pickerClass = "checkout-btn";
@@ -78,7 +79,12 @@ export function CheckoutPicker({ at, of, rows, shown, onPick, onDismiss }: Props
       <div className="results" ref={list} onMouseDown={keepFocus}>
         {all.map((m, i) => (
           <Fragment key={m.item.dir}>
-            {m.item.project !== all[i - 1]?.item.project && <h3>{m.item.project}</h3>}
+            {m.item.project !== all[i - 1]?.item.project && (
+              <h3>
+                <ProjectMark project={m.item.project} named />
+                {m.item.project}
+              </h3>
+            )}
             <button type="button" tabIndex={-1} className="row" title={m.item.dir} aria-current={i === sel} onMouseMove={() => setSelected(i)} onClick={() => pick(i)}>
               <GitBranch />
               <span className="name">

@@ -121,6 +121,22 @@
 .checkouts .agents { display: inline-flex; align-items: center; gap: var(--space-3xs); }
 .checkouts .agents svg { width: 13px; height: 13px; }
 
+/* The Project of something, as a button, and the list that drops from it; also in a dialog, whose fields have a look of their own. */
+.project-btn {
+  display: inline-flex; align-items: center; gap: var(--space-2xs); flex: none; max-width: 240px; height: 30px; padding-inline: var(--space-xs);
+  border-radius: var(--radius-ctl); box-shadow: inset 0 0 0 1px var(--color-edge); color: var(--color-ink); transition: background-color var(--dur-micro) var(--ease-out);
+}
+.project-btn:hover, .project-btn[aria-expanded="true"] { background: var(--color-paper-3); }
+.project-btn:disabled { color: var(--color-muted); background: none; }
+.project-btn .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-btn svg { flex: none; width: 14px; height: 14px; color: var(--color-muted); }
+.project-list { width: min(280px, calc(100vw - 2 * var(--space-lg))); }
+.project-list .field { margin: var(--space-2xs); }
+.project-list .field input { height: 100%; padding: 0; border-radius: 0; background: none; box-shadow: none; font-size: var(--text-sm); }
+.project-list .results { max-height: min(336px, 50dvh); padding: 0; }
+.project-list .row .end { display: inline-flex; }
+.project-list .row .end svg { width: 14px; height: 14px; color: var(--color-accent); }
+
 /* Add Project: the path field, then the line that says what Enter does, from the core's plan. */
 .add-project .head svg { width: 15px; height: 15px; }
 .add-project .plan {

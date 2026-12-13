@@ -2,8 +2,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { AgentsTool, foldersGroup, hasRow } from "./AgentsTool";
 import type { AgentsTree, Core, FinishedSession, Session, WaitingResult } from "./core";
-import { finished, result, session, shell } from "./fixtures";
+import { agent, finished, result, session, shell, tree as shown } from "./fixtures";
 import type { FrameOf } from "./Slots";
+import { ProjectMarks } from "./ProjectMark";
 import { treeView } from "./tree";
 import { TreeCard, type CardOf } from "./TreeCard";
 
@@ -29,13 +30,14 @@ const tree: AgentsTree = {
   folders: [{ id: "f", started: [] }], activity: [], readAt: "", problems: ["a thread file is bad"], errors: [],
 };
 
-const html = (t: AgentsTree | null, folded: string[] = [], current: string | null = null, error = "", more: { live?: Session[]; finished?: FinishedSession[]; results?: WaitingResult[]; renaming?: string; opening?: string[] } = {}) =>
-  renderToStaticMarkup(
-    <AgentsTool
-      frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live, more.finished)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} openNotes={2} onPlace={nothing} current={current} folded={new Set(folded)} onFolded={nothing}
-      wantsKeys={false} onKeysTaken={nothing} onLeave={nothing} onSession={nothing} onFinished={nothing} onTakeAway={nothing} onOpenAgent={nothing} opening={new Set(more.opening)}
-      renaming={more.renaming ?? null} onRenamed={nothing} onMenu={nothing} onFinishedMenu={nothing} onRepository={nothing} onProjects={nothing} onRefresh={nothing}
-    />,
+type More = { live?: Session[]; finished?: FinishedSession[]; results?: WaitingResult[]; renaming?: string; opening?: string[] };
+const html = (...of: Parameters<typeof tool>) => renderToStaticMarkup(tool(...of));
+const tool = (t: AgentsTree | null, folded: string[] = [], current: string | null = null, error = "", more: More = {}) => (
+  <AgentsTool
+    frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live, more.finished)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} openNotes={2} onPlace={nothing} current={current} folded={new Set(folded)} onFolded={nothing}
+    wantsKeys={false} onKeysTaken={nothing} onLeave={nothing} onSession={nothing} onFinished={nothing} onTakeAway={nothing} onOpenAgent={nothing} opening={new Set(more.opening)}
+    renaming={more.renaming ?? null} onRenamed={nothing} onMenu={nothing} onFinishedMenu={nothing} onRepository={nothing} onProjects={nothing} onRefresh={nothing}
+  />
   );
 /** The texts on the screen, in their order. */
 const says = (h: string) => h.replace(/<span class="visually-hidden">[^<]*<\/span>/g, "").replace(/<[^>]+>/g, "|").replace(/&#x27;/g, "'").split("|").map((t) => t.trim()).filter(Boolean);
@@ -58,6 +60,16 @@ describe("the Agents tree", () => {
     expect(head([])).toEqual({ says: "no main session runs", tips: ["Start infra&#x27;s main session"] }); // finki has no store, so it can have none
     expect(head(["infra"])).toEqual({ says: "its main session starts", tips: null });
     expect(html(tree)).not.toContain("Start infra");
+  });
+
+  test("a header has the mark of the Agent's Project, with its name where the Agent has another", () => {
+    const [harbor, quay] = [agent("harbor"), agent("quay", { store: "h/o/pier", repositories: [{ key: "h/o/pier", project: "pier", dir: "/p/pier" }] })];
+    const marks = new Map([["harbor", { letters: "ha", colour: 0 }], ["pier", { letters: "pi", colour: 1 }]]);
+    const h = renderToStaticMarkup(<ProjectMarks.Provider value={marks}>{tool(shown([harbor, quay, agent("ledger")]))}</ProjectMarks.Provider>);
+    const heads = [...h.matchAll(/class="to-main".*?<\/button>/g)].map(([b]) => /<span class="pmark".*?<\/span>/.exec(b)?.[0]);
+    expect(heads[0]).toMatch(/title="harbor" aria-hidden="true">ha</);
+    expect(heads[1]).toMatch(/title="pier" role="img" aria-label="pier">pi</);
+    expect(heads[2]).toBeUndefined();
   });
 
   test("a folded group keeps its header and what it counts", () => {

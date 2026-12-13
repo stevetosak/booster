@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { keepFocus } from "./input";
 import { groupSummary, matchGroups, type Group } from "./model";
 import { Marked, moved, Overlay, useSelectedInView } from "./popup";
+import { ProjectMark } from "./ProjectMark";
 import { StateMark } from "./StateMark";
 
 interface Props {
@@ -61,6 +62,7 @@ export function SwitchProject({ groups, onSelect, onAdd, onDismiss }: Props) {
             onClick={() => choose(i)}
           >
             <StateMark state={m.item.state} />
+            <ProjectMark project={m.item.project?.name} named />
             <span className="name">
               <Marked text={m.item.name} marks={m.label} />
             </span>
