@@ -70,7 +70,8 @@ type ThreadEvent struct {
 type historian struct {
 	*placer
 	actors map[string]Actor           // the live sessions and the ended ones, shells too
-	worked map[worktreeID][]workTime  // the agents' sessions in each checkout, the first started first
+	times  map[string]workTime        // the agents' sessions by id
+	worked map[worktreeID][]workTime  // the same in each checkout, the first started first
 	ended  []activity.Session         // those of agents
 	moves  map[string][]activity.Move // of each thread, the last one last
 }
@@ -82,7 +83,7 @@ type workTime struct {
 }
 
 func newHistorian(p *placer, all []session.Info, past *activity.Log) *historian {
-	h := &historian{placer: p, actors: map[string]Actor{}, worked: map[worktreeID][]workTime{}, moves: map[string][]activity.Move{}}
+	h := &historian{placer: p, actors: map[string]Actor{}, times: map[string]workTime{}, worked: map[worktreeID][]workTime{}, moves: map[string][]activity.Move{}}
 	for _, s := range past.Sessions() {
 		h.actors[s.ID] = actorOf(s.Info())
 		if s.Kind != session.KindShell {
@@ -103,6 +104,7 @@ func newHistorian(p *placer, all []session.Info, past *activity.Log) *historian 
 	for _, w := range work {
 		i, j := project.Locate(w.Dir, p.projects)
 		h.worked[worktreeID{i, j}] = append(h.worked[worktreeID{i, j}], w)
+		h.times[w.ID] = w
 	}
 	for _, m := range past.Moves() {
 		h.moves[m.Thread] = append(h.moves[m.Thread], m)
@@ -199,11 +201,15 @@ func (h *historian) taskEvents(project int, t kalfa.Task, add func(int, Event)) 
 	}
 }
 
-// doerOf is the session that did the work of a Task at a moment: one in the
-// checkout of the Task's branch that lived then, a worker for the Task of a
-// worker. Of several it is the last that started, the best guess there is:
-// kalfa does not name the session.
+// doerOf is the session that did the work of a Task at a moment: the one that
+// the Task names, else one in the checkout of the Task's branch that lived
+// then, a worker for the Task of a worker. Of several it is the last that
+// started, the best guess there is: kalfa names only an orchestrator, whose
+// checkout says nothing of its work.
 func (h *historian) doerOf(project int, t kalfa.Task, m moment) *workTime {
+	if t.Session != nil {
+		return h.holderOf(t, m)
+	}
 	if t.Branch == "" {
 		return nil
 	}
@@ -212,13 +218,24 @@ func (h *historian) doerOf(project int, t kalfa.Task, m moment) *workTime {
 			continue
 		}
 		for _, s := range slices.Backward(h.worked[worktreeID{project, j}]) {
-			worker := s.KalfaRole == kalfa.RoleWorker
-			if (t.Thread == "" && t.Starter == nil || worker) && m.within(s.Started, s.ended) {
+			mayHave := t.Thread == "" && t.Starter == nil && s.KalfaRole != kalfa.RoleOrchestrator
+			if (mayHave || s.KalfaRole == kalfa.RoleWorker) && m.within(s.Started, s.ended) {
 				return &s
 			}
 		}
 	}
 	return nil
+}
+
+// holderOf is the session that a Task names, if it had the Task at a moment.
+// kalfa names only the last one that had it, so one that started later did not
+// do it, and when the time is not known no one can say who did.
+func (h *historian) holderOf(t kalfa.Task, m moment) *workTime {
+	s, ok := h.times[t.Session.ID]
+	if !ok || !is(t.Session, s.ID) || m.at == nil || !m.within(s.Started, s.ended) {
+		return nil
+	}
+	return &s
 }
 
 // moment is when something of a Task happened, as far as kalfa knows it: at

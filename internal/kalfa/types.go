@@ -24,6 +24,10 @@ type Task struct {
 	// Starter the session that started a worker for the Operator's own work.
 	Thread  string       `json:"thread,omitempty"`
 	Starter *HostSession `json:"starter,omitempty"`
+	// Session is the orchestrator session that has the Task as its own, the
+	// last one when it was started again, also after the close. Such a Task has
+	// no branch; an older kalfa, and any other Task, gives none.
+	Session *HostSession `json:"session,omitempty"`
 	// SectionTitles are the titles of its closed Sections, the first first;
 	// the last one says what was done last.
 	SectionTitles []string `json:"sectionTitles,omitempty"`
