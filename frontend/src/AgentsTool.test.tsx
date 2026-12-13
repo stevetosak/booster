@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { AgentsTool, foldersGroup, hasRow } from "./AgentsTool";
-import type { AgentsTree, Core, FinishedSession, Session, WaitingResult } from "./core";
+import type { AgentsTree, Core, FinishedSession, Offer, Session, WaitingResult } from "./core";
 import { agent, finished, result, session, shell, tree as shown } from "./fixtures";
 import type { FrameOf } from "./Slots";
 import { ProjectMarks } from "./ProjectMark";
@@ -30,13 +30,13 @@ const tree: AgentsTree = {
   folders: [{ id: "f", started: [] }], activity: [], readAt: "", problems: ["a thread file is bad"], errors: [],
 };
 
-type More = { live?: Session[]; finished?: FinishedSession[]; results?: WaitingResult[]; renaming?: string; opening?: string[] };
+type More = { live?: Session[]; finished?: FinishedSession[]; results?: WaitingResult[]; renaming?: string; opening?: string[]; offers?: Offer[] };
 const html = (...of: Parameters<typeof tool>) => renderToStaticMarkup(tool(...of));
 const tool = (t: AgentsTree | null, folded: string[] = [], current: string | null = null, error = "", more: More = {}) => (
   <AgentsTool
     frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live, more.finished)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} forYou={2} onPlace={nothing} current={current} folded={new Set(folded)} onFolded={nothing}
     wantsKeys={false} onKeysTaken={nothing} onLeave={nothing} onSession={nothing} onFinished={nothing} onTakeAway={nothing} onOpenAgent={nothing} opening={new Set(more.opening)}
-    renaming={more.renaming ?? null} onRenamed={nothing} onMenu={nothing} onFinishedMenu={nothing} onRepository={nothing} onProjects={nothing} onRefresh={nothing}
+    renaming={more.renaming ?? null} onRenamed={nothing} onMenu={nothing} onFinishedMenu={nothing} onRepository={nothing} offers={more.offers ?? []} onOffer={nothing} onProjects={nothing} onRefresh={nothing}
   />
   );
 /** The texts on the screen, in their order. */
@@ -60,6 +60,20 @@ describe("the Agents tree", () => {
     expect(head([])).toEqual({ says: "no main session runs", tips: ["Start infra&#x27;s main session"] }); // finki has no store, so it can have none
     expect(head(["infra"])).toEqual({ says: "its main session starts", tips: null });
     expect(html(tree)).not.toContain("Start infra");
+  });
+
+  test("a repository that is no Project here leads to its offer, and so does the header of an Agent whose store is one", () => {
+    const away = agent("harbour", { repositories: [{ key: "h/o/harbour" }] });
+    const offers: Offer[] = [{ key: "h/o/harbour", agents: ["harbour"] }];
+    const offered = html(shown([away]), [], null, "", { offers });
+    expect(says(offered)).toContain("its repository is not here");
+    expect(offered).toContain('title="Add or clone h/o/harbour"');
+    expect(offered).toMatch(/class="rp offered"[^>]*title="h\/o\/harbour is not here: add or clone it"/);
+    expect(says(offered)).toContain("1 repository is not here");
+    const none = html(shown([away]));
+    expect(says(none)).toContain("no main session runs");
+    expect(none).toMatch(/class="rp"[^>]*disabled="" title="h\/o\/harbour is not a Project in booster"/);
+    expect(none).not.toContain("not here");
   });
 
   test("a header has the mark of the Agent's Project, with its name where the Agent has another", () => {

@@ -32,6 +32,8 @@ export interface ActionPlace {
   unsorted: boolean;
   /** The Shells view keeps a shell that the Operator picked. */
   shellKept: boolean;
+  /** A repository of kalfa's Agents is no Project here, put away or not. */
+  offers: boolean;
 }
 
 export interface WindowAction {
@@ -47,6 +49,7 @@ interface Entry extends WindowAction {
 const entries: Entry[] = [
   { name: "Switch Project", keys: keyOf("switch"), command: { do: "switch" } },
   { name: "Add a Project", keys: "", command: { do: "addProject" } },
+  { name: "Repositories of your Agents that are not here", keys: "", command: { do: "offers" }, when: (p) => p.offers },
   { name: "The Board of cards", keys: keyOf("board"), command: { do: "board" } },
   { name: "The Overview of every Project", keys: keyOf("overview"), command: { do: "overview" } },
   { name: "Recent sessions and files", keys: keyOf("recent"), command: { do: "recent" } },

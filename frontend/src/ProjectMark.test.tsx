@@ -34,7 +34,7 @@ describe("a Project's mark", () => {
 });
 
 test("Switch Project shows each Project's mark, and none for Folders", () => {
-  const h = html(<SwitchProject groups={groupsOf({ projects: [project("harbor"), project("ledger")], sessions: [session("a")] })} onSelect={noop} onAdd={noop} onDismiss={noop} />);
+  const h = html(<SwitchProject groups={groupsOf({ projects: [project("harbor"), project("ledger")], sessions: [session("a")] })} offers={[]} onSelect={noop} onOffer={noop} onAdd={noop} onDismiss={noop} />);
   expect(h.match(/class="pmark"[^>]*title="\w+"/g)).toHaveLength(2);
   expect(h).toContain("Folders");
 });
