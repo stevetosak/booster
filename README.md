@@ -710,7 +710,7 @@ The feed has the rows as `finished`, each a session with its `finished` (`task`,
 | `internal/session/ptyhost` | The PTY session host: each program on its own PTY, its output fed to an emulator (`charmbracelet/x/vt`) so a window that attaches later gets the screen; the saved session list, the resume after a core restart and the main sessions that are to start again; the prompts that wait for an agent's next turn |
 | `internal/window` | The Wails window, one per instance; its page talks to the core directly |
 | `internal/webviewgpu` | Draws the webview on the integrated GPU of a hybrid laptop |
-| `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `model.ts`, `ui.ts`, `keys.ts`, `rail.ts`, `overview.ts`, `tree.ts`, `shells.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
+| `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `model.ts`, `ui.ts`, `keys.ts`, `railOrder.ts`, `overview.ts`, `tree.ts`, `shells.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
 | `packaging` | The desktop entry and the icon |
 | `spikes` | The platform and session spikes, kept as the record of Parts 1 and 2 |
 

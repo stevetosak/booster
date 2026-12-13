@@ -2,7 +2,7 @@ import { FolderPlus, GripVertical, NotebookPen } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { keepFocus } from "./input";
 import type { Group } from "./model";
-import { dragThreshold, dropAt, stepTo } from "./rail";
+import { dragThreshold, dropAt, stepTo } from "./railOrder";
 import { PlaceRows, type PlaceRowsProps } from "./PlaceRows";
 import { ProjectMark } from "./ProjectMark";
 import { Skeleton } from "./Skeleton";
