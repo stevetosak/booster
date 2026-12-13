@@ -743,13 +743,13 @@ The feed has the rows as `finished`, each a session with its `finished` (`task`,
 | `internal/changes` | What changed in a checkout since its base (its merge base with the main branch, or HEAD in the main checkout), untracked files included, with each file's counts and its text at the base; the tracker that reads it again for the window that shows the checkout |
 | `internal/gitcli` | Runs git for the core, which only reads: cut off from the core's own git variables, and without optional locks |
 | `internal/cards` | The cards: what an agent and the Operator may change on one, the archive, and the notes of an older booster that come in as cards; `disk.go` alone knows the files |
+| `internal/cardwork` | The cards with their work: In work and For you from a card's Task and its session, the cards of Tasks that have none, what a card in work refuses, and Send back |
 | `internal/notes` | The form of a note, as the window's Notes and an older booster's file have it, and the prompt that an agent gets |
 | `internal/feed` | What is open now, the Projects, the sessions in them, the finished ones that keep a row, the cards and the results that wait, pushed at each change |
 | `internal/activity` | What the Activity feed needs and nothing else keeps: the sessions that ended and the moves of the request threads; and which finished sessions keep their row in the Agents tree |
 | `internal/attention` | What the Operator is told, and when |
 | `internal/results` | The results of the kalfa Agents' work that no session took and that wait for the Operator's next prompt, and which session gets a result |
 | `internal/desktop` | The desktop notifications, over D-Bus; none on macOS yet |
-| `internal/cardwork` | The cards with their work: In work and For you from a card's Task and its session, the cards of Tasks that have none, what a card in work refuses, and Send back |
 | `internal/board` | The Overview (the package has its name from before): kalfa's answers kept per Project, joined with the worktrees and the live sessions; the Tasks read again at a sign, for the cards; the Agents with their sessions and threads, and the Agents tree by who started what |
 | `internal/kalfa` | Runs kalfa and reads its JSON |
 | `internal/keeper` | Starts the main session of a kalfa Agent that the Operator opens, and starts it again when its program ends by itself |
