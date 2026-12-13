@@ -34,6 +34,7 @@ import (
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/keeper"
 	"github.com/stevetosak/booster/internal/lsp"
+	"github.com/stevetosak/booster/internal/offers"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/realpath"
 	"github.com/stevetosak/booster/internal/recent"
@@ -121,6 +122,22 @@ func runCore(e env, args []string) error {
 	if err != nil {
 		return err
 	}
+	var tasks *board.Board
+	missing, err := offers.Open(offers.Options{
+		File:     filepath.Join(state, "offers.json"),
+		Agents:   func() []kalfa.Agent { return tasks.KnownAgents() },
+		Projects: projects,
+		Home:     homeDir(),
+		Env:      environ,
+		OnChange: func() { feeds.Changed() },
+		OnAdded: func() {
+			feeds.Refresh()
+			gives.Wake() // a card may wait for the Agent whose repository came
+		},
+	})
+	if err != nil {
+		return err
+	}
 	waiting, err := results.Open(filepath.Join(state, "results.json"), func() { feeds.Changed() })
 	if err != nil {
 		return err
@@ -154,7 +171,7 @@ func runCore(e env, args []string) error {
 	past.OnChange = func() { feeds.Changed() }
 	live := func() []session.Info { return host.List() }
 	kalfaCLI := &kalfa.Client{Env: gitcli.WithoutRepoEnv(environ)}
-	tasks := board.New(board.Sources{
+	tasks = board.New(board.Sources{
 		Kalfa:    kalfaCLI,
 		Projects: projects.Overview,
 		Sessions: live,
@@ -164,13 +181,16 @@ func runCore(e env, args []string) error {
 			feeds.Changed()
 			gives.Wake() // a card may wait for a Task that is closed now
 		},
-		OnAgents: func() { gives.Wake() },
+		OnAgents: func() {
+			feeds.Changed() // the registry may name a repository that is not here
+			gives.Wake()
+		},
 		Home:     homeDir(),
 		Nudge:    *nudge,
 		Past:     past,
 	})
 	deck := cardwork.New(kept, cardwork.Sources{Sessions: live, Projects: projects.Overview, Tasks: tasks.Tasks})
-	feeds = feed.New(feed.Sources{Sessions: live, Finished: past.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, Sort: sorts.State, Notes: deck.Notes, Results: waiting.Waiting, Limits: func() *agentwork.Limits { return host.Limits() }})
+	feeds = feed.New(feed.Sources{Sessions: live, Finished: past.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, Sort: sorts.State, Notes: deck.Notes, Results: waiting.Waiting, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }})
 	var keep *keeper.Keeper // set before the first program starts
 	var notifications *desktop.Notifications
 	notifications = desktop.New(e.inst.AppName(), func(about attention.Subject) {
@@ -232,6 +252,7 @@ func runCore(e env, args []string) error {
 		Paths:      e.paths(),
 		Backend:    host,
 		Projects:   projects,
+		Offers:     missing,
 		Board:      tasks,
 		Keeper:     keep,
 		Feed:       feeds,
@@ -279,7 +300,8 @@ func runCore(e env, args []string) error {
 	views, unsubscribe := feeds.Subscribe()
 	defer unsubscribe()
 	go feeds.Run(ctx)
-	go keep.Run(ctx) // after Restore, which says which main sessions could not start
+	go missing.Sweep() // after Listen: the core's lock
+	go keep.Run(ctx)   // after Restore, which says which main sessions could not start
 	gives.Start()    // after Restore too, which says which prompts still wait
 	go watcher.Run(ctx, views)
 	go deck.Run(ctx)

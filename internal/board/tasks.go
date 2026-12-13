@@ -193,6 +193,15 @@ func (b *Board) KnownOwner(name string) (string, bool) {
 	return a.Name, ok
 }
 
+// KnownAgents are the Agents of the registry as it was read last; it runs no
+// kalfa. A read that fails changes nothing, and before the first good one there
+// are none.
+func (b *Board) KnownAgents() []kalfa.Agent {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.owners
+}
+
 func ownerOf(p project.Detail, agents []kalfa.Agent) (kalfa.Agent, bool) {
 	if len(p.Worktrees) == 0 {
 		return kalfa.Agent{}, false

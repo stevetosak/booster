@@ -17,6 +17,7 @@ import (
 	"github.com/stevetosak/booster/internal/changes"
 	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/gittest"
+	"github.com/stevetosak/booster/internal/offers"
 	"github.com/stevetosak/booster/internal/results"
 	"github.com/stevetosak/booster/internal/session"
 )
@@ -44,6 +45,7 @@ type event struct {
 	}
 	Finished []feed.Finished
 	Results  []results.Waiting
+	Offers   []offers.Offer
 }
 
 type listener struct {
