@@ -50,7 +50,7 @@ daily core. `BOOSTER_INSTANCE=<name>` names another instance for one run.
 
 ```sh
 bin/booster                         # the window; -session <id> shows that session
-bin/booster core                    # the core in the foreground; -main-sessions keeps the kalfa Agents' main sessions (on in the main instance)
+bin/booster core                    # the core in the foreground; -nudge nudges the kalfa Agents that have not taken a request (on in the main instance)
 bin/booster list                    # the core's sessions
 bin/booster new -kind claude -dir ~/Projects/Active/booster
 bin/booster new -kind claude -dir <store> -agent kalfa -role main -prompt 'text'   # a session of a kalfa Agent (KALFA_AGENT, KALFA_AGENT_ROLE: main, request or worker), with its first prompt
@@ -83,26 +83,30 @@ Project.
 
 On the left the Agents tree (Ctrl+Shift+1) has one group for each kalfa Agent.
 Its header is the Agent's main session, with the count of its sessions that
-wait, work or are idle. A line runs from there through the sessions it started
-and branches off to each request thread the Agent received, with that thread's
-workers, and to Yours, the sessions the Operator started. A row names its
-repository when that is not the Agent's store, and a worker that closed its
-Task dims. The foot names the Agent's repositories, and a click on one opens
-its main checkout in the code room. Folders follows, folded at first, with the
-sessions no Agent owns. A click on a row opens its session and leaves the keys
-where they are; a click on a thread goes to the session on it, else to the main
-one. A session is named by what the Operator called it, else by the program's
-title: Ctrl+Shift+R makes its name a field (Enter or a click beside it keeps
-the name, Esc the old one), and a right click opens its menu: Rename, Close
-(asked about when the agent works or waits, or a prompt waits in it) and New
-session in the same checkout. "prompt waits" at a row's end says that a prompt
-is held back by text the Operator has not sent there, or by an open menu. A card beside a row says the rest, on hover and on focus: who started
-the session, its checkout, its Task and last Section, what it does now, its
-changes, its model, effort and context, and its subagents. pi reports only its
-state and the files it writes. Ctrl+Shift+1 gives the tree the keys (Up, Down, Home and End move, Left
-and Right fold and open a group, Enter opens, Esc goes back) and, pressed
-there, folds it. The status bar shows how much of the Claude account's 5-hour
-and 7-day limits is used, and each one's reset in its tip.
+wait, work or are idle. Where no main session runs the header says so, and a
+click on it starts one ([below](#main-sessions)). A line runs from there through
+the sessions it started and branches off to each request thread the Agent
+received, with that thread's workers, and to Yours, the sessions the Operator
+started. A row names its repository when that is not the Agent's store, and a
+worker that closed its Task dims. An Agent has one Project, the repository that
+is its store; the foot names it, and a click there opens its main checkout in
+the code room. While kalfa's registry still lists more repositories for an
+Agent, the foot names each. Folders follows, folded at first, with the sessions
+no Agent owns. A click on a row opens its session and leaves the keys where they
+are; a click on a thread goes to the session on it, else to the main one. A
+session is named by what the Operator called it, else by the program's title:
+Ctrl+Shift+R makes its name a field (Enter or a click beside it keeps the name,
+Esc the old one), and a right click opens its menu: Rename, Close (asked about
+when the agent works or waits, or a prompt waits in it) and New session in the
+same checkout. "prompt waits" at a row's end says that a prompt is held back by
+text the Operator has not sent there, or by an open menu. A card beside a row
+says the rest, on hover and on focus: who started the session, its checkout, its
+Task and last Section, what it does now, its changes, its model, effort and
+context, and its subagents. pi reports only its state and the files it writes.
+Ctrl+Shift+1 gives the tree the keys (Up, Down, Home and End move, Left and
+Right fold and open a group, Enter opens, Esc goes back) and, pressed there,
+folds it. The status bar shows how much of the Claude account's 5-hour and 7-day
+limits is used, and each one's reset in its tip.
 
 The Projects view, the next button on the stripe, is the rail of Projects, and
 the way in where kalfa has no Agents. It lists the Board and Notes, as the tree
@@ -149,7 +153,7 @@ A Project has two rooms, one key apart (Ctrl+Shift+Space, or the switch in the
 top bar): the agents' room with its sessions, and the code room with the files
 of a checkout, at first the one of the session last chosen in the agents' room,
 else the main checkout. The button before the file tabs names that checkout and
-lists every checkout of the Agent's repositories: the one picked there gives
+lists every checkout of the Agent's repository: the one picked there gives
 the files, the changes and the shell, also with no session in it, until the
 room switch goes back to the session. The code room's tool window is Files
 (Ctrl+Shift+2): every file on disk, folders first, the ones git ignores dimmed.
@@ -259,7 +263,7 @@ theme in use and names only the colours that differ; each save of it shows at
 once.
 
 New session (Ctrl+Shift+T, or its button in the top bar) opens a menu at the
-top of the window: the checkouts of the Agent's repositories as chips, the one
+top of the window: the checkouts of the Agent's repository as chips, the one
 on the screen first (Left and Right, or Tab, pick one), then what runs, each
 with how many of its sessions run there. 1 and 2 start Claude Code or pi at
 once; Up, Down and Enter, or a click, do too. In Folders a folder
@@ -272,7 +276,7 @@ the same with a Cyrillic layout; every other key goes to the program.
 
 | Key | What it does |
 |---|---|
-| Ctrl+Shift+P | Open a Project by name |
+| Ctrl+Shift+P | Open a Project by name, with its Agent's main session when none runs |
 | Ctrl+Shift+Space | The other room of the Project |
 | Ctrl+Shift+T, Ctrl+Shift+W | Start a session, end it (an agent that works or waits, or in which a prompt waits, is asked about, and so is a shell in which a command runs); in the code room Ctrl+Shift+W closes the file, and over a transcript only that |
 | Ctrl+Shift+R | Name the session, in the tree, or the shell, in its tab |
@@ -318,9 +322,12 @@ output (schema 1). The core keeps what it read of each Project and runs kalfa
 again only when a client asks and the answer is older than 60 seconds, or
 with `-refresh`. What kalfa cannot read is named on the Board and hides
 nothing else. The Agents and their threads (`kalfa agent list` and
-`kalfa request list --all`) are read the same way, and in the core that keeps the
-main sessions each of those reads first runs `kalfa request nudge`, which
-nudges again each Agent that has not taken its request for five minutes.
+`kalfa request list --all`) are read the same way, and in the main instance, or
+with `booster core -nudge`, each of those reads first runs `kalfa request
+nudge`, which nudges again each Agent that has not taken its request for five
+minutes. Such a nudge needs no main session: it goes to the thread's own
+session, and kalfa starts a request session where none lives. That start is why
+no other instance nudges, since two would start two.
 
 A core that was not started through a terminal (no `TERM`) runs the login
 shell once and gives the environment it makes to the sessions and to kalfa,
@@ -336,7 +343,8 @@ again with the same id: Claude Code with `--resume` and pi with
 core gives the agent that id at start, and when `/clear` or `/new` begins
 another conversation the agent reports the new one. A Claude Code session that
 got no message has nothing to resume and starts new with the same id. A
-session the Operator closes, or whose program ends, leaves the list.
+session the Operator closes, or whose program ends, leaves the list, but a
+main session leaves it only when the Operator closes it.
 
 What runs in a shell ends with the core, and the first line of the new shell
 says so; a window that closes ends nothing, and the next one shows each shell's
@@ -346,17 +354,30 @@ started, and starts one only when none does. Before it ends a shell it reads
 `GET /api/sessions/{id}/commands`, which the core answers from `/proc` at that
 moment; `booster close` and `booster stop` ask nothing.
 
-The core of the main instance keeps a main session for each kalfa Agent that
-has a store (`kalfa agent list`): a Claude Code session with the Agent and the
-role `main`, in the store's main checkout from the Project list, where the
-Agent's requests arrive. It starts one when the Agent has none: once the saved
-sessions are resumed, when a main session's program ends by itself (a crash or
-`/exit`), and every five minutes for a change of the registry; a main session
-that ended within a minute of its start waits for the next round. One the
-Operator closes stays closed until the next core start, or until a main
-session of that Agent lives again (kalfa starts one for a new request). Another
-instance keeps none and nudges no Agent unless its core runs with
-`-main-sessions`, since a nudge may start a main session.
+### Main sessions
+
+The main session of a kalfa Agent is a Claude Code session with the Agent and
+the role `main`, in the main checkout of the Agent's store (`kalfa agent list`)
+from the Project list. It lives from when the Operator opens the Agent until
+they close it, and an Agent that nobody opened has none, so an Agent new in the
+registry starts nothing. The Operator opens an Agent with a click on its header
+in the Agents tree or on its Project's row in Switch Project. Both ask `POST
+/api/agents/<name>/main`, which answers the main session that lives and starts
+one only when none does, so two clicks or two windows get the same one. When
+none can start, the window says why, for example that the Project list has no
+checkout of the store.
+
+A main session whose program ends by itself (a crash or `/exit`) starts again at
+once, as a new one; one that ended within a minute of its start waits for the
+next round, which comes every five minutes. A core restart brings back the main
+sessions that were open and no other: one the Operator closed stays closed until
+they open the Agent again. Which ones are open stands only in the saved session
+list above, which keeps a main session also while its program is down.
+`core.log` says of each start why it came: the Operator opened the Agent, the
+last one is down and was not closed, or it was open when the last core stopped.
+Every instance keeps the ones that were opened in it.
+
+### What the agents report
 
 Each agent reports its state to the core: starting, working, waiting for the
 Operator (with what it asks) or idle (with the number of background tasks that
@@ -501,7 +522,7 @@ starts.
 | `internal/desktop` | The desktop notifications, over D-Bus |
 | `internal/board` | The Board: kalfa's answers kept per Project, joined with the worktrees and the live sessions; the Agents with their sessions and threads, and the Agents tree by who started what |
 | `internal/kalfa` | Runs kalfa and reads its JSON |
-| `internal/keeper` | Keeps a main session live for each kalfa Agent with a store |
+| `internal/keeper` | Starts the main session of a kalfa Agent that the Operator opens, and starts it again when its program ends by itself |
 | `internal/agentstate` | An agent's state, from its reports, its title or program status, and the Operator's Esc; its activity (turns begun, the last thing it did) |
 | `internal/agentwork` | What an agent's work shows beside its state: its model and context, its subagents, the files it wrote, and the account's limits |
 | `internal/transcript` | What the agents said and were told, read and searched in the transcripts that Claude Code and pi keep |
@@ -513,7 +534,7 @@ starts.
 | `internal/settings` | The settings file: its schema, which Settings draws, a change of one key, and the hand edits |
 | `internal/theme` | The themes: the three that ship and the files of the themes folder, each colour resolved |
 | `internal/session` | `session.Backend`, what the core needs from a session host |
-| `internal/session/ptyhost` | The PTY session host: each program on its own PTY, its output fed to an emulator (`charmbracelet/x/vt`) so a window that attaches later gets the screen; the saved session list and the resume after a core restart; the prompts that wait for an agent's next turn |
+| `internal/session/ptyhost` | The PTY session host: each program on its own PTY, its output fed to an emulator (`charmbracelet/x/vt`) so a window that attaches later gets the screen; the saved session list, the resume after a core restart and the main sessions that are to start again; the prompts that wait for an agent's next turn |
 | `internal/window` | The Wails window, one per instance; its page talks to the core directly |
 | `internal/webviewgpu` | Draws the webview on the integrated GPU of a hybrid laptop |
 | `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `model.ts`, `ui.ts`, `keys.ts`, `rail.ts`, `board.ts`, `tree.ts`, `shells.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |

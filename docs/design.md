@@ -98,10 +98,11 @@ area, and a third room of a Project.
 
 The way in is an Agent, not a Project: the Operator talks to an Agent's main
 session, which starts workers when the work needs them, and watches the other
-sessions. One Agent owns several Projects, so a list of Projects leaves open
-which session to ask. On the left, the **Agents tree** (the Agents view)
-therefore takes the place the Project rail had, with the Board and Notes as
-its first rows. It is described [below](#the-agents-tree).
+sessions. An Agent has one Project, the repository that is its store (kalfa's
+ADR 0005), but a list of Projects still leaves open which of a Project's
+sessions to ask and who started the others. On the left, the **Agents tree**
+(the Agents view) therefore takes the place the Project rail had, with the Board
+and Notes as its first rows. It is described [below](#the-agents-tree).
 
 The **Project rail** (the Projects view) stays as a view for the work that
 starts from a code base: every Project in the Operator's own order, and the
@@ -136,7 +137,7 @@ The selected Agent fills the window with one of two rooms, one key apart:
   in place in the tree (Ctrl+Shift+R), or in the bar when the tree does not
   show it, and a right click opens its menu: Rename, Close, and a new session
   in the same checkout. New session (Ctrl+Shift+T) is a menu at the top of the
-  window: the checkouts of the Agent's repositories as chips, the one on the
+  window: the checkouts of the Agent's repository as chips, the one on the
   screen first, then what runs (Claude Code or pi), each with how many of its
   sessions run in that checkout; a digit starts it at once, so the usual start
   is Ctrl+Shift+T and 1. In Folders a folder field takes the chips' place. The
@@ -146,7 +147,7 @@ The selected Agent fills the window with one of two rooms, one key apart:
   files +26 -6") and opens their review in the code room.
 - The **code room** shows open files as tabs and the editor with its
   breadcrumb, for the checkout of the session on the screen; a picker before
-  the tabs lists every checkout of the Agent's repositories, and a
+  the tabs lists every checkout of the Agent's repository, and the
   repository's name in the tree opens its main checkout here. Files, Changes
   and the shell are of the picked checkout, until the room switch goes back to
   the session, which a pick leaves as it is. Files and
@@ -182,16 +183,17 @@ The selected Agent fills the window with one of two rooms, one key apart:
   the checkout's jumps, to a definition, a usage, a hit or another file, as
   the cursor was when it left.
 
-The room switch in the middle of the top bar carries what the other room
-holds: the Agents side shows how many agents wait, the Code side how many
-files changed. The rest of the top bar is the Agent widget (Switch Project,
-which lists the Agents before the Projects), the branch, Search, Note and a chip that counts the waiting agents
-and goes to the next one. The status bar holds the bottom panel's view
-buttons at its left end, then names the branch and folder, the cursor,
-language and language server in the code room, the Claude account's 5-hour
-and 7-day limits, and the counts of working and waiting agents. A server that is not installed shows so, and a
-click copies the command that installs it; one that ended shows why, and the
-next file of its language starts it again.
+The room switch in the middle of the top bar carries what the other room holds:
+the Agents side shows how many agents wait, the Code side how many files
+changed. The rest of the top bar is the Project widget (Switch Project, where a
+Project's row is its Agent's too, since an Agent has one), the branch, Search,
+Note and a chip that counts the waiting agents and goes to the next one. The
+status bar holds the bottom panel's view buttons at its left end, then names the
+branch and folder, the cursor, language and language server in the code room,
+the Claude account's 5-hour and 7-day limits, and the counts of working and
+waiting agents. A server that is not installed shows so, and a click copies the
+command that installs it; one that ended shows why, and the next file of its
+language starts it again.
 
 Overlays open over any place: **Search Everywhere**, **Switch Project**,
 **Recent** (sessions and files together, with a Changed view) and the **note
@@ -248,13 +250,29 @@ header goes to the main session, so an Agent has one entry and no separate row
 for it. The header ends with the count of the working sessions or, in amber,
 of those that wait.
 
+An Agent has a main session from when the Operator opens the Agent until they
+close it. Before that its header has a hollow mark and the words "no main
+session runs" in the faint grey of things that are off, and a click starts one
+and shows it; so does the row of its Project in Switch Project. The Projects
+view, the Board and Search Everywhere start none, so a look at a Project's code
+costs no agent. What was opened stays: a main session that ends by itself starts
+again, and a restart of the core brings back the ones that were open, also one
+with no turn yet. booster's own saved session list alone says which they are. At
+first every Agent with a store had a main session at all times. With an Agent
+per repository that is about ten Claude Code processes of 130 to 190 MB each,
+most of them where nothing happens, so a quiet Agent now costs a start on its
+first click instead. Rejected: names in booster's settings and a mark in kalfa's
+registry, each a second list of what the session list already says. A request
+waits for none of this, since its thread has sessions of its own.
+
 Under the header come the workers that the main session started, then each
 request thread the Agent received, as one small heading (who asked, and what)
 over the workers that its request session started; a click on the heading goes
 to that request session. The sessions the Operator started themselves sit under
-**Yours**. The group ends with the Agent's repositories on one line, each a way
-into the code room. A thread shows only under the Agent that received it, and a
-running subagent only in its session's card.
+**Yours**. The group ends with the Agent's repository, a way into the code room;
+while kalfa's registry still lists more of them for an Agent, they share that
+line. A thread shows only under the Agent that received it, and a running
+subagent only in its session's card.
 
 A row holds a mark, a name and at most one word at its end: the repository,
 when it is not the Agent's store, or in its place that a prompt waits for the
@@ -534,7 +552,7 @@ JetBrains' editor keys; the terminal keeps all of its own.
 |---|---|
 | Ctrl+Shift+Space | switch the room |
 | Ctrl+Shift+B | the Board, and back to the same Project and room |
-| Ctrl+Shift+P | Switch Project, the Agents first |
+| Ctrl+Shift+P | Switch Project, which also starts the main session of its Agent when none runs |
 | Ctrl+Shift+T, Ctrl+Shift+W | a new session, close the session, the file or the transcript |
 | Ctrl+Shift+R | rename the session, in the tree |
 | Alt+1 | the Agent's main session |
@@ -625,7 +643,9 @@ Elsewhere under a new name. New in the core:
   and the rest of them would only make the answer large;
 - for the Agents tree: kalfa's registry and its live request threads, read with
   the Board, and for each session the one that started it, joined into one
-  answer that puts each session in one place (`GET /api/agents`);
+  answer that puts each session in one place (`GET /api/agents`); and the main
+  session of an Agent the Operator opens, the one that lives or else a new one
+  (`POST /api/agents/<name>/main`);
 - for the Activity feed: one list of events per Agent, joined from the
   sessions' states and starts, which the core sees itself, and kalfa's
   Sections, Tasks and threads; pull requests come later, from GitHub;

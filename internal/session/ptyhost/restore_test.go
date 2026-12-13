@@ -369,8 +369,9 @@ func TestAMainSessionIsDueUntilOneRunsOrTheOperatorClosesIt(t *testing.T) {
 			return reflect.DeepEqual(got, due) && reflect.DeepEqual(savedIDs(t, opts.StateFile), saved)
 		})
 	}
-	worker, first, second := start("worker"), start("main"), start("main")
-	exit(worker)
+	exit(start("worker"))
+	check("a worker that ended is not due", []string{}, []string{})
+	first, second := start("main"), start("main")
 	exit(first)
 	check("only the second main session is left, and none is due beside it", []string{}, []string{second.ID})
 	exit(second)
