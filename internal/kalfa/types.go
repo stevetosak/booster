@@ -73,6 +73,14 @@ type Plan struct {
 	Status   string   `json:"status"`
 	Progress Progress `json:"progress"`
 	Next     *Step    `json:"next,omitempty"`
+	// Parts are the groups of steps under a heading each, in the page's order.
+	Parts []PlanPart `json:"parts,omitempty"`
+}
+
+// PlanPart is one part of a Plan page.
+type PlanPart struct {
+	Group    string   `json:"group"` // its heading
+	Progress Progress `json:"progress"`
 }
 
 // The statuses of a Plan; kalfa's are these and "abandoned".

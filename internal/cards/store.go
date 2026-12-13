@@ -271,19 +271,20 @@ func (s *Store) SendBack(id, words string, to Session, of Task) (Card, error) {
 
 // Linked are the ids of the Tasks of a Project that an open card is tied to.
 func (s *Store) Linked(project string) []string {
-	return s.linked(project, func(Card) bool { return true })
+	var ids []string
+	s.eachLinked(project, func(c Card) { ids = append(ids, c.Task.ID) })
+	return ids
 }
 
-func (s *Store) linked(project string, is func(Card) bool) []string {
+// eachLinked calls fn with each open card that is tied to a Task of a Project.
+func (s *Store) eachLinked(project string, fn func(Card)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var ids []string
 	for _, c := range s.state.board {
-		if c.Closed == nil && c.Task != nil && strings.EqualFold(c.Task.Project, project) && is(c) {
-			ids = append(ids, c.Task.ID)
+		if c.Closed == nil && c.Task != nil && strings.EqualFold(c.Task.Project, project) {
+			fn(c)
 		}
 	}
-	return ids
 }
 
 // PutBack takes a closed card out of Done or the archive, into Inbox.

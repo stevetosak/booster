@@ -10,8 +10,8 @@ import (
 )
 
 // What became of the cards of Ready: which session got each one, and which one
-// waits for another. Package starter gives them; here is what outlives a core, so
-// that none is given twice and none is forgotten.
+// waits for another. The Giver of package cardwork gives them; here is what
+// outlives a core, so that none is given twice and none is forgotten.
 
 var (
 	// ErrNotReady refuses what only a card of Ready takes.
@@ -128,7 +128,7 @@ func (s *Store) Give(id string, yes time.Time, to Session) (Given, error) {
 		if _, given := st.starts.Given[id]; given {
 			return ErrOnItsWay
 		}
-		if _, waits := st.starts.WaitsOn(id); waits || !c.Approved.Equal(yes) {
+		if _, waits := st.starts.WaitsOn(id); waits || c.Approved == nil || !c.Approved.Equal(yes) {
 			return ErrNotReady
 		}
 		g = Given{Session: to, Project: c.Project, Yes: yes, At: s.now(), State: Sending}
@@ -247,7 +247,14 @@ func (s *Store) WaitIsOver(id string, w Wait) error {
 	})
 }
 
-// Plans are the ids of the Tasks of a Project whose card is a Plan.
-func (s *Store) Plans(project string) []string {
-	return s.linked(project, Card.IsPlan)
+// Plans are the Tasks of a Project whose card is a Plan, by their ids, with the
+// card's title.
+func (s *Store) Plans(project string) map[string]string {
+	out := map[string]string{}
+	s.eachLinked(project, func(c Card) {
+		if c.IsPlan() {
+			out[c.Task.ID] = c.Title
+		}
+	})
+	return out
 }

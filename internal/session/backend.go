@@ -5,6 +5,7 @@
 package session
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"strings"
@@ -93,6 +94,10 @@ type Info struct {
 	// for another reason.
 	Finished *Finish `json:"finished,omitempty"`
 }
+
+// Label names a session as its tab does: the Operator's name, else the program's
+// title, else its kind.
+func (i Info) Label() string { return cmp.Or(i.Name, i.Title, string(i.Kind)) }
 
 // Finish is the work that a session did to its end.
 type Finish struct {

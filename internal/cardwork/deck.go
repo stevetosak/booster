@@ -18,6 +18,8 @@ var (
 	ErrBegun = errors.New("its work has begun")
 	// ErrMade refuses every change of a card that booster made from a Task.
 	ErrMade = errors.New("booster made this card from a Task, and it goes away with the Task or its session")
+	// ErrPart refuses every change of a card that is a part of another one.
+	ErrPart = errors.New("the card is a part of another one now")
 	// ErrNoResult refuses the answer to a result where none shows.
 	ErrNoResult = errors.New("the card shows no result")
 )
@@ -37,14 +39,34 @@ type Deck struct {
 	*cards.Store
 	src     Sources
 	sending sync.Mutex // one Send back at a time, so that the words go out once
+	book    book
+	wake    func() // has the Giver look; see NewGiver
 }
 
-func New(store *cards.Store, src Sources) *Deck { return &Deck{Store: store, src: src} }
+func New(store *cards.Store, src Sources) *Deck {
+	return &Deck{Store: store, src: src, wake: func() {}}
+}
 
 // Cards gives the cards of the Board for the sessions and the Projects as the
 // caller has them.
 func (d *Deck) Cards(sessions []session.Info, projects []project.Detail) []Card {
-	return now{tasks: d.src.Tasks(sessions, projects), sessions: sessions}.list(d.Store.List())
+	return d.at(sessions, projects).list()
+}
+
+// at is what the cards are shown by, for the sessions and the Projects as the
+// caller has them.
+func (d *Deck) at(sessions []session.Info, projects []project.Detail) now {
+	n := d.started(sessions)
+	n.tasks = d.src.Tasks(sessions, projects)
+	return n
+}
+
+// started is at without the Tasks, which a card with none does not need.
+func (d *Deck) started(sessions []session.Info) now {
+	n := now{sessions: sessions}
+	n.stored, n.starts = d.Store.Board()
+	n.troubles, n.line = d.book.read()
+	return n
 }
 
 // List gives the cards of the Board.
@@ -53,7 +75,7 @@ func (d *Deck) List() ([]Card, error) {
 	if err != nil {
 		return nil, err
 	}
-	return n.list(d.Store.List()), nil
+	return n.list(), nil
 }
 
 // Archive gives the cards that have left Done, the last closed first.
@@ -66,16 +88,20 @@ func (d *Deck) Archive() []Card {
 	return out
 }
 
-// Get gives one card, also from the archive, and also one that booster made.
+// Get gives one card, also from the archive, one that booster made, and one that
+// is a part of another card.
 func (d *Deck) Get(id string) (Card, error) {
 	if !isMade(id) {
+		if part, holder, ok := d.Store.Part(id); ok {
+			return Card{Card: part, Column: part.Column, In: holder}, nil
+		}
 		return d.shown(d.Store.Get(id))
 	}
 	n, err := d.now()
 	if err != nil {
 		return Card{}, err
 	}
-	for _, c := range n.made(d.Store.List()) {
+	for _, c := range n.made() {
 		if c.ID == id {
 			return c, nil
 		}
@@ -88,8 +114,7 @@ func (d *Deck) now() (now, error) {
 	if err != nil {
 		return now{}, err
 	}
-	sessions := d.src.Sessions()
-	return now{tasks: d.src.Tasks(sessions, overview.Projects), sessions: sessions}, nil
+	return d.at(d.src.Sessions(), overview.Projects), nil
 }
 
 // shown gives the card that a call of the store answers, with its work.
@@ -97,8 +122,8 @@ func (d *Deck) shown(c cards.Card, err error) (Card, error) {
 	if err != nil {
 		return Card{}, err
 	}
-	if c.Task == nil || c.Closed != nil { // it needs none of the sources
-		return now{}.show(c), nil
+	if c.Task == nil || c.Closed != nil { // it needs no Project
+		return d.started(d.src.Sessions()).show(c), nil
 	}
 	n, err := d.now()
 	if err != nil {
@@ -107,18 +132,21 @@ func (d *Deck) shown(c cards.Card, err error) (Card, error) {
 	return n.show(c), nil
 }
 
-// stored refuses a card that booster made.
-func stored(id string) error {
+// own refuses a card that booster made, and one that is a part of another.
+func (d *Deck) own(id string) error {
 	if isMade(id) {
 		return ErrMade
+	}
+	if _, holder, ok := d.Store.Part(id); ok {
+		return fmt.Errorf("%w: see %s", ErrPart, holder)
 	}
 	return nil
 }
 
-// free refuses a card whose work has begun, and one that booster made. A card
-// that is not there is left to the store to refuse.
+// free refuses a card whose work has begun, and what own refuses. A card that is
+// not there is left to the store to refuse.
 func (d *Deck) free(id string) error {
-	if err := stored(id); err != nil {
+	if err := d.own(id); err != nil {
 		return err
 	}
 	c, err := d.Get(id)
@@ -151,6 +179,39 @@ func (d *Deck) Place(id string, p cards.Place) (Card, error) {
 	return d.shown(d.Store.Place(id, p))
 }
 
+// Merge makes one card of several that nobody works on. With asPlan its work is
+// a Plan.
+func (d *Deck) Merge(ids []string, asPlan bool) (Card, error) {
+	for _, id := range ids {
+		if err := d.free(id); err != nil {
+			return Card{}, fmt.Errorf("%s: %w", id, err)
+		}
+	}
+	return d.shown(d.Store.Merge(ids, asPlan))
+}
+
+// Split gives the cards back that one was made of, before its work begins.
+func (d *Deck) Split(id string) ([]Card, error) {
+	if err := d.free(id); err != nil {
+		return nil, err
+	}
+	parts, err := d.Store.Split(id)
+	if err != nil {
+		return nil, err
+	}
+	n := d.started(d.src.Sessions())
+	out := make([]Card, len(parts))
+	for i, c := range parts {
+		out[i] = n.show(c)
+	}
+	return out, nil
+}
+
+// TopicToReady says the Operator's yes to a whole topic, as one Plan.
+func (d *Deck) TopicToReady(id, before string) (Card, error) {
+	return d.shown(d.Store.TopicToReady(id, before))
+}
+
 // Edit changes the words of a card as the Operator asks.
 func (d *Deck) Edit(id string, e cards.Edit) (Card, error) {
 	if err := d.free(id); err != nil {
@@ -177,7 +238,7 @@ func (d *Deck) Close(id string, how cards.Closing) (Card, error) {
 
 // withResult gives a card that shows a result.
 func (d *Deck) withResult(id string) (Card, error) {
-	if err := stored(id); err != nil {
+	if err := d.own(id); err != nil {
 		return Card{}, err
 	}
 	c, err := d.Get(id)
@@ -229,7 +290,7 @@ That Task is closed, so start a new one for what is missing and tie the card to 
 // Shape changes a card as an agent asks. A card whose work has begun takes no
 // mark and is not for later.
 func (d *Deck) Shape(id string, sh cards.Shape) (Card, error) {
-	check := stored
+	check := d.own
 	if sh.Mark != nil || sh.Later != nil && *sh.Later {
 		check = d.free
 	}
@@ -241,7 +302,7 @@ func (d *Deck) Shape(id string, sh cards.Shape) (Card, error) {
 
 // Link ties a card to the work that it became.
 func (d *Deck) Link(id string, l cards.Links) (Card, error) {
-	if err := stored(id); err != nil {
+	if err := d.own(id); err != nil {
 		return Card{}, err
 	}
 	return d.shown(d.Store.Link(id, l))
@@ -249,7 +310,7 @@ func (d *Deck) Link(id string, l cards.Links) (Card, error) {
 
 // PutBack takes a closed card out of Done or the archive.
 func (d *Deck) PutBack(id string) (Card, error) {
-	if err := stored(id); err != nil {
+	if err := d.own(id); err != nil {
 		return Card{}, err
 	}
 	return d.shown(d.Store.PutBack(id))
@@ -257,7 +318,7 @@ func (d *Deck) PutBack(id string) (Card, error) {
 
 // RefuseMark takes an agent's mark away.
 func (d *Deck) RefuseMark(id string) (Card, error) {
-	if err := stored(id); err != nil {
+	if err := d.own(id); err != nil {
 		return Card{}, err
 	}
 	return d.shown(d.Store.RefuseMark(id))
@@ -265,7 +326,7 @@ func (d *Deck) RefuseMark(id string) (Card, error) {
 
 // Delete removes a card for good.
 func (d *Deck) Delete(id string) error {
-	if err := stored(id); err != nil {
+	if err := d.own(id); err != nil {
 		return err
 	}
 	return d.Store.Delete(id)

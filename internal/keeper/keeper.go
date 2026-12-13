@@ -1,9 +1,9 @@
 // Package keeper starts the main session of a kalfa Agent (kalfa's ADR 0005),
 // the Operator's way in to the Agent, in the main checkout of the Agent's
-// store. Open starts it when the Operator opens the Agent and none lives; an
-// Agent that nobody opened has none. From then on the session is kept until
-// the Operator closes it: one whose program ends by itself starts again, and
-// the next core brings back the ones that were open.
+// store. Open starts it when none lives and the Operator opens the Agent or says
+// yes to a card of its Projects; an Agent that had neither has none. From then on
+// the session is kept until the Operator closes it: one whose program ends by
+// itself starts again, and the next core brings back the ones that were open.
 //
 // Which ones are open stands in the session host's saved list alone (see
 // ptyhost.Host.DueMains); the keeper has no list of its own.
@@ -111,6 +111,12 @@ func (k *Keeper) Ended(info session.Info, closed bool) {
 // that lives, else a new Claude Code session with a terminal of that size. An
 // error says why there is none, for the Operator to read.
 func (k *Keeper) Open(ctx context.Context, agent string, size session.Size) (session.Info, error) {
+	return k.OpenFor(ctx, agent, size, "the Operator opened the Agent")
+}
+
+// OpenFor is Open for another thing that the Operator did; why says which, for
+// the log.
+func (k *Keeper) OpenFor(ctx context.Context, agent string, size session.Size, why string) (session.Info, error) {
 	if s, ok := k.live(agent); ok {
 		return s, nil
 	}
@@ -131,7 +137,7 @@ func (k *Keeper) Open(ctx context.Context, agent string, size session.Size) (ses
 	if s, ok := k.live(agent); ok { // another window opened it meanwhile
 		return s, nil
 	}
-	info, err := k.start(session.Spec{Kind: session.KindClaude, Dir: dir, Size: size, KalfaAgent: agent}, "the Operator opened the Agent")
+	info, err := k.start(session.Spec{Kind: session.KindClaude, Dir: dir, Size: size, KalfaAgent: agent}, why)
 	if err != nil {
 		return session.Info{}, fmt.Errorf("the main session of %s cannot start: %w", agent, err)
 	}

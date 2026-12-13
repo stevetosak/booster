@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -425,7 +426,7 @@ func TestAPromptThatWaits(t *testing.T) {
 	if _, err := c.Prompt(id, session.Prompt{Text: "look at\nthe log", Submit: false, WhenIdle: true}); err != nil {
 		t.Fatal(err)
 	}
-	if list, err := c.List(); err != nil || len(list) != 1 || list[0].Waiting == nil || *list[0].Waiting != (session.Waiting{Count: 1, Reason: session.WaitTurn, First: "look at the log"}) {
+	if list, err := c.List(); err != nil || len(list) != 1 || list[0].Waiting == nil || !reflect.DeepEqual(*list[0].Waiting, session.Waiting{Count: 1, Reason: session.WaitTurn, First: "look at the log"}) {
 		t.Fatalf("the list: %+v, %v", list, err)
 	}
 
