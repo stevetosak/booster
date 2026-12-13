@@ -357,8 +357,18 @@ export interface Feed {
   cards?: Card[];
   topics?: Topic[];
   sort?: SortState;
+  /** The repositories of kalfa's Agents that no Project has. None from a core older than them. */
+  offers?: Offer[];
   limits?: Limits;
+  /** What keeps the desktop notifications away; none while they come. */
+  notices?: NoticeFault;
   error?: string;
+}
+
+/** Why the Operator gets no desktop notifications, and the address of the system's settings that change it. */
+export interface NoticeFault {
+  why: string;
+  settings: string;
 }
 
 export interface Step {
@@ -655,6 +665,47 @@ export interface ProjectPlan {
   /** open: it is in a Project; add: its repository becomes one; init: it gets a repository first; make: the folder and a repository are made first. */
   way?: "open" | "add" | "init" | "make";
   /** Why the folder cannot be a Project; way is then empty. */
+  refused?: string;
+}
+
+/** How git reaches a host. */
+export type Reach = "ssh" | "https";
+
+/** A repository of kalfa's Agents that is no Project on this machine. */
+export interface Offer {
+  /** host/owner/name. */
+  key: string;
+  /** The Agents that own it. */
+  agents: string[];
+  /** The Operator put it away. */
+  away?: boolean;
+  /** Its clone, which runs or failed. */
+  clone?: OfferClone;
+}
+
+export interface OfferClone {
+  address: string;
+  dir: string;
+  started: string;
+  /** git's last words on how far it is. */
+  progress?: string;
+  /** Why it failed, or that it was stopped; nothing of it is left then. */
+  failed?: string;
+}
+
+/** What a yes to an offer does, as the core tells it before anything changes. */
+export interface OfferPlan {
+  key: string;
+  /** add: the checkout that is there becomes a Project; clone: git clones the repository first. */
+  way: "add" | "clone";
+  /** The checkout that is there, or the new folder. */
+  dir: string;
+  /** The Project's name. */
+  name: string;
+  /** Where a clone comes from, and how that is reached. */
+  address?: string;
+  reach?: Reach;
+  /** Why it cannot be done with that folder. */
   refused?: string;
 }
 
@@ -1063,6 +1114,25 @@ export class Core {
   /** What adding a folder, an absolute path, as a Project would do. */
   projectPlan(dir: string, signal?: AbortSignal): Promise<ProjectPlan> {
     return this.call("GET", `/api/folders/project?${new URLSearchParams({ dir })}`, undefined, signal);
+  }
+
+  /** What a yes to an offer does with a folder; with none, and with no way to reach the host, the core proposes them. */
+  offerPlan(key: string, dir: string, reach?: Reach, signal?: AbortSignal): Promise<OfferPlan> {
+    return this.call("GET", `/api/offers/plan?${new URLSearchParams({ key, dir, reach: reach ?? "" })}`, undefined, signal);
+  }
+
+  /** Adds the checkout, or starts the clone, that the plan told; the feed says how a clone goes. */
+  takeOffer(yes: Pick<OfferPlan, "key" | "way" | "dir" | "reach">): Promise<unknown> {
+    return this.call("POST", "/api/offers/take", yes);
+  }
+
+  stopClone(key: string): Promise<void> {
+    return this.call("POST", "/api/offers/stop", { key });
+  }
+
+  /** Puts an offer away on this machine, or takes it back. */
+  putOfferAway(key: string, away: boolean): Promise<void> {
+    return this.call("POST", "/api/offers/away", { key, away });
   }
 
   private filePath(route: string, project: string, dir: string, path: string): string {

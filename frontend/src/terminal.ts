@@ -5,6 +5,7 @@ import { SearchAddon } from "@xterm/addon-search";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
 import type { Core, Size } from "./core";
+import { hasClickModifier } from "./keys";
 import type { Platform } from "./platform";
 import { cssColor, tokenColor } from "./theme/colors";
 
@@ -41,7 +42,7 @@ const ansiNames = new Set([
 ]);
 
 /** The Nerd Font has the agents' icons; JetBrains Mono comes with the page. */
-const fontFamily = '"JetBrainsMono Nerd Font Mono", "JetBrains Mono Variable", "DejaVu Sans Mono", monospace';
+const fontFamily = '"JetBrainsMono Nerd Font Mono", "JetBrains Mono Variable", "DejaVu Sans Mono", Menlo, monospace';
 
 /** The look of a new terminal; the pool changes it with the theme and the settings. */
 let look: TerminalLook | undefined;
@@ -92,7 +93,7 @@ export class AttachedTerminal {
     private readonly onState: (s: AttachState) => void,
   ) {
     const open = (ev: MouseEvent, url: string) => {
-      if (ev.ctrlKey) void platform.openURL(url);
+      if (hasClickModifier(ev)) void platform.openURL(url);
     };
     const l = currentLook();
     this.term = new Terminal({
@@ -100,6 +101,8 @@ export class AttachedTerminal {
       fontSize: l.fontSize,
       scrollback: l.scrollback,
       theme: l.theme,
+      // On macOS the mouse selects text in a program that takes the mouse only with Option; elsewhere Shift does it.
+      macOptionClickForcesSelection: true,
       linkHandler: { activate: open }, // OSC 8; xterm's own handler asks with confirm()
     });
     this.term.loadAddon(this.fit);

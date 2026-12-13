@@ -1,5 +1,6 @@
 import { Bot, ChartGantt, ChevronDown, CodeXml, GitBranch, Hand, NotebookPen, Plus, Search, Settings, SquareKanban } from "lucide-react";
 import { keepFocus } from "./input";
+import { keyOf } from "./keys";
 import type { Group } from "./model";
 import type { Room, View } from "./ui";
 
@@ -43,7 +44,7 @@ export function TopBar({ place, branch, only, waiting, rooms, onSwitch, onNew, o
       <div className="left">
         {group ? (
           <>
-            <button className="widget" type="button" title="Switch Project (Ctrl+Shift+P)" onClick={onSwitch}>
+            <button className="widget" type="button" title={`Switch Project (${keyOf("switch")})`} onClick={onSwitch}>
               <strong>{group.name}</strong>
               <ChevronDown className="chev" />
             </button>
@@ -70,7 +71,7 @@ export function TopBar({ place, branch, only, waiting, rooms, onSwitch, onNew, o
       {rooms && <RoomSwitch {...rooms} />}
       <div className="right">
         {group && (
-          <button className="tool-btn" type="button" title="New session (Ctrl+Shift+T)" onClick={onNew}>
+          <button className="tool-btn" type="button" title={`New session (${keyOf("new")})`} onClick={onNew}>
             <Plus />
             <span className="label">New session</span>
           </button>
@@ -80,7 +81,7 @@ export function TopBar({ place, branch, only, waiting, rooms, onSwitch, onNew, o
           <span className="label">Search</span>
           <kbd>Shift Shift</kbd>
         </button>
-        <button className="tool-btn" type="button" title="Write a note (Ctrl+Shift+N)" onClick={onNote}>
+        <button className="tool-btn" type="button" title={`Write a note (${keyOf("note")})`} onClick={onNote}>
           <NotebookPen />
           <span className="label">Note</span>
         </button>
@@ -88,10 +89,10 @@ export function TopBar({ place, branch, only, waiting, rooms, onSwitch, onNew, o
           <button className="tool-btn waiting" type="button" title="Go to the next agent that waits" onClick={onNextWaiting}>
             <Hand />
             <span className="label">{waiting} waiting</span>
-            <kbd>Ctrl+Shift+J</kbd>
+            <kbd>{keyOf("nextWaiting")}</kbd>
           </button>
         )}
-        <button className="icon-btn" type="button" aria-pressed={place === "settings"} title="Settings (Ctrl+,)" onClick={onSettings}>
+        <button className="icon-btn" type="button" aria-pressed={place === "settings"} title={`Settings (${keyOf("settings")})`} onClick={onSettings}>
           <Settings />
           <span className="visually-hidden">Settings</span>
         </button>
@@ -105,7 +106,7 @@ function RoomSwitch({ room, waiting, changed, onRoom }: Rooms) {
   return (
     <div className="rooms">
       <div className="track" role="group" aria-label="Room">
-        <button className="room" type="button" aria-pressed={room === "agents"} title="The agents' room (Ctrl+Shift+Space)" onClick={() => onRoom("agents")}>
+        <button className="room" type="button" aria-pressed={room === "agents"} title={`The agents' room (${keyOf("room")})`} onClick={() => onRoom("agents")}>
           <Bot />
           <span className="label">Agents</span>
           {room !== "agents" && waiting > 0 && (
@@ -114,7 +115,7 @@ function RoomSwitch({ room, waiting, changed, onRoom }: Rooms) {
             </span>
           )}
         </button>
-        <button className="room" type="button" aria-pressed={room === "code"} title="The code room (Ctrl+Shift+Space)" onClick={() => onRoom("code")}>
+        <button className="room" type="button" aria-pressed={room === "code"} title={`The code room (${keyOf("room")})`} onClick={() => onRoom("code")}>
           <CodeXml />
           <span className="label">Code</span>
           {room !== "code" && changed > 0 && (
@@ -124,7 +125,7 @@ function RoomSwitch({ room, waiting, changed, onRoom }: Rooms) {
           )}
         </button>
       </div>
-      <kbd>Ctrl+Shift+Space</kbd>
+      <kbd>{keyOf("room")}</kbd>
     </div>
   );
 }

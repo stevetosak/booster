@@ -136,7 +136,10 @@ says what Enter does before anything changes: add the repository around the
 folder, make a repository in it (git init, with git's own default branch), make
 the folder and a repository, or open the Project it is already in. A name in
 use, a file or a new folder inside another repository is refused there. The new
-Project opens with New session. Folders holds the sessions in a folder outside
+Project opens with New session.
+
+A repository that kalfa's Agent registry names and that no Project has is
+[offered](#repositories-that-are-not-here) at the foot of both views. Folders holds the sessions in a folder outside
 every Project, for work that belongs to no code base. The top bar names the
 place and its branch, and counts the agents that wait; the status bar counts
 the working and waiting ones and says when the core is lost, while a banner
@@ -252,36 +255,51 @@ folders used before, and adds a repository as a Project with Alt+A; Tab turns
 what runs and Enter starts it.
 
 The window takes only these keys, by their place on the keyboard, so they are
-the same with a Cyrillic layout; every other key goes to the program.
+the same with a Cyrillic layout; every other key goes to the program. The text of
+this document names the keys of Linux.
 
-| Key | What it does |
-|---|---|
-| Ctrl+Shift+P | Open a Project by name, with its Agent's main session when none runs |
-| Ctrl+Shift+Space | The other room of the Project |
-| Ctrl+Shift+T, Ctrl+Shift+W | Start a session, end it (an agent that works or waits, or in which a prompt waits, is asked about, and so is a shell in which a command runs); in the code room Ctrl+Shift+W closes the file, and over a transcript only that |
-| Ctrl+Shift+R | Name the session, in the tree, or the shell, in its tab |
-| Ctrl+Shift+J | The next session that waits for the Operator |
-| Ctrl+Shift+D | Deliver the prompt that waits in the session now |
-| Ctrl+Shift+B | The Board, and back to the Project |
-| Ctrl+Shift+O | The Overview, and back to the Project |
-| Ctrl+Shift+1 | The Agents tree: opens it with the keys, and folds it from there |
-| Ctrl+Shift+2 to Ctrl+Shift+5 | Show or hide Files, Changes, Activity, Cards |
-| Ctrl+Shift+` | Shells: opens them with the keys, and folds them from there |
-| Ctrl+Shift+N | Write a note |
-| Ctrl+, | Settings, and back |
-| Ctrl+Shift+F | Search the scrollback; in the code room, find in files; on the Board, filter it |
-| Ctrl+Shift+E | Recent, and again to move down the list; Ctrl+E in the editor |
-| Shift, Shift | Search Everywhere |
-| Ctrl+Shift+C, Ctrl+Shift+V | Copy, paste |
-| Ctrl+S | Save the files now, in the code room; in a terminal it is the program's |
-| F7, Shift+F7 | The next change of a review, the one before |
-| F4 | Edit the file of a review at the same line |
-| Alt+1 | The Agent's main session, as Esc outside the terminal |
-| Alt+2 to Alt+9, Ctrl+Tab, Ctrl+Shift+Tab | The Agent's other sessions in the tree's order; in the code room these and Alt+1 pick the files |
-| Alt+Shift+Up, Alt+Shift+Down | Move the focused rail row |
+| Linux | macOS | What it does |
+|---|---|---|
+| Ctrl+Shift+P | Cmd+Shift+P | Open a Project by name, with its Agent's main session when none runs |
+| Ctrl+Shift+Space | Cmd+Shift+Space | The other room of the Project |
+| Ctrl+Shift+T | Cmd+Shift+T | Start a session |
+| Ctrl+Shift+W | Cmd+W | End the session (an agent that works or waits, or in which a prompt waits, is asked about, and so is a shell in which a command runs); in the code room it closes the file, and over a transcript only that |
+| Ctrl+Shift+R | Cmd+Shift+R | Name the session, in the tree, or the shell, in its tab |
+| Ctrl+Shift+J | Cmd+Shift+J | The next session that waits for the Operator |
+| Ctrl+Shift+D | Cmd+Shift+D | Deliver the prompt that waits in the session now |
+| Ctrl+Shift+B | Cmd+Shift+B | The Board, and back to the Project |
+| Ctrl+Shift+O | Cmd+Shift+O | The Overview, and back to the Project |
+| Ctrl+Shift+1 | Cmd+Option+1 | The Agents tree: opens it with the keys, and folds it from there |
+| Ctrl+Shift+2 to 5 | Cmd+Option+2 to 5 | Show or hide Files, Changes, Activity, Cards |
+| Ctrl+Shift+` | Cmd+Option+0 | Shells: opens them with the keys, and folds them from there |
+| Ctrl+Shift+Y | Cmd+Shift+Y | Ask about code, in the editor about the selected lines |
+| Ctrl+Shift+N | Cmd+Shift+N | Write a note |
+| Ctrl+Enter | Cmd+Enter | Save the note, or the words of a form |
+| Ctrl+, | Cmd+, | Settings, and back |
+| Ctrl+Shift+F | Cmd+Shift+F | Search the scrollback; in the code room, find in files; on the Board, filter it |
+| Alt+C, Alt+W, Alt+X | Cmd+Option+C, Cmd+Option+W, Cmd+Option+X | Match case, Words and Regex, in Find in files |
+| Ctrl+Shift+E | Cmd+Shift+E | Recent, and again to move down the list |
+| Shift, Shift | Shift, Shift | Search Everywhere |
+| Ctrl+Shift+C, Ctrl+Shift+V | Cmd+C, Cmd+V | Copy, paste |
+| F7, Shift+F7 | F7, Shift+F7 | The next change of a review, the one before |
+| F4 | F4 | Edit the file of a review at the same line |
+| Alt+1 | Cmd+1 | The Agent's main session, as Esc outside the terminal |
+| Alt+2 to 9, Ctrl+Tab, Ctrl+Shift+Tab | Cmd+2 to 9, Ctrl+Tab, Ctrl+Shift+Tab | The Agent's other sessions in the tree's order; in the code room these and the key of the main session pick the files |
+| Alt+Shift+Up, Alt+Shift+Down | Option+Shift+Up, Option+Shift+Down | Move the focused rail row |
+| Alt+A | Cmd+Option+A | Add the repository as a Project, in the folder field of New session |
 
-Ctrl and a click open a link in the browser (`http` and `https` only). A
-program may set the clipboard with OSC 52 and may not read it.
+| Linux | macOS | In the editor |
+|---|---|---|
+| Ctrl+S | Cmd+S | Save the files now; in a terminal Ctrl+S is the program's |
+| Ctrl+E | Cmd+E | Recent |
+| Ctrl+B | Cmd+B | The definition, and on the definition its usages; a click with Ctrl, on macOS with Cmd, does it too |
+| Alt+F7 | Option+F7 | The usages |
+| Ctrl+Q | Ctrl+J | The documentation |
+| Ctrl+Alt+Left, Ctrl+Alt+Right | Cmd+Option+Left, Cmd+Option+Right | Back to the place before the last jump, forward again |
+
+Ctrl and a click, on macOS Cmd and a click, open a link in the browser (`http`
+and `https` only). A program may set the clipboard with OSC 52 and may not read
+it.
 
 On Linux the core notifies over D-Bus when an agent starts to wait for the Operator,
 with a sound, and when its turn ends or a result waits (see Results that wait),
@@ -373,7 +391,9 @@ signature names the exact build, so after an update macOS may ask again whether
 booster may read a folder such as Documents. `make install` replaces the whole
 app, and the command is a small script, since a program started through a link
 does not know that it is in an app. CI builds, installs and opens it on macOS 26
-on Apple silicon; other versions are not tested.
+on Apple silicon; other versions are not tested. The check
+(`packaging/macos/check-app.sh`) presses real keys, clicks a notification and
+quits with Cmd+Q, and is for a Mac where booster was never used.
 
 What differs from Linux:
 
@@ -388,9 +408,18 @@ What differs from Linux:
   folders.
 - The `PATH` of the sessions is the login shell's, as for any core that no
   terminal started, so `claude`, `pi`, `kalfa` and `node` must be on it.
-- There are no desktop notifications yet; the window marks what waits. The keys
-  are those of Linux, with Ctrl. Cmd+Q ends the window without the save that
-  closing it does.
+- Cmd stands where Linux has Ctrl, and a Ctrl key goes to the program; the tables
+  of the keys have a column for each system. F4 and F7 need Fn on a keyboard whose top row sets
+  the brightness and the sound. Option and the mouse select text in a program
+  that takes the mouse itself, as Claude Code does, and Cmd and a click open a
+  link.
+- macOS asks once whether booster may show notifications, at the first start of
+  the core. Until the answer, and after a no, the status bar says "No
+  notifications", and a click there opens the settings that change it. They come
+  from the installed app only, not from a `make build`. The permission stays
+  after an update.
+- Cmd+Q, Quit in the Dock and a logout save the files with edits, as closing the
+  window does.
 - The watch of a folder opens each file in it, so a very large folder in the
   code room is shown but not watched, and `core.log` says so.
 
@@ -424,18 +453,19 @@ accepted, or sent back with words that its session gets as its next prompt.
 
 The pointer on a card shows it whole; a click or Enter keeps it open, with the ways
 out of it, and Esc closes it. A card moves by drag, by its menu (a right click) and
-by keys, and Ctrl+Z or Undo at the foot takes the last change back:
+by keys, and Undo at the foot takes the last change back:
 
-| Key, on a card or a row | What it does |
-|---|---|
-| The arrows | Go to the next card or row |
-| Enter | Keep the card open; open or close the row |
-| Alt+Shift+Right, Alt+Shift+Left | Move to Ready, or accept a result; back to Inbox |
-| Alt+Shift+Up, Alt+Shift+Down | Move a card of Ready up, down |
-| T, L | Move to a topic, by its name or a new one; to Later and back |
-| F2 | Edit the card, rename the topic |
-| Space, Ctrl and a click | Pick several cards, to move or send them together |
-| Ctrl+Enter | Go to the card's session, also to the one that a card of Ready was given to |
+| Linux | macOS | On a card or a row |
+|---|---|---|
+| The arrows | The arrows | Go to the next card or row |
+| Enter | Enter | Keep the card open; open or close the row |
+| Alt+Shift+Right, Alt+Shift+Left | Option+Shift+Right, Option+Shift+Left | Move to Ready, or accept a result; back to Inbox |
+| Alt+Shift+Up, Alt+Shift+Down | Option+Shift+Up, Option+Shift+Down | Move a card of Ready up, down |
+| T, L | T, L | Move to a topic, by its name or a new one; to Later and back |
+| F2 | F2 | Edit the card, rename the topic |
+| Space, Ctrl and a click | Space, Cmd and a click | Pick several cards, to move or send them together |
+| Ctrl+Enter | Cmd+Enter | Go to the card's session, also to the one that a card of Ready was given to |
+| Ctrl+Z | Cmd+Z | Undo the last change |
 
 Done by hand closes a card without an agent, and Keep it refuses what an agent
 marked as a duplicate or as built already. Put it back opens a closed card again,
@@ -528,6 +558,37 @@ does not know. The next start of the newer one brings in what was written,
 changed, closed or opened again there. Two things stay as they were: a card that
 was deleted here does not come back, and a note that was deleted there keeps its
 card, since an older booster also drops what was closed two weeks ago.
+
+### Repositories that are not here
+
+kalfa's Agent registry travels with its memory to the Operator's other machines,
+and the Project list does not. So on a second machine the Agents are there and
+their repositories are not, and a request to such an Agent waits. booster
+compares the registry as the core read it last with the kalfa keys of the
+Projects. While a repository of an Agent has no Project, the Agents tree and the
+Projects view end with a line, "2 repositories are not here". It opens the list,
+as does the Agent whose repository is missing, Switch Project for a name that only
+an offer has, and "Repositories of your Agents that are not here" in Search
+Everywhere. Without kalfa, with an older one that names no Agents or with an
+empty registry there is nothing to see.
+
+Up and Down pick a repository, and a line says what Enter does before anything
+changes. A checkout of it that lies beside the other Projects is added, whatever
+its folder is called. Otherwise `git clone` brings it: the line names the address
+and the folder, the field changes the folder, and SSH or HTTPS is at first the
+way that the other Projects of that host are reached. The folder must be a new
+one. The clone runs in the core without a terminal, so git and ssh cannot ask for
+anything: a host that is not known yet, or a key with a passphrase that no agent
+holds, ends it, and the window shows git's reason. Stop ends it too. Either way
+nothing of it is left. A repository that was brought is a Project like any other,
+so kalfa finds it at its next nudge and a request that waited goes on.
+
+Put away takes an offer out of the line on this machine, and Take back returns
+it; the ones put away are in `offers.json` in the state folder. Only the window
+can take an offer, stop a clone or put one away: on the core's Unix socket, where
+the agents are, these requests get a 403, while `GET /api/offers/plan?key=` only
+tells what a yes would do. A key in the registry that is not a plain
+host/owner/name is never offered.
 
 ### Main sessions
 
@@ -790,6 +851,7 @@ The feed has the rows as `finished`, each a session with its `finished` (`task`,
 | `internal/cli` | The commands |
 | `internal/core` | The core: the HTTP/WebSocket API on a Unix socket (mode 0600) and on loopback TCP with a token, the client, the detached start |
 | `internal/project` | The Project registry, the worktrees from git, the kalfa project key, the import |
+| `internal/offers` | The repositories of kalfa's Agents that no Project has, and the ones put away; what a yes would do, the add, and the clone with its stop and its clean end |
 | `internal/files` | A checkout's files for the code room: a folder's entries with git's ignored marks, a file's text with its version, a save only over that version, and the watch of the folders the window shows |
 | `internal/changes` | What changed in a checkout since its base (its merge base with the main branch, or HEAD in the main checkout), untracked files included, with each file's counts and its text at the base; the tracker that reads it again for the window that shows the checkout |
 | `internal/gitcli` | Runs git for the core, which only reads: cut off from the core's own git variables, and without optional locks |

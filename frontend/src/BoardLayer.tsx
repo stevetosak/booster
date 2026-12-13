@@ -9,6 +9,7 @@ import { cardsText, nameOf } from "./cards";
 import { useNow } from "./clock";
 import type { Session } from "./core";
 import { keepFocus, takeKey } from "./input";
+import { keyOf } from "./keys";
 import { Anchored, Menu, moved, Overlay, useSelectedInView, type MenuItem, type Point } from "./popup";
 import { ProjectList } from "./ProjectPicker";
 import type { Dialog } from "./ui";
@@ -238,7 +239,7 @@ function WordAtFoot({ word, onUndo, raised }: { word: Word; onUndo(): void; rais
     <div className={raised ? "board-word raised" : "board-word"} role="status" onMouseDown={keepFocus}>
       <span>{word.text}</span>
       {word.undo && (
-        <button className="btn sm" type="button" title="Ctrl+Z on the Board" onClick={onUndo}>
+        <button className="btn sm" type="button" title={`${keyOf("undo")} on the Board`} onClick={onUndo}>
           <Undo2 />
           Undo
         </button>

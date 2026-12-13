@@ -105,7 +105,10 @@ both keys in the window and sends them to the page as an event; the page gives
 them to the editor's own undo and redo, Ctrl+Z to a shell, and the web view's
 undo to any other text field (2026-12-04). An agent gets no Ctrl+Z: the core
 runs it with no shell above it, and Claude Code takes it as a suspend and then
-waits for a SIGCONT that nothing sends.
+waits for a SIGCONT that nothing sends. On macOS the page gets every key first,
+and only what it leaves goes to the menu bar, so Ctrl+Z reaches the terminal as
+any key does; the page withholds it from an agent there, and Undo and Redo of the
+menu bar come to it as the same event.
 
 ## Tauri or Wails
 

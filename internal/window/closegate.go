@@ -8,9 +8,9 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-// closeGate holds the window's close until the page has saved the files
-// with edits, or until the limit: a page that hangs or lost its core does
-// not keep the window open.
+// closeGate holds the window's close, or the app's end, until the page has saved
+// the files with edits, or until the limit: a page that hangs or lost its core
+// does not keep the window open.
 type closeGate struct {
 	// ask asks the page to save; the page answers through saved.
 	ask func()
@@ -48,6 +48,31 @@ func (g *closeGate) closing(e *application.WindowEvent) {
 		g.open.Store(true)
 		g.close()
 	}()
+}
+
+// quitting holds the app's end until the page has saved, or until the limit. It
+// runs on the main thread, where the page's answer comes too, so it has turn
+// serve that thread for a moment, again and again.
+func (g *closeGate) quitting(turn func()) {
+	if g.open.Load() {
+		return
+	}
+	if g.asked.CompareAndSwap(false, true) {
+		g.ask()
+	}
+	for end := time.Now().Add(g.limit); !g.answered() && time.Now().Before(end); {
+		turn()
+	}
+	g.open.Store(true)
+}
+
+func (g *closeGate) answered() bool {
+	select {
+	case <-g.done:
+		return true
+	default:
+		return false
+	}
 }
 
 // saved is the page's answer: its saves ended.

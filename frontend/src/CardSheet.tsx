@@ -6,6 +6,7 @@ import { beforeWork, closedVerdict, columnTitle, doingOf, endText, isRaw, mayPla
 import { DoingText, EndMark } from "./CardTile";
 import type { Card, CardEdit, CardNote, Session } from "./core";
 import { takeKey } from "./input";
+import { isKey, keyOf } from "./keys";
 import { ageOf } from "./tree";
 import { dayAndTime } from "./overview";
 import { ProjectMark } from "./ProjectMark";
@@ -83,7 +84,7 @@ export function CardSheet(p: Props & { board: BoardWays; mode: CardMode; onNext(
       takeKey(ev);
       return mode === "read" ? close() : board.change({ do: "card", card: card.id });
     }
-    if (inField) return; // a field has its own keys; Ctrl+Enter is the form's
+    if (inField) return; // a field has its own keys, and the form's "submit"
     if (asksMenu(ev)) {
       takeKey(ev);
       return board.openMenu(card, pointUnder(ev.currentTarget as HTMLElement));
@@ -92,7 +93,7 @@ export function CardSheet(p: Props & { board: BoardWays; mode: CardMode; onNext(
       takeKey(ev);
       return p.onNext(ev.key);
     }
-    const onButton = ev.target instanceof HTMLButtonElement && (ev.key === "Enter" || ev.key === " ") && !ev.ctrlKey;
+    const onButton = ev.target instanceof HTMLButtonElement && (ev.key === "Enter" || ev.key === " ") && !isKey(ev, "cardSession");
     const command = onButton ? null : cardKey(ev, card);
     if (command && command !== "open" && command !== "pick") {
       takeKey(ev);
@@ -389,7 +390,7 @@ function EditForm({ card, board, now }: { card: Card; board: BoardWays; now: Dat
         {!(raw && card.notes.length === 1) && <Words notes={card.notes} now={now} />}
       </div>
       <div className="board-ways">
-        <button className="btn primary" type="button" title="Ctrl+Enter" disabled={!ready} onClick={save}>
+        <button className="btn primary" type="button" title={keyOf("submit")} disabled={!ready} onClick={save}>
           Save
         </button>
         <button className="btn" type="button" title="Leaves the card as it was; Esc keeps what you typed for the next Edit" onClick={leave}>
@@ -417,7 +418,7 @@ function BackForm({ card, board }: { card: Card; board: BoardWays }) {
         }}
       />
       <div className="board-ways">
-        <button className="btn primary" type="button" title="Ctrl+Enter" disabled={!ready} onClick={send}>
+        <button className="btn primary" type="button" title={keyOf("submit")} disabled={!ready} onClick={send}>
           Send it back
         </button>
         <button
@@ -443,7 +444,7 @@ interface Field<N extends string = string> {
 }
 const field = (name: FieldName, label: string, rows: number): Field<FieldName> => ({ name, label, rows });
 
-/** Text fields with their labels; the first one takes the keys, and Ctrl+Enter saves. */
+/** Text fields with their labels; the first one takes the keys, and the key "submit" saves. */
 function Fields({ fields, values, onChange, onSave }: { fields: Field[]; values: Record<string, string>; onChange(values: Record<string, string>): void; onSave(): void }) {
   return (
     <div className="board-edit">
@@ -462,7 +463,7 @@ function Fields({ fields, values, onChange, onSave }: { fields: Field[]; values:
             }}
             onChange={(ev) => onChange({ ...values, [f.name]: ev.target.value })}
             onKeyDown={(ev) => {
-              if (ev.key !== "Enter" || !ev.ctrlKey) return;
+              if (!isKey(ev, "submit")) return;
               takeKey(ev);
               onSave();
             }}

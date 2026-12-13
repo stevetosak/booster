@@ -13,6 +13,8 @@ export type Dialog =
   | { kind: "switch" }
   /** Adds a Project from a folder; first is what its field holds first. */
   | { kind: "addProject"; first: string }
+  /** The repositories of kalfa's Agents that are no Project here; with a key, that one is chosen. */
+  | { kind: "offers"; key?: string }
   /** With cards, the new agent gets them as its first prompt, in this order. */
   | { kind: "new"; group: string; dir?: string; cards?: readonly string[] }
   /** A session's name as a field: in its row of the Agents tree, in the room's bar when it has no row on the screen, or a shell's in its tab. */

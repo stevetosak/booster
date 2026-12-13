@@ -24,6 +24,7 @@ import (
 	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/jsonfile"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/offers"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/recent"
 	"github.com/stevetosak/booster/internal/results"
@@ -97,7 +98,12 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	})
 	projects := project.NewRegistry(filepath.Join(dir, "projects.json"))
 	kept := cards.New(dir, testPlaces{projects: projects.List, dir: dir}, func() { changed() })
-	tasks := board.New(board.Sources{Kalfa: &kalfa.Client{Command: fakeKalfa(t, dir)}, Projects: projects.Overview, Sessions: host.List, Linked: kept.Linked, Plans: kept.Plans, OnTasks: func() { changed() }, Home: dir, Past: past})
+	tasks := board.New(board.Sources{Kalfa: &kalfa.Client{Command: fakeKalfa(t, dir)}, Projects: projects.Overview, Sessions: host.List, Linked: kept.Linked, Plans: kept.Plans, OnTasks: func() { changed() }, OnAgents: func() { changed() }, Home: dir, Past: past})
+	var f *feed.Feed
+	missing, err := offers.Open(offers.Options{File: filepath.Join(dir, "offers.json"), Agents: tasks.KnownAgents, Projects: projects, Home: dir, OnChange: func() { changed() }, OnAdded: func() { f.Refresh(); kept.Look() }})
+	if err != nil {
+		t.Fatal(err)
+	}
 	deck := cardwork.New(kept, cardwork.Sources{Sessions: host.List, Projects: projects.Overview, Tasks: tasks.Tasks})
 	recents, err := recent.Open(filepath.Join(dir, "recent.json"))
 	if err != nil {
@@ -115,7 +121,7 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	t.Cleanup(themes.Close)
 	// Its Claude Code is a program that fails, and it sorts only when asked to.
 	sorts := sorter.New(sorter.Options{Cards: kept, Projects: projects.Overview, Program: "false", Env: os.Environ(), Dir: p.Sort, OnChange: func() { changed() }})
-	f := feed.New(feed.Sources{Sessions: host.List, Finished: past.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Limits: host.Limits})
+	f = feed.New(feed.Sources{Sessions: host.List, Finished: past.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Offers: missing.List, Limits: host.Limits})
 	var cfg Config
 	gives = cardwork.NewGiver(deck, cardwork.GiverSources{
 		Owner: tasks.Owner, KnownOwner: tasks.KnownOwner, Sessions: host.List, Prompt: host.Prompt, Withdraw: host.Withdraw, OnChange: f.Changed,
@@ -132,7 +138,7 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	go f.Run(ctx)
 	go sorts.Run(ctx)
 	cfg = Config{
-		Paths: p, Backend: host, PageOrigin: testOrigin, Projects: projects, Feed: f, Cards: deck, Sorter: sorts, Results: waiting, Past: past, Recent: recents, Settings: prefs, Themes: themes, ConfigDir: dir, Focus: focus,
+		Paths: p, Backend: host, PageOrigin: testOrigin, Projects: projects, Offers: missing, Feed: f, Cards: deck, Sorter: sorts, Results: waiting, Past: past, Recent: recents, Settings: prefs, Themes: themes, ConfigDir: dir, Focus: focus,
 		Board: tasks, BeforeStop: gives.Stop,
 	}
 	for _, change := range set {

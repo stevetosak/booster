@@ -1,8 +1,8 @@
 // Package feed tells what is open now: the Projects, the sessions, each
 // session with the Project it is in, the finished ones that still have a row in
-// the Agents tree, the results that wait for a session, and the cards of the
-// Board. The core pushes it to the windows and watches it for
-// what the Operator should be told.
+// the Agents tree, the results that wait for a session, the cards of the Board,
+// and the repositories of kalfa's Agents that are no Project here. The core
+// pushes it to the windows and watches it for what the Operator should be told.
 //
 // A session's state comes from the session host at once. The Projects come
 // from git, which takes some 5 ms each, so the feed reads them side by side
@@ -21,6 +21,7 @@ import (
 	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
+	"github.com/stevetosak/booster/internal/offers"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/results"
 	"github.com/stevetosak/booster/internal/session"
@@ -39,12 +40,24 @@ type View struct {
 	CardProblems []string          `json:"cardProblems"`
 	Sort         sorter.State      `json:"sort"`    // of Inbox
 	Results      []results.Waiting `json:"results"` // the oldest first
+	// Offers are the repositories of kalfa's Agents that no Project has.
+	Offers []offers.Offer `json:"offers"`
 	// Limits are the account's usage limits; none until an agent reported
 	// them.
 	Limits *agentwork.Limits `json:"limits,omitempty"`
+	// Notices says what keeps the desktop notifications from the Operator; nil
+	// for nothing.
+	Notices *NoticeFault `json:"notices,omitempty"`
 	// Error says why the Projects cannot be read; the list is then the last
 	// one that could.
 	Error string `json:"error,omitempty"`
+}
+
+// NoticeFault is why the Operator gets no desktop notifications.
+type NoticeFault struct {
+	Why string `json:"why"`
+	// Settings is the address of the system's settings that change it.
+	Settings string `json:"settings"`
 }
 
 // Session is a live session and the worktree it is in.
@@ -81,7 +94,10 @@ type Sources struct {
 	// Results gives the results that wait, for the sessions that live; none
 	// without it.
 	Results func([]session.Info) []results.Waiting
+	// Offers gives the repositories that no Project has; none without it.
+	Offers  func([]project.Detail) []offers.Offer
 	Limits  func() *agentwork.Limits // none without it
+	Notices func() *NoticeFault      // none without it
 }
 
 const (
@@ -113,8 +129,9 @@ func New(src Sources) *Feed {
 	return &Feed{src: src, sessions: make(chan struct{}, 1), projects: make(chan struct{}, 1), firstWait: firstWait, subs: map[chan View]struct{}{}}
 }
 
-// Changed says that the sessions, live or finished, the results, the cards or
-// their sort may have changed. It does not block.
+// Changed says that the sessions, live or finished, the results, the cards, their
+// sort or the offers may have changed, or what keeps the notifications away. It
+// does not block.
 func (f *Feed) Changed() { poke(f.sessions) }
 
 // Refresh asks for the Projects to be read again. It does not block.
@@ -180,7 +197,7 @@ func (f *Feed) Run(ctx context.Context) {
 			start()
 		}
 		if first == nil {
-			f.publish(View{Projects: projects, Sessions: place(sessions, projects), Finished: f.finished(sessions, projects), Cards: f.cards(sessions, projects), Topics: listOf(f.src.Topics), CardProblems: listOf(f.src.CardProblems), Sort: f.sort(), Results: f.results(sessions), Limits: f.limits(), Error: fault})
+			f.publish(View{Projects: projects, Sessions: place(sessions, projects), Finished: f.finished(sessions, projects), Cards: f.cards(sessions, projects), Topics: listOf(f.src.Topics), CardProblems: listOf(f.src.CardProblems), Sort: f.sort(), Results: f.results(sessions), Offers: f.offers(projects), Limits: f.limits(), Notices: f.notices(), Error: fault})
 		}
 
 		var tick <-chan time.Time
@@ -256,11 +273,25 @@ func (f *Feed) results(sessions []session.Info) []results.Waiting {
 	return append([]results.Waiting{}, f.src.Results(sessions)...) // in JSON a list is never null
 }
 
+func (f *Feed) offers(projects []project.Detail) []offers.Offer {
+	if f.src.Offers == nil {
+		return []offers.Offer{}
+	}
+	return append([]offers.Offer{}, f.src.Offers(projects)...) // in JSON a list is never null
+}
+
 func (f *Feed) limits() *agentwork.Limits {
 	if f.src.Limits == nil {
 		return nil
 	}
 	return f.src.Limits()
+}
+
+func (f *Feed) notices() *NoticeFault {
+	if f.src.Notices == nil {
+		return nil
+	}
+	return f.src.Notices()
 }
 
 // publish hands v to the subscribers when it differs from the last view.

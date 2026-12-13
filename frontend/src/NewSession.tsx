@@ -5,6 +5,7 @@ import type { AgentKind, Core, Session } from "./core";
 import { FolderLine, useFolders } from "./FolderField";
 import { firstText, parentOf, startDir } from "./folders";
 import { keepFocus, takeKey } from "./input";
+import { keyOf } from "./keys";
 import { kindNames, shortDir } from "./model";
 import { theCards } from "./cards";
 import { Anchored, moved, useSelectedInView } from "./popup";
@@ -61,7 +62,7 @@ export function NewSession({ core, from, sessions, preferred, home, cards = 0, f
   const hint = places
     ? places.length > 1 && "Left and Right pick the checkout"
     : repository
-      ? "Tab changes what runs; Alt+A adds the repository as a Project"
+      ? `Tab changes what runs; ${keyOf("addRepository")} adds the repository as a Project`
       : "Up and Down pick a folder, Tab what runs";
 
   const key = (ev: KeyboardEvent) => {

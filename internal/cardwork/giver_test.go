@@ -795,6 +795,7 @@ func TestACardOfAnotherMachine(t *testing.T) {
 	}
 	// Its Task is in a repository over there.
 	d.link(id, "feat-far")
+	d.reread()
 	if c := d.get(id); c.Column != InWork || c.Work == nil || !strings.Contains(c.Work.Problem, "far once more") {
 		t.Errorf("with a Task over there: %+v, %+v", c.Column, c.Work)
 	}

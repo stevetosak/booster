@@ -34,6 +34,7 @@ import (
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/keeper"
 	"github.com/stevetosak/booster/internal/lsp"
+	"github.com/stevetosak/booster/internal/offers"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/realpath"
 	"github.com/stevetosak/booster/internal/recent"
@@ -116,6 +117,7 @@ func runCore(e env, args []string) error {
 	var feeds *feed.Feed
 	var sorts *sorter.Sorter
 	var gives *cardwork.Giver
+	var notifications *desktop.Notifications
 	kalfaCLI := &kalfa.Client{Env: gitcli.WithoutRepoEnv(environ)}
 	var places cards.Places // none: the cards stay in the state folder
 	if *cardPlaces {
@@ -127,6 +129,23 @@ func runCore(e env, args []string) error {
 		gives.Wake()
 	})
 	recents, err := recent.Open(filepath.Join(state, "recent.json"))
+	if err != nil {
+		return err
+	}
+	var tasks *board.Board
+	missing, err := offers.Open(offers.Options{
+		File:     filepath.Join(state, "offers.json"),
+		Agents:   func() []kalfa.Agent { return tasks.KnownAgents() },
+		Projects: projects,
+		Home:     homeDir(),
+		Env:      environ,
+		OnChange: func() { feeds.Changed() },
+		OnAdded: func() {
+			feeds.Refresh()
+			kept.Look()  // kalfa may name another place for its cards
+			gives.Wake() // a card may wait for the Agent whose repository came
+		},
+	})
 	if err != nil {
 		return err
 	}
@@ -162,7 +181,7 @@ func runCore(e env, args []string) error {
 	}
 	past.OnChange = func() { feeds.Changed() }
 	live := func() []session.Info { return host.List() }
-	tasks := board.New(board.Sources{
+	tasks = board.New(board.Sources{
 		Kalfa:    kalfaCLI,
 		Projects: projects.Overview,
 		Sessions: live,
@@ -172,22 +191,32 @@ func runCore(e env, args []string) error {
 			feeds.Changed()
 			gives.Wake() // a card may wait for a Task that is closed now
 		},
-		OnAgents: func() { gives.Wake() },
-		Home:     homeDir(),
-		Nudge:    *nudge,
-		Past:     past,
+		OnAgents: func() {
+			feeds.Changed() // the registry may name a repository that is not here
+			gives.Wake()
+		},
+		Home:  homeDir(),
+		Nudge: *nudge,
+		Past:  past,
 	})
 	deck := cardwork.New(kept, cardwork.Sources{Sessions: live, Projects: projects.Overview, Tasks: tasks.Tasks})
-	feeds = feed.New(feed.Sources{Sessions: live, Finished: past.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Limits: func() *agentwork.Limits { return host.Limits() }})
+	feeds = feed.New(feed.Sources{Sessions: live, Finished: past.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }})
 	var keep *keeper.Keeper // set before the first program starts
-	var notifications *desktop.Notifications
-	notifications = desktop.New(e.inst.AppName(), func(about attention.Subject) {
-		if about.Session != "" {
-			openWindow(e.inst, self, about.Session)
+	var srv *core.Server    // set before the first click
+	show := func(id string) {
+		if desktop.ClickOpensApp {
+			srv.Show(id)
 			return
 		}
-		go openMain(e.inst, self, about.Agent, keep, notifications)
-	})
+		openWindow(e.inst, self, id)
+	}
+	notifications = desktop.New(e.inst.AppName(), func(about attention.Subject) {
+		if about.Session != "" {
+			show(about.Session)
+			return
+		}
+		go openMain(about.Agent, keep, notifications, show)
+	}, feeds.Changed)
 	host = ptyhost.New(ptyhost.Options{
 		Scrollback: func() int { return settings.Get[int](prefs, "terminal.scrollback") },
 		Programs:   programs(files),
@@ -236,10 +265,11 @@ func runCore(e env, args []string) error {
 			log.Printf("results: those seen in session %s: %v", id, err)
 		}
 	})
-	srv, err := core.Listen(core.Config{
+	srv, err = core.Listen(core.Config{
 		Paths:      e.paths(),
 		Backend:    host,
 		Projects:   projects,
+		Offers:     missing,
 		Board:      tasks,
 		Keeper:     keep,
 		Feed:       feeds,
@@ -287,8 +317,9 @@ func runCore(e env, args []string) error {
 	views, unsubscribe := feeds.Subscribe()
 	defer unsubscribe()
 	go feeds.Run(ctx)
-	go keep.Run(ctx) // after Restore, which says which main sessions could not start
-	gives.Start()    // after Restore too, which says which prompts still wait
+	go missing.Sweep() // after Listen: the core's lock
+	go keep.Run(ctx)   // after Restore, which says which main sessions could not start
+	gives.Start()      // after Restore too, which says which prompts still wait
 	go watcher.Run(ctx, views)
 	go deck.Run(ctx)
 	sorted := make(chan struct{})
@@ -302,7 +333,7 @@ func runCore(e env, args []string) error {
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
 	go func() { <-sig; srv.Stop() }()
 	log.Printf("core %d (instance %s) listening: %s", os.Getpid(), e.inst.Name, srv)
-	srv.Serve()
+	desktop.Main(srv.Serve)
 	stop()
 	<-sorted // a sort that runs ends with the core
 	log.Printf("core %d stopped", os.Getpid())
@@ -365,16 +396,16 @@ func openWindow(inst instance.Instance, self, id string) {
 	go func() { _ = cmd.Wait() }()
 }
 
-// openMain opens a window on the Agent's main session, and starts that one when
-// none runs. A failure is told as a notice, since there is no window to say it.
-func openMain(inst instance.Instance, self, agent string, keep *keeper.Keeper, notifier attention.Notifier) {
+// openMain shows the Agent's main session, and starts that one when none runs. A
+// failure is told as a notice, since there is no window to say it.
+func openMain(agent string, keep *keeper.Keeper, notifier attention.Notifier, show func(session string)) {
 	info, err := keep.Open(context.Background(), agent, session.Size{})
 	if err != nil {
 		log.Printf("open the Agent %s: %v", agent, err)
 		notifier.Show(attention.Notice{Title: agent, Body: err.Error(), Urgent: true})
 		return
 	}
-	openWindow(inst, self, info.ID)
+	show(info.ID)
 }
 
 // childEnviron is the environment of the core's children (the sessions, the

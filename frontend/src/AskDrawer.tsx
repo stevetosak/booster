@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 import { asking, quoteHead, turnKey, type AskState } from "./ask";
 import type { AskQuote, AskTurn } from "./core";
 import { takeKey } from "./input";
+import { keyOf } from "./keys";
 import { ViewFrame, type FrameOf } from "./Slots";
 
 type Renderer = typeof import("@codingame/monaco-vscode-api/vscode/vs/base/browser/markdownRenderer");
@@ -102,7 +103,7 @@ export function AskDrawer({ frame, state, quote, where, agents, kept, focusKey, 
         {thread?.quote && <Quote quote={thread.quote} />}
         {!quote && !thread && (
           <p className="ask-empty">
-            Select code in the editor or in a review and press <kbd>Ctrl+Shift+Y</kbd>, or ask about the checkout below. Claude Code answers read-only: it reads the
+            Select code in the editor or in a review and press <kbd>{keyOf("ask")}</kbd>, or ask about the checkout below. Claude Code answers read-only: it reads the
             files and the git history, and changes nothing.
           </p>
         )}
