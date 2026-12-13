@@ -44,7 +44,8 @@ type ptySession struct {
 	clients map[*attachment]struct{}
 	ended   bool
 
-	attached atomic.Int32 // len(clients), read without the lock
+	attached atomic.Int32  // len(clients), read without the lock
+	left     chan struct{} // closed once the host took the ended session off its list
 	done     chan struct{}
 }
 
@@ -142,6 +143,7 @@ func (s *ptySession) readOutput(onEnd func(error)) {
 	_ = s.pty.Close()
 	close(s.done)
 	onEnd(exitErr)
+	close(s.left)
 }
 
 // answerQueries forwards the emulator's replies to terminal queries (cursor
@@ -246,6 +248,8 @@ func containsNewline(s string) bool {
 	return false
 }
 
+// close ends the program and returns once the session is off the host's list,
+// so that whoever reads the list next does not see it.
 func (s *ptySession) close() error {
 	s.closed.Store(true)
 	if s.cmd.Process == nil {
@@ -256,7 +260,7 @@ func (s *ptySession) close() error {
 		return err
 	}
 	select {
-	case <-s.done:
+	case <-s.left:
 	case <-time.After(3 * time.Second):
 		log.Printf("session %s: no exit 3 s after SIGHUP, killing it", s.info.ID)
 		_ = s.cmd.Process.Kill()

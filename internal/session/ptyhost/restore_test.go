@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -387,4 +388,27 @@ func TestAMainSessionIsDueUntilOneRunsOrTheOperatorClosesIt(t *testing.T) {
 	eventually(t, "it is due", func() bool { return len(h.DueMains()) == 1 })
 	h.DropMain("infra")
 	check("it was given up", []string{}, []string{})
+}
+
+// TestCloseReturnsOnceTheSessionLeftTheList: the next reader of the list, such
+// as an Agent that is opened again at once, does not get the closed session.
+func TestCloseReturnsOnceTheSessionLeftTheList(t *testing.T) {
+	opts := restoreOptions(t)
+	var told atomic.Bool
+	opts.OnEnd = func(session.Info, bool) {
+		time.Sleep(50 * time.Millisecond) // the list changed before this
+		told.Store(true)
+	}
+	h := New(opts)
+	t.Cleanup(h.Shutdown)
+	info, err := h.Create(session.Spec{Kind: kindAgent, Dir: t.TempDir(), Size: testSize})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Close(info.ID); err != nil {
+		t.Fatal(err)
+	}
+	if list := h.List(); len(list) != 0 || !told.Load() {
+		t.Errorf("after the close: %+v, the end told: %v", list, told.Load())
+	}
 }

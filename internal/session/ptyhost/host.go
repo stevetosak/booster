@@ -204,6 +204,7 @@ func (h *Host) start(r record, resume bool, prompt string) (session.Info, error)
 		scr:      newScreen(int(r.Size.Cols), int(r.Size.Rows), h.scrollback()),
 		clients:  map[*attachment]struct{}{},
 		done:     make(chan struct{}),
+		left:     make(chan struct{}),
 		input:    input{source: prog.Input},
 		aside:    prog.Aside,
 		delivery: delivery{timing: h.opts.timing, changed: h.queueChanged},
