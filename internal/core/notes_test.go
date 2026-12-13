@@ -30,6 +30,30 @@ func call(t *testing.T, p Paths, method, path string, in, out any) int {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return answer(t, resp, out)
+}
+
+// callAsWindow makes one request as the window does, over TCP with the core's
+// token, and decodes a reply with status 200 into out.
+func callAsWindow(t *testing.T, p Paths, method, path string, in, out any) int {
+	t.Helper()
+	info, err := ReadInfo(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(in)
+	req, _ := http.NewRequest(method, "http://"+info.Addr+path, bytes.NewReader(b))
+	req.Header.Set("Authorization", "Bearer "+info.Token)
+	req.Header.Set("Origin", testOrigin)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return answer(t, resp, out)
+}
+
+func answer(t *testing.T, resp *http.Response, out any) int {
+	t.Helper()
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusOK && out != nil {
 		if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
@@ -74,49 +98,49 @@ func notesCore(t *testing.T) (Paths, *Server, string) {
 func addNote(t *testing.T, p Paths, text string) notes.Note {
 	t.Helper()
 	var n notes.Note
-	if code := call(t, p, "POST", "/api/notes", noteRequest{Project: "APP", Text: text, Context: "the Board"}, &n); code != http.StatusOK {
+	if code := callAsWindow(t, p, "POST", "/api/notes", noteRequest{Project: "APP", Text: text, Context: "the Board"}, &n); code != http.StatusOK {
 		t.Fatalf("add a note: %d", code)
 	}
 	return n
 }
 
-// TestNotesOverSocket: a note is written, changed and removed; a note for no
+// TestNotesOfTheWindow: a note is written, changed and removed; a note for no
 // Project, or an empty one, is refused.
-func TestNotesOverSocket(t *testing.T) {
+func TestNotesOfTheWindow(t *testing.T) {
 	p, _, _ := notesCore(t)
 	n := addNote(t, p, "tab titles get cut")
 	if n.Project != "app" || n.Context != "the Board" {
 		t.Fatalf("the note: %+v (the Project takes its registered name)", n)
 	}
 	for _, bad := range []noteRequest{{Project: "nope", Text: "x"}, {Text: "x"}, {Project: "app", Text: "  "}} {
-		if code := call(t, p, "POST", "/api/notes", bad, nil); code != http.StatusNotFound && code != http.StatusBadRequest {
+		if code := callAsWindow(t, p, "POST", "/api/notes", bad, nil); code != http.StatusNotFound && code != http.StatusBadRequest {
 			t.Errorf("add %+v: %d", bad, code)
 		}
 	}
 	var edited notes.Note
-	if code := call(t, p, "PUT", "/api/notes/"+n.ID, noteRequest{Project: "app", Text: "tab titles get cut; show the full name"}, &edited); code != http.StatusOK || edited.Text != "tab titles get cut; show the full name" {
+	if code := callAsWindow(t, p, "PUT", "/api/notes/"+n.ID, noteRequest{Project: "app", Text: "tab titles get cut; show the full name"}, &edited); code != http.StatusOK || edited.Text != "tab titles get cut; show the full name" {
 		t.Fatalf("edit: %d, %+v", code, edited)
 	}
 	var list []notes.Note
-	call(t, p, "GET", "/api/notes", nil, &list)
+	callAsWindow(t, p, "GET", "/api/notes", nil, &list)
 	if len(list) != 1 || list[0].Text != edited.Text {
 		t.Fatalf("list: %+v", list)
 	}
 	var done notes.Note
-	if code := call(t, p, "PUT", "/api/notes/"+n.ID+"/done", nil, &done); code != http.StatusOK || done.Done == nil {
+	if code := callAsWindow(t, p, "PUT", "/api/notes/"+n.ID+"/done", nil, &done); code != http.StatusOK || done.Done == nil {
 		t.Fatalf("done: %d, %+v", code, done)
 	}
-	if code := call(t, p, "PUT", "/api/notes/"+n.ID, noteRequest{Project: "app", Text: "changed"}, nil); code != http.StatusConflict {
+	if code := callAsWindow(t, p, "PUT", "/api/notes/"+n.ID, noteRequest{Project: "app", Text: "changed"}, nil); code != http.StatusConflict {
 		t.Errorf("edit a done note: %d, want 409", code)
 	}
 	var back notes.Note
-	if code := call(t, p, "DELETE", "/api/notes/"+n.ID+"/done", nil, &back); code != http.StatusOK || back.Done != nil || back.Text != edited.Text {
+	if code := callAsWindow(t, p, "DELETE", "/api/notes/"+n.ID+"/done", nil, &back); code != http.StatusOK || back.Done != nil || back.Text != edited.Text {
 		t.Fatalf("take done back: %d, %+v", code, back)
 	}
-	if code := call(t, p, "DELETE", "/api/notes/"+n.ID, nil, nil); code != http.StatusOK {
+	if code := callAsWindow(t, p, "DELETE", "/api/notes/"+n.ID, nil, nil); code != http.StatusOK {
 		t.Fatalf("remove: %d", code)
 	}
-	if code := call(t, p, "DELETE", "/api/notes/"+n.ID, nil, nil); code != http.StatusNotFound {
+	if code := callAsWindow(t, p, "DELETE", "/api/notes/"+n.ID, nil, nil); code != http.StatusNotFound {
 		t.Errorf("remove again: %d", code)
 	}
 }
@@ -152,7 +176,7 @@ func createIn(t *testing.T, srv *Server, kind session.Kind, dir string) session.
 func openNotes(t *testing.T, p Paths) []string {
 	t.Helper()
 	var list []notes.Note
-	call(t, p, "GET", "/api/notes", nil, &list)
+	callAsWindow(t, p, "GET", "/api/notes", nil, &list)
 	texts := []string{}
 	for _, n := range list {
 		if n.Sent == nil && n.Done == nil {
@@ -170,7 +194,7 @@ func TestANoteIsSentToAnAgent(t *testing.T) {
 	n := addNote(t, p, "first line\nsecond line")
 	shell, plain, agent := createIn(t, srv, "echo", app), createIn(t, srv, "agent", app), createIn(t, srv, "paste", app)
 	send := func(to string, out any) int {
-		return call(t, p, "POST", "/api/notes/send", sendNotesRequest{Notes: []string{n.ID}, Session: to}, out)
+		return callAsWindow(t, p, "POST", "/api/notes/send", sendNotesRequest{Notes: []string{n.ID}, Session: to}, out)
 	}
 	screen(t, srv, shell.ID, "ready")
 	screen(t, srv, agent.ID, "args:")
@@ -210,7 +234,7 @@ func TestANoteNeverTakesTheDraftAlong(t *testing.T) {
 	agent := createIn(t, srv, "paste", app)
 	screen(t, srv, agent.ID, "args:")
 	send := func() int {
-		return call(t, p, "POST", "/api/notes/send", sendNotesRequest{Notes: []string{n.ID}, Session: agent.ID}, nil)
+		return callAsWindow(t, p, "POST", "/api/notes/send", sendNotesRequest{Notes: []string{n.ID}, Session: agent.ID}, nil)
 	}
 	if err := srv.backend.Write(agent.ID, []byte("half a text")); err != nil {
 		t.Fatal(err)
@@ -248,7 +272,7 @@ func TestSeveralNotesArriveAsOnePrompt(t *testing.T) {
 			req.Notes = append(req.Notes, n.ID)
 		}
 		var sent []notes.Note
-		return call(t, p, "POST", "/api/notes/send", req, &sent), sent
+		return callAsWindow(t, p, "POST", "/api/notes/send", req, &sent), sent
 	}
 
 	if code, _ := send(shell.ID, one, two); code != http.StatusBadRequest {
@@ -285,7 +309,7 @@ func TestSeveralNotesArriveAsOnePrompt(t *testing.T) {
 		t.Errorf("send one that was sent already with another: %d, want 409", code)
 	}
 	gone := addNote(t, p, "removed idea")
-	call(t, p, "DELETE", "/api/notes/"+gone.ID, nil, nil)
+	callAsWindow(t, p, "DELETE", "/api/notes/"+gone.ID, nil, nil)
 	if code, _ := send(agent.ID, four, gone); code != http.StatusNotFound {
 		t.Errorf("send one that was removed with another: %d, want 404", code)
 	}
@@ -301,7 +325,7 @@ func TestANoteStartsAnAgent(t *testing.T) {
 	n := addNote(t, p, "an idea")
 	start := func(kind session.Kind, dir string, list []string) (int, startNotesReply) {
 		var reply startNotesReply
-		code := call(t, p, "POST", "/api/notes/start", startNotesRequest{Notes: list, Spec: session.Spec{Kind: kind, Dir: dir, Size: session.Size{Cols: 200, Rows: 20}}}, &reply)
+		code := callAsWindow(t, p, "POST", "/api/notes/start", startNotesRequest{Notes: list, Spec: session.Spec{Kind: kind, Dir: dir, Size: session.Size{Cols: 200, Rows: 20}}}, &reply)
 		return code, reply
 	}
 	if code, _ := start("echo", app, []string{n.ID}); code != http.StatusBadRequest {

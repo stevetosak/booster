@@ -1,0 +1,349 @@
+// Package cards keeps the cards of the Board. A card is a note of the
+// Operator's, in their own words, that grows on its way from Inbox to Done: an
+// agent gives it a title, a goal, a Done when and a topic, and links the work
+// that it became.
+//
+// Two rules hold here, whoever calls. The Operator's words are never an
+// agent's to change, and neither is what the Operator gave a card or a topic
+// themselves: it is listed in Yours. And a card is deleted only by the
+// Operator's hand: a closed one goes from Done to the archive, which keeps it.
+package cards
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+)
+
+var (
+	ErrNotFound = errors.New("no such card")
+	ErrNoTopic  = errors.New("no such topic")
+	ErrInvalid  = errors.New("invalid card")
+	ErrClosed   = errors.New("the card is closed")
+	ErrYours    = errors.New("the Operator gave it, so no agent changes it")
+)
+
+// Column is where a card stands on the Board.
+type Column string
+
+// The columns that the core keeps. In work and For you are no part of a card:
+// they follow from its Task and that Task's session, so nothing sets them.
+const (
+	Inbox Column = "inbox" // what the Operator wrote down
+	Ready Column = "ready" // what agents may start: the Operator's yes
+	Done  Column = "done"  // what is closed
+)
+
+// Card is one piece of work for an agent.
+type Card struct {
+	ID      string `json:"id"`
+	Project string `json:"project"`
+	Column  Column `json:"column"`
+	// Notes are the Operator's own words, the newest first; there is at least
+	// one.
+	Notes    []Note `json:"notes"`
+	Title    string `json:"title,omitempty"` // none on a raw note
+	Goal     string `json:"goal,omitempty"`
+	DoneWhen string `json:"doneWhen,omitempty"`
+	// Topic is the id of the topic that the card belongs to.
+	Topic string `json:"topic,omitempty"`
+	// Later says that the card is an idea, not for now.
+	Later bool  `json:"later,omitempty"`
+	Mark  *Mark `json:"mark,omitempty"`
+	// Yours names what the Operator gave the card, or refused.
+	Yours []Part `json:"yours,omitempty"`
+	// Approved is when the Operator moved the card to Ready.
+	Approved *time.Time `json:"approved,omitempty"`
+	Task     *Task      `json:"task,omitempty"`
+	// PullRequest is the address of the pull request with the work.
+	PullRequest string  `json:"pullRequest,omitempty"`
+	Closed      *Closed `json:"closed,omitempty"` // on each card of Done
+	// Archived is when the card left Done for the archive.
+	Archived *time.Time `json:"archived,omitempty"`
+}
+
+// Note is one idea in the Operator's own words.
+type Note struct {
+	Text    string    `json:"text"`
+	Written time.Time `json:"written"`
+	// Context is what the window showed when the note was written.
+	Context string `json:"context,omitempty"`
+}
+
+// Part is something of a card or a topic that the Operator can give it.
+type Part string
+
+const (
+	PartTitle    Part = "title"
+	PartGoal     Part = "goal"
+	PartDoneWhen Part = "doneWhen"
+	PartPlace    Part = "place" // its topic, or Later
+	PartMark     Part = "mark"  // a mark that the Operator refused
+	PartName     Part = "name"  // a topic's
+	PartAbout    Part = "about" // a topic's
+)
+
+// Mark is what an agent found out about a card, for the Operator to confirm.
+type Mark struct {
+	Kind How `json:"kind"` // Duplicate or Built
+	// Of is the card that a duplicate says the same as.
+	Of     string `json:"of,omitempty"`
+	Reason string `json:"reason"`
+	// Proof is what shows that it is built, such as a pull request.
+	Proof string `json:"proof,omitempty"`
+}
+
+// How is the way a card was closed.
+type How string
+
+const (
+	Sent      How = "sent"      // to an agent session, as a prompt
+	ByHand    How = "hand"      // the Operator called it done
+	Duplicate How = "duplicate" // the Operator confirmed the mark
+	Built     How = "built"     // the Operator confirmed the mark
+	Accepted  How = "accepted"  // the Operator accepted the result
+)
+
+// Closed is how and when a card was closed.
+type Closed struct {
+	How How       `json:"how"`
+	At  time.Time `json:"at"`
+	// Session is the one that a sent card went to.
+	Session *Session `json:"session,omitempty"`
+	Result  string   `json:"result,omitempty"`
+}
+
+// Session names an agent session, which may have ended since.
+type Session struct {
+	ID    string `json:"id"`
+	Title string `json:"title"` // its title then
+}
+
+// Task is the kalfa Task that a card became.
+type Task struct {
+	Project string `json:"project"` // the Project whose repository keeps it
+	ID      string `json:"id"`
+}
+
+// Topic is a group of cards of Inbox that are about one thing.
+type Topic struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	About string `json:"about,omitempty"`
+	// Yours names what the Operator wrote of it.
+	Yours []Part `json:"yours,omitempty"`
+}
+
+// By says who asks for a change.
+type By int
+
+const (
+	Agent By = iota
+	Operator
+)
+
+// Draft is a new card, as the Operator writes it.
+type Draft struct {
+	Project string
+	Title   string
+	Text    string
+	Context string // what the window shows
+}
+
+// Edit is what the Operator changes on a card; nil leaves a field as it is.
+type Edit struct {
+	Project  *string `json:"project"`
+	Text     *string `json:"text"`
+	Title    *string `json:"title"`
+	Goal     *string `json:"goal"`
+	DoneWhen *string `json:"doneWhen"`
+}
+
+// Place is where the Operator puts a card; nil leaves a field as it is.
+type Place struct {
+	Column *Column `json:"column"` // Inbox or Ready
+	// Before is the card of Ready that this one goes in front of, "" for the
+	// foot: agents start from the top.
+	Before *string `json:"before"`
+	Topic  *string `json:"topic"` // a topic's id, "" for none
+	Later  *bool   `json:"later"`
+}
+
+// Shape is what an agent makes of a card; nil leaves a field as it is. It
+// changes all that it names, or nothing.
+type Shape struct {
+	Title    *string `json:"title,omitempty"`
+	Goal     *string `json:"goal,omitempty"`
+	DoneWhen *string `json:"doneWhen,omitempty"`
+	// TopicName puts the card in the topic of that name, and makes one when
+	// there is none; "" takes the card out of its topic.
+	TopicName  *string `json:"topicName,omitempty"`
+	TopicAbout *string `json:"topicAbout,omitempty"`
+	Later      *bool   `json:"later,omitempty"`
+	Mark       *Mark   `json:"mark,omitempty"`
+	Unmark     bool    `json:"unmark,omitempty"`
+}
+
+// Links is the work that a card became; nil leaves a link as it is, and an
+// empty one takes it away.
+type Links struct {
+	Task        *Task   `json:"task,omitempty"` // of the card's Project when it names none
+	PullRequest *string `json:"pullRequest,omitempty"`
+}
+
+// Closing is how the Operator closes a card.
+type Closing struct {
+	How    How    `json:"how"` // ByHand when empty
+	Result string `json:"result"`
+}
+
+// clone is a copy that shares nothing with c.
+func (c Card) clone() Card {
+	c.Notes, c.Yours = slices.Clone(c.Notes), slices.Clone(c.Yours)
+	c.Mark, c.Approved, c.Task, c.Closed, c.Archived = copied(c.Mark), copied(c.Approved), copied(c.Task), copied(c.Closed), copied(c.Archived)
+	return c
+}
+
+func copied[T any](p *T) *T {
+	if p == nil {
+		return nil
+	}
+	v := *p
+	return &v
+}
+
+// newest is the last note that the Operator wrote on the card.
+func (c Card) newest() Note {
+	if len(c.Notes) == 0 { // a file changed by hand
+		return Note{}
+	}
+	return c.Notes[0]
+}
+
+// closedAt is when the card was closed, the zero time for an open one.
+func (c Card) closedAt() time.Time {
+	if c.Closed == nil {
+		return time.Time{}
+	}
+	return c.Closed.At
+}
+
+func (c *Card) checkOpen() error {
+	if c.Closed != nil {
+		return fmt.Errorf("%w: put it back first", ErrClosed)
+	}
+	return nil
+}
+
+func (c *Card) close(how Closed) {
+	c.Column, c.Closed = Done, &how
+}
+
+// putBack makes a closed card an open one of Inbox: what the Operator puts back
+// is theirs to say yes to again, and a mark that closed it was wrong.
+func (c *Card) putBack() {
+	c.Column, c.Closed, c.Archived, c.Approved = Inbox, nil, nil, nil
+	if c.Mark != nil {
+		c.refuseMark()
+	}
+}
+
+func (c *Card) refuseMark() {
+	c.Mark = nil
+	give(&c.Yours, PartMark, true)
+}
+
+// edit changes the card as the Operator asks.
+func (c *Card) edit(e Edit) error {
+	if e.Project != nil {
+		if *e.Project == "" {
+			return fmt.Errorf("%w: it has no Project", ErrInvalid)
+		}
+		c.Project = *e.Project
+	}
+	if e.Text != nil {
+		if err := c.setText(*e.Text); err != nil {
+			return err
+		}
+	}
+	return c.setWords(Operator, e.Title, e.Goal, e.DoneWhen)
+}
+
+// setWords changes what a card says beside the Operator's notes.
+func (c *Card) setWords(by By, title, goal, doneWhen *string) error {
+	for _, f := range []struct {
+		part  Part
+		field *string
+		value *string
+		clean func(string) string
+	}{
+		{PartTitle, &c.Title, title, oneLine},
+		{PartGoal, &c.Goal, goal, strings.TrimSpace},
+		{PartDoneWhen, &c.DoneWhen, doneWhen, strings.TrimSpace},
+	} {
+		if f.value == nil {
+			continue
+		}
+		if err := set(by, &c.Yours, f.part, f.field, f.clean(*f.value)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// setText changes the words of a card with one note. Those of a card with
+// several stay as they were written.
+func (c *Card) setText(text string) error {
+	switch text = strings.TrimSpace(text); {
+	case text == c.text():
+		return nil
+	case text == "":
+		return fmt.Errorf("%w: it has no text", ErrInvalid)
+	case len(c.Notes) != 1:
+		return fmt.Errorf("%w: it holds %d notes, whose words stay as they are", ErrInvalid, len(c.Notes))
+	}
+	c.Notes[0].Text = text
+	return nil
+}
+
+// text is the words of every note of the card.
+func (c Card) text() string {
+	texts := make([]string, len(c.Notes))
+	for i, n := range c.Notes {
+		texts[i] = n.Text
+	}
+	return strings.Join(texts, "\n\n")
+}
+
+// give says whether a part is the Operator's.
+func give(yours *[]Part, p Part, theirs bool) {
+	i := slices.Index(*yours, p)
+	switch {
+	case theirs && i < 0:
+		*yours = append(*yours, p)
+	case !theirs && i >= 0:
+		*yours = slices.Delete(*yours, i, i+1)
+	}
+}
+
+// set changes one part, field, of a card or a topic. What the Operator writes
+// is theirs from then on, until they empty it; an agent's change of that is
+// refused. A value that says the same changes nothing, not even whose it is.
+func set(by By, yours *[]Part, p Part, field *string, value string) error {
+	if *field == value {
+		return nil
+	}
+	if by == Agent && slices.Contains(*yours, p) {
+		return fmt.Errorf("%w: %s", ErrYours, p)
+	}
+	if by == Operator {
+		give(yours, p, value != "")
+	}
+	*field = value
+	return nil
+}
+
+// oneLine is a title or a name: without line breaks and double spaces.
+func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }

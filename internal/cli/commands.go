@@ -23,6 +23,7 @@ import (
 	"github.com/stevetosak/booster/internal/ask"
 	"github.com/stevetosak/booster/internal/attention"
 	"github.com/stevetosak/booster/internal/board"
+	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/core"
 	"github.com/stevetosak/booster/internal/desktop"
 	"github.com/stevetosak/booster/internal/feed"
@@ -31,7 +32,6 @@ import (
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/keeper"
 	"github.com/stevetosak/booster/internal/lsp"
-	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/recent"
 	"github.com/stevetosak/booster/internal/results"
@@ -104,10 +104,7 @@ func runCore(e env, args []string) error {
 	projects := project.NewRegistry(filepath.Join(config, "projects.json"))
 	var host *ptyhost.Host // the feed reads it once it runs
 	var feeds *feed.Feed
-	inbox, err := notes.Open(filepath.Join(state, "notes.json"), func() { feeds.Changed() })
-	if err != nil {
-		return err
-	}
+	deck := cards.New(state, func() { feeds.Changed() })
 	recents, err := recent.Open(filepath.Join(state, "recent.json"))
 	if err != nil {
 		return err
@@ -131,7 +128,7 @@ func runCore(e env, args []string) error {
 		return err
 	}
 	past.OnChange = func() { feeds.Changed() }
-	feeds = feed.New(feed.Sources{Sessions: func() []session.Info { return host.List() }, Finished: past.Finished, Projects: projects.Overview, Notes: inbox.List, Results: waiting.Waiting, Limits: func() *agentwork.Limits { return host.Limits() }})
+	feeds = feed.New(feed.Sources{Sessions: func() []session.Info { return host.List() }, Finished: past.Finished, Projects: projects.Overview, Cards: deck.List, Topics: deck.Topics, Notes: deck.Notes, Results: waiting.Waiting, Limits: func() *agentwork.Limits { return host.Limits() }})
 	kalfaCLI := &kalfa.Client{Env: gitcli.WithoutRepoEnv(environ)}
 	var keep *keeper.Keeper // set before the first program starts
 	var notifications *desktop.Notifications
@@ -189,7 +186,7 @@ func runCore(e env, args []string) error {
 		}),
 		Keeper:     keep,
 		Feed:       feeds,
-		Notes:      inbox,
+		Cards:      deck,
 		Results:    waiting,
 		Past:       past,
 		Recent:     recents,
@@ -205,6 +202,11 @@ func runCore(e env, args []string) error {
 		Transcripts: transcript.New(environ),
 	})
 	if err != nil {
+		return err
+	}
+	// After Listen: the core's lock makes this core the only one that writes the
+	// cards.
+	if err := deck.Load(); err != nil {
 		return err
 	}
 	// Before Restore starts the first program.
@@ -228,6 +230,7 @@ func runCore(e env, args []string) error {
 	go feeds.Run(ctx)
 	go keep.Run(ctx) // after Restore, which says which main sessions could not start
 	go watcher.Run(ctx, views)
+	go deck.Run(ctx)
 	go notifications.Run(ctx)
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)

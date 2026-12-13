@@ -10,6 +10,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/activity"
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/results"
@@ -21,6 +22,8 @@ type world struct {
 	mu       sync.Mutex
 	sessions []session.Info
 	projects []project.Detail
+	cards    []cards.Card
+	topics   []cards.Topic
 	notes    []notes.Note
 	results  []results.Waiting
 	finished []activity.Row
@@ -64,6 +67,16 @@ func (w *world) start(t *testing.T) (*Feed, <-chan View) {
 			w.mu.Lock()
 			defer w.mu.Unlock()
 			return project.Overview{Projects: w.projects}, w.err
+		},
+		Cards: func() []cards.Card {
+			w.mu.Lock()
+			defer w.mu.Unlock()
+			return w.cards
+		},
+		Topics: func() []cards.Topic {
+			w.mu.Lock()
+			defer w.mu.Unlock()
+			return w.topics
 		},
 		Notes: func() []notes.Note {
 			w.mu.Lock()
@@ -272,22 +285,31 @@ func TestListsAreNeverNull(t *testing.T) {
 		f.Refresh()
 		time.Sleep(2 * settle)
 	}
-	if v := <-views; v.Projects == nil || v.Sessions == nil || v.Notes == nil || v.Results == nil {
+	if v := <-views; v.Projects == nil || v.Sessions == nil || v.Cards == nil || v.Topics == nil || v.Notes == nil || v.Results == nil {
 		t.Errorf("%+v", v)
 	}
 	none(t, views, "nothing that changed")
 }
 
-// TestViewsFollowTheNotes: a change of the notes is a new view.
-func TestViewsFollowTheNotes(t *testing.T) {
+// TestViewsFollowTheCards: a change of the cards, or of a topic alone, is a new
+// view, which has the cards as notes too.
+func TestViewsFollowTheCards(t *testing.T) {
 	w := &world{}
 	f, views := w.start(t)
 	until(t, views, "the first view", func(v View) bool { return true })
-	w.set(func() { w.notes = []notes.Note{{ID: "n1", Project: "app", Text: "an idea"}} })
+	w.set(func() {
+		w.cards = []cards.Card{{ID: "n1", Project: "app", Column: cards.Inbox}}
+		w.notes = []notes.Note{{ID: "n1", Project: "app", Text: "an idea"}}
+	})
 	f.Changed()
-	until(t, views, "the note", func(v View) bool { return len(v.Notes) == 1 && v.Notes[0].ID == "n1" })
+	until(t, views, "the card", func(v View) bool {
+		return len(v.Cards) == 1 && v.Cards[0].ID == "n1" && len(v.Notes) == 1 && v.Notes[0].ID == "n1"
+	})
+	w.set(func() { w.topics = []cards.Topic{{ID: "t1", Name: "The mail"}} })
 	f.Changed()
-	none(t, views, "notes that did not change")
+	until(t, views, "the topic", func(v View) bool { return len(v.Topics) == 1 })
+	f.Changed()
+	none(t, views, "cards that did not change")
 }
 
 // TestViewsFollowTheResults: a new result is a new view, and so is a session

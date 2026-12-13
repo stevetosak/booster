@@ -18,9 +18,9 @@ import (
 	"github.com/stevetosak/booster/internal/activity"
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/board"
+	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/kalfa"
-	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/recent"
 	"github.com/stevetosak/booster/internal/results"
@@ -90,10 +90,7 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 		},
 	})
 	projects := project.NewRegistry(filepath.Join(dir, "projects.json"))
-	store, err := notes.Open(filepath.Join(dir, "notes.json"), func() { changed() })
-	if err != nil {
-		t.Fatal(err)
-	}
+	deck := cards.New(dir, func() { changed() })
 	recents, err := recent.Open(filepath.Join(dir, "recent.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -108,13 +105,13 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 		t.Fatal(err)
 	}
 	t.Cleanup(themes.Close)
-	f := feed.New(feed.Sources{Sessions: host.List, Finished: past.Finished, Projects: projects.Overview, Notes: store.List, Results: waiting.Waiting, Limits: host.Limits})
+	f := feed.New(feed.Sources{Sessions: host.List, Finished: past.Finished, Projects: projects.Overview, Cards: deck.List, Topics: deck.Topics, Notes: deck.Notes, Results: waiting.Waiting, Limits: host.Limits})
 	changed = f.Changed
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	go f.Run(ctx)
 	cfg := Config{
-		Paths: p, Backend: host, PageOrigin: testOrigin, Projects: projects, Feed: f, Notes: store, Results: waiting, Past: past, Recent: recents, Settings: prefs, Themes: themes, ConfigDir: dir, Focus: focus,
+		Paths: p, Backend: host, PageOrigin: testOrigin, Projects: projects, Feed: f, Cards: deck, Results: waiting, Past: past, Recent: recents, Settings: prefs, Themes: themes, ConfigDir: dir, Focus: focus,
 		Board: board.New(board.Sources{Kalfa: &kalfa.Client{Command: fakeKalfa(t, dir)}, Projects: projects.Overview, Sessions: host.List, Home: dir, Past: past}),
 	}
 	for _, change := range set {
@@ -122,6 +119,9 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	}
 	srv, err := Listen(cfg)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := deck.Load(); err != nil {
 		t.Fatal(err)
 	}
 	go srv.Serve()

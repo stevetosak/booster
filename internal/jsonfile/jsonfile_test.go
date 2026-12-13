@@ -7,12 +7,18 @@ import (
 )
 
 func TestWriteAndRead(t *testing.T) {
+	for name, write := range map[string]func(string, any) error{"Write": Write, "WriteDurable": WriteDurable} {
+		t.Run(name, func(t *testing.T) { writeAndRead(t, write) })
+	}
+}
+
+func writeAndRead(t *testing.T, write func(string, any) error) {
 	path := filepath.Join(t.TempDir(), "new", "x.json")
 	var v struct{ A int }
 	if ok, err := Read(path, &v); ok || err != nil {
 		t.Fatalf("Read of no file: %v, %v", ok, err)
 	}
-	if err := Write(path, map[string]int{"A": 7}); err != nil {
+	if err := write(path, map[string]int{"A": 7}); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := Read(path, &v); !ok || err != nil || v.A != 7 {
