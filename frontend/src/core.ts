@@ -248,6 +248,24 @@ export interface CardWork {
   problem?: string;
 }
 
+/** What became of the yes to a card of Ready, while it has no Task. */
+export interface CardStart {
+  /** An agent has it, it waits in a session for its turn, it comes after other cards, it waits for another card, or no session could get it. */
+  state: "given" | "queued" | "line" | "waits" | "failed";
+  /** The session that got it, with its title then, and when; ended when it lives no more. */
+  session?: { id: string; title: string };
+  at?: string;
+  ended?: boolean;
+  /** How many cards the agent gets first. */
+  before?: number;
+  /** The card that it waits for since then, and its name. */
+  for?: string;
+  forName?: string;
+  since?: string;
+  /** Why it waits, or why no session could get it. */
+  reason?: string;
+}
+
 /** An idea of the Operator's, from the first note to what came of it. */
 export interface Card {
   id: string;
@@ -273,6 +291,7 @@ export interface Card {
   /** booster made it from a Task that no card is tied to; it takes no change. */
   made?: boolean;
   work?: CardWork;
+  start?: CardStart;
   /** What the Operator found missing in the last result. */
   sentBack?: { words: string; at: string; session: { id: string; title: string }; task: { project: string; id: string } };
 }
@@ -846,6 +865,11 @@ export class Core {
   /** Takes away what an agent marked a card as; no agent marks it again. */
   refuseMark(id: string): Promise<Card> {
     return this.call("DELETE", cardPath(id, "mark"));
+  }
+
+  /** Has a card of Ready given to its Project's agent once more. */
+  giveCard(id: string): Promise<Card> {
+    return this.call("POST", cardPath(id, "give"));
   }
 
   /** Sends a result back: the agent gets the words as its next prompt. The size is of the terminal of a session that starts for it. */

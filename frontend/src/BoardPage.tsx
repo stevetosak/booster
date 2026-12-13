@@ -224,7 +224,7 @@ function PickBar({ board }: { board: BoardWays }) {
       ) : (
         <>
           {cards.some((c) => c.column === "inbox") && (
-            <button className="btn primary" type="button" title="Your yes to them (Alt+Shift+Right)" onClick={() => board.move(picked, "ready")}>
+            <button className="btn primary" type="button" title="Your yes to them: an agent starts them now (Alt+Shift+Right)" onClick={() => board.move(picked, "ready")}>
               <ArrowRight />
               Move to Ready
             </button>

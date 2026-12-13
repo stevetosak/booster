@@ -66,6 +66,8 @@
 .board-more { display: -webkit-box; margin-top: 2px; overflow: hidden; color: var(--color-muted); font-size: var(--text-xs); overflow-wrap: anywhere; text-wrap: wrap; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .board-foot { display: flex; align-items: center; gap: var(--space-xs); min-height: 18px; margin-top: 2px; }
 .board-foot .icon-btn { width: 22px; height: 22px; margin: -2px -4px -2px auto; }
+.board-start { flex: 1; min-width: 0; overflow: hidden; color: var(--color-muted); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.board-start.stuck { color: var(--color-stop); }
 .board-now { display: flex; align-items: center; gap: var(--space-xs); margin-top: 2px; color: var(--color-ink-2); font-size: var(--text-xs); }
 .board-line { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board-says { display: -webkit-box; margin-top: var(--space-2xs); overflow: hidden; color: var(--color-ink-2); overflow-wrap: anywhere; text-wrap: wrap; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
@@ -174,7 +176,7 @@ button.board-topic { flex: 0 1 auto; font-weight: 400; }
 .board-picked .btn { height: 30px; }
 .board-picked .btn:last-child { margin-left: auto; }
 @container board-place (max-width: 760px) { .board-picked .btn svg { display: none; } }
-.board-word { position: fixed; left: 50%; bottom: calc(var(--h-status) + 12px); z-index: var(--z-toast); display: flex; align-items: center; gap: var(--space-sm); max-width: 80%; padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-sm); border-radius: var(--radius-pop); background: var(--color-paper-4); color: var(--color-ink); box-shadow: 0 8px 24px oklch(0 0 0 / 0.45); transform: translateX(-50%); }
+.board-word { position: fixed; left: 50%; bottom: calc(var(--h-status) + 12px); z-index: var(--z-raised); display: flex; align-items: center; gap: var(--space-sm); max-width: 80%; padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-sm); border-radius: var(--radius-pop); background: var(--color-paper-4); color: var(--color-ink); box-shadow: 0 8px 24px oklch(0 0 0 / 0.45); transform: translateX(-50%); }
 .board-word.raised { bottom: calc(var(--h-status) + 60px); }
 .board-word > span { min-width: 0; padding-right: var(--space-2xs); overflow-wrap: anywhere; }
 .board-word .btn { flex: none; color: var(--color-ink); }

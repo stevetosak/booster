@@ -1,8 +1,8 @@
-import { ArrowRight, Check, ChevronDown, Copy, Hourglass, Inbox, PackageCheck, Pencil, Reply, SquarePlus, SquareTerminal, Undo2, X, CircleCheck, type LucideIcon } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, CircleAlert, Copy, Hourglass, Inbox, PackageCheck, Pencil, Reply, RotateCcw, SendHorizontal, SquarePlus, SquareTerminal, Undo2, X, CircleCheck, type LucideIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { groupOf, topicOf, type BoardSource, type CardMode } from "./board";
 import { asksMenu, asksMove, cardKey, cardWays, type CardCommand } from "./cardCommands";
-import { beforeWork, closedVerdict, columnTitle, doingOf, endText, isRaw, mayPlace, nameOf, noteFoot, sessionOf, verdictText } from "./cards";
+import { beforeWork, closedVerdict, columnTitle, doingOf, endText, isRaw, mayPlace, nameOf, noteFoot, sessionOf, startSays, verdictText } from "./cards";
 import { DoingText, EndMark } from "./CardTile";
 import type { Card, CardEdit, CardNote, Session } from "./core";
 import { takeKey } from "./input";
@@ -106,7 +106,7 @@ export function CardSheet(p: Props & { board: BoardWays; mode: CardMode; onNext(
   return (
     <article className="board-sheet" role="dialog" aria-label={nameOf(card)} tabIndex={-1} ref={board.sheet} onKeyDown={onKeyDown}>
       <Head {...p} board={board} onClose={close} />
-      {mode === "edit" ? <EditForm card={card} board={board} now={p.now} /> : <Told {...p} onTwin={() => run("twin")}>{mode === "back" && <BackForm card={card} board={board} />}</Told>}
+      {mode === "edit" ? <EditForm card={card} board={board} now={p.now} /> : <Told {...p} onOther={() => run("other")}>{mode === "back" && <BackForm card={card} board={board} />}</Told>}
       {mode === "read" && (
         <div className="board-ways">
           {cardWays(card).map((w) => {
@@ -130,7 +130,7 @@ const pointUnder = (el: HTMLElement): Point => {
 };
 
 const wayIcons: Partial<Record<CardCommand, LucideIcon>> = {
-  ready: ArrowRight, inbox: Undo2, putBack: Undo2, outOfLater: Undo2, refuse: Undo2, later: Hourglass, hand: CircleCheck, confirm: Check, accept: Check, sendBack: Reply, edit: Pencil, session: SquareTerminal, start: SquarePlus,
+  ready: ArrowRight, inbox: Undo2, putBack: Undo2, outOfLater: Undo2, refuse: Undo2, again: RotateCcw, later: Hourglass, hand: CircleCheck, confirm: Check, accept: Check, sendBack: Reply, edit: Pencil, session: SquareTerminal, start: SquarePlus,
 };
 
 /** Whose card it is and where it stands: buttons where the Operator may change it. */
@@ -183,13 +183,13 @@ function placeName(card: Card, source: BoardSource): string {
 }
 
 /** What the card says: what it needs from the Operator now, its goal, what was done, and the Operator's own words. */
-function Told({ card, cards, sessions, home, now, onTwin, children }: Props & { onTwin?(): void; children?: ReactNode }) {
+function Told({ card, cards, sessions, home, now, onOther, children }: Props & { onOther?(): void; children?: ReactNode }) {
   const raw = isRaw(card);
   const done = card.work?.result?.done ?? card.closed?.done;
   const written = !raw && card.column === "inbox" && writtenParts(card);
   return (
     <div className="board-body">
-      <Lead card={card} cards={cards} sessions={sessions} home={home} now={now} onTwin={onTwin} />
+      <Lead card={card} cards={cards} sessions={sessions} home={home} now={now} onOther={onOther} />
       <Part title="Goal" text={card.goal} />
       <Part title="Done when" text={card.doneWhen} />
       <Part title="What was done" text={done} />
@@ -244,8 +244,8 @@ function Quote({ note, now, whole }: { note: CardNote; now: Date; whole?: boolea
   );
 }
 
-/** What stands over the goal: what an agent found or asks, what came of the work, or what its session does. */
-function Lead({ card, cards, sessions, home, now, onTwin }: Omit<SheetOf, "source"> & { card: Card; onTwin?(): void }) {
+/** What stands over the goal: what an agent found or asks, what came of the yes or of the work, or what its session does. */
+function Lead({ card, cards, sessions, home, now, onOther }: Omit<SheetOf, "source"> & { card: Card; onOther?(): void }) {
   const { work, mark, closed } = card;
   if (mark && !closed) {
     const twin = mark.of ? cards.find((c) => c.id === mark.of) : undefined;
@@ -257,12 +257,7 @@ function Lead({ card, cards, sessions, home, now, onTwin }: Omit<SheetOf, "sourc
           {mark.proof && <p className="dim">{mark.proof}</p>}
           {twin && (
             <p className="dim">
-              The same as “{nameOf(twin)}”.{" "}
-              {onTwin && (
-                <button className="board-link" type="button" onClick={onTwin}>
-                  Show that card
-                </button>
-              )}
+              The same as “{nameOf(twin)}”. <OtherCard onOther={onOther} />
             </p>
           )}
         </div>
@@ -310,6 +305,24 @@ function Lead({ card, cards, sessions, home, now, onTwin }: Omit<SheetOf, "sourc
       </div>
     );
   }
+  const start = startSays(card, sessions);
+  if (start) {
+    const Icon = start.bad ? CircleAlert : card.start?.state === "waits" ? Hourglass : SendHorizontal;
+    return (
+      <div className="board-lead">
+        <Icon />
+        <div>
+          <p className={start.bad ? "board-unmet" : undefined}>
+            {start.text} {start.at && <span className="dim">{dayAndTime(start.at, now)}</span>}
+          </p>
+          {start.reason && <p className="board-told">{sentence(start.reason)}</p>}
+          <p className="dim">
+            {start.next} {cards.some((c) => c.id === card.start?.for) && <OtherCard onOther={onOther} />}
+          </p>
+        </div>
+      </div>
+    );
+  }
   if (card.column !== "work") return null;
   const doing = doingOf(card, sessionOf(card, sessions), home, now);
   return (
@@ -326,6 +339,18 @@ function Lead({ card, cards, sessions, home, now, onTwin }: Omit<SheetOf, "sourc
     </div>
   );
 }
+
+function OtherCard({ onOther }: { onOther?(): void }) {
+  if (!onOther) return null;
+  return (
+    <button className="board-link" type="button" onClick={onOther}>
+      Show that card
+    </button>
+  );
+}
+
+/** A reason that an agent or the core gave, as a sentence of its own. */
+const sentence = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}${/[.!?]$/.test(text) ? "" : "."}`;
 
 function waitedText(since: string, now: Date): string {
   const age = ageOf(since, now);

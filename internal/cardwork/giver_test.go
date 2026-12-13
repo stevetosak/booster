@@ -313,6 +313,11 @@ func TestBackToInboxTakesTheYesBack(t *testing.T) {
 
 // TestWhyAYesIsGone: closed, deleted, merged, of another Project; and no word
 // where the work began.
+func sentTo(d *desk, id, session string) error {
+	_, err := d.Send([]string{id}, func([]cards.Card) (cards.Session, error) { return cards.Session{ID: session}, nil })
+	return err
+}
+
 func TestWhyAYesIsGone(t *testing.T) {
 	for name, c := range map[string]struct {
 		do   func(d *desk, id string) error
@@ -327,6 +332,8 @@ func TestWhyAYesIsGone(t *testing.T) {
 			}
 			return err
 		}, "a part of the card"},
+		"sent to another session": {func(d *desk, id string) error { return sentTo(d, id, "s9") }, "the Operator sent it to the session s9 by hand"},
+		"sent to its own session": {func(d *desk, id string) error { return sentTo(d, id, "m1") }, ""},
 		"in another Project": {func(d *desk, id string) error { _, err := d.Edit(id, cards.Edit{Project: new("ledger")}); return err }, "given anew"},
 		"begun":              {func(d *desk, id string) error { d.link(id, "feat-gate"); return nil }, ""},
 		"begun, then closed": {func(d *desk, id string) error {

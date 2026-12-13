@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { agentsFor, cardAge, doingOf, endText, firstWords, fixedWhy, isRaw, markText, mayGo, mayPlace, movedAt, nameOf, noteFoot, oneLine, theCards, verdictText } from "./cards";
-import type { Card } from "./core";
+import { agentsFor, cardAge, doingOf, endText, firstWords, fixedWhy, isRaw, markText, mayGo, mayPlace, movedAt, nameOf, noteFoot, oneLine, startSays, startStuck, startText, theCards, verdictText } from "./cards";
+import type { Card, Session } from "./core";
 import { card, closedAt, session, shell } from "./fixtures";
 
 const now = new Date(2026, 11, 13, 12, 0);
@@ -35,6 +35,31 @@ test("a card's age counts from what it waits since, and is short", () => {
   expect(movedAt(card("1@p", closedAt(at(12, 9))))).toBe(at(12, 9));
   expect([at(13, 12), at(13, 11, 48), at(13, 9, 10), at(12, 23)].map((iso) => cardAge(iso, now))).toEqual(["now", "12 min", "2 h", "yesterday"]);
   expect(noteFoot({ text: "x", written: at(13, 9, 5), context: "the Board" }, now)).toBe("today 09:05, with the Board on the screen");
+});
+
+test("a card of Ready says what became of the yes to it", () => {
+  const given = { id: "a", title: "Main" };
+  const named = { ...session("a@p"), title: "The gates" };
+  const says = (start: Card["start"], sessions: Session[] = []) => startText(card("1@p", { column: "ready", start }), sessions);
+  expect(says(undefined)).toBe("");
+  expect(says({ state: "given", session: given })).toBe("Given to “Main”");
+  expect(says({ state: "given", session: given }, [named])).toBe("Given to “The gates”");
+  expect(says({ state: "given", session: given, ended: true })).toBe("Its session has ended");
+  expect(says({ state: "queued", session: given })).toBe("In line in “Main”");
+  expect(says({ state: "line" })).toBe("Goes to its agent now");
+  expect(says({ state: "line", before: 1 })).toBe("Goes to its agent after 1 card");
+  expect(says({ state: "line", before: 3 })).toBe("Goes to its agent after 3 cards");
+  expect(says({ state: "waits", for: "2", forName: "The gate", reason: "r" })).toBe("Waits for “The gate”");
+  expect(says({ state: "failed", reason: "no Agent owns the Project p" })).toBe("Not given: no Agent owns the Project p");
+});
+
+test("a card that no agent has needs the Operator, and the open card says what comes next", () => {
+  const of = (start: Card["start"]) => card("1@p", { column: "ready", start });
+  const session = { id: "a", title: "Main" };
+  expect([of(undefined), of({ state: "line" }), of({ state: "given", session }), of({ state: "waits" })].map(startStuck)).toEqual([false, false, false, false]);
+  expect([of({ state: "given", session, ended: true }), of({ state: "failed", reason: "r" })].map(startStuck)).toEqual([true, true]);
+  expect(startSays(of({ state: "waits", forName: "The gate", reason: "both change it", since: at(13, 9) }), [])).toMatchObject({ text: "Waits for “The gate”.", reason: "both change it", at: at(13, 9) });
+  expect(startSays(card("1@p", { column: "work", work: {} }), [])).toBeNull();
 });
 
 describe("where a hand may put it", () => {

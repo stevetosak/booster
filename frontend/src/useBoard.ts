@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { archiveGroup, groupOf, inColumn, isOpen, nextTo, rowKey, topicGroup, type BoardChange, type BoardSource, type BoardState, type CardGroup, type Destination } from "./board";
-import { beforeWork, cardsText, fixedWhy, mayGo, mayPlace, quoted } from "./cards";
+import { beforeWork, cardsText, fixedWhy, mayGo, mayPlace, quoted, startSession } from "./cards";
 import type { CardCommand, GroupCommand } from "./cardCommands";
 import { stepsBack } from "./cardUndo";
 import type { Card, CardEdit, Column, Core, Size, Topic } from "./core";
@@ -229,7 +229,7 @@ export function useBoard({ core, state, source, dispatch, size, onTakenBack }: P
       const one = list.length === 1;
       switch (to) {
         case "ready":
-          return void changeCards(list, (c) => core.placeCard(c.id, { column: "ready", ...(before === undefined ? {} : { before }) }), () => (one ? `${quoted(list[0])} is Ready.` : `${list.length} cards are Ready.`));
+          return void changeCards(list, (c) => core.placeCard(c.id, { column: "ready", ...(before === undefined ? {} : { before }) }), () => (one ? `${quoted(list[0])} is Ready: an agent starts it now.` : `${list.length} cards are Ready: an agent starts them now.`));
         case "inbox":
           return void changeCards(list, (c) => core.placeCard(c.id, { column: "inbox" }), () => (one ? `${quoted(list[0])} is back in Inbox: no agent starts it.` : `${list.length} cards are back in Inbox.`), { reveals: true });
         case "done": {
@@ -309,8 +309,10 @@ export function useBoard({ core, state, source, dispatch, size, onTakenBack }: P
           return change({ do: "card", card: card.id, mode: "edit" });
         case "sendBack":
           return change({ do: "card", card: card.id, mode: "back" });
-        case "twin":
-          return card.mark?.of && change({ do: "card", card: card.mark.of });
+        case "other": {
+          const other = card.mark?.of ?? card.start?.for;
+          return other && change({ do: "card", card: other });
+        }
         case "pick":
           return change({ do: "pick", card: card.id });
         case "ready":
@@ -324,6 +326,11 @@ export function useBoard({ core, state, source, dispatch, size, onTakenBack }: P
           return shift(card, -1);
         case "down":
           return shift(card, 1);
+        case "again":
+          return void core.giveCard(card.id).then(
+            () => say(`${quoted(card)} is given again.`),
+            (e: unknown) => say(`${quoted(card)} is not given again: ${why(e)}`),
+          );
         case "topic":
           return dialog({ kind: "topics", cards: several, ...point });
         case "later":
@@ -342,9 +349,11 @@ export function useBoard({ core, state, source, dispatch, size, onTakenBack }: P
           return dialog({ kind: "send", cards: several });
         case "start":
           return dialog({ kind: "new", group: cardsOf(several)[0]?.project ?? card.project, cards: several });
-        case "session":
-          if (card.work?.session) return dispatch({ type: "session", id: card.work.session });
+        case "session": {
+          const id = card.work?.session ?? startSession(card);
+          if (id) return dispatch({ type: "session", id });
           return dialog({ kind: "new", group: card.task?.project ?? card.project, ...(card.work?.checkout ? { dir: card.work.checkout } : {}) });
+        }
       }
     },
     [core, change, dialog, dispatch, move, shift, place, outOfLater, confirm, changeCards, cardsOf, goTo, byKeys],

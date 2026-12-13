@@ -5,7 +5,7 @@
  */
 
 import type { CardGroup } from "./board";
-import { beforeWork, mayGo, mayPlace } from "./cards";
+import { beforeWork, mayGiveAgain, mayGo, mayPlace, startSession, startStuck } from "./cards";
 import type { Card } from "./core";
 
 export type CardCommand =
@@ -18,17 +18,20 @@ export type CardCommand =
   /** To another place of Ready, and of Inbox. */
   | "up"
   | "down"
+  /** To its Project's agent once more. */
+  | "again"
   | "topic"
   | "later"
   | "outOfLater"
   /** The answer to what an agent found. */
   | "confirm"
   | "refuse"
-  | "twin"
+  /** Opens the card that it is the same as, or that it waits for. */
+  | "other"
   /** The answer to a result. */
   | "accept"
   | "sendBack"
-  /** The session that works on it, and the sessions that can get it. */
+  /** The session that works on it or has it, and the sessions that can get it. */
   | "session"
   | "send"
   | "start"
@@ -66,12 +69,13 @@ export function cardMenu(c: Card): Offer<CardCommand>[] {
     c.column === "inbox" && mayGo(c).includes("ready") && { command: "ready", label: "Move to Ready", keys: "Alt+Shift+Right" },
     mayPlace(c) && { command: "topic", label: "Move to a topic", keys: "T" },
     mayPlace(c) && (c.later ? { command: "outOfLater", label: "Out of Later", keys: "L" } : { command: "later", label: "Later", keys: "L" }),
-    c.column === "ready" && { command: "up", label: "Start it sooner", keys: "Alt+Shift+Up" },
-    c.column === "ready" && { command: "down", label: "Start it later", keys: "Alt+Shift+Down" },
+    c.column === "ready" && { command: "up", label: "Move up", keys: "Alt+Shift+Up" },
+    c.column === "ready" && { command: "down", label: "Move down", keys: "Alt+Shift+Down" },
     c.column === "ready" && { command: "inbox", label: "Back to Inbox", keys: "Alt+Shift+Left" },
     work?.result && { command: "accept", label: "Accept", keys: "Alt+Shift+Right" },
     work?.result && { command: "sendBack", label: "Send back" },
-    inWork(c) && { command: "session", label: sessionLabel(c), keys: "Ctrl+Enter" },
+    mayGiveAgain(c) && againWay,
+    hasSession(c) && { command: "session", label: sessionLabel(c), keys: "Ctrl+Enter" },
   );
   if (maySend(c)) group({ command: "send", label: "Send to a session…" }, { command: "start", label: "New session with it…" });
   if (beforeWork(c)) group({ command: "edit", label: "Edit", keys: "F2" }, { command: "pick", label: "Pick it with others", keys: "Space" }, { command: "hand", label: "Done by hand" });
@@ -79,17 +83,21 @@ export function cardMenu(c: Card): Offer<CardCommand>[] {
   return out;
 }
 
-const inWork = (c: Card) => c.column === "work" || c.column === "you";
+const againWay = { command: "again" as const, label: "Give again", tip: "Its Project’s agent gets the card once more" };
+
+/** Its work has a session or can get one, or the agent of one has the card. */
+const hasSession = (c: Card) => c.column === "work" || c.column === "you" || !!startSession(c);
 
 /** What the way to a card's session says: it answers a question there, goes to it, or starts one where none lives. */
 export function sessionLabel(c: Card): string {
+  if (startSession(c)) return "Go to its session";
   if (!c.work?.session) return "Start a session";
   return c.work.question ? "Answer in its session" : "Go to its session";
 }
 
 /** The ways out of an open card, the first one in the accent. */
 export function cardWays(c: Card): (Offer<CardCommand> & { primary?: boolean })[] {
-  const session = { command: "session" as const, label: sessionLabel(c), tip: c.work?.session ? "Ctrl+Enter" : "In the checkout of its Task (Ctrl+Enter)" };
+  const session = { command: "session" as const, label: sessionLabel(c), tip: c.work?.session || startSession(c) ? "Ctrl+Enter" : "In the checkout of its Task (Ctrl+Enter)" };
   if (c.column === "done") return [{ command: "putBack", label: "Put it back in Inbox", tip: "The card is open again" }];
   if (c.mark && c.column === "inbox") {
     return [
@@ -99,16 +107,19 @@ export function cardWays(c: Card): (Offer<CardCommand> & { primary?: boolean })[
   }
   if (c.column === "inbox") {
     return [
-      { command: "ready", label: "Move to Ready", tip: "Your yes to it (Alt+Shift+Right)", primary: true },
+      { command: "ready", label: "Move to Ready", tip: "Your yes to it: an agent starts it now (Alt+Shift+Right)", primary: true },
       { command: "edit", label: "Edit", tip: "Change its words (F2)" },
       c.later ? { command: "outOfLater", label: "Out of Later", tip: "Back to its topic (L)" } : { command: "later", label: "Later", tip: "Not for now: it goes to the foot of Inbox (L)" },
       { command: "hand", label: "Done by hand", tip: "No agent does it: the card goes to Done" },
     ];
   }
   if (c.column === "ready") {
+    const stuck = startStuck(c);
     return [
-      { command: "inbox", label: "Back to Inbox", tip: "No agent starts it (Alt+Shift+Left)", primary: true },
+      ...(stuck ? [{ ...againWay, primary: true }] : []),
+      { command: "inbox", label: "Back to Inbox", tip: "No agent starts it (Alt+Shift+Left)", primary: !stuck },
       { command: "edit", label: "Edit", tip: "Change its words (F2)" },
+      ...(c.start?.state === "waits" ? [againWay] : startSession(c) ? [session] : []),
     ];
   }
   if (c.work?.result) {
@@ -145,7 +156,7 @@ export const asksMenu = (k: Keys) => k.key === "ContextMenu" || (k.shiftKey && !
 /** The command of a key on a card; the letters by their place, so that they hold with another alphabet. Null for every other key. */
 export function cardKey(k: Keys, c: Card): CardCommand | null {
   if (k.altKey && k.shiftKey && !k.ctrlKey) return arrowCommand(k.key, c);
-  if (k.ctrlKey && !k.altKey && !k.shiftKey && k.key === "Enter") return inWork(c) ? "session" : null;
+  if (k.ctrlKey && !k.altKey && !k.shiftKey && k.key === "Enter") return hasSession(c) ? "session" : null;
   if (!bare(k)) return null;
   if (k.key === "Enter") return "open";
   if (k.key === " ") return "pick";

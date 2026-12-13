@@ -1,13 +1,13 @@
 /** A card of the Board: what it is called, what it says and where a hand may put it. No DOM, no React. */
 
 import type { Card, CardClosed, CardNote, Column, Session } from "./core";
-import { sessionState } from "./model";
+import { sessionState, tabTitle } from "./model";
 import { dayAndTime, dayOf, plural } from "./overview";
 import { nowOf, type Now } from "./tree";
 
 export const columns: readonly { id: Column; title: string; /** What it says while it is empty. */ fills: string }[] = [
   { id: "inbox", title: "Inbox", fills: "Your notes land here. Some minutes after your last one an agent sorts them into topics, and starts nothing. Ctrl+Shift+N writes one from anywhere." },
-  { id: "ready", title: "Ready", fills: "What you said yes to, in the order that it is to start. No agent starts another card." },
+  { id: "ready", title: "Ready", fills: "What you said yes to: an agent of its Project starts it at once. No agent starts another card." },
   { id: "work", title: "In work", fills: "What an agent works on now, with what its session does." },
   { id: "you", title: "For you", fills: "A question that waits for your answer, or a result to accept." },
   { id: "done", title: "Done", fills: "What became of each card, for fourteen days, and then the archive." },
@@ -92,6 +92,61 @@ export function endText(c: Card, all: readonly Card[]): string {
   if (how === "sent") return `Sent to “${c.closed!.session?.title || "a session"}”`;
   return c.closed?.result || (how === "accepted" ? "Accepted" : "Done by hand");
 }
+
+/** The session that a card of Ready is in, while it lives: its agent has it, or gets it at its turn. */
+export const startSession = (c: Card) => (c.start && !c.start.ended ? c.start.session?.id : undefined);
+
+/** A card that its agent may have lost, that waits, or that no session could get: the Operator can have it given again. */
+export const mayGiveAgain = (c: Card) => !!c.start && ["given", "waits", "failed"].includes(c.start.state);
+
+/** The session that a card was given to: by its name of now, or for one that ended by its name of then. */
+function givenTo(c: Card, sessions: readonly Session[]): string {
+  const live = sessions.find((s) => s.id === c.start?.session?.id);
+  return `“${live ? tabTitle(live) : c.start?.session?.title || "its session"}”`;
+}
+
+/** What became of the yes to a card of Ready, on one line; "" for any other card. */
+export function startText(c: Card, sessions: readonly Session[]): string {
+  const s = c.start;
+  switch (s?.state) {
+    case "given":
+      return s.ended ? "Its session has ended" : `Given to ${givenTo(c, sessions)}`;
+    case "queued":
+      return `In line in ${givenTo(c, sessions)}`;
+    case "line":
+      return s.before ? `Goes to its agent after ${cardsText(s.before)}` : "Goes to its agent now";
+    case "waits":
+      return `Waits for “${s.forName || "another card"}”`;
+    case "failed":
+      return `Not given: ${s.reason}`;
+    default:
+      return "";
+  }
+}
+
+/** The same in sentences, for the open card: what is so, since when, and what comes next. */
+export function startSays(c: Card, sessions: readonly Session[]): { text: string; at?: string; reason?: string; next: string; bad?: boolean } | null {
+  const s = c.start;
+  switch (s?.state) {
+    case "given":
+      return s.ended
+        ? { text: `${givenTo(c, sessions)} has ended.`, next: "It had the card, so some work may have begun. Give it again if none runs.", bad: true }
+        : { text: `Given to ${givenTo(c, sessions)}.`, at: s.at, next: "Its agent starts the work, and the card is In work as soon as that has a Task." };
+    case "queued":
+      return { text: `It waits for its turn in ${givenTo(c, sessions)}.`, at: s.at, next: "The agent gets it when it can take a prompt." };
+    case "line":
+      return { text: `${startText(c, sessions)}.`, next: "An agent gets one card at a time, in the order of Ready." };
+    case "waits":
+      return { text: `${startText(c, sessions)}.`, at: s.since, reason: s.reason, next: "It is given again when that card has its result or is closed." };
+    case "failed":
+      return { text: "Not given to an agent.", reason: s.reason, next: "It is given by itself once that has changed.", bad: true };
+    default:
+      return null;
+  }
+}
+
+/** A start that needs the Operator: no agent has the card. */
+export const startStuck = (c: Card) => !!c.start && (c.start.state === "failed" || !!c.start.ended);
 
 /** How a Task's Done when was answered. */
 export function verdictText(verdict: string | undefined): { text: string; met: boolean } {

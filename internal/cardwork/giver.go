@@ -139,7 +139,7 @@ func (g *Giver) look(ctx context.Context) {
 		}
 		i := slices.IndexFunc(list, func(c cards.Card) bool { return c.ID == id })
 		if i < 0 || !given.For(list[i]) {
-			g.revoke(id, given, g.whyGone(id, i, list))
+			g.revoke(id, given, g.whyGone(id, given, i, list))
 		}
 	}
 	g.release()
@@ -199,8 +199,8 @@ func (g *Giver) agentOf(project string) string {
 }
 
 // revoke takes a card's prompt back: out of the line, or where the agent has it
-// by telling it that the yes is gone. Where the work has begun there is nothing
-// to take back.
+// by telling it why the yes is gone. Where the work has begun there is nothing
+// to take back, and with no why there is nothing to tell.
 func (g *Giver) revoke(id string, given cards.Given, why string) {
 	if given.Begun {
 		logged(id, g.deck.Store.Ungive(id, given))
@@ -214,7 +214,7 @@ func (g *Giver) revoke(id string, given cards.Given, why string) {
 			return
 		}
 	}
-	if lives, _ := g.session(given.Session.ID, ""); lives {
+	if lives, _ := g.session(given.Session.ID, ""); lives && why != "" {
 		_, err := g.src.Prompt(given.Session.ID, session.Prompt{Text: gonePrompt(id, why), Submit: true, WhenIdle: true, KeepOpen: true})
 		if err != nil && !errors.Is(err, session.ErrNoSession) {
 			log.Printf("cards: session %s is not told yet that the card %s is not to start: %v", given.Session.ID, id, err)
@@ -226,8 +226,9 @@ func (g *Giver) revoke(id string, given cards.Given, why string) {
 }
 
 // whyGone says why the prompt of a card is for nothing; at is the card's place
-// in list, or below 0.
-func (g *Giver) whyGone(id string, at int, list []cards.Card) string {
+// in list, or below 0. It is "" where the Operator sent the card by hand to the
+// session that has it, whose agent goes on with that.
+func (g *Giver) whyGone(id string, given cards.Given, at int, list []cards.Card) string {
 	if at < 0 {
 		if _, holder, ok := g.deck.Store.Part(id); ok {
 			return "the Operator made it a part of the card " + holder
@@ -235,6 +236,11 @@ func (g *Giver) whyGone(id string, at int, list []cards.Card) string {
 		return "it is not on the Board any more"
 	}
 	switch c := list[at]; {
+	case c.Closed != nil && c.Closed.How == cards.Sent && c.Closed.Session != nil:
+		if c.Closed.Session.ID == given.Session.ID {
+			return ""
+		}
+		return "the Operator sent it to the session " + c.Closed.Session.ID + " by hand"
 	case c.Closed != nil:
 		return "the Operator closed it"
 	case c.Column != cards.Ready:

@@ -1,6 +1,6 @@
 import { Check, Copy, Inbox, PackageCheck, SendHorizontal, SquareTerminal } from "lucide-react";
 import { memo, type ReactNode } from "react";
-import { cardAge, closedVerdict, doingOf, endText, isRaw, markText, movedAt, nameOf, newestNote, oneLine, sessionOf, verdictText, type Doing } from "./cards";
+import { cardAge, closedVerdict, doingOf, endText, isRaw, markText, movedAt, nameOf, newestNote, oneLine, sessionOf, startStuck, startText, verdictText, type Doing } from "./cards";
 import type { Card, Session } from "./core";
 import { ProjectMark } from "./ProjectMark";
 import { StateMark } from "./StateMark";
@@ -11,7 +11,7 @@ interface Props {
   /** Its Project's mark; with one Project on the Board no card says it again. */
   owner: boolean;
   age: string;
-  /** What an agent found, or what became of it. */
+  /** What an agent found, what became of the yes to it, or what became of it. */
   aside: string;
   doing: Doing | null;
   /** Its place in Ready, from 1. */
@@ -41,7 +41,7 @@ export function tileProps(card: Card, t: TileOf, turn?: number): Props {
     card,
     owner: !t.project,
     age: cardAge(movedAt(card), t.now),
-    aside: card.column === "done" ? endText(card, t.cards) : markText(card, t.cards),
+    aside: card.column === "done" ? endText(card, t.cards) : card.column === "ready" ? startText(card, t.sessions) : markText(card, t.cards),
     doing: card.column === "work" ? doingOf(card, sessionOf(card, t.sessions), t.home, t.now) : null,
     turn,
     picked: t.picked.includes(card.id),
@@ -120,7 +120,7 @@ function InboxBody({ card, owner, age, aside }: Props, raw: boolean) {
   );
 }
 
-function ReadyBody({ card, owner, turn }: Props, raw: boolean) {
+function ReadyBody({ card, owner, turn, aside }: Props, raw: boolean) {
   return (
     <>
       <div className="board-top">
@@ -128,9 +128,12 @@ function ReadyBody({ card, owner, turn }: Props, raw: boolean) {
         <p className="board-name">{nameOf(card)}</p>
       </div>
       <p className="board-more">{card.doneWhen || card.goal || (raw ? "Raw: an agent gives it a goal and a Done when before it starts." : "")}</p>
-      {owner && (
+      {(owner || aside) && (
         <div className="board-foot">
-          <ProjectMark project={card.project} named />
+          {owner && <ProjectMark project={card.project} named />}
+          <span className={startStuck(card) ? "board-start stuck" : "board-start"} title={aside}>
+            {aside}
+          </span>
         </div>
       )}
     </>
