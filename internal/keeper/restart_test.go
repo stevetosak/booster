@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stevetosak/booster/internal/gittest"
 	"github.com/stevetosak/booster/internal/jsonfile"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/project"
@@ -29,7 +30,7 @@ type machine struct {
 const standIn = `if [ "$1" = resume ] && [ ! -e "$0/$2" ]; then exit 1; fi; printf '%s\n' "$1"; cat`
 
 func newMachine(t *testing.T, names ...string) *machine {
-	m := &machine{t: t, dir: t.TempDir(), names: names}
+	m := &machine{t: t, dir: gittest.Dir(t), names: names}
 	for _, n := range append(names, "talks") {
 		if err := os.Mkdir(filepath.Join(m.dir, n), 0o755); err != nil {
 			t.Fatal(err)

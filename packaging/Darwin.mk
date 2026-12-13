@@ -7,7 +7,11 @@ APP := $(APPDIR)/booster.app
 STAGED := bin/booster.app
 
 # The oldest macOS that the Go version of go.mod runs on; Info.plist has it too.
-export MACOSX_DEPLOYMENT_TARGET := 12.0
+# Wails names an older one to the linker, which then warns of each object file,
+# so it is said here again. -O2 -g are the flags cgo takes when none are set.
+OLDEST := 12.0
+export MACOSX_DEPLOYMENT_TARGET := $(OLDEST)
+export CGO_LDFLAGS := -O2 -g -mmacosx-version-min=$(OLDEST)
 
 .PHONY: app
 

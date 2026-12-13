@@ -9,13 +9,20 @@ set -euo pipefail
 app=${APP:-$HOME/Applications/booster.app}
 booster=${BOOSTER:-$HOME/.local/bin/booster}
 run=$HOME/.local/state/booster/run
+said=$(mktemp) # what the window's process says
 
 say() { printf '== %s\n' "$*"; }
 fail() {
 	say "FAILED: $*"
+	say "the core's log"
 	tail -40 "$run/core.log" 2>/dev/null || true
+	say "the window said"
+	tail -40 "$said"
+	picture
 	exit 1
 }
+# picture takes the screen into the file that SCREENSHOT names.
+picture() { [ -z "${SCREENSHOT:-}" ] || screencapture -x "$SCREENSHOT"; }
 # eventually WHAT COMMAND...: waits until the command succeeds.
 eventually() {
 	local what=$1
@@ -31,7 +38,7 @@ core_pid() { plutil -extract pid raw -o - "$run/core.json"; }
 window_pid() { pgrep -f "^$app/Contents/MacOS/booster( window.*)?\$"; }
 gone() { ! kill -0 "$1" 2>/dev/null; }
 # The window's environment is the one Finder gives: no TERM, and a bare PATH.
-open_app() { env -i HOME="$HOME" USER="$USER" LOGNAME="$USER" SHELL="$SHELL" TMPDIR="$TMPDIR" PATH=/usr/bin:/bin:/usr/sbin:/sbin open "$app"; }
+open_app() { env -i HOME="$HOME" USER="$USER" LOGNAME="$USER" SHELL="$SHELL" TMPDIR="$TMPDIR" PATH=/usr/bin:/bin:/usr/sbin:/sbin open --stdout "$said" --stderr "$said" "$app"; }
 commands_of() { curl -sf --unix-socket "$run/core.sock" "http://core/api/sessions/$1/commands"; }
 runs() { commands_of "$1" | grep -q "\"line\":\"$2\",\"state\":\"foreground\""; }
 # attached SESSION CORE: the page attached to the session in that core.
@@ -61,10 +68,8 @@ commands_of "$shell"
 say "the page shows the session: it loaded, ran and reached the core"
 "$booster" window -session "$shell"
 eventually "the page attached" attached "$shell" "$core"
-if [ -n "${SCREENSHOT:-}" ]; then
-	sleep 3
-	screencapture -x "$SCREENSHOT"
-fi
+sleep 2
+picture
 
 say "booster stop with the window open: the window starts a core again"
 "$booster" stop
