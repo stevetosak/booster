@@ -3,10 +3,10 @@ import { useCallback, useEffect, useRef, useState, type FocusEvent, type Pointer
 /** How long the pointer rests on a row before its card opens, in ms; from one card to the next there is no wait. */
 const restFor = 350;
 
-/** The row whose card shows: its key, and its box on the screen. */
+/** The row whose card shows: its key, and the row itself, which moves when one above it comes or goes. */
 export interface CardAt {
   key: string;
-  row: DOMRect;
+  row: HTMLElement;
 }
 
 /**
@@ -20,7 +20,7 @@ export function useTreeCard(root: RefObject<HTMLElement | null>) {
   /** The row under the pointer, also while its card is not open. */
   const over = useRef<string | null>(null);
 
-  const open = useCallback((row: HTMLElement) => setAt({ key: row.dataset.card!, row: row.getBoundingClientRect() }), []);
+  const open = useCallback((row: HTMLElement) => setAt({ key: row.dataset.card!, row }), []);
   const close = useCallback(() => {
     clearTimeout(timer.current);
     setAt(null);

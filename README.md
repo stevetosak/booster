@@ -580,7 +580,7 @@ the sessions that live. So that the Operator learns that it finished, the close
 can say so, and the row stays:
 
 ```sh
-booster close -idle -finished fix-cart 1a2b3c4d 'holds: the cart adds up, merged as PR #12'
+booster close -idle -finished fix-cart 1a2b3c4d 'the cart adds up, merged as PR #12'
 ```
 
 `-finished` names the kalfa Task that the session's agent did; it needs `-idle`.

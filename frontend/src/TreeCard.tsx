@@ -20,8 +20,8 @@ export interface CardOf {
 interface Props {
   id: string;
   of: CardOf;
-  /** The row's box on the screen. */
-  at: DOMRect;
+  /** The row that it stands beside. */
+  at: HTMLElement;
   core: Core;
   tree: AgentsTree;
   live: Session[];
@@ -49,7 +49,7 @@ export function TreeCard({ id, of, at, core, tree, live, results, home }: Props)
     if (!el || !box) return;
     const right = box.right + gap;
     el.style.left = `${right + el.offsetWidth + gap <= window.innerWidth ? right : Math.max(gap, box.left - gap - el.offsetWidth)}px`;
-    el.style.top = `${Math.max(gap, Math.min(at.top, window.innerHeight - el.offsetHeight - gap))}px`;
+    el.style.top = `${Math.max(gap, Math.min(at.getBoundingClientRect().top, window.innerHeight - el.offsetHeight - gap))}px`;
   });
 
   const { agent, thread, row } = of;
