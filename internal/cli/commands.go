@@ -111,9 +111,11 @@ func runCore(e env, args []string) error {
 	var host *ptyhost.Host // the feed reads it once it runs
 	var feeds *feed.Feed
 	var sorts *sorter.Sorter
+	var gives *cardwork.Giver
 	kept := cards.New(state, func() {
 		feeds.Changed()
 		sorts.Changed()
+		gives.Wake()
 	})
 	recents, err := recent.Open(filepath.Join(state, "recent.json"))
 	if err != nil {
@@ -157,7 +159,12 @@ func runCore(e env, args []string) error {
 		Projects: projects.Overview,
 		Sessions: live,
 		Linked:   kept.Linked,
-		OnTasks:  func() { feeds.Changed() },
+		Plans:    kept.Plans,
+		OnTasks: func() {
+			feeds.Changed()
+			gives.Wake() // a card may wait for a Task that is closed now
+		},
+		OnAgents: func() { gives.Wake() },
 		Home:     homeDir(),
 		Nudge:    *nudge,
 		Past:     past,
@@ -179,7 +186,11 @@ func runCore(e env, args []string) error {
 		Env:        environ,
 		Socket:     e.paths().Socket,
 		StateFile:  filepath.Join(state, "sessions.json"),
-		OnChange:   feeds.Changed,
+		OnChange: func() {
+			feeds.Changed()
+			gives.Wake()
+		},
+		OnTyped: func(id, key string) { gives.Typed(id, key) },
 		OnEnd: func(info session.Info, closed bool) {
 			past.Ended(info)
 			keep.Ended(info, closed)
@@ -201,6 +212,17 @@ func runCore(e env, args []string) error {
 		Drop:     host.DropMain,
 		Start:    host.Create,
 	}, keeper.Options{})
+	gives = cardwork.NewGiver(deck, cardwork.GiverSources{
+		Owner:      tasks.Owner,
+		KnownOwner: tasks.KnownOwner,
+		Open: func(ctx context.Context, agent string) (session.Info, error) {
+			return keep.OpenFor(ctx, agent, session.Size{}, "the Operator moved a card to Ready")
+		},
+		Sessions: host.List,
+		Prompt:   host.Prompt,
+		Withdraw: host.Withdraw,
+		OnChange: feeds.Changed,
+	})
 	watcher := attention.New(notifications, func(id string) {
 		if err := waiting.Saw(id, host.List()); err != nil {
 			log.Printf("results: those seen in session %s: %v", id, err)
@@ -228,6 +250,7 @@ func runCore(e env, args []string) error {
 			return headless.Choice{Model: settings.Get[string](prefs, "ask.model"), Effort: settings.Get[string](prefs, "ask.effort")}
 		}}),
 		Transcripts: transcript.New(environ),
+		BeforeStop:  gives.Stop,
 	})
 	if err != nil {
 		return err
@@ -257,6 +280,7 @@ func runCore(e env, args []string) error {
 	defer unsubscribe()
 	go feeds.Run(ctx)
 	go keep.Run(ctx) // after Restore, which says which main sessions could not start
+	gives.Start()    // after Restore too, which says which prompts still wait
 	go watcher.Run(ctx, views)
 	go deck.Run(ctx)
 	sorted := make(chan struct{})

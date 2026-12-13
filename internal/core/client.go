@@ -190,6 +190,13 @@ func (c *Client) LinkCard(id string, l cards.Links) (cardwork.Card, error) {
 	return out, c.do(http.MethodPost, "/api/cards/"+url.PathEscape(id)+"/links", l, &out)
 }
 
+// WaitCard says that a card of Ready waits for the card other, and why; with ""
+// for other it waits for none.
+func (c *Client) WaitCard(id, other, reason string) (cardwork.Card, error) {
+	var out cardwork.Card
+	return out, c.do(http.MethodPost, "/api/cards/"+url.PathEscape(id)+"/wait", waitRequest{For: other, Reason: reason}, &out)
+}
+
 // ImportProjects registers each repository in dir, an absolute path, once.
 func (c *Client) ImportProjects(dir string) (project.ImportReport, error) {
 	var out project.ImportReport

@@ -252,6 +252,9 @@ func TestTheOwnerOfAProject(t *testing.T) {
 	w, read := tasksWorld(t)
 	w.kalfa.agents = []kalfa.Agent{{Name: "harbour", Store: "o/app", Repositories: []string{"o/app"}}}
 	w.ChangedBy("harbour") // nothing was read of the Agents yet
+	if got, ok := w.KnownOwner("app"); ok {
+		t.Errorf("KnownOwner before the registry was read: %q", got)
+	}
 	if got, err := w.Owner(ctx, "APP"); err != nil || got != "harbour" {
 		t.Errorf("Owner: %q, %v", got, err)
 	}
@@ -260,8 +263,17 @@ func TestTheOwnerOfAProject(t *testing.T) {
 			t.Errorf("the owner of %s: %q", name, got)
 		}
 	}
-	if n := w.kalfa.runsOf("agents"); n != 1 {
-		t.Errorf("%d reads of the Agents, want 1", n)
+	if n := w.kalfa.runsOf("agents"); n != 2 {
+		t.Errorf("%d reads of the Agents, want 2: one more where the first names no owner, and none for a Project that booster has not", n)
+	}
+	for name, want := range map[string]string{"App": "harbour", "lib": "", "gone": ""} {
+		if got, ok := w.KnownOwner(name); got != want || ok != (want != "") {
+			t.Errorf("KnownOwner of %s: %q, %v", name, got, ok)
+		}
+	}
+	w.kalfa.agents = append(w.kalfa.agents, kalfa.Agent{Name: "shelf", Store: "o/lib", Repositories: []string{"o/lib"}})
+	if got, err := w.Owner(ctx, "lib"); err != nil || got != "shelf" {
+		t.Errorf("an Agent that came a moment ago: %q, %v", got, err)
 	}
 	if n := w.kalfa.runsOf("tasks"); n != 0 {
 		t.Errorf("%d reads of Tasks before the registry was read", n)

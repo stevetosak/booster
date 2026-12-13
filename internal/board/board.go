@@ -52,9 +52,12 @@ type Sources struct {
 	// Linked are the ids of the Tasks of a Project that a card waits for, so
 	// that how they were closed is read too; none without it.
 	Linked func(project string) []string
-	// OnTasks, when set, runs after each read of a Project's Tasks. It must not
-	// block.
-	OnTasks func()
+	// Plans are the Tasks of a Project whose card is a Plan, by their ids, with
+	// the card's title; none without it.
+	Plans func(project string) map[string]string
+	// OnTasks, when set, runs after each read of a Project's Tasks, and OnAgents
+	// after each one of the registry. They must not block.
+	OnTasks, OnAgents func()
 	// Home is the folder the personal deferred items, the Agents and their
 	// threads are read in.
 	Home string
@@ -136,6 +139,7 @@ type Board struct {
 	projects map[string]*projectReads // by main checkout
 	personal *read[work]
 	agents   *read[registry]
+	owners   []kalfa.Agent      // the registry as it was read last
 	asked    map[string]*asking // by the Project's name in lower case
 }
 
@@ -264,7 +268,7 @@ func (b *Board) start(projects []project.Detail, force bool) (tasks []*read[task
 		b.personal = begin(b.readPersonal)
 	}
 	if stale(b.agents, force, b.now()) {
-		b.agents = begin(b.readAgents)
+		b.beginAgents()
 	}
 	return tasks, rest, b.personal, b.agents
 }
@@ -325,6 +329,22 @@ func (w work) with(t taskList) work {
 		w.ReadAt = t.ReadAt
 	}
 	return w
+}
+
+// beginAgents begins a read of the registry. The lock is held.
+func (b *Board) beginAgents() {
+	b.agents = begin(func() registry {
+		r := b.readAgents()
+		b.mu.Lock()
+		if len(r.agents) > 0 || len(r.Errors) == 0 {
+			b.owners = r.agents // else they stay as they were read last
+		}
+		b.mu.Unlock()
+		if b.src.OnAgents != nil {
+			b.src.OnAgents()
+		}
+		return r
+	})
 }
 
 func (b *Board) readPersonal() work {

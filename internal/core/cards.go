@@ -21,8 +21,9 @@ var errOperator = errors.New("only the Operator does this, in booster's window")
 //
 // The window has the core's token and speaks for the Operator; a program on the
 // Unix socket, such as booster card, is an agent's. An agent reads, shapes and
-// links cards. What says yes to work, ends a card or writes the Operator's
-// words is refused on the socket, so that no agent gets to it past the command.
+// links cards, and says that one waits. What says yes to work, makes cards one,
+// ends a card or writes the Operator's words is refused on the socket, so that
+// no agent gets to it past the command.
 //
 // Each answer has the card with its work (package cardwork), which no call sets.
 type (
@@ -37,6 +38,20 @@ type (
 	topicRequest struct {
 		Name  *string `json:"name"`
 		About *string `json:"about"`
+	}
+	// mergeRequest names the cards that become one, the first with the place and
+	// the topic that it gets.
+	mergeRequest struct {
+		Cards []string `json:"cards"`
+		Plan  bool     `json:"plan"` // its work is one Plan
+	}
+	// waitRequest names the card that another one waits for; "" for none.
+	waitRequest struct {
+		For    string `json:"for"`
+		Reason string `json:"reason"`
+	}
+	topicReadyRequest struct {
+		Before string `json:"before"` // the card of Ready that it goes in front of; "" for the foot
 	}
 	sendBackRequest struct {
 		Words string `json:"words"`
@@ -62,11 +77,35 @@ func (s *Server) cardRoutes(mux *http.ServeMux) {
 		changeCard(s, w, r, s.cards.Shape)
 	})
 	route("POST /api/cards/{id}/links", s.handleLinkCard)
+	route("POST /api/cards/{id}/wait", func(w http.ResponseWriter, r *http.Request) {
+		changeCard(s, w, r, func(id string, req waitRequest) (cardwork.Card, error) {
+			if req.For == "" {
+				return s.cards.Unwait(id)
+			}
+			return s.cards.Wait(id, req.For, req.Reason)
+		})
+	})
 
 	operators("POST /api/cards", s.handleAddCard)
 	// Sort them now; the feed tells how it goes.
 	operators("POST /api/cards/sort", func(w http.ResponseWriter, r *http.Request) {
 		s.reply(w, s.sorter.Now(), nil)
+	})
+	operators("POST /api/cards/merge", func(w http.ResponseWriter, r *http.Request) {
+		var req mergeRequest
+		if !decode(w, r, &req) {
+			return
+		}
+		c, err := s.cards.Merge(req.Cards, req.Plan)
+		s.reply(w, err, c)
+	})
+	operators("POST /api/cards/{id}/split", func(w http.ResponseWriter, r *http.Request) {
+		list, err := s.cards.Split(r.PathValue("id"))
+		s.reply(w, err, list)
+	})
+	operators("POST /api/cards/{id}/give", func(w http.ResponseWriter, r *http.Request) {
+		c, err := s.cards.GiveAgain(r.PathValue("id"))
+		s.reply(w, err, c)
 	})
 	operators("PUT /api/cards/{id}", s.handleEditCard)
 	operators("DELETE /api/cards/{id}", func(w http.ResponseWriter, r *http.Request) {
@@ -104,6 +143,14 @@ func (s *Server) cardRoutes(mux *http.ServeMux) {
 		}
 		t, err := s.cards.EditTopic(askedBy(r), r.PathValue("id"), req.Name, req.About)
 		s.reply(w, err, t)
+	})
+	operators("POST /api/topics/{id}/ready", func(w http.ResponseWriter, r *http.Request) {
+		var req topicReadyRequest
+		if !decode(w, r, &req) {
+			return
+		}
+		c, err := s.cards.TopicToReady(r.PathValue("id"), req.Before)
+		s.reply(w, err, c)
 	})
 	operators("DELETE /api/topics/{id}", func(w http.ResponseWriter, r *http.Request) {
 		s.reply(w, s.cards.DeleteTopic(r.PathValue("id")), nil)
@@ -170,7 +217,7 @@ func (s *Server) handleSendBack(w http.ResponseWriter, r *http.Request) {
 				return cards.Session{}, err
 			}
 			_, err = s.backend.Prompt(info.ID, session.Prompt{Text: prompt, Submit: true, WhenIdle: true, KeepOpen: true})
-			return cards.Session{ID: info.ID, Title: titleOf(info)}, err
+			return cards.Session{ID: info.ID, Title: info.Label()}, err
 		})
 	})
 }

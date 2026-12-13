@@ -57,6 +57,8 @@ type Card struct {
 	// Approved is when the Operator moved the card to Ready.
 	Approved *time.Time `json:"approved,omitempty"`
 	Task     *Task      `json:"task,omitempty"`
+	// Joined is what the card was made of; none for a card of its own.
+	Joined *Joined `json:"joined,omitempty"`
 	// SentBack is what the Operator found missing in the last result of the
 	// card's work.
 	SentBack *SentBack `json:"sentBack,omitempty"`
@@ -232,7 +234,7 @@ type Closing struct {
 func (c Card) clone() Card {
 	c.Notes, c.Yours = slices.Clone(c.Notes), slices.Clone(c.Yours)
 	c.Mark, c.Approved, c.Task, c.Closed, c.Archived = copied(c.Mark), copied(c.Approved), copied(c.Task), copied(c.Closed), copied(c.Archived)
-	c.SentBack = copied(c.SentBack)
+	c.SentBack, c.Joined = copied(c.SentBack), c.Joined.clone()
 	return c
 }
 

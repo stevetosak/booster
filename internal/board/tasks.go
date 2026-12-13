@@ -44,9 +44,10 @@ type taskList struct {
 // lastTasks is what the cards go by. A read that fails changes only the fault:
 // a kalfa that does not answer for a moment takes no card's Task away.
 type lastTasks struct {
-	list     *taskList          // nil before the first good read
-	closings map[string]Closing // how the Tasks of Sources.Linked were closed, by id; never changed
-	fault    string             // why the read after it failed
+	list     *taskList           // nil before the first good read
+	closings map[string]Closing  // how the Tasks of Sources.Linked were closed, by id; never changed
+	plans    map[string]CardPlan // how far the Plans of Sources.Plans are, by the Task's id; never changed
+	fault    string              // why the read after it failed
 }
 
 // Closing is how a Task was closed.
@@ -128,7 +129,8 @@ func (b *Board) ChangedBy(agent string) {
 	}()
 }
 
-// Owner is the Agent that owns a Project's repository.
+// Owner is the Agent that owns a Project's repository. Where the registry as it
+// was read names none, it is read again: the Agent may be a new one.
 func (b *Board) Owner(ctx context.Context, name string) (string, error) {
 	overview, err := b.src.Projects()
 	if err != nil {
@@ -138,25 +140,57 @@ func (b *Board) Owner(ctx context.Context, name string) (string, error) {
 	if i < 0 {
 		return "", fmt.Errorf("booster has no Project %s", name)
 	}
+	for again := false; ; again = true {
+		r, fresh, err := b.registry(ctx, again)
+		if err != nil {
+			return "", err
+		}
+		a, ok := ownerOf(overview.Projects[i], r.agents)
+		switch {
+		case ok:
+			return a.Name, nil
+		case !fresh && !again:
+			continue
+		case len(r.Errors) > 0:
+			return "", fmt.Errorf("kalfa's registry cannot be read: %s", strings.Join(r.Errors, "; "))
+		}
+		return "", fmt.Errorf("no Agent of kalfa's registry owns the Project %s", name)
+	}
+}
+
+// registry gives the registry, read again when it is too old or with force;
+// fresh says that this call began the read.
+func (b *Board) registry(ctx context.Context, force bool) (_ registry, fresh bool, err error) {
 	b.mu.Lock()
-	if stale(b.agents, false, b.now()) {
-		b.agents = begin(b.readAgents)
+	if fresh = stale(b.agents, force, b.now()); fresh {
+		b.beginAgents()
 	}
 	r := b.agents
 	b.mu.Unlock()
 	select {
 	case <-r.done:
+		return r.value, fresh, nil
 	case <-ctx.Done():
-		return "", ctx.Err()
+		return registry{}, fresh, ctx.Err()
 	}
-	a, ok := ownerOf(overview.Projects[i], r.value.agents)
-	switch {
-	case ok:
-		return a.Name, nil
-	case len(r.value.Errors) > 0:
-		return "", fmt.Errorf("kalfa's registry cannot be read: %s", strings.Join(r.value.Errors, "; "))
+}
+
+// KnownOwner is the Agent that owns a Project's repository, by the registry as
+// it was read last; it runs no kalfa.
+func (b *Board) KnownOwner(name string) (string, bool) {
+	overview, err := b.src.Projects()
+	if err != nil {
+		return "", false
 	}
-	return "", fmt.Errorf("no Agent of kalfa's registry owns the Project %s", name)
+	i := projectNamed(name, overview.Projects)
+	if i < 0 {
+		return "", false
+	}
+	b.mu.Lock()
+	agents := b.owners
+	b.mu.Unlock()
+	a, ok := ownerOf(overview.Projects[i], agents)
+	return a.Name, ok
 }
 
 func ownerOf(p project.Detail, agents []kalfa.Agent) (kalfa.Agent, bool) {
@@ -233,9 +267,9 @@ func (b *Board) keep(p project.Detail, r *projectReads, t taskList) {
 	b.mu.Unlock()
 	next := lastTasks{list: &t}
 	if next.fault = strings.Join(t.Errors, "; "); next.fault != "" {
-		next.list, next.closings = had.list, had.closings
+		next.list, next.closings, next.plans = had.list, had.closings, had.plans
 	} else {
-		next.closings = b.closingsOf(p, t.all, had.closings)
+		next.closings, next.plans = b.closingsOf(p, t.all, had.closings), b.plansOf(p, t.all, had.plans)
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -305,6 +339,9 @@ type WorkedTask struct {
 	// Closing is how the Task was closed; nil for one that is open, and for one
 	// that no card waited for at the last read.
 	Closing *Closing
+	// Plan is how far the Plan of its card is; nil for a card that is none, and
+	// where no page has it.
+	Plan *CardPlan
 	// Fault says why the last read failed; the Task is then as it was before.
 	Fault string
 }
@@ -395,6 +432,9 @@ func (t Tasks) worked(i int, task kalfa.Task) WorkedTask {
 	}
 	if c, ok := t.last[i].closings[task.ID]; ok && task.Status == kalfa.StatusClosed {
 		out.Closing = &c
+	}
+	if plan, ok := t.last[i].plans[task.ID]; ok {
+		out.Plan = &plan
 	}
 	return out
 }

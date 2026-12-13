@@ -71,7 +71,7 @@ bin/booster project list            # each Project's worktrees, branches and kal
 bin/booster project add [folder]    # the repository around a folder, by its main checkout; -name sets the name, -init makes the folder and a repository when there is none
 bin/booster project remove <name>   # off the list; the files stay
 bin/booster project move <name> <place>  # put it at a place in the rail, 1 the first
-bin/booster card list               # the Operator's notes as cards, for agents: list, show, shape and link them (booster card help; see The cards)
+bin/booster card list               # the Operator's notes as cards, for agents: list, show, shape and link them, and say that one waits (booster card help; see The cards)
 bin/booster overview                # every Project's Tasks, Plans and deferred items, and the kalfa Agents; -refresh, -json; `booster board`, its name from before, does the same
 ```
 
@@ -447,14 +447,31 @@ booster card show 1a2b3c4d           # one card whole, with the Operator's words
 booster card shape -title 'The gate stands in the mail' -goal '…' -done-when '…' -topic 'The mail' 1a2b3c4d
 booster card shape -duplicate-of 5e6f7a8b -reason 'Both ask for the gate' 1a2b3c4d
 booster card link -task feat-gate -pr https://github.com/harbor/app/pull/4 1a2b3c4d
+booster card wait -for 5e6f7a8b -reason 'Both change the gate' 1a2b3c4d
 ```
 
-Only the Operator's hand, in the window, writes a card, moves it to Ready, closes
-it, accepts its result or sends it back, puts it back or deletes it. The core
-refuses an agent each of these, and also a change of what the Operator gave a
-card or a topic themselves (a title, a goal, a place, a topic's name). It tells
-the two apart by the way in: the window has the core's token, and what comes over
-the Unix socket is an agent's. A card whose work has begun takes no move, no edit
+A card that the Operator moves to Ready goes at once to the main session of the
+Agent that owns its Project, which starts when none lives. It gets the card as a
+prompt and starts a worker for it, with no limit on the cards in work. `booster
+card list -column ready` says of each one which session has it, in whose line it
+waits, for which other card it waits, or why no session could get it, for example
+because no Agent of kalfa's registry owns the Project
+([docs/design.md](docs/design.md#from-ready-to-a-session)). A card that is in
+Ready when this version of booster starts for the first time is given then too.
+
+Cards of one Project can be merged into one that has the notes of all, and a whole
+topic can go to Ready as one Plan with its cards as the steps; before the work
+begins both can be undone. Until the Board's page has controls for these, they are
+requests of the window alone: `POST /api/cards/merge`, `/api/cards/<id>/split`,
+`/api/topics/<id>/ready` and, to have a card given again,
+`/api/cards/<id>/give`.
+
+Only the Operator's hand, in the window, writes a card, moves it to Ready, merges
+it, closes it, accepts its result or sends it back, puts it back or deletes it.
+The core refuses an agent each of these, and also a change of what the Operator
+gave a card or a topic themselves (a title, a goal, a place, a topic's name). It
+tells the two apart by the way in: the window has the core's token, and what comes
+over the Unix socket is an agent's. A card whose work has begun takes no move, no edit
 and no mark from anybody: its result is accepted or sent back.
 
 Five minutes after the last new note the core has Claude Code sort what is new
@@ -472,11 +489,17 @@ The files are in `$XDG_STATE_HOME/booster`, for the user alone:
 |---|---|
 | `cards.json` | The cards of Inbox, Ready and Done, the topics, and when Inbox was sorted last |
 | `cards-archive.json` | The cards that were closed more than two weeks ago, or as a duplicate or already built, with their words, their result and their links |
+| `cards-joined.json` | What the merged cards and the topics in Ready were made of, each card as it was |
+| `cards-starts.json` | Which session got which card of Ready, and which card waits for another; no word of a card but the reason of a wait |
 | `notes.json` | The notes of a booster from before the cards, which the core reads and never writes |
 | `notes.json.before-cards` | That file, byte for byte, as it was when its notes first came in |
 
 A file of the cards that cannot be read is kept beside it as
 `cards.json.bad-<time>`, and the notes come in from `notes.json` again.
+
+A booster from before the start from Ready (such as 2248f39) can be installed
+again too. It shows a merged card as one card with every note, and leaves the two
+files alone that it does not know; the next newer version reads them again.
 
 The first start after the update makes a card of every note, the sent and the
 done ones too. An older booster (from before the cards, such as 5a748fe) can be
@@ -751,8 +774,8 @@ The feed has the rows as `finished`, each a session with its `finished` (`task`,
 | `internal/files` | A checkout's files for the code room: a folder's entries with git's ignored marks, a file's text with its version, a save only over that version, and the watch of the folders the window shows |
 | `internal/changes` | What changed in a checkout since its base (its merge base with the main branch, or HEAD in the main checkout), untracked files included, with each file's counts and its text at the base; the tracker that reads it again for the window that shows the checkout |
 | `internal/gitcli` | Runs git for the core, which only reads: cut off from the core's own git variables, and without optional locks |
-| `internal/cards` | The cards: what an agent and the Operator may change on one, the archive, and the notes of an older booster that come in as cards; `disk.go` alone knows the files |
-| `internal/cardwork` | The cards with their work: In work and For you from a card's Task and its session, the cards of Tasks that have none, what a card in work refuses, and Send back |
+| `internal/cards` | The cards: what an agent and the Operator may change on one, the archive, and the notes of an older booster that come in as cards; several cards as one; what became of those of Ready; `disk.go` alone knows the files |
+| `internal/cardwork` | The cards with their work: In work and For you from a card's Task and its session, the cards of Tasks that have none, what a card in work refuses, and Send back; the Giver, which gives the cards of Ready to the Agents' main sessions, and what it says to them |
 | `internal/sorter` | The sort of Inbox: when it runs, what the run is asked (`system.md`) and answers (`answer.schema.json`), and the proof of what is already built |
 | `internal/headless` | A headless, read-only run of Claude Code, as Ask about code and the sort use it |
 | `internal/notes` | The form of a note, as the window's Notes and an older booster's file have it, and the prompt that an agent gets |
@@ -761,7 +784,7 @@ The feed has the rows as `finished`, each a session with its `finished` (`task`,
 | `internal/attention` | What the Operator is told, and when |
 | `internal/results` | The results of the kalfa Agents' work that no session took and that wait for the Operator's next prompt, and which session gets a result |
 | `internal/desktop` | The desktop notifications, over D-Bus; none on macOS yet |
-| `internal/board` | The Overview (the package has its name from before): kalfa's answers kept per Project, joined with the worktrees and the live sessions; the Tasks read again at a sign, for the cards; the Agents with their sessions and threads, and the Agents tree by who started what |
+| `internal/board` | The Overview (the package has its name from before): kalfa's answers kept per Project, joined with the worktrees and the live sessions; the Tasks, and the Plan of a card that is one, read again at a sign, for the cards; the Agents with their sessions and threads, and the Agents tree by who started what |
 | `internal/kalfa` | Runs kalfa and reads its JSON |
 | `internal/keeper` | Starts the main session of a kalfa Agent that the Operator opens, and starts it again when its program ends by itself |
 | `internal/agentstate` | An agent's state, from its reports, its title or program status, and the Operator's Esc; its activity (turns begun, the last thing it did) |

@@ -79,6 +79,9 @@ type Config struct {
 	Servers *lsp.Pool
 	// Asker answers questions about the code; nil for one that runs claude.
 	Asker *ask.Asker
+	// BeforeStop runs first when the core stops, while its sessions still live;
+	// nil for nothing.
+	BeforeStop func()
 	// Transcripts reads what the agents' sessions said; nil for the transcripts
 	// of the agents that run in the core's own environment.
 	Transcripts *transcript.Store
@@ -117,12 +120,13 @@ type Server struct {
 	paths  Paths
 	token  string
 
-	lock     *os.File
-	uds, tcp net.Listener
-	http     *http.Server
-	stopOnce sync.Once
-	stopping chan struct{} // closed first: the windows are let go
-	stopped  chan struct{} // closed last
+	lock       *os.File
+	uds, tcp   net.Listener
+	http       *http.Server
+	beforeStop func()
+	stopOnce   sync.Once
+	stopping   chan struct{} // closed first: the windows are let go
+	stopped    chan struct{} // closed last
 }
 
 type unixKey struct{}
@@ -168,7 +172,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 		return nil, err
 	}
 	s := &Server{
-		backend: cfg.Backend, projects: cfg.Projects, board: cfg.Board, keeper: cfg.Keeper, feed: cfg.Feed, cards: cfg.Cards, sorter: cfg.Sorter, results: cfg.Results, past: cmp.Or(cfg.Past, &activity.Log{}), recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p,
+		backend: cfg.Backend, projects: cfg.Projects, board: cfg.Board, keeper: cfg.Keeper, feed: cfg.Feed, cards: cfg.Cards, sorter: cfg.Sorter, results: cfg.Results, past: cmp.Or(cfg.Past, &activity.Log{}), recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p, beforeStop: cfg.BeforeStop,
 		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})), transcripts: cmp.Or(cfg.Transcripts, transcript.New(os.Environ())),
 		token: hex.EncodeToString(tok), lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
 	}
@@ -200,6 +204,9 @@ func (s *Server) Serve() {
 func (s *Server) Stop() {
 	s.stopOnce.Do(func() {
 		close(s.stopping) // no window sees the sessions end, which the next core starts again
+		if s.beforeStop != nil {
+			s.beforeStop()
+		}
 		s.backend.Shutdown()
 		s.servers.Close()
 		s.asker.Close()
@@ -394,8 +401,8 @@ func (s *Server) reply(w http.ResponseWriter, err error, v any) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	case errors.Is(err, errOperator), errors.Is(err, cards.ErrYours):
 		http.Error(w, err.Error(), http.StatusForbidden)
-	case errors.Is(err, project.ErrConflict), errors.Is(err, cards.ErrClosed), errors.Is(err, cardwork.ErrBegun), errors.Is(err, cardwork.ErrMade), errors.Is(err, cardwork.ErrNoResult), errors.Is(err, sorter.ErrRunning), errors.Is(err, sorter.ErrNothing), errors.Is(err, notes.ErrSent), errors.Is(err, notes.ErrDone), errors.Is(err, settings.ErrFaulty), errors.Is(err, session.ErrQueueFull),
-		errors.Is(err, session.ErrNoneWaits), errors.Is(err, session.ErrDraft), errors.Is(err, session.ErrNoInput):
+	case errors.Is(err, project.ErrConflict), errors.Is(err, cards.ErrClosed), errors.Is(err, cards.ErrNotReady), errors.Is(err, cards.ErrOnItsWay), errors.Is(err, cardwork.ErrBegun), errors.Is(err, cardwork.ErrMade), errors.Is(err, cardwork.ErrPart), errors.Is(err, cardwork.ErrNoResult), errors.Is(err, sorter.ErrRunning), errors.Is(err, sorter.ErrNothing), errors.Is(err, notes.ErrSent), errors.Is(err, notes.ErrDone), errors.Is(err, settings.ErrFaulty), errors.Is(err, session.ErrQueueFull),
+		errors.Is(err, session.ErrNoneWaits), errors.Is(err, session.ErrStopping), errors.Is(err, session.ErrDraft), errors.Is(err, session.ErrNoInput):
 		http.Error(w, err.Error(), http.StatusConflict)
 	case err != nil:
 		http.Error(w, err.Error(), http.StatusUnprocessableEntity)
