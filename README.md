@@ -384,11 +384,11 @@ booster card shape -duplicate-of 5e6f7a8b -reason 'Both ask for the gate' 1a2b3c
 booster card link -task feat-gate -pr https://github.com/harbor/app/pull/4 1a2b3c4d
 ```
 
-A card moves to Ready, closes, comes back and is deleted only by the Operator's
-hand, in the window. The core refuses an agent the rest, and also a change of
-what the Operator gave a card or a topic themselves (a title, a goal, a place, a
-topic's name): the window has the core's token, and what comes over the Unix
-socket counts as an agent's.
+Only the Operator's hand, in the window, writes a card, moves it to Ready, closes
+it, puts it back or deletes it. The core refuses an agent each of these, and
+also a change of what the Operator gave a card or a topic themselves (a title, a
+goal, a place, a topic's name). It tells the two apart by the way in: the window
+has the core's token, and what comes over the Unix socket is an agent's.
 
 The files are in `$XDG_STATE_HOME/booster`, for the user alone:
 
