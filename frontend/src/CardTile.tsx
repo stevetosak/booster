@@ -1,7 +1,9 @@
-import { Check, Copy, Inbox, PackageCheck, SendHorizontal, SquareTerminal } from "lucide-react";
+import { Check, Combine, Copy, Inbox, ListChecks, PackageCheck, SendHorizontal, SquareTerminal } from "lucide-react";
 import { memo, type ReactNode } from "react";
 import { cardAge, closedVerdict, doingOf, endText, isRaw, markText, movedAt, nameOf, newestNote, oneLine, sessionOf, startStuck, startText, verdictText, type Doing } from "./cards";
 import type { Card, Session } from "./core";
+import { isPlan, isTopic, joinedText, partsOf, progressText, projectsIn } from "./joined";
+import { Meter } from "./Meter";
 import { keyOf } from "./keys";
 import { ProjectMark } from "./ProjectMark";
 import { StateMark } from "./StateMark";
@@ -65,18 +67,64 @@ export const CardTile = memo(function CardTile(p: Props) {
   const raw = isRaw(card);
   return (
     <div
-      className={["board-card", card.column, raw ? "raw" : "shaped", picked && "picked", open && "open", landed && "landed"].filter(Boolean).join(" ")}
+      className={["board-card", card.column, raw ? "raw" : "shaped", card.joined?.how === "merge" && "stack", picked && "picked", open && "open", landed && "landed"].filter(Boolean).join(" ")}
       data-key={card.id}
       data-card={card.id}
       role="listitem"
       tabIndex={tab ? 0 : -1}
-      aria-label={[`${card.project}: ${nameOf(card)}`, p.aside, age, picked && "picked"].filter(Boolean).join(", ")}
+      aria-label={[`${card.project}: ${nameOf(card)}`, joinedText(card), progressText(card), p.aside, age, picked && "picked"].filter(Boolean).join(", ")}
       aria-haspopup="dialog"
     >
       {bodies[card.column](p, raw)}
     </div>
   );
 }, same);
+
+/** The marks of several Projects: the first two, and how many more. */
+export function Marks({ projects }: { projects: readonly string[] }) {
+  return (
+    <span className="board-marks">
+      {projects.slice(0, 2).map((p) => (
+        <ProjectMark key={p} project={p} />
+      ))}
+      {projects.length > 2 && (
+        <span className="board-age" title={projects.slice(2).join(", ")}>
+          +{projects.length - 2}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Whose a card is: its Project, and for one made of cards of several also theirs. */
+const Owner = ({ card }: { card: Card }) => {
+  const projects = projectsIn(card);
+  return projects.length > 1 ? <Marks projects={projects} /> : <ProjectMark project={card.project} named />;
+};
+
+/** What a card was made of, as a line under its name. */
+export function Joined({ card }: { card: Card }) {
+  if (!card.joined) return null;
+  return (
+    <p className="board-aside">
+      {isPlan(card) ? <ListChecks /> : <Combine />}
+      <span>{joinedText(card)}</span>
+    </p>
+  );
+}
+
+/** How many steps of its Plan are done, with the meter; nothing while that is not known. */
+export function Progress({ card }: { card: Card }) {
+  const text = progressText(card);
+  const plan = card.work?.plan;
+  if (!text || !plan) return null;
+  return (
+    <p className="board-steps" title={[plan.path, plan.part ?? plan.title].filter(Boolean).join(", ")}>
+      <Meter percent={(100 * plan.done) / plan.total} />
+      {text}
+    </p>
+  );
+}
 
 const bodies: Record<Card["column"], (p: Props, raw: boolean) => ReactNode> = {
   inbox: InboxBody,
@@ -89,7 +137,7 @@ const bodies: Record<Card["column"], (p: Props, raw: boolean) => ReactNode> = {
 function InboxBody({ card, owner, age, aside }: Props, raw: boolean) {
   const note = newestNote(card)?.text ?? "";
   return (
-    <div className={aside ? "board-top short" : "board-top"}>
+    <div className={aside || card.joined ? "board-top short" : "board-top"}>
       <div className="board-text">
         <p className="board-name">
           {!raw ? card.title : card.title ? (
@@ -100,15 +148,17 @@ function InboxBody({ card, owner, age, aside }: Props, raw: boolean) {
             note
           )}
         </p>
-        {aside && (
+        {aside ? (
           <p className="board-aside found">
             {card.mark?.kind === "built" ? <PackageCheck /> : <Copy />}
             <span>{aside}</span>
           </p>
+        ) : (
+          <Joined card={card} />
         )}
       </div>
       <span className="board-side">
-        {owner && <ProjectMark project={card.project} named />}
+        {owner && <Owner card={card} />}
         {card.mark ? (
           <button className="board-close" type="button" tabIndex={-1} data-do="confirm" title="Yes: it goes to the archive, with your words. Open the card to keep it.">
             Close it
@@ -121,6 +171,26 @@ function InboxBody({ card, owner, age, aside }: Props, raw: boolean) {
   );
 }
 
+/** How many steps of a Plan stand on its tile by name. */
+const firstSteps = 3;
+
+/** The first steps of a topic's Plan, and how many more. */
+function FirstSteps({ card }: { card: Card }) {
+  const steps = partsOf(card);
+  return (
+    <>
+      <ol className="board-first">
+        {steps.slice(0, firstSteps).map((s) => (
+          <li key={s.id}>
+            <span>{nameOf(s)}</span>
+          </li>
+        ))}
+      </ol>
+      {steps.length > firstSteps && <p className="board-more">and {steps.length - firstSteps} more</p>}
+    </>
+  );
+}
+
 function ReadyBody({ card, owner, turn, aside }: Props, raw: boolean) {
   return (
     <>
@@ -128,10 +198,11 @@ function ReadyBody({ card, owner, turn, aside }: Props, raw: boolean) {
         <span className="board-turn">{turn}</span>
         <p className="board-name">{nameOf(card)}</p>
       </div>
-      <p className="board-more">{card.doneWhen || card.goal || (raw ? "Raw: an agent gives it a goal and a Done when before it starts." : "")}</p>
+      <Joined card={card} />
+      {isTopic(card) ? <FirstSteps card={card} /> : <p className="board-more">{card.doneWhen || card.goal || (raw ? "Raw: an agent gives it a goal and a Done when before it starts." : "")}</p>}
       {(owner || aside) && (
         <div className="board-foot">
-          {owner && <ProjectMark project={card.project} named />}
+          {owner && <Owner card={card} />}
           <span className={startStuck(card) ? "board-start stuck" : "board-start"} title={aside}>
             {aside}
           </span>
@@ -153,8 +224,9 @@ function WorkBody({ card, owner, doing }: Props) {
           </span>
         </p>
       )}
+      <Progress card={card} />
       <div className="board-foot">
-        {owner && <ProjectMark project={card.project} named />}
+        {owner && <Owner card={card} />}
         {doing?.age && <span className="board-age">for {doing.age}</span>}
         <button className="icon-btn" type="button" tabIndex={-1} data-do="session" title={card.work?.session ? `Go to its session (${keyOf("cardSession")})` : `Start a session for it (${keyOf("cardSession")})`}>
           <SquareTerminal />
@@ -204,6 +276,7 @@ function ForYouBody({ card, owner, age }: Props) {
           {oneLine(result.done || result.proof || verdict.text)}
         </p>
       )}
+      <Progress card={card} />
       <div className="board-acts">
         {question && (
           <button className="btn sm" type="button" tabIndex={-1} data-do="session" title={`Goes to its session, where the question is open (${keyOf("cardSession")})`}>
@@ -221,7 +294,7 @@ function ForYouBody({ card, owner, age }: Props) {
           </>
         )}
         <span className="board-from">
-          {owner && <ProjectMark project={card.project} named />}
+          {owner && <Owner card={card} />}
           <span className="board-age">{age}</span>
         </span>
       </div>
@@ -234,7 +307,7 @@ function DoneBody({ card, owner, age, aside }: Props) {
     <>
       <div className="board-top">
         <p className="board-name">{nameOf(card)}</p>
-        {owner && <ProjectMark project={card.project} named />}
+        {owner && <Owner card={card} />}
       </div>
       <p className="board-end" title={aside}>
         <EndMark card={card} />

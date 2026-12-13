@@ -232,6 +232,27 @@ export interface CardResult {
   at: string;
 }
 
+/** How far the Plan of a card is, by the Plan page of its repository. */
+export interface CardPlan {
+  /** The page, from the repository root, and its title. */
+  path: string;
+  title: string;
+  /** The part of the page that has the card's title; none while the page has no such part, and the whole page is counted. */
+  part?: string;
+  done: number;
+  total: number;
+}
+
+/** What a card was made of: the Operator put cards together, or a whole topic went to Ready as one Plan. */
+export interface CardJoined {
+  how: "merge" | "topic";
+  /** The work is one Plan. Its steps are the cards of a topic, or what an agent makes of merged ones. */
+  plan?: boolean;
+  at: string;
+  /** The cards as they were, those of a topic the newest note first. */
+  cards: Card[];
+}
+
 /** Where the Task of an open card stands. */
 export interface CardWork {
   name?: string;
@@ -245,6 +266,8 @@ export interface CardWork {
   session?: string;
   question?: CardQuestion;
   result?: CardResult;
+  /** Only on a card whose work is one Plan, and once the Plan page was read. */
+  plan?: CardPlan;
   /** Why the work is not known as it is now. */
   problem?: string;
 }
@@ -297,6 +320,8 @@ export interface Card {
   shared?: boolean;
   /** booster made it from a Task that no card is tied to; it takes no change. */
   made?: boolean;
+  /** The cards that it was made of. */
+  joined?: CardJoined;
   work?: CardWork;
   start?: CardStart;
   /** What the Operator found missing in the last result. */
@@ -346,13 +371,17 @@ export interface Share {
   yes: string;
 }
 
-/** What the Operator changes of a card; what is left out stays. */
-export interface CardEdit {
-  project?: string;
-  text?: string;
+/** What a card says beside the Operator's notes. */
+export interface CardWords {
   title?: string;
   goal?: string;
   doneWhen?: string;
+}
+
+/** What the Operator changes of a card; what is left out stays. */
+export interface CardEdit extends CardWords {
+  project?: string;
+  text?: string;
 }
 
 /** What is open now. */
@@ -946,6 +975,26 @@ export class Core {
   /** Puts a card in its place; a ShareError as editCard. */
   placeCard(id: string, place: CardPlace, share?: string): Promise<Card> {
     return this.call("POST", cardPath(id, "place"), { ...place, share });
+  }
+
+  /** Makes one card of several of one Project, in Inbox at the place of the first; with plan its work is one Plan. */
+  mergeCards(cards: readonly string[], plan: boolean): Promise<Card> {
+    return this.call("POST", "/api/cards/merge", { cards, plan });
+  }
+
+  /** Takes a card apart into the ones that it was made of, each as it was; a ShareError as editCard. */
+  splitCard(id: string, share?: string): Promise<Card[]> {
+    return this.call("POST", cardPath(id, "split"), { share });
+  }
+
+  /** Says yes to a whole topic: its cards become one card of Ready, one Plan, in front of the card before or with "" at the foot. */
+  topicToReady(id: string, before: string): Promise<Card> {
+    return this.call("POST", `/api/topics/${encodeURIComponent(id)}/ready`, { before });
+  }
+
+  /** Gives a card words that are an agent's, as an Undo brings them back: an agent may change them again. */
+  shapeCard(id: string, words: CardWords): Promise<Card> {
+    return this.call("POST", cardPath(id, "shape"), words);
   }
 
   /** Closes a card: by hand, as what an agent marked it, or with the result that shows. */

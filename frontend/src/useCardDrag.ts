@@ -1,5 +1,5 @@
 import { useEffect, useRef, type PointerEvent } from "react";
-import { groupOf } from "./board";
+import { groupOf, topicCards, topicGroup } from "./board";
 import { fixedWhy, mayGo, mayPlace } from "./cards";
 import type { Card, Column } from "./core";
 import type { BoardWays } from "./useBoard";
@@ -11,7 +11,8 @@ const scrollEdge = 36;
 const scrollStep = 9;
 
 interface Press {
-  card: Card;
+  /** The card, or the topic whose row was pressed. */
+  of: { card: Card } | { topic: string };
   el: HTMLElement;
   x: number;
   y: number;
@@ -22,6 +23,7 @@ interface Press {
 }
 
 interface Drag {
+  /** The cards that move; none for a whole topic. */
   ids: string[];
   may: readonly Column[];
   places: boolean;
@@ -39,7 +41,7 @@ type Drop = { el: HTMLElement } & ({ group: string } | { column: Column; before:
 
 /**
  * The drag of a card, or of all the picked ones, to another column, to a place
- * in Ready or to a group of Inbox. It moves elements by hand and draws nothing
+ * in Ready or to a group of Inbox; and of a topic's row to Ready, as one Plan. It moves elements by hand and draws nothing
  * again until the drop, so that it keeps up with the pointer. A column has its
  * name in data-column, a group that takes cards its topic in data-drop-group.
  */
@@ -83,22 +85,19 @@ export function useCardDrag(board: BoardWays) {
   }, []);
 
   const begin = (p: Press, ev: PointerEvent<HTMLElement>): Drag => {
-    const { state, source, root, change } = ways.current;
-    const picked = state.picked.includes(p.card.id);
-    const cards = picked ? source.cards.filter((c) => state.picked.includes(c.id)) : [p.card];
-    const ids = picked ? [...state.picked] : [p.card.id];
-    const may = (["inbox", "ready", "done"] as const).filter((to) => cards.some((c) => mayGo(c).includes(to)));
+    const { root, change } = ways.current;
+    const { ids, count, may, places } = whatMoves(p.of, ways.current);
     change({ do: "card", card: null });
     const r = p.el.getBoundingClientRect();
     const ghost = p.el.cloneNode(true) as HTMLElement;
-    for (const name of ["data-key", "data-card", "tabindex", "role", "aria-label"]) ghost.removeAttribute(name);
+    for (const name of ["data-key", "data-card", "data-group", "tabindex", "role", "aria-label", "aria-expanded"]) ghost.removeAttribute(name);
     ghost.classList.add("board-ghost");
     ghost.setAttribute("aria-hidden", "true");
     ghost.style.width = `${r.width}px`;
-    if (ids.length > 1) {
+    if (count > 1) {
       const many = document.createElement("span");
       many.className = "board-many";
-      many.textContent = String(ids.length);
+      many.textContent = String(count);
       ghost.append(many);
     }
     document.body.append(ghost);
@@ -108,7 +107,7 @@ export function useCardDrag(board: BoardWays) {
     root.current?.classList.add("in-drag");
     for (const col of root.current?.querySelectorAll<HTMLElement>("[data-column]") ?? []) col.classList.toggle("may", (may as readonly string[]).includes(col.dataset.column!));
     ev.currentTarget.setPointerCapture(ev.pointerId); // a click that moved nothing must reach the card, so only a drag takes it
-    const drag: Drag = { ids, may, places: cards.every(mayPlace), ghost, gap, dx: p.x - r.left, dy: p.y - r.top, at: { x: ev.clientX, y: ev.clientY }, frame: 0, to: null };
+    const drag: Drag = { ids, may, places, ghost, gap, dx: p.x - r.left, dy: p.y - r.top, at: { x: ev.clientX, y: ev.clientY }, frame: 0, to: null };
     const follow = () => {
       scrollNear(drag.at);
       show(p, drag);
@@ -159,9 +158,11 @@ export function useCardDrag(board: BoardWays) {
   const down = (ev: PointerEvent<HTMLElement>) => {
     ended.current = false;
     const t = ev.target as Element;
-    const el = t.closest<HTMLElement>("[data-card]");
-    const card = el && ways.current.find(el.dataset.card);
-    if (ev.button === 0 && el && card && !t.closest("button, input")) press.current = { card, el, x: ev.clientX, y: ev.clientY };
+    if (ev.button !== 0 || t.closest("button, input")) return;
+    const el = t.closest<HTMLElement>("[data-card], [data-group]");
+    const card = ways.current.find(el?.dataset.card);
+    const topic = ways.current.source.topics.find((x) => topicGroup(x.id) === el?.dataset.group);
+    if (el && (card || topic)) press.current = { of: card ? { card } : { topic: topic!.id }, el, x: ev.clientX, y: ev.clientY };
   };
   const move = (ev: PointerEvent<HTMLElement>) => {
     const p = press.current;
@@ -171,21 +172,25 @@ export function useCardDrag(board: BoardWays) {
       return;
     }
     if (Math.hypot(ev.clientX - p.x, ev.clientY - p.y) < threshold) return;
-    if (mayGo(p.card).length === 0) {
+    const card = "card" in p.of && p.of.card;
+    if (card && mayGo(card).length === 0) {
       p.refused = ended.current = true;
-      if (p.card.made || fixedWhy(p.card)) ways.current.refuseMove(p.card);
+      if (card.made || fixedWhy(card)) ways.current.refuseMove(card);
       return;
     }
     p.drag = begin(p, ev);
   };
   const up = () => {
-    const d = press.current?.drag;
-    if (d) {
+    const p = press.current;
+    const d = p?.drag;
+    if (p && d) {
       ended.current = true;
       const { to, ids } = d;
-      const { source, place, move } = ways.current;
+      const { source, place, move, topicToReady } = ways.current;
       stop();
-      if (to && "group" in to) {
+      if ("topic" in p.of) {
+        if (to && "column" in to) topicToReady(p.of.topic, to.before);
+      } else if (to && "group" in to) {
         const topic = source.topics.find((t) => to.group === `topic:${t.id}`);
         place(ids, topic ? { to: topic.id, name: topic.name } : { to: "later", name: "Later" });
       } else if (to) move(ids, to.column, to.column === "ready" ? to.before : undefined);
@@ -198,6 +203,15 @@ export function useCardDrag(board: BoardWays) {
     /** The click that follows a drag opens nothing. */
     justEnded: () => ended.current,
   };
+}
+
+/** What a press takes along once it is a drag, how many cards that is, and where these may go. */
+function whatMoves(of: Press["of"], { state, source }: BoardWays): { ids: string[]; count: number; may: readonly Column[]; places: boolean } {
+  if ("topic" in of) return { ids: [], count: topicCards(of.topic, source.cards).go.length, may: ["ready"], places: false };
+  const picked = state.picked.includes(of.card.id);
+  const cards = picked ? source.cards.filter((c) => state.picked.includes(c.id)) : [of.card];
+  const ids = picked ? [...state.picked] : [of.card.id];
+  return { ids, count: ids.length, may: (["inbox", "ready", "done"] as const).filter((to) => cards.some((c) => mayGo(c).includes(to))), places: cards.every(mayPlace) };
 }
 
 /** Scrolls the list under the pointer while the pointer is near one of its ends. */

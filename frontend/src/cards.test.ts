@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { agentsFor, cardAge, doingOf, endText, firstWords, fixedWhy, isRaw, markText, markWhy, mayGo, mayPlace, movedAt, nameOf, noteFoot, oneLine, startSays, startStuck, startText, theCards, verdictText } from "./cards";
 import type { Card, CardMark, Session } from "./core";
-import { card, closedAt, session, shell } from "./fixtures";
+import { card, closedAt, joined, session, shell } from "./fixtures";
 
 const now = new Date(2026, 11, 13, 12, 0);
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 11, day, hour, minute).toISOString();
@@ -23,6 +23,7 @@ describe("a card's name", () => {
 });
 
 test("a card is raw until an agent gave it more than the Operator's words", () => {
+  expect(isRaw(card("t@p", { ...joined("topic"), title: "Parsing", yours: ["title"] }))).toBe(false);
   expect(isRaw(card("1@p"))).toBe(true);
   expect(isRaw(card("1@p", { title: "Mine", yours: ["title"] }))).toBe(true);
   expect(isRaw(card("1@p", { title: "Its own" }))).toBe(false);

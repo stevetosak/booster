@@ -6,6 +6,7 @@
 
 import type { Card, Column, SortState, Topic } from "./core";
 import { beforeWork, movedAt, nameOf, newestNote } from "./cards";
+import { allParts, isTopic, projectsIn } from "./joined";
 import { dayAndTime, dayOf, plural } from "./overview";
 
 /** The cards of the Board and what its groups are made from. */
@@ -32,12 +33,12 @@ export interface Filter {
 export const noFilter: Filter = { project: "", query: "" };
 export const isFiltered = (f: Filter) => f.project !== "" || f.query.trim() !== "";
 
-/** Whether a card passes the filter: its words, its names, its topic and its Project are searched. */
+/** Whether a card passes the filter: its words, its names, its topic and its Project are searched, and the same of the cards that it was made of. */
 export function passes(c: Card, f: Filter, topics: readonly Topic[]): boolean {
-  if (f.project && c.project !== f.project) return false;
+  if (f.project && !projectsIn(c).includes(f.project)) return false;
   const query = f.query.trim().toLowerCase();
   if (!query) return true;
-  const says = [c.title, c.goal, c.doneWhen, c.project, topicOf(c, topics)?.name, c.task?.id, ...c.notes.map((n) => n.text)];
+  const says = [topicOf(c, topics)?.name, c.task?.id, ...c.notes.map((n) => n.text), ...[c, ...allParts(c)].flatMap((x) => [x.title, x.goal, x.doneWhen, x.project])];
   return says.some((t) => t?.toLowerCase().includes(query));
 }
 
@@ -187,14 +188,14 @@ export function aboutColumn(src: BoardSource, column: Column, list: readonly Car
 export function chips(src: BoardSource): { all: number; each: { project: string; count: number }[] } {
   const open = src.cards.filter((c) => c.column !== "done");
   const counts = openCounts(src.cards);
-  const names = [...new Set([...src.projects.filter((p) => p === src.current), ...src.projects, ...open.map((c) => c.project)])];
+  const names = [...new Set([...src.projects.filter((p) => p === src.current), ...src.projects, ...open.flatMap(projectsIn)])];
   return { all: open.length, each: names.filter((p) => counts[p]).map((project) => ({ project, count: counts[project] })) };
 }
 
-/** The cards of each Project that are not done. */
+/** The cards of each Project that are not done; one that was made of cards of several counts in each. */
 export function openCounts(cards: readonly Card[]): Record<string, number> {
   const counts: Record<string, number> = {};
-  for (const c of cards) if (c.column !== "done") counts[c.project] = (counts[c.project] ?? 0) + 1;
+  for (const c of cards) if (c.column !== "done") for (const p of projectsIn(c)) counts[p] = (counts[p] ?? 0) + 1;
   return counts;
 }
 
@@ -203,7 +204,7 @@ export const forYou = (cards: readonly Card[]) => cards.filter((c) => c.column =
 /** The Projects of some cards, the one with the most first. */
 export function projectsOf(cards: readonly Card[]): string[] {
   const counts = new Map<string, number>();
-  for (const c of cards) counts.set(c.project, (counts.get(c.project) ?? 0) + 1);
+  for (const c of cards.flatMap((c) => [c, ...allParts(c)])) counts.set(c.project, (counts.get(c.project) ?? 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1]).map(([project]) => project);
 }
 
@@ -308,6 +309,8 @@ export function followBoard(state: BoardState, src: BoardSource): BoardState {
 
 /** The key that a card or a group's row has on the screen. */
 export const rowKey = (group: string) => `row:${group}`;
+/** What stands in Inbox for a card that goes back there: the card, or the row of the topic that it is again. */
+export const keyInInbox = (c: Card) => (isTopic(c) && c.topic ? rowKey(topicGroup(c.topic)) : c.id);
 
 /**
  * What gets the keys when these cards leave their place: the next one there, so
@@ -352,6 +355,13 @@ export interface Destination {
 
 /** Whether a topic may have a card: one has cards that go to the Operator's other machines, or cards that stay here. */
 export const takes = (t: Topic, c: Card) => !t.of || (t.of === "shared") === !!c.shared;
+
+/** What a whole topic takes with it to Ready, and what of it stays in Inbox: the cards for later, and those with a mark. */
+export function topicCards(topic: string, cards: readonly Card[]): { go: Card[]; later: number; marked: number } {
+  const all = cards.filter((c) => c.column === "inbox" && c.topic === topic);
+  const marked = all.filter((c) => c.mark).length;
+  return { go: all.filter((c) => !c.mark && !c.later), later: all.filter((c) => !c.mark && c.later).length, marked };
+}
 
 export function destinations(ids: readonly string[], query: string, src: BoardSource): Destination[] {
   const cards = src.cards.filter((c) => ids.includes(c.id));
