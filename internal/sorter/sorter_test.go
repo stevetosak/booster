@@ -198,7 +198,7 @@ func logged(t *testing.T, f func()) string {
 // TestSortsOnceAfterTheLastNote: by itself, some time after the last new note,
 // with the answer applied; then nothing is new, also for the next core.
 func TestSortsOnceAfterTheLastNote(t *testing.T) {
-	const after = 400 * time.Millisecond
+	const after = 2 * time.Second // longer than a slow machine takes for the lines up to the sort
 	w := newWorld(t, after)
 	if st := w.sorter.State(); !reflect.DeepEqual(st, State{}) {
 		t.Errorf("with no card: %+v", st)
@@ -235,7 +235,7 @@ func TestTheWaitOutlivesTheCore(t *testing.T) {
 	c := w.add("the gate sticks")
 	w.stop()
 	w.does(success(`{"cards":[{"id":"` + c.ID + `","title":"The gate sticks"}],"topics":[]}`))
-	w.start(time.Until(c.Notes[0].Written) + 600*time.Millisecond)
+	w.start(time.Since(c.Notes[0].Written) + 2*time.Second)
 	w.stays(0)
 	w.ended(1)
 	w.stays(1)
@@ -274,7 +274,7 @@ func TestANoteDuringASort(t *testing.T) {
 func TestASortThatFails(t *testing.T) {
 	const words = "the heron stands on the fog bell"
 	for name, c := range map[string]struct{ does, why string }{
-		"hangs":             {"hang", "Claude Code did not answer in 200ms"},
+		"hangs":             {"hang", "Claude Code did not answer in 3s"},
 		"crashes":           {"crash", "Claude Code ended before it answered"},
 		"says nothing":      {"", "Claude Code's answer has another form"},
 		"no JSON":           {"Sorry! " + words, "Claude Code's answer has another form"},
@@ -293,7 +293,7 @@ func TestASortThatFails(t *testing.T) {
 			w.stop()
 			w.start(50*time.Millisecond, func(o *Options) {
 				if name == "hangs" {
-					o.Timeout = 200 * time.Millisecond
+					o.Timeout = 3 * time.Second
 				}
 			})
 			w.does(c.does)

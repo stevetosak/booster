@@ -56,8 +56,7 @@ func TestWhatIsFresh(t *testing.T) {
 	first := add(t, s, "the gate sticks")
 	ready := add(t, s, "paint the pier")
 	must(t)(s.Place(ready.ID, Place{Column: new(Ready)}))
-	*now = now.Add(time.Minute)
-	r := s.Read()
+	r := s.Read() // in the same moment as the note, which it has
 	if !slices.Equal(ids(r.Fresh), []string{first.ID}) || !slices.Equal(ids(r.Others), []string{ready.ID}) {
 		t.Fatalf("read %v new and %v others", ids(r.Fresh), ids(r.Others))
 	}
@@ -154,11 +153,11 @@ func TestSortRefusesOneByOne(t *testing.T) {
 // come back.
 func TestSortMarksOnlyWhatMayGo(t *testing.T) {
 	s, _ := newStore(t)
-	a, b, c := add(t, s, "a"), add(t, s, "b"), add(t, s, "c")
+	a, b, c, d := add(t, s, "a"), add(t, s, "b"), add(t, s, "c"), add(t, s, "d")
 	twin := func(card, of string) Found {
 		return Found{Card: card, Mark: &Mark{Kind: Duplicate, Of: of, Reason: "the same"}}
 	}
-	if refused := sorted(t, s, Sorting{At: s.now(), Cards: []Found{twin(b.ID, a.ID), twin(a.ID, b.ID), twin(c.ID, b.ID)}}); len(refused) != 2 {
+	if refused := sorted(t, s, Sorting{At: s.now(), Cards: []Found{twin(b.ID, a.ID), twin(a.ID, b.ID), twin(a.ID, d.ID), twin(c.ID, b.ID)}}); len(refused) != 3 {
 		t.Errorf("refused %v", refused)
 	}
 	for id, want := range map[string]bool{a.ID: false, b.ID: true, c.ID: false} {
