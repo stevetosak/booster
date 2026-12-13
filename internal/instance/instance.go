@@ -60,6 +60,19 @@ func (i Instance) AppName() string { return i.folder() }
 // CoreUnit is the name of the systemd user service the core runs as.
 func (i Instance) CoreUnit() string { return i.folder() + "-core" }
 
+// ChildEnv is what the programs that the instance's core starts get on top of
+// their environment: outside the main instance Claude Code's updater is off.
+// Claude Code keeps its versions below XDG_DATA_HOME, but the link that
+// starts it below HOME. In an instance with a scratch data folder and the real
+// home, the updater would point the Operator's claude into the scratch folder,
+// and claude would be gone with it.
+func (i Instance) ChildEnv() []string {
+	if i.Name == Main {
+		return nil
+	}
+	return []string{"DISABLE_AUTOUPDATER=1"}
+}
+
 // RuntimeDir holds the core's socket, lock, core.json and core.log: in
 // $XDG_RUNTIME_DIR, which only the user can enter, else a per-user folder in
 // the temp folder.

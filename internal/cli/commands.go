@@ -92,7 +92,7 @@ func runCore(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	environ := childEnviron(webviewgpu.OriginalEnviron())
+	environ := childEnviron(e.inst, webviewgpu.OriginalEnviron())
 	self, err := os.Executable()
 	if err != nil {
 		return err
@@ -136,10 +136,10 @@ func runCore(e env, args []string) error {
 	var notifications *desktop.Notifications
 	notifications = desktop.New(e.inst.AppName(), func(about attention.Subject) {
 		if about.Session != "" {
-			openWindow(self, about.Session)
+			openWindow(e.inst, self, about.Session)
 			return
 		}
-		go openMain(self, about.Agent, keep, notifications)
+		go openMain(e.inst, self, about.Agent, keep, notifications)
 	})
 	host = ptyhost.New(ptyhost.Options{
 		Scrollback: func() int { return settings.Get[int](prefs, "terminal.scrollback") },
@@ -257,9 +257,9 @@ func outliveTerminal() {
 
 // openWindow starts a window on a session; when one is open, that one comes to
 // the front instead.
-func openWindow(self, id string) {
+func openWindow(inst instance.Instance, self, id string) {
 	cmd := exec.Command(self, "window", "-session", id)
-	cmd.Env = webviewgpu.OriginalEnviron()
+	cmd.Env = append(webviewgpu.OriginalEnviron(), inst.ChildEnv()...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} // the window outlives the core
 	if err := cmd.Start(); err != nil {
 		log.Printf("open the window: %v", err)
@@ -270,21 +270,33 @@ func openWindow(self, id string) {
 
 // openMain opens a window on the Agent's main session, and starts that one when
 // none runs. A failure is told as a notice, since there is no window to say it.
-func openMain(self, agent string, keep *keeper.Keeper, notifier attention.Notifier) {
+func openMain(inst instance.Instance, self, agent string, keep *keeper.Keeper, notifier attention.Notifier) {
 	info, err := keep.Open(context.Background(), agent, session.Size{})
 	if err != nil {
 		log.Printf("open the Agent %s: %v", agent, err)
 		notifier.Show(attention.Notice{Title: agent, Body: err.Error(), Urgent: true})
 		return
 	}
-	openWindow(self, info.ID)
+	openWindow(inst, self, info.ID)
 }
 
-// childEnviron is the environment of the core's children (the sessions,
-// kalfa): environ, the one the core got, or the login shell's when the core
-// was not started through a terminal. The core finds programs by its own PATH,
-// so that one follows.
-func childEnviron(environ []string) []string {
+// childEnviron is the environment of the core's children (the sessions, the
+// Ask runs, the language servers, kalfa): the Operator's, and on top of it what
+// the instance adds, whatever the login shell says. git and ripgrep get the
+// core's own environment, so the addition goes there too.
+func childEnviron(inst instance.Instance, environ []string) []string {
+	added := inst.ChildEnv()
+	for _, kv := range added {
+		name, value, _ := strings.Cut(kv, "=")
+		_ = os.Setenv(name, value)
+	}
+	return append(operatorEnviron(environ), added...)
+}
+
+// operatorEnviron is environ, the environment the core got, or the login
+// shell's when the core was not started through a terminal. The core finds
+// programs by its own PATH, so that one follows.
+func operatorEnviron(environ []string) []string {
 	if shellenv.FromTerminal(environ) {
 		return environ
 	}
