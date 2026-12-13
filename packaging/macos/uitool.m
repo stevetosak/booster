@@ -14,7 +14,7 @@
 #import <ApplicationServices/ApplicationServices.h>
 #import <Cocoa/Cocoa.h>
 
-static void fail(NSString *why) {
+static void die(NSString *why) {
 	fprintf(stderr, "uitool: %s\n", why.UTF8String);
 	exit(1);
 }
@@ -40,19 +40,19 @@ static void post(CGEventRef event, CGEventFlags flags) {
 static void sendKey(NSString *chord) {
 	NSMutableArray<NSString *> *parts = [[chord componentsSeparatedByString:@"+"] mutableCopy];
 	NSNumber *code = keyCodes()[parts.lastObject];
-	if (code == nil) fail([@"no such key: " stringByAppendingString:chord]);
+	if (code == nil) die([@"no such key: " stringByAppendingString:chord]);
 	[parts removeLastObject];
 	NSDictionary<NSString *, NSNumber *> *modifiers = @{@"Cmd" : @(kCGEventFlagMaskCommand), @"Shift" : @(kCGEventFlagMaskShift), @"Option" : @(kCGEventFlagMaskAlternate), @"Ctrl" : @(kCGEventFlagMaskControl)};
 	CGEventFlags flags = 0;
 	for (NSString *part in parts) {
-		if (modifiers[part] == nil) fail([@"no such modifier: " stringByAppendingString:chord]);
+		if (modifiers[part] == nil) die([@"no such modifier: " stringByAppendingString:chord]);
 		flags |= modifiers[part].unsignedLongLongValue;
 	}
 	for (int down = 1; down >= 0; down--) post(CGEventCreateKeyboardEvent(NULL, code.unsignedShortValue, down), flags);
 	usleep(150000);
 }
 
-static void typeText(NSString *text) {
+static void sendText(NSString *text) {
 	for (NSUInteger i = 0; i < text.length; i++) {
 		UniChar c = [text characterAtIndex:i];
 		for (int down = 1; down >= 0; down--) {
@@ -115,17 +115,17 @@ int main(int argc, char **argv) {
 		for (int i = 1; i < argc; i++) [args addObject:@(argv[i])];
 		NSString *verb = args.firstObject ?: @"";
 		if (args.count > 0) [args removeObjectAtIndex:0];
-		if (!AXIsProcessTrusted()) fail(@"no permission for Accessibility");
+		if (!AXIsProcessTrusted()) die(@"no permission for Accessibility");
 		if ([verb isEqual:@"key"]) {
 			for (NSString *chord in args) sendKey(chord);
 		} else if ([verb isEqual:@"type"] && args.count == 1) {
-			typeText(args[0]);
+			sendText(args[0]);
 		} else if ([verb isEqual:@"find"] && args.count == 2) {
 			if (!walkApp(args[0], ^BOOL(AXUIElementRef e) {
 				    if (![textOf(e) containsString:args[1]]) return NO;
 				    print(e);
 				    return YES;
-			    })) fail([@"nothing shows " stringByAppendingString:args[1]]);
+			    })) die([@"nothing shows " stringByAppendingString:args[1]]);
 		} else if ([verb isEqual:@"do"] && args.count == 3) {
 			if (!walkApp(args[0], ^BOOL(AXUIElementRef e) {
 				    if (![textOf(e) containsString:args[1]]) return NO;
@@ -135,14 +135,14 @@ int main(int argc, char **argv) {
 						    return YES;
 					    }
 				    return NO;
-			    })) fail([NSString stringWithFormat:@"nothing with the text %@ has the action %@", args[1], args[2]]);
+			    })) die([NSString stringWithFormat:@"nothing with the text %@ has the action %@", args[1], args[2]]);
 		} else if ([verb isEqual:@"dump"] && args.count == 1) {
 			walkApp(args[0], ^BOOL(AXUIElementRef e) {
 				if (textOf(e).length > 0) print(e);
 				return NO;
 			});
 		} else {
-			fail(@"unknown command");
+			die(@"unknown command");
 		}
 	}
 	return 0;
