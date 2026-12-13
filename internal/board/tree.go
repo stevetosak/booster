@@ -231,7 +231,8 @@ func (p *placer) place(s session.Info) {
 	if !ok {
 		i = noAgent
 	}
-	n := Node{ID: s.ID, Role: s.KalfaRole, Task: p.taskOf(s)}
+	n := Node{ID: s.ID, Role: s.KalfaRole}
+	_, n.Task = p.taskOf(s)
 	if s.Finished != nil {
 		n.Task = p.finishedTask(s.Finished.Task, i)
 	}
@@ -304,28 +305,28 @@ func (p *placer) hasThread(agent int, id string) bool {
 	return false
 }
 
-// taskOf is the Task of the branch in the session's checkout. An orchestrator
-// runs in the main checkout, whose branch is not its own, so its Task is only
-// the one that names its session. The Tasks come open first, the last written
-// first.
-func (p *placer) taskOf(s session.Info) *kalfa.Task {
-	i, j := project.Locate(s.Dir, p.projects)
+// taskOf is the Task of the branch in the session's checkout, with the place of
+// its Project. An orchestrator runs in the main checkout, whose branch is not
+// its own, so its Task is only the one that names its session. The Tasks come
+// open first, the last written first.
+func (k known) taskOf(s session.Info) (int, *kalfa.Task) {
+	i, j := project.Locate(s.Dir, k.projects)
 	if i < 0 {
-		return nil
+		return i, nil
 	}
-	branch := p.projects[i].Worktrees[j].Branch
+	branch := k.projects[i].Worktrees[j].Branch
 	isOwn := func(t kalfa.Task) bool {
 		return branch != "" && t.Branch == branch && (t.Status == kalfa.StatusOpen || s.KalfaRole == kalfa.RoleWorker)
 	}
 	if s.KalfaRole == kalfa.RoleOrchestrator {
 		isOwn = func(t kalfa.Task) bool { return is(t.Session, s.ID) }
 	}
-	for _, t := range p.work[i].tasks {
+	for _, t := range k.work[i].tasks {
 		if isOwn(t) {
-			return &t
+			return i, &t
 		}
 	}
-	return nil
+	return i, nil
 }
 
 // finishedTask is the Task that a session of the Agent finished, by its id: the

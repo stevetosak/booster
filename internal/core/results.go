@@ -13,8 +13,10 @@ type resultRequest struct {
 func (s *Server) resultRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/results", func(w http.ResponseWriter, r *http.Request) {
 		var req resultRequest
-		if decode(w, r, &req) {
-			s.reply(w, s.results.Add(req.Agent, req.Session, req.Text), nil)
+		if !decode(w, r, &req) {
+			return
 		}
+		s.board.ChangedBy(req.Agent)
+		s.reply(w, s.results.Add(req.Agent, req.Session, req.Text), nil)
 	})
 }

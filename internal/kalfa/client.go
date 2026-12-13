@@ -38,6 +38,18 @@ func (c *Client) Tasks(ctx context.Context, dir string) ([]Task, error) {
 	return doc.Tasks, err
 }
 
+// Closing are the closing parts of the Task id of the repository around dir, as
+// its agent wrote them; none of a Task that is open.
+func (c *Client) Closing(ctx context.Context, dir, id string) ([]Part, error) {
+	var doc struct {
+		Task struct {
+			Close []Part `json:"close"`
+		} `json:"task"`
+	}
+	err := c.run(ctx, dir, &doc, "task", "show", "--task", id)
+	return doc.Task.Close, err
+}
+
 // Plans are the Plans of the repository around dir, the finished ones too, and
 // the faults kalfa found on Plan pages it left out.
 func (c *Client) Plans(ctx context.Context, dir string) (plans []Plan, problems []string, err error) {

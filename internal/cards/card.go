@@ -57,6 +57,9 @@ type Card struct {
 	// Approved is when the Operator moved the card to Ready.
 	Approved *time.Time `json:"approved,omitempty"`
 	Task     *Task      `json:"task,omitempty"`
+	// SentBack is what the Operator found missing in the last result of the
+	// card's work.
+	SentBack *SentBack `json:"sentBack,omitempty"`
 	// PullRequest is the address of the pull request with the work.
 	PullRequest string  `json:"pullRequest,omitempty"`
 	Closed      *Closed `json:"closed,omitempty"` // on each card of Done
@@ -112,7 +115,33 @@ type Closed struct {
 	At  time.Time `json:"at"`
 	// Session is the one that a sent card went to.
 	Session *Session `json:"session,omitempty"`
-	Result  string   `json:"result,omitempty"`
+	// Result is what came of it: for an accepted card, how the Task's Done when
+	// was answered.
+	Result string `json:"result,omitempty"`
+	// Verdict and Done are of an accepted card alone (see Result).
+	Verdict string `json:"verdict,omitempty"`
+	Done    string `json:"done,omitempty"`
+}
+
+// Result is what a card's Task gave when it was closed.
+type Result struct {
+	// Verdict says whether its Done when holds, in kalfa's words: "holds", "not
+	// met" or "not answered".
+	Verdict string `json:"verdict"`
+	// Proof is what shows that it holds, or why it does not.
+	Proof string `json:"proof,omitempty"`
+	// Done is what was done.
+	Done string `json:"done,omitempty"`
+}
+
+// SentBack is the Operator's answer to a result that they do not accept.
+type SentBack struct {
+	Words string    `json:"words"`
+	At    time.Time `json:"at"`
+	// Session is the one that got the words.
+	Session Session `json:"session"`
+	// Task is the one whose result it was.
+	Task Task `json:"task"`
 }
 
 // Session names an agent session, which may have ended since.
@@ -203,6 +232,7 @@ type Closing struct {
 func (c Card) clone() Card {
 	c.Notes, c.Yours = slices.Clone(c.Notes), slices.Clone(c.Yours)
 	c.Mark, c.Approved, c.Task, c.Closed, c.Archived = copied(c.Mark), copied(c.Approved), copied(c.Task), copied(c.Closed), copied(c.Archived)
+	c.SentBack = copied(c.SentBack)
 	return c
 }
 
@@ -237,7 +267,7 @@ func (c *Card) checkOpen() error {
 }
 
 func (c *Card) close(how Closed) {
-	c.Column, c.Closed = Done, &how
+	c.Column, c.Closed, c.SentBack = Done, &how, nil
 }
 
 // putBack makes a closed card an open one of Inbox: what the Operator puts back

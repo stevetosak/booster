@@ -15,16 +15,19 @@ const (
 
 // Task is one Task Record.
 type Task struct {
-	ID      string    `json:"id"`
-	Goal    string    `json:"goal"`
-	Status  string    `json:"status"` // StatusOpen or StatusClosed
-	Branch  string    `json:"branch,omitempty"`
-	Plan    string    `json:"plan,omitempty"` // the Plan's path from the repository root
-	Started string    `json:"started"`        // a day, YYYY-MM-DD
-	Closed  string    `json:"closed,omitempty"`
-	Record  string    `json:"record"` // the Task Record's absolute path
-	Updated time.Time `json:"updated"`
-	Next    string    `json:"next,omitempty"`
+	ID   string `json:"id"`
+	Goal string `json:"goal"`
+	// DoneWhen is its finish line; none for a Task from before kalfa asked for
+	// one.
+	DoneWhen string    `json:"doneWhen,omitempty"`
+	Status   string    `json:"status"` // StatusOpen or StatusClosed
+	Branch   string    `json:"branch,omitempty"`
+	Plan     string    `json:"plan,omitempty"` // the Plan's path from the repository root
+	Started  string    `json:"started"`        // a day, YYYY-MM-DD
+	Closed   string    `json:"closed,omitempty"`
+	Record   string    `json:"record"` // the Task Record's absolute path
+	Updated  time.Time `json:"updated"`
+	Next     string    `json:"next,omitempty"`
 	// Thread is the request thread whose work a worker's Task does, and
 	// Starter the session that started a worker for the Operator's own work.
 	Thread  string       `json:"thread,omitempty"`

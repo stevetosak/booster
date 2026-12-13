@@ -274,7 +274,7 @@ func TestCloseAndPutBack(t *testing.T) {
 	must := must(t)
 	c := add(t, s, "an idea")
 	must(s.Place(c.ID, Place{Column: new(Ready)}))
-	for _, how := range []How{Sent, "x", Duplicate} {
+	for _, how := range []How{Sent, "x", Duplicate, Accepted} {
 		if _, err := s.Close(c.ID, Closing{How: how}); !errors.Is(err, ErrInvalid) {
 			t.Errorf("Close as %q = %v", how, err)
 		}
@@ -283,9 +283,9 @@ func TestCloseAndPutBack(t *testing.T) {
 		t.Errorf("PutBack of an open card = %v", err)
 	}
 	must(s.Link(c.ID, Links{Task: &Task{ID: "feat-gate"}}))
-	got := must(s.Close(c.ID, Closing{How: Accepted, Result: "merged"}))
-	if got.Column != Done || got.Closed.How != Accepted || got.Closed.Result != "merged" || got.Closed.At.IsZero() || got.Archived != nil {
-		t.Errorf("Close = %+v", got)
+	got := must(s.Accept(c.ID, Result{Verdict: "holds", Proof: "merged", Done: "the gate"}))
+	if got.Column != Done || got.Closed.How != Accepted || got.Closed.Result != "merged" || got.Closed.Verdict != "holds" || got.Closed.Done != "the gate" || got.Closed.At.IsZero() || got.Archived != nil {
+		t.Errorf("Accept = %+v", got)
 	}
 	if _, err := s.Close(c.ID, Closing{}); !errors.Is(err, ErrClosed) {
 		t.Errorf("a second Close = %v", err)
@@ -295,6 +295,33 @@ func TestCloseAndPutBack(t *testing.T) {
 	}
 	if got := must(s.PutBack(c.ID)); got.Column != Inbox || got.Closed != nil || got.Approved != nil || got.Task == nil {
 		t.Errorf("PutBack = %+v: it needs a new yes, and keeps its links", got)
+	}
+}
+
+// TestSendBackStaysUntilTheCardIsClosed: the words are on the card, also after a
+// restart, and no closed card has them.
+func TestSendBackStaysUntilTheCardIsClosed(t *testing.T) {
+	s, _ := newStore(t)
+	must := must(t)
+	c := add(t, s, "an idea")
+	of, to := Task{Project: "harbor", ID: "feat-gate"}, Session{ID: "s1", Title: "The gate"}
+	must(s.Link(c.ID, Links{Task: &of}))
+	must(s.SendBack(c.ID, "it still squeaks", to, of))
+	s = again(t, s)
+	if got := must(s.Get(c.ID)); got.SentBack == nil || got.SentBack.Words != "it still squeaks" || got.SentBack.Session != to || got.SentBack.Task != of || got.SentBack.At.IsZero() || got.Column != Inbox {
+		t.Errorf("SendBack = %+v", got)
+	}
+	if got := s.Linked("Harbor"); !slices.Equal(got, []string{"feat-gate"}) {
+		t.Errorf("Linked = %q", got)
+	}
+	if got := must(s.Accept(c.ID, Result{Verdict: "holds"})); got.SentBack != nil {
+		t.Errorf("an accepted card = %+v", got)
+	}
+	if _, err := s.SendBack(c.ID, "more", to, of); !errors.Is(err, ErrClosed) {
+		t.Errorf("SendBack of a closed card = %v", err)
+	}
+	if got := s.Linked("harbor"); len(got) != 0 {
+		t.Errorf("Linked with the card closed = %q", got)
 	}
 }
 

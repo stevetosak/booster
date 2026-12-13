@@ -1,10 +1,14 @@
 package core
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/stevetosak/booster/internal/cards"
+	"github.com/stevetosak/booster/internal/cardwork"
+	"github.com/stevetosak/booster/internal/session"
 )
 
 // errOperator means that a program on the Unix socket asked for something that
@@ -19,6 +23,8 @@ var errOperator = errors.New("only the Operator does this, in booster's window")
 // Unix socket, such as booster card, is an agent's. An agent reads, shapes and
 // links cards. What says yes to work, ends a card or writes the Operator's
 // words is refused on the socket, so that no agent gets to it past the command.
+//
+// Each answer has the card with its work (package cardwork), which no call sets.
 type (
 	addCardRequest struct {
 		Project string `json:"project"`
@@ -32,13 +38,21 @@ type (
 		Name  *string `json:"name"`
 		About *string `json:"about"`
 	}
+	sendBackRequest struct {
+		Words string `json:"words"`
+		// Size is of the terminal of a main session that starts to get the words.
+		Size session.Size `json:"size"`
+	}
 )
 
 func (s *Server) cardRoutes(mux *http.ServeMux) {
 	route := func(pattern string, h http.HandlerFunc) { mux.HandleFunc(pattern, private(h)) }
 	operators := func(pattern string, h http.HandlerFunc) { route(pattern, s.operatorOnly(h)) }
 
-	route("GET /api/cards", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.cards.List()) })
+	route("GET /api/cards", func(w http.ResponseWriter, r *http.Request) {
+		list, err := s.cards.List()
+		s.reply(w, err, list)
+	})
 	route("GET /api/cards/archive", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.cards.Archive()) })
 	route("GET /api/cards/{id}", func(w http.ResponseWriter, r *http.Request) {
 		c, err := s.cards.Get(r.PathValue("id"))
@@ -60,6 +74,7 @@ func (s *Server) cardRoutes(mux *http.ServeMux) {
 	operators("POST /api/cards/{id}/close", func(w http.ResponseWriter, r *http.Request) {
 		changeCard(s, w, r, s.cards.Close)
 	})
+	operators("POST /api/cards/{id}/sendback", s.handleSendBack)
 	operators("POST /api/cards/{id}/back", func(w http.ResponseWriter, r *http.Request) {
 		c, err := s.cards.PutBack(r.PathValue("id"))
 		s.reply(w, err, c)
@@ -93,7 +108,7 @@ func (s *Server) cardRoutes(mux *http.ServeMux) {
 
 // changeCard reads a request of the type In and answers the card as change
 // leaves it.
-func changeCard[In any](s *Server, w http.ResponseWriter, r *http.Request, change func(id string, in In) (cards.Card, error)) {
+func changeCard[In any](s *Server, w http.ResponseWriter, r *http.Request, change func(id string, in In) (cardwork.Card, error)) {
 	var in In
 	if !decode(w, r, &in) {
 		return
@@ -116,11 +131,11 @@ func (s *Server) handleAddCard(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleEditCard(w http.ResponseWriter, r *http.Request) {
-	changeCard(s, w, r, func(id string, e cards.Edit) (cards.Card, error) {
+	changeCard(s, w, r, func(id string, e cards.Edit) (cardwork.Card, error) {
 		if e.Project != nil {
 			name, err := s.projectName(*e.Project)
 			if err != nil {
-				return cards.Card{}, err
+				return cardwork.Card{}, err
 			}
 			e.Project = &name
 		}
@@ -129,16 +144,47 @@ func (s *Server) handleEditCard(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleLinkCard(w http.ResponseWriter, r *http.Request) {
-	changeCard(s, w, r, func(id string, l cards.Links) (cards.Card, error) {
+	changeCard(s, w, r, func(id string, l cards.Links) (cardwork.Card, error) {
 		if l.Task != nil && l.Task.Project != "" {
 			name, err := s.projectName(l.Task.Project)
 			if err != nil {
-				return cards.Card{}, err
+				return cardwork.Card{}, err
 			}
 			l.Task.Project = name
 		}
 		return s.cards.Link(id, l)
 	})
+}
+
+// handleSendBack gives a session the Operator's answer to a result, as its next
+// turn.
+func (s *Server) handleSendBack(w http.ResponseWriter, r *http.Request) {
+	changeCard(s, w, r, func(id string, req sendBackRequest) (cardwork.Card, error) {
+		return s.cards.SendBack(id, req.Words, func(c cardwork.Card, prompt string) (cards.Session, error) {
+			info, err := s.workerOf(r.Context(), c, req.Size)
+			if err != nil {
+				return cards.Session{}, err
+			}
+			_, err = s.backend.Prompt(info.ID, session.Prompt{Text: prompt, Submit: true, WhenIdle: true, KeepOpen: true})
+			return cards.Session{ID: info.ID, Title: titleOf(info)}, err
+		})
+	})
+}
+
+// workerOf is the session that goes on with the work of a card: the one of its
+// Task, else the one that started the Task, else the main session of the Agent
+// that owns the Task's Project, which starts when none lives.
+func (s *Server) workerOf(ctx context.Context, c cardwork.Card, size session.Size) (session.Info, error) {
+	for _, id := range []string{c.Work.Session, c.Work.Starter} {
+		if info, err := s.session(id); err == nil && info.Status != nil { // a shell would run the words
+			return info, nil
+		}
+	}
+	agent, err := s.board.Owner(ctx, c.Task.Project)
+	if err != nil {
+		return session.Info{}, fmt.Errorf("no session can take the words: %w", err)
+	}
+	return s.keeper.Open(ctx, agent, size)
 }
 
 // private keeps an answer out of the page's cache, which is on the disk.

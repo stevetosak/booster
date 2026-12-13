@@ -3,6 +3,7 @@ package ptyhost
 import (
 	"fmt"
 	"log"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -92,6 +93,9 @@ func (s *ptySession) deliver(p session.Prompt) (session.Delivery, error) {
 			return session.Delivery{}, err
 		}
 		return session.Delivery{}, s.typePaste(paste, p.Submit)
+	}
+	if p.KeepOpen {
+		d.dropCloses()
 	}
 	if !p.WhenIdle && !p.IfReady {
 		return session.Delivery{}, s.typeNow(p.Text, p.Submit)
@@ -343,6 +347,13 @@ func (d *delivery) drop() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.waiting, d.failing = d.waiting[1:], false
+}
+
+// dropCloses takes the closes off the line; the prompts in it stay.
+func (d *delivery) dropCloses() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.waiting = slices.DeleteFunc(d.waiting, func(p waitingPrompt) bool { return p.close })
 }
 
 // deliverWaiting types the waiting prompts one by one as the agent gets

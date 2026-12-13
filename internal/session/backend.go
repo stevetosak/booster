@@ -264,6 +264,10 @@ type Prompt struct {
 	// WhenIdle beside it, but a core from before IfReady types a prompt without
 	// WhenIdle whatever the agent does, so a client sends both.
 	IfReady bool `json:"ifReady,omitempty"`
+	// KeepOpen takes back a close that waits for the agent's turn to end (see
+	// Backend.CloseWhenIdle), which a prompt after it would never outlive: the
+	// prompt is more work for a session whose work was called done.
+	KeepOpen bool `json:"keepOpen,omitempty"`
 }
 
 // Delivery is what became of a prompt.

@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/stevetosak/booster/internal/cards"
+	"github.com/stevetosak/booster/internal/cardwork"
+	"github.com/stevetosak/booster/internal/kalfa"
 )
 
 // archiveColumn is what -column takes for the cards that have left Done.
@@ -24,9 +26,18 @@ that grows into work: an agent gives it a title, a goal, a Done when and a
 topic, and links the Task and the pull request that it became.
 
 The columns are inbox (what the Operator wrote down), ready (what the Operator
-said yes to: start work on no other card by yourself) and done; a closed card
-goes to the archive after two weeks. Only the Operator moves a card to ready,
-closes it, puts it back or deletes it, in booster's window.
+said yes to: start work on no other card by yourself), work (its Task is open),
+you (its Task asks the Operator, or is closed with a result for them) and done;
+a closed card goes to the archive after two weeks. In booster's window, and
+nowhere else, the Operator alone moves a card to ready, closes it, accepts its
+result or sends it back, puts it back or deletes it.
+
+Nobody moves a card to work or you: it stands there by its kalfa Task and that
+Task's session ("work" in -json). So tie a card to its Task as soon as you start
+that: booster card link -task <Task> <id>. A card that was sent back has the
+Operator's words: start a new Task for them and tie the card to it. A card whose
+id begins with task: is an open Task that no card is tied to; it takes no change
+and goes away with its session.
 
 The Operator's own words, under "notes" in -json, never change. What else they
 gave a card is in its "yours" (title, goal, doneWhen, place, mark), and a change
@@ -37,8 +48,8 @@ quote none in a commit, a pull request or a log.
 
 func cardCommands() []command {
 	return []command{
-		{"list", "[-project P] [-column C] [-topic T] [-json]", "list the cards of the Board; -column inbox, ready, done or archive; -topic: a name or an id", runCardList},
-		{"show", "[-json] <id>", "print one card whole, with the Operator's words; also one of the archive", runCardShow},
+		{"list", "[-project P] [-column C] [-topic T] [-json]", "list the cards of the Board; -column inbox, ready, work, you, done or archive; -topic: a name or an id", runCardList},
+		{"show", "[-json] <id>", "print one card whole, with the Operator's words and where its work stands; also one of the archive", runCardShow},
 		{"topics", "[-json]", "list the topics, what each is about and how many open cards it has", runCardTopics},
 		{"shape", "[flags] <id>", "say what an open card is: -title, -goal, -done-when, -topic, -later, -duplicate-of or -built (booster card shape -h)", runCardShape},
 		{"link", "[-task ID [-task-project P]] [-pr URL] <id>", "tie a card, also a closed one, to its kalfa Task and its pull request; an empty value takes the link away", runCardLink},
@@ -62,15 +73,15 @@ func runCard(e env, args []string) error {
 func runCardList(e env, args []string) error {
 	flags := flag.NewFlagSet("card list", flag.ContinueOnError)
 	project := flags.String("project", "", "only the cards of this Project")
-	column := flags.String("column", "", "only this column: inbox, ready, done, or archive for what has left done (without it: all but the archive)")
+	column := flags.String("column", "", "only this column: inbox, ready, work, you, done, or archive for what has left done (without it: all but the archive)")
 	topic := flags.String("topic", "", "only the cards of this topic, by its name or its id")
 	asJSON := flags.Bool("json", false, "print the cards as one JSON array, each whole")
 	if err := parse(flags, args); err != nil {
 		return err
 	}
-	columns := []string{"", string(cards.Inbox), string(cards.Ready), string(cards.Done), archiveColumn}
+	columns := []string{"", string(cards.Inbox), string(cards.Ready), string(cardwork.InWork), string(cardwork.ForYou), string(cards.Done), archiveColumn}
 	if flags.NArg() != 0 || !slices.Contains(columns, *column) {
-		return usageError("usage: booster card list [-project P] [-column inbox|ready|done|archive] [-topic T] [-json]")
+		return usageError("usage: booster card list [-project P] [-column inbox|ready|work|you|done|archive] [-topic T] [-json]")
 	}
 	c := e.client()
 	topics, err := c.Topics()
@@ -85,7 +96,7 @@ func runCardList(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	list = slices.DeleteFunc(list, func(c cards.Card) bool {
+	list = slices.DeleteFunc(list, func(c cardwork.Card) bool {
 		return *project != "" && !strings.EqualFold(c.Project, *project) ||
 			*column != "" && *column != archiveColumn && string(c.Column) != *column ||
 			*topic != "" && c.Topic != *topic && !strings.EqualFold(topicName(topics, c.Topic), *topic)
@@ -98,7 +109,7 @@ func runCardList(e env, args []string) error {
 }
 
 // printCards prints one line per card.
-func printCards(w io.Writer, list []cards.Card, topics []cards.Topic, now time.Time) {
+func printCards(w io.Writer, list []cardwork.Card, topics []cards.Topic, now time.Time) {
 	if len(list) == 0 {
 		fmt.Fprintln(w, "No cards.")
 		return
@@ -116,8 +127,8 @@ func printCards(w io.Writer, list []cards.Card, topics []cards.Topic, now time.T
 }
 
 // cardLine is a card in one line: its title, or on a raw note the start of the
-// Operator's words, and what is said of it.
-func cardLine(c cards.Card) string {
+// Operator's words, what is said of it, and where its work stands.
+func cardLine(c cardwork.Card) string {
 	name := c.Title
 	if name == "" && len(c.Notes) > 0 {
 		name = "(raw) " + strings.Join(strings.Fields(c.Notes[0].Text), " ")
@@ -129,7 +140,34 @@ func cardLine(c cards.Card) string {
 	if c.Mark != nil && c.Closed == nil {
 		line += " [" + strings.TrimSpace(string(c.Mark.Kind)+" "+c.Mark.Of) + "]"
 	}
+	if stands := workLine(c); stands != "" {
+		line += " [" + stands + "]"
+	}
 	return line
+}
+
+// workLine says in a few words where the work of a card stands; "" for one with
+// no work.
+func workLine(c cardwork.Card) string {
+	w := c.Work
+	if w == nil {
+		return ""
+	}
+	var parts []string
+	if c.SentBack != nil {
+		parts = append(parts, "sent back")
+	}
+	switch {
+	case w.Question != nil:
+		parts = append(parts, clip(w.Question.Text()))
+	case w.Result != nil:
+		parts = append(parts, "Done when: "+w.Result.Verdict)
+	case w.Name == "":
+		parts = append(parts, w.Problem)
+	case w.Session == "":
+		parts = append(parts, "no session works on it")
+	}
+	return strings.Join(parts, ", ")
 }
 
 func topicName(topics []cards.Topic, id string) string {
@@ -164,7 +202,7 @@ func runCardShow(e env, args []string) error {
 	return nil
 }
 
-func printCard(w io.Writer, c cards.Card, topics []cards.Topic) {
+func printCard(w io.Writer, c cardwork.Card, topics []cards.Topic) {
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	row := func(name, value string) {
 		if value != "" {
@@ -192,12 +230,31 @@ func printCard(w io.Writer, c cards.Card, topics []cards.Topic) {
 		row("task", c.Task.ID+" ("+c.Task.Project+")")
 	}
 	row("pull request", c.PullRequest)
+	if work := c.Work; work != nil {
+		row("session", work.Session)
+		if work.Session == "" && work.Status == kalfa.StatusOpen {
+			row("session", "none works on it")
+		}
+		row("checkout", work.Checkout)
+		if work.Question != nil {
+			row("question", work.Question.Text())
+		}
+		if r := work.Result; r != nil {
+			row("result", minute(r.At)+" "+r.Verdict+": "+r.Proof)
+			row("done", r.Done)
+		}
+		row("problem", work.Problem)
+	}
+	if back := c.SentBack; back != nil {
+		row("sent back", minute(back.At)+" to session "+back.Session.ID+": "+back.Words)
+	}
 	if end := c.Closed; end != nil {
 		row("closed", minute(end.At)+" ("+string(end.How)+")")
 		if end.Session != nil {
 			row("sent to", end.Session.ID+" "+end.Session.Title)
 		}
-		row("result", end.Result)
+		row("result", strings.TrimPrefix(end.Verdict+": "+end.Result, ": "))
+		row("done", end.Done)
 	}
 	if len(c.Yours) > 0 {
 		row("the Operator's", strings.Join(partNames(c.Yours), ", "))
@@ -246,7 +303,7 @@ func runCardTopics(e env, args []string) error {
 	return nil
 }
 
-func printTopics(w io.Writer, topics []cards.Topic, list []cards.Card) {
+func printTopics(w io.Writer, topics []cards.Topic, list []cardwork.Card) {
 	if len(topics) == 0 {
 		fmt.Fprintln(w, "No topics.")
 		return

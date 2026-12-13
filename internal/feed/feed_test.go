@@ -11,6 +11,7 @@ import (
 	"github.com/stevetosak/booster/internal/activity"
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/cards"
+	"github.com/stevetosak/booster/internal/cardwork"
 	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/results"
@@ -22,7 +23,7 @@ type world struct {
 	mu       sync.Mutex
 	sessions []session.Info
 	projects []project.Detail
-	cards    []cards.Card
+	cards    []cardwork.Card
 	topics   []cards.Topic
 	notes    []notes.Note
 	results  []results.Waiting
@@ -68,7 +69,7 @@ func (w *world) start(t *testing.T) (*Feed, <-chan View) {
 			defer w.mu.Unlock()
 			return project.Overview{Projects: w.projects}, w.err
 		},
-		Cards: func() []cards.Card {
+		Cards: func([]session.Info, []project.Detail) []cardwork.Card {
 			w.mu.Lock()
 			defer w.mu.Unlock()
 			return w.cards
@@ -298,7 +299,7 @@ func TestViewsFollowTheCards(t *testing.T) {
 	f, views := w.start(t)
 	until(t, views, "the first view", func(v View) bool { return true })
 	w.set(func() {
-		w.cards = []cards.Card{{ID: "n1", Project: "app", Column: cards.Inbox}}
+		w.cards = []cardwork.Card{{Card: cards.Card{ID: "n1", Project: "app"}, Column: cards.Inbox}}
 		w.notes = []notes.Note{{ID: "n1", Project: "app", Text: "an idea"}}
 	})
 	f.Changed()

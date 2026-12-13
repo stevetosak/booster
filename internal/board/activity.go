@@ -168,7 +168,8 @@ func (h *historian) agentOf(s session.Info) int {
 
 func (h *historian) started(s session.Info) Event {
 	at := s.Started
-	e := Event{Kind: EventStart, At: &at, Session: h.actor(s.ID), By: h.actor(starterOf(s, h.taskOf(s))), Place: filepath.Base(s.Dir)}
+	_, task := h.taskOf(s)
+	e := Event{Kind: EventStart, At: &at, Session: h.actor(s.ID), By: h.actor(starterOf(s, task)), Place: filepath.Base(s.Dir)}
 	if i, _ := project.Locate(s.Dir, h.projects); i >= 0 {
 		e.Place = h.projects[i].Name
 	}

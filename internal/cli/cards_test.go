@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/stevetosak/booster/internal/cards"
+	"github.com/stevetosak/booster/internal/cardwork"
+	"github.com/stevetosak/booster/internal/kalfa"
 )
 
 // cardCore is a core with two topics, three cards and one in the archive; it
@@ -107,8 +109,52 @@ func TestCardList(t *testing.T) {
 			t.Errorf("no %q in\n%s", want, stdout)
 		}
 	}
-	if status, _, _ := booster(t, socket, "card", "list", "-column", "work"); status != 2 {
-		t.Errorf("a column that the core does not keep: status %d, want 2", status)
+	if status, _, _ := booster(t, socket, "card", "list", "-column", "later"); status != 2 {
+		t.Errorf("a column that there is not: status %d, want 2", status)
+	}
+}
+
+// TestTheWorkOfACardInWords: what the list and one card say of each state.
+func TestTheWorkOfACardInWords(t *testing.T) {
+	at := time.Date(2026, 12, 1, 12, 0, 0, 0, time.Local)
+	task := &cards.Task{Project: "harbor", ID: "feat-gate"}
+	card := func(work cardwork.Work) cardwork.Card {
+		return cardwork.Card{Card: cards.Card{ID: "c1", Project: "harbor", Title: "The gate", Task: task}, Column: cardwork.InWork, Work: &work}
+	}
+	known := cardwork.Work{Name: "Gate", Status: kalfa.StatusOpen, Checkout: "/src/gate"}
+	with := func(change func(*cardwork.Work)) cardwork.Work {
+		w := known
+		change(&w)
+		return w
+	}
+	back := card(with(func(w *cardwork.Work) { w.Status, w.Session = kalfa.StatusClosed, "s2" }))
+	back.SentBack = &cards.SentBack{Words: "it squeaks", At: at, Session: cards.Session{ID: "s2"}, Task: *task}
+	for name, c := range map[string]struct {
+		card cardwork.Card
+		line string
+		rows []string
+	}{
+		"at work":    {card(with(func(w *cardwork.Work) { w.Session = "s1" })), "The gate", []string{"column    work", "session   s1", "checkout  /src/gate"}},
+		"no session": {card(known), "The gate [no session works on it]", []string{"session   none works on it"}},
+		"a question": {card(with(func(w *cardwork.Work) {
+			w.Session, w.Question = "s1", &cardwork.Question{Words: "asks:", What: "Which gate?"}
+		})), "The gate [asks: Which gate?]", []string{"question  asks: Which gate?"}},
+		"a result": {card(with(func(w *cardwork.Work) {
+			w.Status, w.Result = kalfa.StatusClosed, &cardwork.Result{Result: cards.Result{Verdict: "holds", Proof: "PR #4", Done: "It opens."}, At: at}
+		})), "The gate [Done when: holds]", []string{"result    2026-12-01 12:00 holds: PR #4", "done      It opens."}},
+		"sent back": {back, "The gate [sent back]", []string{"sent back  2026-12-01 12:00 to session s2: it squeaks", "session    s2"}},
+		"no Task":   {card(cardwork.Work{Problem: "no such Task: gone"}), "The gate [no such Task: gone]", []string{"problem  no such Task: gone"}},
+	} {
+		if got := cardLine(c.card); got != c.line {
+			t.Errorf("%s: %q, want %q", name, got, c.line)
+		}
+		var out strings.Builder
+		printCard(&out, c.card, nil)
+		for _, want := range c.rows {
+			if !strings.Contains(out.String(), want+"\n") {
+				t.Errorf("%s: no %q in\n%s", name, want, out.String())
+			}
+		}
 	}
 }
 
@@ -187,7 +233,7 @@ func TestCardHelp(t *testing.T) {
 	if status != 0 {
 		t.Errorf("status %d", status)
 	}
-	for _, want := range []string{"Only the Operator moves a card to ready", "Cards are private", "  shape [flags] <id>", "  link "} {
+	for _, want := range []string{"the Operator alone moves a card to ready", "Nobody moves a card to work or you", "Cards are private", "  shape [flags] <id>", "  link "} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("no %q in\n%s", want, stdout)
 		}

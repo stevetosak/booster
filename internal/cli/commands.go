@@ -24,6 +24,7 @@ import (
 	"github.com/stevetosak/booster/internal/attention"
 	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/cards"
+	"github.com/stevetosak/booster/internal/cardwork"
 	"github.com/stevetosak/booster/internal/core"
 	"github.com/stevetosak/booster/internal/desktop"
 	"github.com/stevetosak/booster/internal/feed"
@@ -106,7 +107,7 @@ func runCore(e env, args []string) error {
 	projects := project.NewRegistry(filepath.Join(config, "projects.json"))
 	var host *ptyhost.Host // the feed reads it once it runs
 	var feeds *feed.Feed
-	deck := cards.New(state, func() { feeds.Changed() })
+	kept := cards.New(state, func() { feeds.Changed() })
 	recents, err := recent.Open(filepath.Join(state, "recent.json"))
 	if err != nil {
 		return err
@@ -130,8 +131,20 @@ func runCore(e env, args []string) error {
 		return err
 	}
 	past.OnChange = func() { feeds.Changed() }
-	feeds = feed.New(feed.Sources{Sessions: func() []session.Info { return host.List() }, Finished: past.Finished, Projects: projects.Overview, Cards: deck.List, Topics: deck.Topics, Notes: deck.Notes, Results: waiting.Waiting, Limits: func() *agentwork.Limits { return host.Limits() }})
+	live := func() []session.Info { return host.List() }
 	kalfaCLI := &kalfa.Client{Env: gitcli.WithoutRepoEnv(environ)}
+	tasks := board.New(board.Sources{
+		Kalfa:    kalfaCLI,
+		Projects: projects.Overview,
+		Sessions: live,
+		Linked:   kept.Linked,
+		OnTasks:  func() { feeds.Changed() },
+		Home:     homeDir(),
+		Nudge:    *nudge,
+		Past:     past,
+	})
+	deck := cardwork.New(kept, cardwork.Sources{Sessions: live, Projects: projects.Overview, Tasks: tasks.Tasks})
+	feeds = feed.New(feed.Sources{Sessions: live, Finished: past.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, Notes: deck.Notes, Results: waiting.Waiting, Limits: func() *agentwork.Limits { return host.Limits() }})
 	var keep *keeper.Keeper // set before the first program starts
 	var notifications *desktop.Notifications
 	notifications = desktop.New(e.inst.AppName(), func(about attention.Subject) {
@@ -175,17 +188,10 @@ func runCore(e env, args []string) error {
 		}
 	})
 	srv, err := core.Listen(core.Config{
-		Paths:    e.paths(),
-		Backend:  host,
-		Projects: projects,
-		Board: board.New(board.Sources{
-			Kalfa:    kalfaCLI,
-			Projects: projects.Overview,
-			Sessions: host.List,
-			Home:     homeDir(),
-			Nudge:    *nudge,
-			Past:     past,
-		}),
+		Paths:      e.paths(),
+		Backend:    host,
+		Projects:   projects,
+		Board:      tasks,
 		Keeper:     keep,
 		Feed:       feeds,
 		Cards:      deck,
