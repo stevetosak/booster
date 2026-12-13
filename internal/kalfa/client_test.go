@@ -96,15 +96,90 @@ func TestDeferred(t *testing.T) {
 func TestAgents(t *testing.T) {
 	c := prints(t, "agent list --json", `{"schema":1,"registry":"/r/agents.yaml","problems":["x: no store"],"agents":[
 {"name":"infra","store":"github.com/o/infra","repositories":["github.com/o/infra"],"systems":["cluster"]},
-{"name":"work","repositories":["github.com/o/app"],"systems":[]}]}`)
+{"name":"work","repositories":["github.com/o/app"],"systems":[]},
+{"name":"bare","store":"github.com/o/bare","repositories":[],"systems":[]}]}`)
 	agents, problems, err := c.Agents(ctx, t.TempDir())
 	want := []Agent{
 		{Name: "infra", Store: "github.com/o/infra", Repositories: []string{"github.com/o/infra"}, Systems: []string{"cluster"}},
 		{Name: "work", Repositories: []string{"github.com/o/app"}, Systems: []string{}},
+		{Name: "bare", Store: "github.com/o/bare", Repositories: []string{}, Systems: []string{}},
 	}
 	if err != nil || !reflect.DeepEqual(agents, want) || !reflect.DeepEqual(problems, []string{"x: no store"}) {
 		t.Fatalf("Agents: %+v, %q, %v", agents, problems, err)
 	}
+}
+
+// TestTheRepositoriesOfAnAgent: what the document has decides, not its number.
+func TestTheRepositoriesOfAnAgent(t *testing.T) {
+	cases := []struct {
+		name, agent string
+		want        []string
+	}{
+		{"with repositories", `"store":"github.com/o/infra","repositories":["github.com/o/infra","github.com/o/charts"]`, []string{"github.com/o/infra", "github.com/o/charts"}},
+		{"with an empty list", `"store":"github.com/o/infra","repositories":[]`, []string{}},
+		{"without the key its store is the only one", `"store":"github.com/o/infra"`, []string{"github.com/o/infra"}},
+		{"without the key and without a store it has none", `"systems":[]`, []string{}},
+	}
+	for _, c := range cases {
+		for _, schema := range []string{"1", "2"} {
+			t.Run(c.name+", schema "+schema, func(t *testing.T) {
+				k := prints(t, "agent list --json", `{"schema":`+schema+`,"agents":[{"name":"infra",`+c.agent+`}]}`)
+				got, _, err := k.Agents(ctx, t.TempDir())
+				if err != nil || len(got) != 1 || !reflect.DeepEqual(got[0].Repositories, c.want) {
+					t.Errorf("Agents: %+v, %v; want the repositories %q", got, err, c.want)
+				}
+			})
+		}
+	}
+}
+
+func TestEachDocumentIsReadInSchema1And2(t *testing.T) {
+	documents := []struct {
+		name, args, body string
+		read             func(c *Client, dir string) (id string, err error)
+	}{
+		{"Tasks", "task list", `"tasks":[{"id":"x","updated":"2026-12-13T10:00:00Z"}]`, func(c *Client, dir string) (string, error) {
+			got, err := c.Tasks(ctx, dir)
+			return only(got, func(t Task) string { return t.ID }), err
+		}},
+		{"Plans", "plan list --all", `"plans":[{"path":"x"}]`, func(c *Client, dir string) (string, error) {
+			got, _, err := c.Plans(ctx, dir)
+			return only(got, func(p Plan) string { return p.Path }), err
+		}},
+		{"deferred items", "defer list --layer project", `"items":[{"id":"x"}]`, func(c *Client, dir string) (string, error) {
+			got, _, err := c.Deferred(ctx, dir, LayerProject)
+			return only(got, func(d Deferred) string { return d.ID }), err
+		}},
+		{"Agents", "agent list", `"agents":[{"name":"x"}]`, func(c *Client, dir string) (string, error) {
+			got, _, err := c.Agents(ctx, dir)
+			return only(got, func(a Agent) string { return a.Name }), err
+		}},
+		{"requests", "request list --all", `"requests":[{"id":"x","created":"2026-12-13T10:00:00Z","last":{"at":"2026-12-13T10:00:00Z"}}]`, func(c *Client, dir string) (string, error) {
+			got, _, err := c.Requests(ctx, dir)
+			return only(got, func(r Request) string { return r.ID }), err
+		}},
+	}
+	for _, d := range documents {
+		t.Run(d.name, func(t *testing.T) {
+			for _, schema := range []string{"1", "2"} {
+				if id, err := d.read(prints(t, d.args+" --json", `{"schema":`+schema+`,`+d.body+`}`), t.TempDir()); err != nil || id != "x" {
+					t.Errorf("schema %s: %q, %v", schema, id, err)
+				}
+			}
+			want := "kalfa " + d.args + " printed schema 3, this booster reads schema 1 and 2"
+			if id, err := d.read(prints(t, d.args+" --json", `{"schema":3,`+d.body+`}`), t.TempDir()); err == nil || err.Error() != want || id != "" {
+				t.Errorf("schema 3: %q, %v; want %s", id, err, want)
+			}
+		})
+	}
+}
+
+// only is the id of the one item of a list; none for a list of another length.
+func only[T any](items []T, id func(T) string) string {
+	if len(items) != 1 {
+		return ""
+	}
+	return id(items[0])
 }
 
 func TestRequests(t *testing.T) {
@@ -166,8 +241,8 @@ func TestFaults(t *testing.T) {
 		{"another Node error", "printf 'node:internal/x:1\\n  throw\\n\\nTypeError: no\\n' >&2; exit 1", "kalfa task list: TypeError: no"},
 		{"no message", "exit 7", "kalfa task list: exit status 7"},
 		{"no JSON", "echo hello", "kalfa task list printed no JSON document: invalid character 'h' looking for beginning of value"},
-		{"another schema", `echo '{"schema":2,"tasks":"changed"}'`, "kalfa task list printed schema 2, this booster reads schema 1"},
-		{"no schema", `echo '{"tasks":[]}'`, "kalfa task list printed schema 0, this booster reads schema 1"},
+		{"another schema", `echo '{"schema":3,"tasks":"changed"}'`, "kalfa task list printed schema 3, this booster reads schema 1 and 2"},
+		{"no schema", `echo '{"tasks":[]}'`, "kalfa task list printed schema 0, this booster reads schema 1 and 2"},
 		{"a long message", "printf '%0400d' 0 >&2; exit 1", "kalfa task list: " + strings.Repeat("0", 299) + "…"},
 	}
 	for _, c := range cases {

@@ -3,6 +3,8 @@ package board
 import (
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -362,6 +364,74 @@ func TestAnAgentNamesItsRepositories(t *testing.T) {
 	if !slices.Equal(got.Problems, []string{"agents.yaml: x"}) || !got.ReadAt.Equal(noon) {
 		t.Errorf("what kalfa said: %+v", got.Reading)
 	}
+}
+
+// TestAnAgentWithOnlyItsStoreIsShownAsOneWithRepositories: kalfa's Agent list
+// with the key `repositories` and without it, each as its own command line
+// prints it, gives the same owners and the same tree.
+func TestAnAgentWithOnlyItsStoreIsShownAsOneWithRepositories(t *testing.T) {
+	read := func(list string) (Tree, Agents) {
+		w := treeWorld(
+			of("m", kalfa.RoleMain, ""), in(of("w", kalfa.RoleWorker, "m"), "/src/kalfa-fix"),
+			session.Info{ID: "in-kalfa", Dir: "/src/kalfa-fix"}, session.Info{ID: "in-infra", Dir: "/src/infra"}, session.Info{ID: "in-booster", Dir: "/src/booster"},
+		)
+		w.kalfa.agents = printed(t, list)
+		return w.tree(t), w.view(t, false).Agents
+	}
+	tree, agents := read(`{"schema":1,"agents":[
+{"name":"infra","store":"o/infra","repositories":["o/infra"],"systems":["dns"]},
+{"name":"kalfa","store":"o/kalfa","repositories":["o/kalfa"],"systems":[]},
+{"name":"far","store":"o/elsewhere","repositories":["o/elsewhere"],"systems":[]},
+{"name":"new","repositories":[],"systems":[]}]}`)
+	storeTree, storeAgents := read(`{"schema":2,"agents":[
+{"name":"infra","store":"o/infra","systems":["dns"]},
+{"name":"kalfa","store":"o/kalfa","systems":[]},
+{"name":"far","store":"o/elsewhere","systems":[]},
+{"name":"new","systems":[]}]}`)
+	if !reflect.DeepEqual(storeTree, tree) {
+		t.Errorf("the tree without the key:\n got %+v\nwant %+v", storeTree, tree)
+	}
+	if !reflect.DeepEqual(storeAgents, agents) {
+		t.Errorf("the owners without the key:\n got %+v\nwant %+v", storeAgents, agents)
+	}
+
+	repositories, owned := map[string][]Repository{}, map[string][]string{}
+	for _, g := range storeTree.Agents {
+		repositories[g.Name] = g.Repositories
+	}
+	for _, a := range storeAgents.Agents {
+		for _, s := range a.Sessions {
+			owned[a.Name] = append(owned[a.Name], s.ID)
+		}
+	}
+	if want := (map[string][]Repository{
+		"infra": {{Key: "o/infra", Project: "infra", Dir: "/src/infra"}},
+		"kalfa": {{Key: "o/kalfa", Project: "kalfa", Dir: "/src/kalfa"}},
+		"far":   {{Key: "o/elsewhere"}},
+		"new":   {},
+	}); !reflect.DeepEqual(repositories, want) {
+		t.Errorf("the repositories:\n got %+v\nwant %+v", repositories, want)
+	}
+	if want := (map[string][]string{"infra": {"in-infra"}, "kalfa": {"m", "w", "in-kalfa"}}); !reflect.DeepEqual(owned, want) {
+		t.Errorf("the owners: got %v, want %v", owned, want)
+	}
+	if got := outline(storeTree.Folders); got != "in-booster" {
+		t.Errorf("the sessions no Agent owns: %q", got)
+	}
+}
+
+// printed are the Agents that booster reads when kalfa prints list.
+func printed(t *testing.T, list string) []kalfa.Agent {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "kalfa")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\ncat <<'DOC'\n"+list+"\nDOC\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	agents, _, err := (&kalfa.Client{Command: path}).Agents(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return agents
 }
 
 // TestTheTreeAndTheBoardShareTheReads: a window with both runs kalfa once.

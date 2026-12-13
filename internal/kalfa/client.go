@@ -68,7 +68,23 @@ func (c *Client) Agents(ctx context.Context, dir string) (agents []Agent, proble
 		Problems []string `json:"problems"`
 	}
 	err = c.run(ctx, dir, &doc, "agent", "list")
+	for i, a := range doc.Agents {
+		// nil is a document without the key; an Agent that owns none has an
+		// empty list.
+		if a.Repositories == nil {
+			doc.Agents[i].Repositories = storeOnly(a)
+		}
+	}
 	return doc.Agents, doc.Problems, err
+}
+
+// storeOnly are the repositories of an Agent that has only its Store: none
+// when it has no Store yet.
+func storeOnly(a Agent) []string {
+	if a.Store == "" {
+		return []string{}
+	}
+	return []string{a.Store}
 }
 
 // Requests are the request threads between the Agents, the finished ones too,
@@ -104,8 +120,8 @@ func (c *Client) run(ctx context.Context, dir string, doc any, args ...string) e
 	if err := json.Unmarshal(stdout, &head); err != nil {
 		return fmt.Errorf("kalfa %s printed no JSON document: %w", what, err)
 	}
-	if head.Schema != schema {
-		return fmt.Errorf("kalfa %s printed schema %d, this booster reads schema %d", what, head.Schema, schema)
+	if head.Schema != schemaFirst && head.Schema != schemaStoreOnly {
+		return fmt.Errorf("kalfa %s printed schema %d, this booster reads schema %d and %d", what, head.Schema, schemaFirst, schemaStoreOnly)
 	}
 	if err := json.Unmarshal(stdout, doc); err != nil {
 		return fmt.Errorf("kalfa %s: %w", what, err)
