@@ -22,7 +22,6 @@ import (
 	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/ask"
 	"github.com/stevetosak/booster/internal/attention"
-	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
 	"github.com/stevetosak/booster/internal/core"
@@ -35,6 +34,7 @@ import (
 	"github.com/stevetosak/booster/internal/keeper"
 	"github.com/stevetosak/booster/internal/lsp"
 	"github.com/stevetosak/booster/internal/offers"
+	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/realpath"
 	"github.com/stevetosak/booster/internal/recent"
@@ -123,7 +123,7 @@ func runCore(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	var tasks *board.Board
+	var tasks *overview.Overview
 	missing, err := offers.Open(offers.Options{
 		File:     filepath.Join(state, "offers.json"),
 		Agents:   func() []kalfa.Agent { return tasks.KnownAgents() },
@@ -172,7 +172,7 @@ func runCore(e env, args []string) error {
 	past.OnChange = func() { feeds.Changed() }
 	live := func() []session.Info { return host.List() }
 	kalfaCLI := &kalfa.Client{Env: gitcli.WithoutRepoEnv(environ)}
-	tasks = board.New(board.Sources{
+	tasks = overview.New(overview.Sources{
 		Kalfa:    kalfaCLI,
 		Projects: projects.Overview,
 		Sessions: live,
@@ -261,7 +261,7 @@ func runCore(e env, args []string) error {
 		Backend:    host,
 		Projects:   projects,
 		Offers:     missing,
-		Board:      tasks,
+		Overview:   tasks,
 		Keeper:     keep,
 		Feed:       feeds,
 		Cards:      deck,

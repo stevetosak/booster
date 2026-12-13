@@ -872,7 +872,7 @@ The feed has the rows as `finished`, each a session with its `finished` (`task`,
 | `internal/attention` | What the Operator is told, and when |
 | `internal/results` | The results of the kalfa Agents' work that no session took and that wait for the Operator's next prompt, and which session gets a result |
 | `internal/desktop` | The desktop notifications, over D-Bus; none on macOS yet |
-| `internal/board` | The Overview (the package has its name from before): kalfa's answers kept per Project, joined with the worktrees and the live sessions; the Tasks, and the Plan of a card that is one, read again at a sign, for the cards; the Agents with their sessions and threads, and the Agents tree by who started what |
+| `internal/overview` | The Overview: kalfa's answers kept per Project, joined with the worktrees and the live sessions; the Tasks, and the Plan of a card that is one, read again at a sign, for the cards; the Agents with their sessions and threads, and the Agents tree by who started what |
 | `internal/kalfa` | Runs kalfa and reads its JSON |
 | `internal/keeper` | Starts the main session of a kalfa Agent that the Operator opens, and starts it again when its program ends by itself |
 | `internal/agentstate` | An agent's state, from its reports, its title or program status, and the Operator's Esc; its activity (turns begun, the last thing it did) |

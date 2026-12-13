@@ -1,4 +1,4 @@
-package board
+package overview
 
 import (
 	"context"
@@ -16,7 +16,7 @@ import (
 )
 
 // The Tasks of each Project with the session that works on each, for the cards.
-// They come from the same reads as the Board, and one more thing reads them
+// They come from the same reads as the Overview, and one more thing reads them
 // again: Changed, at a sign that a Task began, moved or ended. Such a read is one
 // kalfa run for one Project, and none runs without a sign.
 
@@ -37,7 +37,7 @@ type asking struct {
 // taskList is one read of a Project's Tasks.
 type taskList struct {
 	all   []kalfa.Task
-	shown []kalfa.Task // the ones that the Board shows, in its order
+	shown []kalfa.Task // the ones that the Overview shows, in its order
 	Reading
 }
 
@@ -70,60 +70,60 @@ func (c Closing) Text(name string) string {
 // ErrNoTask says that kalfa has no such Task, or booster no such Project.
 var ErrNoTask = errors.New("no such Task")
 
-// Changed says that the Tasks of a Project may have changed. The Board reads
+// Changed says that the Tasks of a Project may have changed. The Overview reads
 // them again soon, once for the calls that come together; it does not block.
-func (b *Board) Changed(name string) {
+func (o *Overview) Changed(name string) {
 	name = strings.ToLower(name)
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	a := b.asked[name]
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	a := o.asked[name]
 	if a == nil {
 		a = &asking{}
-		b.asked[name] = a
+		o.asked[name] = a
 	}
 	if a.coming {
 		return
 	}
 	a.coming = true
-	time.AfterFunc(max(b.settle, b.gap-time.Since(a.last)), func() {
-		b.mu.Lock()
+	time.AfterFunc(max(o.settle, o.gap-time.Since(a.last)), func() {
+		o.mu.Lock()
 		a.coming, a.last = false, time.Now()
-		b.mu.Unlock()
-		b.readAgain(name)
+		o.mu.Unlock()
+		o.readAgain(name)
 	})
 }
 
 // ChangedIn is Changed for the Project whose worktree a folder is in. It does
 // not block.
-func (b *Board) ChangedIn(dir string) {
+func (o *Overview) ChangedIn(dir string) {
 	go func() {
-		overview, err := b.src.Projects()
+		overview, err := o.src.Projects()
 		if err != nil {
 			return
 		}
 		if i, _ := project.Locate(dir, overview.Projects); i >= 0 {
-			b.Changed(overview.Projects[i].Name)
+			o.Changed(overview.Projects[i].Name)
 		}
 	}()
 }
 
 // ChangedBy is Changed for the Projects that an Agent owns, as far as the
 // registry was read. It does not block.
-func (b *Board) ChangedBy(agent string) {
-	b.mu.Lock()
-	r := b.agents
-	b.mu.Unlock()
+func (o *Overview) ChangedBy(agent string) {
+	o.mu.Lock()
+	r := o.agents
+	o.mu.Unlock()
 	if r == nil || r.running() {
 		return
 	}
 	go func() {
-		overview, err := b.src.Projects()
+		overview, err := o.src.Projects()
 		if err != nil {
 			return
 		}
 		for _, p := range overview.Projects {
 			if a, ok := ownerOf(p, r.value.agents); ok && a.Name == agent {
-				b.Changed(p.Name)
+				o.Changed(p.Name)
 			}
 		}
 	}()
@@ -131,8 +131,8 @@ func (b *Board) ChangedBy(agent string) {
 
 // Owner is the Agent that owns a Project's repository. Where the registry as it
 // was read names none, it is read again: the Agent may be a new one.
-func (b *Board) Owner(ctx context.Context, name string) (string, error) {
-	overview, err := b.src.Projects()
+func (o *Overview) Owner(ctx context.Context, name string) (string, error) {
+	overview, err := o.src.Projects()
 	if err != nil {
 		return "", err
 	}
@@ -141,7 +141,7 @@ func (b *Board) Owner(ctx context.Context, name string) (string, error) {
 		return "", fmt.Errorf("booster has no Project %s", name)
 	}
 	for again := false; ; again = true {
-		r, fresh, err := b.registry(ctx, again)
+		r, fresh, err := o.registry(ctx, again)
 		if err != nil {
 			return "", err
 		}
@@ -160,13 +160,13 @@ func (b *Board) Owner(ctx context.Context, name string) (string, error) {
 
 // registry gives the registry, read again when it is too old or with force;
 // fresh says that this call began the read.
-func (b *Board) registry(ctx context.Context, force bool) (_ registry, fresh bool, err error) {
-	b.mu.Lock()
-	if fresh = stale(b.agents, force, b.now()); fresh {
-		b.beginAgents()
+func (o *Overview) registry(ctx context.Context, force bool) (_ registry, fresh bool, err error) {
+	o.mu.Lock()
+	if fresh = stale(o.agents, force, o.now()); fresh {
+		o.beginAgents()
 	}
-	r := b.agents
-	b.mu.Unlock()
+	r := o.agents
+	o.mu.Unlock()
 	select {
 	case <-r.done:
 		return r.value, fresh, nil
@@ -177,8 +177,8 @@ func (b *Board) registry(ctx context.Context, force bool) (_ registry, fresh boo
 
 // KnownOwner is the Agent that owns a Project's repository, by the registry as
 // it was read last; it runs no kalfa.
-func (b *Board) KnownOwner(name string) (string, bool) {
-	overview, err := b.src.Projects()
+func (o *Overview) KnownOwner(name string) (string, bool) {
+	overview, err := o.src.Projects()
 	if err != nil {
 		return "", false
 	}
@@ -186,9 +186,9 @@ func (b *Board) KnownOwner(name string) (string, bool) {
 	if i < 0 {
 		return "", false
 	}
-	b.mu.Lock()
-	agents := b.owners
-	b.mu.Unlock()
+	o.mu.Lock()
+	agents := o.owners
+	o.mu.Unlock()
 	a, ok := ownerOf(overview.Projects[i], agents)
 	return a.Name, ok
 }
@@ -196,10 +196,10 @@ func (b *Board) KnownOwner(name string) (string, bool) {
 // KnownAgents are the Agents of the registry as it was read last; it runs no
 // kalfa. A read that fails changes nothing, and before the first good one there
 // are none.
-func (b *Board) KnownAgents() []kalfa.Agent {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.owners
+func (o *Overview) KnownAgents() []kalfa.Agent {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.owners
 }
 
 func ownerOf(p project.Detail, agents []kalfa.Agent) (kalfa.Agent, bool) {
@@ -219,8 +219,8 @@ func projectNamed(name string, projects []project.Detail) int {
 
 // readAgain begins a read of the Project's Tasks that sees all that happened
 // until now.
-func (b *Board) readAgain(name string) {
-	overview, err := b.src.Projects()
+func (o *Overview) readAgain(name string) {
+	overview, err := o.src.Projects()
 	if err != nil {
 		return
 	}
@@ -229,59 +229,59 @@ func (b *Board) readAgain(name string) {
 		return // it left the list
 	}
 	p := overview.Projects[i]
-	b.mu.Lock()
-	r := b.readsOf(p.Dir)
+	o.mu.Lock()
+	r := o.readsOf(p.Dir)
 	before := r.tasks
-	b.mu.Unlock()
+	o.mu.Unlock()
 	if before != nil {
 		<-before.done // it may have begun before the change
 	}
-	b.mu.Lock()
-	defer b.mu.Unlock()
+	o.mu.Lock()
+	defer o.mu.Unlock()
 	if r.tasks == before { // else another one began since
-		b.beginTasks(p, r)
+		o.beginTasks(p, r)
 	}
 }
 
-// beginTasks begins a read of a Project's Tasks. The Board has them at once; the
+// beginTasks begins a read of a Project's Tasks. The Overview has them at once; the
 // cards have them once it is also read how the linked ones were closed, so that
 // no closed Task shows without its result. The lock is held.
-func (b *Board) beginTasks(p project.Detail, r *projectReads) {
+func (o *Overview) beginTasks(p project.Detail, r *projectReads) {
 	tasks := &read[taskList]{done: make(chan struct{})}
 	r.tasks = tasks
 	go func() {
-		tasks.value = b.readTasks(p)
+		tasks.value = o.readTasks(p)
 		close(tasks.done)
-		b.keep(p, r, tasks.value)
-		if b.src.OnTasks != nil {
-			b.src.OnTasks()
+		o.keep(p, r, tasks.value)
+		if o.src.OnTasks != nil {
+			o.src.OnTasks()
 		}
 	}()
 }
 
-func (b *Board) readTasks(p project.Detail) taskList {
+func (o *Overview) readTasks(p project.Detail) taskList {
 	if p.Error != "" { // git cannot read the checkout, so kalfa cannot either
-		return taskList{Reading: Reading{ReadAt: b.now(), Errors: []string{p.Error}}}
+		return taskList{Reading: Reading{ReadAt: o.now(), Errors: []string{p.Error}}}
 	}
 	var tasks []kalfa.Task
 	var err error
-	b.side(func() { tasks, err = b.src.Kalfa.Tasks(context.Background(), p.Dir) })
-	return taskList{all: tasks, shown: b.shown(tasks), Reading: Reading{ReadAt: b.now(), Errors: texts(err)}}
+	o.side(func() { tasks, err = o.src.Kalfa.Tasks(context.Background(), p.Dir) })
+	return taskList{all: tasks, shown: o.shown(tasks), Reading: Reading{ReadAt: o.now(), Errors: texts(err)}}
 }
 
 // keep makes t what the cards go by.
-func (b *Board) keep(p project.Detail, r *projectReads, t taskList) {
-	b.mu.Lock()
+func (o *Overview) keep(p project.Detail, r *projectReads, t taskList) {
+	o.mu.Lock()
 	had := r.last
-	b.mu.Unlock()
+	o.mu.Unlock()
 	next := lastTasks{list: &t}
 	if next.fault = strings.Join(t.Errors, "; "); next.fault != "" {
 		next.list, next.closings, next.plans = had.list, had.closings, had.plans
 	} else {
-		next.closings, next.plans = b.closingsOf(p, t.all, had.closings), b.plansOf(p, t.all, had.plans)
+		next.closings, next.plans = o.closingsOf(p, t.all, had.closings), o.plansOf(p, t.all, had.plans)
 	}
-	b.mu.Lock()
-	defer b.mu.Unlock()
+	o.mu.Lock()
+	defer o.mu.Unlock()
 	if r.last.list == nil || !t.ReadAt.Before(r.last.list.ReadAt) { // else a later read was faster
 		r.last = next
 	}
@@ -289,12 +289,12 @@ func (b *Board) keep(p project.Detail, r *projectReads, t taskList) {
 
 // closingsOf reads how the linked Tasks were closed. A Task is closed once, so
 // each is read once, and again only where kalfa failed.
-func (b *Board) closingsOf(p project.Detail, tasks []kalfa.Task, had map[string]Closing) map[string]Closing {
+func (o *Overview) closingsOf(p project.Detail, tasks []kalfa.Task, had map[string]Closing) map[string]Closing {
 	out := map[string]Closing{}
-	if b.src.Linked == nil {
+	if o.src.Linked == nil {
 		return out
 	}
-	linked := b.src.Linked(p.Name)
+	linked := o.src.Linked(p.Name)
 	var mu sync.Mutex // of out
 	var reads []func()
 	for _, t := range tasks {
@@ -307,7 +307,7 @@ func (b *Board) closingsOf(p project.Detail, tasks []kalfa.Task, had map[string]
 			continue
 		}
 		reads = append(reads, func() {
-			parts, err := b.src.Kalfa.Closing(context.Background(), p.Dir, t.ID)
+			parts, err := o.src.Kalfa.Closing(context.Background(), p.Dir, t.ID)
 			c := Closing{At: at, Parts: parts}
 			if err != nil {
 				c.Err = err.Error()
@@ -317,11 +317,11 @@ func (b *Board) closingsOf(p project.Detail, tasks []kalfa.Task, had map[string]
 			out[t.ID] = c
 		})
 	}
-	b.side(reads...)
+	o.side(reads...)
 	return out
 }
 
-// Tasks is what the Board knows of every Project's Tasks, with the sessions as
+// Tasks is what the Overview knows of every Project's Tasks, with the sessions as
 // they are now. To make it runs no kalfa.
 type Tasks struct {
 	known
@@ -356,12 +356,12 @@ type WorkedTask struct {
 }
 
 // Tasks joins what was read with the sessions and the Projects.
-func (b *Board) Tasks(sessions []session.Info, projects []project.Detail) Tasks {
+func (o *Overview) Tasks(sessions []session.Info, projects []project.Detail) Tasks {
 	t := Tasks{known: known{projects: projects}, on: map[taskID]*session.Info{}}
-	b.mu.Lock()
+	o.mu.Lock()
 	for _, p := range projects {
 		var last lastTasks
-		if r := b.projects[p.Dir]; r != nil {
+		if r := o.projects[p.Dir]; r != nil {
 			last = r.last
 		}
 		var w work
@@ -370,7 +370,7 @@ func (b *Board) Tasks(sessions []session.Info, projects []project.Detail) Tasks 
 		}
 		t.last, t.work = append(t.last, last), append(t.work, w)
 	}
-	b.mu.Unlock()
+	o.mu.Unlock()
 	for _, s := range byStart(sessions) {
 		if s.Kind == session.KindShell {
 			continue
@@ -416,7 +416,7 @@ func (t Tasks) Find(name, id string) (WorkedTask, error) {
 }
 
 // Live are the open Tasks on which a session works, in the order of the
-// Projects and of the Board.
+// Projects and of the Overview.
 func (t Tasks) Live() []WorkedTask {
 	var out []WorkedTask
 	for i, w := range t.work {

@@ -13,9 +13,9 @@ import (
 
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/agentwork"
-	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 )
@@ -58,7 +58,7 @@ func (f *fakeKalfa) Nudge(context.Context, string) (string, error) { return "", 
 type world struct {
 	t        *testing.T
 	kalfa    *fakeKalfa
-	board    *board.Board
+	overview *overview.Overview
 	read     chan struct{}
 	sessions []session.Info
 	projects []project.Detail
@@ -80,15 +80,15 @@ func newWorld(t *testing.T) *world {
 	}
 	projects := func() (project.Overview, error) { return project.Overview{Projects: w.projects}, nil }
 	sessions := func() []session.Info { return w.sessions }
-	w.board = board.New(board.Sources{Kalfa: w.kalfa, Projects: projects, Sessions: sessions, Linked: store.Linked, OnTasks: func() { w.read <- struct{}{} }})
-	w.Deck = New(store, Sources{Sessions: sessions, Projects: projects, Tasks: w.board.Tasks})
+	w.overview = overview.New(overview.Sources{Kalfa: w.kalfa, Projects: projects, Sessions: sessions, Linked: store.Linked, OnTasks: func() { w.read <- struct{}{} }})
+	w.Deck = New(store, Sources{Sessions: sessions, Projects: projects, Tasks: w.overview.Tasks})
 	return w
 }
 
 // reread reads the Tasks of both Projects.
 func (w *world) reread() {
 	w.t.Helper()
-	if _, err := w.board.View(context.Background(), true); err != nil {
+	if _, err := w.overview.View(context.Background(), true); err != nil {
 		w.t.Fatal(err)
 	}
 	<-w.read

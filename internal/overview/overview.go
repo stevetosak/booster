@@ -1,12 +1,12 @@
-// Package board makes the Board: the Tasks, Plans and deferred items of every
+// Package overview makes the Overview: the Tasks, Plans and deferred items of every
 // Project, as kalfa gives them, with the worktree and the live sessions of
 // each open Task; and kalfa's Agents with their sessions and request threads.
 //
-// A kalfa run costs about 0.3 s, so the Board keeps what it read. It reads
+// A kalfa run costs about 0.3 s, so the Overview keeps what it read. It reads
 // again only when a client asks and what it has is older than MaxAge, or when
 // the client forces it; clients that ask during a read share it. The Tasks of a
 // Project are a read of their own, which Changed asks for (see tasks.go).
-package board
+package overview
 
 import (
 	"cmp"
@@ -24,9 +24,9 @@ import (
 )
 
 const (
-	// MaxAge is how old what the Board shows may be.
+	// MaxAge is how old what the Overview shows may be.
 	MaxAge = 60 * time.Second
-	// ClosedDays is how long a closed Task stays on the Board.
+	// ClosedDays is how long a closed Task stays on the Overview.
 	ClosedDays = 14
 	// maxRuns is how many kalfa run at once.
 	maxRuns = 4
@@ -44,7 +44,7 @@ type Kalfa interface {
 	Nudge(ctx context.Context, dir string) (string, error)
 }
 
-// Sources is what the Board is made from.
+// Sources is what the Overview is made from.
 type Sources struct {
 	Kalfa    Kalfa
 	Projects func() (project.Overview, error)
@@ -66,11 +66,11 @@ type Sources struct {
 	// so that a dev core never starts a second one.
 	Nudge bool
 	// Past is what the activity keeps of the time before now; nil for a log
-	// that ends with the Board.
+	// that ends with the Overview.
 	Past *activity.Log
 }
 
-// View is the Board at one moment.
+// View is the Overview at one moment.
 type View struct {
 	Projects []Project `json:"projects"` // in the registry's order
 	Personal Personal  `json:"personal"`
@@ -92,7 +92,7 @@ type Project struct {
 }
 
 // FinishedPlan is a Plan that is done and that one of the closed Tasks on the
-// Board worked on. kalfa does not say when a Plan ended, and an older one
+// Overview worked on. kalfa does not say when a Plan ended, and an older one
 // would only make the answer longer.
 type FinishedPlan struct {
 	Path  string `json:"path"`
@@ -113,7 +113,7 @@ type Personal struct {
 	Reading
 }
 
-// Reading says when a part of the Board was read and what went wrong.
+// Reading says when a part of the Overview was read and what went wrong.
 type Reading struct {
 	ReadAt   time.Time `json:"readAt"`
 	Problems []string  `json:"problems"` // faults kalfa found in pages and items it left out
@@ -127,8 +127,8 @@ type Task struct {
 	Sessions []string `json:"sessions,omitempty"` // the ids of the live sessions in it
 }
 
-// Board keeps what it read of each Project.
-type Board struct {
+// Overview keeps what it read of each Project.
+type Overview struct {
 	src  Sources
 	now  func() time.Time
 	runs chan struct{} // a slot per running kalfa
@@ -179,25 +179,25 @@ func (r *read[T]) running() bool {
 	}
 }
 
-// New makes a Board that has read nothing yet.
-func New(src Sources) *Board {
+// New makes an Overview that has read nothing yet.
+func New(src Sources) *Overview {
 	if src.Past == nil {
 		src.Past = &activity.Log{}
 	}
-	return &Board{src: src, now: time.Now, runs: make(chan struct{}, maxRuns), settle: settle, gap: gap, projects: map[string]*projectReads{}, asked: map[string]*asking{}}
+	return &Overview{src: src, now: time.Now, runs: make(chan struct{}, maxRuns), settle: settle, gap: gap, projects: map[string]*projectReads{}, asked: map[string]*asking{}}
 }
 
-// View is the Board; force reads every Project again, whatever its age. It
+// View is the Overview; force reads every Project again, whatever its age. It
 // returns early only when ctx ends; the reads it started go on for the next
 // client.
-func (b *Board) View(ctx context.Context, force bool) (View, error) {
-	k, err := b.read(ctx, force)
+func (o *Overview) View(ctx context.Context, force bool) (View, error) {
+	k, err := o.read(ctx, force)
 	if err != nil {
 		return View{}, err
 	}
 	// Where a Task is worked on, and whose a session is, change with each
 	// session, so they are joined now and not kept.
-	sessions := b.src.Sessions()
+	sessions := o.src.Sessions()
 	places := place(sessions, k.projects)
 	v := View{
 		Projects: make([]Project, 0, len(k.projects)),
@@ -221,12 +221,12 @@ type known struct {
 
 // read gives what kalfa says, reading again what is too old, or everything
 // with force. It returns early only when ctx ends.
-func (b *Board) read(ctx context.Context, force bool) (known, error) {
-	overview, err := b.src.Projects()
+func (o *Overview) read(ctx context.Context, force bool) (known, error) {
+	overview, err := o.src.Projects()
 	if err != nil {
 		return known{}, err
 	}
-	tasks, rest, personal, agents := b.start(overview.Projects, force)
+	tasks, rest, personal, agents := o.start(overview.Projects, force)
 	dones := []chan struct{}{personal.done, agents.done}
 	for i := range rest {
 		dones = append(dones, tasks[i].done, rest[i].done)
@@ -248,38 +248,38 @@ func (b *Board) read(ctx context.Context, force bool) (known, error) {
 // start returns the two reads of each Project, one for the personal layer and
 // one for the Agents: the one it has when that is fresh or still runs, else a
 // new one. It forgets the Projects that left the list.
-func (b *Board) start(projects []project.Detail, force bool) (tasks []*read[taskList], rest []*read[work], personal *read[work], agents *read[registry]) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
+func (o *Overview) start(projects []project.Detail, force bool) (tasks []*read[taskList], rest []*read[work], personal *read[work], agents *read[registry]) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
 	kept := make(map[string]*projectReads, len(projects))
 	for _, p := range projects {
-		r := b.readsOf(p.Dir)
-		if stale(r.tasks, force, b.now()) {
-			b.beginTasks(p, r)
+		r := o.readsOf(p.Dir)
+		if stale(r.tasks, force, o.now()) {
+			o.beginTasks(p, r)
 		}
-		if stale(r.rest, force, b.now()) {
-			r.rest = begin(func() work { return b.readRest(p) })
+		if stale(r.rest, force, o.now()) {
+			r.rest = begin(func() work { return o.readRest(p) })
 		}
 		kept[p.Dir] = r
 		tasks, rest = append(tasks, r.tasks), append(rest, r.rest)
 	}
-	b.projects = kept
-	if stale(b.personal, force, b.now()) {
-		b.personal = begin(b.readPersonal)
+	o.projects = kept
+	if stale(o.personal, force, o.now()) {
+		o.personal = begin(o.readPersonal)
 	}
-	if stale(b.agents, force, b.now()) {
-		b.beginAgents()
+	if stale(o.agents, force, o.now()) {
+		o.beginAgents()
 	}
-	return tasks, rest, b.personal, b.agents
+	return tasks, rest, o.personal, o.agents
 }
 
 // readsOf are the reads of the Project with that main checkout. The lock is
 // held.
-func (b *Board) readsOf(dir string) *projectReads {
-	if b.projects[dir] == nil {
-		b.projects[dir] = &projectReads{}
+func (o *Overview) readsOf(dir string) *projectReads {
+	if o.projects[dir] == nil {
+		o.projects[dir] = &projectReads{}
 	}
-	return b.projects[dir]
+	return o.projects[dir]
 }
 
 func stale[T dated](r *read[T], force bool, now time.Time) bool {
@@ -302,20 +302,20 @@ func begin[T dated](fn func() T) *read[T] {
 }
 
 // readRest reads what kalfa has of a Project beside its Tasks.
-func (b *Board) readRest(p project.Detail) work {
+func (o *Overview) readRest(p project.Detail) work {
 	if p.Error != "" { // the read of the Tasks says it
-		return work{Reading: Reading{ReadAt: b.now()}}
+		return work{Reading: Reading{ReadAt: o.now()}}
 	}
 	var w work
 	var planProblems, itemProblems []string
 	var errs [2]error
-	b.side(
-		func() { w.plans, planProblems, errs[0] = b.src.Kalfa.Plans(context.Background(), p.Dir) },
+	o.side(
+		func() { w.plans, planProblems, errs[0] = o.src.Kalfa.Plans(context.Background(), p.Dir) },
 		func() {
-			w.deferred, itemProblems, errs[1] = b.src.Kalfa.Deferred(context.Background(), p.Dir, kalfa.LayerProject)
+			w.deferred, itemProblems, errs[1] = o.src.Kalfa.Deferred(context.Background(), p.Dir, kalfa.LayerProject)
 		},
 	)
-	w.Reading = Reading{ReadAt: b.now(), Problems: slices.Concat(planProblems, itemProblems), Errors: texts(errs[:]...)}
+	w.Reading = Reading{ReadAt: o.now(), Problems: slices.Concat(planProblems, itemProblems), Errors: texts(errs[:]...)}
 	return w
 }
 
@@ -332,49 +332,49 @@ func (w work) with(t taskList) work {
 }
 
 // beginAgents begins a read of the registry. The lock is held.
-func (b *Board) beginAgents() {
-	b.agents = begin(func() registry {
-		r := b.readAgents()
-		b.mu.Lock()
+func (o *Overview) beginAgents() {
+	o.agents = begin(func() registry {
+		r := o.readAgents()
+		o.mu.Lock()
 		if len(r.agents) > 0 || len(r.Errors) == 0 {
-			b.owners = r.agents // else they stay as they were read last
+			o.owners = r.agents // else they stay as they were read last
 		}
-		b.mu.Unlock()
-		if b.src.OnAgents != nil {
-			b.src.OnAgents()
+		o.mu.Unlock()
+		if o.src.OnAgents != nil {
+			o.src.OnAgents()
 		}
 		return r
 	})
 }
 
-func (b *Board) readPersonal() work {
+func (o *Overview) readPersonal() work {
 	var w work
 	var problems []string
 	var err error
-	b.side(func() {
-		w.deferred, problems, err = b.src.Kalfa.Deferred(context.Background(), b.src.Home, kalfa.LayerPersonal)
+	o.side(func() {
+		w.deferred, problems, err = o.src.Kalfa.Deferred(context.Background(), o.src.Home, kalfa.LayerPersonal)
 	})
-	w.Reading = Reading{ReadAt: b.now(), Problems: problems, Errors: texts(err)}
+	w.Reading = Reading{ReadAt: o.now(), Problems: problems, Errors: texts(err)}
 	return w
 }
 
 // side runs each fn in a kalfa slot, side by side, and waits for all.
-func (b *Board) side(fns ...func()) {
+func (o *Overview) side(fns ...func()) {
 	var wg sync.WaitGroup
 	for _, fn := range fns {
 		wg.Go(func() {
-			b.runs <- struct{}{}
-			defer func() { <-b.runs }()
+			o.runs <- struct{}{}
+			defer func() { <-o.runs }()
 			fn()
 		})
 	}
 	wg.Wait()
 }
 
-// shown are the Tasks the Board has room for, in its order: the open ones,
+// shown are the Tasks the Overview has room for, in its order: the open ones,
 // then the ones closed in the last ClosedDays days; the last written first.
-func (b *Board) shown(tasks []kalfa.Task) []kalfa.Task {
-	since := b.now().AddDate(0, 0, -ClosedDays).Format(time.DateOnly)
+func (o *Overview) shown(tasks []kalfa.Task) []kalfa.Task {
+	since := o.now().AddDate(0, 0, -ClosedDays).Format(time.DateOnly)
 	tasks = slices.DeleteFunc(slices.Clone(tasks), func(t kalfa.Task) bool { return t.Status != kalfa.StatusOpen && t.Closed < since })
 	slices.SortStableFunc(tasks, func(x, y kalfa.Task) int {
 		if xo, yo := x.Status == kalfa.StatusOpen, y.Status == kalfa.StatusOpen; xo != yo {

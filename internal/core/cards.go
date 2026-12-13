@@ -231,7 +231,7 @@ func (s *Server) workerOf(ctx context.Context, c cardwork.Card, size session.Siz
 			return info, nil
 		}
 	}
-	agent, err := s.board.Owner(ctx, c.Task.Project)
+	agent, err := s.overview.Owner(ctx, c.Task.Project)
 	if err != nil {
 		return session.Info{}, fmt.Errorf("no session can take the words: %w", err)
 	}

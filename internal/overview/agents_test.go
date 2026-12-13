@@ -1,4 +1,4 @@
-package board
+package overview
 
 import (
 	"errors"
@@ -51,7 +51,7 @@ func TestAnAgentHasItsSessionsMainFirst(t *testing.T) {
 	}
 }
 
-func TestTheAgentsAreReadWithTheBoard(t *testing.T) {
+func TestTheAgentsAreReadWithTheOverview(t *testing.T) {
 	w := newWorld()
 	w.kalfa.agents = []kalfa.Agent{{Name: "infra"}}
 	w.kalfa.requests = []kalfa.Request{{ID: "r-1", To: "infra", Status: "open"}}
@@ -78,7 +78,7 @@ func TestOnlyACoreThatAsksForItNudges(t *testing.T) {
 	}
 
 	w = newWorld()
-	w.Board.src.Nudge = true
+	w.Overview.src.Nudge = true
 	w.view(t, false)
 	w.view(t, false)
 	if n := w.kalfa.runsOf("nudge"); n != 1 {
@@ -95,7 +95,7 @@ func TestOnlyACoreThatAsksForItNudges(t *testing.T) {
 
 func TestAFailedNudgeStillListsTheThreads(t *testing.T) {
 	w := newWorld()
-	w.Board.src.Nudge = true
+	w.Overview.src.Nudge = true
 	w.kalfa.requests = []kalfa.Request{{ID: "r-1"}}
 	w.kalfa.errs = map[string]error{"nudge /home/op": errors.New("kalfa request nudge: booster did not answer")}
 	got := w.view(t, false).Agents

@@ -1,4 +1,4 @@
-package board
+package overview
 
 import (
 	"context"
@@ -87,17 +87,17 @@ type Repository struct {
 }
 
 // Tree is the Agents tree now; force reads kalfa again, as for View.
-func (b *Board) Tree(ctx context.Context, force bool) (Tree, error) {
-	k, err := b.read(ctx, force)
+func (o *Overview) Tree(ctx context.Context, force bool) (Tree, error) {
+	k, err := o.read(ctx, force)
 	if err != nil {
 		return Tree{}, err
 	}
-	live := b.src.Sessions()
+	live := o.src.Sessions()
 	var finished []session.Info
-	for _, r := range b.src.Past.Finished(live) {
+	for _, r := range o.src.Past.Finished(live) {
 		finished = append(finished, r.Info)
 	}
-	return treeOf(k, live, finished, b.src.Past, b.now()), nil
+	return treeOf(k, live, finished, o.src.Past, o.now()), nil
 }
 
 // spot is a list of the tree: one of an Agent's, the Folders, or the sessions

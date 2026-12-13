@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -67,7 +67,7 @@ type Work struct {
 	// it back.
 	Result *Result `json:"result,omitempty"`
 	// Plan is how far the Plan of a card that is one is.
-	Plan *board.CardPlan `json:"plan,omitempty"`
+	Plan *overview.CardPlan `json:"plan,omitempty"`
 	// Problem says why the work is not known as it is now.
 	Problem string `json:"problem,omitempty"`
 }
@@ -82,7 +82,7 @@ type Result struct {
 // colon.
 const madeID = "task:"
 
-func idOf(t board.WorkedTask) string { return madeID + t.Project + ":" + t.ID }
+func idOf(t overview.WorkedTask) string { return madeID + t.Project + ":" + t.ID }
 
 func isMade(id string) bool { return strings.HasPrefix(id, madeID) }
 
@@ -98,7 +98,7 @@ func TaskOf(id string) (project, task string, ok bool) {
 
 // now is what the work of the cards is made from, at one moment.
 type now struct {
-	tasks    board.Tasks
+	tasks    overview.Tasks
 	sessions []session.Info
 	// stored are the cards of the Board, and starts what became of those of Ready.
 	stored   []cards.Card
@@ -115,7 +115,7 @@ func (n now) show(c cards.Card) Card {
 	}
 	t, err := n.tasks.Find(c.Task.Project, c.Task.ID)
 	switch {
-	case errors.Is(err, board.ErrNoTask):
+	case errors.Is(err, overview.ErrNoTask):
 		out.Work = &Work{Problem: err.Error()}
 		return out
 	case err != nil: // the link says that the work began
@@ -149,21 +149,21 @@ func (n now) lives(id string) bool {
 
 // columnOf is where a card with work to do stands. Only a question of the Task's
 // own session waits for the Operator.
-func columnOf(t board.WorkedTask) cards.Column {
-	if t.Session != nil && board.Waits(*t.Session) {
+func columnOf(t overview.WorkedTask) cards.Column {
+	if t.Session != nil && overview.Waits(*t.Session) {
 		return ForYou
 	}
 	return InWork
 }
 
-func workOf(t board.WorkedTask) *Work {
+func workOf(t overview.WorkedTask) *Work {
 	w := &Work{Name: t.Name(), Status: t.Status, Branch: t.Branch, Record: t.Record, Started: t.StartedMoment(), Checkout: t.Checkout, Plan: t.Plan}
 	if t.Starter != nil && t.Starter.Host == kalfa.HostBooster {
 		w.Starter = t.Starter.ID
 	}
 	if t.Session != nil {
 		w.Session = t.Session.ID
-		if board.Waits(*t.Session) {
+		if overview.Waits(*t.Session) {
 			w.Question = questionOf(*t.Session, t.Checkout)
 		}
 	}
@@ -173,7 +173,7 @@ func workOf(t board.WorkedTask) *Work {
 	return w
 }
 
-func resultOf(t board.WorkedTask) *Result {
+func resultOf(t overview.WorkedTask) *Result {
 	verdict, proof := kalfa.Answer(t.Closing.Text(kalfa.PartDoneWhen))
 	return &Result{At: t.ClosedMoment(), Result: cards.Result{Verdict: string(verdict), Proof: proof, Done: t.Closing.Text(kalfa.PartDone)}}
 }
@@ -190,11 +190,11 @@ func (n now) made() []Card {
 	return out
 }
 
-func isTask(link *cards.Task, t board.WorkedTask) bool {
+func isTask(link *cards.Task, t overview.WorkedTask) bool {
 	return link != nil && link.ID == t.ID && strings.EqualFold(link.Project, t.Project)
 }
 
-func makeCard(t board.WorkedTask) Card {
+func makeCard(t overview.WorkedTask) Card {
 	column := columnOf(t)
 	return Card{
 		Card: cards.Card{

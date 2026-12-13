@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/stevetosak/booster/internal/agentstate"
-	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -28,10 +28,10 @@ func TestPrintOverview(t *testing.T) {
 	open := func(id, branch, next string) kalfa.Task {
 		return kalfa.Task{ID: id, Goal: "Goal of " + id, Status: kalfa.StatusOpen, Branch: branch, Next: next}
 	}
-	v := board.View{
-		Projects: []board.Project{
+	v := overview.View{
+		Projects: []overview.Project{
 			{Name: "app", Dir: "/src/app",
-				Tasks: []board.Task{
+				Tasks: []overview.Task{
 					{Task: open("main-task", "main", "the next step"), Worktree: "/src/app", Sessions: []string{"a1", "b2"}},
 					{Task: open("side", "feat/side", ""), Worktree: "/src/app-side"},
 					{Task: open("plain", "", strings.Repeat("x", 200))},
@@ -43,26 +43,26 @@ func TestPrintOverview(t *testing.T) {
 					{Title: "All done", Status: "proposed", Path: "docs/b.md", Progress: kalfa.Progress{Done: 2, Total: 2}},
 				},
 				Deferred: []kalfa.Deferred{{ID: "later", Created: "2026-11-12", Summary: "Do it later"}},
-				Sessions: []board.Session{
+				Sessions: []overview.Session{
 					{ID: "a1", Kind: session.KindClaude, Status: &agentstate.Status{State: agentstate.Waiting, Since: now.Add(-3 * time.Minute), Detail: "Bash"}},
 					{ID: "b2", Kind: session.KindClaude, Status: &agentstate.Status{State: agentstate.Idle, Since: now.Add(-2 * time.Hour), Background: 2}},
 					{ID: "c3", Kind: session.KindShell},
 				},
-				Reading: board.Reading{Errors: []string{"kalfa task list: no"}, Problems: []string{"p.md: not valid:\nstatus"}},
+				Reading: overview.Reading{Errors: []string{"kalfa task list: no"}, Problems: []string{"p.md: not valid:\nstatus"}},
 			},
 			{Name: "quiet", Dir: "/src/quiet"},
-			{Name: "broken", Dir: "/src/broken", Reading: board.Reading{Errors: []string{"git failed"}}},
+			{Name: "broken", Dir: "/src/broken", Reading: overview.Reading{Errors: []string{"git failed"}}},
 			{Name: "silent", Dir: "/src/silent"},
 		},
-		Folders:  []board.Session{{ID: "d4", Kind: session.KindPi, Status: &agentstate.Status{State: agentstate.Waiting, Since: now.Add(-30 * time.Second), Detail: "Tea?"}}},
-		Personal: board.Personal{Deferred: []kalfa.Deferred{{ID: "quiz", Created: "2026-11-12", Summary: "Quiz"}}},
-		Agents: board.Agents{
-			Agents: []board.Agent{
-				{Agent: kalfa.Agent{Name: "infra", Store: "github.com/o/infra"}, Sessions: []board.AgentSession{{ID: "m1", Role: kalfa.RoleMain}, {ID: "a1"}}},
-				{Agent: kalfa.Agent{Name: "work"}, Sessions: []board.AgentSession{}},
+		Folders:  []overview.Session{{ID: "d4", Kind: session.KindPi, Status: &agentstate.Status{State: agentstate.Waiting, Since: now.Add(-30 * time.Second), Detail: "Tea?"}}},
+		Personal: overview.Personal{Deferred: []kalfa.Deferred{{ID: "quiz", Created: "2026-11-12", Summary: "Quiz"}}},
+		Agents: overview.Agents{
+			Agents: []overview.Agent{
+				{Agent: kalfa.Agent{Name: "infra", Store: "github.com/o/infra"}, Sessions: []overview.AgentSession{{ID: "m1", Role: kalfa.RoleMain}, {ID: "a1"}}},
+				{Agent: kalfa.Agent{Name: "work"}, Sessions: []overview.AgentSession{}},
 			},
 			Threads: []kalfa.Request{thread("r-1", "taken", "", "infra", "take"), thread("r-2", "open", kalfa.WaitsOperator, "work", "request")},
-			Reading: board.Reading{Errors: []string{"kalfa request nudge: no booster"}},
+			Reading: overview.Reading{Errors: []string{"kalfa request nudge: no booster"}},
 		},
 	}
 	want := `waiting for you

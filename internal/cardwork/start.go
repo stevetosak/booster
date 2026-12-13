@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -160,7 +160,7 @@ func (n now) isThere(id string) bool {
 			}
 		}
 		t, err := n.tasks.Find(project, task)
-		return errors.Is(err, board.ErrNoTask) || err == nil && t.Status == kalfa.StatusClosed
+		return errors.Is(err, overview.ErrNoTask) || err == nil && t.Status == kalfa.StatusClosed
 	}
 	for _, c := range n.stored {
 		if c.ID == id {

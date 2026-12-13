@@ -6,8 +6,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/cards"
+	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 )
@@ -28,8 +28,8 @@ type Sources struct {
 	Sessions func() []session.Info
 	Projects func() (project.Overview, error)
 	// Tasks joins what was read of kalfa's Tasks with the sessions and the
-	// Projects (see board.Board.Tasks).
-	Tasks func([]session.Info, []project.Detail) board.Tasks
+	// Projects (see overview.Board.Tasks).
+	Tasks func([]session.Info, []project.Detail) overview.Tasks
 }
 
 // Deck is the store of the cards, with the work of each. What of the store

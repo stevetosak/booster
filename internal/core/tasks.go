@@ -29,7 +29,7 @@ func (s *Server) followTasks() {
 		case v := <-views:
 			next := signsOf(v)
 			for project := range next.changedSince(last) {
-				s.board.Changed(project)
+				s.overview.Changed(project)
 			}
 			last = next
 		}

@@ -1,4 +1,4 @@
-package board
+package overview
 
 import (
 	"context"
@@ -100,25 +100,25 @@ func (f *fakeKalfa) runsOf(what string) (n int) {
 	return n
 }
 
-// world is a Board over tables that a test changes.
+// world is an Overview over tables that a test changes.
 type world struct {
 	kalfa    *fakeKalfa
 	projects []project.Detail
 	sessions []session.Info
 	now      time.Time
-	*Board
+	*Overview
 }
 
 func newWorld(projects ...project.Detail) *world {
 	w := &world{kalfa: &fakeKalfa{}, projects: projects, now: noon}
-	w.Board = New(Sources{
+	w.Overview = New(Sources{
 		Kalfa:    w.kalfa,
 		Projects: func() (project.Overview, error) { return project.Overview{Projects: w.projects}, nil },
 		Sessions: func() []session.Info { return w.sessions },
 		Home:     "/home/op",
 		Past:     &activity.Log{Now: func() time.Time { return w.now }},
 	})
-	w.Board.now = func() time.Time { return w.now }
+	w.Overview.now = func() time.Time { return w.now }
 	return w
 }
 
@@ -169,7 +169,7 @@ func TestViewHoldsEveryProjectsWork(t *testing.T) {
 	}
 }
 
-func TestAnEmptyBoardHasNoNullInJSON(t *testing.T) {
+func TestAnEmptyOverviewHasNoNullInJSON(t *testing.T) {
 	for _, w := range []*world{newWorld(), newWorld(detail("app"))} {
 		b, err := json.Marshal(w.view(t, false))
 		if err != nil || strings.Contains(string(b), "null") {
@@ -219,7 +219,7 @@ func TestAFinishedPlanStaysWhileAClosedTaskOfItDoes(t *testing.T) {
 		t.Errorf("open: %+v, want %+v", app.Plans, want)
 	}
 
-	// Once its last Task leaves the Board, the Plan does too.
+	// Once its last Task leaves the Overview, the Plan does too.
 	w.now = noon.AddDate(0, 0, 14)
 	if got := w.view(t, false).Projects[0].Finished; len(got) != 0 {
 		t.Errorf("two weeks later: %+v", got)
