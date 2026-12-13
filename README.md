@@ -326,7 +326,7 @@ so an edit by hand counts at once. The worktrees come from `git worktree list`, 
 worktree's kalfa project key is computed as kalfa computes it.
 
 The Board comes from [kalfa](https://github.com/stevetosak/kalfa)'s `--json`
-output (schema 1). The core keeps what it read of each Project and runs kalfa
+output (schema 1 or 2). The core keeps what it read of each Project and runs kalfa
 again only when a client asks and the answer is older than 60 seconds, or
 with `-refresh`. What kalfa cannot read is named on the Board and hides
 nothing else. The Agents and their threads (`kalfa agent list` and

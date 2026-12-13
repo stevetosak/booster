@@ -5,8 +5,13 @@ import "time"
 // The types mirror kalfa's src/cli/json.ts, the contract of its --json
 // output; a field booster does not use is left out.
 
-// schema is the number of the document shape this package reads.
-const schema = 1
+// The numbers of the document shape this package reads. They differ only in
+// that an Agent of schemaStoreOnly may have no `repositories`; what the document
+// has decides how it is read, never its number.
+const (
+	schemaFirst     = 1
+	schemaStoreOnly = 2
+)
 
 // Task is one Task Record.
 type Task struct {
@@ -98,7 +103,9 @@ type Agent struct {
 	Name string `json:"name"`
 	// Store is the project key of the Agent's own repository, where its main
 	// session runs; empty for an Agent that has none yet.
-	Store        string   `json:"store,omitempty"`
+	Store string `json:"store,omitempty"`
+	// Repositories are the project keys of the repositories it owns. For a
+	// document without the key, Client.Agents gives the Store as the only one.
 	Repositories []string `json:"repositories"`
 	Systems      []string `json:"systems"` // the live systems it owns
 }
