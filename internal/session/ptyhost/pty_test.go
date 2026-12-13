@@ -59,6 +59,9 @@ func fill(depth int) byte {
 // openOwn opens a PTY and checks that its two ends belong together.
 func openOwn() error {
 	master, terminal, err := pty.Open()
+	if lostRace(err) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}

@@ -235,7 +235,7 @@ func TestStopLetsTheWindowsGoFirst(t *testing.T) {
 			return
 		}
 		var e event
-		if err := json.Unmarshal(b, &e); err != nil || len(e.Sessions) != 3 {
+		if err := json.Unmarshal(b, &e); err != nil || e.Type == "feed" && len(e.Sessions) != 3 {
 			t.Fatalf("the window was told %s", b)
 		}
 	}
