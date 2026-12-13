@@ -3,6 +3,7 @@ package feed
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/project"
+	"github.com/stevetosak/booster/internal/results"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -19,6 +21,7 @@ type world struct {
 	sessions []session.Info
 	projects []project.Detail
 	notes    []notes.Note
+	results  []results.Waiting
 	err      error
 	looks    int // how often the sessions were read
 	reads    int // how often the Projects were read
@@ -64,6 +67,17 @@ func (w *world) start(t *testing.T) (*Feed, <-chan View) {
 			w.mu.Lock()
 			defer w.mu.Unlock()
 			return w.notes
+		},
+		Results: func(live []session.Info) []results.Waiting {
+			w.mu.Lock()
+			defer w.mu.Unlock()
+			out := slices.Clone(w.results)
+			for i := range out {
+				if len(live) > 0 {
+					out[i].Session = live[0].ID
+				}
+			}
+			return out
 		},
 	})
 	if w.firstWait > 0 {
@@ -251,7 +265,7 @@ func TestListsAreNeverNull(t *testing.T) {
 		f.Refresh()
 		time.Sleep(2 * settle)
 	}
-	if v := <-views; v.Projects == nil || v.Sessions == nil || v.Notes == nil {
+	if v := <-views; v.Projects == nil || v.Sessions == nil || v.Notes == nil || v.Results == nil {
 		t.Errorf("%+v", v)
 	}
 	none(t, views, "nothing that changed")
@@ -267,6 +281,20 @@ func TestViewsFollowTheNotes(t *testing.T) {
 	until(t, views, "the note", func(v View) bool { return len(v.Notes) == 1 && v.Notes[0].ID == "n1" })
 	f.Changed()
 	none(t, views, "notes that did not change")
+}
+
+// TestViewsFollowTheResults: a new result is a new view, and so is a session
+// that it then waits for.
+func TestViewsFollowTheResults(t *testing.T) {
+	w := &world{}
+	f, views := w.start(t)
+	until(t, views, "the first view", func(v View) bool { return true })
+	w.set(func() { w.results = []results.Waiting{{ID: "r1", Agent: "shop", Main: true, Text: "done"}} })
+	f.Changed()
+	until(t, views, "the result", func(v View) bool { return len(v.Results) == 1 && v.Results[0].Session == "" })
+	w.set(func() { w.sessions = []session.Info{{ID: "m", Dir: "/tmp"}} })
+	f.Changed()
+	until(t, views, "its session", func(v View) bool { return len(v.Results) == 1 && v.Results[0].Session == "m" })
 }
 
 func TestSubscribers(t *testing.T) {

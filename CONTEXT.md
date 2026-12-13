@@ -34,6 +34,10 @@ _Avoid_: rail (the Projects view), Sessions view (its old name), graph (a later 
 One request from a kalfa Agent to another, with the messages that follow it (a question back, an answer), kept by kalfa; live while it is open, taken, asked back or answered. booster shows each live one in the Agents tree, under the Agent that received it, and nudges an Agent that has not taken its own.
 _Avoid_: brief, ticket, message (one entry of a thread is meant)
 
+**Waiting result**:
+The result of a worker or of a request that kalfa keeps for the Agent session that started the work, or for the kalfa Agent's main session when that one does not live, and gives with the Operator's next prompt there. booster keeps one line of it, to say that it waits.
+_Avoid_: notification (which only tells of it), prompt that waits (a text the agent has not got yet)
+
 **Agent state**:
 What an Agent session does now, as the agent reports it: starting, working, waiting for the Operator (it asks something) or idle (its turn ended).
 _Avoid_: status (in design text), busy, blocked

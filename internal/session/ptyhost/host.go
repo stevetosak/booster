@@ -53,6 +53,10 @@ type Options struct {
 	// must not block, and it may call the Host. info.Waiting are the prompts
 	// the agent never got.
 	OnEnd func(info session.Info, closed bool)
+	// OnPrompt, when set, runs after the agent of a session said that a prompt
+	// began its turn; not when the end of a background task did. It must not
+	// block, and it may call the Host.
+	OnPrompt func(id string)
 
 	// timing paces the prompts that wait for an agent's next turn; the zero
 	// value takes defaultTiming. Only the tests change it.
@@ -432,6 +436,9 @@ func (h *Host) Report(id string, r agentstate.Report) error {
 		return fmt.Errorf("%w: session %s is no agent", session.ErrBadReport, id)
 	}
 	s.agent.Report(r)
+	if r.Event == agentstate.Prompted && !r.Woken && h.opts.OnPrompt != nil {
+		h.opts.OnPrompt(id)
+	}
 	if r.Agent != "" && s.setAgentID(r.Agent) {
 		log.Printf("session %s: the agent's session id is now %s", id, r.Agent)
 		h.opts.OnChange()

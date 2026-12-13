@@ -248,7 +248,8 @@ Agent of kalfa's registry is one group, and its header is its main session:
 the Agent's name, then under it what the main session does now. A click on the
 header goes to the main session, so an Agent has one entry and no separate row
 for it. The header ends with the count of the working sessions or, in amber,
-of those that wait.
+of those that wait. Before it stands an inbox mark while a result waits that the
+Operator has not seen, with the number of more than one.
 
 An Agent has a main session from when the Operator opens the Agent until they
 close it. Before that its header has a hollow mark and the words "no main
@@ -280,7 +281,8 @@ Operator. A finished worker dims until its session
 closes. The rest opens in a card beside the side bar on hover or focus: who
 started the session, its checkout, its Task and last Section, what it does now
 (the tool it runs, or what it waits for), its changes, its model and effort,
-its context in tokens, and its subagents running and finished. Claude Code
+its context in tokens, its subagents running and finished, and the results that
+wait for it. Claude Code
 gives the model, effort, context and the account's limits only to its status
 line command, so booster puts a tap in front of the Operator's own command,
 whose line shows as before; the subagents and the files written come from the
@@ -315,6 +317,24 @@ clearing their text or by closing a menu; a prompt that waits for the end of a
 turn is grey in the bar and has no word in the tree, since it needs nobody.
 Deliver now keeps the text: the agent sets it aside for the prompt and puts it
 back. The card beside the row has how the first prompt starts.
+
+The result of a worker comes with the Operator's next prompt in the session that
+started the work, so nothing moves in that session and it must be said
+elsewhere. Two things say it, for two moments. The mark in the tree and the
+notification are for an Operator who looks somewhere else, and go once they open
+the session. The mark is on the Agent's header, which shows also when its group
+is folded or no main session runs, and on the session's row when the result is
+not for the main one. The bar over the session has a line, "1 result waits: your
+next prompt brings it", which stays until that prompt, also when the Operator
+was there when the result came. All of it is grey: the result asks for nothing,
+and it comes with whatever the Operator writes next. A session that is closed
+leaves its results to the main session, where they are new again.
+
+Rejected: the same amber as a question, which would make each finished worker
+look like one that is stuck; one notification per result, since GNOME Shell
+keeps only three of an application and several workers would push out the
+questions; and a mark that stays until the prompt, which would tell the Operator
+again what they have read.
 
 A layout from before the tree names Projects and not Agents. The tree then
 takes the place of Projects in its slot, and opens where Projects was open;
@@ -475,7 +495,9 @@ like the current place. Magenta marks only where the Operator is (the ring in
 the tree, the pressed room, the selected tab, the focus) and the one primary
 action of a panel. Ctrl+Shift+J goes to the next waiting agent from anywhere,
 and the core's notifications cover the window when it is closed or not in
-focus.
+focus. The notification of a result asks the desktop to keep it (`resident`),
+since GNOME Shell takes the others away as soon as any window of booster gets
+the focus.
 
 ## The look
 
@@ -645,7 +667,8 @@ Elsewhere under a new name. New in the core:
   the Board, and for each session the one that started it, joined into one
   answer that puts each session in one place (`GET /api/agents`); and the main
   session of an Agent the Operator opens, the one that lives or else a new one
-  (`POST /api/agents/<name>/main`);
+  (`POST /api/agents/<name>/main`); and the results that wait, which kalfa
+  gives with `booster result`;
 - for the Activity feed: one list of events per Agent, joined from the
   sessions' states and starts, which the core sees itself, and kalfa's
   Sections, Tasks and threads; pull requests come later, from GitHub;

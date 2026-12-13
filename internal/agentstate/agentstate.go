@@ -67,6 +67,9 @@ type Report struct {
 	Background int `json:"background,omitempty"`
 	// Subagents says that a subagent runs on, whose question may be open.
 	Subagents bool `json:"subagents,omitempty"`
+	// Woken says that the end of a background task began the turn, and no
+	// prompt.
+	Woken bool `json:"woken,omitempty"`
 }
 
 // agentID is what an agent's session id may look like; the core puts it on a

@@ -92,6 +92,8 @@ func TestClaudeState(t *testing.T) {
 		{`{"hook_event_name":"SessionStart","session_id":"` + id + `","source":"resume"}`, &report{Event: agentstate.Started, Agent: id}},
 		{`{"hook_event_name":"SessionStart","session_id":"` + id + `","source":"compact"}`, &report{Event: agentstate.Renewed, Agent: id}},
 		{`{"hook_event_name":"UserPromptSubmit","session_id":"` + id + `","prompt":"hi"}`, &report{Event: agentstate.Prompted}},
+		{`{"hook_event_name":"UserPromptSubmit","prompt":"\n<task-notification>\n<task-id>b1</task-id>"}`, &report{Event: agentstate.Prompted, Woken: true}},
+		{`{"hook_event_name":"UserPromptSubmit","prompt":"what is a <task-notification>?"}`, &report{Event: agentstate.Prompted}},
 		{`{"hook_event_name":"PermissionRequest","session_id":"` + id + `","tool_name":"Bash","tool_input":{"command":"ls"}}`, &report{Event: agentstate.Asked, Detail: "Bash"}},
 		{`{"hook_event_name":"PermissionRequest","tool_name":"Bash","agent_id":"a67"}`, &report{Event: agentstate.Asked, Detail: "Bash"}},
 		{`{"hook_event_name":"Elicitation","mcp_server_name":"drive"}`, &report{Event: agentstate.Asked, Detail: "drive"}},

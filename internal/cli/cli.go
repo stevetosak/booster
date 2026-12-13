@@ -81,6 +81,7 @@ func commands() []command {
 		{"list", "[-json]", "list the core's sessions", runList},
 		{"new", "[-kind claude|pi|shell] [-dir D] [-agent A]", "start a session and print its id; -role main|worker with -agent; -prompt P: the agent's first", runNew},
 		{"prompt", "[-submit=false] [-now | -if-ready] <id> <text | ->", "send an Action prompt to a session, as its agent's next turn unless -now; -if-ready: at once or not at all (status 3)", runPrompt},
+		{"result", "-agent <name> [-session ID] <text | ->", "say that the result of an Agent's work waits for a session, else for the Agent's main session (kalfa runs it)", runResult},
 		{"wait", "[-timeout D] <id>", "wait until the session's agent is idle with no background task (its turn ended)", runWait},
 		{"rename", "<id> <name>", "name a session; an empty name takes the name away", runRename},
 		{"close", "[-idle] <id>", "end a session; with -idle once its agent's turn has ended", runClose},

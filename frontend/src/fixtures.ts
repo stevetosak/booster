@@ -1,7 +1,7 @@
 /** What the tests share: what they make the feed from, and how they reach an element of a component. */
 
 import { isValidElement, type ReactNode } from "react";
-import type { AgentsTree, AgentStatus, BoardTask, Note, Project, Session, TreeAgent, TreeNode, TreeThread } from "./core";
+import type { AgentsTree, AgentStatus, BoardTask, Note, Project, Session, TreeAgent, TreeNode, TreeThread, WaitingResult } from "./core";
 
 /** An agent's session as "id@project:state"; with no state it has not reported yet. */
 export function session(text: string): Session {
@@ -41,6 +41,12 @@ export const agent = (name: string, more: Partial<TreeAgent> = {}): TreeAgent =>
 });
 
 export const tree = (agents: TreeAgent[], folders: TreeNode[] = [], more: Partial<AgentsTree> = {}): AgentsTree => ({ agents, folders, activity: [], readAt: "", problems: [], errors: [], ...more });
+
+/** A result that the Operator has not seen, as "id@agent:session", or "id@agent" when it waits for a main session to start. */
+export function result(text: string, more: Partial<WaitingResult> = {}): WaitingResult {
+  const [id, agent, session] = text.split(/[@:]/);
+  return { id, agent, ...(session ? { session } : {}), text: `result ${id}`, seen: false, ...more };
+}
 
 /** An open note as "id@project", written at 15:00 UTC on 1 December 2026. */
 export function note(text: string, more: Partial<Note> = {}): Note {

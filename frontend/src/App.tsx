@@ -17,7 +17,7 @@ import { configPlace, settingsFile } from "./configFiles";
 import { CheckoutButton, CheckoutPicker, pickerClass } from "./CheckoutPicker";
 import { closeQuestion } from "./closing";
 import { agentToOpen, checkoutsOf, crewOf, membersOf, seatOf, startPlaces } from "./crew";
-import { Core, CoreError, readParams, type AgentKind, type AskQuote, type Project, type Session, type ThemesState } from "./core";
+import { Core, CoreError, readParams, type AgentKind, type AskQuote, type Project, type Session, type ThemesState, type WaitingResult } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog, SendDialog } from "./dialogs";
 import { Events } from "./events";
 import { firstLine, type Row, type SettingHit } from "./everywhere";
@@ -95,6 +95,7 @@ interface Draft {
 
 const noDraft: Draft = { project: "", text: "", context: "" };
 const noProjects: Project[] = [];
+const noResults: WaitingResult[] = [];
 
 /** The page's storage can be missing; a draft then lives as long as the page. */
 function stored(key: string): string {
@@ -1030,6 +1031,7 @@ export function App() {
               view={tree}
               error={agents.error}
               live={everySession}
+              results={ui.feed?.results ?? noResults}
               home={params.home}
               {...placeRows}
               current={shown?.id ?? null}
@@ -1283,6 +1285,7 @@ export function App() {
                 <RoomBar
                   crew={crew}
                   session={shown}
+                  results={ui.feed?.results ?? noResults}
                   home={params.home}
                   renaming={renaming === shown.id && !renamedInTree}
                   onRenamed={(name) => renamed(shown.id, name)}

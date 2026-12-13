@@ -9,11 +9,12 @@ import (
 
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/feed"
+	"github.com/stevetosak/booster/internal/results"
 	"github.com/stevetosak/booster/internal/session"
 )
 
-// desktop records what was shown and withdrawn, as "+a! title | body" ("!" for
-// an urgent one) and "-a".
+// desktop records what was shown and withdrawn, as "+a" ("+a!" for an urgent
+// one) and "-a".
 type desktop struct{ log []string }
 
 func (d *desktop) Show(n Notice) {
@@ -21,13 +22,32 @@ func (d *desktop) Show(n Notice) {
 	if n.Urgent {
 		mark = "!"
 	}
-	d.log = append(d.log, "+"+n.Session+mark)
+	d.log = append(d.log, "+"+nameOf(n.About)+mark)
 }
-func (d *desktop) Withdraw(id string) { d.log = append(d.log, "-"+id) }
+func (d *desktop) Withdraw(about Subject) { d.log = append(d.log, "-"+nameOf(about)) }
 
+// nameOf is "a" for the session a, "shop/a" for the results of the Agent shop
+// that wait for it, and "shop/" for those that wait for its main session.
+func nameOf(about Subject) string {
+	if about.Agent != "" {
+		return about.Agent + "/" + about.Session
+	}
+	return about.Session
+}
+
+// view is of sessions, "a:working", and of results: "1=shop/a" waits for the
+// session a, "1=shop/" for a main session that does not live, "1=shop/a:main"
+// for a live one, and with "!" at the end the Operator saw it.
 func view(states ...string) feed.View {
 	var v feed.View
 	for _, s := range states {
+		if id, waits, ok := strings.Cut(s, "="); ok {
+			waits, seen := strings.CutSuffix(waits, "!")
+			waits, main := strings.CutSuffix(waits, ":main")
+			agent, session, _ := strings.Cut(waits, "/")
+			v.Results = append(v.Results, results.Waiting{ID: id, Agent: agent, Session: session, Main: main || session == "", Text: "text " + id, Seen: seen})
+			continue
+		}
 		id, state, _ := strings.Cut(s, ":")
 		info := session.Info{ID: id, Kind: session.KindClaude, Dir: "/tmp"}
 		if state != "shell" {
@@ -40,7 +60,8 @@ func view(states ...string) feed.View {
 
 // TestRules drives a watcher through steps; a step is "view a:working
 // b:idle", "focus <window> <session>", "blur <window>" or "wait <duration>",
-// then " => " and what the desktop was told.
+// then " => " and what the desktop was told, with "saw a" when the watcher
+// said that the Operator saw the results that wait for a.
 func TestRules(t *testing.T) {
 	for name, steps := range map[string][]string{
 		"a question, then the answer": {
@@ -95,6 +116,54 @@ func TestRules(t *testing.T) {
 		"the session ends": {
 			"view a:working b:working => ", "view a:waiting b:working => ", "wait 1s => +a!", "view b:waiting => -a", "view => ", "wait 5s => ",
 		},
+		"a result for a main session": {
+			"view m:idle 1=shop/m:main => ", "wait 1s => +shop/", "wait 5s => ", "focus w m => saw m -shop/", "view m:idle 1=shop/m:main! => ", "blur w => ", "wait 5s => ",
+		},
+		"a result for another session": {
+			"view a:idle 1=shop/a => ", "wait 1s => +shop/a", "focus w b => ", "focus w a => saw a -shop/a", "wait 5s => ",
+		},
+		"a result for an Agent with no main session, which then starts": {
+			"view 1=shop/ => ", "wait 1s => +shop/", "view m:starting 1=shop/m:main => ", "wait 5s => ", "focus w m => saw m -shop/",
+		},
+		"a second result": {
+			"view a:idle 1=shop/a => ", "wait 1s => +shop/a", "view a:idle 1=shop/a 2=shop/a => ", "wait 1s => +shop/a", "view a:idle 1=shop/a 2=shop/a => ", "wait 5s => ",
+			"focus w a => saw a -shop/a",
+		},
+		"a result after one that was seen": {
+			"view a:idle 1=shop/a! 2=shop/a => ", "wait 1s => +shop/a",
+		},
+		"a result while the Operator looks at its session": {
+			"focus w m => ", "view m:idle 1=shop/m:main => saw m", "view m:idle 1=shop/m:main => ", "view m:idle 1=shop/m:main! => ", "blur w => ", "wait 5s => ",
+		},
+		"the Operator comes to the session before its result is told": {
+			"view m:idle 1=shop/m:main => ", "wait 500ms => ", "focus w m => saw m", "wait 5s => ",
+		},
+		"a view from before the Operator looked": {
+			"view m:idle 1=shop/m:main => ", "wait 1s => +shop/", "focus w m => saw m -shop/", "blur w => ", "view m:idle 1=shop/m:main => ", "wait 5s => ", "view m:idle 1=shop/m:main! => ",
+		},
+		"the next prompt brings the result": {
+			"view a:idle 1=shop/a => ", "wait 1s => +shop/a", "view a:working => -shop/a",
+		},
+		"the session that the result waits for ends": {
+			"view a:idle 1=shop/a => ", "wait 1s => +shop/a", "view 1=shop/ => -shop/a", "wait 1s => +shop/",
+		},
+		"a session that the Operator saw the result in ends": {
+			"focus w a => ", "view a:idle 1=shop/a => saw a", "view m:idle 1=shop/m:main => ", "wait 1s => +shop/",
+		},
+		"the Operator closes the session, and the window goes to the main one": {
+			"focus w a => ", "view m:idle a:idle 1=shop/a => saw a", "view m:idle 1=shop/m:main => ", "wait 100ms => ", "focus w m => saw m", "wait 5s => ",
+		},
+		"a result beside the question of the same session": {
+			"view a:working => ", "view a:waiting 1=shop/a => ", "wait 500ms => ", "view a:waiting 1=shop/a 2=post/ => ", "view a:working 1=shop/a 2=post/ => ", "wait 500ms => +shop/a", "wait 500ms => +post/",
+			"view a:waiting 1=shop/a 2=post/ => ", "wait 1s => +a!", "view a:working 1=shop/a 2=post/ => -a", "view a:idle 1=shop/a 2=post/ => ", "wait 1s => +a",
+			"view a:idle 2=post/ => -shop/a", "focus w a => -a",
+		},
+		"a seen result at the core's start": {
+			"view m:idle 1=shop/m:main! => ", "wait 5s => ",
+		},
+		"an unseen result at the core's start": {
+			"view m:starting 1=shop/m:main => ", "wait 1s => +shop/",
+		},
 		"a shell": {
 			"view a:shell => ", "wait 5s => ",
 		},
@@ -102,7 +171,7 @@ func TestRules(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 			d := &desktop{}
-			w := newWatcher(d, func() time.Time { return now })
+			w := newWatcher(d, func(id string) { d.log = append(d.log, "saw "+id) }, func() time.Time { return now })
 			for i, step := range steps {
 				d.log = nil
 				do, want, _ := strings.Cut(step, "=>")
@@ -146,13 +215,13 @@ func TestNotices(t *testing.T) {
 		want Notice
 	}{
 		{feed.Session{Info: session.Info{ID: "1", Kind: session.KindClaude, Title: "Fix it", Dir: "/p/app", Status: status(agentstate.Waiting, "Bash", 0)}, Project: "app"},
-			Notice{"1", "app · Fix it", "Claude Code waits: Bash", true}},
+			Notice{Subject{Session: "1"}, "app · Fix it", "Claude Code waits: Bash", true}},
 		{feed.Session{Info: session.Info{ID: "2", Kind: session.KindPi, Name: "mine", Title: "π", Dir: "/home/me/Downloads", Status: status(agentstate.Waiting, "", 0)}},
-			Notice{"2", "Downloads · mine", "pi waits", true}},
+			Notice{Subject{Session: "2"}, "Downloads · mine", "pi waits", true}},
 		{feed.Session{Info: session.Info{ID: "3", Kind: session.KindClaude, Dir: "/p/app", Status: status(agentstate.Idle, "", 2)}, Project: "app"},
-			Notice{"3", "app", "Claude Code ended its turn, 2 in the background", false}},
+			Notice{Subject{Session: "3"}, "app", "Claude Code ended its turn, 2 in the background", false}},
 		{feed.Session{Info: session.Info{ID: "4", Kind: session.KindPi, Dir: "/p/app", Status: status(agentstate.Idle, "", 0)}, Project: "app"},
-			Notice{"4", "app", "pi ended its turn", false}},
+			Notice{Subject{Session: "4"}, "app", "pi ended its turn", false}},
 	} {
 		if got := noticeOf(c.s); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("got %+v, want %+v", got, c.want)
@@ -166,11 +235,30 @@ func TestNotDelivered(t *testing.T) {
 		want Notice
 	}{
 		{session.Info{ID: "1", Kind: session.KindClaude, Title: "Fix it", Dir: "/p/app", Waiting: &session.Waiting{Count: 1, First: "look at the log"}},
-			Notice{"", "Fix it", "Claude Code ended; a prompt was not delivered: look at the log", true}},
+			Notice{Subject{}, "Fix it", "Claude Code ended; a prompt was not delivered: look at the log", true}},
 		{session.Info{ID: "2", Kind: session.KindPi, Dir: "/p/app", Waiting: &session.Waiting{Count: 3, First: "one"}},
-			Notice{"", "app", "pi ended; 3 prompts were not delivered, the first: one", true}},
+			Notice{Subject{}, "app", "pi ended; 3 prompts were not delivered, the first: one", true}},
 	} {
 		if got := NotDelivered(c.s); got != c.want {
+			t.Errorf("got %+v, want %+v", got, c.want)
+		}
+	}
+}
+
+func TestResultsNotice(t *testing.T) {
+	sessions := []feed.Session{{Info: session.Info{ID: "a", Name: "the shop's orders", Dir: "/p/app"}, Project: "app"}}
+	one := results.Waiting{Agent: "shop", Text: "Task fix-cart closed"}
+	for _, c := range []struct {
+		about   Subject
+		waiting []results.Waiting
+		want    Notice
+	}{
+		{Subject{Agent: "shop"}, []results.Waiting{one},
+			Notice{Subject{Agent: "shop"}, "shop · main session", "A result waits: Task fix-cart closed", false}},
+		{Subject{Session: "a", Agent: "shop"}, []results.Waiting{one, {Agent: "shop", Text: "Task add-tax closed"}},
+			Notice{Subject{Session: "a", Agent: "shop"}, "app · the shop's orders", "2 results wait, the last: Task add-tax closed", false}},
+	} {
+		if got := resultsNotice(c.about, c.waiting, sessions); got != c.want {
 			t.Errorf("got %+v, want %+v", got, c.want)
 		}
 	}
@@ -179,13 +267,13 @@ func TestNotDelivered(t *testing.T) {
 // chanDesktop hands what it is told to the test.
 type chanDesktop chan string
 
-func (d chanDesktop) Show(n Notice)      { d <- "+" + n.Session }
-func (d chanDesktop) Withdraw(id string) { d <- "-" + id }
+func (d chanDesktop) Show(n Notice)          { d <- "+" + nameOf(n.About) }
+func (d chanDesktop) Withdraw(about Subject) { d <- "-" + nameOf(about) }
 
 // TestRun: the watcher tells what is due by itself.
 func TestRun(t *testing.T) {
 	d := make(chanDesktop, 4)
-	w := New(d)
+	w := New(d, func(string) {})
 	views := make(chan feed.View)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})

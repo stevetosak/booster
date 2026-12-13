@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { AgentsTool, foldersGroup, hasRow } from "./AgentsTool";
-import type { AgentsTree, Core, Session } from "./core";
-import { session, shell } from "./fixtures";
+import type { AgentsTree, Core, Session, WaitingResult } from "./core";
+import { result, session, shell } from "./fixtures";
 import type { FrameOf } from "./Slots";
 import { treeView } from "./tree";
 import { TreeCard, type CardOf } from "./TreeCard";
@@ -29,10 +29,10 @@ const tree: AgentsTree = {
   folders: [{ id: "f", started: [] }], activity: [], readAt: "", problems: ["a thread file is bad"], errors: [],
 };
 
-const html = (t: AgentsTree | null, folded: string[] = [], current: string | null = null, error = "", more: { live?: Session[]; renaming?: string; opening?: string[] } = {}) =>
+const html = (t: AgentsTree | null, folded: string[] = [], current: string | null = null, error = "", more: { live?: Session[]; results?: WaitingResult[]; renaming?: string; opening?: string[] } = {}) =>
   renderToStaticMarkup(
     <AgentsTool
-      frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live)} error={error} live={more.live ?? live} home="/home/me" place={null} openNotes={2} onPlace={nothing} current={current} folded={new Set(folded)} onFolded={nothing}
+      frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} openNotes={2} onPlace={nothing} current={current} folded={new Set(folded)} onFolded={nothing}
       wantsKeys={false} onKeysTaken={nothing} onLeave={nothing} onSession={nothing} onOpenAgent={nothing} opening={new Set(more.opening)}
       renaming={more.renaming ?? null} onRenamed={nothing} onMenu={nothing} onRepository={nothing} onProjects={nothing} onRefresh={nothing}
     />,
@@ -72,6 +72,39 @@ describe("the Agents tree", () => {
     expect(waiting("m", "draft").join("|")).toContain("Mail reports|prompt waits");
     expect(waiting("y", "draft").join("|")).toContain("Old grafana|prompt waits");
     expect(waiting("m", "turn")).not.toContain("prompt waits");
+  });
+
+  describe("a result that waits", () => {
+    /** The elements with a mark: their first text, what the mark says and its number. */
+    const marks = (results: WaitingResult[], folded: string[] = [], with_ = live) =>
+      html(tree, folded, null, "", { live: with_, results })
+        .split("data-nav")
+        .flatMap((part) => {
+          const mark = /class="gresult" title="([^"]*)">.*?<\/svg>(?:<span aria-hidden="true">(\d+)<\/span>)?<span class="visually-hidden">([^<]*)/.exec(part);
+          return mark ? [[says(part.slice(part.indexOf(">") + 1))[0], mark[1], mark[2] ?? "", mark[3]].join("|")] : [];
+        });
+
+    test("marks the Agent's header, with the number of more than one, also when it is folded", () => {
+      expect(marks([result("a@infra:m")])).toEqual(["infra|1 result waits:\nresult a||1 result waits"]);
+      const two = [result("a@infra:m"), result("b@infra:m", { text: "<i>b</i>" })];
+      const want = ["infra|2 results wait:\nresult a\n&lt;i&gt;b&lt;/i&gt;|2|2 results wait"];
+      expect(marks(two)).toEqual(want);
+      expect(marks(two, ["infra"])).toEqual(want);
+    });
+
+    test("marks the header of an Agent with no main session", () => {
+      expect(marks([result("a@infra")], [], live.slice(1))).toEqual(["infra|1 result waits:\nresult a||1 result waits"]);
+    });
+
+    test("marks the row of another session too", () => {
+      expect(marks([result("a@infra:m"), result("b@infra:y")])).toEqual(["infra|2 results wait:\nresult a\nresult b|2|2 results wait", "Old grafana|1 result waits:\nresult b||1 result waits"]);
+    });
+
+    test("marks nothing once the Operator saw it, and stands beside what asks for them", () => {
+      expect(marks([result("a@infra:m", { seen: true }), result("b@infra:y", { seen: true })])).toEqual([]);
+      const h = html(tree, [], null, "", { results: [result("a@infra:m")] });
+      expect(h).toMatch(/class="gside"><span class="gresult"[^]*?<\/span><span class="gwaits">1 waits/);
+    });
   });
 
   test("only the session on the screen has the ring", () => {
@@ -119,8 +152,16 @@ describe("the Agents tree", () => {
 
 test("the card says how many prompts wait, why, and how the first one starts", () => {
   const row = { session: { ...live[0], waiting: { count: 2, reason: "draft" as const, first: "kalfa worker result" } }, node: { id: "m", started: [] }, end: "", done: false };
-  const text = says(renderToStaticMarkup(<TreeCard id="c" of={{ row }} at={{ top: 0 } as DOMRect} core={core} tree={tree} live={live} home="/home/me" />)).join(" ");
+  const text = says(renderToStaticMarkup(<TreeCard id="c" of={{ row }} at={{ top: 0 } as DOMRect} core={core} tree={tree} live={live} results={[]} home="/home/me" />)).join(" ");
   expect(text).toContain("Prompts 2 prompts wait: your text is not sent kalfa worker result");
+});
+
+test("the card names the results that wait for the session, as text", () => {
+  const row = { session: live[0], node: { id: "m", started: [] }, end: "", done: false };
+  const results = [result("a@infra:m", { text: "<b>dmarc</b> closed" }), result("b@infra:m", { seen: true }), result("c@infra:y")];
+  const h = renderToStaticMarkup(<TreeCard id="c" of={{ row }} at={{ top: 0 } as DOMRect} core={core} tree={tree} live={live} results={results} home="/home/me" />);
+  expect(h).toContain("&lt;b&gt;dmarc&lt;/b&gt; closed\nresult b</span>");
+  expect(says(h).join(" ")).toContain("Results 2 results wait: your next prompt brings them");
 });
 
 test("the card of a worker names who started it, what it does and what it used", () => {
@@ -129,7 +170,7 @@ test("the card of a worker names who started it, what it does and what it used",
     status: { state: "waiting", since: "", detail: "Bash" }, tool: { name: "Bash", detail: "make check", since: "" }, subagents: [{ id: "s", type: "Explore", task: "reads", started: "" }],
   };
   const of: CardOf = { row: { session: worker, node: { id: "w", role: "worker", started: [], task: { id: "t", goal: "read the reports", status: "open", record: "/r/t.md", updated: "", sectionTitles: ["the mailbox"] } }, end: "", done: false } };
-  const h = renderToStaticMarkup(<TreeCard id="c" of={of} at={{ top: 0 } as DOMRect} core={core} tree={tree} live={live} home="/home/me" />);
+  const h = renderToStaticMarkup(<TreeCard id="c" of={of} at={{ top: 0 } as DOMRect} core={core} tree={tree} live={live} results={[]} home="/home/me" />);
   const text = says(h).join(" ");
   for (const part of ["Started by infra's main session : Mail reports", "Checkout /p/infra , main", "Task read the reports last Section: the mailbox", "Now waits for you: Bash make check", "Changes …", "it wrote 2 files", "Model Opus 5.5 , high effort", "Context 104k tokens , 13%", "Subagents Explore: reads"]) expect(text).toContain(part);
 });

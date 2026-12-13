@@ -1,9 +1,10 @@
-import { ArrowLeft, GitCompare, Hourglass } from "lucide-react";
-import type { Session } from "./core";
+import { ArrowLeft, GitCompare, Hourglass, Inbox } from "lucide-react";
+import type { Session, WaitingResult } from "./core";
 import type { Crew } from "./crew";
 import { keepFocus } from "./input";
 import { kindNames, sessionState, shortDir, statusText, tabTitle } from "./model";
 import { NameField } from "./NameField";
+import { broughtBy, resultsIn } from "./results";
 import { StateMark } from "./StateMark";
 import { heldOf } from "./waiting";
 
@@ -11,6 +12,8 @@ interface Props {
   crew: Crew;
   /** The session on the screen. */
   session: Session;
+  /** The results that wait for a session. */
+  results: readonly WaitingResult[];
   home: string;
   /** Its name is a field here, since it has no row on the screen. */
   renaming: boolean;
@@ -28,13 +31,14 @@ interface Props {
 
 /**
  * The bar over the terminal: the Agent's main session, or the session in its
- * place with the way back. At its end, the prompts that wait in the session
- * and why, and the changes of the checkout on the screen, which open their
- * review.
+ * place with the way back. At its end, the results that its next prompt
+ * brings, the prompts that wait in it and why, and the changes of the checkout
+ * on the screen, which open their review.
  */
-export function RoomBar({ crew, session, home, renaming, onRenamed, onMain, onDeliver, changes, onReview }: Props) {
+export function RoomBar({ crew, session, results, home, renaming, onRenamed, onMain, onDeliver, changes, onReview }: Props) {
   const { agent, main } = crew;
   const held = heldOf(session);
+  const brought = resultsIn(results, session.id);
   const isMain = !!agent && main?.id === session.id;
   const title = renaming ? <NameField key={session.id} session={session} onEnd={onRenamed} /> : tabTitle(session);
   return (
@@ -59,6 +63,14 @@ export function RoomBar({ crew, session, home, renaming, onRenamed, onMain, onDe
         </>
       )}
       <span className="fill" />
+      {brought && (
+        <span className="held-prompt brought" role="status" title={brought.lines}>
+          <Inbox />
+          <span>
+            {brought.text}: {broughtBy(brought)}
+          </span>
+        </span>
+      )}
       {held && (
         <span className={held.yours ? "held-prompt yours" : "held-prompt"} role="status" title={`${held.text}\n${held.first}`}>
           <Hourglass />

@@ -59,6 +59,12 @@ func (c *Client) Prompt(id string, p session.Prompt) (session.Delivery, error) {
 	return out, c.do(http.MethodPost, "/api/sessions/"+id+"/prompt", p, &out)
 }
 
+// Result says that the result of an Agent's work waits for the session, or with
+// none for the Agent's main session.
+func (c *Client) Result(agent, session, text string) error {
+	return c.do(http.MethodPost, "/api/results", resultRequest{Agent: agent, Session: session, Text: text}, nil)
+}
+
 // DeliverNow types the first prompt that waits in the session.
 func (c *Client) DeliverNow(id string) error {
 	return c.do(http.MethodPost, "/api/sessions/"+url.PathEscape(id)+"/deliver", nil, nil)

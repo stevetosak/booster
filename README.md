@@ -55,6 +55,7 @@ bin/booster list                    # the core's sessions
 bin/booster new -kind claude -dir ~/Projects/Active/booster
 bin/booster new -kind claude -dir <store> -agent kalfa -role main -prompt 'text'   # a session of a kalfa Agent (KALFA_AGENT, KALFA_AGENT_ROLE: main, request or worker), with its first prompt
 bin/booster prompt <id> 'text'      # an Action prompt as the agent's next turn, never into text the Operator has not sent; -now types it at once, -if-ready at once or not at all, -submit=false types it only
+bin/booster result -agent <name> 'text'   # the result of a kalfa Agent's work waits for the session that started it (-session <id>), else for the Agent's main session (see Results that wait)
 bin/booster rename <id> <name>      # an empty name takes it away
 bin/booster close <id>              # -idle ends it once its agent's turn has ended, so a session can close itself
 bin/booster stop                    # ends the core and every session; an open window starts a core again
@@ -304,10 +305,10 @@ Ctrl and a click open a link in the browser (`http` and `https` only). A
 program may set the clipboard with OSC 52 and may not read it.
 
 The core notifies over D-Bus when an agent starts to wait for the Operator,
-with a sound, and when its turn ends, without one, unless the window has the
-focus on that session. A state must hold for a second to be told. A click on
-the notification opens the session, and the notification goes when the session
-is looked at or goes on.
+with a sound, and when its turn ends or a result waits (see Results that wait),
+without one, unless the window has the focus on that session. A state must hold
+for a second to be told. A click on the notification opens the session, and the
+notification goes when the session is looked at or goes on.
 
 The main instance's folders are named `booster`, another instance's
 `booster-<instance>`. The core's socket, `core.json` (its TCP address and
@@ -506,6 +507,51 @@ restart; a close that waits is not kept. When the program ends before they were
 delivered, a notification says how many there were and how the first one
 starts.
 
+### Results that wait
+
+kalfa types nothing into a session that the Operator talks to. The result of a
+worker, or of a request, waits and comes as background with the Operator's next
+prompt there. kalfa tells the core of it when the work ends, so that the
+Operator learns that it waits:
+
+```sh
+booster result -agent shop -session 1a2b3c4d 'Task fix-cart closed by its worker'
+```
+
+`-agent` (required) is the kalfa Agent whose work ended, and `-session` the
+`BOOSTER_SESSION_ID` of the session that started the work. The text says what
+ended; `-` reads it from stdin. It is kept as one line of at most 300
+characters: each run of blank space becomes one space, and a longer text is cut.
+The result waits for that session while an agent lives in it, else for the
+Agent's main session, the live one or the next one that starts. So a session
+that has ended is no fault, and neither is a call without one. Who gets it is
+worked out anew each time, as kalfa does it. Like `booster prompt`, the command
+reaches the core that runs the calling session. It prints nothing when the core
+took the result.
+
+| Status | Meaning |
+|---|---|
+| 0 | The core keeps the result |
+| 1 | It does not, and stderr says why: no core runs, or the core refused the Agent's name or an empty text |
+| 2 | The command line is wrong; a booster older than the command answers 2 as well (`unknown command`) |
+
+The notification names the text and comes also with no window open. There is one
+for each session that results wait for, with their number and the last text, and
+it stands beside that session's own notifications. It stays until the Operator
+looks at the session, and a click opens it; for an Agent with no main session,
+the click starts one. The Agents tree marks the Agent's header, and the row of a
+session that is not the main one, until the same moment. In the session, the bar
+over it says that a result waits until the next prompt begins a turn. `/clear`
+and a turn that the end of a background task begins leave it there, since kalfa
+gives no result with them.
+
+The core keeps what waits in `results.json` in its state folder, with the
+session in which the Operator saw it. After a core restart the notifications of
+those not seen come again. When a session ends, its results wait for the Agent's
+main session and count as not seen. One that no prompt brought in 30 days is
+dropped, as in kalfa. The feed has them as `results`, `POST /api/results` takes
+one (`agent`, `session`, `text`), and the core's log has none of the text.
+
 ## The code
 
 | Path | What it holds |
@@ -517,8 +563,9 @@ starts.
 | `internal/files` | A checkout's files for the code room: a folder's entries with git's ignored marks, a file's text with its version, a save only over that version, and the watch of the folders the window shows |
 | `internal/changes` | What changed in a checkout since its base (its merge base with the main branch, or HEAD in the main checkout), untracked files included, with each file's counts and its text at the base; the tracker that reads it again for the window that shows the checkout |
 | `internal/gitcli` | Runs git for the core, which only reads: cut off from the core's own git variables, and without optional locks |
-| `internal/feed` | What is open now, the Projects and the sessions in them, pushed at each change |
+| `internal/feed` | What is open now, the Projects, the sessions in them and the results that wait, pushed at each change |
 | `internal/attention` | What the Operator is told, and when |
+| `internal/results` | The results of the kalfa Agents' work that wait for a session's next prompt, and for which session each one waits |
 | `internal/desktop` | The desktop notifications, over D-Bus |
 | `internal/board` | The Board: kalfa's answers kept per Project, joined with the worktrees and the live sessions; the Agents with their sessions and threads, and the Agents tree by who started what |
 | `internal/kalfa` | Runs kalfa and reads its JSON |
