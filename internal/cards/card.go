@@ -272,11 +272,18 @@ func (c *Card) close(how Closed) {
 	c.Column, c.Closed, c.SentBack = Done, &how, nil
 }
 
+// Back is how the Operator takes a closed card back.
+type Back struct {
+	// Mark says that the close was a slip, as an Undo takes it back: what an
+	// agent found waits for the Operator again. Without it the mark was wrong.
+	Mark bool `json:"mark"`
+}
+
 // putBack makes a closed card an open one of Inbox: what the Operator puts back
-// is theirs to say yes to again, and a mark that closed it was wrong.
-func (c *Card) putBack() {
+// is theirs to say yes to again.
+func (c *Card) putBack(b Back) {
 	c.Column, c.Closed, c.Archived, c.Approved = Inbox, nil, nil, nil
-	if c.Mark != nil {
+	if c.Mark != nil && !b.Mark {
 		c.refuseMark()
 	}
 }

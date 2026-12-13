@@ -103,7 +103,7 @@ func TestACardFromReadyToItsTask(t *testing.T) {
 // TestMergeAndTopicOverHTTP: what the window calls and gets, and that an agent
 // gets none of it.
 func TestMergeAndTopicOverHTTP(t *testing.T) {
-	p, _, _ := notesCore(t)
+	p, _, _ := cardsCore(t)
 	a := addCard(t, p, addCardRequest{Project: "app", Text: "one"})
 	b := addCard(t, p, addCardRequest{Project: "app", Text: "two"})
 	merge := mergeRequest{Cards: []string{a.ID, b.ID}, Plan: true}

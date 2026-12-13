@@ -1,4 +1,4 @@
-import { Box, Braces, FileCode, NotebookPen, Search, Settings2, SquareFunction, Variable, Zap } from "lucide-react";
+import { Box, Braces, FileCode, Search, Settings2, SquareFunction, SquareKanban, Variable, Zap } from "lucide-react";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { FoundSymbol } from "./codeRoom";
 import type { OutputFound } from "./core";
@@ -85,7 +85,7 @@ interface Props {
   onDismiss(): void;
 }
 
-/** Search Everywhere: the Projects, the current Project's files, the sessions, the notes, the settings, the actions and what the sessions said. */
+/** Search Everywhere: the Projects, the current Project's files, the sessions, the cards, the settings, the actions and what the sessions said. */
 export function SearchEverywhere({ sources, files, symbols, output, now, onChoose, onDismiss }: Props) {
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<Scope>("all");
@@ -202,7 +202,7 @@ export function SearchEverywhere({ sources, files, symbols, output, now, onChoos
 function placeholderOf(scope: Scope, symbolsOf: string, project: string | undefined): string {
   if (scope === "symbols") return `Symbols of ${symbolsOf}`;
   if (scope === "output") return "What an agent said or was told";
-  return project === undefined ? "Projects, sessions, notes, settings, actions" : `Projects, files of ${project}, sessions, notes, settings, actions`;
+  return project === undefined ? "Projects, sessions, cards, settings, actions" : `Projects, files of ${project}, sessions, cards, settings, actions`;
 }
 
 /** What a row shows: its name and where it is; a hit of Output also what was said, on a second line. */
@@ -268,8 +268,8 @@ function RowMark({ row }: { row: Row }) {
       return <FileCode />;
     case "symbol":
       return <SymbolIcon kind={row.symbol.kind} />;
-    case "note":
-      return <NotebookPen />;
+    case "card":
+      return <SquareKanban />;
     case "setting":
       return <Settings2 />;
     case "action":

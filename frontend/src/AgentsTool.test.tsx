@@ -34,7 +34,7 @@ type More = { live?: Session[]; finished?: FinishedSession[]; results?: WaitingR
 const html = (...of: Parameters<typeof tool>) => renderToStaticMarkup(tool(...of));
 const tool = (t: AgentsTree | null, folded: string[] = [], current: string | null = null, error = "", more: More = {}) => (
   <AgentsTool
-    frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live, more.finished)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} openNotes={2} onPlace={nothing} current={current} folded={new Set(folded)} onFolded={nothing}
+    frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live, more.finished)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} forYou={2} onPlace={nothing} current={current} folded={new Set(folded)} onFolded={nothing}
     wantsKeys={false} onKeysTaken={nothing} onLeave={nothing} onSession={nothing} onFinished={nothing} onTakeAway={nothing} onOpenAgent={nothing} opening={new Set(more.opening)}
     renaming={more.renaming ?? null} onRenamed={nothing} onMenu={nothing} onFinishedMenu={nothing} onRepository={nothing} onProjects={nothing} onRefresh={nothing}
   />

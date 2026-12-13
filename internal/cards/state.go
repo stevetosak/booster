@@ -94,7 +94,7 @@ func (s *state) remove(id string) error {
 }
 
 // putBack takes a closed card out of Done or the archive, into Inbox.
-func (s *state) putBack(id string) error {
+func (s *state) putBack(id string, b Back) error {
 	c, err := s.card(id)
 	if err != nil {
 		return err
@@ -102,7 +102,7 @@ func (s *state) putBack(id string) error {
 	if c.Closed == nil {
 		return fmt.Errorf("%w: it is open", ErrInvalid)
 	}
-	c.putBack()
+	c.putBack(b)
 	if i := indexOf(s.archive, id); i >= 0 {
 		s.add(s.archive[i])
 		s.archive = slices.Delete(s.archive, i, i+1)

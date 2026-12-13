@@ -1,22 +1,23 @@
 /**
  * What Search Everywhere lists: the Projects, the current Project's files and
- * symbols, the sessions, the notes, the settings and the window's actions,
+ * symbols, the sessions, the cards, the settings and the window's actions,
  * matched against the query and cut into sections; and what the sessions said,
  * which the core finds. No DOM, no React.
  */
 
 import type { WindowAction } from "./actions";
+import { passes } from "./board";
+import { columnTitle, movedAt, nameOf } from "./cards";
 import { dayTime } from "./overview";
 import type { FoundSymbol } from "./codeRoom";
-import type { Note, OutputFound, OutputHit, Session } from "./core";
+import type { Card, OutputFound, OutputHit, Session } from "./core";
 import type { Command } from "./keys";
 import { fileFields, matchItems, type Fields, type Marks, type Mode } from "./match";
 import { groupSummary, sessionState, tabTitle, type Group } from "./model";
-import { closedAt } from "./notes";
 import type { SettingDef } from "./settingDefs";
 import { turnText } from "./transcriptText";
 
-export type Scope = "all" | "projects" | "files" | "symbols" | "sessions" | "notes" | "settings" | "actions" | "output";
+export type Scope = "all" | "projects" | "files" | "symbols" | "sessions" | "cards" | "settings" | "actions" | "output";
 
 export const scopeNames: Record<Scope, string> = {
   all: "All",
@@ -24,7 +25,7 @@ export const scopeNames: Record<Scope, string> = {
   files: "Files",
   symbols: "Symbols",
   sessions: "Sessions",
-  notes: "Notes",
+  cards: "Cards",
   settings: "Settings",
   actions: "Actions",
   output: "Output",
@@ -32,7 +33,7 @@ export const scopeNames: Record<Scope, string> = {
 
 /** The scopes in their order; Files and Symbols only with a Project. */
 export function scopesOf(project: boolean): Scope[] {
-  return (["all", "projects", "files", "symbols", "sessions", "notes", "settings", "actions", "output"] as Scope[]).filter((s) => project || (s !== "files" && s !== "symbols"));
+  return (["all", "projects", "files", "symbols", "sessions", "cards", "settings", "actions", "output"] as Scope[]).filter((s) => project || (s !== "files" && s !== "symbols"));
 }
 
 /**
@@ -40,7 +41,7 @@ export function scopesOf(project: boolean): Scope[] {
  * Symbols ask the language servers, which start for them, and Output reads
  * every transcript of the place: only their own scope shows them.
  */
-const inAll: Record<Exclude<Scope, "all" | "symbols" | "output">, number> = { projects: 4, files: 8, sessions: 5, notes: 4, settings: 4, actions: 4 };
+const inAll: Record<Exclude<Scope, "all" | "symbols" | "output">, number> = { projects: 4, files: 8, sessions: 5, cards: 4, settings: 4, actions: 4 };
 const many = 200;
 
 interface Base {
@@ -60,7 +61,7 @@ export type Row = Base &
     | { kind: "file"; path: string }
     | { kind: "symbol"; symbol: FoundSymbol }
     | { kind: "session"; session: string; state: string }
-    | { kind: "note"; note: Note }
+    | { kind: "card"; card: Card }
     | { kind: "setting"; setting: SettingHit }
     | { kind: "action"; command: Command }
     /** A turn of a session's transcript that holds the query; state is the session's. */
@@ -85,7 +86,8 @@ export interface Section {
 export interface Sources {
   groups: Group[];
   sessions: Session[];
-  notes: Note[];
+  /** Those of the Board and of the archive. */
+  cards: readonly Card[];
   settings: readonly SettingHit[];
   actions: WindowAction[];
   /** The current Project's files; null on the Overview and in Folders. */
@@ -153,12 +155,18 @@ export function sectionsOf(src: Sources, query: string, scope: Scope, now = new 
       where: [projectOf(s), said[sessionState(s)]].filter(Boolean).join(", "),
     })),
   );
-  add("notes", "Notes", () =>
-    rows(src.notes, "notes", (n) => ({ label: firstLine(n.text), description: n.project }), (n) => ({
-      ...base, kind: "note", id: `note:${n.id}`, note: n, project: n.project, label: firstLine(n.text),
-      where: `${n.project}, ${n.sent ? "sent" : n.done ? "done" : "written"} ${dayTime(closedAt(n) || n.created, now)}`,
-    }), "words"),
-  );
+  add("cards", "Cards", () => {
+    const row = (c: Card): Row => ({
+      ...base, kind: "card", id: `card:${c.id}`, card: c, project: c.project, label: nameOf(c),
+      where: [c.project, c.archived ? "archive" : columnTitle(c.column), dayTime(movedAt(c), now)].filter(Boolean).join(", "),
+    });
+    const lately = [...src.cards].sort((a, b) => Date.parse(movedAt(b)) - Date.parse(movedAt(a)));
+    const named = rows(lately, "cards", (c) => ({ label: nameOf(c), description: c.project }), row, "words");
+    // An agent may have named it: the Operator's own words find it too, after those that match by name.
+    const ids = new Set(named.map((r) => r.id));
+    const said = query.trim() ? lately.filter((c) => !ids.has(`card:${c.id}`) && passes(c, { project: "", query }, [])).map(row) : [];
+    return [...named, ...said].slice(0, limit("cards"));
+  });
   // The settings show once something is typed, as the files do: they are few, but not what an empty field is for.
   if (query.trim() || scope === "settings") {
     add("settings", "Settings", () =>
@@ -188,11 +196,4 @@ export function listKey(ev: { key: string; shiftKey: boolean; ctrlKey: boolean; 
   if (ev.key === "Enter") return selected ? { open: selected } : null;
   if (ev.key !== "Tab" || ev.ctrlKey || ev.altKey) return null;
   return { scope: scopes[(scopes.indexOf(scope) + (ev.shiftKey ? scopes.length - 1 : 1)) % scopes.length] };
-}
-
-/** A note's first line that says something, on one line, at most 100 characters. */
-export function firstLine(text: string): string {
-  const line = text.split("\n").find((l) => l.trim()) ?? "";
-  const one = line.replace(/\s+/g, " ").trim();
-  return one.length > 100 ? `${one.slice(0, 99)}…` : one;
 }
