@@ -197,6 +197,7 @@ export interface CardMark {
   kind: "duplicate" | "built";
   /** The card that stays, for a duplicate. */
   of?: string;
+  /** Empty where the other card is of another Project: the words could be of that one. */
   reason: string;
   proof?: string;
 }
@@ -250,8 +251,8 @@ export interface CardWork {
 
 /** What became of the yes to a card of Ready, while it has no Task. */
 export interface CardStart {
-  /** An agent has it, it waits in a session for its turn, it comes after other cards, it waits for another card, or no session could get it. */
-  state: "given" | "queued" | "line" | "waits" | "failed";
+  /** An agent has it, it waits in a session for its turn, it comes after other cards, it waits for another card, no session could get it, or it is another machine's to start. */
+  state: "given" | "queued" | "line" | "waits" | "failed" | "elsewhere";
   /** The session that got it, with its title then, and when; ended when it lives no more. */
   session?: { id: string; title: string };
   at?: string;
@@ -264,6 +265,8 @@ export interface CardStart {
   since?: string;
   /** Why it waits, or why no session could get it. */
   reason?: string;
+  /** The name of the other machine that starts it; none where no machine does. */
+  machine?: string;
 }
 
 /** An idea of the Operator's, from the first note to what came of it. */
@@ -288,6 +291,10 @@ export interface Card {
   closed?: CardClosed;
   /** When it left Done for the archive. */
   archived?: string;
+  /** No sort has read it. */
+  fresh?: boolean;
+  /** Its file goes to the Operator's other machines, with its Project. */
+  shared?: boolean;
   /** booster made it from a Task that no card is tied to; it takes no change. */
   made?: boolean;
   work?: CardWork;
@@ -302,11 +309,13 @@ export interface Topic {
   name: string;
   about?: string;
   yours?: ("name" | "about")[];
+  /** Which cards it may have: those that go to the Operator's other machines, or those that stay here; any while it has none. */
+  of?: "shared" | "local";
 }
 
 /** Where the sort of Inbox stands. */
 export interface SortState {
-  /** What was written after it is new. */
+  /** When the last one read the cards. */
   last?: string;
   /** When the next one starts by itself. */
   next?: string;
@@ -323,6 +332,18 @@ export interface CardPlace {
   /** A topic's id; "" for none. */
   topic?: string;
   later?: boolean;
+}
+
+/** The text of cards that a change would bring to the Operator's other machines for the first time. */
+export interface Share {
+  /** The Project that they go to. */
+  project: string;
+  /** Each card by its name, with all that its file will say. */
+  cards: { name: string; says: { name: string; text: string }[] }[];
+  /** What stays on this machine, in words. */
+  leftOut: string[] | null;
+  /** The yes to this text and to no other one, for the call that makes the change. */
+  yes: string;
 }
 
 /** What the Operator changes of a card; what is left out stays. */
@@ -356,6 +377,8 @@ export interface Feed {
   /** The cards of the Board, in its order; the archive is apart. None from a core older than them, as the topics and the sort. */
   cards?: Card[];
   topics?: Topic[];
+  /** What the Operator should know of where the cards lie, with no word of a card. */
+  cardProblems?: string[];
   sort?: SortState;
   /** The repositories of kalfa's Agents that no Project has. None from a core older than them. */
   offers?: Offer[];
@@ -814,6 +837,26 @@ export class CoreError extends Error {
   }
 }
 
+/** The core did not make a change of cards, since text would go to the Operator's other machines: only their yes to that text makes it. */
+export class ShareError extends CoreError {
+  constructor(
+    message: string,
+    readonly share: Share,
+  ) {
+    super(message, 409);
+  }
+}
+
+/** The error of an answer that is none of success. */
+async function faultOf(res: Response, call: string): Promise<CoreError> {
+  const text = (await res.text()).trim();
+  if (res.headers.get("Content-Type")?.startsWith("application/json")) {
+    const { error, share } = JSON.parse(text) as { error: string; share?: Share };
+    return share ? new ShareError(error, share) : new CoreError(error, res.status);
+  }
+  return new CoreError(text || `${call}: ${res.status}`, res.status);
+}
+
 /** Where the core listens and the token it takes; a new core has new ones. */
 export interface Address {
   base: string;
@@ -890,17 +933,19 @@ export class Core {
     return this.call("DELETE", `/api/finished/${id}`);
   }
 
-  /** Writes a note: a card of Inbox, with the Operator's title when they gave one. */
-  addCard(card: { project: string; title?: string; text: string; context: string }): Promise<Card> {
+  /** Writes a note: a card of Inbox, with the Operator's title when they gave one. The context is what the window showed, of the Project of. */
+  addCard(card: { project: string; title?: string; text: string; context: string; of: string }): Promise<Card> {
     return this.call("POST", "/api/cards", card);
   }
 
-  editCard(id: string, edit: CardEdit): Promise<Card> {
-    return this.call("PUT", cardPath(id), edit);
+  /** Changes a card. A ShareError when that would bring text to the Operator's other machines; share is then their yes to it. */
+  editCard(id: string, edit: CardEdit, share?: string): Promise<Card> {
+    return this.call("PUT", cardPath(id), { ...edit, share });
   }
 
-  placeCard(id: string, place: CardPlace): Promise<Card> {
-    return this.call("POST", cardPath(id, "place"), place);
+  /** Puts a card in its place; a ShareError as editCard. */
+  placeCard(id: string, place: CardPlace, share?: string): Promise<Card> {
+    return this.call("POST", cardPath(id, "place"), { ...place, share });
   }
 
   /** Closes a card: by hand, as what an agent marked it, or with the result that shows. */
@@ -953,8 +998,9 @@ export class Core {
     return this.call("POST", "/api/cards/start", { cards, kind, dir, size });
   }
 
-  addTopic(name: string): Promise<Topic> {
-    return this.call("POST", "/api/topics", { name });
+  /** Makes a topic that can have the card. */
+  addTopic(name: string, card: string): Promise<Topic> {
+    return this.call("POST", "/api/topics", { name, card });
   }
 
   renameTopic(id: string, name: string): Promise<Topic> {
@@ -1181,7 +1227,7 @@ export class Core {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     if (!res.ok) {
-      throw new CoreError((await res.text()).trim() || `${method} ${path}: ${res.status}`, res.status);
+      throw await faultOf(res, `${method} ${path}`);
     }
     return (await res.json()) as T;
   }

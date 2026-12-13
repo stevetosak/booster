@@ -14,6 +14,10 @@
 .board-chips button[aria-pressed="true"] { background: var(--color-paper-4); color: var(--color-ink); }
 .board-chips .count { color: var(--color-muted); font-variant-numeric: tabular-nums; }
 .board-chips svg { width: 13px; height: 13px; }
+.board-trouble { flex: none; }
+.board-problems { width: min(420px, calc(100vw - 2 * var(--space-lg))); max-height: 60dvh; overflow-y: auto; padding: var(--space-sm); user-select: text; }
+.board-problems h3 { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); }
+.board-problems li { margin-top: var(--space-xs); color: var(--color-ink-2); overflow-wrap: anywhere; }
 
 .board-area { container: board / inline-size; flex: 1; min-width: 0; min-height: 0; }
 

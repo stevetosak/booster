@@ -1,4 +1,4 @@
-import { ArrowRight, Folder, Hourglass, Search, SendHorizontal, SquarePlus, X } from "lucide-react";
+import { ArrowRight, CircleAlert, Folder, Hourglass, Search, SendHorizontal, SquarePlus, X } from "lucide-react";
 import { useCallback, useMemo, useRef, type KeyboardEvent, type MouseEvent } from "react";
 import { archiveGroup, chips, doneGroups, inboxGroups, isOpen, rowKey, shelfGroup, stopsOf, type CardGroup } from "./board";
 import { beside, isArrow, type Arrow, type Box } from "./boardNav";
@@ -10,6 +10,7 @@ import { useNow } from "./clock";
 import type { Session } from "./core";
 import { takeKey } from "./input";
 import { hasClickModifier, keyOf } from "./keys";
+import { plural } from "./overview";
 import type { Point } from "./popup";
 import { onScreen, type BoardWays } from "./useBoard";
 import { useCardDrag } from "./useCardDrag";
@@ -23,6 +24,7 @@ interface Props {
   covered: boolean;
   onNew(): void;
   onProjects(projects: readonly string[], at: Point): void;
+  onProblems(at: Point): void;
 }
 
 /** How often the ages on the cards are read again, in ms: they count minutes. */
@@ -37,7 +39,7 @@ const stops = "[data-key]";
  * and the handlers are here: a click or Enter opens a card, a drag, the menu
  * and the keys move one.
  */
-export function BoardPage({ board, sessions, home, covered, onNew, onProjects }: Props) {
+export function BoardPage({ board, sessions, home, covered, onNew, onProjects, onProblems }: Props) {
   const { state, source, root } = board;
   const now = useNow(ageEvery);
   const drag = useCardDrag(board);
@@ -189,6 +191,21 @@ export function BoardPage({ board, sessions, home, covered, onNew, onProjects }:
           <input type="text" value={state.query} placeholder="Type to filter the cards" autoComplete="off" spellCheck={false} onChange={(ev) => board.change({ do: "narrow", query: ev.target.value })} />
         </label>
         <Chips all={all} each={each} project={state.project} onChoose={(project) => board.change({ do: "narrow", project })} onRest={onProjects} />
+        {source.problems.length > 0 && (
+          <button
+            className="icon-btn board-trouble"
+            type="button"
+            title={`${plural(source.problems.length, "thing", "things")} to know of where the cards lie`}
+            aria-haspopup="dialog"
+            onClick={(ev) => {
+              const r = ev.currentTarget.getBoundingClientRect();
+              onProblems({ x: r.left, y: r.bottom + 4 });
+            }}
+          >
+            <CircleAlert />
+            <span className="visually-hidden">Where the cards lie</span>
+          </button>
+        )}
       </div>
       <div className="board-area">
         <div className="board-cols">

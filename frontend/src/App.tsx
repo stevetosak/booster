@@ -201,7 +201,7 @@ export function App() {
   }, [keepDraft]);
   const cardSource = useMemo(() => boardSource(ui.feed, ui.group), [ui.feed, ui.group]);
   const measure = useCallback(() => pool.current!.measure(), []);
-  const board = useBoard({ core, state: ui.board, source: cardSource, dispatch, size: measure, onTakenBack: takenBack });
+  const board = useBoard({ core, state: ui.board, source: cardSource, dispatch, size: measure, asks: ui.dialog?.kind === "share", onTakenBack: takenBack });
   const searches = ui.dialog?.kind === "everywhere";
   const { readArchive } = board;
   useEffect(() => {
@@ -602,7 +602,7 @@ export function App() {
     const file = place && path ? { path, dir: place.dir } : undefined;
     if (!isWritten(draft.current!)) {
       const about = (ui.view === "board" && ui.board.project) || ui.group;
-      keepDraft({ ...noDraft, project: projectFor(about, stored(noteProjectKey), ui.feed?.projects ?? []), context: contextOf(ui.view, shownSession(ui), params.home, file) });
+      keepDraft({ ...noDraft, project: projectFor(about, stored(noteProjectKey), ui.feed?.projects ?? []), context: contextOf(ui.view, shownSession(ui), params.home, file), of: (file ? place?.project : shownSession(ui)?.project) ?? "" });
     }
     dispatch({ type: "dialog", dialog: { kind: "note" } });
   }, [ui, code, keepDraft]);
@@ -1227,7 +1227,7 @@ export function App() {
         const turn = thread?.turns[i];
         if (!thread || !turn) return;
         const n = noteOf(thread, turn, shortDir(at.dir, params.home));
-        const kept = core.addCard({ project: at.project, text: n.text, context: n.context });
+        const kept = core.addCard({ project: at.project, text: n.text, context: n.context, of: at.project });
         attempt(kept);
         await kept;
         setAskKept((s) => new Set(s).add(turnKey(thread, i)));
@@ -1301,7 +1301,7 @@ export function App() {
                   onReadAgain={readTree}
                 />
               )}
-              {onBoard && ui.feed && <BoardPage board={board} sessions={sessions} home={params.home} covered={dialog !== null} onNew={openNote} onProjects={(projects, at) => dispatch({ type: "dialog", dialog: { kind: "boardProjects", projects, ...at } })} />}
+              {onBoard && ui.feed && <BoardPage board={board} sessions={sessions} home={params.home} covered={dialog !== null} onNew={openNote} onProjects={(projects, at) => dispatch({ type: "dialog", dialog: { kind: "boardProjects", projects, ...at } })} onProblems={(at) => dispatch({ type: "dialog", dialog: { kind: "cardProblems", ...at } })} />}
               {onSettings && config.file && (
                 <SettingsFile
                   file={config.file}

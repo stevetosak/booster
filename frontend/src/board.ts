@@ -13,6 +13,8 @@ export interface BoardSource {
   /** Those of the feed, in the core's order; the archive is apart. */
   cards: readonly Card[];
   topics: readonly Topic[];
+  /** What is wrong with where the cards lie. */
+  problems: readonly string[];
   sort: SortState;
   /** The Projects' names in the Operator's order. */
   projects: readonly string[];
@@ -72,11 +74,11 @@ const written = (c: Card) => Date.parse(newestNote(c)?.written ?? "") || 0;
 export const topicGroup = (topic: string) => `topic:${topic}`;
 
 /** The group that a card of Inbox stands in: a mark waits for a yes first, and what the Operator placed is never new. */
-export function groupOf(c: Card, src: Pick<BoardSource, "topics" | "sort">): string {
+export function groupOf(c: Card, src: Pick<BoardSource, "topics">): string {
   if (c.mark) return "close";
   if (c.later) return "later";
   if (topicOf(c, src.topics)) return topicGroup(c.topic!);
-  return !c.yours?.includes("place") && written(c) > (Date.parse(src.sort.last ?? "") || 0) ? "new" : "alone";
+  return c.fresh && !c.yours?.includes("place") ? "new" : "alone";
 }
 
 /** Inbox from top to foot: New, the topics and the cards that stand alone with the newest note first, To close, Later. A group with no card that passes the filter is not there. */
@@ -339,7 +341,7 @@ export function stopsOf(src: BoardSource, state: BoardState, archive: readonly C
   ];
 }
 
-/** Where cards of Inbox can go: the topics, on their own, and Later; not where all of them stand. */
+/** Where cards of Inbox can go: the topics that take all of them, on their own, and Later; not where all of them stand. */
 export interface Destination {
   /** A topic's id, "later" or "alone"; "" for a new topic. */
   to: string;
@@ -348,18 +350,23 @@ export interface Destination {
   count?: number;
 }
 
+/** Whether a topic may have a card: one has cards that go to the Operator's other machines, or cards that stay here. */
+export const takes = (t: Topic, c: Card) => !t.of || (t.of === "shared") === !!c.shared;
+
 export function destinations(ids: readonly string[], query: string, src: BoardSource): Destination[] {
   const cards = src.cards.filter((c) => ids.includes(c.id));
   const here = (group: string) => cards.length > 0 && cards.every((c) => groupOf(c, src) === group);
   const count = (t: Topic) => src.cards.filter((c) => c.column === "inbox" && groupOf(c, src) === topicGroup(t.id)).length;
   const all = [
-    ...src.topics.map((t) => ({ group: topicGroup(t.id), to: t.id, name: t.name, count: count(t) })),
+    ...src.topics.filter((t) => cards.every((c) => takes(t, c))).map((t) => ({ group: topicGroup(t.id), to: t.id, name: t.name, count: count(t) })),
     { group: "alone", to: "alone", name: "On its own", count: undefined },
     { group: "later", to: "later", name: "Later", count: undefined },
   ];
   const typed = query.trim();
   const found = all.filter((d) => !here(d.group) && d.name.toLowerCase().includes(typed.toLowerCase()));
-  const made = typed && !all.some((d) => d.name.toLowerCase() === typed.toLowerCase()) ? [{ to: "", name: typed }] : [];
+  // Also a topic that takes only some of the cards has its name.
+  const names = [...all, ...src.topics.filter((t) => cards.some((c) => takes(t, c)))].map((d) => d.name.toLowerCase());
+  const made = typed && !names.includes(typed.toLowerCase()) ? [{ to: "", name: typed }] : [];
   return [...found.map(({ to, name, count }) => ({ to, name, ...(count === undefined ? {} : { count }) })), ...made];
 }
 

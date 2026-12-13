@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from "react";
-import { archiveGroup, groupOf, inColumn, isOpen, nextTo, rowKey, topicGroup, type BoardChange, type BoardSource, type BoardState, type CardGroup, type Destination } from "./board";
-import { beforeWork, cardsText, fixedWhy, mayGo, mayPlace, quoted, startSession } from "./cards";
+import { archiveGroup, groupOf, inColumn, isOpen, nextTo, rowKey, takes, topicGroup, type BoardChange, type BoardSource, type BoardState, type CardGroup, type Destination } from "./board";
+import { beforeWork, cardsText, fixedWhy, mayGo, mayPlace, quoted, startSession, startsElsewhere } from "./cards";
 import type { CardCommand, GroupCommand } from "./cardCommands";
 import { stepsBack } from "./cardUndo";
-import type { Card, CardEdit, Column, Core, Size, Topic } from "./core";
+import type { Card, CardEdit, CardPlace, Column, Core, Share, Size, Topic } from "./core";
 import { plural } from "./overview";
 import type { Point } from "./popup";
+import { KeptHere } from "./share";
 import type { Action, Dialog } from "./ui";
+import { useShareQuestion } from "./useShareQuestion";
 
 /** A few words at the foot of the window about what a command did. */
 export interface Word {
@@ -21,6 +23,8 @@ export interface NewNote {
   title: string;
   text: string;
   context: string;
+  /** The Project that the window showed; "" for none, or for several. */
+  of: string;
 }
 
 interface Parts {
@@ -30,6 +34,8 @@ interface Parts {
   dispatch(action: Action): void;
   /** The size of a terminal here, for a session that starts to get a card's words. */
   size(): Size;
+  /** The question whether text goes to the Operator's other machines is on the screen. */
+  asks: boolean;
   /** Gives a note that was taken back to the note box again. */
   onTakenBack(note: NewNote): void;
 }
@@ -60,6 +66,8 @@ export interface BoardWays {
   rename(name: string | null): void;
   confirm(cards: readonly Card[]): void;
   remove(card: Card): void;
+  /** Answers whether the text that the dialog shows goes to the Operator's other machines. */
+  answerShare(yes: boolean): void;
   add(note: NewNote): Promise<void>;
   /** Takes the last command back; false when there is none. */
   undo(): boolean;
@@ -95,7 +103,7 @@ const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const noCards: ReadonlySet<string> = new Set();
 
 /** The Board's commands: each calls the core, says what it did and can be taken back; the feed then shows it. */
-export function useBoard({ core, state, source, dispatch, size, onTakenBack }: Parts): BoardWays {
+export function useBoard({ core, state, source, dispatch, size, asks, onTakenBack }: Parts): BoardWays {
   const [archive, setArchive] = useState<readonly Card[] | null>(null);
   const [word, setWord] = useState<Word | null>(null);
   const [renames, setRenames] = useState<string | null>(null);
@@ -114,6 +122,16 @@ export function useBoard({ core, state, source, dispatch, size, onTakenBack }: P
 
   const change = useCallback((c: BoardChange) => dispatch({ type: "board", change: c }), [dispatch]);
   const dialog = useCallback((d: Dialog | null) => dispatch({ type: "dialog", dialog: d }), [dispatch]);
+
+  const { asked, answer } = useShareQuestion(useCallback((share: Share) => dialog({ kind: "share", share }), [dialog]), asks);
+  const answerShare = useCallback(
+    (yes: boolean) => {
+      answer(yes);
+      dialog(null);
+    },
+    [answer, dialog],
+  );
+  const put = useCallback((card: string, place: CardPlace) => asked((yes) => core.placeCard(card, place, yes)), [core, asked]);
 
   const readArchive = useCallback(() => void core.archivedCards().then(setArchive, () => setArchive((a) => a ?? [])), [core]);
   // The archive is read while something shows it: its own group, or a duplicate of one of its cards.
@@ -198,7 +216,7 @@ export function useBoard({ core, state, source, dispatch, size, onTakenBack }: P
       if (done.length > 0) {
         const was = list.slice(0, done.length);
         keepUndo(async () => {
-          for (const s of stepsBack(was, done, ready)) await ("place" in s ? core.placeCard(s.card, s.place) : core.putCardBack(s.card, true));
+          for (const s of stepsBack(was, done, ready)) await ("place" in s ? put(s.card, s.place) : core.putCardBack(s.card, true));
           await after.undone?.();
           goTo(was[0].id, byKeys.current);
           land(was.map((c) => c.id));
@@ -207,7 +225,7 @@ export function useBoard({ core, state, source, dispatch, size, onTakenBack }: P
       }
       say(fault || text(done), done.length > 0);
     },
-    [core, change, goTo, land, say, keepUndo, byKeys],
+    [core, put, change, goTo, land, say, keepUndo, byKeys],
   );
 
   const cardsOf = useCallback((ids: readonly string[]) => ids.flatMap((id) => now.current.source.cards.filter((c) => c.id === id)), []);
@@ -229,9 +247,9 @@ export function useBoard({ core, state, source, dispatch, size, onTakenBack }: P
       const one = list.length === 1;
       switch (to) {
         case "ready":
-          return void changeCards(list, (c) => core.placeCard(c.id, { column: "ready", ...(before === undefined ? {} : { before }) }), () => (one ? `${quoted(list[0])} is Ready: an agent starts it now.` : `${list.length} cards are Ready: an agent starts them now.`));
+          return void changeCards(list, (c) => put(c.id, { column: "ready", ...(before === undefined ? {} : { before }) }), () => (one ? `${quoted(list[0])} is Ready: an agent starts it now.` : `${list.length} cards are Ready: an agent starts them now.`));
         case "inbox":
-          return void changeCards(list, (c) => core.placeCard(c.id, { column: "inbox" }), () => (one ? `${quoted(list[0])} is back in Inbox: no agent starts it.` : `${list.length} cards are back in Inbox.`), { reveals: true });
+          return void changeCards(list, (c) => put(c.id, { column: "inbox" }), () => (one ? `${quoted(list[0])} is back in Inbox: no agent starts it.` : `${list.length} cards are back in Inbox.`), { reveals: true });
         case "done": {
           const marked = list.filter((c) => c.mark);
           if (marked.length > 0) return confirm(marked);
@@ -239,7 +257,7 @@ export function useBoard({ core, state, source, dispatch, size, onTakenBack }: P
         }
       }
     },
-    [core, cardsOf, changeCards, confirm],
+    [core, put, cardsOf, changeCards, confirm],
   );
 
   const place = useCallback(
@@ -248,21 +266,29 @@ export function useBoard({ core, state, source, dispatch, size, onTakenBack }: P
       if (list.length === 0) return;
       const { state } = now.current;
       const group = to.to === "later" ? "later" : to.to && to.to !== "alone" ? topicGroup(to.to) : undefined;
-      let made: Topic | undefined;
+      /** A new topic, or one of that name for the cards that go to the other machines and one for those that stay. */
+      const made: Topic[] = [];
+      const topicFor = async (c: Card) => {
+        if (to.to) return to.to;
+        const fits = made.find((t) => takes(t, c));
+        if (fits) return fits.id;
+        const topic = await core.addTopic(to.name, c.id);
+        made.push({ ...topic, of: c.shared ? "shared" : "local" });
+        return topic.id;
+      };
       const call = async (c: Card) => {
-        if (to.to === "later") return core.placeCard(c.id, { later: true });
-        if (to.to === "alone") return core.placeCard(c.id, { topic: "" });
-        if (!to.to) made ??= await core.addTopic(to.name);
-        return core.placeCard(c.id, { topic: made?.id ?? to.to });
+        if (to.to === "later") return put(c.id, { later: true });
+        if (to.to === "alone") return put(c.id, { topic: "" });
+        return put(c.id, { topic: await topicFor(c) });
       };
       const many = list.length > 1;
       const where = to.to === "alone" ? `on ${many ? "their" : "its"} own` : `in ${to.to === "later" ? "Later" : `“${to.name}”`}`;
       void changeCards(list, call, () => `${many ? `${list.length} cards are` : `${quoted(list[0])} is`} ${where} now. The agent leaves ${many ? "them" : "it"} there.`, {
         ...(group && !isOpen(group, state) ? { lands: group } : {}),
-        undone: async () => made && core.deleteTopic(made.id),
+        undone: () => Promise.all(made.map((t) => core.deleteTopic(t.id))),
       });
     },
-    [core, cardsOf, changeCards],
+    [core, put, cardsOf, changeCards],
   );
 
   const outOfLater = useCallback(
@@ -270,9 +296,9 @@ export function useBoard({ core, state, source, dispatch, size, onTakenBack }: P
       const { source } = now.current;
       const topic = source.topics.find((t) => t.id === cards[0]?.topic);
       const text = cards.length > 1 ? `${cardsText(cards.length)} are out of Later.` : `${quoted(cards[0])} is ${topic ? `back in “${topic.name}”` : "out of Later, on its own"}.`;
-      void changeCards(cards, (c) => core.placeCard(c.id, { later: false }), () => text, topic && !isOpen(topicGroup(topic.id), now.current.state) ? { lands: topicGroup(topic.id) } : {});
+      void changeCards(cards, (c) => put(c.id, { later: false }), () => text, topic && !isOpen(topicGroup(topic.id), now.current.state) ? { lands: topicGroup(topic.id) } : {});
     },
-    [core, changeCards],
+    [put, changeCards],
   );
 
   /** One step up or down in Ready. */
@@ -284,12 +310,12 @@ export function useBoard({ core, state, source, dispatch, size, onTakenBack }: P
       if (from < 0 || to < 0 || to >= ready.length) return;
       const before = by < 0 ? ready[to] : (ready[to + 1] ?? "");
       goTo(card.id, byKeys.current);
-      core.placeCard(card.id, { before }).then(
-        () => keepUndo(() => core.placeCard(card.id, { before: ready[from + 1] ?? "" })),
+      put(card.id, { before }).then(
+        () => keepUndo(() => put(card.id, { before: ready[from + 1] ?? "" })),
         (e: unknown) => say(`${quoted(card)} stays where it is: ${why(e)}`),
       );
     },
-    [core, goTo, keepUndo, say, byKeys],
+    [put, goTo, keepUndo, say, byKeys],
   );
 
   const refuseMove = useCallback((card: Card) => say(`${quoted(card)} does not move by hand. ${card.made ? "booster made it from a Task, and it goes with the Task." : fixedWhy(card)}`), [say]);
@@ -328,7 +354,7 @@ export function useBoard({ core, state, source, dispatch, size, onTakenBack }: P
           return shift(card, 1);
         case "again":
           return void core.giveCard(card.id).then(
-            () => say(`${quoted(card)} is given again.`),
+            () => say(startsElsewhere(card) ? `${quoted(card)} starts on this machine now.` : `${quoted(card)} is given again.`),
             (e: unknown) => say(`${quoted(card)} is not given again: ${why(e)}`),
           );
         case "topic":
@@ -413,12 +439,19 @@ export function useBoard({ core, state, source, dispatch, size, onTakenBack }: P
       drafts.delete(card.id);
       if (Object.keys(edit).length === 0) return;
       const was: CardEdit = Object.fromEntries(Object.keys(edit).map((k) => [k, k === "text" ? card.notes[0]?.text : (card[k as "project" | "title" | "goal" | "doneWhen"] ?? "")]));
-      core.editCard(card.id, edit).then(
-        () => keepUndo(() => core.editCard(card.id, was)),
-        (e: unknown) => say(`${quoted(card)} keeps its words: ${why(e)}`),
+      asked((yes) => core.editCard(card.id, edit, yes)).then(
+        (now) => {
+          if (edit.project === card.project) return; // it only went where its Project's cards lie
+          keepUndo(async () => {
+            await asked((yes) => core.editCard(card.id, was, yes));
+            // On its way to another Project it can have left its topic.
+            if (card.topic && now.topic !== card.topic) await put(card.id, { topic: card.topic, ...(card.later ? { later: true } : {}) });
+          });
+        },
+        (e: unknown) => say(e instanceof KeptHere ? `${quoted(card)} stays in ${card.project}, on this machine.` : `${quoted(card)} stays as it was: ${why(e)}`),
       );
     },
-    [core, drafts, keepUndo, say],
+    [core, asked, put, drafts, keepUndo, say],
   );
 
   const sendBack = useCallback(
@@ -470,8 +503,8 @@ export function useBoard({ core, state, source, dispatch, size, onTakenBack }: P
   );
 
   return useMemo(
-    () => ({ state, source, archive, readArchive, find, change, run, openMenu, askProject, runGroup, move, place, edit, sendBack, rename, confirm, remove, add, undo, refuseMove, say, word, renames, landed, at, goTo, drafts, root, sheet, takeKeys, focus }),
-    [state, source, archive, readArchive, find, change, run, openMenu, askProject, runGroup, move, place, edit, sendBack, rename, confirm, remove, add, undo, refuseMove, say, word, renames, landed, at, goTo, drafts, focus],
+    () => ({ state, source, archive, readArchive, find, change, run, openMenu, askProject, runGroup, move, place, edit, sendBack, rename, confirm, remove, answerShare, add, undo, refuseMove, say, word, renames, landed, at, goTo, drafts, root, sheet, takeKeys, focus }),
+    [state, source, archive, readArchive, find, change, run, openMenu, askProject, runGroup, move, place, edit, sendBack, rename, confirm, remove, answerShare, add, undo, refuseMove, say, word, renames, landed, at, goTo, drafts, focus],
   );
 }
 

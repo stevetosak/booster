@@ -22,6 +22,7 @@ test("a new note is for the Project on the screen, else the last one", () => {
 
 test("a draft is kept once it says something, and one from before the title is read", () => {
   expect([isWritten(noDraft), isWritten({ title: " ", text: "\n" }), isWritten({ title: "a", text: "" })]).toEqual([false, false, true]);
-  expect(readDraft('{"project":"p","text":"an idea","context":"Notes"}')).toEqual({ project: "p", title: "", text: "an idea", context: "Notes" });
+  expect(readDraft('{"project":"p","text":"an idea","context":"Notes"}')).toEqual({ project: "p", title: "", text: "an idea", context: "Notes", of: "" });
+  expect(readDraft('{"project":"p","text":"an idea","context":"a file","of":"q"}').of).toBe("q");
   for (const bad of ["", "null", "{", '{"project":"p"}']) expect(readDraft(bad)).toEqual(noDraft);
 });
