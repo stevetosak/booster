@@ -20,6 +20,11 @@ type Schema struct {
 	compiled *jsonschema.Schema
 }
 
+// base makes a schema's name an absolute URL. The library takes any other name
+// for a file of the working folder, and fails where that folder's path is no
+// URL as it stands, such as one with a space (jsonschema v6.0.3).
+const base = "booster:///"
+
 // MustCompile compiles a schema that ships with booster; a fault in it is a
 // fault of the build.
 func MustCompile(name string, doc []byte) *Schema {
@@ -28,10 +33,10 @@ func MustCompile(name string, doc []byte) *Schema {
 		panic(fmt.Sprintf("schema %s: %v", name, err))
 	}
 	c := jsonschema.NewCompiler()
-	if err := c.AddResource(name, v); err != nil {
+	if err := c.AddResource(base+name, v); err != nil {
 		panic(fmt.Sprintf("schema %s: %v", name, err))
 	}
-	return &Schema{doc: doc, compiled: c.MustCompile(name)}
+	return &Schema{doc: doc, compiled: c.MustCompile(base + name)}
 }
 
 // Doc is the schema's document.

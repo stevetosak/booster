@@ -51,8 +51,20 @@ func promptCore(t *testing.T, answer *session.Delivery) (socket string, bodies <
 // socket.
 func booster(t *testing.T, socket string, args ...string) (status int, stdout, stderr string) {
 	t.Helper()
+	return boosterIn(t, "", socket, args...)
+}
+
+// boosterIn is booster with the folder the command runs in; "" is the tests'
+// own.
+func boosterIn(t *testing.T, dir, socket string, args ...string) (status int, stdout, stderr string) {
+	t.Helper()
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
 	var out, errs strings.Builder
-	cmd := exec.Command(os.Args[0], args...)
+	cmd := exec.Command(self, args...)
+	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "TEST_RUN_BOOSTER=1", agents.EnvSocket+"="+socket, instance.EnvName+"=",
 		"GORACE=atexit_sleep_ms=0") // the race detector waits 1 s at exit
 	cmd.Stdout, cmd.Stderr = &out, &errs
@@ -114,6 +126,24 @@ func TestPrompt(t *testing.T) {
 			if stderr != c.stderr && (status != 1 || !strings.HasSuffix(stderr, c.stderr)) {
 				t.Errorf("stderr %q, want %q", stderr, c.stderr)
 			}
+		})
+	}
+}
+
+// TestAnyFolder: a command works in a folder whose path is no URL as it
+// stands, such as one with a space.
+func TestAnyFolder(t *testing.T) {
+	for _, name := range []string{"a b", "100%", "a#b", "a?b"} {
+		t.Run(name, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), name)
+			if err := os.Mkdir(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			socket, bodies := promptCore(t, &session.Delivery{})
+			if status, _, stderr := boosterIn(t, dir, socket, "prompt", "s1", "x"); status != 0 {
+				t.Fatalf("status %d, stderr %q", status, stderr)
+			}
+			<-bodies
 		})
 	}
 }
