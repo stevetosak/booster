@@ -632,6 +632,11 @@ export class Core {
     return this.call("POST", "/api/sessions", { kind, dir, size });
   }
 
+  /** The main session of a kalfa Agent: the one that lives, else a new one in the main checkout of the Agent's store. */
+  openAgent(name: string, size: Size): Promise<SessionInfo> {
+    return this.call("POST", `/api/agents/${encodeURIComponent(name)}/main`, { size });
+  }
+
   /** The shell of a checkout, or of a folder in no Project: the one that runs there, else a new one. */
   shellOf(dir: string, size: Size): Promise<SessionInfo> {
     return this.call("POST", "/api/sessions", { kind: "shell", dir, size, perCheckout: true });

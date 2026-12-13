@@ -2,7 +2,9 @@
 // its own PTY whose output also feeds a terminal emulator (charmbracelet/x/vt),
 // so a client that attaches later gets the screen as it is. The programs end
 // with the core, so the host keeps the session list in a file and the next
-// core starts each session again, its agent resumed.
+// core starts each session again, its agent resumed. The main session of a
+// kalfa Agent stays in that list until the Operator closes it, also while its
+// program is down (see DueMains).
 package ptyhost
 
 import (
@@ -63,6 +65,7 @@ type Host struct {
 
 	mu       sync.Mutex
 	sessions map[string]*ptySession
+	due      map[string]record // by kalfa Agent, see DueMains
 	limits   agentwork.Limits
 	stopping bool // Shutdown runs: the saved list stays for the next core
 
@@ -92,7 +95,7 @@ func New(opts Options) *Host {
 	if opts.timing == (deliveryTiming{}) {
 		opts.timing = defaultTiming
 	}
-	return &Host{opts: opts, sessions: map[string]*ptySession{}}
+	return &Host{opts: opts, sessions: map[string]*ptySession{}, due: map[string]record{}}
 }
 
 // defaultScrollback is how many lines a session keeps when the Options name none.
@@ -137,8 +140,8 @@ func (h *Host) Create(spec session.Spec) (session.Info, error) {
 
 // Restore starts each session of the list the last core saved again, with
 // the same id and its agent resumed. A session that cannot start leaves the
-// list; Restore returns why. The core calls it once, holding its lock,
-// before any Create.
+// list, but for a main session (see DueMains); Restore returns why. The core
+// calls it once, holding its lock, before any Create.
 func (h *Host) Restore() ([]session.Info, []error) {
 	saved, err := h.load()
 	if err != nil {
@@ -155,6 +158,9 @@ func (h *Host) Restore() ([]session.Info, []error) {
 		info, err := h.start(r, true, "")
 		if err != nil {
 			errs = append(errs, fmt.Errorf("session %s (%s in %s): %w", r.ID, r.Kind, r.Dir, err))
+			h.mu.Lock()
+			h.setDue(r)
+			h.mu.Unlock()
 			continue
 		}
 		started = append(started, info)
@@ -219,6 +225,9 @@ func (h *Host) start(r record, resume bool, prompt string) (session.Info, error)
 	}
 	h.mu.Lock()
 	h.sessions[info.ID] = s
+	if isMain(info) {
+		delete(h.due, info.KalfaAgent)
+	}
 	h.mu.Unlock()
 	h.opts.OnChange()
 
@@ -269,6 +278,11 @@ func (h *Host) ended(s *ptySession, exitErr error) {
 	h.mu.Lock()
 	if h.sessions[info.ID] == s {
 		delete(h.sessions, info.ID)
+		if !s.closed.Load() {
+			r := s.record()
+			r.Prompts = nil // OnEnd tells that they are not delivered
+			h.setDue(r)
+		}
 	}
 	stopping := h.stopping
 	h.mu.Unlock()
@@ -281,6 +295,47 @@ func (h *Host) ended(s *ptySession, exitErr error) {
 		log.Printf("session %s: the program ended; %d waiting prompt(s) not delivered", info.ID, info.Waiting.Count)
 	}
 	h.opts.OnEnd(info, s.closed.Load())
+}
+
+func isMain(i session.Info) bool { return i.KalfaAgent != "" && i.KalfaRole == kalfa.RoleMain }
+
+// setDue keeps the main session of an Agent that has no other one as due; h.mu
+// is held.
+func (h *Host) setDue(r record) {
+	if !isMain(r.info()) {
+		return
+	}
+	for _, s := range h.sessions {
+		if i := s.snapshotInfo(); isMain(i) && i.KalfaAgent == r.KalfaAgent {
+			return
+		}
+	}
+	h.due[r.KalfaAgent] = r
+}
+
+// DueMains are the main sessions that are to start again, one for each kalfa
+// Agent, the first started first: the Operator did not close them, and their
+// program ended by itself or did not start with this core. List has the
+// running ones only, but the saved list has these too, so a core that stops
+// meanwhile loses none. One goes when a main session of its Agent starts, or
+// with DropMain.
+func (h *Host) DueMains() []session.Info {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	out := make([]session.Info, 0, len(h.due))
+	for _, r := range h.due {
+		out = append(out, r.info())
+	}
+	slices.SortFunc(out, func(a, b session.Info) int { return a.Started.Compare(b.Started) })
+	return out
+}
+
+// DropMain takes the Agent's due main session off the saved list.
+func (h *Host) DropMain(agent string) {
+	h.mu.Lock()
+	delete(h.due, agent)
+	h.mu.Unlock()
+	h.save()
 }
 
 func (h *Host) List() []session.Info {

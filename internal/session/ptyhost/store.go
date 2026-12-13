@@ -3,6 +3,7 @@ package ptyhost
 import (
 	"fmt"
 	"log"
+	"maps"
 	"slices"
 	"time"
 
@@ -57,8 +58,8 @@ func (r record) info() session.Info {
 	return session.Info{ID: r.ID, Kind: r.Kind, Dir: r.Dir, Agent: r.Agent, Name: r.Name, Size: r.Size, Started: r.Started, KalfaAgent: r.KalfaAgent, KalfaRole: r.KalfaRole, StartedBy: r.StartedBy}
 }
 
-// save writes the live sessions to the state file. While the host shuts down
-// the file keeps the list as it was, for the next core.
+// save writes the live sessions and the due main ones to the state file. While
+// the host shuts down the file keeps the list as it was, for the next core.
 func (h *Host) save() {
 	if h.opts.StateFile == "" {
 		return
@@ -68,7 +69,7 @@ func (h *Host) save() {
 	if h.stopping {
 		return
 	}
-	list := make([]record, 0, len(h.sessions))
+	list := slices.AppendSeq(make([]record, 0, len(h.sessions)+len(h.due)), maps.Values(h.due))
 	for _, s := range h.sessions {
 		list = append(list, s.record())
 	}

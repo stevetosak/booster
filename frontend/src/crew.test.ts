@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { checkoutsOf, crewOf, membersOf, seatOf, type Crew } from "./crew";
+import type { Session } from "./core";
+import { agentToOpen, checkoutsOf, crewOf, membersOf, seatOf, type Crew } from "./crew";
 import { agent, node, project, session, thread, tree } from "./fixtures";
 import { groupsOf } from "./model";
 import { treeView } from "./tree";
@@ -52,6 +53,22 @@ test("Alt+1 is the main session, also when there is none, and the others follow"
   expect(seats(crew("k"))).toBe("- k - -"); // an Agent with no store has no main session
   expect(seats(crew("l"))).toBe("l ls - -");
   expect(membersOf(crew("y")).map((s) => s.id)).toEqual(["m", "w", "q", "t", "y"]);
+});
+
+test("a row of Switch Project opens the Agent whose store it is, while that one has no main session", () => {
+  const main: Session = { ...session("m@infra:idle"), kalfaAgent: "infra", kalfaRole: "main" };
+  const worker: Session = { ...session("w@infra:working"), kalfaAgent: "infra", kalfaRole: "worker" };
+  const all = tree([
+    agent("infra", { repositories: ["infra", "doma"].map((p) => ({ key: `h/o/${p}`, project: p })) }),
+    agent("finki", { store: undefined }),
+  ]);
+  const opens = (project: string, live = [worker]) => agentToOpen(all, project, live)?.name;
+  expect(opens("infra")).toBe("infra");
+  expect(opens("infra", [worker, main])).toBeUndefined();
+  expect(opens("doma")).toBeUndefined(); // its main session would be in another Project
+  expect(opens("finki")).toBeUndefined(); // no store
+  expect(opens("")).toBeUndefined(); // Folders
+  expect(agentToOpen(null, "infra", [])).toBeUndefined();
 });
 
 describe("the checkouts of the code room's picker", () => {

@@ -51,8 +51,8 @@ type Sources struct {
 	// threads are read in.
 	Home string
 	// Nudge has each read of the Agents first run kalfa request nudge, which
-	// may start an Agent's main session: on only in the core that keeps the
-	// main sessions, so that a dev core never starts a second one.
+	// starts a request session for a thread that has none: on in one core only,
+	// so that a dev core never starts a second one.
 	Nudge bool
 	// Past is what the activity keeps of the time before now; nil for a log
 	// that ends with the Board.

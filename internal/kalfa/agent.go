@@ -8,16 +8,18 @@ import (
 	"strings"
 )
 
-// A kalfa Agent (kalfa's ADR 0005) owns repositories and has sessions; the
-// session host names the Agent a session works for, and the session's role,
-// in two environment variables that kalfa reads at the session start.
+// A kalfa Agent (kalfa's ADR 0005) owns one repository, its store, and has
+// sessions; the registry may still list more repositories. The session host
+// names the Agent a session works for, and the session's role, in two
+// environment variables that kalfa reads at the session start.
 const (
 	EnvAgent = "KALFA_AGENT"
 	EnvRole  = "KALFA_AGENT_ROLE"
 
 	// RoleMain is the Agent's one main session, the Operator's way in to the
-	// Agent; RoleRequest is a session kalfa starts for one request thread,
-	// which works that thread only; RoleWorker is a session a request
+	// Agent, which lives from when they open the Agent until they close it
+	// (internal/keeper); RoleRequest is a session kalfa starts for one request
+	// thread, which works that thread only; RoleWorker is a session a request
 	// session starts for a Task.
 	RoleMain    = "main"
 	RoleRequest = "request"

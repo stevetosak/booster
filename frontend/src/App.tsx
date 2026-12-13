@@ -16,7 +16,7 @@ import { CodeView } from "./CodeView";
 import { configPlace, settingsFile } from "./configFiles";
 import { CheckoutButton, CheckoutPicker, pickerClass } from "./CheckoutPicker";
 import { closeQuestion } from "./closing";
-import { checkoutsOf, crewOf, membersOf, seatOf, startPlaces } from "./crew";
+import { agentToOpen, checkoutsOf, crewOf, membersOf, seatOf, startPlaces } from "./crew";
 import { Core, CoreError, readParams, type AgentKind, type AskQuote, type Project, type Session, type ThemesState } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog, SendDialog } from "./dialogs";
 import { Events } from "./events";
@@ -210,8 +210,8 @@ export function App() {
   /** The agents' sessions; the Operator's shells are in the Shells view. */
   const sessions = useMemo(() => ui.feed?.sessions ?? [], [ui.feed]);
   const everySession = useMemo(() => [...sessions, ...ui.shells], [sessions, ui.shells]);
-  /** The core's Agents tree, which the Agents and Activity views, the agents' room and the Board share. */
-  const agents = useAgentsTree(core, prefs.ready && (room === "agents" || onBoard || shows("agents") || shows("activity")), connected, ui.feed);
+  /** The core's Agents tree, which the Agents and Activity views, the agents' room, the Board and Switch Project share. */
+  const agents = useAgentsTree(core, prefs.ready && (room === "agents" || onBoard || shows("agents") || shows("activity") || ui.dialog?.kind === "switch"), connected, ui.feed);
   const tree = useMemo(() => agents.tree && treeView(agents.tree, sessions), [agents.tree, sessions]);
   /** The Board read kalfa again, so the core has the tree's part of it too. */
   const readTree = useCallback(() => agents.read(false), [agents.read]);
@@ -643,6 +643,19 @@ export function App() {
     attempt(started.then((s) => dispatch({ type: "session", id: s.id })));
   };
 
+  /** The Agents whose main session starts now, by name. */
+  const [opening, setOpening] = useState<ReadonlySet<string>>(() => new Set());
+  /** Shows an Agent's main session, which the core starts when none lives; the banner says why none can. */
+  const openAgent = useCallback(
+    (name: string) => {
+      if (opening.has(name)) return;
+      setOpening((all) => new Set(all).add(name));
+      const opened = core.openAgent(name, pool.current!.measure()).then((s) => dispatch({ type: "session", id: s.id }));
+      attempt(opened.finally(() => setOpening((all) => new Set([...all].filter((a) => a !== name)))));
+    },
+    [opening, attempt],
+  );
+
   /**
    * The Agents view from its key, as JetBrains opens a tool window: folded, it
    * opens with the keys; open, it takes them; with them, it folds and gives
@@ -1018,6 +1031,8 @@ export function App() {
                 dispatch({ type: "session", id });
                 if (id === shown?.id) keysToRoom(); // another session takes the keys when it shows
               }}
+              onOpenAgent={openAgent}
+              opening={opening}
               renaming={renamedInTree ? renaming : null}
               onRenamed={renamed}
               onMenu={(id, at) => dispatch({ type: "dialog", dialog: { kind: "sessionMenu", session: id, x: at.x, y: at.y } })}
@@ -1352,7 +1367,18 @@ export function App() {
             onDismiss={dismiss}
           />
         )}
-        {dialog?.kind === "switch" && <SwitchProject groups={all} onSelect={(key) => dispatch({ type: "group", key })} onAdd={openAdd} onDismiss={dismiss} />}
+        {dialog?.kind === "switch" && (
+          <SwitchProject
+            groups={all}
+            onSelect={(key) => {
+              dispatch({ type: "group", key });
+              const agent = agentToOpen(agents.tree, key, sessions);
+              if (agent) openAgent(agent.name);
+            }}
+            onAdd={openAdd}
+            onDismiss={dismiss}
+          />
+        )}
         {dialog?.kind === "everywhere" && (
           <SearchEverywhere
             sources={{

@@ -100,7 +100,7 @@ describe("who started a session", () => {
     expect(who("gone")).toBe("a session that ended");
     expect(who(undefined)).toBe("you");
     expect(who(undefined, node("x", { role: "worker" }))).toBe("kalfa");
-    expect(who(undefined, node("x", { role: "main" }))).toBe("booster: it keeps the Agent's main session live");
+    expect(who(undefined, node("x", { role: "main" }))).toBe("booster: it keeps the main session of an Agent you opened");
   });
 
   test("is the thread for a request session, on either side of it", () => {

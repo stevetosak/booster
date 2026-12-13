@@ -46,6 +46,10 @@ interface Props extends PlaceRowsProps {
   /** Esc gives the keys back to the program. */
   onLeave(): void;
   onSession(id: string): void;
+  /** Starts the main session of an Agent that has none, and shows it. */
+  onOpenAgent(name: string): void;
+  /** The Agents whose main session starts now. */
+  opening: ReadonlySet<string>;
   /** The session whose name is a field in its row. */
   renaming: string | null;
   /** The rename ends: the new name, or null to keep the old one. */
@@ -60,7 +64,8 @@ interface Props extends PlaceRowsProps {
 }
 
 /**
- * The Agents tree: a group per kalfa Agent, whose header is its main session.
+ * The Agents tree: a group per kalfa Agent, whose header is its main session,
+ * or starts one when the Agent has none.
  * The spine runs from there through the sessions it started; each thread the
  * Agent received and the Operator's own sessions branch off at their heading.
  * A group ends with the Agent's repositories, and the tree with Folders. What
@@ -210,7 +215,7 @@ export function AgentsTool(p: Props) {
     );
   };
 
-  const header = (group: string, name: string, open: boolean, count: Count | null, main: { mark: ReactNode; title: ReactNode } | null, button: { card?: string; here?: boolean; session?: string; field?: ReactNode; onClick(): void }) => (
+  const header = (group: string, name: string, open: boolean, count: Count | null, main: { mark: ReactNode; title: ReactNode } | null, button: { card?: string; here?: boolean; session?: string; tip?: string; field?: ReactNode; onClick(): void }) => (
     <div className={words("gh", !main && "single", button.here && "here")} onContextMenu={menu(button.session)}>
       <button
         type="button"
@@ -220,6 +225,7 @@ export function AgentsTool(p: Props) {
         data-card={button.card}
         aria-current={button.here ?? false}
         aria-expanded={open}
+        title={button.tip}
         aria-describedby={button.card && card.at?.key === button.card ? cardId : undefined}
         onClick={button.onClick}
       >
@@ -240,6 +246,8 @@ export function AgentsTool(p: Props) {
     const { agent, main, line, branches } = g;
     const open = !folded.has(agent.name);
     const stations = line.length + branches.length;
+    const starts = !main && p.opening.has(agent.name);
+    const none = !agent.store ? "no store, so no main session" : starts ? "its main session starts" : "no main session runs";
     return (
       <section key={agent.name} className={words("ag-group", open ? "open" : "folded", stations === 0 && "bare")} aria-label={`The Agent ${agent.name}`}>
         {header(
@@ -251,12 +259,19 @@ export function AgentsTool(p: Props) {
             mark: main ? <StateMark state={sessionState(main.session)} bare /> : <span className="state off" />,
             title: (
               <span className={main ? "gtopic" : "gtopic off"}>
-                <span className="name">{main ? tabTitle(main.session) : agent.store ? "no main session runs" : "no store, so no main session"}</span>
+                <span className="name">{main ? tabTitle(main.session) : none}</span>
                 {main && isStuck(main.session) && stuck}
               </span>
             ),
           },
-          { card: main && `s:${main.session.id}`, here: !!main && main.session.id === current, session: main?.session.id, field: main && main.session.id === renaming && field(main.session), onClick: () => (main ? p.onSession(main.session.id) : fold(agent.name)) },
+          {
+            card: main && `s:${main.session.id}`,
+            here: !!main && main.session.id === current,
+            session: main?.session.id,
+            tip: !main && agent.store && !starts ? `Start ${agent.name}'s main session` : undefined,
+            field: main && main.session.id === renaming && field(main.session),
+            onClick: () => (main ? p.onSession(main.session.id) : agent.store ? p.onOpenAgent(agent.name) : fold(agent.name)),
+          },
         )}
         {open && (
           <div className="grows">

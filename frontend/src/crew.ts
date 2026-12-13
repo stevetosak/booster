@@ -1,6 +1,6 @@
 /** The sessions of the agents' room: whose room it is, and the order in which the keys move among them. No DOM, no React. */
 
-import type { Project, Session, TreeAgent } from "./core";
+import type { AgentsTree, Project, Session, TreeAgent } from "./core";
 import { checkoutName, placesOf, type Group, type Place } from "./model";
 import type { TreeGroup, TreeView } from "./tree";
 
@@ -52,6 +52,16 @@ export function membersOf(crew: Crew): Session[] {
 export function seatOf(crew: Crew, index: number): Session | undefined {
   if (!crew.agent) return crew.others[index];
   return index === 0 ? crew.main : crew.others[index - 1];
+}
+
+/**
+ * The Agent that a Project's row in Switch Project opens: the one whose store
+ * the Project is, while no main session of it lives. An Agent's other
+ * repositories open as Projects only.
+ */
+export function agentToOpen(tree: AgentsTree | null, project: string, live: readonly Session[]): TreeAgent | undefined {
+  const agent = tree?.agents.find((a) => a.store !== undefined && a.repositories.some((r) => r.key === a.store && r.project === project));
+  return agent && live.some((s) => s.kalfaAgent === agent.name && s.kalfaRole === "main") ? undefined : agent;
 }
 
 /** What New session offers: whose checkouts they are, and the checkouts. */

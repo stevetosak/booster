@@ -129,7 +129,7 @@ export interface Starter {
 export function starterOf(row: TreeRow, tree: AgentsTree, live: readonly Session[]): Starter {
   const { session, node } = row;
   const threads = tree.agents.flatMap((a) => a.threads);
-  if (node.role === "main" && !session.startedBy) return { who: "booster", what: "it keeps the Agent's main session live" };
+  if (node.role === "main" && !session.startedBy) return { who: "booster", what: "it keeps the main session of an Agent you opened" };
   if (node.role === "request") {
     const t = threads.find((t) => t.session === session.id || t.id === node.thread);
     if (t) return { who: `the thread from ${t.from.agent} to ${t.to}`, what: t.summary };
