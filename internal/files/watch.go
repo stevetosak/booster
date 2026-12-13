@@ -2,6 +2,7 @@ package files
 
 import (
 	"errors"
+	"log"
 	"os"
 	"path"
 	"path/filepath"
@@ -26,18 +27,27 @@ type Changes struct {
 }
 
 // Watch reports the changes in the folders that one window shows: the open
-// folders of its Files tree and the folders of its open files. inotify
-// watches one folder at a time, so it watches exactly those.
+// folders of its Files tree and the folders of its open files. inotify and
+// kqueue watch one folder at a time, so it watches exactly those, as far as the
+// system can (watchCost): a folder past the budget is shown and not followed.
 type Watch struct {
 	w     *fsnotify.Watcher
 	ready chan struct{}
 
 	mu      sync.Mutex
 	dir     Checkout
-	folders map[string]string // the real absolute folder → its path in the checkout
+	folders map[string]watched // by the real absolute folder
+	budget  int                // what the watched folders may cost together
+	costly  map[string]bool    // the folders that were past it, which the log has named
 	pending map[string]bool
 	all     bool
 	timer   *time.Timer
+}
+
+// watched is a folder that is watched: its path in the checkout, and its cost.
+type watched struct {
+	rel  string
+	cost int
 }
 
 // NewWatch starts a watch of no folders.
@@ -46,7 +56,7 @@ func NewWatch() (*Watch, error) {
 	if err != nil {
 		return nil, err
 	}
-	w := &Watch{w: fw, ready: make(chan struct{}, 1), folders: map[string]string{}, pending: map[string]bool{}}
+	w := &Watch{w: fw, ready: make(chan struct{}, 1), folders: map[string]watched{}, budget: watchBudget(), costly: map[string]bool{}, pending: map[string]bool{}}
 	go w.run()
 	return w, nil
 }
@@ -90,13 +100,26 @@ func (w *Watch) Set(c Checkout, folders []string) {
 			delete(w.folders, abs)
 		}
 	}
+	used := 0
+	for _, f := range w.folders {
+		used += f.cost
+	}
 	for abs, rel := range want {
-		if _, ok := w.folders[abs]; ok {
-			w.folders[abs] = rel
+		if f, ok := w.folders[abs]; ok {
+			w.folders[abs] = watched{rel, f.cost}
+			continue
+		}
+		cost := watchCost(abs)
+		if used+cost > w.budget {
+			if !w.costly[abs] {
+				w.costly[abs] = true
+				log.Printf("files: the changes in %s do not show by themselves: its watch takes %d open files, and %d of %d are in use", abs, cost, used, w.budget)
+			}
 			continue
 		}
 		if w.w.Add(abs) == nil {
-			w.folders[abs] = rel
+			w.folders[abs] = watched{rel, cost}
+			used += cost
 		}
 	}
 }
@@ -133,7 +156,7 @@ func (w *Watch) note(name string, all bool) {
 	if all {
 		w.all = true
 	} else if folder, ok := w.folders[filepath.Dir(name)]; ok {
-		w.pending[path.Join(folder, filepath.Base(name))] = true
+		w.pending[path.Join(folder.rel, filepath.Base(name))] = true
 	} else {
 		return // the folder was let go meanwhile
 	}

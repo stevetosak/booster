@@ -35,6 +35,9 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(0)
 	}
+	if os.Getenv("TEST_RUN_STARTER") != "" {
+		startCoreAndWait()
+	}
 	os.Exit(m.Run())
 }
 

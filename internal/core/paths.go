@@ -4,9 +4,12 @@
 package core
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"syscall"
+	"time"
 
 	"github.com/stevetosak/booster/internal/jsonfile"
 )
@@ -38,11 +41,53 @@ func PathsIn(dir string) Paths {
 	}
 }
 
+// maxSocket is how long a Unix socket's path may be: 107 bytes on Linux, 103
+// on macOS. The system says only "invalid argument" of a longer one.
+const maxSocket = len(syscall.RawSockaddrUnix{}.Path) - 1
+
+// ensureDir makes the runtime folder, and checks that it can hold the socket.
 func (p Paths) ensureDir() error {
+	if n := len(p.Socket); n > maxSocket {
+		return fmt.Errorf("the path of the core's socket has %d bytes and the system takes %d: %s; a shorter XDG_RUNTIME_DIR or instance name helps", n, maxSocket, p.Socket)
+	}
 	if err := os.MkdirAll(p.Dir, 0o700); err != nil {
 		return err
 	}
 	return os.Chmod(p.Dir, 0o700)
+}
+
+const (
+	// lockWait is how long a core that starts waits for one that stops, which
+	// takes no calls any more and holds the lock until the calls it has end
+	// (Server.Stop gives them 2 s).
+	lockWait = 5 * time.Second
+	lockPoll = 50 * time.Millisecond
+)
+
+// takeLock takes the lock that makes a core the only one of its instance. It
+// waits while the lock's holder does not answer, and returns ErrRunning for
+// one that does. So the core that a window starts after booster stop takes
+// over from the old one, also where no service manager tells the window that
+// the old one still runs.
+func (p Paths) takeLock() (*os.File, error) {
+	lock, err := os.OpenFile(p.Lock, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	for deadline := time.Now().Add(lockWait); ; time.Sleep(lockPoll) {
+		err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+		if err == nil {
+			return lock, nil
+		}
+		if !errors.Is(err, syscall.EWOULDBLOCK) {
+			_ = lock.Close()
+			return nil, fmt.Errorf("the core's lock %s: %w", p.Lock, err)
+		}
+		if NewClient(p).Ping() == nil || time.Now().After(deadline) {
+			_ = lock.Close()
+			return nil, ErrRunning
+		}
+	}
 }
 
 // ReadInfo reads the running core's Info.

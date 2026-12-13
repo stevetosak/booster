@@ -15,7 +15,6 @@ import (
 	"os"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/coder/websocket"
@@ -140,14 +139,11 @@ func Listen(cfg Config) (_ *Server, err error) {
 		}
 	}()
 
-	lock, err := os.OpenFile(p.Lock, os.O_CREATE|os.O_RDWR, 0o600)
+	lock, err := p.takeLock()
 	if err != nil {
 		return nil, err
 	}
 	undo = append(undo, func() { _ = lock.Close() })
-	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		return nil, ErrRunning
-	}
 	_ = os.Remove(p.Socket) // left by a core that did not stop cleanly; the lock proves it is gone
 	uds, err := net.Listen("unix", p.Socket)
 	if err != nil {
