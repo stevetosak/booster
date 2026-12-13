@@ -28,7 +28,6 @@
 .atree .gtopic { grid-area: 2 / 2 / 3 / 4; display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--color-ink-2); }
 .atree .gtopic .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .atree .gtopic.off { color: var(--color-faint); }
-.atree .state.off { background: none; box-shadow: inset 0 0 0 1.5px var(--color-rule-strong); }
 .atree .gh.single .to-main { grid-template-rows: 22px; }
 .atree .folders .gname { font-size: var(--text-sm); color: var(--color-ink-2); }
 /* The arrow that folds a group shows on hover, left of its name; without a mark, a folded group always has it. */

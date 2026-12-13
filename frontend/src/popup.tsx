@@ -14,12 +14,13 @@ interface OverlayProps {
 
 /**
  * A box over the window: the dialogs and the popups. Esc or a click beside it
- * dismisses it; its first field gets the keys.
+ * dismisses it; its first field gets the keys, or the one with data-first.
  */
 export function Overlay({ label, className, onDismiss, onKeyDown, children }: OverlayProps) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    (box.current?.querySelector<HTMLElement>("[autofocus], input, textarea") ?? box.current)?.focus();
+    const field = box.current?.querySelector<HTMLElement>("[data-first]") ?? box.current?.querySelector<HTMLElement>("[autofocus], input, textarea");
+    (field ?? box.current)?.focus();
   }, []);
   return (
     <div

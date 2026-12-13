@@ -21,7 +21,6 @@ import (
 	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
-	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/offers"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/results"
@@ -38,7 +37,6 @@ type View struct {
 	Cards    []cardwork.Card   `json:"cards"`    // of the Board, in its order, with their work
 	Topics   []cards.Topic     `json:"topics"`   // the first made first
 	Sort     sorter.State      `json:"sort"`     // of Inbox
-	Notes    []notes.Note      `json:"notes"`    // the cards as notes, the oldest first
 	Results  []results.Waiting `json:"results"`  // the oldest first
 	// Offers are the repositories of kalfa's Agents that no Project has.
 	Offers []offers.Offer `json:"offers"`
@@ -79,7 +77,6 @@ type Sources struct {
 	Cards  func([]session.Info, []project.Detail) []cardwork.Card
 	Topics func() []cards.Topic // none without it
 	Sort   func() sorter.State  // none without it
-	Notes  func() []notes.Note  // none without it
 	// Results gives the results that wait, for the sessions that live; none
 	// without it.
 	Results func([]session.Info) []results.Waiting
@@ -184,7 +181,7 @@ func (f *Feed) Run(ctx context.Context) {
 			start()
 		}
 		if first == nil {
-			f.publish(View{Projects: projects, Sessions: place(sessions, projects), Finished: f.finished(sessions, projects), Cards: f.cards(sessions, projects), Topics: listOf(f.src.Topics), Sort: f.sort(), Notes: listOf(f.src.Notes), Results: f.results(sessions), Offers: f.offers(projects), Limits: f.limits(), Error: fault})
+			f.publish(View{Projects: projects, Sessions: place(sessions, projects), Finished: f.finished(sessions, projects), Cards: f.cards(sessions, projects), Topics: listOf(f.src.Topics), Sort: f.sort(), Results: f.results(sessions), Offers: f.offers(projects), Limits: f.limits(), Error: fault})
 		}
 
 		var tick <-chan time.Time

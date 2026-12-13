@@ -1,6 +1,6 @@
 ---
 title: "booster: the design of the window"
-description: "The places of booster's full window (the Overview of every Project, the agents' room and the code room, Notes and Settings), the Agents tree, the cards that the notes become, the views in slots, what the agents wrote, how an agent asks for attention, the look and its themes, settings and plugins, the keys, and what the core needs for it."
+description: "The places of booster's full window (the Board of cards, the Overview of every Project, the agents' room and the code room, and Settings), the Agents tree, the cards and their Board, the views in slots, what the agents wrote, how an agent asks for attention, the look and its themes, settings and plugins, the keys, and what the core needs for it."
 type: design
 status: active
 topics: [ide, ui]
@@ -22,13 +22,20 @@ Shells panel were shaped in a fifth round (2026-12-12), drawn in
 [`design/mockup/agents-tree.html`](../design/mockup/agents-tree.html), and the
 Overview in a sixth the same day, in
 [`design/mockup/board-overview.html`](../design/mockup/board-overview.html).
+The Board of cards has a mockup of its own, shaped in two rounds
+(2026-12-12 and 2026-12-13), in
+[`design/mockup/board-cards.html`](../design/mockup/board-cards.html).
 
 ## The places
 
-The window opens on the **Overview of every Project**, the big picture of the
+The window opens on the **Board**, the one place where the Operator writes
+their notes down, sorts and approves them and follows what becomes of each. It
+is described [below](#the-board).
+
+The **Overview of every Project**, one key away, is the big picture of the
 work: what was done, what is under way and what comes next. Who works and who
 waits is the Agents tree's to say, and the Overview does not say it again. It
-was named the Board until the notes became cards, which get a board of their
+was named the Board until the notes became cards, which got a board of their
 own (decision 38 of [plan.md](plan.md)); the mockups before that, and the
 decisions before 38, name it so. `booster overview` prints it.
 
@@ -79,41 +86,20 @@ new one: the tree's spine drawn through it (it repeats the tree and adds
 nothing), a time line per Plan, and the three columns once for all Projects
 together, which loses where each Project stands.
 
-The Operator's **notes** have a place of their own, **Notes**, apart from
-kalfa's items: the notes listed on the left, the current Project first, with
-chips that narrow the list to one Project and the sent and done notes folded
-under a count; the selected note whole on the right, with when it was written
-and what the window showed then, and its ways out: Send to a session, New
-session with it, Edit and Done. Ctrl+click, or Space on a row, picks several
-notes, which go to one new session, or to a running one, as one first prompt,
-for example to shape them into a Plan. Each note keeps its own frame in that
-prompt, and either all of them are marked sent or none. Notes of two Projects
-may go together: a new session then starts in the Project of the first one in
-the list, where the checkout is picked as for any new session, and a running
-one may be an agent of any of their Projects. Done keeps the note for two
-weeks, as a sent one is kept, and the archive after that ([The
-cards](#the-cards)), so a slip loses no idea: a line with Undo stands over the
-next note, and a done note opened from the fold can be put back or
-deleted for good. The Notes view lists the open notes one line each beside any
-place, and a click opens the note in Notes; it replaced the Overview's notes
-pane, and the Overview opens with it folded, so the rows have the full width
-until the Operator wants the notes. Rejected: the notes as tabs of the main
-area, and a third room of a Project.
-
 The way in is an Agent, not a Project: the Operator talks to an Agent's main
 session, which starts workers when the work needs them, and watches the other
 sessions. An Agent has one Project, the repository that is its store (kalfa's
 ADR 0005), but a list of Projects still leaves open which of a Project's
 sessions to ask and who started the others. On the left, the **Agents tree**
 (the Agents view) therefore takes the place the Project rail had, with the
-Overview and Notes as its first rows. It is described [below](#the-agents-tree).
+Board and the Overview as its first rows. It is described [below](#the-agents-tree).
 
 The **Project rail** (the Projects view) stays as a view for the work that
 starts from a code base: every Project in the Operator's own order, and the
 way in where kalfa has no Agents. A row moves by drag, or by
 Alt+Shift+Up and Down when it has the focus, and a new Project goes to the
 end. Rows never move by themselves. Each row carries the strongest agent state
-of the Project, its [mark](#project-marks) and a count of its open notes. Switch
+of the Project, its [mark](#project-marks) and a count of its open cards. Switch
 Project and the Overview keep the same order, so there is one order to learn. A +
 in the rail's header, a last row of Switch Project and a command of Search Everywhere
 open **Add a Project**: a path field with New session's folder completion and,
@@ -202,42 +188,46 @@ language starts it again.
 Overlays open over any place: **Search Everywhere**, **Switch Project**,
 **Recent** (sessions and files together, with a Changed view) and the **note
 box**. Search Everywhere has JetBrains' tabs (All, Projects, Files, Symbols,
-Sessions, Notes, Settings, Actions and Output), Tab moves to the next, and
-each place shows only the tabs it has: its Files are those of the checkout on
-the screen, so the Overview and Folders have none. Every group matches with VS
+Sessions, Cards, Settings, Actions and Output), Tab moves to the next, and each
+place shows only the tabs it has: its Files are those of the checkout on the
+screen, so the Overview and Folders have none. Every group matches with VS
 Code's fuzzyScorer, which the editor's packages carry. Symbols are the
 checkout's own, from its language servers; they show only in their own tab,
 since a search starts the servers it asks. Settings finds each setting, and
-Enter on a switch flips it there; All shows settings only for a query. Output searches what the place's sessions
-said and were told, from their transcripts, since a fullscreen agent leaves no
-scrollback in its terminal, and Enter opens the transcript read-only at the
-hit. The place's sessions are those of the Agent whose room it is, and every
-agent's on the Overview; the hits show only in their own tab, the last said first.
-Prefixes in the field were rejected for the tabs. The
-Changed view is what the agents touched last: the changed files of every
+Enter on a switch flips it there; All shows settings only for a query. Cards are
+those of the Board and of its archive, and Enter opens one on the Board. Output
+searches what the place's sessions said and were told, from their transcripts,
+since a fullscreen agent leaves no scrollback in its terminal, and Enter opens
+the transcript read-only at the hit. The place's sessions are those of the Agent
+whose room it is, and every agent's on the Overview; the hits show only in their
+own tab, the last said first. Prefixes in the field were rejected for the tabs.
+The Changed view is what the agents touched last: the changed files of every
 checkout with a session, newest first. **Find in files** is a popup as in
 JetBrains: the text with Match case, Words, Regex and a file mask, the hits as
 file and line with the match marked, and a preview of the selected one; Enter
 opens the file at the match, and the next Ctrl+Shift+F shows the last search.
 
 **Ask about code** answers in its view, at the right by default and narrow,
-since it is used less than the others. Ctrl+Shift+Y on a selection opens it with the selected code as a quote: a
-selection inside one line as it is, more lines whole. booster runs headless
-Claude Code (`claude -p --restricted`) in the checkout with Read, Grep, Glob
-and Claude Code's own read-only commands (read-only git among them), Opus at
-medium effort, and streams the answer into its view as markdown, with what
-it reads while it works. A checkout has one thread, which the core keeps: a
-follow-up goes on in the same run, the run ends ten minutes after its last
-answer or at Stop, and a later follow-up resumes the conversation; a new
-quote starts a new thread. The run is not an Agent session: it has no tab and
-no mark, and the sessions that work in the checkout are not touched. An
-answer is kept as a note, or sent to an agent of the checkout as a draft in
-its prompt, without Enter, and the window then shows that session.
+since it is used less than the others. Ctrl+Shift+Y on a selection opens it with
+the selected code as a quote: a selection inside one line as it is, more lines
+whole. booster runs headless Claude Code (`claude -p --restricted`) in the
+checkout with Read, Grep, Glob and Claude Code's own read-only commands
+(read-only git among them), Opus at medium effort, and streams the answer into
+its view as markdown, with what it reads while it works. A checkout has one
+thread, which the core keeps: a follow-up goes on in the same run, the run ends
+ten minutes after its last answer or at Stop, and a later follow-up resumes the
+conversation; a new quote starts a new thread. The run is not an Agent session:
+it has no tab and no mark, and the sessions that work in the checkout are not
+touched. An answer is kept as a note, which lands in Inbox as any other, or sent
+to an agent of the checkout as a draft in its prompt, without Enter, and the
+window then shows that session.
 
 Rejected on the way: a Projects home of live blocks with terminal previews
 (too much per Project, "unintuitive and cluttered"), Project tabs on top like
 Herdr workspaces, the Overview and the notes as tool windows hidden on a stripe,
-the notes as a column of the Overview, and find in files as a tool window or as
+the notes as a column of the Overview, as tabs of the main area, as a third room
+of a Project and as a place with a list and one note whole (it stood until the
+Board, and only kept what was written), and find in files as a tool window or as
 a popup that pins to one. For search: every Project's files in Search Everywhere
 (after the current one's), and Recent's Changed view cut to the shown
 checkout. For the Overview itself: a table with Tasks and Plans in separate
@@ -481,7 +471,7 @@ started one; it means Claude Code now, and the file stays as it is.
 
 The Operator's notes are work for agents, and a note that only lies in a list
 does not say what became of it. So the core keeps each one as a **card**, the
-unit of the Board of cards that Part 8 of [plan.md](plan.md) builds. A card has
+unit of the [Board](#the-board). A card has
 the Operator's own words as a list of notes, each with when it was written and
 what the window showed, since several notes may become one card. Around them
 stands what an agent adds: a title, a goal, a Done when, a topic, and a mark
@@ -489,7 +479,7 @@ when it finds that the card says the same as another one or is built already.
 Links tie it to its kalfa Task and its pull request.
 
 Three columns are stored. **Inbox** has what was written down, **Ready** what
-the Operator said yes to, in the order in which agents start it, and **Done**
+the Operator said yes to, in the order in which it is to start, and **Done**
 what is closed, with how (sent to a session, done by hand, a confirmed mark, an
 accepted result), when, and the result. Two more follow from the work itself
 (see [In work and For you](#in-work-and-for-you)).
@@ -507,7 +497,18 @@ A closed card leaves Done after fourteen days for the **archive**, which keeps
 it with its words, its result and its links, and from which it can be put back.
 One that the Operator confirmed as a duplicate or as built goes there at once,
 since it says nothing of what was done lately. A card that is put back stands in
-Inbox and needs a new yes. Nothing deletes a card but the Operator's hand.
+Inbox and needs a new yes; an agent's mark that closed it was wrong then and goes,
+but stays where the close was a slip that Undo takes back. Nothing deletes a card
+but the Operator's hand.
+
+Ready is the way to a Task. Beside it the Operator can hand a card to an agent
+themselves, as a **prompt**: one card or several go to a running session through
+the queue, or to a new one as its first prompt. Each card's words stand there in
+a frame that says whose they are and what the window showed, with the title, the
+goal and the Done when under them where the card has these. Cards of two
+Projects may go together, to an agent of any of their Projects or to a new
+session in the first one's. All of them are closed as sent or none, and a card
+that was closed or whose work began in the meantime stops the whole prompt.
 
 The Board is one file and the archive another, so that a Board that is written
 at each change stays small. A card that moves between them is written where it
@@ -606,7 +607,8 @@ for each other.
 
 A card that goes back to Inbox leaves the line. Where the agent took it already,
 the session is told that the yes is gone, and so it is when the card is closed,
-deleted, merged or put into another Project before a Task is tied to it.
+deleted, merged, sent by hand to another session or put into another Project
+before a Task is tied to it.
 
 No card is given twice, also not over a stop of the core between two steps. The
 core writes down the session and the time before the prompt goes to the line, the
@@ -689,6 +691,68 @@ Opus found for less than half of the cost, in about a minute. Rejected: a run pe
 Project; and a run that writes with `booster card`, which would need a way out of
 its read-only tools.
 
+## The Board
+
+The Board has the five columns of a card: **Inbox**, **Ready**, **In work**, **For
+you** and **Done**. In a narrow window Inbox keeps its side and the others stand
+under each other beside it, For you first, since that is what waits for the
+Operator.
+
+Inbox does not grow into a list to scroll through, which is how the notes piled
+up before. It is in **groups**, each one row that opens in place, one at a time:
+**New**, with when the next sort comes, a way to sort now and in quiet words why
+one failed; a row per **topic**, with the marks of its Projects, how many cards it
+has and what it is about; the cards that belong to none, each by itself; **To
+close**, with the duplicates and what is built already, to confirm one by one or
+all at once; and **Later** at the foot. With about thirty cards the rows fit in a
+window of 900 px, also with one group open, and in a wide window the cards of an
+open group stand in two columns. The topics and the cards beside them stand by
+their newest note. Done has its groups too, **Today**, **This week** (the last seven
+days) and **Last week** (the seven before), and the **archive** at its foot with a
+shelf per Project and the topics in it.
+
+A field narrows the Board by words and a chip by Project. The groups with a hit
+open as long as all of it fits without a scroll; else they stay closed and each
+row says how many of its cards are meant, since a filter that answers with a
+long list has not narrowed anything.
+
+In Inbox a card is two lines. The pointer shows it whole beside itself, and a
+click or Enter keeps it open there until Esc or a click beside it, with the
+Operator's words, what an agent added, its links, what its session does now and
+the ways out of it. A card that no agent has shaped shows the Operator's own
+words behind an outline, a shaped one its title on a ground of its own, so the
+two are told apart without a label. A card of Ready has one quiet line on what
+became of the yes, and open it says the same in sentences: which session has it,
+since when, and what comes next, with the way to that session, to the card that
+it waits for, or to give it again. Where no agent has the card, because its
+session ended or none could get it, that line is red. Amber means on the Board
+what it means everywhere: an agent asks. A result waits with a quiet sign, and
+only a Done when that does not hold is said in red. The columns In work and For
+you take no card from a hand, and a card that is asked to leave them says what
+it waits for.
+
+Every move goes by drag, by the card's menu and by a key, and a line at the foot
+says what it did, with Undo. After a key the next card has the focus, so that
+several can be judged in a row. Several cards can be picked and moved together.
+What the Operator places is theirs: the open card says that agents leave it
+there. Deleting for good is only in the menu of a closed card, and asks first.
+
+A **new note** is written in a box over any place, with the words, the Project and
+a title that may stay empty. Its draft is kept through a closed box and a closed
+window, and it lands in New. The **Cards view** lists the cards of the Project on
+the screen beside a room, with the same groups as single lines, For you first, and
+marks the card that the session on the screen works on.
+
+The page at rest is drawn again only when an age on it changes, once a minute at
+most, and a change of one session draws one card. The marks of the working agents
+therefore stand still while the Board shows, also those in the tree and in the
+status bar: one dot that breathes has the whole window drawn 33 times a second,
+and the Board may stay open all day. Rejected: in Inbox a group per Project
+(most cards can be of one) and one by age (it only hides), lanes per Project
+(they hide For you in a narrow window), a card in a popup or in a side panel (both
+cover columns), and a list of the closed cards that hides what is older than some
+number (the groups say how old they are).
+
 ## Views in slots
 
 Every side panel is a **view** in a **slot**, as in JetBrains. Each side has a
@@ -696,30 +760,28 @@ top slot and a bottom slot, and a bottom panel lies under the main area. A slot
 shows one view at a time, so a side shows at most two views, split by a line
 that drags; a side's inner edge drags to its width. A view is a button on its
 side's stripe, and the bottom panel's buttons sit at the status bar's left end.
-A click opens or folds the view; a drag moves its button to another slot's
-group (each half of a stripe is its slot's drop zone), and its menu (a right
-click, or the view's own menu) moves it to any of the five slots. A view keeps
-its slot in every place, and each place remembers which views are open: the
-agents' room opens with Agents, Activity and Shells, the code room with Files,
-the Overview and Notes with Agents, Settings with none. A view that serves only
-a Project (Files, Changes, Ask about code) leaves the stripe on the Overview, in
-Notes and in Settings. The layout is the `layout` key of the settings file: the
-window writes it when a view moves, a hand edit moves the view, and Reset the
-layout brings back the defaults. A layout from before the Notes view keeps its
-views where they are; Notes joins the right top slot, open nowhere. The file
-names the Overview `board`, as it did before, so a layout from then keeps its
-open views, and an older booster reads the file too: its schema refuses the
-whole file for a place that it does not know. A new place therefore takes the
-name of a place that goes, so the Board of cards takes `notes` when the Notes
-place goes. A faulty hand edit shows its fault in the window and moves nothing;
-until the file is fixed, the window saves no change to it, a move or Reset the
-layout included.
+A click opens or folds the view; a drag moves its button to another slot's group
+(each half of a stripe is its slot's drop zone), and its menu (a right click, or
+the view's own menu) moves it to any of the five slots. A view keeps its slot in
+every place, and each place remembers which views are open: the agents' room
+opens with Agents, Activity and Shells, the code room with Files, the Board and
+the Overview with Agents, Settings with none. A view that serves only a Project
+(Files, Changes, Ask about code) leaves the stripe on the Board, on the Overview
+and in Settings. The layout is the `layout` key of the settings file: the window
+writes it when a view moves, a hand edit moves the view, and Reset the layout
+brings back the defaults. The file names the Overview `board` and the Board and
+its Cards view `notes`, the names that these had before, so a layout from then
+keeps its open views, and an older booster reads the file too: its schema
+refuses the whole file for a place that it does not know. A new place therefore
+takes the name of a place that goes. A faulty hand edit shows its fault in the
+window and moves nothing; until the file is fixed, the window saves no change to
+it, a move or Reset the layout included.
 
 | Slot | Its views, at the start |
 |---|---|
 | Left, top | Agents, Projects, Files, Changes |
 | Left, bottom | File system |
-| Right, top | Activity, Notes, Ask about code |
+| Right, top | Activity, Cards, Ask about code |
 | Right, bottom | none |
 | The bottom panel | Shells |
 
@@ -797,10 +859,11 @@ list and drops what it does not know, which would deal the marks anew after
 each way back.
 
 The mark stands wherever a list names a Project: the Agents tree, Switch
-Project, the Projects view, Notes, Search Everywhere, Recent, the checkout
-picker and the Project picker of the note box. It tells the Project's name on
-hover, and to a screen reader where the name does not stand beside it. The Overview's rows, the tree's
-session rows and the top bar have none, since one name already stands over them.
+Project, the Projects view, the Board and its chips, Search Everywhere, Recent,
+the checkout picker and the Project picker of the note box. It tells the
+Project's name on hover, and to a screen reader where the name does not stand
+beside it. The Overview's rows, the tree's session rows and the top bar have
+none, since one name already stands over them.
 
 The twelve colours are six hues, each in a middle and a deep tone, kept away
 from the hues of working, waiting and the current place and darker than all of
@@ -888,7 +951,8 @@ JetBrains' editor keys; the terminal keeps all of its own.
 | Keys | Command |
 |---|---|
 | Ctrl+Shift+Space | switch the room |
-| Ctrl+Shift+O | the Overview, and back to the same Project and room; Ctrl+Shift+B leads there too until the Board of cards takes it |
+| Ctrl+Shift+B | the Board, and back to the same Project and room |
+| Ctrl+Shift+O | the Overview, and back in the same way |
 | Ctrl+Shift+P | Switch Project, which also starts the main session of its Agent when none runs |
 | Ctrl+Shift+T, Ctrl+Shift+W | a new session, close the session, the file or the transcript |
 | Ctrl+Shift+R | rename the session, in the tree |
@@ -898,17 +962,28 @@ JetBrains' editor keys; the terminal keeps all of its own.
 | Ctrl+Shift+D | deliver the waiting prompt now, the text in the input kept |
 | Ctrl+Shift+N | write a note (Ctrl+Enter saves, Esc keeps the draft) |
 | Ctrl+Shift+E | Recent; again moves down the list |
-| Ctrl+Shift+F | search here: the scrollback in a terminal, find in files in the code room |
+| Ctrl+Shift+F | search here: the scrollback in a terminal, find in files in the code room, the filter on the Board |
 | Ctrl+Shift+Y | ask about the selected code |
-| Ctrl+Shift+1 to 5 | the views Agents, Files, Changes, Activity and Notes |
+| Ctrl+Shift+1 to 5 | the views Agents, Files, Changes, Activity and Cards |
 | Ctrl+Shift+` | Shells |
-| Ctrl+Shift+M | Notes, at the current Project's notes, and back |
 | Ctrl+, | Settings, GNOME's key for Preferences |
 | Ctrl+Shift+C, Ctrl+Shift+V | copy and paste in a terminal |
 | Shift Shift | Search Everywhere |
-| Up, Down, Ctrl+Up, Ctrl+Down, Space, Esc | in Notes: show the next note, only go to it, pick it, end the choice |
 | Esc | close the overlay or the menu, then leave a transcript or Settings; outside a terminal, back to the main session |
 | Alt+Shift+Up, Alt+Shift+Down | move the focused rail row |
+
+| Keys, on the Board | Command |
+|---|---|
+| the arrows | the next card or row in that direction, also while a card is open |
+| Enter, Space | a row: open or close it; a card: keep it open, pick it with others |
+| Alt+Shift+Right, Alt+Shift+Left | a card of Inbox to Ready, a result accepted; a card of Ready back to Inbox |
+| Alt+Shift+Up, Alt+Shift+Down | a card of Ready up, down |
+| T, L | move to a topic, to Later and out of it; on a topic's row all its cards |
+| F2 | edit the card, rename the topic |
+| Ctrl+Enter | the card's session, or a new one where none lives |
+| Ctrl+Z | undo the last change |
+| Esc | close the card, end the choice, empty the filter |
+| Menu, Shift+F10 | the menu of the card or the row |
 
 | Keys, in the editor | Command |
 |---|---|
@@ -947,7 +1022,7 @@ gets them back as they were, and a reload saves the files with edits first.
 ## What the core needs
 
 Most of the frame reads what the core already serves: Projects, sessions and
-their state, the Overview, notes and notifications. Folders is Part 3's
+their state, the Overview, the cards and notifications. Folders is Part 3's
 Elsewhere under a new name. New in the core:
 
 - for the frame: the rail's order, saved in the Project registry and changed
@@ -992,10 +1067,11 @@ Elsewhere under a new name. New in the core:
 - for Shells: one shell per checkout, kept across a restart of the window and
   apart from the Agent sessions (`perCheckout` in `POST /api/sessions` answers
   the one that runs there, else starts it);
-- for the cards: the Board, the archive and one card (`GET /api/cards`,
-  `/api/cards/archive`, `/api/cards/<id>`), the topics (`/api/topics`) and a
-  request for each change, with what became of each card of Ready (`start`) and
-  how far a Plan is (`work.plan`), all in the event feed beside the notes that
-  the Notes place still shows;
+- for the Board: its cards, the archive and one card (`GET /api/cards`,
+  `/api/cards/archive`, `/api/cards/<id>`), the topics (`/api/topics`), a
+  request for each change, and one each that sends cards to a session
+  (`POST /api/cards/send`) or to a new one (`/api/cards/start`), with what became
+  of each card of Ready (`start`), how far a Plan is (`work.plan`), the topics
+  and the state of the sort in the event feed;
 - from kalfa: a worker that a main session starts for the Operator's own
   request, since kalfa starts a worker only for a request thread today.

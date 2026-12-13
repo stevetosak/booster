@@ -190,7 +190,7 @@ func runCore(e env, args []string) error {
 		Past:     past,
 	})
 	deck := cardwork.New(kept, cardwork.Sources{Sessions: live, Projects: projects.Overview, Tasks: tasks.Tasks})
-	feeds = feed.New(feed.Sources{Sessions: live, Finished: past.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, Sort: sorts.State, Notes: deck.Notes, Results: waiting.Waiting, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }})
+	feeds = feed.New(feed.Sources{Sessions: live, Finished: past.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, Sort: sorts.State, Results: waiting.Waiting, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }})
 	var keep *keeper.Keeper // set before the first program starts
 	var notifications *desktop.Notifications
 	notifications = desktop.New(e.inst.AppName(), func(about attention.Subject) {

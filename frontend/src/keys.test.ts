@@ -13,7 +13,7 @@ test.each([
   ["ctrl+shift+KeyT", { do: "new" }],
   ["ctrl+shift+KeyW", { do: "close" }],
   ["ctrl+shift+KeyO", { do: "overview" }],
-  ["ctrl+shift+KeyB", { do: "overview" }],
+  ["ctrl+shift+KeyB", { do: "board" }],
   ["ctrl+shift+KeyF", { do: "search" }],
   ["ctrl+shift+KeyJ", { do: "nextWaiting" }],
   ["ctrl+shift+KeyC", { do: "copy" }],
@@ -21,13 +21,12 @@ test.each([
   ["ctrl+shift+KeyR", { do: "rename" }],
   ["ctrl+shift+KeyD", { do: "deliver" }],
   ["ctrl+shift+KeyN", { do: "note" }],
-  ["ctrl+shift+KeyM", { do: "notes" }],
   ["ctrl+shift+KeyY", { do: "view", view: "ask" }],
   ["ctrl+shift+Digit1", { do: "view", view: "agents" }],
   ["ctrl+shift+Digit2", { do: "view", view: "files" }],
   ["ctrl+shift+Digit3", { do: "view", view: "changes" }],
   ["ctrl+shift+Digit4", { do: "view", view: "activity" }],
-  ["ctrl+shift+Digit5", { do: "view", view: "notes" }],
+  ["ctrl+shift+Digit5", { do: "view", view: "cards" }],
   ["ctrl+shift+Backquote", { do: "view", view: "shells" }],
   ["F7", { do: "change", step: 1 }],
   ["shift+F7", { do: "change", step: -1 }],
@@ -47,7 +46,7 @@ test.each([
 
 test.each([
   "ctrl+KeyP", "ctrl+KeyC", "shift+KeyP", "KeyP", "alt+KeyP", "ctrl+alt+shift+KeyP", "meta+ctrl+shift+KeyP", "ctrl+shift+KeyX",
-  "Tab", "shift+Tab", "alt+Tab", "ctrl+alt+Tab", "alt+Digit0", "Digit1", "ctrl+alt+Digit1", "alt+shift+Digit1", "ctrl+shift+Digit6", "ctrl+KeyM", "ctrl+F7", "alt+F7", "shift+F4", "ctrl+F4", "alt+F4", "ctrl+Space", "ctrl+shift+KeyS", "ctrl+alt+KeyS", "ctrl+alt+KeyE", "alt+KeyE", "Comma", "ctrl+shift+Comma", "ctrl+alt+Comma", "alt+shift+ArrowUp", "alt+Numpad1", "meta+alt+Digit1",
+  "Tab", "shift+Tab", "alt+Tab", "ctrl+alt+Tab", "alt+Digit0", "Digit1", "ctrl+alt+Digit1", "alt+shift+Digit1", "ctrl+shift+Digit6", "ctrl+KeyM", "ctrl+shift+KeyM", "ctrl+F7", "alt+F7", "shift+F4", "ctrl+F4", "alt+F4", "ctrl+Space", "ctrl+shift+KeyS", "ctrl+alt+KeyS", "ctrl+alt+KeyE", "alt+KeyE", "Comma", "ctrl+shift+Comma", "ctrl+alt+Comma", "alt+shift+ArrowUp", "alt+Numpad1", "meta+alt+Digit1",
   "ctrl+ArrowLeft", "alt+ArrowLeft", "ctrl+alt+shift+ArrowLeft", "ctrl+alt+ArrowUp",
 ])("%s belongs to the program", (text) => expect(commandOf(key(text))).toBeNull());
 

@@ -203,10 +203,10 @@ today's core deletes a closed note after 14 days.
 
 - [x] Cards in the core: the notes become cards with the same text, the sent and the done ones too. A card has a title, a column, a topic, a goal, a Done when, and a link to its kalfa Task or pull request. A closed card leaves Done after 14 days for an archive in a file of its own, and is deleted only by the Operator's hand. The first start keeps a copy of `notes.json` as it was, and an older build that reads the folder afterwards loses nothing. Agents list, read, shape and link cards with the `booster card` command; what the Operator gave a card is marked as theirs, and the core refuses an agent's change of it, and every move, close and delete that does not come from the window ([design.md](design.md#the-cards)).
 - [x] Project marks: letters that no other Project has and a colour, given once and stored with the Project, so that a new Project or a new order changes none. The same mark stands in the Agents tree, in the lists that name a Project and in the note box's own Project picker, with the name on hover; it keeps clear of the colours of the agents' states and of the current place, in every theme ([design.md](design.md#project-marks)). The cards and the filter chips of the Board page get it with that page.
-- [ ] The Board page, as in the mockup: Inbox in groups with one open at a time, Ready, and Done with Today, This week and Last week and the archive at its foot, which Search Everywhere also finds; Put back from Done and from the archive. A card that the Operator confirms as a duplicate or as already built goes straight to the archive. A card opens on hover and a click keeps it open. The New note box gets a title, and the Cards view (Ctrl+Shift+5) takes the Notes view's place in the side slot. The window opens on the Board (Ctrl+Shift+B), and the Notes place goes. Built: the place that had the name Board is the Overview (Ctrl+Shift+O), with `booster overview` and `/api/overview`; Ctrl+Shift+B still leads to it, and `booster board` and `/api/board` answer the same.
-- [ ] The link to the work: In work and For you fill from kalfa's Tasks and the sessions, and cannot be set by hand. Each Task with a live session has a card, and a card leads to its session; only a question is amber, and a result waits quietly until the Operator accepts it into Done or sends it back. Built in the core, with `booster card` ([design.md](design.md#in-work-and-for-you)); the page does not show it yet.
+- [x] The Board page, as in the mockup: Inbox in groups with one open at a time, Ready, and Done with Today, This week and Last week and the archive at its foot, which Search Everywhere also finds; Put back from Done and from the archive. A card that the Operator confirms as a duplicate or as already built goes straight to the archive. A card opens on hover and a click keeps it open. The New note box has a title, and the Cards view (Ctrl+Shift+5) took the Notes view's place in the side slot. The window opens on the Board (Ctrl+Shift+B), and the Notes place went; what it could do beside, to send one card or several to a running session or to a new one, is in the card's menu and for the picked cards, over `/api/cards`. The place that had the name Board is the Overview (Ctrl+Shift+O), with `booster overview` and `/api/overview`; `booster board` and `/api/board` answer the same ([design.md](design.md#the-board)). Several cards as one, and a whole topic to Ready as one Plan, come with the start from Ready.
+- [x] The link to the work: In work and For you fill from kalfa's Tasks and the sessions, and cannot be set by hand. Each Task with a live session has a card, and a card leads to its session; only a question is amber, and a result waits quietly until the Operator accepts it into Done or sends it back. The card shows what its session does now, or the question or the result that waits ([design.md](design.md#in-work-and-for-you)).
 - [x] The sort: five minutes after the last new note a headless read-only run, on the Operator's Claude subscription as Ask about code (see 31), puts the cards in topics, gives them a title, a goal and a Done when, and marks duplicates and what is already built for the Operator to confirm. It uses the topics that exist before it makes a new one, never changes a place or a name that the Operator gave, and never starts work. The core checks each proof in git itself, and Settings switches the sort off and sets its model and effort ([design.md](design.md#the-sort)). Sort now and the state of the last sort are in the core's API and feed; the Board page shows them.
-- [ ] Start from Ready: booster gives a card in Ready to the main session of its Project's Agent, as a prompt through the queue. That session gives the card a goal and a Done when if it has none, starts a worker and links the card. A topic in Ready is one Plan with its cards as the steps, and every note is kept. There is no limit on how many cards are in work at one time and no setting for one, so each card in Ready is given at once; a card that needs another's result, or changes the same files, may wait, and then says so. Built in the core, with `booster card wait`: the way from Ready to a session, what a card says on that way, Give again, the merge of cards, a topic as one Plan with its progress, and their undo ([design.md](design.md#from-ready-to-a-session)); the page does not show it yet.
+- [ ] Start from Ready: booster gives a card in Ready to the main session of its Project's Agent, as a prompt through the queue. That session gives the card a goal and a Done when if it has none, starts a worker and links the card. A topic in Ready is one Plan with its cards as the steps, and every note is kept. There is no limit on how many cards are in work at one time and no setting for one, so each card in Ready is given at once; a card that needs another's result, or changes the same files, may wait, and then says so. Built in the core, with `booster card wait`: the way from Ready to a session, what a card says on that way, Give again, the merge of cards, a topic as one Plan with its progress, and their undo ([design.md](design.md#from-ready-to-a-session)). The page shows what became of each card of Ready and gives one again; what is missing there is the merge of cards, a topic to Ready, and a Plan's progress.
 - [ ] The Operator's check in daily use for some days; the faults they name are fixed within this step.
 
 ## 9. macOS
@@ -224,6 +224,58 @@ goes on beside Part 8.
 - [x] The core, the commands and the build: the core's start, its folders and its socket; the commands of a shell from the system's process list; the watch of a large folder within the limit of open files; `make build`, `make install` and `make check` with the tools that macOS has; `booster.app`; the README's steps; and the CI job, which opens the installed app and proves that the core and a shell's command outlive it.
 - [ ] The window as a Mac has it. Keys: Cmd for booster's own commands and the editor's, with Ctrl left to the terminal, and the labels in the window, the menus and the README from one table per system. Notices: through macOS' notification service, which needs the app and asks once for permission, with the same rules as on Linux; a click opens the session, and the step decides whether the core or the window sends them, since the core alone sees a change while the window is closed (see 24). Quit: Cmd+Q and a logout let the page save its files as closing the window does. Polish: an icon for the app, the menu bar with only what booster has, the title bar, the scroll and the fonts, and a hidden window that does not fall behind when macOS slows it down.
 - [ ] The Operator's check on their Mac: the install from the README, the app from Spotlight, a Claude Code session before and after a closed window and after `booster stop`, a worker of kalfa in the tree, a notice and its click, and the keys in a day of work; the faults they name are fixed within this step.
+
+## 10. The cards and the Projects on more than one machine
+
+**Done when:** a note that the Operator writes on one of their machines is a card
+on the other one after kalfa's sync, nothing of a Project that stays on one
+machine is in a file that leaves it, no card is started, sorted or archived by two
+machines, a Project whose repository the second machine does not have is one
+click away, and the Operator says the part is done.
+
+kalfa carries its memory to the Operator's other machines: each repository is a
+Shared project, whose layer syncs, or a Local one, whose layer never leaves the
+machine. booster's cards are to travel with it, so kalfa names a folder for the
+notes of each Project (`kalfa notes`), commits what lies there and never reads
+it. The Project list does not travel, since its paths are per machine, but the
+Agent registry does, and it names every repository. No machine syncs yet, and
+nothing in kalfa waits for this part. What the steps build on:
+
+- **One file per card**, at the place that kalfa names for the card's Project. A
+  folder in booster's state folder has the same form. It is the place while kalfa
+  gives no answer, and always in an instance that is not main. A path is never
+  guessed, and no folder is made from an old answer, since `kalfa sync add` moves
+  a Project's files while booster runs.
+- **A file in a Project's layer holds no word of another Project**, also while the
+  layer is Local: `kalfa sync add` moves the files as they are and commits them,
+  before booster could clean one. Two Shared Projects may be joined, since they are
+  in one home. What joins several Local ones lies at the place for notes of no
+  Project, which is never shared. What a card cannot say in its file, such as what
+  the window showed of another Project, stays on the machine.
+- **A topic is a file of its own**, and a card names it by its id alone. A topic
+  or a mark joins only cards that all travel or all stay.
+- **Nothing is written by the passing of time.** The archive follows from the time
+  of the close, so two machines that see the same day write nothing. Else both
+  change one file and the sync stops.
+- **A card names two machines**: where it was written and where the Operator moved
+  it to Ready. Only the first sorts it by itself, and only the second gives it to
+  an agent. The place in Ready is a rank on the card, so that one move writes one
+  file.
+- **The sort has two runs**, one for the cards of the Shared Projects, which sees
+  nothing of a Local one, and one for the others.
+- **From a Local Project to a Shared one goes a card only with the Operator's
+  yes**, under its whole text. No agent can give it.
+
+Rejected: a sync of booster's own (a second remote, key and boundary); the rule
+on words for Shared places alone, which comes too late when a Project becomes
+Shared; the topic's name in each card, which would carry it from one Project to
+the next and make a rename write every card; the archive as a write of the day it
+falls due; a sort per Project (its cost); and a clone or a Project that is added
+by itself.
+
+- [ ] The cards at kalfa's places: the files, what may lie in which, the watch of what a sync brings, the two runs of the sort, the start from Ready on one machine, the question before a card becomes Shared, and the move of the cards and notes that are there now, with copies kept and no card lost or twice.
+- [ ] The repositories of the registry: booster offers those that its Project list does not have, to add where a checkout lies beside the other Projects and to clone where none does. Nothing is cloned, added or started without the Operator's click.
+- [ ] The Operator's check: the cards that are there now after the install, and a note, a topic and a card of Ready on two machines once kalfa's sync runs there; the faults they name are fixed within this step.
 
 ## Later parts
 

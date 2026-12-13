@@ -15,9 +15,8 @@ import (
 // is the Operator's to do.
 var errOperator = errors.New("only the Operator does this, in booster's window")
 
-// The cards API. A card is the Operator's private text, as a note is: none of
-// it goes to the log, and no answer is to be stored, since WebKit has a cache
-// on the disk.
+// The cards API. A card is the Operator's private text: none of it goes to the
+// log, and no answer is to be stored, since WebKit has a cache on the disk.
 //
 // The window has the core's token and speaks for the Operator; a program on the
 // Unix socket, such as booster card, is an agent's. An agent reads, shapes and
@@ -107,6 +106,8 @@ func (s *Server) cardRoutes(mux *http.ServeMux) {
 		c, err := s.cards.GiveAgain(r.PathValue("id"))
 		s.reply(w, err, c)
 	})
+	operators("POST /api/cards/send", s.handleSendCards)
+	operators("POST /api/cards/start", s.handleStartCards)
 	operators("PUT /api/cards/{id}", s.handleEditCard)
 	operators("DELETE /api/cards/{id}", func(w http.ResponseWriter, r *http.Request) {
 		s.reply(w, s.cards.Delete(r.PathValue("id")), nil)
@@ -119,8 +120,7 @@ func (s *Server) cardRoutes(mux *http.ServeMux) {
 	})
 	operators("POST /api/cards/{id}/sendback", s.handleSendBack)
 	operators("POST /api/cards/{id}/back", func(w http.ResponseWriter, r *http.Request) {
-		c, err := s.cards.PutBack(r.PathValue("id"))
-		s.reply(w, err, c)
+		changeCard(s, w, r, s.cards.PutBack)
 	})
 	operators("DELETE /api/cards/{id}/mark", func(w http.ResponseWriter, r *http.Request) {
 		c, err := s.cards.RefuseMark(r.PathValue("id"))
@@ -217,7 +217,7 @@ func (s *Server) handleSendBack(w http.ResponseWriter, r *http.Request) {
 				return cards.Session{}, err
 			}
 			_, err = s.backend.Prompt(info.ID, session.Prompt{Text: prompt, Submit: true, WhenIdle: true, KeepOpen: true})
-			return cards.Session{ID: info.ID, Title: info.Label()}, err
+			return named(info), err
 		})
 	})
 }
@@ -263,6 +263,16 @@ func (s *Server) operatorOnly(next http.HandlerFunc) http.HandlerFunc {
 		}
 		next(w, r)
 	}
+}
+
+// projectName is the registered name of a Project; a card's Project must be
+// one, so that a new session for the card has its checkouts.
+func (s *Server) projectName(name string) (string, error) {
+	if name == "" {
+		return "", fmt.Errorf("%w: it has no Project", cards.ErrInvalid)
+	}
+	d, err := s.projects.Get(name)
+	return d.Name, err
 }
 
 func orEmpty(s *string) string {

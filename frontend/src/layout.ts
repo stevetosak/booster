@@ -40,20 +40,33 @@ const startSize: Sizes = { left: 276, right: 340, leftSplit: 0.55, rightSplit: 0
 
 /** The views each place opens with, by the slot they start in. */
 const startOpen: Record<Place, Partial<Record<Slot, ViewId>>> = {
+  board: { leftTop: "agents" },
   overview: { leftTop: "agents" },
   agents: { leftTop: "agents", rightTop: "activity", bottom: "shells" },
   code: { leftTop: "files" },
-  notes: { leftTop: "agents" },
   settings: {},
 };
 
 /**
- * The name of each place under "open" in the settings file. The Overview keeps
- * the name it had before, so that a layout from then keeps its open views. An
- * older booster knows these names and refuses the whole file for another one,
- * so a new place takes the name of a place that goes, never one of its own.
+ * The name of each place under "open" in the settings file. An older booster
+ * knows these names and refuses the whole file for another one, so the Overview
+ * keeps the one it had before, and the Board has that of the Notes, whose place
+ * it took. The Cards view has the name of the Notes view for the same reason.
  */
-const nameInFile: Record<Place, string> = { overview: "board", agents: "agents", code: "code", notes: "notes", settings: "settings" };
+const nameInFile: Record<Place, string> = { board: "notes", overview: "board", agents: "agents", code: "code", settings: "settings" };
+const cardsInFile = "notes";
+const viewInFile = (id: ViewId): string => (id === "cards" ? cardsInFile : id);
+const viewFromFile = (id: unknown): unknown => (id === cardsInFile ? "cards" : id);
+
+/** The value of the file with the window's own names of the views. */
+function fromFile(r: Record<string, unknown>): Record<string, unknown> {
+  const named = (o: unknown) => (isRecord(o) ? Object.fromEntries(Object.entries(o).map(([slot, id]) => [slot, viewFromFile(id)])) : o);
+  return {
+    ...r,
+    ...(isRecord(r.slots) ? { slots: Object.fromEntries(Object.entries(r.slots).map(([slot, ids]) => [slot, Array.isArray(ids) ? ids.map(viewFromFile) : ids])) } : {}),
+    ...(isRecord(r.open) ? { open: Object.fromEntries(Object.entries(r.open).map(([place, o]) => [place, named(o)])) } : {}),
+  };
+}
 
 /**
  * The layout of the settings' "layout" value. What it does not name is as at
@@ -62,7 +75,7 @@ const nameInFile: Record<Place, string> = { overview: "board", agents: "agents",
  * booster does not know is left out.
  */
 export function readLayout(raw: unknown): Layout {
-  const r = withNew("shells", withNew("activity", withAgents(record(raw))));
+  const r = withNew("shells", withNew("activity", withAgents(fromFile(record(raw)))));
   const given = record(r.slots);
   const inSlots = noViews();
   const placed = new Set<ViewId>();
@@ -133,8 +146,8 @@ export const defaults: Layout = readLayout(undefined);
  */
 export function layoutSetting(l: Layout): object {
   return {
-    slots: Object.fromEntries(slots.filter((s) => l.slots[s].length > 0).map((s) => [s, l.slots[s]])),
-    open: Object.fromEntries(places.map((p) => [nameInFile[p], Object.fromEntries(slots.filter((s) => l.open[p][s]).map((s) => [s, l.open[p][s]]))])),
+    slots: Object.fromEntries(slots.filter((s) => l.slots[s].length > 0).map((s) => [s, l.slots[s].map(viewInFile)])),
+    open: Object.fromEntries(places.map((p) => [nameInFile[p], Object.fromEntries(slots.flatMap((s) => (l.open[p][s] ? [[s, viewInFile(l.open[p][s])]] : [])))])),
     size: l.size,
   };
 }
