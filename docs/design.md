@@ -491,9 +491,8 @@ Links tie it to its kalfa Task and its pull request.
 Three columns are stored. **Inbox** has what was written down, **Ready** what
 the Operator said yes to, in the order in which agents start it, and **Done**
 what is closed, with how (sent to a session, done by hand, a confirmed mark, an
-accepted result), when, and the result. In work and For you are no part of a
-card: they follow from its Task and that Task's session, so no request can set
-them.
+accepted result), when, and the result. Two more follow from the work itself
+(see [In work and For you](#in-work-and-for-you)).
 
 What is whose is the core's to hold, not the page's or the command's. The
 Operator's words are never changed by an agent. A title, a goal, a Done when, a
@@ -525,6 +524,48 @@ the newer one. Rejected: the cards in the old file, whose new fields an older
 booster would have dropped with its first write; and a note that such a booster
 no longer has as a deleted card, since it also drops what was closed two weeks
 ago.
+
+### In work and For you
+
+These columns are no part of a card. They are worked out each time the cards are
+read, from the card's kalfa Task and from the session that the Agents tree gives
+that Task to (`internal/cardwork`), so they need no upkeep and no request can set
+them. An open Task is **In work**. When its session asks the Operator, the card
+is **For you** with the question, and goes back with the answer. An open Task
+with no session stays In work and says so, with the checkout in which one could
+start. A closed Task puts its card in For you with the result: what was done, and
+whether its Done when holds, with the proof.
+
+The Operator accepts a result, which closes the card with it, or sends it back.
+Their words then go through the queue as the next turn of the session that knows
+the work best: the Task's own, else the one that started the Task, else the main
+session of the Agent that owns the Project, which starts when none lives. A
+worker whose Task is closed is about to end with its turn, so the words take that
+close back. kalfa closes a Task once, so the prompt asks for a new Task and for
+the card to be tied to it; the card is In work with the words on it until that
+one gives a result.
+
+A card whose work has begun refuses a move, an edit, a mark and done by hand, and
+says what it waits for: a column set by hand would say something else than the
+work does. With the link taken away it stands in its stored column again. A Task
+that kalfa does not know holds no card; the card stands in its stored column and
+says so. While kalfa fails, a card stays as the last good read had it.
+
+An open Task that a session works on and that no open card is tied to shows as a
+card too, so that nothing is in work beside the Board. The core makes it for each
+answer and keeps it nowhere: it takes no change, and it goes away with the Task
+or the session.
+
+A run of kalfa costs about 0.3 s of CPU, so nothing polls it. The core reads the
+Tasks of one Project again at a sign that they changed: a session of an agent
+there starts, ends or leaves its turn, a command that writes a Task Record ends
+in it, kalfa reports a close or a result, or a card gets a link. Signs that come
+together make one read, two reads of a Project are at least three seconds apart,
+and the Overview and the Agents tree use the same ones. With ten Projects nothing
+runs at rest, and ten sessions with turns of 20 seconds make 20 runs a minute,
+7 % of one processor core. What changes with no agent, as by a command in a
+shell, shows with the next read. Rejected: a watch on the files of the Task
+Records, since kalfa's commands are the only way in which booster reads them.
 
 ## Views in slots
 

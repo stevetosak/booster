@@ -433,24 +433,29 @@ The core keeps each note as a card, which Notes shows as a note until the Board
 of cards is built (Part 8 of [docs/plan.md](docs/plan.md)). A card has the
 Operator's words, and beside them what it grows into: a title, a goal, a Done
 when, a topic, its kalfa Task and its pull request. It stands in Inbox, in Ready
-or in Done.
+or in Done; while its Task is open it is in work, and at a question or a result
+of that Task it is for the Operator. Those two follow from the Task and its
+session, and nobody sets them
+([docs/design.md](docs/design.md#in-work-and-for-you)).
 
 Agents work on the cards with `booster card`:
 
 ```sh
-booster card list -column inbox      # one line per card; -project, -topic, -json
+booster card list -column inbox      # one line per card (or ready, work, you, done, archive); -project, -topic, -json
 booster card topics                  # the topics that exist, and what each is about
-booster card show 1a2b3c4d           # one card whole, with the Operator's words
+booster card show 1a2b3c4d           # one card whole, with the Operator's words and where its work stands
 booster card shape -title 'The gate stands in the mail' -goal '…' -done-when '…' -topic 'The mail' 1a2b3c4d
 booster card shape -duplicate-of 5e6f7a8b -reason 'Both ask for the gate' 1a2b3c4d
 booster card link -task feat-gate -pr https://github.com/harbor/app/pull/4 1a2b3c4d
 ```
 
 Only the Operator's hand, in the window, writes a card, moves it to Ready, closes
-it, puts it back or deletes it. The core refuses an agent each of these, and
-also a change of what the Operator gave a card or a topic themselves (a title, a
-goal, a place, a topic's name). It tells the two apart by the way in: the window
-has the core's token, and what comes over the Unix socket is an agent's.
+it, accepts its result or sends it back, puts it back or deletes it. The core
+refuses an agent each of these, and also a change of what the Operator gave a
+card or a topic themselves (a title, a goal, a place, a topic's name). It tells
+the two apart by the way in: the window has the core's token, and what comes over
+the Unix socket is an agent's. A card whose work has begun takes no move, no edit
+and no mark from anybody: its result is accepted or sent back.
 
 The files are in `$XDG_STATE_HOME/booster`, for the user alone:
 
@@ -744,7 +749,8 @@ The feed has the rows as `finished`, each a session with its `finished` (`task`,
 | `internal/attention` | What the Operator is told, and when |
 | `internal/results` | The results of the kalfa Agents' work that no session took and that wait for the Operator's next prompt, and which session gets a result |
 | `internal/desktop` | The desktop notifications, over D-Bus; none on macOS yet |
-| `internal/board` | The Overview (the package has its name from before): kalfa's answers kept per Project, joined with the worktrees and the live sessions; the Agents with their sessions and threads, and the Agents tree by who started what |
+| `internal/cardwork` | The cards with their work: In work and For you from a card's Task and its session, the cards of Tasks that have none, what a card in work refuses, and Send back |
+| `internal/board` | The Overview (the package has its name from before): kalfa's answers kept per Project, joined with the worktrees and the live sessions; the Tasks read again at a sign, for the cards; the Agents with their sessions and threads, and the Agents tree by who started what |
 | `internal/kalfa` | Runs kalfa and reads its JSON |
 | `internal/keeper` | Starts the main session of a kalfa Agent that the Operator opens, and starts it again when its program ends by itself |
 | `internal/agentstate` | An agent's state, from its reports, its title or program status, and the Operator's Esc; its activity (turns begun, the last thing it did) |
