@@ -54,8 +54,8 @@ commands_of() { of_core GET "/api/sessions/$1/commands"; }
 runs() { commands_of "$1" | grep -q "\"line\":\"$2\",\"state\":\"foreground\""; }
 # attached SESSION CORE: the page attached to the session in that core.
 attached() { sed -n "/core $2 .*listening/,\$p" "$run/core.log" | grep -q "session $1: attached from 127.0.0.1"; }
-attaches() { grep -c "session $1: attached from 127.0.0.1" "$run/core.log" || true; }
-attached_again() { [ "$(attaches "$1")" -gt "$2" ]; }
+# looked_at SESSION: the window said last that the Operator looks at it.
+looked_at() { [ "$(plutil -extract sessions.0.id raw -o - "$state/recent.json")" = "$1" ]; }
 # shown SESSION CORE: asks the open window for the session until its page has
 # attached to it; a page that still loads does not hear the first call.
 shown() { "$booster" window -session "$1" && sleep 1 && attached "$1" "$2"; }
@@ -137,11 +137,11 @@ asks "$agent" "the first question"
 eventually "the notification shows" notified "the first question"
 notified "the first question"
 picture notified
-before=$(attaches "$agent")
+if looked_at "$agent"; then fail "the window shows the agent's session before the click"; fi
 eventually "the notification is clicked" "$ui" do "$center" "the first question" AXPress
 eventually "the core got the click" logged "a click on the one of session $agent"
-eventually "the page shows the agent's session" attached_again "$agent" "$before"
-eventually "the notification is gone, since the window shows the session" not_notified "the first question"
+eventually "the page shows the agent's session" looked_at "$agent"
+eventually "the notification is gone" not_notified "the first question"
 
 say "a hidden window keeps up with its program"
 cat >"$work/behind.sh" <<'END'
@@ -202,10 +202,10 @@ say "core $core and 'sleep 302' run with no window"
 say "a notification comes with no window open, and a click opens the app on its session"
 asks "$agent" "the second question"
 eventually "the notification shows" notified "the second question"
-before=$(attaches "$agent")
+if looked_at "$agent"; then fail "the window showed the agent's session before the click"; fi
 eventually "the notification is clicked" "$ui" do "$center" "the second question" AXPress
 eventually "a window runs again" window_pid
-eventually "the page shows the agent's session" attached_again "$agent" "$before"
+eventually "the page shows the agent's session" looked_at "$agent"
 [ "$(core_pid)" = "$core" ] || fail "the second window started another core"
 picture clicked
 kill "$(window_pid)"
