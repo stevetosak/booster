@@ -2,6 +2,7 @@ package instance
 
 import (
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -25,6 +26,15 @@ func TestCurrent(t *testing.T) {
 	t.Setenv(EnvName, "../x")
 	if _, err := Current(); err == nil {
 		t.Error("a name with a path: no error")
+	}
+}
+
+// TestChildEnv: only the main instance leaves Claude Code's updater on.
+func TestChildEnv(t *testing.T) {
+	for name, want := range map[string][]string{Main: nil, Dev: {"DISABLE_AUTOUPDATER=1"}, "try-2": {"DISABLE_AUTOUPDATER=1"}} {
+		if got := (Instance{Name: name}).ChildEnv(); !slices.Equal(got, want) {
+			t.Errorf("%s: %q, want %q", name, got, want)
+		}
 	}
 }
 

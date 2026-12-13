@@ -47,6 +47,11 @@ Each build belongs to an instance with its own core and folders: the one
 `make install` builds is the main instance, every other build is the dev
 instance, so a booster built while working on booster never reaches the
 daily core. `BOOSTER_INSTANCE=<name>` names another instance for one run.
+Outside the main instance each program the core starts has
+`DISABLE_AUTOUPDATER=1`. Claude Code keeps its versions below `XDG_DATA_HOME`
+and the link that starts it below `HOME`, so in an instance with a scratch
+data folder its updater would point `~/.local/bin/claude` into that folder, and
+`claude` would be gone when the folder is deleted.
 
 ```sh
 bin/booster                         # the window; -session <id> shows that session
