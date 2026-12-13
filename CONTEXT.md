@@ -90,6 +90,10 @@ _Avoid_: issue, ticket, story, item, Task (kalfa's work that a card may become)
 A group of Cards about one thing, with a name, across Projects.
 _Avoid_: label, tag, epic, category
 
+**Sort**:
+The Core's own run of an agent over the Cards that are new in Inbox: it gives them a Topic, a title, a goal and a Done when, and marks duplicates and what is already built for the Operator to confirm. It starts no work.
+_Avoid_: triage, grooming, cleanup
+
 **Board**:
 The place that the Cards get, in columns from Inbox to Done. The Core keeps the Cards already; until the window has this place, Notes shows them as Notes.
 _Avoid_: Overview (it had this name before), kanban

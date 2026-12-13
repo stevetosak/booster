@@ -567,6 +567,47 @@ runs at rest, and ten sessions with turns of 20 seconds make 20 runs a minute,
 shell, shows with the next read. Rejected: a watch on the files of the Task
 Records, since kalfa's commands are the only way in which booster reads them.
 
+### The sort
+
+Inbox piles up when nobody tidies it, so the core does: five minutes after the
+last new note it has an agent **sort** what came in since the last time. The
+sort puts each new card in a topic, the ones that exist first, gives it a title,
+a goal and a Done when, sets it to Later where its words or the Project's Plan
+say so, and marks it when it repeats another card or is built already. It starts
+no work and closes nothing; a mark waits for the Operator.
+
+It is one headless run of Claude Code on the Operator's subscription, with what
+Ask about code has in common with it in `internal/headless`: read-only tools, no
+settings, hooks or MCP servers, and no API key from the environment, which
+`claude -p` would take without asking. One run sees the checkouts of all
+Projects with a new card, since topics and duplicates cross Projects. The cards
+go in on its standard input and the answer comes back as JSON, so the run has no
+way to write and no word of a card stands in the process list, in the log or in
+a transcript.
+
+The core applies the answer by the rules that hold for every agent, and by three
+more. A sort fills only what is empty, so it undoes neither the Operator's hand
+nor another agent's. It leaves a card whose work has begun as it is. A new topic
+needs two cards, else its card stands alone. And for a card that is built
+already the run names only a commit: the core looks it up on the Project's main
+line and writes the proof itself, as the pull request and its day, so a branch
+that is still open or an invented commit proves nothing. What is refused leaves
+its card as it was and does not stop the rest.
+
+The time of the last sort is the moment the run read the cards, and it is kept
+with them: a note written during a run is new for the next one, and a restart of
+the core neither forgets a wait nor sorts twice. A run that fails (no login, the
+plan's limit, no answer in ten minutes, an answer in another form) changes no
+card and says why in a few fixed words. It is tried again at the next new note,
+or after an hour, which doubles with each failure up to a day.
+
+Only the main instance sorts by itself, since a test instance often holds copied
+notes and each sort takes some of the Operator's plan. Sonnet at medium effort is
+the default: over the same twenty notes it found the groups and the marks that
+Opus found for less than half of the cost, in about a minute. Rejected: a run per
+Project; and a run that writes with `booster card`, which would need a way out of
+its read-only tools.
+
 ## Views in slots
 
 Every side panel is a **view** in a **slot**, as in JetBrains. Each side has a
@@ -735,7 +776,7 @@ mouse at JetBrains' density.
 booster's settings live in one JSON file, `~/.config/booster/settings.json`,
 which the core keeps and watches: a change in the window writes it at once,
 and a hand edit shows in the window at once. **Settings** is a place of its
-own: its groups on the left (Appearance, Layout, Agents, Ask about code,
+own: its groups on the left (Appearance, Layout, Agents, Ask about code, Inbox,
 Files, Editor, Terminal, and a group only once a setting of it works), a search
 field, and each setting with its name, a line that says what it does, and its
 control (a switch, a choice, a number, a path). Open the file shows the JSON
