@@ -45,7 +45,8 @@ export function Chips({ all, each, project, onChoose, onRest }: { all: number; e
     const gap = parseFloat(getComputedStyle(line.current).columnGap) || 0;
     const [first, ...widths] = chips.map((c) => c.offsetWidth);
     setShown(fitting(widths, gap, line.current.clientWidth - first - gap, rest.current.offsetWidth, pressed));
-  }, [shown, pressed]);
+    // names too: the first card of an empty Board finds nothing measured yet, so shown does not change with it.
+  }, [shown, names, pressed]);
   const hidden = shown ? each.filter((_, i) => !shown.has(i)).map((c) => c.project) : [];
   if (all === 0) return <div className="board-chips" ref={line} />;
   return (
