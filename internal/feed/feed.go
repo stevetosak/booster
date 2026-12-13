@@ -1,7 +1,7 @@
 // Package feed tells what is open now: the Projects, the sessions, each
 // session with the Project it is in, the finished ones that still have a row in
-// the Agents tree, the results that wait for a session, and the Operator's
-// notes. The core pushes it to the windows and watches it for
+// the Agents tree, the results that wait for a session, and the cards of the
+// Board. The core pushes it to the windows and watches it for
 // what the Operator should be told.
 //
 // A session's state comes from the session host at once. The Projects come
@@ -19,6 +19,7 @@ import (
 	"github.com/stevetosak/booster/internal/activity"
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/agentwork"
+	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/results"
@@ -31,7 +32,9 @@ type View struct {
 	Projects []project.Detail  `json:"projects"` // in the registry's order
 	Sessions []Session         `json:"sessions"` // the first started first
 	Finished []Finished        `json:"finished"` // the first ended first
-	Notes    []notes.Note      `json:"notes"`    // the oldest first
+	Cards    []cards.Card      `json:"cards"`    // of the Board, in its order
+	Topics   []cards.Topic     `json:"topics"`   // the first made first
+	Notes    []notes.Note      `json:"notes"`    // the cards as notes, the oldest first
 	Results  []results.Waiting `json:"results"`  // the oldest first
 	// Limits are the account's usage limits; none until an agent reported
 	// them.
@@ -66,7 +69,9 @@ type Sources struct {
 	// without it.
 	Finished func([]session.Info) []activity.Row
 	Projects func() (project.Overview, error)
-	Notes    func() []notes.Note // none without it
+	Cards    func() []cards.Card  // none without it
+	Topics   func() []cards.Topic // none without it
+	Notes    func() []notes.Note  // none without it
 	// Results gives the results that wait, for the sessions that live; none
 	// without it.
 	Results func([]session.Info) []results.Waiting
@@ -102,7 +107,7 @@ func New(src Sources) *Feed {
 	return &Feed{src: src, sessions: make(chan struct{}, 1), projects: make(chan struct{}, 1), firstWait: firstWait, subs: map[chan View]struct{}{}}
 }
 
-// Changed says that the sessions, live or finished, the results or the notes may
+// Changed says that the sessions, live or finished, the results or the cards may
 // have changed. It
 // does not block.
 func (f *Feed) Changed() { poke(f.sessions) }
@@ -170,7 +175,7 @@ func (f *Feed) Run(ctx context.Context) {
 			start()
 		}
 		if first == nil {
-			f.publish(View{Projects: projects, Sessions: place(sessions, projects), Finished: f.finished(sessions, projects), Notes: f.notes(), Results: f.results(sessions), Limits: f.limits(), Error: fault})
+			f.publish(View{Projects: projects, Sessions: place(sessions, projects), Finished: f.finished(sessions, projects), Cards: listOf(f.src.Cards), Topics: listOf(f.src.Topics), Notes: listOf(f.src.Notes), Results: f.results(sessions), Limits: f.limits(), Error: fault})
 		}
 
 		var tick <-chan time.Time
@@ -206,11 +211,12 @@ func (f *Feed) Run(ctx context.Context) {
 	}
 }
 
-func (f *Feed) notes() []notes.Note {
-	if f.src.Notes == nil {
-		return []notes.Note{}
+// listOf reads a source that may be absent; in JSON a list is never null.
+func listOf[T any](source func() []T) []T {
+	if source == nil {
+		return []T{}
 	}
-	return append([]notes.Note{}, f.src.Notes()...) // in JSON a list is never null
+	return append([]T{}, source()...)
 }
 
 func (f *Feed) finished(sessions []session.Info, projects []project.Detail) []Finished {

@@ -1,0 +1,176 @@
+package core
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/stevetosak/booster/internal/cards"
+)
+
+// errOperator means that a program on the Unix socket asked for something that
+// is the Operator's to do.
+var errOperator = errors.New("only the Operator does this, in booster's window")
+
+// The cards API. A card is the Operator's private text, as a note is: none of
+// it goes to the log, and no answer is to be stored, since WebKit has a cache
+// on the disk.
+//
+// The window has the core's token and speaks for the Operator; a program on the
+// Unix socket, such as booster card, is an agent's. An agent reads, shapes and
+// links cards. What says yes to work, ends a card or writes the Operator's
+// words is refused on the socket, so that no agent gets to it past the command.
+type (
+	addCardRequest struct {
+		Project string `json:"project"`
+		Title   string `json:"title"`
+		Text    string `json:"text"`
+		Context string `json:"context"` // what the window shows
+	}
+	// topicRequest is a topic's name and what it is about; on a change, one that
+	// is left out stays as it is.
+	topicRequest struct {
+		Name  *string `json:"name"`
+		About *string `json:"about"`
+	}
+)
+
+func (s *Server) cardRoutes(mux *http.ServeMux) {
+	route := func(pattern string, h http.HandlerFunc) { mux.HandleFunc(pattern, private(h)) }
+	operators := func(pattern string, h http.HandlerFunc) { route(pattern, s.operatorOnly(h)) }
+
+	route("GET /api/cards", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.cards.List()) })
+	route("GET /api/cards/archive", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.cards.Archive()) })
+	route("GET /api/cards/{id}", func(w http.ResponseWriter, r *http.Request) {
+		c, err := s.cards.Get(r.PathValue("id"))
+		s.reply(w, err, c)
+	})
+	route("POST /api/cards/{id}/shape", func(w http.ResponseWriter, r *http.Request) {
+		changeCard(s, w, r, s.cards.Shape)
+	})
+	route("POST /api/cards/{id}/links", s.handleLinkCard)
+
+	operators("POST /api/cards", s.handleAddCard)
+	operators("PUT /api/cards/{id}", s.handleEditCard)
+	operators("DELETE /api/cards/{id}", func(w http.ResponseWriter, r *http.Request) {
+		s.reply(w, s.cards.Delete(r.PathValue("id")), nil)
+	})
+	operators("POST /api/cards/{id}/place", func(w http.ResponseWriter, r *http.Request) {
+		changeCard(s, w, r, s.cards.Place)
+	})
+	operators("POST /api/cards/{id}/close", func(w http.ResponseWriter, r *http.Request) {
+		changeCard(s, w, r, s.cards.Close)
+	})
+	operators("POST /api/cards/{id}/back", func(w http.ResponseWriter, r *http.Request) {
+		c, err := s.cards.PutBack(r.PathValue("id"))
+		s.reply(w, err, c)
+	})
+	operators("DELETE /api/cards/{id}/mark", func(w http.ResponseWriter, r *http.Request) {
+		c, err := s.cards.RefuseMark(r.PathValue("id"))
+		s.reply(w, err, c)
+	})
+
+	route("GET /api/topics", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.cards.Topics()) })
+	route("POST /api/topics", func(w http.ResponseWriter, r *http.Request) {
+		var req topicRequest
+		if !decode(w, r, &req) {
+			return
+		}
+		t, err := s.cards.AddTopic(askedBy(r), orEmpty(req.Name), orEmpty(req.About))
+		s.reply(w, err, t)
+	})
+	route("PUT /api/topics/{id}", func(w http.ResponseWriter, r *http.Request) {
+		var req topicRequest
+		if !decode(w, r, &req) {
+			return
+		}
+		t, err := s.cards.EditTopic(askedBy(r), r.PathValue("id"), req.Name, req.About)
+		s.reply(w, err, t)
+	})
+	operators("DELETE /api/topics/{id}", func(w http.ResponseWriter, r *http.Request) {
+		s.reply(w, s.cards.DeleteTopic(r.PathValue("id")), nil)
+	})
+}
+
+// changeCard reads a request of the type In and answers the card as change
+// leaves it.
+func changeCard[In any](s *Server, w http.ResponseWriter, r *http.Request, change func(id string, in In) (cards.Card, error)) {
+	var in In
+	if !decode(w, r, &in) {
+		return
+	}
+	c, err := change(r.PathValue("id"), in)
+	s.reply(w, err, c)
+}
+
+func (s *Server) handleAddCard(w http.ResponseWriter, r *http.Request) {
+	var req addCardRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	name, err := s.projectName(req.Project)
+	var c cards.Card
+	if err == nil {
+		c, err = s.cards.Add(cards.Draft{Project: name, Title: req.Title, Text: req.Text, Context: req.Context})
+	}
+	s.reply(w, err, c)
+}
+
+func (s *Server) handleEditCard(w http.ResponseWriter, r *http.Request) {
+	changeCard(s, w, r, func(id string, e cards.Edit) (cards.Card, error) {
+		if e.Project != nil {
+			name, err := s.projectName(*e.Project)
+			if err != nil {
+				return cards.Card{}, err
+			}
+			e.Project = &name
+		}
+		return s.cards.Edit(id, e)
+	})
+}
+
+func (s *Server) handleLinkCard(w http.ResponseWriter, r *http.Request) {
+	changeCard(s, w, r, func(id string, l cards.Links) (cards.Card, error) {
+		if l.Task != nil && l.Task.Project != "" {
+			name, err := s.projectName(l.Task.Project)
+			if err != nil {
+				return cards.Card{}, err
+			}
+			l.Task.Project = name
+		}
+		return s.cards.Link(id, l)
+	})
+}
+
+// private keeps an answer out of the page's cache, which is on the disk.
+func private(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		next(w, r)
+	}
+}
+
+// askedBy says who makes a request: the window has the core's token, and what
+// comes over the Unix socket is an agent's.
+func askedBy(r *http.Request) cards.By {
+	if r.Context().Value(unixKey{}) != nil {
+		return cards.Agent
+	}
+	return cards.Operator
+}
+
+func (s *Server) operatorOnly(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if askedBy(r) != cards.Operator {
+			s.reply(w, errOperator, nil)
+			return
+		}
+		next(w, r)
+	}
+}
+
+func orEmpty(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}

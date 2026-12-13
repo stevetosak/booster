@@ -9,10 +9,10 @@ import (
 	"github.com/stevetosak/booster/internal/session"
 )
 
-// The notes API. The core frames the notes and delivers them, one or several as
-// one prompt, and marks them sent only when the delivery succeeded. A note is
-// the Operator's private text: none of it goes to the log, and no answer is to
-// be stored, since WebKit has a cache on the disk.
+// The notes API: the cards as the window's Notes show them. The core frames the
+// notes and delivers them, one or several as one prompt, and marks them sent
+// only when the delivery succeeded. As of the cards, none of a note goes to the
+// log, no answer is to be stored, and only the window changes one.
 type (
 	noteRequest struct {
 		Project string `json:"project"`
@@ -36,11 +36,9 @@ type (
 )
 
 func (s *Server) noteRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/notes", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-store")
-		writeJSON(w, s.notes.List())
-	})
-	mux.HandleFunc("POST /api/notes", func(w http.ResponseWriter, r *http.Request) {
+	operators := func(pattern string, h http.HandlerFunc) { mux.HandleFunc(pattern, private(s.operatorOnly(h))) }
+	mux.HandleFunc("GET /api/notes", private(func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.cards.Notes()) }))
+	operators("POST /api/notes", func(w http.ResponseWriter, r *http.Request) {
 		var req noteRequest
 		if !decode(w, r, &req) {
 			return
@@ -48,11 +46,11 @@ func (s *Server) noteRoutes(mux *http.ServeMux) {
 		name, err := s.projectName(req.Project)
 		var n notes.Note
 		if err == nil {
-			n, err = s.notes.Add(name, req.Text, req.Context)
+			n, err = s.cards.AddNote(name, req.Text, req.Context)
 		}
 		s.reply(w, err, n)
 	})
-	mux.HandleFunc("PUT /api/notes/{id}", func(w http.ResponseWriter, r *http.Request) {
+	operators("PUT /api/notes/{id}", func(w http.ResponseWriter, r *http.Request) {
 		var req noteRequest
 		if !decode(w, r, &req) {
 			return
@@ -60,27 +58,27 @@ func (s *Server) noteRoutes(mux *http.ServeMux) {
 		name, err := s.projectName(req.Project)
 		var n notes.Note
 		if err == nil {
-			n, err = s.notes.Edit(r.PathValue("id"), name, req.Text)
+			n, err = s.cards.EditNote(r.PathValue("id"), name, req.Text)
 		}
 		s.reply(w, err, n)
 	})
-	mux.HandleFunc("DELETE /api/notes/{id}", func(w http.ResponseWriter, r *http.Request) {
-		s.reply(w, s.notes.Remove(r.PathValue("id")), nil)
+	operators("DELETE /api/notes/{id}", func(w http.ResponseWriter, r *http.Request) {
+		s.reply(w, s.cards.Delete(r.PathValue("id")), nil)
 	})
-	mux.HandleFunc("PUT /api/notes/{id}/done", func(w http.ResponseWriter, r *http.Request) {
-		n, err := s.notes.MarkDone(r.PathValue("id"))
+	operators("PUT /api/notes/{id}/done", func(w http.ResponseWriter, r *http.Request) {
+		n, err := s.cards.MarkDone(r.PathValue("id"))
 		s.reply(w, err, n)
 	})
-	mux.HandleFunc("DELETE /api/notes/{id}/done", func(w http.ResponseWriter, r *http.Request) {
-		n, err := s.notes.Reopen(r.PathValue("id"))
+	operators("DELETE /api/notes/{id}/done", func(w http.ResponseWriter, r *http.Request) {
+		n, err := s.cards.Reopen(r.PathValue("id"))
 		s.reply(w, err, n)
 	})
-	mux.HandleFunc("POST /api/notes/send", s.handleSendNotes)
-	mux.HandleFunc("POST /api/notes/start", s.handleStartNotes)
+	operators("POST /api/notes/send", s.handleSendNotes)
+	operators("POST /api/notes/start", s.handleStartNotes)
 }
 
-// projectName is the registered name of a Project; a note's Project must be
-// one, so that a new session for the note has its checkouts.
+// projectName is the registered name of a Project; a card's Project must be
+// one, so that a new session for the card has its checkouts.
 func (s *Server) projectName(name string) (string, error) {
 	if name == "" {
 		return "", fmt.Errorf("%w: it has no Project", notes.ErrInvalid)
@@ -97,7 +95,7 @@ func (s *Server) handleSendNotes(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	sent, err := s.notes.Send(req.Notes, func(list []notes.Note) (notes.Sent, error) {
+	sent, err := s.cards.Send(req.Notes, func(list []notes.Note) (notes.Sent, error) {
 		info, err := s.session(req.Session)
 		if err != nil {
 			return notes.Sent{}, err
@@ -120,7 +118,7 @@ func (s *Server) handleStartNotes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var started session.Info
-	sent, err := s.notes.Send(req.Notes, func(list []notes.Note) (notes.Sent, error) {
+	sent, err := s.cards.Send(req.Notes, func(list []notes.Note) (notes.Sent, error) {
 		req.Prompt = notes.Prompt(list...)
 		info, err := s.backend.Create(req.Spec)
 		if err != nil {
