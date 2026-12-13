@@ -1,5 +1,6 @@
 import { describe, expect, it, test } from "vitest";
 import menu from "../../internal/window/system_darwin.go?raw";
+import readme from "../../README.md?raw";
 import { chordOf, clickModifier, commandFor, commandOf, hasClickModifier, isKey, keyOf, keyTables, leaves, windowKey, type KeyName, type KeyPlace, type WindowKey } from "./keys";
 import type { System } from "./system";
 
@@ -165,6 +166,31 @@ describe("the keys of one place", () => {
     const [ctrl, cmd] = [{ ctrlKey: true, metaKey: false }, { ctrlKey: false, metaKey: true }];
     expect([hasClickModifier(ctrl, "linux"), hasClickModifier(cmd, "linux"), hasClickModifier(ctrl, "macos"), hasClickModifier(cmd, "macos")]).toEqual([true, false, false, true]);
     expect([clickModifier("linux"), clickModifier("macos")]).toEqual(["Ctrl", "Cmd"]);
+  });
+});
+
+describe("the README", () => {
+  /** "Alt+2 to 9, Ctrl+Tab" as each of its keys. */
+  const keysIn = (cell: string) =>
+    cell.split(", ").flatMap((part) => {
+      const range = /^(.*\+)(\d) to (\d)$/.exec(part);
+      return range ? digitsFrom(Number(range[2]), Number(range[3])).map((d) => range[1] + d) : [part];
+    });
+  const digitsFrom = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  const tables = readme.split("\n\n").filter((block) => block.startsWith("| Linux | macOS |"));
+  const pairs = tables.flatMap((table) =>
+    table.split("\n").slice(2).filter((row) => row !== "").flatMap((row) => {
+      const [, linux, macos] = row.split("|").map((cell) => cell.trim());
+      const [l, m] = [keysIn(linux), keysIn(macos)];
+      return l.map((key, i) => [key, m[i] ?? "none"] as const);
+    }),
+  );
+
+  it("names each key of the tables beside its key on the other system, and no other key with a modifier", () => {
+    const want = new Set(names.map((name) => [keyOf(name, "linux"), keyOf(name, "macos")].join(" | ")));
+    const has = new Set(pairs.map((pair) => pair.join(" | ")));
+    expect([...want].filter((pair) => !has.has(pair))).toEqual([]);
+    expect([...has].filter((pair) => /\+|F[47]/.test(pair) && !want.has(pair))).toEqual([]);
   });
 });
 

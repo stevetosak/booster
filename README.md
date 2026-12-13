@@ -252,36 +252,51 @@ folders used before, and adds a repository as a Project with Alt+A; Tab turns
 what runs and Enter starts it.
 
 The window takes only these keys, by their place on the keyboard, so they are
-the same with a Cyrillic layout; every other key goes to the program.
+the same with a Cyrillic layout; every other key goes to the program. The text of
+this document names the keys of Linux.
 
-| Key | What it does |
-|---|---|
-| Ctrl+Shift+P | Open a Project by name, with its Agent's main session when none runs |
-| Ctrl+Shift+Space | The other room of the Project |
-| Ctrl+Shift+T, Ctrl+Shift+W | Start a session, end it (an agent that works or waits, or in which a prompt waits, is asked about, and so is a shell in which a command runs); in the code room Ctrl+Shift+W closes the file, and over a transcript only that |
-| Ctrl+Shift+R | Name the session, in the tree, or the shell, in its tab |
-| Ctrl+Shift+J | The next session that waits for the Operator |
-| Ctrl+Shift+D | Deliver the prompt that waits in the session now |
-| Ctrl+Shift+B | The Board, and back to the Project |
-| Ctrl+Shift+O | The Overview, and back to the Project |
-| Ctrl+Shift+1 | The Agents tree: opens it with the keys, and folds it from there |
-| Ctrl+Shift+2 to Ctrl+Shift+5 | Show or hide Files, Changes, Activity, Cards |
-| Ctrl+Shift+` | Shells: opens them with the keys, and folds them from there |
-| Ctrl+Shift+N | Write a note |
-| Ctrl+, | Settings, and back |
-| Ctrl+Shift+F | Search the scrollback; in the code room, find in files; on the Board, filter it |
-| Ctrl+Shift+E | Recent, and again to move down the list; Ctrl+E in the editor |
-| Shift, Shift | Search Everywhere |
-| Ctrl+Shift+C, Ctrl+Shift+V | Copy, paste |
-| Ctrl+S | Save the files now, in the code room; in a terminal it is the program's |
-| F7, Shift+F7 | The next change of a review, the one before |
-| F4 | Edit the file of a review at the same line |
-| Alt+1 | The Agent's main session, as Esc outside the terminal |
-| Alt+2 to Alt+9, Ctrl+Tab, Ctrl+Shift+Tab | The Agent's other sessions in the tree's order; in the code room these and Alt+1 pick the files |
-| Alt+Shift+Up, Alt+Shift+Down | Move the focused rail row |
+| Linux | macOS | What it does |
+|---|---|---|
+| Ctrl+Shift+P | Cmd+Shift+P | Open a Project by name, with its Agent's main session when none runs |
+| Ctrl+Shift+Space | Cmd+Shift+Space | The other room of the Project |
+| Ctrl+Shift+T | Cmd+Shift+T | Start a session |
+| Ctrl+Shift+W | Cmd+W | End the session (an agent that works or waits, or in which a prompt waits, is asked about, and so is a shell in which a command runs); in the code room it closes the file, and over a transcript only that |
+| Ctrl+Shift+R | Cmd+Shift+R | Name the session, in the tree, or the shell, in its tab |
+| Ctrl+Shift+J | Cmd+Shift+J | The next session that waits for the Operator |
+| Ctrl+Shift+D | Cmd+Shift+D | Deliver the prompt that waits in the session now |
+| Ctrl+Shift+B | Cmd+Shift+B | The Board, and back to the Project |
+| Ctrl+Shift+O | Cmd+Shift+O | The Overview, and back to the Project |
+| Ctrl+Shift+1 | Cmd+Option+1 | The Agents tree: opens it with the keys, and folds it from there |
+| Ctrl+Shift+2 to 5 | Cmd+Option+2 to 5 | Show or hide Files, Changes, Activity, Cards |
+| Ctrl+Shift+` | Cmd+Option+0 | Shells: opens them with the keys, and folds them from there |
+| Ctrl+Shift+Y | Cmd+Shift+Y | Ask about code, in the editor about the selected lines |
+| Ctrl+Shift+N | Cmd+Shift+N | Write a note |
+| Ctrl+Enter | Cmd+Enter | Save the note, or the words of a form |
+| Ctrl+, | Cmd+, | Settings, and back |
+| Ctrl+Shift+F | Cmd+Shift+F | Search the scrollback; in the code room, find in files; on the Board, filter it |
+| Alt+C, Alt+W, Alt+X | Cmd+Option+C, Cmd+Option+W, Cmd+Option+X | Match case, Words and Regex, in Find in files |
+| Ctrl+Shift+E | Cmd+Shift+E | Recent, and again to move down the list |
+| Shift, Shift | Shift, Shift | Search Everywhere |
+| Ctrl+Shift+C, Ctrl+Shift+V | Cmd+C, Cmd+V | Copy, paste |
+| F7, Shift+F7 | F7, Shift+F7 | The next change of a review, the one before |
+| F4 | F4 | Edit the file of a review at the same line |
+| Alt+1 | Cmd+1 | The Agent's main session, as Esc outside the terminal |
+| Alt+2 to 9, Ctrl+Tab, Ctrl+Shift+Tab | Cmd+2 to 9, Ctrl+Tab, Ctrl+Shift+Tab | The Agent's other sessions in the tree's order; in the code room these and the key of the main session pick the files |
+| Alt+Shift+Up, Alt+Shift+Down | Option+Shift+Up, Option+Shift+Down | Move the focused rail row |
+| Alt+A | Cmd+Option+A | Add the repository as a Project, in the folder field of New session |
 
-Ctrl and a click open a link in the browser (`http` and `https` only). A
-program may set the clipboard with OSC 52 and may not read it.
+| Linux | macOS | In the editor |
+|---|---|---|
+| Ctrl+S | Cmd+S | Save the files now; in a terminal Ctrl+S is the program's |
+| Ctrl+E | Cmd+E | Recent |
+| Ctrl+B | Cmd+B | The definition, and on the definition its usages; a click with Ctrl, on macOS with Cmd, does it too |
+| Alt+F7 | Option+F7 | The usages |
+| Ctrl+Q | Ctrl+J | The documentation |
+| Ctrl+Alt+Left, Ctrl+Alt+Right | Cmd+Option+Left, Cmd+Option+Right | Back to the place before the last jump, forward again |
+
+Ctrl and a click, on macOS Cmd and a click, open a link in the browser (`http`
+and `https` only). A program may set the clipboard with OSC 52 and may not read
+it.
 
 On Linux the core notifies over D-Bus when an agent starts to wait for the Operator,
 with a sound, and when its turn ends or a result waits (see Results that wait),
@@ -390,8 +405,8 @@ What differs from Linux:
   folders.
 - The `PATH` of the sessions is the login shell's, as for any core that no
   terminal started, so `claude`, `pi`, `kalfa` and `node` must be on it.
-- Cmd stands where Linux has Ctrl, and a Ctrl key goes to the program; the table
-  of the keys above has both. F4 and F7 need Fn on a keyboard whose top row sets
+- Cmd stands where Linux has Ctrl, and a Ctrl key goes to the program; the tables
+  of the keys have a column for each system. F4 and F7 need Fn on a keyboard whose top row sets
   the brightness and the sound. Option and the mouse select text in a program
   that takes the mouse itself, as Claude Code does, and Cmd and a click open a
   link.
@@ -435,18 +450,19 @@ accepted, or sent back with words that its session gets as its next prompt.
 
 The pointer on a card shows it whole; a click or Enter keeps it open, with the ways
 out of it, and Esc closes it. A card moves by drag, by its menu (a right click) and
-by keys, and Ctrl+Z or Undo at the foot takes the last change back:
+by keys, and Undo at the foot takes the last change back:
 
-| Key, on a card or a row | What it does |
-|---|---|
-| The arrows | Go to the next card or row |
-| Enter | Keep the card open; open or close the row |
-| Alt+Shift+Right, Alt+Shift+Left | Move to Ready, or accept a result; back to Inbox |
-| Alt+Shift+Up, Alt+Shift+Down | Move a card of Ready up, down |
-| T, L | Move to a topic, by its name or a new one; to Later and back |
-| F2 | Edit the card, rename the topic |
-| Space, Ctrl and a click | Pick several cards, to move or send them together |
-| Ctrl+Enter | Go to the card's session, also to the one that a card of Ready was given to |
+| Linux | macOS | On a card or a row |
+|---|---|---|
+| The arrows | The arrows | Go to the next card or row |
+| Enter | Enter | Keep the card open; open or close the row |
+| Alt+Shift+Right, Alt+Shift+Left | Option+Shift+Right, Option+Shift+Left | Move to Ready, or accept a result; back to Inbox |
+| Alt+Shift+Up, Alt+Shift+Down | Option+Shift+Up, Option+Shift+Down | Move a card of Ready up, down |
+| T, L | T, L | Move to a topic, by its name or a new one; to Later and back |
+| F2 | F2 | Edit the card, rename the topic |
+| Space, Ctrl and a click | Space, Cmd and a click | Pick several cards, to move or send them together |
+| Ctrl+Enter | Cmd+Enter | Go to the card's session, also to the one that a card of Ready was given to |
+| Ctrl+Z | Cmd+Z | Undo the last change |
 
 Done by hand closes a card without an agent, and Keep it refuses what an agent
 marked as a duplicate or as built already. Put it back opens a closed card again,
