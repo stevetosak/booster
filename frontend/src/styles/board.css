@@ -15,7 +15,7 @@
 .board-chips .count { color: var(--color-muted); font-variant-numeric: tabular-nums; }
 .board-chips svg { width: 13px; height: 13px; }
 .board-trouble { flex: none; }
-.board-problems { width: min(420px, calc(100vw - 2 * var(--space-lg))); max-height: 60dvh; overflow-y: auto; padding: var(--space-sm); user-select: text; }
+.anchored.board-problems { width: min(420px, calc(100vw - 2 * var(--space-lg))); max-height: 60dvh; overflow-y: auto; padding: var(--space-sm); user-select: text; }
 .board-problems h3 { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); }
 .board-problems li { margin-top: var(--space-xs); color: var(--color-ink-2); overflow-wrap: anywhere; }
 

@@ -1,7 +1,6 @@
 import { cardsText } from "./cards";
 import type { Share } from "./core";
 import { isKey, keyOf } from "./keys";
-import { listed } from "./overview";
 import { Overlay } from "./popup";
 
 /**
@@ -36,7 +35,7 @@ export function ShareDialog({ share, onAnswer }: { share: Share; onAnswer(yes: b
           </section>
         ))}
       </div>
-      {stays.length > 0 && <p className="share-stays">On this machine stays: {listed(stays)}.</p>}
+      {stays.length > 0 && <p className="share-stays">Stays on this machine: {stays.join("; ")}.</p>}
       <div className="dialog-actions">
         <button tabIndex={-1} className="btn" type="button" onClick={() => onAnswer(false)}>
           Keep it here (Esc)
