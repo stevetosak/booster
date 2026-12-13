@@ -210,27 +210,26 @@ session, at first the one on the screen, and a click on the name picks another
 that wrote there. Without the mouse, Search Everywhere has both as actions:
 Written order, and Number another session's writes.
 
-Search Everywhere (Shift twice, or Search in the top bar) finds the Projects,
-the sessions, the cards of the Board and of its archive, the settings (Enter flips a switch there) and the
-window's commands by name, and in a Project also the files of the checkout on
-the screen; Tab narrows it to one group at a time. It matches with VS Code's
-quick-open scorer and marks the letters that matched. Its last tab, Output,
-finds what the agents said and were told, in the transcripts that Claude Code
-and pi keep: the sessions of the Agent on the screen, or every agent's on the
+Search Everywhere (Shift twice, or Search in the top bar) finds the Projects, the
+sessions, the cards of the Board and of its archive, the settings (Enter flips a
+switch there) and the window's commands by name, and in a Project also the files
+of the checkout on the screen; Tab narrows it to one group at a time. It matches
+with VS Code's quick-open scorer and marks the letters that matched. Its last tab,
+Output, finds what the agents said and were told, in the transcripts that Claude
+Code and pi keep: the sessions of the Agent on the screen, or every agent's on the
 Overview. Enter opens the transcript at that turn in the terminal's place,
-read-only, and Esc goes back to the terminal. Find in files
-(Ctrl+Shift+F in the code room) runs ripgrep in that checkout with Match case,
-Words and Regex (Alt+C, Alt+W, Alt+X) and a file mask such as
-`*.go, !*_test.go`, lists at most 1000 lines, and previews the selected one in
-its file; Enter opens the file at the match, and the next Ctrl+Shift+F shows the
-last search. Both leave out what git ignores. Recent (Ctrl+Shift+E, Ctrl+E in
-the editor) lists the sessions and files shown last with the one before the
-current one selected, and the same key moves down the list; its Changed view
-lists the files the agents changed last in every checkout with a session, and
-Enter there opens the file's review. A file of another checkout opens with
-that checkout in the code room. The core keeps the recent list in
-`$XDG_STATE_HOME/booster/recent.json`: the last 30 sessions, 50 files and 20
-folders.
+read-only, and Esc goes back to the terminal. Find in files (Ctrl+Shift+F in the
+code room) runs ripgrep in that checkout with Match case, Words and Regex (Alt+C,
+Alt+W, Alt+X) and a file mask such as `*.go, !*_test.go`, lists at most 1000
+lines, and previews the selected one in its file; Enter opens the file at the
+match, and the next Ctrl+Shift+F shows the last search. Both leave out what git
+ignores. Recent (Ctrl+Shift+E, Ctrl+E in the editor) lists the sessions and files
+shown last with the one before the current one selected, and the same key moves
+down the list; its Changed view lists the files the agents changed last in every
+checkout with a session, and Enter there opens the file's review. A file of
+another checkout opens with that checkout in the code room. The core keeps the
+recent list in `$XDG_STATE_HOME/booster/recent.json`: the last 30 sessions, 50
+files and 20 folders.
 
 Settings (Ctrl+, or the gear in the top bar) lists each setting with what it
 does and its control, and writes it at once to
@@ -668,16 +667,16 @@ and scroll reports and the answer to a question are no text. An open menu, such
 as `/model`, holds a prompt too.
 
 The bar over the session says how many prompts wait and why, and Deliver now
-(Ctrl+Shift+D) types the first one at once. The text in the input stays: the
-agent sets it aside, the prompt goes in alone, and the text is back in the
-input after it. With Claude Code this is its own Ctrl+S, which keeps one text
-only and drops an earlier one, so booster does not use it after the Operator
-did, until the next prompt has given their text back. Then, and where only the
-keys tell of a text, the prompt waits on and the window says why. `booster
-prompt -now` and Send to a session on the Board do the same with a text in the input, or fail
-and type nothing. `booster close -idle` waits for unsent text as well, also for
-one that was set aside. The first prompt of a new session is an argument of its
-program, so nothing can stand before it.
+(Ctrl+Shift+D) types the first one at once. The text in the input stays: the agent
+sets it aside, the prompt goes in alone, and the text is back in the input after
+it. With Claude Code this is its own Ctrl+S, which keeps one text only and drops
+an earlier one, so booster does not use it after the Operator did, until the next
+prompt has given their text back. Then, and where only the keys tell of a text,
+the prompt waits on and the window says why. `booster prompt -now` and Send to a
+session on the Board do the same with a text in the input, or fail and type
+nothing. `booster close -idle` waits for unsent text as well, also for one that
+was set aside. The first prompt of a new session is an argument of its program, so
+nothing can stand before it.
 
 The prompts that wait are kept with the sessions and go on waiting after a core
 restart; a close that waits is not kept. When the program ends before they were
