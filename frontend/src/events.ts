@@ -52,6 +52,8 @@ export class Events {
   /** The next try to reach the core, while one waits. */
   private timer: ReturnType<typeof setTimeout> | undefined;
   private focused = "";
+  /** The core knows what is focused; one that connects again has it as a look from before, not a new one. */
+  private focusTold = false;
   private watched: Watched = { project: "", dir: "", folders: [] };
   private changesOf: Checkout = { project: "", dir: "" };
   private closed = false;
@@ -68,7 +70,7 @@ export class Events {
   focus(session: string): void {
     if (session === this.focused) return;
     this.focused = session;
-    this.send({ type: "focus", session });
+    this.focusTold = this.send({ type: "focus", session });
   }
 
   /** Says which folders of a checkout the code room shows, so that the core reports their changes; no dir for none. */
@@ -114,7 +116,10 @@ export class Events {
       this.handlers.unreachable("");
       this.handlers.retry(null);
       this.handlers.connected(true);
-      if (this.focused) this.send({ type: "focus", session: this.focused });
+      if (this.focused) {
+        this.send({ type: "focus", session: this.focused, ...(this.focusTold && { again: true }) });
+        this.focusTold = true;
+      }
       // A new core watches nothing, and the window may have missed changes meanwhile.
       if (this.watched.dir) {
         this.send({ type: "watch", ...this.watched });
@@ -169,7 +174,10 @@ export class Events {
     if (!this.closed) this.connect();
   }
 
-  private send(message: object): void {
-    if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(message));
+  /** Says whether the message went: not while there is no connection. */
+  private send(message: object): boolean {
+    if (this.socket?.readyState !== WebSocket.OPEN) return false;
+    this.socket.send(JSON.stringify(message));
+    return true;
   }
 }

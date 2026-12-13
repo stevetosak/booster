@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Session } from "./core";
 import { agentToOpen, checkoutsOf, crewOf, membersOf, seatOf, type Crew } from "./crew";
-import { agent, node, orchestrator, project, session, thread, tree } from "./fixtures";
+import { agent, finished, node, orchestrator, project, session, thread, tree } from "./fixtures";
 import { groupsOf } from "./model";
 import { treeView } from "./tree";
 
@@ -37,6 +37,11 @@ describe("the crew of the agents' room", () => {
     const of = (id: string) => short(crewOf(v, null, all.find((s) => s.id === id)!));
     for (const id of ["m", "o", "ow"]) expect(of(id)).toBe("infra/m: w o ow q");
     expect(of("d")).toBe("doma/-: d");
+  });
+
+  test("leaves out a worker that finished: the keys have no session to go to", () => {
+    const v = treeView(tree([agent("infra", { main: "m", workers: [node("w"), node("e")], yours: [node("y")] })]), live, [finished("e@infra")]);
+    expect(short(crew("m", "infra", v))).toBe("infra/m: w y");
   });
 
   test("of a Project with no session is the owner's of the Project", () => {

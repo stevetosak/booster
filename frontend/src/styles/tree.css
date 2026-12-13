@@ -50,6 +50,12 @@
 .atree :is(.gr, .gsub, .gsent, .gtopic) .end { margin-left: auto; flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-faint); font-size: var(--text-xs); }
 .atree :is(.gr, .gsub) .gresult + .end { margin-left: 0; }
 .atree .gr.done .name, .atree .gr.done .state { opacity: 0.5; }
+/* One that finished and ended: a check in the place of its state, then what came of it as far as it fits, and when. */
+.gdone { flex: none; display: grid; place-items: center; width: 10px; height: 10px; color: var(--color-muted); }
+.gdone svg { flex: none; width: 13px; height: 13px; stroke-width: 2.5; }
+.atree .gr.finished { color: var(--color-muted); }
+.atree .gr .came { flex: 1 1 0; min-width: 35%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-faint); font-size: var(--text-xs); }
+.atree .gr.finished .end { font-variant-numeric: tabular-nums; }
 
 /* An orchestrator: its row is the heading of its branch. */
 .atree .gbranch.led { padding-top: 3px; }
@@ -76,7 +82,7 @@
 
 /* The spine, a metro line: it runs from station to station and stops short of each mark; a heading is a
    junction that leads its branch off the main line. */
-.atree .gh .state, .atree .gr .state { position: relative; z-index: 1; }
+.atree .gh .state, .atree .gr :is(.state, .gdone) { position: relative; z-index: 1; }
 .atree .ag-group:not(.folders) { --stop: 7px; }
 .atree .ag-group.open:not(.folders, .bare) .gh::after { content: ""; position: absolute; left: 9px; top: 44px; bottom: -2px; width: 2px; background: var(--line); }
 .atree .ag-group:not(.folders) :is(.gr, .gsent)::before {

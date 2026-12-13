@@ -17,7 +17,7 @@ import { configPlace, settingsFile } from "./configFiles";
 import { CheckoutButton, CheckoutPicker, pickerClass } from "./CheckoutPicker";
 import { closeQuestion } from "./closing";
 import { agentToOpen, checkoutsOf, crewOf, membersOf, seatOf, startPlaces } from "./crew";
-import { Core, CoreError, readParams, type AgentKind, type AskQuote, type Project, type Session, type ThemesState, type WaitingResult } from "./core";
+import { Core, CoreError, readParams, type AgentKind, type AskQuote, type FinishedSession, type Project, type Session, type ThemesState, type WaitingResult } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog, SendDialog } from "./dialogs";
 import { Events } from "./events";
 import { firstLine, type Row, type SettingHit } from "./everywhere";
@@ -63,11 +63,11 @@ import { SwitchProject } from "./SwitchProject";
 import { AddProject } from "./AddProject";
 import { addProjectText } from "./folders";
 import { RoomBar } from "./RoomBar";
-import { beside, sessionMenu, type SessionCommand } from "./sessionMenu";
+import { beside, finishedMenu, sessionMenu, type SessionCommand } from "./sessionMenu";
 import { setCurrentLook, terminalTheme, type AttachedTerminal, type AttachState, type TerminalLook } from "./terminal";
 import { TopBar } from "./TopBar";
 import { Transcript } from "./Transcript";
-import { treeView } from "./tree";
+import { liveIn, treeView } from "./tree";
 import { agentsGroup, agentsSession, codePlace, currentGroup, currentSession, escapeOf, followedPlace, groups, initial, notesSource, placeIn, projectPlace, reduce, roomOf, shownSession, viewPlace, type ProjectPlace } from "./ui";
 import { useAgentsTree } from "./useAgentsTree";
 import { useConfigRoom } from "./useConfigRoom";
@@ -96,6 +96,7 @@ interface Draft {
 const noDraft: Draft = { project: "", text: "", context: "" };
 const noProjects: Project[] = [];
 const noResults: WaitingResult[] = [];
+const noFinished: FinishedSession[] = [];
 
 /** The page's storage can be missing; a draft then lives as long as the page. */
 function stored(key: string): string {
@@ -210,10 +211,12 @@ export function App() {
   const shows = (id: ViewId) => isOpen(layout, slotPlace, id, !!projectAt);
   /** The agents' sessions; the Operator's shells are in the Shells view. */
   const sessions = useMemo(() => ui.feed?.sessions ?? [], [ui.feed]);
+  /** The ones that finished their work, while the tree keeps their rows. */
+  const finished = useMemo(() => ui.feed?.finished ?? noFinished, [ui.feed]);
   const everySession = useMemo(() => [...sessions, ...ui.shells], [sessions, ui.shells]);
   /** The core's Agents tree, which the Agents and Activity views, the agents' room, the Board and Switch Project share. */
   const agents = useAgentsTree(core, prefs.ready && (room === "agents" || onBoard || shows("agents") || shows("activity") || ui.dialog?.kind === "switch"), connected, ui.feed);
-  const tree = useMemo(() => agents.tree && treeView(agents.tree, sessions), [agents.tree, sessions]);
+  const tree = useMemo(() => agents.tree && treeView(agents.tree, sessions, finished), [agents.tree, sessions, finished]);
   /** The Board read kalfa again, so the core has the tree's part of it too. */
   const readTree = useCallback(() => agents.read(false), [agents.read]);
   /** What is unfolded on the Board, while the window runs. */
@@ -222,7 +225,7 @@ export function App() {
   const crew = useMemo(() => crewOf(tree, agentsGroup(ui), agentsSession(ui)), [tree, ui]);
   const members = useMemo(() => membersOf(crew), [crew]);
   /** Whose questions stand on top of the Activity feed: the Agent's sessions, or all that no Agent owns. */
-  const followed = useMemo(() => (crew.agent || !tree ? members : tree.folders.rows.map((r) => r.session)), [crew, tree, members]);
+  const followed = useMemo(() => (crew.agent || !tree ? members : liveIn(tree.folders.rows)), [crew, tree, members]);
   const mainId = crew.main?.id ?? "";
   useEffect(() => dispatch({ type: "main", id: mainId }), [mainId]);
   const [folded, setFolded] = useState(storedFolded);
@@ -656,6 +659,25 @@ export function App() {
     },
     [opening, attempt],
   );
+  /** A session picked in the tree. */
+  const openSession = (id: string) => {
+    dispatch({ type: "session", id });
+    if (id === shown?.id) keysToRoom(); // another session takes the keys when it shows
+  };
+  /** Takes the row of a finished session out of the tree. */
+  const takeAway = (id: string) => attempt(core.takeAway(id));
+  /**
+   * A finished session has no terminal to show, so the Operator comes to the
+   * one that got its result, and has seen it then, also when that one is on
+   * the screen already. With none, the Agent's main session starts for it; the
+   * core takes the row away once that one is looked at.
+   */
+  const openFinished = (f: FinishedSession) => {
+    if (f.for) {
+      openSession(f.for);
+      takeAway(f.id);
+    } else if (f.kalfaAgent) openAgent(f.kalfaAgent);
+  };
   /** A Project picked in Switch Project, with the main session of the Agent whose store it is. */
   const openProject = (key: string) => {
     dispatch({ type: "group", key });
@@ -911,6 +933,7 @@ export function App() {
   const place = group && room ? placeIn(ui, group) : { branch: "", dir: "" };
   const active = checkout.files.find((f) => f.path === checkout.active);
   const dialog = ui.dialog;
+  const aboutFinished = dialog?.kind === "finishedMenu" ? finished.find((f) => f.id === dialog.finished) : undefined;
   const about = dialog && "session" in dialog ? everySession.find((s) => s.id === dialog.session) : undefined;
   const aboutShell = about && shells.tabs.find((t) => t.shell?.id === about.id);
   const dismiss = () => dispatch({ type: "dialog", dialog: null });
@@ -1040,15 +1063,15 @@ export function App() {
               wantsKeys={treeKeys}
               onKeysTaken={treeKeysTaken}
               onLeave={keysBack}
-              onSession={(id) => {
-                dispatch({ type: "session", id });
-                if (id === shown?.id) keysToRoom(); // another session takes the keys when it shows
-              }}
+              onSession={openSession}
+              onFinished={openFinished}
+              onTakeAway={takeAway}
               onOpenAgent={openAgent}
               opening={opening}
               renaming={renamedInTree ? renaming : null}
               onRenamed={renamed}
               onMenu={(id, at) => dispatch({ type: "dialog", dialog: { kind: "sessionMenu", session: id, x: at.x, y: at.y } })}
+              onFinishedMenu={(id, at) => dispatch({ type: "dialog", dialog: { kind: "finishedMenu", finished: id, x: at.x, y: at.y } })}
               onRepository={(project) => {
                 dispatch({ type: "code", group: project, dir: ui.feed?.projects.find((p) => p.name === project)?.dir });
                 code.focus();
@@ -1577,6 +1600,21 @@ export function App() {
             label={`The session ${tabTitle(about)}`}
             at={{ x: dialog.x, y: dialog.y }}
             items={sessionMenu(about).map(({ command, ...entry }): MenuItem => ({ ...entry, run: () => sessionCommand(about, command) }))}
+            onDismiss={dismiss}
+          />
+        )}
+        {dialog?.kind === "finishedMenu" && aboutFinished && (
+          <Menu
+            label={`The finished session ${tabTitle(aboutFinished)}`}
+            at={{ x: dialog.x, y: dialog.y }}
+            items={finishedMenu(aboutFinished).map(({ command, ...entry }): MenuItem => ({
+              ...entry,
+              run: () => {
+                dismiss();
+                if (command === "open") openFinished(aboutFinished);
+                else takeAway(aboutFinished.id);
+              },
+            }))}
             onDismiss={dismiss}
           />
         )}

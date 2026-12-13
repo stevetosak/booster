@@ -1,12 +1,14 @@
-/** The menu of a session in the Agents tree. No DOM, no React. */
+/** The menus of a session in the Agents tree, live or finished. No DOM, no React. */
 
-import type { Session } from "./core";
+import type { FinishedSession, Session } from "./core";
 import { folders } from "./model";
 
 export type SessionCommand = "rename" | "close" | "new";
 
-export interface SessionMenuEntry {
-  command: SessionCommand;
+export type FinishedCommand = "open" | "takeAway";
+
+export interface SessionMenuEntry<C extends string = SessionCommand> {
+  command: C;
   label: string;
   keys?: string;
   ruleAbove?: boolean;
@@ -18,6 +20,12 @@ export function sessionMenu(session: Session): SessionMenuEntry[] {
     { command: "close", label: "Close", keys: "Ctrl+Shift+W", ruleAbove: true },
     { command: "new", label: session.project ? "New session in this checkout" : "New session in this folder", ruleAbove: true },
   ];
+}
+
+/** The menu of a finished session: there is no session to act on, only its result and its row. */
+export function finishedMenu(f: FinishedSession): SessionMenuEntry<FinishedCommand>[] {
+  const open = f.for ? "Open the session that got its result" : f.kalfaAgent ? `Start ${f.kalfaAgent}'s main session` : "";
+  return [...(open ? [{ command: "open" as const, label: open }] : []), { command: "takeAway", label: "Take away", keys: "Delete", ruleAbove: open !== "" }];
 }
 
 /** Where a new session beside this one starts: its group, and its checkout, or in Folders its folder. */

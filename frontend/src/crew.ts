@@ -2,7 +2,7 @@
 
 import type { AgentsTree, Project, Session, TreeAgent } from "./core";
 import { checkoutName, placesOf, type Group, type Place } from "./model";
-import { rowsOf, type TreeGroup, type TreeView } from "./tree";
+import { liveIn, rowsOf, type TreeGroup, type TreeView } from "./tree";
 
 export interface Crew {
   /** The Agent whose room it is; none for sessions that no Agent owns. */
@@ -39,7 +39,7 @@ function ownerOf(view: TreeView | null, group: Group | null, session: Session | 
 
 /** An Agent's sessions from the top of its group to the foot: a thread's heading stands for the session on it. */
 function sessionsOf(g: TreeGroup): Session[] {
-  const all = [g.main?.session, ...g.line.map((r) => r.session), ...g.branches.flatMap((b) => [b.session, ...rowsOf(b).map((r) => r.session)])];
+  const all = [g.main?.session, ...liveIn(g.line), ...g.branches.flatMap((b) => [b.session, ...liveIn(rowsOf(b))])];
   return [...new Map(all.filter((s) => s !== undefined).map((s) => [s.id, s])).values()];
 }
 

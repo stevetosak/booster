@@ -1,7 +1,7 @@
 /** The Agents tree, worked out from the core's answer and the feed: what each group, row and card says. No DOM, no React. */
 
 import { lastSection, plural } from "./board";
-import type { AgentsTree, Changes, Session, Subagent, ToolNow, TreeAgent, TreeNode, TreeRepository, TreeTask, TreeThread } from "./core";
+import type { AgentsTree, Changes, FinishedSession, Session, Subagent, ToolNow, TreeAgent, TreeNode, TreeRepository, TreeTask, TreeThread } from "./core";
 import { baseName, shortDir, tabTitle } from "./model";
 
 /** One session, as a station on its Agent's line. */
@@ -12,6 +12,8 @@ export interface TreeRow {
   end: string;
   /** A worker or an orchestrator that closed its Task: it dims until its session closes, unless it works again. */
   done: boolean;
+  /** The session once it finished its work: it ended, and only its row is left. */
+  finished?: FinishedSession;
 }
 
 /** A request thread as one line: its heading under the Agent that received it, or the line under the orchestrator that sent it. */
@@ -37,6 +39,9 @@ export interface TreeBranch extends Partial<ThreadLine> {
 
 /** The sessions of a branch that have a row, the orchestrator first. */
 export const rowsOf = (b: TreeBranch): TreeRow[] => (b.lead ? [b.lead, ...b.rows] : b.rows);
+
+/** The sessions of rows, without the finished ones, which live no more. */
+export const liveIn = (rows: readonly TreeRow[]): Session[] => rows.filter((r) => !r.finished).map((r) => r.session);
 
 /** What the end of a header says: the sessions that wait, else those that work, else how many are idle. */
 export interface Count {
@@ -76,12 +81,22 @@ export function readDue(live: readonly Session[], { readAt, movedAt }: { readAt:
   return live.some((s) => s.status?.state === "working") || movedAt > readAt - readTakes || now - readAt >= restingFor;
 }
 
-/** The tree with what the feed says of each session. A session that ended since the core's answer is left out, and what it started stays. */
-export function treeView(tree: AgentsTree, live: readonly Session[]): TreeView {
+/**
+ * The tree with what the feed says of each session. A session that ended since
+ * the core's answer is left out, and what it started stays; one that finished
+ * its work keeps its row, and is in no count.
+ */
+export function treeView(tree: AgentsTree, live: readonly Session[], finished: readonly FinishedSession[] = []): TreeView {
   const byId = new Map(live.map((s) => [s.id, s]));
+  const ended = new Map(finished.map((s) => [s.id, s]));
+  const hasOwnRow = (node: TreeNode) => byId.has(node.id) || ended.has(node.id);
   const rowOf = (node: TreeNode, store: string | undefined): TreeRow[] => {
-    const session = byId.get(node.id);
-    const own = session ? [{ session, node, end: placeName(session, store), done: isDone(session, node) }] : [];
+    const [session, over] = [byId.get(node.id), ended.get(node.id)];
+    const own: TreeRow[] = session
+      ? [{ session, node, end: placeName(session, store), done: isDone(session, node) }]
+      : over
+        ? [{ session: over, node, end: "", done: false, finished: over }]
+        : [];
     return [...own, ...node.started.flatMap((n) => rowOf(n, store))];
   };
   const threadLines = new Map(
@@ -98,9 +113,9 @@ export function treeView(tree: AgentsTree, live: readonly Session[]): TreeView {
     const main = agent.main ? rowOf({ id: agent.main, role: "main", started: [] }, store)[0] : undefined;
     const orchestrators = agent.orchestrators ?? [];
     // With its orchestrator gone a worker is one like the others.
-    const line = rows([...agent.workers, ...orchestrators.filter((o) => !byId.has(o.id))]);
+    const line = rows([...agent.workers, ...orchestrators.filter((o) => !hasOwnRow(o))]);
     const led = orchestrators
-      .filter((o) => byId.has(o.id))
+      .filter(hasOwnRow)
       .map((o): TreeBranch => {
         const [lead, ...own] = rowOf(o, store);
         return { key: o.id, lead, rows: own, sent: o.sent.flatMap((id) => threadLines.get(id) ?? []).map((l) => ({ ...l, key: `sent ${l.key}` })) };
@@ -110,13 +125,13 @@ export function treeView(tree: AgentsTree, live: readonly Session[]): TreeView {
     const branches = [...led, ...threads, ...(yours.length > 0 ? [{ key: "yours", rows: yours, sent: [] }] : [])];
     // The sessions on the threads have no row: the heading stands for them, and a sent thread's is of its own Agent.
     const heads = threads.flatMap((b) => b.session ?? []);
-    const listed = [...line, ...branches.flatMap(rowsOf)].filter((r) => !r.done).map((r) => r.session);
+    const listed = liveIn([...line, ...branches.flatMap(rowsOf)].filter((r) => !r.done));
     const others = new Map([...heads, ...listed].map((s) => [s.id, s]));
     if (main) others.delete(main.session.id);
     return { agent, main, line, branches, count: countOf(main?.session, [...others.values()]) };
   });
   const folders = tree.folders.flatMap((n) => rowOf(n, undefined));
-  return { groups, folders: { rows: folders, count: countOf(undefined, folders.map((r) => r.session)) }, faults: [...tree.errors, ...tree.problems] };
+  return { groups, folders: { rows: folders, count: countOf(undefined, liveIn(folders)) }, faults: [...tree.errors, ...tree.problems] };
 }
 
 /** The Project of a session outside the Agent's store, or its folder's name in no Project. */
@@ -144,7 +159,7 @@ function countOf(main: Session | undefined, others: Session[]): Count | null {
 /** The thread waits for the Operator's release. */
 export const isHeld = (t: TreeThread) => t.waits === "operator";
 
-/** Who started a session, and what names that one: its title, or the thread it works on. */
+/** Who started a session or got its result, and what names that one: its title, or the thread it works on. */
 export interface Starter {
   who: string;
   what?: string;
@@ -162,12 +177,22 @@ export function starterOf(row: TreeRow, tree: AgentsTree, live: readonly Session
   if (!session.startedBy) return { who: node.role === "worker" || node.role === "orchestrator" ? "kalfa" : "you" };
   const starter = live.find((s) => s.id === session.startedBy);
   if (!starter) return { who: "a session that ended" };
-  if (starter.kind === "shell") return { who: "you", what: "from a shell" };
-  const thread = threads.find((t) => t.session === starter.id);
-  if (thread && starter.kalfaRole === "request") return { who: `${thread.to}'s request session`, what: thread.summary };
-  if (starter.kalfaRole === "main") return { who: `${starter.kalfaAgent}'s main session`, what: tabTitle(starter) };
-  if (starter.kalfaRole === "orchestrator") return { who: `${starter.kalfaAgent}'s orchestrator`, what: tabTitle(starter) };
-  return { who: "the session", what: tabTitle(starter) };
+  return starter.kind === "shell" ? { who: "you", what: "from a shell" } : nameIn(tree, starter);
+}
+
+/** Who got the result of a finished session, as its card says it; null while its Agent has no session for it. */
+export function receiverOf(f: FinishedSession, tree: AgentsTree, live: readonly Session[]): Starter | null {
+  const receiver = live.find((s) => s.id === f.for);
+  return receiver ? nameIn(tree, receiver) : null;
+}
+
+/** An agent's live session by what it is in the tree. */
+function nameIn(tree: AgentsTree, s: Session): Starter {
+  const thread = tree.agents.flatMap((a) => a.threads).find((t) => t.session === s.id);
+  if (thread && s.kalfaRole === "request") return { who: `${thread.to}'s request session`, what: thread.summary };
+  if (s.kalfaRole === "main") return { who: `${s.kalfaAgent}'s main session`, what: tabTitle(s) };
+  if (s.kalfaRole === "orchestrator") return { who: `${s.kalfaAgent}'s orchestrator`, what: tabTitle(s) };
+  return { who: "the session", what: tabTitle(s) };
 }
 
 /** What a session does now: words, then what they are about, as code or as text, and since when. */

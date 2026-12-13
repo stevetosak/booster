@@ -83,7 +83,21 @@ test("a lost core: the window is asked where the core is now, and the events fol
 
   last().open();
   expect(seen.connected).toEqual([true, false, true]);
-  expect(last().sent).toEqual([JSON.stringify({ type: "focus", session: "s1" })]); // the new core does not notify about it
+  expect(last().sent).toEqual([JSON.stringify({ type: "focus", session: "s1", again: true })]); // the new core does not notify about it, and it is no new look
+  events.close();
+});
+
+test("a session that the Operator came to with no connection is a new look for the core", async () => {
+  const address = { base: "http://127.0.0.1:1", token: "t" };
+  const events = new Events(new Core(address, async () => address), handlers().h);
+  events.focus("s1");
+  last().open();
+  last().close();
+  events.focus("s2");
+  events.focus("s1"); // and back
+  await vi.advanceTimersByTimeAsync(1000);
+  last().open();
+  expect(last().sent).toEqual([JSON.stringify({ type: "focus", session: "s1" })]);
   events.close();
 });
 

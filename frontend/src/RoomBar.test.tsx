@@ -1,10 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
-import type { Session, WaitingResult } from "./core";
+import type { FinishedSession, Session, WaitingResult } from "./core";
 import type { Crew } from "./crew";
-import { agent, result, session } from "./fixtures";
+import { agent, finished, result, session } from "./fixtures";
 import { RoomBar } from "./RoomBar";
-import { beside, sessionMenu } from "./sessionMenu";
+import { beside, finishedMenu, sessionMenu } from "./sessionMenu";
 
 const main = { ...session("m@infra:idle"), title: "Mail reports" };
 const worker: Session = { ...session("w@infra:working"), title: "DMARC reports", branch: "feat" };
@@ -68,6 +68,10 @@ test("a session that has no row in the tree is renamed here", () => {
 test("a session's menu: rename, close, and a new session beside it, in its checkout or its folder", () => {
   expect(sessionMenu(worker).map((e) => e.label)).toEqual(["Rename", "Close", "New session in this checkout"]);
   expect(sessionMenu(session("x")).map((e) => e.label)).toEqual(["Rename", "Close", "New session in this folder"]);
+  const labels = (more: Partial<FinishedSession>) => finishedMenu(finished("w@infra", more)).map((e) => e.label);
+  expect(labels({ for: "m", kalfaAgent: "infra" })).toEqual(["Open the session that got its result", "Take away"]);
+  expect(labels({ kalfaAgent: "infra" })).toEqual(["Start infra's main session", "Take away"]);
+  expect(labels({})).toEqual(["Take away"]);
   expect(beside({ ...worker, dir: "/p/infra/sub" })).toEqual({ group: "infra", dir: "/p/infra" });
   expect(beside(session("x"))).toEqual({ group: "", dir: "/p/x" });
 });

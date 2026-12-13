@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Note } from "./core";
 import { listKey, scopesOf, sectionsOf } from "./everywhere";
-import { note, project, sentAt, session, shell } from "./fixtures";
+import { finished, note, project, sentAt, session, shell } from "./fixtures";
 import { notesList } from "./notesList";
 import { agentsGroup, agentsSession, codePlace, currentSession, escapeOf, followedPlace, initial, notesSource, projectPlace, reduce, roomOf, shownSession, viewPlace, type Action, type Dialog, type UI } from "./ui";
 
@@ -249,6 +249,17 @@ test("the rename and the menu of a session, of any group, close with the place t
   }
   // Search Everywhere goes on in the other room.
   expect(run(start("a@p"), { type: "dialog", dialog: { kind: "everywhere" } }, { type: "room" }).dialog).toEqual({ kind: "everywhere" });
+});
+
+test("the menu of a finished session closes with its row and with the place it is in", () => {
+  const dialog: Dialog = { kind: "finishedMenu", finished: "w", x: 1, y: 2 };
+  const withRow = (...ids: string[]) => ({ type: "feed" as const, feed: { projects: [project("p")], sessions: [session("a@p")], finished: ids.map((id) => finished(`${id}@p`)) } });
+  const ui = run(start("a@p"), withRow("w"), { type: "dialog", dialog });
+  expect(ui.dialog).toEqual(dialog);
+  expect(run(ui, withRow("w", "v")).dialog).toEqual(dialog);
+  expect(run(ui, withRow("v")).dialog).toBeNull();
+  expect(run(ui, feed("a@p")).dialog).toBeNull(); // from a core that knows none
+  expect(run(ui, { type: "room" }).dialog).toBeNull();
 });
 
 test("a dialog closes only as the one of its kind", () => {

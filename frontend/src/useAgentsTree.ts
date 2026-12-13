@@ -53,7 +53,7 @@ export function useAgentsTree(core: Core, on: boolean, connected: boolean, feed:
     [core],
   );
 
-  const open = feed ? [...feed.sessions.map((s) => s.id), ...feed.projects.map((p) => p.name)].join("\n") : null;
+  const open = feed ? [...feed.sessions, ...(feed.finished ?? [])].map((s) => s.id).concat(feed.projects.map((p) => p.name)).join("\n") : null;
   const reads = on && connected && open !== null;
   useEffect(() => {
     if (reads) read(false);
