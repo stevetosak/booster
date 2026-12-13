@@ -107,6 +107,54 @@ describe("the Agents tree", () => {
     });
   });
 
+  describe("an orchestrator", () => {
+    const sessions: Session[] = [
+      ...live,
+      { ...session("o@infra:waiting"), title: "Move the mail", kalfaAgent: "infra", kalfaRole: "orchestrator", startedBy: "m" },
+      { ...session("ow@infra:idle"), title: "The mailbox", kalfaAgent: "infra", kalfaRole: "worker", startedBy: "o" },
+      { ...session("q@finki:idle"), title: "Ports" },
+    ];
+    const asked: AgentsTree["agents"][number]["threads"][number] = { ...tree.agents[0].threads[0], id: "r9", summary: "open a port", from: { agent: "infra" }, to: "finki", session: "q" };
+    const with_ = (sent = asked): AgentsTree => ({
+      ...tree,
+      agents: [{ ...tree.agents[0], orchestrators: [{ id: "o", role: "orchestrator", started: [{ id: "ow", role: "worker", started: [] }], sent: ["r9"] }] }, { ...tree.agents[1], threads: [sent] }],
+    });
+    const show = (t = with_(), more: Parameters<typeof html>[4] = {}, current: string | null = null) => html(t, [], current, "", { live: sessions, ...more });
+    const rowWith = (h: string, name: string) => h.split("data-nav").map((part, i, all) => (all[i - 1]?.slice(all[i - 1].lastIndexOf("<")) ?? "") + part).find((part) => part.includes(`>${name}</`))!;
+
+    test("stands over its workers and the threads it sent, before the thread its Agent received", () => {
+      const text = says(show());
+      expect(text.slice(text.indexOf("DMARC reports"), text.indexOf("Yours"))).toEqual(["DMARC reports", "Move the mail", "The mailbox", "finki", "open a port", "work", "raise the limit"]);
+      expect(text.slice(text.lastIndexOf("finki"))).toEqual(expect.arrayContaining(["infra", "open a port"])); // the thread stays under its receiver
+    });
+
+    test("waits in amber, counts in the header, and has the mark of a result", () => {
+      const h = show(undefined, { results: [result("a@infra:o")] });
+      expect(says(h)).toContain("2 wait");
+      expect(rowWith(h, "Move the mail")).toMatch(/^<button[^>]*class="gr d1 lead waits"[^]*state waiting[^]*class="gresult"/);
+    });
+
+    test("has a name that can be a field, as a row has", () => {
+      expect(show(undefined, { renaming: "o" }).match(/<input[^>]*>/g)).toEqual([expect.stringContaining('value="Move the mail"')]);
+      const view = treeView(with_(), sessions);
+      expect([hasRow(view, new Set(), "o"), hasRow(view, new Set(["infra"]), "o"), hasRow(view, new Set(), "q")]).toEqual([true, false, false]);
+    });
+
+    test("leaves the session on a thread it sent in its own place, and says that the thread waits for a release", () => {
+      const h = show(undefined, { results: [result("a@finki:q")] }, "q");
+      expect(h.match(/aria-current="true"/g)).toHaveLength(1);
+      expect(h).toMatch(/class="gsub thread alone here"[^]*?class="gresult"/);
+      expect(rowWith(h, "finki")).not.toContain("gresult");
+      expect(says(show(with_({ ...asked, waits: "operator" }))).filter((t) => t === "waits")).toHaveLength(2);
+    });
+
+    test("gives each line a card of its own, also the two of one thread", () => {
+      const keys = [...show().matchAll(/data-card="([^"]*)"/g)].map((m) => m[1]);
+      expect(keys).toEqual(expect.arrayContaining(["s:o", "s:ow", "t:sent r9", "t:r9"]));
+      expect(new Set(keys).size).toBe(keys.length);
+    });
+  });
+
   test("only the session on the screen has the ring", () => {
     const h = html(tree, [], "w");
     expect(h.match(/class="gr[^"]* here"/g)).toHaveLength(1);

@@ -429,7 +429,7 @@ function agentsOnTasks(tree: AgentsTree | null, live: Session[]): Agents {
       take(started);
     }
   };
-  for (const a of tree?.agents ?? []) take([...a.workers, ...a.threads.flatMap((t) => t.workers), ...a.yours]);
+  for (const a of tree?.agents ?? []) take([...a.workers, ...(a.orchestrators ?? []), ...a.threads.flatMap((t) => t.workers), ...a.yours]);
   take(tree?.folders ?? []);
   return agents;
 }

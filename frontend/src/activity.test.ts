@@ -53,6 +53,23 @@ describe("what the sessions did", () => {
     expect(said({ id: "x", agent: "infra", role: "main" })).toBe("09:00 main started a request session in infra: Ports > -");
   });
 
+  test("an orchestrator by its role and its name, since an Agent may have several", () => {
+    const o = { id: "o", kind: "claude" as const, agent: "infra", role: "orchestrator" as const, name: "Move the mail" };
+    const asks: Session = { ...session("o@infra:waiting"), title: "Move the mail", kalfaAgent: "infra", kalfaRole: "orchestrator" };
+    const events: ActivityEvent[] = [
+      { kind: "task", at: at(12, 14, 0), session: o, task: "The mail moves" },
+      { kind: "section", at: at(12, 13, 0), session: o, section: "The parts" },
+      { kind: "start", at: at(12, 12, 0), session: { id: "w2", role: "worker", name: "The mailbox" }, by: o, place: "infra" },
+      { kind: "start", at: at(12, 11, 0), session: o, by: { id: "m", role: "main" }, place: "infra" },
+    ];
+    const a = of(events, [asks]);
+    expect(lines(a)).toEqual([
+      "# Today", "14:00 orchestrator Move the mail closed its Task: The mail moves > -", "13:00 orchestrator Move the mail closed the Section The parts > -",
+      "12:00 orchestrator Move the mail started a worker in infra: The mailbox > -", "11:00 main started an orchestrator in infra: Move the mail > -",
+    ]);
+    expect(a.waiting.map((l) => `${l.who} ${l.words}`)).toEqual(["orchestrator Move the mail waits for you"]);
+  });
+
   test("a thread's move names who made it", () => {
     const said = (verb: string, by: string) => lines(of([moved(verb, by)]))[1].slice(6);
     expect(said("request", "work")).toBe("work asked infra: open a port > m");

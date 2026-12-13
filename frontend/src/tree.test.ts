@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { BoardTask, Session, TreeAgent, TreeNode } from "./core";
-import { agent, boardTask, node, session, shell, thread, tree } from "./fixtures";
+import { agent, boardTask, node, orchestrator, session, shell, thread, tree } from "./fixtures";
 import { ageOf, agentMoves, changesText, footOf, lastMove, nowOf, readDue, repositoryName, starterOf, subagentLines, taskText, threadText, tokensText, toolText, treeView, type TreeRow } from "./tree";
 
 const now = new Date("2026-12-12T11:00:00Z");
@@ -37,6 +37,55 @@ describe("treeView", () => {
     const g = treeView(tree([agent("infra", { main: "gone", workers: [node("w", { started: [node("c")] })] })]), [session("c@infra:idle")]).groups[0];
     expect(g.main).toBeUndefined();
     expect(ids(g.line)).toEqual(["c"]);
+  });
+
+  describe("an orchestrator", () => {
+    const live = ["m@work:idle", "o@work:idle", "w@work:idle", "c@work:idle", "o2@work:idle", "r@work:idle", "i@infra:idle", "q@infra:idle"].map(session);
+    const work = agent("work", {
+      main: "m",
+      orchestrators: [orchestrator("o", { started: [node("w", { role: "worker", started: [node("c")] })], sent: ["r2", "gone", "r1"] }), orchestrator("o2")],
+      threads: [thread("in", { from: { agent: "infra" }, to: "work", session: "r" })],
+      yours: [node("w2")],
+    });
+    const infra = agent("infra", { main: "i", threads: [thread("r1", { session: "q" }), thread("r2")] });
+    const of = (sessions = live, a = work) => treeView(tree([a, infra]), sessions).groups;
+
+    test("is a heading between the main session's workers and the threads, over its workers", () => {
+      expect(of([...live, session("w2@work:idle")])[0].branches.map((b) => [b.key, b.lead?.session.id, ids(b.rows)])).toEqual([
+        ["o", "o", ["w", "c"]],
+        ["o2", "o2", []],
+        ["in", undefined, []],
+        ["yours", undefined, ["w2"]],
+      ]);
+    });
+
+    test("has a line per thread it sent, which goes where the thread's own heading goes, and the thread stays there", () => {
+      const [asks, asked] = of();
+      const line = (l: { key: string; thread?: { id: string }; target?: Session }) => [l.key, l.thread?.id, l.target?.id];
+      expect(asks.branches[0].sent.map(line)).toEqual([["sent r2", "r2", "i"], ["sent r1", "r1", "q"]]); // with no session on it, infra's main one
+      expect(asked.branches.map(line)).toEqual([["r1", "r1", "q"], ["r2", "r2", "i"]]);
+      expect([...asks.branches.slice(1), ...asked.branches].flatMap((b) => b.sent)).toEqual([]);
+    });
+
+    test("that ended leaves its workers in the main session's line", () => {
+      const [g] = of(live.filter((s) => s.id !== "o"));
+      expect(ids(g.line)).toEqual(["w", "c"]);
+      expect(g.branches.map((b) => b.key)).toEqual(["o2", "in"]);
+    });
+
+    test("counts in the header as each other session, and the session on a thread it sent only under its own Agent", () => {
+      const counts = (states: Record<string, string>) => of(live.map((s) => (states[s.id] ? session(`${s.id}@${s.project}:${states[s.id]}`) : s))).map((g) => g.count?.text);
+      expect(counts({})).toEqual(["5 idle", "1 idle"]);
+      expect(counts({ o: "waiting" })).toEqual(["1 waits", "1 idle"]);
+      expect(counts({ o: "working", w: "working" })).toEqual(["2 working", "1 idle"]);
+      expect(counts({ q: "waiting" })).toEqual(["5 idle", "1 waits"]);
+    });
+
+    test("that closed its Task dims and is in no count, as a worker", () => {
+      const closed = (state: string) => of([session("m@work:idle"), session(`o@work:${state}`)], agent("work", { main: "m", orchestrators: [orchestrator("o", { task: task("t", { status: "closed" }) })] }))[0];
+      expect([closed("idle").branches[0].lead?.done, closed("idle").count]).toEqual([true, null]);
+      expect([closed("waiting").branches[0].lead?.done, closed("waiting").count?.text]).toEqual([false, "1 waits"]);
+    });
   });
 
   test("a worker that closed its Task dims, unless it works again", () => {
@@ -83,6 +132,7 @@ describe("who started a session", () => {
   const live: Session[] = [
     { ...session("m@infra:idle"), kalfaAgent: "infra", kalfaRole: "main", title: "Mail reports" },
     { ...session("q@infra:idle"), kalfaAgent: "infra", kalfaRole: "request", startedBy: "wm" },
+    { ...session("orc@infra:idle"), kalfaAgent: "infra", kalfaRole: "orchestrator", title: "Move the mail" },
     { ...shell("sh@infra"), title: "zsh" },
     { ...session("o@doma:idle"), title: "Other work" },
   ];
@@ -95,11 +145,14 @@ describe("who started a session", () => {
   test("is another session, the Operator, kalfa, or booster for a main session", () => {
     expect(who("m")).toBe("infra's main session: Mail reports");
     expect(who("q")).toBe("infra's request session: summary r1");
+    expect(who("orc")).toBe("infra's orchestrator: Move the mail");
     expect(who("o")).toBe("the session: Other work");
     expect(who("sh")).toBe("you: from a shell");
     expect(who("gone")).toBe("a session that ended");
     expect(who(undefined)).toBe("you");
     expect(who(undefined, node("x", { role: "worker" }))).toBe("kalfa");
+    expect(who(undefined, orchestrator("x"))).toBe("kalfa");
+    expect(who("m", orchestrator("x"))).toBe("infra's main session: Mail reports");
     expect(who(undefined, node("x", { role: "main" }))).toBe("booster: it keeps the main session of an Agent you opened");
   });
 

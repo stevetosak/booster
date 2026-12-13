@@ -1,7 +1,7 @@
 /** What the tests share: what they make the feed from, and how they reach an element of a component. */
 
 import { isValidElement, type ReactNode } from "react";
-import type { AgentsTree, AgentStatus, BoardTask, Note, Project, Session, TreeAgent, TreeNode, TreeThread, WaitingResult } from "./core";
+import type { AgentsTree, AgentStatus, BoardTask, Note, Project, Session, TreeAgent, TreeNode, TreeOrchestrator, TreeThread, WaitingResult } from "./core";
 
 /** An agent's session as "id@project:state"; with no state it has not reported yet. */
 export function session(text: string): Session {
@@ -29,6 +29,9 @@ export const boardTask = (id: string, more: Partial<BoardTask> = {}): BoardTask 
 
 /** A session's place in the Agents tree. */
 export const node = (id: string, more: Partial<TreeNode> = {}): TreeNode => ({ id, started: [], ...more });
+
+/** An orchestrator's place in the tree. */
+export const orchestrator = (id: string, more: Partial<TreeOrchestrator> = {}): TreeOrchestrator => ({ ...node(id, { role: "orchestrator" }), sent: [], ...more });
 
 /** A thread that infra received from work and took at 10:20 UTC. */
 export const thread = (id: string, more: Partial<TreeThread> = {}): TreeThread => ({
