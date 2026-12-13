@@ -130,10 +130,51 @@ func TestACardFollowsItsTask(t *testing.T) {
 	}
 }
 
+// TestWhatKalfaReportsIsASign: a close that says its work is done, and a result
+// that comes. The session is in its turn all the while, so that nothing else in
+// the feed says it.
+func TestWhatKalfaReportsIsASign(t *testing.T) {
+	for name, report := range map[string]func(c *Client, worker string) error{
+		"a close": func(c *Client, worker string) error {
+			_, err := c.CloseWhenIdle(worker, &session.Finish{Task: "feat-gate", Text: "PR #4"})
+			return err
+		},
+		"a result": func(c *Client, _ string) error {
+			return c.do(http.MethodPost, "/api/results", resultRequest{Agent: "harbour", Text: "Task feat-gate closed"}, nil)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p, _, gate := workCore(t)
+			c := NewClient(p)
+			theTasks(t, p, kalfa.StatusOpen, "gone")
+			worker, err := c.Create(session.Spec{Kind: "agent", Dir: gate})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := c.Report(context.Background(), worker.ID, agentstate.Report{Event: agentstate.Prompted}); err != nil {
+				t.Fatal(err)
+			}
+			card := addCard(t, p, addCardRequest{Project: "app", Title: "The gate"})
+			if _, err := c.LinkCard(card.ID, cards.Links{Task: &cards.Task{ID: "feat-gate"}}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := c.Overview(context.Background(), true); err != nil { // who owns what is known then
+				t.Fatal(err)
+			}
+			time.Sleep(4 * time.Second) // the reads of the start and the link are over
+			theTasks(t, p, kalfa.StatusClosed, "gone")
+			if err := report(c, worker.ID); err != nil {
+				t.Fatal(err)
+			}
+			waitCard(t, p, card.ID, "the result", stands(cardwork.ForYou))
+		})
+	}
+}
+
 // TestSendBackFindsTheSession: the Task's own, then the one that started the
 // Task, then the main session of the Agent that owns the Project.
 func TestSendBackFindsTheSession(t *testing.T) {
-	for _, name := range []string{"the Task's", "the starter", "the main session"} {
+	for _, name := range []string{"the Task's", "the starter", "the main session", "no shell"} {
 		t.Run(name, func(t *testing.T) {
 			p, app, gate := workCore(t)
 			c := NewClient(p)
@@ -150,7 +191,14 @@ func TestSendBackFindsTheSession(t *testing.T) {
 				return info
 			}
 			want, starter := "", "gone"
-			if name != "the main session" {
+			switch name {
+			case "no shell": // it would run the words as commands
+				shell, err := c.Create(session.Spec{Kind: session.KindShell, Dir: app})
+				if err != nil {
+					t.Fatal(err)
+				}
+				starter = shell.ID
+			case "the Task's", "the starter":
 				starter = start(app, "").ID
 				want = starter
 			}

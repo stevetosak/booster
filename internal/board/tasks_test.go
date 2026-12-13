@@ -162,6 +162,11 @@ func TestALinkedTaskIsReadOnceItIsClosed(t *testing.T) {
 	if n := w.kalfa.runsOf("closing"); n != 3 {
 		t.Errorf("%d closes read, want one more, for the one that failed", n)
 	}
+	w.kalfa.tasks["/src/app"][0].Closed = "2026-12-02"
+	w.changed(t, "app", read)
+	if n := w.kalfa.runsOf("closing"); n != 4 {
+		t.Errorf("%d closes read, want one more, for the Task that was closed again", n)
+	}
 	linked = nil
 	w.changed(t, "app", read)
 	if got, _ := w.joined().Find("app", "feat-gate"); got.Closing != nil {
@@ -183,6 +188,21 @@ func TestAFailedReadTakesNoTaskAway(t *testing.T) {
 	w.changed(t, "app", read)
 	if got, err := w.joined().Find("app", "feat-gate"); err != nil || got.Fault != "kalfa is away" {
 		t.Errorf("after a good one: %+v, %v", got, err)
+	}
+}
+
+// TestALaterReadStays: the results of a list are read after it, so the list of an
+// earlier read can be ready after a later one.
+func TestALaterReadStays(t *testing.T) {
+	w, _ := tasksWorld(t)
+	r := w.readsOf("/src/app")
+	list := func(id string, at time.Time) taskList {
+		return taskList{all: []kalfa.Task{{ID: id}}, Reading: Reading{ReadAt: at}}
+	}
+	w.keep(w.projects[0], r, list("later", noon.Add(time.Second)))
+	w.keep(w.projects[0], r, list("earlier", noon))
+	if _, err := w.joined().Find("app", "later"); err != nil {
+		t.Errorf("the earlier read took its place: %v", err)
 	}
 }
 

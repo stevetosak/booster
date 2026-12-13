@@ -6,6 +6,8 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -209,6 +211,21 @@ func TestTheStoredColumnComesBackWithTheLinkGone(t *testing.T) {
 	}
 }
 
+// TestAClosedTaskWaitsForItsResult: how a Task was closed is read once a card is
+// tied to it, so for a moment the close is known and the result is not.
+func TestAClosedTaskWaitsForItsResult(t *testing.T) {
+	w := newWorld(t)
+	w.closeGate()
+	id := w.card("The gate", "feat-gate")
+	if c := w.get(id); c.Column != InWork || c.Work.Result != nil || !strings.Contains(c.Work.Problem, "result is not read yet") {
+		t.Errorf("before the result was read: %s, %+v", c.Column, c.Work)
+	}
+	w.reread()
+	if c := w.get(id); c.Column != ForYou || c.Work.Result == nil || c.Work.Problem != "" {
+		t.Errorf("after it: %s, %+v", c.Column, c.Work)
+	}
+}
+
 func TestAKalfaThatFailsTakesNoCardOutOfWork(t *testing.T) {
 	w := newWorld(t)
 	w.kalfa.tasks = []kalfa.Task{gate(kalfa.StatusOpen)}
@@ -349,6 +366,29 @@ func TestSendBack(t *testing.T) {
 	w.reread()
 	if c = w.get(id); c.Column != ForYou || c.SentBack != nil || c.Work.Result == nil || c.Work.Result.Verdict != "not met" || c.Work.Result.Proof != "it still squeaks" {
 		t.Errorf("with its result: %s, %+v", c.Column, c.Work)
+	}
+}
+
+// TestTwoClicksSendTheWordsOnce, also when the second comes while the words go
+// out.
+func TestTwoClicksSendTheWordsOnce(t *testing.T) {
+	w := newWorld(t)
+	id := w.card("The gate", "feat-gate")
+	w.closeGate()
+	var sent atomic.Int32
+	var clicks sync.WaitGroup
+	for range 2 {
+		clicks.Go(func() {
+			_, _ = w.SendBack(id, "it squeaks", func(Card, string) (cards.Session, error) {
+				sent.Add(1)
+				time.Sleep(50 * time.Millisecond)
+				return cards.Session{ID: "m"}, nil
+			})
+		})
+	}
+	clicks.Wait()
+	if n := sent.Load(); n != 1 {
+		t.Errorf("the words went out %d times", n)
 	}
 }
 
