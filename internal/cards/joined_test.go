@@ -266,7 +266,7 @@ func TestATopicsCardToTheArchiveAndBack(t *testing.T) {
 		if err := s.DeleteTopic(topic); err != nil {
 			t.Fatal(err)
 		}
-		back, err := s.PutBack(p.ID)
+		back, err := s.PutBack(p.ID, Back{})
 		if err != nil || back.ID != p.ID {
 			t.Fatalf("put back: %+v, %v", back, err)
 		}

@@ -1,17 +1,13 @@
 import { describe, expect, test } from "vitest";
 import { actionsAt } from "./actions";
-import type { Note } from "./core";
-import { firstLine, listKey, scopesOf, sectionsOf, symbolMark, type SettingHit, type Sources } from "./everywhere";
-import { project, session } from "./fixtures";
+import { listKey, scopesOf, sectionsOf, symbolMark, type SettingHit, type Sources } from "./everywhere";
+import { card, closedAt, project, session } from "./fixtures";
 import { groupsOf } from "./model";
 import { settingDefs } from "./pageSettings";
 import { valueText } from "./settingDefs";
 
 const now = new Date(2026, 11, 2, 16, 0);
-const note = (id: string, text: string, sent?: string): Note => ({
-  id, project: "booster", text, created: new Date(2026, 11, 2, 9, 5).toISOString(),
-  ...(sent ? { sent: { session: "s1", title: "", at: sent } } : {}),
-});
+const note = (text: string) => [{ text, written: new Date(2026, 11, 2, 9, 5).toISOString() }];
 
 function sources(): Sources {
   const feed = { projects: [project("booster"), project("kalfa")], sessions: [{ ...session("s1@booster:waiting"), name: "Notes test" }, session("x")] };
@@ -19,8 +15,11 @@ function sources(): Sources {
     groups: groupsOf(feed),
     sessions: feed.sessions,
     settings: settingDefs.map((def): SettingHit => ({ def, value: valueText(def, def.default), ...(def.control === "switch" ? { on: true } : {}) })),
-    notes: [note("n1", "\n  make the notes   pane wider\nsecond line"), note("n2", "Board filter", new Date(2026, 11, 1, 21, 21).toISOString())],
-    actions: actionsAt({ group: true, project: true, code: true, session: false, prompt: false, transcript: false, ordered: false, agent: false, file: true, shellKept: false, notes: 0, doneNote: false }),
+    cards: [
+      card("c2@booster", { title: "Board filter", notes: note("the notes are hard to find"), ...closedAt(new Date(2026, 11, 1, 21, 21).toISOString()), archived: "2026-12-02T10:00:00Z" }),
+      card("c1@booster", { notes: note("\n  make the notes   pane wider\nsecond line") }),
+    ],
+    actions: actionsAt({ group: true, project: true, code: true, session: false, prompt: false, transcript: false, ordered: false, agent: false, file: true, shellKept: false, picked: 0, unsorted: true }),
     files: { project: "booster", paths: ["internal/notes/notes.go", "frontend/src/NotesPlace.tsx", "README.md"] },
   };
 }
@@ -28,12 +27,12 @@ function sources(): Sources {
 const titles = (q: string, scope: Parameters<typeof sectionsOf>[2] = "all") => sectionsOf(sources(), q, scope, now).map((s) => [s.title, s.rows.map((r) => r.label)]);
 
 describe("sectionsOf", () => {
-  test("a query matches across every section that has a match", () => {
+  test("a query matches across every section that has a match; a card also by the words of its notes", () => {
     expect(titles("notes")).toEqual([
       ["Files in booster", ["notes.go", "NotesPlace.tsx"]],
       ["Sessions", ["Notes test"]],
-      ["Notes", ["make the notes pane wider"]],
-      ["Actions", ["Notes view", "Open the Notes"]],
+      ["Cards", ["make the notes pane wider", "Board filter"]],
+      ["Actions", ["Sort the new notes now"]],
     ]);
   });
 
@@ -59,8 +58,8 @@ describe("sectionsOf", () => {
     expect(where("booster")).toBe("1 session, 1 waits");
     expect(where("Folders")).toBe("1 session outside every Project");
     expect(where("Notes test")).toBe("booster, waits for you");
-    expect(where("make the notes pane wider")).toBe("booster, written 09:05");
-    expect(where("Board filter")).toBe("booster, sent yesterday 21:21");
+    expect(where("make the notes pane wider")).toBe("booster, Inbox, 09:05");
+    expect(where("Board filter")).toBe("booster, archive, yesterday 21:21");
   });
 
   test("a row carries what opening it needs, with the typed letters marked", () => {
@@ -141,24 +140,19 @@ describe("the output", () => {
 });
 
 test("scopesOf leaves Files and Symbols out without a Project", () => {
-  expect(scopesOf(false)).toEqual(["all", "projects", "sessions", "notes", "settings", "actions", "output"]);
-  expect(scopesOf(true)).toEqual(["all", "projects", "files", "symbols", "sessions", "notes", "settings", "actions", "output"]);
-});
-
-test("firstLine", () => {
-  expect(firstLine("\n\n  a   b\nc")).toBe("a b");
-  expect(firstLine("x".repeat(120))).toHaveLength(100);
+  expect(scopesOf(false)).toEqual(["all", "projects", "sessions", "cards", "settings", "actions", "output"]);
+  expect(scopesOf(true)).toEqual(["all", "projects", "files", "symbols", "sessions", "cards", "settings", "actions", "output"]);
 });
 
 describe("actionsAt", () => {
   const names = (p: Parameters<typeof actionsAt>[0]) => actionsAt(p).map((a) => a.name);
   test("a prompt that waits can be delivered, and only where one waits", () => {
-    const here = { group: true, project: true, code: false, session: true, prompt: true, transcript: false, ordered: false, agent: true, file: false, shellKept: false, notes: 0, doneNote: false };
+    const here = { group: true, project: true, code: false, session: true, prompt: true, transcript: false, ordered: false, agent: true, file: false, shellKept: false, picked: 0, unsorted: false };
     expect(names(here)).toContain("Deliver the waiting prompt now");
     expect(names({ ...here, prompt: false })).not.toContain("Deliver the waiting prompt now");
   });
   test("the Overview has the actions that work everywhere", () => {
-    const overview = names({ group: false, project: false, code: false, session: false, prompt: false, transcript: false, ordered: false, agent: false, file: false, shellKept: false, notes: 0, doneNote: false });
+    const overview = names({ group: false, project: false, code: false, session: false, prompt: false, transcript: false, ordered: false, agent: false, file: false, shellKept: false, picked: 0, unsorted: false });
     expect(overview).toContain("Switch Project");
     expect(overview).toContain("Add a Project");
     expect(overview).not.toContain("New session");
@@ -167,10 +161,10 @@ describe("actionsAt", () => {
     expect(overview).not.toContain("Find in files");
   });
   test("a pinned shell can follow again", () => {
-    expect(names({ group: false, project: false, code: false, session: false, prompt: false, transcript: false, ordered: false, agent: false, file: false, shellKept: true, notes: 0, doneNote: false })).toContain("Let Shells follow the session");
+    expect(names({ group: false, project: false, code: false, session: false, prompt: false, transcript: false, ordered: false, agent: false, file: false, shellKept: true, picked: 0, unsorted: false })).toContain("Let Shells follow the session");
   });
   test("Written order is a Project's, and the list of its sessions needs the order on", () => {
-    const here = { group: true, project: true, code: false, session: true, prompt: false, transcript: false, ordered: false, agent: true, file: false, shellKept: false, notes: 0, doneNote: false };
+    const here = { group: true, project: true, code: false, session: true, prompt: false, transcript: false, ordered: false, agent: true, file: false, shellKept: false, picked: 0, unsorted: false };
     expect(names(here)).toContain("Written order");
     expect(names(here)).not.toContain("Number another session's writes");
     expect(names({ ...here, ordered: true })).toContain("Number another session's writes");
@@ -178,16 +172,15 @@ describe("actionsAt", () => {
     expect(names({ ...here, transcript: true })).not.toContain("Search the scrollback");
   });
   test("the code room has find in files and save, a terminal its scrollback", () => {
-    expect(names({ group: true, project: true, code: true, session: false, prompt: false, transcript: false, ordered: false, agent: false, file: true, shellKept: false, notes: 0, doneNote: false })).toEqual(expect.arrayContaining(["Find in files", "Save the files", "Close the file", "Show another checkout"]));
-    expect(names({ group: true, project: true, code: false, session: true, prompt: false, transcript: false, ordered: false, agent: true, file: false, shellKept: false, notes: 0, doneNote: false })).toEqual(expect.arrayContaining(["Search the scrollback", "End the session"]));
+    expect(names({ group: true, project: true, code: true, session: false, prompt: false, transcript: false, ordered: false, agent: false, file: true, shellKept: false, picked: 0, unsorted: false })).toEqual(expect.arrayContaining(["Find in files", "Save the files", "Close the file", "Show another checkout"]));
+    expect(names({ group: true, project: true, code: false, session: true, prompt: false, transcript: false, ordered: false, agent: true, file: false, shellKept: false, picked: 0, unsorted: false })).toEqual(expect.arrayContaining(["Search the scrollback", "End the session"]));
   });
 });
 
-test("the Notes place has its ways out as actions, for one note or for the picked ones", () => {
+test("picked cards and unsorted notes have their actions, only while there are some", () => {
   const nowhere = { group: false, project: false, code: false, session: false, prompt: false, transcript: false, ordered: false, agent: false, file: false, shellKept: false };
-  const names = (notes: number, doneNote = false) => actionsAt({ ...nowhere, notes, doneNote }).map((a) => a.name).filter((n) => /\bnotes?\b/.test(n) && n !== "Write a note");
+  const names = (picked: number, unsorted = false) => actionsAt({ ...nowhere, picked, unsorted }).map((a) => a.name).filter((n) => /picked|Sort/.test(n));
   expect(names(0)).toEqual([]);
-  expect(names(1)).toEqual(["Send the note to a session", "New session with the note", "Edit the note", "Mark the note done"]);
-  expect(names(3)).toEqual(["Send the picked notes to a session", "New session with the picked notes"]);
-  expect(names(0, true)).toEqual(["Put the done note back"]);
+  expect(names(2)).toEqual(["Send the picked cards to a session", "New session with the picked cards"]);
+  expect(names(0, true)).toEqual(["Sort the new notes now"]);
 });

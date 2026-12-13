@@ -8,7 +8,7 @@ import type { Command } from "./keys";
 
 /** Where the window is: it decides which actions work now. */
 export interface ActionPlace {
-  /** A Project or Folders is on the screen, not the Overview, Notes or Settings. */
+  /** A Project or Folders is on the screen, not the Board, the Overview or Settings. */
   group: boolean;
   /** A Project is on the screen, in either room. */
   project: boolean;
@@ -26,10 +26,10 @@ export interface ActionPlace {
   file: boolean;
   /** Written order is on in an open view, and has the files of a session. */
   ordered: boolean;
-  /** How many open notes are chosen in the Notes place; none elsewhere. */
-  notes: number;
-  /** The Notes place has a done note to bring back: the one on the right, or the last one marked. */
-  doneNote: boolean;
+  /** How many cards are picked on the Board, while it shows. */
+  picked: number;
+  /** Inbox has notes that no agent sorted yet, and none sorts them now. */
+  unsorted: boolean;
   /** The Shells view keeps a shell that the Operator picked. */
   shellKept: boolean;
 }
@@ -47,17 +47,14 @@ interface Entry extends WindowAction {
 const entries: Entry[] = [
   { name: "Switch Project", keys: keyOf("switch"), command: { do: "switch" } },
   { name: "Add a Project", keys: "", command: { do: "addProject" } },
+  { name: "The Board of cards", keys: keyOf("board"), command: { do: "board" } },
   { name: "The Overview of every Project", keys: keyOf("overview"), command: { do: "overview" } },
   { name: "Recent sessions and files", keys: keyOf("recent"), command: { do: "recent" } },
   { name: "Write a note", keys: keyOf("note"), command: { do: "note" } },
-  { name: "Open the Notes", keys: keyOf("notes"), command: { do: "notes" } },
-  { name: "Send the note to a session", keys: "", command: { do: "sendNotes" }, when: (p) => p.notes === 1 },
-  { name: "Send the picked notes to a session", keys: "", command: { do: "sendNotes" }, when: (p) => p.notes > 1 },
-  { name: "New session with the note", keys: "", command: { do: "startNotes" }, when: (p) => p.notes === 1 },
-  { name: "New session with the picked notes", keys: "", command: { do: "startNotes" }, when: (p) => p.notes > 1 },
-  { name: "Edit the note", keys: "", command: { do: "editNote" }, when: (p) => p.notes === 1 },
-  { name: "Mark the note done", keys: "", command: { do: "noteDone" }, when: (p) => p.notes === 1 },
-  { name: "Put the done note back", keys: "", command: { do: "noteBack" }, when: (p) => p.doneNote },
+  { name: "Sort the new notes now", keys: "", command: { do: "sortCards" }, when: (p) => p.unsorted },
+  { name: "The archive of cards", keys: "", command: { do: "archive" } },
+  { name: "Send the picked cards to a session", keys: "", command: { do: "sendCards" }, when: (p) => p.picked > 0 },
+  { name: "New session with the picked cards", keys: "", command: { do: "startCards" }, when: (p) => p.picked > 0 },
   { name: "Go to the next waiting agent", keys: keyOf("nextWaiting"), command: { do: "nextWaiting" } },
   { name: "New session", keys: keyOf("new"), command: { do: "new" }, when: (p) => p.group },
   { name: "Switch the room", keys: keyOf("room"), command: { do: "room" }, when: (p) => p.project },
@@ -68,7 +65,7 @@ const entries: Entry[] = [
   { name: "Written order", keys: "", command: { do: "writtenOrder" }, when: (p) => p.project },
   { name: "Number another session's writes", keys: "", command: { do: "orderSession" }, when: (p) => p.project && p.ordered },
   { name: "Activity view", keys: keyOf("activity"), command: { do: "view", view: "activity" } },
-  { name: "Notes view", keys: keyOf("notesView"), command: { do: "view", view: "notes" } },
+  { name: "Cards view", keys: keyOf("cards"), command: { do: "view", view: "cards" } },
   { name: "Ask about code", keys: keyOf("ask"), command: { do: "view", view: "ask" }, when: (p) => p.project },
   { name: "Shells view", keys: keyOf("shells"), command: { do: "view", view: "shells" } },
   { name: "Open a shell here", keys: "", command: { do: "shell" } },

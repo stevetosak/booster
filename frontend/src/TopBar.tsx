@@ -1,4 +1,4 @@
-import { Bot, ChartGantt, ChevronDown, CodeXml, GitBranch, Hand, NotebookPen, Plus, Search, Settings } from "lucide-react";
+import { Bot, ChartGantt, ChevronDown, CodeXml, GitBranch, Hand, NotebookPen, Plus, Search, Settings, SquareKanban } from "lucide-react";
 import { keepFocus } from "./input";
 import { keyOf } from "./keys";
 import type { Group } from "./model";
@@ -16,9 +16,11 @@ interface Props {
   /** The group on the screen, or the place that is of no group. */
   place: Group | Exclude<View, "sessions">;
   branch: string;
+  /** The one Project that the Board shows; "" for every one. */
+  only: string;
   /** How many agents wait for the Operator, in every Project. */
   waiting: number;
-  /** The room switch; none on the Overview, in Notes, in Settings and in Folders. */
+  /** The room switch; none on the Board, on the Overview, in Settings and in Folders. */
   rooms: Rooms | null;
   onSwitch(): void;
   /** Opens New session. */
@@ -31,11 +33,11 @@ interface Props {
 }
 
 /**
- * The top bar: where the window is (the Overview, Notes, Settings, or a Project with its
+ * The top bar: where the window is (the Board, the Overview, Settings, or a Project with its
  * branch), the Project's two rooms, and on the right New session, Search
  * Everywhere, a new note, the waiting agents and Settings.
  */
-export function TopBar({ place, branch, waiting, rooms, onSwitch, onNew, onSearch, onNote, onNextWaiting, onSettings }: Props) {
+export function TopBar({ place, branch, only, waiting, rooms, onSwitch, onNew, onSearch, onNote, onNextWaiting, onSettings }: Props) {
   const group = typeof place === "string" ? null : place;
   return (
     <header className="topbar" onMouseDown={keepFocus}>
@@ -60,9 +62,9 @@ export function TopBar({ place, branch, waiting, rooms, onSwitch, onNew, onSearc
           </span>
         ) : (
           <span className="place-title">
-            {place === "notes" ? <NotebookPen /> : <ChartGantt />}
-            <strong>{place === "notes" ? "Notes" : "Overview"}</strong>
-            <span className="label">every Project</span>
+            {place === "board" ? <SquareKanban /> : <ChartGantt />}
+            <strong>{place === "board" ? "Board" : "Overview"}</strong>
+            <span className="label">{only || "every Project"}</span>
           </span>
         )}
       </div>

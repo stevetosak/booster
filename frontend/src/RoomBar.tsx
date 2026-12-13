@@ -4,7 +4,7 @@ import type { Crew } from "./crew";
 import { keepFocus } from "./input";
 import { keyOf } from "./keys";
 import { kindNames, sessionState, shortDir, statusText, tabTitle } from "./model";
-import { NameField } from "./NameField";
+import { SessionNameField } from "./NameField";
 import { broughtBy, resultsIn } from "./results";
 import { StateMark } from "./StateMark";
 import { heldOf } from "./waiting";
@@ -41,7 +41,7 @@ export function RoomBar({ crew, session, results, home, renaming, onRenamed, onM
   const held = heldOf(session);
   const brought = resultsIn(results, session.id);
   const isMain = !!agent && main?.id === session.id;
-  const title = renaming ? <NameField key={session.id} session={session} onEnd={onRenamed} /> : tabTitle(session);
+  const title = renaming ? <SessionNameField key={session.id} session={session} onEnd={onRenamed} /> : tabTitle(session);
   return (
     <div className="session-bar" onMouseDown={keepFocus} title={[kindNames[session.kind], session.dir, statusText(session.status)].filter(Boolean).join("\n")}>
       {main && !isMain && (

@@ -25,14 +25,14 @@ interface Props {
   code: CodeRoom | null;
   /** Puts text on the clipboard: a server's install command. */
   onCopy(text: string): void;
-  onOverview(): void;
+  onBoard(): void;
   onNextWaiting(): void;
   /** The bottom panel's buttons, at the left end. */
   panel?: ReactNode;
 }
 
 /** The status bar: the bottom panel's buttons and the place on the left; the account's limits, what keeps the notifications away, the working and waiting agents and a lost core on the right. */
-export function StatusBar({ place, limits, notices, onNoticeSettings, working, waiting, lost, code, onCopy, onOverview, onNextWaiting, panel }: Props) {
+export function StatusBar({ place, limits, notices, onNoticeSettings, working, waiting, lost, code, onCopy, onBoard, onNextWaiting, panel }: Props) {
   return (
     <footer className="statusbar" onMouseDown={keepFocus}>
       {panel}
@@ -63,7 +63,7 @@ export function StatusBar({ place, limits, notices, onNoticeSettings, working, w
         </button>
       )}
       {working > 0 && (
-        <button className="item" type="button" title={`The Overview (${keyOf("overview")})`} onClick={onOverview}>
+        <button className="item" type="button" title={`The Board (${keyOf("board")})`} onClick={onBoard}>
           <StateMark state="working" />
           {working} working
         </button>

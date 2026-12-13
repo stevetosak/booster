@@ -6,7 +6,7 @@ import type { AgentsTree, Core, FinishedSession, Session, TreeRepository, Waitin
 import { FinishedMark } from "./FinishedMark";
 import { keepFocus, takeKey } from "./input";
 import { sessionState, tabTitle } from "./model";
-import { NameField } from "./NameField";
+import { SessionNameField } from "./NameField";
 import { PlaceRows, type PlaceRowsProps } from "./PlaceRows";
 import type { Point } from "./popup";
 import { ProjectMark } from "./ProjectMark";
@@ -16,7 +16,7 @@ import { ViewFrame, type FrameOf } from "./Slots";
 import { StateMark } from "./StateMark";
 import { footOf, isHeld, projectOfAgent, repositoryName, rowsOf, type Count, type ThreadLine, type TreeBranch, type TreeGroup, type TreeRow, type TreeView } from "./tree";
 import { TreeCard, type CardOf } from "./TreeCard";
-import { useTreeCard } from "./useTreeCard";
+import { useHoverCard } from "./useHoverCard";
 import { heldOf } from "./waiting";
 
 /** The key of the Folders group among the folded ones; an Agent's name has no space. */
@@ -92,7 +92,7 @@ export function AgentsTool(p: Props) {
   const { frame, tree, view, live, results, current, folded, renaming } = p;
   const root = useRef<HTMLDivElement>(null);
   const cardId = useId();
-  const card = useTreeCard(root);
+  const card = useHoverCard(root);
   const today = useToday();
 
   const { wantsKeys, onKeysTaken } = p;
@@ -176,7 +176,7 @@ export function AgentsTool(p: Props) {
     ev.preventDefault();
     open(id, { x: ev.clientX, y: ev.clientY });
   };
-  const field = (s: Session) => <NameField session={s} onEnd={(name) => p.onRenamed(s.id, name)} />;
+  const field = (s: Session) => <SessionNameField session={s} onEnd={(name) => p.onRenamed(s.id, name)} />;
 
   /** A session's row: on the spine, or a step in on a branch; there an orchestrator's is the heading. */
   const row = (r: TreeRow, on: "spine" | "branch" | "lead", last: boolean): ReactNode => {
@@ -401,7 +401,7 @@ export function AgentsTool(p: Props) {
       }
     >
       <div className="scroll atree" ref={root} onMouseDown={keepFocus} onKeyDown={onKeyDown} {...card.handlers}>
-        <PlaceRows place={p.place} openNotes={p.openNotes} onPlace={p.onPlace} />
+        <PlaceRows place={p.place} forYou={p.forYou} onPlace={p.onPlace} />
         {!view && !p.error && <Skeleton />}
         {p.error && <p className="gfault">The Agents cannot be read: {p.error}</p>}
         {view && view.groups.length === 0 && (

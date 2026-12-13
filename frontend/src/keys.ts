@@ -8,13 +8,15 @@ import { system, type System } from "./system";
 import type { ViewId } from "./views";
 
 export type Command =
-  | { do: "switch" | "new" | "close" | "overview" | "search" | "nextWaiting" | "copy" | "paste" | "rename" | "deliver" | "note" | "notes" | "room" | "save" | "recent" | "everywhere" | "addProject" | "resetLayout" | "settings" | "settingsFile" }
+  | { do: "switch" | "new" | "close" | "overview" | "search" | "nextWaiting" | "copy" | "paste" | "rename" | "deliver" | "note" | "board" | "room" | "save" | "recent" | "everywhere" | "addProject" | "resetLayout" | "settings" | "settingsFile" }
   /** In the Shells view: opens the shell of the checkout on the screen, or sets the view to follow the session again. */
   | { do: "shell" | "followSession" }
   /** In the code room: the list of checkouts. */
   | { do: "checkout" }
-  /** In Notes: sends the chosen notes to a running session or starts one with them, or edits, closes or brings back the note on the right. */
-  | { do: "sendNotes" | "startNotes" | "editNote" | "noteDone" | "noteBack" }
+  /** With cards picked on the Board: sends them to a running session, or starts one with them. */
+  | { do: "sendCards" | "startCards" }
+  /** On the Board: starts the sort of the new notes now, or opens the archive. */
+  | { do: "sortCards" | "archive" }
   /** In Files and Changes: numbers the files that a session wrote or shows them as before, or opens the list of the sessions that wrote. */
   | { do: "writtenOrder" | "orderSession" }
   /** Opens a view in the place, or folds it. */
@@ -48,16 +50,16 @@ const commands = {
   rename: { do: "rename" },
   nextWaiting: { do: "nextWaiting" },
   deliver: { do: "deliver" },
+  board: { do: "board" },
   overview: { do: "overview" },
   agents: { do: "view", view: "agents" },
   files: { do: "view", view: "files" },
   changes: { do: "view", view: "changes" },
   activity: { do: "view", view: "activity" },
-  notesView: { do: "view", view: "notes" },
+  cards: { do: "view", view: "cards" },
   shells: { do: "view", view: "shells" },
   ask: { do: "view", view: "ask" },
   note: { do: "note" },
-  notes: { do: "notes" },
   settings: { do: "settings" },
   search: { do: "search" },
   recent: { do: "recent" },
@@ -79,7 +81,7 @@ const commands = {
 export type WindowKey = keyof typeof commands;
 
 /** A key that works in one place only, which takes it there (isKey), or the editor's. */
-export type PlaceKey = "submit" | "matchCase" | "words" | "regex" | "addRepository" | "rowUp" | "rowDown" | "goUp" | "goDown" | "definition" | "usages" | "documentation";
+export type PlaceKey = "submit" | "matchCase" | "words" | "regex" | "addRepository" | "moveUp" | "moveDown" | "moveLeft" | "moveRight" | "cardSession" | "undo" | "definition" | "usages" | "documentation";
 
 export type KeyName = WindowKey | PlaceKey;
 
@@ -94,16 +96,16 @@ const linux: Record<KeyName, Chords> = {
   rename: ["Ctrl+Shift+R"],
   nextWaiting: ["Ctrl+Shift+J"],
   deliver: ["Ctrl+Shift+D"],
-  overview: ["Ctrl+Shift+O", "Ctrl+Shift+B"], // the second until the Board of cards takes it
+  board: ["Ctrl+Shift+B"],
+  overview: ["Ctrl+Shift+O"],
   agents: ["Ctrl+Shift+1"],
   files: ["Ctrl+Shift+2"],
   changes: ["Ctrl+Shift+3"],
   activity: ["Ctrl+Shift+4"],
-  notesView: ["Ctrl+Shift+5"],
+  cards: ["Ctrl+Shift+5"],
   shells: ["Ctrl+Shift+`"],
   ask: ["Ctrl+Shift+Y"],
   note: ["Ctrl+Shift+N"],
-  notes: ["Ctrl+Shift+M"],
   settings: ["Ctrl+,"], // GNOME's key for Preferences; a terminal has no code for it
   search: ["Ctrl+Shift+F"],
   recent: ["Ctrl+Shift+E"],
@@ -124,10 +126,12 @@ const linux: Record<KeyName, Chords> = {
   words: ["Alt+W"],
   regex: ["Alt+X"],
   addRepository: ["Alt+A"],
-  rowUp: ["Alt+Shift+Up"],
-  rowDown: ["Alt+Shift+Down"],
-  goUp: ["Ctrl+Up"],
-  goDown: ["Ctrl+Down"],
+  moveUp: ["Alt+Shift+Up"],
+  moveDown: ["Alt+Shift+Down"],
+  moveLeft: ["Alt+Shift+Left"],
+  moveRight: ["Alt+Shift+Right"],
+  cardSession: ["Ctrl+Enter"],
+  undo: ["Ctrl+Z"], // the Board's label; the key comes by the shell (shellKeys.ts)
   definition: ["Ctrl+B"],
   usages: ["Alt+F7"],
   documentation: ["Ctrl+Q"],
@@ -153,16 +157,16 @@ const macos: Record<KeyName, Chords> = {
   rename: ["Cmd+Shift+R"],
   nextWaiting: ["Cmd+Shift+J"],
   deliver: ["Cmd+Shift+D"],
-  overview: ["Cmd+Shift+O", "Cmd+Shift+B"],
+  board: ["Cmd+Shift+B"],
+  overview: ["Cmd+Shift+O"],
   agents: ["Cmd+Option+1"],
   files: ["Cmd+Option+2"],
   changes: ["Cmd+Option+3"],
   activity: ["Cmd+Option+4"],
-  notesView: ["Cmd+Option+5"],
+  cards: ["Cmd+Option+5"],
   shells: ["Cmd+Option+0"],
   ask: ["Cmd+Shift+Y"],
   note: ["Cmd+Shift+N"],
-  notes: ["Cmd+Shift+M"],
   settings: ["Cmd+,"],
   search: ["Cmd+Shift+F"],
   recent: ["Cmd+Shift+E"],
@@ -183,10 +187,12 @@ const macos: Record<KeyName, Chords> = {
   words: ["Cmd+Option+W"],
   regex: ["Cmd+Option+X"],
   addRepository: ["Cmd+Option+A"],
-  rowUp: ["Option+Shift+Up"],
-  rowDown: ["Option+Shift+Down"],
-  goUp: ["Cmd+Up"],
-  goDown: ["Cmd+Down"],
+  moveUp: ["Option+Shift+Up"],
+  moveDown: ["Option+Shift+Down"],
+  moveLeft: ["Option+Shift+Left"],
+  moveRight: ["Option+Shift+Right"],
+  cardSession: ["Cmd+Enter"],
+  undo: ["Cmd+Z"],
   definition: ["Cmd+B"],
   usages: ["Option+F7"],
   documentation: ["Ctrl+J"],

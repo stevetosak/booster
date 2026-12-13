@@ -12,7 +12,6 @@ import (
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
-	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/results"
 	"github.com/stevetosak/booster/internal/session"
@@ -25,7 +24,6 @@ type world struct {
 	projects []project.Detail
 	cards    []cardwork.Card
 	topics   []cards.Topic
-	notes    []notes.Note
 	results  []results.Waiting
 	finished []activity.Row
 	err      error
@@ -78,11 +76,6 @@ func (w *world) start(t *testing.T) (*Feed, <-chan View) {
 			w.mu.Lock()
 			defer w.mu.Unlock()
 			return w.topics
-		},
-		Notes: func() []notes.Note {
-			w.mu.Lock()
-			defer w.mu.Unlock()
-			return w.notes
 		},
 		Finished: func([]session.Info) []activity.Row {
 			w.mu.Lock()
@@ -286,25 +279,24 @@ func TestListsAreNeverNull(t *testing.T) {
 		f.Refresh()
 		time.Sleep(2 * settle)
 	}
-	if v := <-views; v.Projects == nil || v.Sessions == nil || v.Cards == nil || v.Topics == nil || v.Notes == nil || v.Results == nil {
+	if v := <-views; v.Projects == nil || v.Sessions == nil || v.Cards == nil || v.Topics == nil || v.Results == nil {
 		t.Errorf("%+v", v)
 	}
 	none(t, views, "nothing that changed")
 }
 
 // TestViewsFollowTheCards: a change of the cards, or of a topic alone, is a new
-// view, which has the cards as notes too.
+// view.
 func TestViewsFollowTheCards(t *testing.T) {
 	w := &world{}
 	f, views := w.start(t)
 	until(t, views, "the first view", func(v View) bool { return true })
 	w.set(func() {
 		w.cards = []cardwork.Card{{Card: cards.Card{ID: "n1", Project: "app"}, Column: cards.Inbox}}
-		w.notes = []notes.Note{{ID: "n1", Project: "app", Text: "an idea"}}
 	})
 	f.Changed()
 	until(t, views, "the card", func(v View) bool {
-		return len(v.Cards) == 1 && v.Cards[0].ID == "n1" && len(v.Notes) == 1 && v.Notes[0].ID == "n1"
+		return len(v.Cards) == 1 && v.Cards[0].ID == "n1"
 	})
 	w.set(func() { w.topics = []cards.Topic{{ID: "t1", Name: "The mail"}} })
 	f.Changed()

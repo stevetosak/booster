@@ -1,0 +1,260 @@
+import { Check, Copy, Inbox, PackageCheck, SendHorizontal, SquareTerminal } from "lucide-react";
+import { memo, type ReactNode } from "react";
+import { cardAge, closedVerdict, doingOf, endText, isRaw, markText, movedAt, nameOf, newestNote, oneLine, sessionOf, startStuck, startText, verdictText, type Doing } from "./cards";
+import type { Card, Session } from "./core";
+import { keyOf } from "./keys";
+import { ProjectMark } from "./ProjectMark";
+import { StateMark } from "./StateMark";
+
+/** What a card's tile says besides the card, as values that stay the same while they say the same. */
+interface Props {
+  card: Card;
+  /** Its Project's mark; with one Project on the Board no card says it again. */
+  owner: boolean;
+  age: string;
+  /** What an agent found, what became of the yes to it, or what became of it. */
+  aside: string;
+  doing: Doing | null;
+  /** Its place in Ready, from 1. */
+  turn?: number;
+  picked: boolean;
+  open: boolean;
+  landed: boolean;
+  /** The Tab key comes to it. */
+  tab: boolean;
+}
+
+/** What a tile is made from. */
+export interface TileOf {
+  cards: readonly Card[];
+  sessions: readonly Session[];
+  home: string;
+  now: Date;
+  project: string;
+  picked: readonly string[];
+  open: string | null;
+  landed: ReadonlySet<string>;
+  at: string | null;
+}
+
+export function tileProps(card: Card, t: TileOf, turn?: number): Props {
+  return {
+    card,
+    owner: !t.project,
+    age: cardAge(movedAt(card), t.now),
+    aside: card.column === "done" ? endText(card, t.cards) : card.column === "ready" ? startText(card, t.sessions) : markText(card, t.cards),
+    doing: card.column === "work" ? doingOf(card, sessionOf(card, t.sessions), t.home, t.now) : null,
+    turn,
+    picked: t.picked.includes(card.id),
+    open: t.open === card.id,
+    landed: t.landed.has(card.id),
+    tab: t.at === card.id,
+  };
+}
+
+/** A tile that says the same is not drawn again, so one change of one session redraws only its card. */
+const same = (a: Props, b: Props) => (Object.keys(b) as (keyof Props)[]).every((k) => a[k] === b[k] || (k === "doing" && JSON.stringify(a.doing) === JSON.stringify(b.doing)));
+
+/**
+ * A card in its column: two lines in Inbox, and in the other columns what its
+ * work says. It carries its id in data-key and data-card, and each button its
+ * command in data-do; the Board has the handlers.
+ */
+export const CardTile = memo(function CardTile(p: Props) {
+  const { card, picked, open, landed, tab, age } = p;
+  const raw = isRaw(card);
+  return (
+    <div
+      className={["board-card", card.column, raw ? "raw" : "shaped", picked && "picked", open && "open", landed && "landed"].filter(Boolean).join(" ")}
+      data-key={card.id}
+      data-card={card.id}
+      role="listitem"
+      tabIndex={tab ? 0 : -1}
+      aria-label={[`${card.project}: ${nameOf(card)}`, p.aside, age, picked && "picked"].filter(Boolean).join(", ")}
+      aria-haspopup="dialog"
+    >
+      {bodies[card.column](p, raw)}
+    </div>
+  );
+}, same);
+
+const bodies: Record<Card["column"], (p: Props, raw: boolean) => ReactNode> = {
+  inbox: InboxBody,
+  ready: ReadyBody,
+  work: WorkBody,
+  you: ForYouBody,
+  done: DoneBody,
+};
+
+function InboxBody({ card, owner, age, aside }: Props, raw: boolean) {
+  const note = newestNote(card)?.text ?? "";
+  return (
+    <div className={aside ? "board-top short" : "board-top"}>
+      <div className="board-text">
+        <p className="board-name">
+          {!raw ? card.title : card.title ? (
+            <>
+              <b>{card.title}</b> {card.title === note ? "" : note}
+            </>
+          ) : (
+            note
+          )}
+        </p>
+        {aside && (
+          <p className="board-aside found">
+            {card.mark?.kind === "built" ? <PackageCheck /> : <Copy />}
+            <span>{aside}</span>
+          </p>
+        )}
+      </div>
+      <span className="board-side">
+        {owner && <ProjectMark project={card.project} named />}
+        {card.mark ? (
+          <button className="board-close" type="button" tabIndex={-1} data-do="confirm" title="Yes: it goes to the archive, with your words. Open the card to keep it.">
+            Close it
+          </button>
+        ) : (
+          <span className="board-age">{age}</span>
+        )}
+      </span>
+    </div>
+  );
+}
+
+function ReadyBody({ card, owner, turn, aside }: Props, raw: boolean) {
+  return (
+    <>
+      <div className="board-top">
+        <span className="board-turn">{turn}</span>
+        <p className="board-name">{nameOf(card)}</p>
+      </div>
+      <p className="board-more">{card.doneWhen || card.goal || (raw ? "Raw: an agent gives it a goal and a Done when before it starts." : "")}</p>
+      {(owner || aside) && (
+        <div className="board-foot">
+          {owner && <ProjectMark project={card.project} named />}
+          <span className={startStuck(card) ? "board-start stuck" : "board-start"} title={aside}>
+            {aside}
+          </span>
+        </div>
+      )}
+    </>
+  );
+}
+
+function WorkBody({ card, owner, doing }: Props) {
+  return (
+    <>
+      <p className="board-name">{nameOf(card)}</p>
+      {doing && (
+        <p className="board-now" title={card.work?.problem}>
+          <StateMark state={doing.state} bare />
+          <span className="board-line">
+            <DoingText doing={doing} />
+          </span>
+        </p>
+      )}
+      <div className="board-foot">
+        {owner && <ProjectMark project={card.project} named />}
+        {doing?.age && <span className="board-age">for {doing.age}</span>}
+        <button className="icon-btn" type="button" tabIndex={-1} data-do="session" title={card.work?.session ? `Go to its session (${keyOf("cardSession")})` : `Start a session for it (${keyOf("cardSession")})`}>
+          <SquareTerminal />
+          <span className="visually-hidden">{card.work?.session ? "Go to its session" : "Start a session"}</span>
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** What a session does now, with a command or a path in the code's face. */
+export function DoingText({ doing }: { doing: Doing }) {
+  return (
+    <>
+      {doing.words}
+      {doing.code && (
+        <>
+          {" "}
+          <code>{doing.code}</code>
+        </>
+      )}
+      {doing.text && ` ${doing.text}`}
+    </>
+  );
+}
+
+function ForYouBody({ card, owner, age }: Props) {
+  const { question, result } = card.work ?? {};
+  const verdict = result && verdictText(result.verdict);
+  return (
+    <>
+      <div className="board-top">
+        {question ? <StateMark state="waiting" bare /> : <Inbox />}
+        <p className="board-name">{nameOf(card)}</p>
+      </div>
+      {question && (
+        <>
+          <p className="board-says">
+            {question.words} {!question.code && question.what}
+          </p>
+          {question.code && question.what && <code className="board-code">{question.what}</code>}
+        </>
+      )}
+      {result && verdict && (
+        <p className="board-says">
+          {!verdict.met && <b className="board-unmet">{verdict.text} </b>}
+          {oneLine(result.done || result.proof || verdict.text)}
+        </p>
+      )}
+      <div className="board-acts">
+        {question && (
+          <button className="btn sm" type="button" tabIndex={-1} data-do="session" title={`Goes to its session, where the question is open (${keyOf("cardSession")})`}>
+            Answer
+          </button>
+        )}
+        {result && (
+          <>
+            <button className="btn sm" type="button" tabIndex={-1} data-do="accept" title={`The card goes to Done (${keyOf("moveRight")})`}>
+              Accept
+            </button>
+            <button className="btn sm" type="button" tabIndex={-1} data-do="sendBack" title="Say what is missing; the agent gets it as its next prompt">
+              Send back
+            </button>
+          </>
+        )}
+        <span className="board-from">
+          {owner && <ProjectMark project={card.project} named />}
+          <span className="board-age">{age}</span>
+        </span>
+      </div>
+    </>
+  );
+}
+
+function DoneBody({ card, owner, age, aside }: Props) {
+  return (
+    <>
+      <div className="board-top">
+        <p className="board-name">{nameOf(card)}</p>
+        {owner && <ProjectMark project={card.project} named />}
+      </div>
+      <p className="board-end" title={aside}>
+        <EndMark card={card} />
+        <span className="board-line">{aside}</span>
+        <span className="board-age">{age}</span>
+      </p>
+    </>
+  );
+}
+
+/** How a card was closed, as a small mark. */
+export function EndMark({ card }: { card: Card }) {
+  switch (card.closed?.how) {
+    case "duplicate":
+      return <Copy />;
+    case "built":
+      return <PackageCheck />;
+    case "sent":
+      return <SendHorizontal />;
+    default:
+      return <Check className={closedVerdict(card.closed!)?.met === false ? "board-unmet" : undefined} />;
+  }
+}

@@ -10,11 +10,11 @@ export interface CardAt {
 }
 
 /**
- * Which row of the tree shows its card: the one under the pointer once it
- * rests there, or the one that the keyboard focuses. A press, a scroll and the
- * end of the hover or the focus close it. Rows carry their key in data-card.
+ * Which row of a tree or a list shows its card: the one under the pointer once
+ * it rests there, or the one that the keyboard focuses. A press, a scroll and
+ * the end of the hover or the focus close it. Rows carry their key in data-card.
  */
-export function useTreeCard(root: RefObject<HTMLElement | null>) {
+export function useHoverCard(root: RefObject<HTMLElement | null>) {
   const [at, setAt] = useState<CardAt | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   /** The row under the pointer, also while its card is not open. */
@@ -32,10 +32,10 @@ export function useTreeCard(root: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const el = root.current;
     if (!el || !showing) return;
-    el.addEventListener("scroll", close, { passive: true });
+    el.addEventListener("scroll", close, { passive: true, capture: true }); // also of a list inside it
     window.addEventListener("blur", close);
     return () => {
-      el.removeEventListener("scroll", close);
+      el.removeEventListener("scroll", close, { capture: true });
       window.removeEventListener("blur", close);
     };
   }, [root, showing, close]);
@@ -44,6 +44,7 @@ export function useTreeCard(root: RefObject<HTMLElement | null>) {
 
   return {
     at,
+    close,
     handlers: {
       onPointerOver(ev: PointerEvent) {
         const row = rowOf(ev.target);

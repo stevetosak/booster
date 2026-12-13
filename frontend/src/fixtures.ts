@@ -1,7 +1,7 @@
 /** What the tests share: what they make the feed from, and how they reach an element of a component. */
 
 import { isValidElement, type ReactNode } from "react";
-import type { AgentsTree, AgentStatus, OverviewTask, FinishedSession, Note, Project, Session, TreeAgent, TreeNode, TreeOrchestrator, TreeThread, WaitingResult } from "./core";
+import type { AgentsTree, AgentStatus, Card, CardClosed, OverviewTask, FinishedSession, Project, Session, TreeAgent, TreeNode, TreeOrchestrator, TreeThread, WaitingResult } from "./core";
 
 /** An agent's session as "id@project:state"; with no state it has not reported yet. */
 export function session(text: string): Session {
@@ -57,14 +57,14 @@ export function result(text: string, more: Partial<WaitingResult> = {}): Waiting
   return { id, agent, ...(session ? { session } : {}), text: `result ${id}`, seen: false, ...more };
 }
 
-/** An open note as "id@project", written at 15:00 UTC on 1 December 2026. */
-export function note(text: string, more: Partial<Note> = {}): Note {
+/** A raw card of Inbox as "id@project", its note written at 15:00 UTC on 1 December 2026. */
+export function card(text: string, more: Partial<Card> = {}): Card {
   const [id, project] = text.split("@");
-  return { id, project, text: `idea ${id}`, created: "2026-12-01T15:00:00Z", ...more };
+  return { id, project, column: "inbox", notes: [{ text: `idea ${id}`, written: "2026-12-01T15:00:00Z" }], ...more };
 }
 
-/** When and where a sent note went. */
-export const sentAt = (at: string, session = "a"): Pick<Note, "sent"> => ({ sent: { session, title: "Parser", at } });
+/** What a closed card has: at that moment, by hand unless more says another way. */
+export const closedAt = (at: string, more: Partial<CardClosed> = {}): Pick<Card, "column" | "closed"> => ({ column: "done", closed: { how: "hand", at, ...more } });
 
 /** The props of the first element of a tree that has a class; a component's own elements are not in it. */
 export function propsOf(node: ReactNode, className: string): Record<string, unknown> | undefined {

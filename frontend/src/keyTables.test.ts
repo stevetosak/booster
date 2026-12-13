@@ -15,6 +15,7 @@ test.each([
   ["Cmd+W", { do: "close" }],
   ["Cmd+Shift+W", { do: "close" }],
   ["Cmd+Shift+O", { do: "overview" }],
+  ["Cmd+Shift+B", { do: "board" }],
   ["Cmd+Shift+F", { do: "search" }],
   ["Cmd+Shift+J", { do: "nextWaiting" }],
   ["Cmd+C", { do: "copy" }],
@@ -25,6 +26,7 @@ test.each([
   ["Cmd+Shift+Y", { do: "view", view: "ask" }],
   ["Cmd+Option+1", { do: "view", view: "agents" }],
   ["Cmd+Option+4", { do: "view", view: "activity" }],
+  ["Cmd+Option+5", { do: "view", view: "cards" }],
   ["Cmd+Option+0", { do: "view", view: "shells" }],
   ["F7", { do: "change", step: 1 }],
   ["Shift+F7", { do: "change", step: -1 }],
@@ -59,10 +61,10 @@ const ofMacOS = [
 const id = (chord: string) => JSON.stringify(chordOf(chord));
 
 describe("each table", () => {
-  it("gives each key one meaning", () => {
+  it("gives each key one meaning, but for a form and the Board, which never have the keys together", () => {
     for (const on of ["linux", "macos"] as const) {
       const ids = all(on).map(({ chord }) => id(chord));
-      expect(ids.filter((k, i) => ids.indexOf(k) !== i)).toEqual([]);
+      expect(all(on).filter(({ chord }) => ids.filter((k) => k === id(chord)).length > 1).map(({ name }) => name)).toEqual(["submit", "cardSession"]);
     }
   });
 
@@ -152,7 +154,7 @@ describe("the keys of one place", () => {
   it("are the table's, for each system", () => {
     expect([isKey(press("Ctrl+Enter", "Enter"), "submit", "linux"), isKey(press("Cmd+Enter", "Enter"), "submit", "linux"), isKey(press("Cmd+Enter", "Enter"), "submit", "macos")]).toEqual([true, false, true]);
     expect([isKey(press("Alt+C", "c"), "matchCase", "linux"), isKey(press("Cmd+Option+C", "ç"), "matchCase", "macos"), isKey(press("Option+C", "ç"), "matchCase", "macos")]).toEqual([true, true, false]);
-    expect([isKey(press("Alt+Shift+Up", "ArrowUp"), "rowUp", "linux"), isKey(press("Alt+Up", "ArrowUp"), "rowUp", "linux")]).toEqual([true, false]);
+    expect([isKey(press("Alt+Shift+Up", "ArrowUp"), "moveUp", "linux"), isKey(press("Alt+Up", "ArrowUp"), "moveUp", "linux")]).toEqual([true, false]);
   });
 
   it("count on the number pad too", () => {

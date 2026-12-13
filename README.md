@@ -71,11 +71,14 @@ bin/booster project list            # each Project's worktrees, branches and kal
 bin/booster project add [folder]    # the repository around a folder, by its main checkout; -name sets the name, -init makes the folder and a repository when there is none
 bin/booster project remove <name>   # off the list; the files stay
 bin/booster project move <name> <place>  # put it at a place in the rail, 1 the first
-bin/booster card list               # the Operator's notes as cards, for agents: list, show, shape and link them, and say that one waits (booster card help; see The cards)
+bin/booster card list               # the Operator's notes as cards, for agents: list, show, shape and link them, and say that one waits (booster card help; see The cards for agents)
 bin/booster overview                # every Project's Tasks, Plans and deferred items, and the kalfa Agents; -refresh, -json; `booster board`, its name from before, does the same
 ```
 
-The window opens on the Overview of every Project: a row for each, with what was
+The window opens on the Board (Ctrl+Shift+B), the Operator's notes as cards from
+Inbox to Done ([below](#the-board)).
+
+The Overview (Ctrl+Shift+O) has every Project: a row for each, with what was
 done in the last 14 days, what is under way now and what comes next. Done has a
 bar per day, the Plans that ended and the last closed Tasks. Now has the Plans
 under way with their meter of done steps, bold when a Task of the Plan moved in
@@ -122,9 +125,9 @@ folds it. The status bar shows how much of the Claude account's 5-hour and 7-day
 limits is used, and each one's reset in its tip.
 
 The Projects view, the next button on the stripe, is the rail of Projects, and
-the way in where kalfa has no Agents. It lists the Overview and Notes, as the
+the way in where kalfa has no Agents. It lists the Board and the Overview, as the
 tree does, then the Projects in the Operator's own order, each with the
-strongest state of its agents (waiting, working, idle) and its open notes, then
+strongest state of its agents (waiting, working, idle) and its open cards, then
 Folders under a rule. A row moves by drag, or by Alt+Shift+Up and Down when it
 has the focus; the core keeps the order. Add a Project (the + in the rail's
 header, the last row of Switch Project, or Search Everywhere) takes a folder in
@@ -207,62 +210,26 @@ session, at first the one on the screen, and a click on the name picks another
 that wrote there. Without the mouse, Search Everywhere has both as actions:
 Written order, and Number another session's writes.
 
-Notes are the Operator's ideas, written down while using what is being built,
-for an agent to do. Ctrl+Shift+N opens a box anywhere in the window: the note
-is for the Project on the screen, and booster adds what the window showed (the
-session's title, kind and folder, or the Overview). Ctrl+Enter saves it; Esc
-closes the box and keeps the draft.
-
-Notes (Ctrl+Shift+M, or its row under the Overview's) is their place: the list
-on the left, the current Project first, with chips that narrow it to one
-Project, and on the right the selected note whole, with when it was written and
-what the window showed then. Send to a session types the note into an agent
-session of its Project and submits it; New session with it starts Claude Code
-or pi with the note as the first prompt, which a resume does not send again.
-The agent gets the note in a frame that says where it comes from: "The
-Operator's note, written in booster while the window showed …". Text that
-stands unsent in the session stays there (see [below](#prompts-that-wait)). A
-note is marked sent only once it has arrived, and a shell never gets one, since
-it would run it as commands.
-Done closes a note without an agent; Undo, beside the next note, or Put it back
-on the done note opens it again. Sent and done notes stay for two weeks, folded
-under their count at the foot of the list, and then go to the
-[archive](#the-cards).
-
-Ctrl and a click pick several notes, also of several Projects, and so do the
-keys in the list: Up and Down show a note, Ctrl+Up and Ctrl+Down only go to it,
-Space picks it and Esc ends the choice. They go to an agent as one prompt, in
-the list's order, each with its own Project and what the window showed. All of
-them are marked sent or none, and one that was sent or removed in the meantime
-stops the whole prompt. A new session starts in the Project of the first
-picked note. Search Everywhere has Send, New session, Edit, Done and Put back as
-actions, and Enter on a note there opens it in Notes.
-
-The Notes view (Ctrl+Shift+5) lists the open notes one line each beside any
-place, and a click opens the note in Notes. The core keeps each note as a
-card ([below](#the-cards)).
-
-Search Everywhere (Shift twice, or Search in the top bar) finds the Projects,
-the sessions, the notes, the settings (Enter flips a switch there) and the
-window's commands by name, and in a Project also the files of the checkout on
-the screen; Tab narrows it to one group at a time. It matches with VS Code's
-quick-open scorer and marks the letters that matched. Its last tab, Output,
-finds what the agents said and were told, in the transcripts that Claude Code
-and pi keep: the sessions of the Agent on the screen, or every agent's on the
+Search Everywhere (Shift twice, or Search in the top bar) finds the Projects, the
+sessions, the cards of the Board and of its archive, the settings (Enter flips a
+switch there) and the window's commands by name, and in a Project also the files
+of the checkout on the screen; Tab narrows it to one group at a time. It matches
+with VS Code's quick-open scorer and marks the letters that matched. Its last tab,
+Output, finds what the agents said and were told, in the transcripts that Claude
+Code and pi keep: the sessions of the Agent on the screen, or every agent's on the
 Overview. Enter opens the transcript at that turn in the terminal's place,
-read-only, and Esc goes back to the terminal. Find in files
-(Ctrl+Shift+F in the code room) runs ripgrep in that checkout with Match case,
-Words and Regex (Alt+C, Alt+W, Alt+X) and a file mask such as
-`*.go, !*_test.go`, lists at most 1000 lines, and previews the selected one in
-its file; Enter opens the file at the match, and the next Ctrl+Shift+F shows the
-last search. Both leave out what git ignores. Recent (Ctrl+Shift+E, Ctrl+E in
-the editor) lists the sessions and files shown last with the one before the
-current one selected, and the same key moves down the list; its Changed view
-lists the files the agents changed last in every checkout with a session, and
-Enter there opens the file's review. A file of another checkout opens with
-that checkout in the code room. The core keeps the recent list in
-`$XDG_STATE_HOME/booster/recent.json`: the last 30 sessions, 50 files and 20
-folders.
+read-only, and Esc goes back to the terminal. Find in files (Ctrl+Shift+F in the
+code room) runs ripgrep in that checkout with Match case, Words and Regex (Alt+C,
+Alt+W, Alt+X) and a file mask such as `*.go, !*_test.go`, lists at most 1000
+lines, and previews the selected one in its file; Enter opens the file at the
+match, and the next Ctrl+Shift+F shows the last search. Both leave out what git
+ignores. Recent (Ctrl+Shift+E, Ctrl+E in the editor) lists the sessions and files
+shown last with the one before the current one selected, and the same key moves
+down the list; its Changed view lists the files the agents changed last in every
+checkout with a session, and Enter there opens the file's review. A file of
+another checkout opens with that checkout in the code room. The core keeps the
+recent list in `$XDG_STATE_HOME/booster/recent.json`: the last 30 sessions, 50
+files and 20 folders.
 
 Settings (Ctrl+, or the gear in the top bar) lists each setting with what it
 does and its control, and writes it at once to
@@ -295,14 +262,14 @@ the same with a Cyrillic layout; every other key goes to the program.
 | Ctrl+Shift+R | Name the session, in the tree, or the shell, in its tab |
 | Ctrl+Shift+J | The next session that waits for the Operator |
 | Ctrl+Shift+D | Deliver the prompt that waits in the session now |
-| Ctrl+Shift+O | The Overview, and back to the Project; Ctrl+Shift+B does the same until the Board of cards is built |
+| Ctrl+Shift+B | The Board, and back to the Project |
+| Ctrl+Shift+O | The Overview, and back to the Project |
 | Ctrl+Shift+1 | The Agents tree: opens it with the keys, and folds it from there |
-| Ctrl+Shift+2 to Ctrl+Shift+5 | Show or hide Files, Changes, Activity, Notes |
+| Ctrl+Shift+2 to Ctrl+Shift+5 | Show or hide Files, Changes, Activity, Cards |
 | Ctrl+Shift+` | Shells: opens them with the keys, and folds them from there |
 | Ctrl+Shift+N | Write a note |
-| Ctrl+Shift+M | Notes, at the current Project's notes, and back |
 | Ctrl+, | Settings, and back |
-| Ctrl+Shift+F | Search the scrollback; in the code room, find in files |
+| Ctrl+Shift+F | Search the scrollback; in the code room, find in files; on the Board, filter it |
 | Ctrl+Shift+E | Recent, and again to move down the list; Ctrl+E in the editor |
 | Shift, Shift | Search Everywhere |
 | Ctrl+Shift+C, Ctrl+Shift+V | Copy, paste |
@@ -438,16 +405,69 @@ What differs from Linux:
 - The watch of a folder opens each file in it, so a very large folder in the
   code room is shown but not watched, and `core.log` says so.
 
-### The cards
+### The Board
 
-The core keeps each note as a card, which Notes shows as a note until the Board
-of cards is built (Part 8 of [docs/plan.md](docs/plan.md)). A card has the
-Operator's words, and beside them what it grows into: a title, a goal, a Done
-when, a topic, its kalfa Task and its pull request. It stands in Inbox, in Ready
-or in Done; while its Task is open it is in work, and at a question or a result
-of that Task it is for the Operator. Those two follow from the Task and its
-session, and nobody sets them
-([docs/design.md](docs/design.md#in-work-and-for-you)).
+A note is an idea of the Operator, written down while using what is being built,
+for an agent to do. Ctrl+Shift+N opens a box for one anywhere in the window: the
+words, a title that may stay empty, and the Project, at first the one on the
+screen. booster adds what the window showed. Ctrl+Enter saves it; Esc closes the
+box and keeps the draft.
+
+Each note is a card on the Board, which has five columns:
+
+| Column | What stands there |
+|---|---|
+| Inbox | What was written down, in groups that open in place, one at a time: New, a row per topic, To close, Later, and the cards that belong to none |
+| Ready | What the Operator said yes to and an agent starts now, in the order in which the agents get it |
+| In work | What an agent works on now, with what its session does |
+| For you | A question of an agent, or a result to accept |
+| Done | What was closed in the last 14 days, and the archive at the foot |
+
+A card that moves to Ready goes to the main session of its Project's Agent at once
+([how](#the-cards-for-agents)). It says who has it or what it waits for, and in red
+that no agent has it; Give again, in its menu and on the open card, has it given
+once more.
+
+In work and For you follow from the card's kalfa Task and its session, and nobody
+sets them ([docs/design.md](docs/design.md#in-work-and-for-you)). A card there
+leads to its session (Ctrl+Enter), or starts one where none lives; a result is
+accepted, or sent back with words that its session gets as its next prompt.
+
+The pointer on a card shows it whole; a click or Enter keeps it open, with the ways
+out of it, and Esc closes it. A card moves by drag, by its menu (a right click) and
+by keys, and Ctrl+Z or Undo at the foot takes the last change back:
+
+| Key, on a card or a row | What it does |
+|---|---|
+| The arrows | Go to the next card or row |
+| Enter | Keep the card open; open or close the row |
+| Alt+Shift+Right, Alt+Shift+Left | Move to Ready, or accept a result; back to Inbox |
+| Alt+Shift+Up, Alt+Shift+Down | Move a card of Ready up, down |
+| T, L | Move to a topic, by its name or a new one; to Later and back |
+| F2 | Edit the card, rename the topic |
+| Space, Ctrl and a click | Pick several cards, to move or send them together |
+| Ctrl+Enter | Go to the card's session, also to the one that a card of Ready was given to |
+
+Done by hand closes a card without an agent, and Keep it refuses what an agent
+marked as a duplicate or as built already. Put it back opens a closed card again,
+from Done or from the archive, where the cards stand by Project and topic. Delete
+for good is in the menu of a closed card, and asks first. The field at the top
+(Ctrl+Shift+F) and the chips of the Projects narrow the Board.
+
+Send to a session, in the menu of a card and in the bar of the picked ones, types
+the cards into an agent session of their Projects as one prompt and submits it;
+New session with it starts Claude Code or pi with them as the first prompt, which
+a resume does not send again. The agent gets each card in a frame that says where
+it comes from ("The Operator's note, written in booster while the window showed
+…"), with the card's title, goal and Done when under it. Text that stands unsent
+in the session stays there (see [below](#prompts-that-wait)). The cards are closed
+as sent only once the prompt has arrived, all of them or none, and a shell never
+gets one, since it would run it as commands.
+
+The Cards view (Ctrl+Shift+5) lists the cards of the Project on the screen beside a
+room, and a click opens one there.
+
+### The cards for agents
 
 Agents work on the cards with `booster card`:
 
@@ -464,18 +484,17 @@ booster card wait -for 5e6f7a8b -reason 'Both change the gate' 1a2b3c4d
 A card that the Operator moves to Ready goes at once to the main session of the
 Agent that owns its Project, which starts when none lives. It gets the card as a
 prompt and starts a worker for it, with no limit on the cards in work. `booster
-card list -column ready` says of each one which session has it, in whose line it
-waits, for which other card it waits, or why no session could get it, for example
-because no Agent of kalfa's registry owns the Project
-([docs/design.md](docs/design.md#from-ready-to-a-session)). A card that is in
-Ready when this version of booster starts for the first time is given then too.
+card list -column ready`, like the card on the Board, says of each one which
+session has it, in whose line it waits, for which other card it waits, or why no
+session could get it, for example because no Agent of kalfa's registry owns the
+Project ([docs/design.md](docs/design.md#from-ready-to-a-session)). A card that is
+in Ready when this version of booster starts for the first time is given then too.
 
 Cards of one Project can be merged into one that has the notes of all, and a whole
 topic can go to Ready as one Plan with its cards as the steps; before the work
 begins both can be undone. Until the Board's page has controls for these, they are
-requests of the window alone: `POST /api/cards/merge`, `/api/cards/<id>/split`,
-`/api/topics/<id>/ready` and, to have a card given again,
-`/api/cards/<id>/give`.
+requests of the window alone: `POST /api/cards/merge`, `/api/cards/<id>/split` and
+`/api/topics/<id>/ready`.
 
 Only the Operator's hand, in the window, writes a card, moves it to Ready, merges
 it, closes it, accepts its result or sends it back, puts it back or deletes it.
@@ -659,16 +678,16 @@ and scroll reports and the answer to a question are no text. An open menu, such
 as `/model`, holds a prompt too.
 
 The bar over the session says how many prompts wait and why, and Deliver now
-(Ctrl+Shift+D) types the first one at once. The text in the input stays: the
-agent sets it aside, the prompt goes in alone, and the text is back in the
-input after it. With Claude Code this is its own Ctrl+S, which keeps one text
-only and drops an earlier one, so booster does not use it after the Operator
-did, until the next prompt has given their text back. Then, and where only the
-keys tell of a text, the prompt waits on and the window says why. `booster
-prompt -now` and Send in Notes do the same with a text in the input, or fail
-and type nothing. `booster close -idle` waits for unsent text as well, also for
-one that was set aside. The first prompt of a new session is an argument of its
-program, so nothing can stand before it.
+(Ctrl+Shift+D) types the first one at once. The text in the input stays: the agent
+sets it aside, the prompt goes in alone, and the text is back in the input after
+it. With Claude Code this is its own Ctrl+S, which keeps one text only and drops
+an earlier one, so booster does not use it after the Operator did, until the next
+prompt has given their text back. Then, and where only the keys tell of a text,
+the prompt waits on and the window says why. `booster prompt -now` and Send to a
+session on the Board do the same with a text in the input, or fail and type
+nothing. `booster close -idle` waits for unsent text as well, also for one that
+was set aside. The first prompt of a new session is an argument of its program, so
+nothing can stand before it.
 
 The prompts that wait are kept with the sessions and go on waiting after a core
 restart; a close that waits is not kept. When the program ends before they were
@@ -785,11 +804,11 @@ The feed has the rows as `finished`, each a session with its `finished` (`task`,
 | `internal/files` | A checkout's files for the code room: a folder's entries with git's ignored marks, a file's text with its version, a save only over that version, and the watch of the folders the window shows |
 | `internal/changes` | What changed in a checkout since its base (its merge base with the main branch, or HEAD in the main checkout), untracked files included, with each file's counts and its text at the base; the tracker that reads it again for the window that shows the checkout |
 | `internal/gitcli` | Runs git for the core, which only reads: cut off from the core's own git variables, and without optional locks |
-| `internal/cards` | The cards: what an agent and the Operator may change on one, the archive, and the notes of an older booster that come in as cards; several cards as one; what became of those of Ready; `disk.go` alone knows the files |
+| `internal/cards` | The cards: what an agent and the Operator may change on one, the archive, the prompt that an agent gets with some of them, and the notes of an older booster that come in as cards; several cards as one; what became of those of Ready; `disk.go` alone knows the files |
 | `internal/cardwork` | The cards with their work: In work and For you from a card's Task and its session, the cards of Tasks that have none, what a card in work refuses, and Send back; the Giver, which gives the cards of Ready to the Agents' main sessions, and what it says to them |
 | `internal/sorter` | The sort of Inbox: when it runs, what the run is asked (`system.md`) and answers (`answer.schema.json`), and the proof of what is already built |
 | `internal/headless` | A headless, read-only run of Claude Code, as Ask about code and the sort use it |
-| `internal/notes` | The form of a note, as the window's Notes and an older booster's file have it, and the prompt that an agent gets |
+| `internal/notes` | The form of a note as a booster from before the cards keeps it in its file |
 | `internal/feed` | What is open now, the Projects, the sessions in them, the finished ones that keep a row, the cards and the results that wait, pushed at each change |
 | `internal/activity` | What the Activity feed needs and nothing else keeps: the sessions that ended and the moves of the request threads; and which finished sessions keep their row in the Agents tree |
 | `internal/attention` | What the Operator is told, and when |
@@ -815,7 +834,7 @@ The feed has the rows as `finished`, each a session with its `finished` (`task`,
 | `internal/session/ptyhost` | The PTY session host: each program on its own PTY, its output fed to an emulator (`charmbracelet/x/vt`) so a window that attaches later gets the screen; the saved session list, the resume after a core restart and the main sessions that are to start again; the prompts that wait for an agent's next turn |
 | `internal/window` | The Wails window, one per instance; its page talks to the core directly |
 | `internal/webviewgpu` | Draws the webview on the integrated GPU of a hybrid laptop |
-| `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `model.ts`, `ui.ts`, `keys.ts`, `railOrder.ts`, `overview.ts`, `tree.ts`, `shells.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
+| `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `model.ts`, `ui.ts`, `keys.ts`, `railOrder.ts`, `cards.ts`, `board.ts`, `cardCommands.ts`, `overview.ts`, `tree.ts`, `shells.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
 | `packaging` | What the Makefile does on each system (`Linux.mk`, `Darwin.mk`), the desktop entry and the icon, and the macOS app with the check that CI runs on it |
 | `spikes` | The platform and session spikes, kept as the record of Parts 1 and 2 |
 

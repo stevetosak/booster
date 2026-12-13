@@ -16,7 +16,6 @@ import (
 	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/kalfa"
-	"github.com/stevetosak/booster/internal/notes"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 )
@@ -264,9 +263,7 @@ func TestWhatACardInWorkRefuses(t *testing.T) {
 			"done":  second(w.Close(id, cards.Closing{})),
 			"mark":  second(w.Shape(id, cards.Shape{Mark: &cards.Mark{Kind: cards.Built, Reason: "r", Proof: "p"}})),
 			"later": second(w.Shape(id, cards.Shape{Later: new(true)})),
-			"note":  second(w.EditNote(id, "harbor", "other words")),
-			"noted": second(w.MarkDone(id)),
-			"send":  second(w.Send([]string{id}, func([]notes.Note) (notes.Sent, error) { t.Error("sent"); return notes.Sent{}, nil })),
+			"send":  second(w.Send([]string{id}, func([]cards.Card) (cards.Session, error) { t.Error("sent"); return cards.Session{}, nil })),
 		} {
 			if !errors.Is(err, ErrBegun) || !strings.Contains(err.Error(), state.reason) {
 				t.Errorf("%s, %s: %v, want %q", state.name, name, err, state.reason)
@@ -453,11 +450,10 @@ func TestATaskWithNoCardShowsAsOne(t *testing.T) {
 		"close":       second(w.Close(c.ID, cards.Closing{})),
 		"accept":      second(w.Close(c.ID, cards.Closing{How: cards.Accepted})),
 		"send back":   second(w.SendBack(c.ID, "more", nil)),
-		"put back":    second(w.PutBack(c.ID)),
+		"put back":    second(w.PutBack(c.ID, cards.Back{})),
 		"refuse mark": second(w.RefuseMark(c.ID)),
 		"delete":      w.Delete(c.ID),
-		"note":        second(w.EditNote(c.ID, "harbor", "x")),
-		"noted":       second(w.MarkDone(c.ID)),
+		"send":        second(w.Send([]string{c.ID}, nil)),
 	} {
 		if !errors.Is(err, ErrMade) {
 			t.Errorf("%s: %v", name, err)

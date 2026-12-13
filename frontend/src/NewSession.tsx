@@ -7,7 +7,7 @@ import { firstText, parentOf, startDir } from "./folders";
 import { keepFocus, takeKey } from "./input";
 import { keyOf } from "./keys";
 import { kindNames, shortDir } from "./model";
-import { notesText } from "./notes";
+import { theCards } from "./cards";
 import { Anchored, moved, useSelectedInView } from "./popup";
 
 const kinds: AgentKind[] = ["claude", "pi"];
@@ -23,8 +23,8 @@ interface Props {
   /** The folder to offer first. */
   preferred?: string;
   home: string;
-  /** How many notes the session gets as its first prompt. */
-  notes?: number;
+  /** How many cards the session gets as its first prompt. */
+  cards?: number;
   /** What runs, chosen when the menu opens. */
   firstKind?: AgentKind;
   now: Date;
@@ -44,7 +44,7 @@ export function sessionsHere(sessions: Session[], kind: AgentKind, dir: string, 
  * a folder field with its completion takes their place, Tab turns what runs and
  * Enter starts it.
  */
-export function NewSession({ core, from, sessions, preferred, home, notes = 0, firstKind, now, onStart, onDismiss }: Props) {
+export function NewSession({ core, from, sessions, preferred, home, cards = 0, firstKind, now, onStart, onDismiss }: Props) {
   const [kind, setKind] = useState(() => Math.max(0, firstKind ? kinds.indexOf(firstKind) : 0));
   const places = from?.places;
   const folders = useFolders(core, home, firstText(preferred ?? home, home), !places);
@@ -91,7 +91,7 @@ export function NewSession({ core, from, sessions, preferred, home, notes = 0, f
         <Plus />
         <span>
           New session in <strong>{from?.name ?? "a folder"}</strong>
-          {notes > 0 && `, with ${notesText(notes)} as its first prompt`}
+          {cards > 0 && `, with ${theCards(cards)} as its first prompt`}
         </span>
       </div>
       {places ? (

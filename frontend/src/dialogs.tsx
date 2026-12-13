@@ -1,7 +1,8 @@
-import { useState, type KeyboardEvent, type ReactNode } from "react";
-import type { Note, Session, ShellCommand } from "./core";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import type { Session, ShellCommand } from "./core";
 import { isKey, keyOf } from "./keys";
 import { kindNames, sessionState, shortDir, statusText, tabTitle } from "./model";
+import { isWritten } from "./newNote";
 import { moved, Overlay } from "./popup";
 import { ProjectPicker } from "./ProjectPicker";
 import { StateMark } from "./StateMark";
@@ -106,58 +107,50 @@ export function CloseFileDialog({ path, why, onClose, onDismiss }: { path: strin
   );
 }
 
-/** What a note dialog edits. */
+/** What the note box holds. */
 export interface NoteDraft {
   project: string;
+  title: string;
   text: string;
 }
 
 interface NoteProps {
-  /** The open note to edit; none for a new one. */
-  note?: Note;
   initial: NoteDraft;
   projects: string[];
-  /** Each change, so that a new note's draft outlives the box. */
-  onChange?(draft: NoteDraft): void;
+  /** Each change, so that the draft outlives the box. */
+  onChange(draft: NoteDraft): void;
   onSave(draft: NoteDraft): void;
   onDismiss(): void;
 }
 
-/** Writes a note, or changes an open one. The key "submit" saves; Esc closes. */
-export function NoteDialog({ note, initial, projects, onChange, onSave, onDismiss }: NoteProps) {
+/** Writes a note, which becomes a card of Inbox; its title may stay empty. The key "submit" saves; Esc closes, and the draft stays. */
+export function NoteDialog({ initial, projects, onChange, onSave, onDismiss }: NoteProps) {
   const [draft, setDraft] = useState(initial);
+  const words = useRef<HTMLTextAreaElement>(null);
   const change = (d: NoteDraft) => {
     setDraft(d);
-    onChange?.(d);
+    onChange(d);
   };
-  const ready = draft.text.trim() !== "" && draft.project !== "";
+  const ready = isWritten(draft) && draft.project !== "";
   const save = () => ready && onSave(draft);
   return (
     <Dialog
-      label={note ? "Edit the note" : "New note"}
+      label="New note"
       onDismiss={onDismiss}
       onKeyDown={(ev) => {
         if (isKey(ev, "submit")) save();
+        else if (ev.key === "Enter" && ev.target instanceof HTMLInputElement) words.current?.focus(); // from the title on to the words
       }}
     >
-      <h3>{note ? "Edit the note" : "New note"}</h3>
-      <textarea
-        className="note-input"
-        value={draft.text}
-        rows={8}
-        spellCheck
-        placeholder="Write the idea as it comes."
-        onChange={(ev) => change({ ...draft, text: ev.target.value })}
-      />
-      <div className="note-line">
+      <h3 className="note-head">
+        New note for
         <ProjectPicker project={draft.project} projects={projects} title="The Project the note is for" onChoose={(project) => change({ ...draft, project })} />
-        <span className="hint">
-          {keyOf("submit")}: save. Esc: {note ? "cancel" : "close, the draft stays"}.
-        </span>
-      </div>
-      {projects.length === 0 && <p className="hint">A note needs a Project; booster has none yet.</p>}
-      <div className="dialog-actions">
-        <button tabIndex={-1} className="btn primary" disabled={!ready} onClick={save}>
+      </h3>
+      <input value={draft.title} maxLength={200} spellCheck autoComplete="off" aria-label="Title" placeholder="Title, if you have one: an agent writes it otherwise" onChange={(ev) => change({ ...draft, title: ev.target.value })} />
+      <textarea ref={words} className="note-input" data-first value={draft.text} rows={8} spellCheck aria-label="The note" placeholder="Write the idea as it comes." onChange={(ev) => change({ ...draft, text: ev.target.value })} />
+      <div className="note-line">
+        <span className="hint">{projects.length === 0 ? "A note needs a Project; booster has none yet." : `It lands in Inbox. ${keyOf("submit")} saves; Esc closes, and the draft stays.`}</span>
+        <button tabIndex={-1} className="btn primary" type="button" disabled={!ready} onClick={save}>
           Save
         </button>
       </div>
@@ -166,7 +159,7 @@ export function NoteDialog({ note, initial, projects, onChange, onSave, onDismis
 }
 
 interface SendProps {
-  /** What is sent, as the dialog's label says it: "the note". */
+  /** What is sent, as the dialog's label says it: "the card". */
   what: string;
   /** To whom, as the heading says it: "an agent of booster". */
   to: string;
@@ -182,7 +175,7 @@ interface SendProps {
   onDismiss(): void;
 }
 
-/** Sends a note or an answer to an agent session, or to a new one. */
+/** Sends cards or an answer to an agent session, or to a new one. */
 export function SendDialog({ what, to, text, sessions, home, verb, onSend, onNew, onDismiss }: SendProps) {
   const [at, setAt] = useState(0);
   const count = sessions.length + (onNew ? 1 : 0);

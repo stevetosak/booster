@@ -12,7 +12,7 @@ import "./styles/room.css";
 import "./styles/activity.css";
 import "./styles/shells.css";
 import "./styles/overview.css";
-import "./styles/notes.css";
+import "./styles/board.css";
 import "./styles/dialogs.css";
 import "./styles/popups.css";
 import "./styles/states.css";

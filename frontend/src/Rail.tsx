@@ -1,8 +1,9 @@
-import { FolderPlus, GripVertical, NotebookPen } from "lucide-react";
+import { FolderPlus, GripVertical, SquareKanban } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { keepFocus } from "./input";
 import { isKey, keyOf } from "./keys";
 import type { Group } from "./model";
+import { plural } from "./overview";
 import { dragThreshold, dropAt, stepTo } from "./railOrder";
 import { PlaceRows, type PlaceRowsProps } from "./PlaceRows";
 import { ProjectMark } from "./ProjectMark";
@@ -16,8 +17,8 @@ interface Props extends PlaceRowsProps {
   groups: Group[] | null;
   /** The key of the group on the screen; null in a place of every Project. */
   current: string | null;
-  /** The open notes of each Project. */
-  notes: Record<string, number>;
+  /** The cards of each Project that are not done. */
+  cards: Record<string, number>;
   onSelect(key: string): void;
   /** Puts a Project at a place in the list, 0 the first. */
   onMove(name: string, to: number): void;
@@ -33,12 +34,12 @@ interface Press {
 }
 
 /**
- * The Project rail: the Overview and Notes, then the Projects in the Operator's own order,
- * each with its strongest agent state and its open notes, then Folders under a
+ * The Project rail: the Board and the Overview, then the Projects in the Operator's own order,
+ * each with its strongest agent state and its open cards, then Folders under a
  * rule. A row moves by drag, or by Alt+Shift+Up and Down when it has the focus.
  * A click leaves the keys where they are.
  */
-export function Rail({ frame, groups, current, notes, place, openNotes, onPlace, onSelect, onMove, onAdd }: Props) {
+export function Rail({ frame, groups, current, cards, place, forYou, onPlace, onSelect, onMove, onAdd }: Props) {
   const list = useRef<HTMLUListElement>(null);
   const press = useRef<Press | null>(null);
   /** A drag just ended: the click that follows it opens nothing. */
@@ -88,8 +89,8 @@ export function Rail({ frame, groups, current, notes, place, openNotes, onPlace,
     setDrag(null);
   };
   const keys = (ev: KeyboardEvent, i: number) => {
-    const up = isKey(ev, "rowUp");
-    if (!up && !isKey(ev, "rowDown")) return;
+    const up = isKey(ev, "moveUp");
+    if (!up && !isKey(ev, "moveDown")) return;
     ev.preventDefault();
     const to = stepTo(i, up ? -1 : 1, projects.length);
     if (to === i) return;
@@ -117,7 +118,7 @@ export function Rail({ frame, groups, current, notes, place, openNotes, onPlace,
       }
     >
       <div className="scroll" onMouseDown={keepFocus}>
-        <PlaceRows place={place} openNotes={openNotes} onPlace={onPlace} />
+        <PlaceRows place={place} forYou={forYou} onPlace={onPlace} />
         {groups === null && <Skeleton />}
         {groups !== null && projects.length === 0 && (
           <div className="empty-state">
@@ -151,16 +152,16 @@ export function Rail({ frame, groups, current, notes, place, openNotes, onPlace,
                   onClick={() => !dragged.current && onSelect(g.key)}
                   onKeyDown={(ev) => keys(ev, i)}
                 >
-                  <span className="grip" title={`Drag to move, or ${keyOf("rowUp")} and Down`}>
+                  <span className="grip" title={`Drag to move, or ${keyOf("moveUp")} and Down`}>
                     <GripVertical />
                   </span>
                   <StateMark state={g.state} />
                   <ProjectMark project={g.name} named />
                   <span className={g.project?.error ? "name broken" : "name"}>{g.name}</span>
-                  {(notes[g.key] ?? 0) > 0 && (
-                    <span className="end notes" title={`${notes[g.key]} open notes`}>
-                      <NotebookPen />
-                      {notes[g.key]}
+                  {(cards[g.key] ?? 0) > 0 && (
+                    <span className="end cards" title={plural(cards[g.key], "open card", "open cards")}>
+                      <SquareKanban />
+                      {cards[g.key]}
                     </span>
                   )}
                 </button>

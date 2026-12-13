@@ -170,7 +170,7 @@
   "additionalProperties": false,
   "$defs": {
     "view": {
-      "description": "A view's id, such as agents, projects, files, changes, activity, notes, ask or shells. An id booster does not know is left out.",
+      "description": "A view's id, such as agents, projects, files, changes, activity, notes (the Cards view, under its name from before the Board), ask or shells. An id booster does not know is left out.",
       "type": "string",
       "minLength": 1
     },
@@ -242,7 +242,7 @@
           "additionalProperties": false
         },
         "open": {
-          "description": "The open views of each place: the Overview under board, its name from before, which an older booster knows too; a Project's agents' room and code room; Notes; and Settings.",
+          "description": "The open views of each place: the Overview under board, its name from before, which an older booster knows too; a Project's agents' room and code room; the Board of cards under notes, the name of the place before it; and Settings.",
           "type": "object",
           "properties": {
             "board": {
