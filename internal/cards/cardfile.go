@@ -47,6 +47,7 @@ type (
 		PullRequest string       `json:"pullRequest,omitempty"`
 		Closed      *closedDoc   `json:"closed,omitempty"`
 		Joined      *joinedDoc   `json:"joined,omitempty"`
+		Local       bool         `json:"local,omitempty"`
 	}
 	noteDoc struct {
 		Text    string    `json:"text"`
@@ -164,7 +165,7 @@ func (w where) cardForm(c Card, p Folder, left map[string]aside) cardDoc {
 	doc := cardDoc{
 		ID: c.ID, Machine: c.Machine, Column: c.Column, Rank: c.Rank, Approved: c.Approved, ReadyOn: c.ReadyOn,
 		Notes: make([]noteDoc, len(c.Notes)), Title: c.Title, Goal: c.Goal, DoneWhen: c.DoneWhen,
-		Topic: c.Topic, Later: c.Later, Yours: c.Yours,
+		Topic: c.Topic, Later: c.Later, Yours: c.Yours, Local: c.Local,
 	}
 	for i, n := range c.Notes {
 		doc.Notes[i] = noteDoc{Text: n.Text, Written: n.Written, Context: n.Context}
@@ -289,7 +290,7 @@ func (w where) cardOf(doc cardDoc, project string, left map[string]aside) Card {
 	c := Card{
 		ID: doc.ID, Project: project, Machine: doc.Machine, Column: doc.Column, Rank: doc.Rank, Approved: doc.Approved, ReadyOn: doc.ReadyOn,
 		Notes: make([]Note, len(doc.Notes)), Title: doc.Title, Goal: doc.Goal, DoneWhen: doc.DoneWhen,
-		Topic: doc.Topic, Later: doc.Later, Yours: slices.Clone(doc.Yours), PullRequest: doc.PullRequest, Unasked: own.Unasked,
+		Topic: doc.Topic, Later: doc.Later, Yours: slices.Clone(doc.Yours), PullRequest: doc.PullRequest, Unasked: own.Unasked, Local: doc.Local,
 	}
 	for i, n := range doc.Notes {
 		c.Notes[i] = Note{Text: n.Text, Written: n.Written, Context: n.Context}

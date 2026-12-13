@@ -372,9 +372,9 @@ type entry struct {
 }
 
 // save writes what differs between the state that the files have and the next one.
-// A card gets its new file before it loses the old one, and one that is made of
-// others is written before those lose theirs; state shows what is there twice then
-// as one. What stays on this machine of a card is written before the card, and
+// A topic is written before its cards. A card gets its new file before it loses the
+// old one, and one that is made of others is written before those lose theirs; state
+// shows what is there twice then as one. What stays on this machine of a card is written before the card, and
 // what says that the change is done after it.
 func (d *disk) save(base, next *state, asked bool) error {
 	entries, left := d.entries(base, next, asked)
@@ -397,8 +397,8 @@ func (d *disk) save(base, next *state, asked bool) error {
 		}
 		d.starts = next.starts.clone()
 	}
-	for _, e := range entries { // before the first one is written
-		if err := d.asKnown(filepath.Join(e.folder.Dir, e.name)); err != nil {
+	for _, e := range entries { // before the first one is written, since the change begins anew then
+		if err := d.mayWrite(e, asked); err != nil {
 			return err
 		}
 	}
@@ -461,6 +461,14 @@ func (d *disk) entries(base, next *state, asked bool) (out []entry, left map[str
 		e.doc, e.same = e.whole(next.where, d.here.Asides)
 		out = append(out, e)
 	}
+	for _, t := range next.topics {
+		folder := next.folderOfTopic(t)
+		old, _ := base.topic(t.ID)
+		if old != nil && base.at[t.ID] == folder && reflect.DeepEqual(*old, t) {
+			continue
+		}
+		add(t.ID, nameOfTopic(t.ID), folder, next.where.topicFile(t, folder), old != nil && old.Project != t.Project)
+	}
 	for _, list := range [][]Card{next.board, next.archive} {
 		for _, c := range list {
 			folder := next.folderOf(c)
@@ -476,14 +484,6 @@ func (d *disk) entries(base, next *state, asked bool) (out []entry, left map[str
 			doc := next.where.cardFile(c, folder, left)
 			add(c.ID, nameOfCard(c.ID), folder, doc, old != nil && !strings.EqualFold(old.Project, c.Project))
 		}
-	}
-	for _, t := range next.topics {
-		folder := next.folderOfTopic(t)
-		old, _ := base.topic(t.ID)
-		if old != nil && base.at[t.ID] == folder && reflect.DeepEqual(*old, t) {
-			continue
-		}
-		add(t.ID, nameOfTopic(t.ID), folder, next.where.topicFile(t, folder), old != nil && old.Project != t.Project)
 	}
 	return slices.DeleteFunc(out, func(e entry) bool { return e.same }), left
 }
@@ -506,17 +506,26 @@ func (e entry) whole(w where, left map[string]aside) (doc map[string]any, same b
 	return doc, e.from.folder.Dir == e.folder.Dir && reflect.DeepEqual(doc, has)
 }
 
-// saveEntry writes the file of one entry. A folder that is not there is made only
-// after an answer of now: a Project may have left it.
+// mayMake says that a folder that is not there may be made: a Project may have left
+// it, so only after an answer of now.
+func (d *disk) mayMake(f Folder, asked bool) bool { return asked || f == d.own() }
+
+// mayWrite refuses an entry whose folder is gone, or whose file is not as it was
+// read.
+func (d *disk) mayWrite(e entry, asked bool) error {
+	if _, err := os.Stat(e.folder.Dir); errors.Is(err, fs.ErrNotExist) && !d.mayMake(e.folder, asked) {
+		return errAskFirst
+	}
+	return d.asKnown(filepath.Join(e.folder.Dir, e.name))
+}
+
+// saveEntry writes the file of one entry.
 func (d *disk) saveEntry(e entry, asked bool) error {
 	b, err := indented(e.doc)
 	if err != nil {
 		return err
 	}
-	if _, err := os.Stat(e.folder.Dir); errors.Is(err, fs.ErrNotExist) {
-		if !asked && e.folder != d.own() {
-			return errAskFirst
-		}
+	if d.mayMake(e.folder, asked) {
 		if err := os.MkdirAll(e.folder.Dir, 0o700); err != nil {
 			return err
 		}

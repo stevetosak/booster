@@ -760,7 +760,7 @@ booster could clean one. So:
 
 - A card names its topic by the id alone. The topic lies with its Project while all
   its cards are of one, and with what belongs to no Project when they are of several
-  Local ones, and so does a Plan card that is made of such cards.
+  Local ones, and so does the Plan card of such a topic, which has its name.
 - A topic or a mark joins only cards that all travel or cards that all stay. When a
   Project becomes Shared, what would join both kinds is taken off.
 - A mark between two Local Projects keeps its kind and the other card's id without

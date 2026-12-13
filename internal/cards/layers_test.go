@@ -760,6 +760,28 @@ func TestWhereATopicLies(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.lies("with one Project again", name, h.rest())
+	// The Plan of it has its name, also when the topic is gone.
+	plan, err := s.TopicToReady(topic.ID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.lies("the Plan of its one Project", nameOfCard(plan.ID), h.rest())
+	must(s.Close(plan.ID, Closing{}))
+	if err := s.DeleteTopic(topic.ID); err != nil {
+		t.Fatal(err)
+	}
+	h.lies("the Plan with no topic", nameOfCard(plan.ID), h.rest())
+	s = again(t, s)
+	must(s.Edit(h.add(s, "orchard", "x").ID, Edit{Title: new("a change")}))
+	h.lies("the Plan for the next core", nameOfCard(plan.ID), h.rest())
+	topic, err = s.AddTopic(Operator, "", "Mail", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	name = nameOfTopic(topic.ID)
+	put("ledger")
+	put("orchard")
+	h.lies("another one with cards of two", name, h.rest())
 	c := h.add(s, "harbor", "x")
 	if _, err := s.Place(c.ID, Place{Topic: &topic.ID}); !errors.Is(err, ErrInvalid) {
 		t.Errorf("a card that goes to the other machines in a topic that stays: %v", err)
@@ -892,6 +914,28 @@ func TestTheSortSeesOneKind(t *testing.T) {
 	}
 }
 
+// TestASortMakesATopicOfTwo Projects, whose folder is not there yet: the change that
+// asks for it first begins anew on cards that are as they were.
+func TestASortMakesATopicOfTwo(t *testing.T) {
+	for _, projects := range [][]string{{"ledger", "orchard"}, {"harbor", "beacon"}, {"ledger", "ledger"}} {
+		h := newHomes(t)
+		s := h.store("state")
+		a, b := h.add(s, projects[0], "one"), h.add(s, projects[1], "two")
+		r := s.Read(Kind{Shared: projects[0] == "harbor"})
+		sorted(t, s, Sorting{At: r.At, Kind: r.Kind, Cards: []Found{{Card: a.ID, Topic: "Gates"}, {Card: b.ID, Topic: "Gates"}}, About: map[string]string{"Gates": "What opens"}})
+		topics := s.Topics()
+		if len(topics) != 1 || topics[0].Name != "Gates" || topics[0].About != "What opens" {
+			t.Fatalf("%v: the topics: %+v", projects, topics)
+		}
+		for _, id := range []string{a.ID, b.ID} {
+			if c := must(t)(s.Get(id)); c.Topic != topics[0].ID {
+				t.Errorf("%v: the card is in the topic %q", projects, c.Topic)
+			}
+		}
+		sameAfterRestart(t, "the next core", s)
+	}
+}
+
 // TestAStopWhileFilesMove: the first answer moves the cards of booster's own folder,
 // and a stop after any write loses none and leaves none twice.
 func TestAStopWhileFilesMove(t *testing.T) {
@@ -967,6 +1011,22 @@ func TestAnyOrderOfChanges(t *testing.T) {
 			if errors.As(err, &e) {
 				return nil
 			}
+			return err
+		},
+		"name": func() error { // a topic gets a name with a word of each Project that is in it
+			topics := s.Topics()
+			if len(topics) == 0 {
+				return ErrNoTopic
+			}
+			id, name := topics[r.IntN(len(topics))].ID, "Gates"
+			for _, c := range append(s.List(), s.Archive()...) {
+				c.each(func(p *Card) {
+					if p.Topic == id && !strings.Contains(name, word0(p.Project)) {
+						name += " " + word0(p.Project)
+					}
+				})
+			}
+			_, err := s.EditTopic(Operator, id, &name, nil)
 			return err
 		},
 		"topic": func() error {
@@ -1052,6 +1112,8 @@ func TestAnyOrderOfChanges(t *testing.T) {
 		}
 	}
 }
+
+func word0(project string) string { return "words-of-" + project }
 
 // name0 is a Project with a key that is not shared yet, or one that is already.
 func name0(h *homes, r *rand.Rand) string {

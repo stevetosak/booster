@@ -35,7 +35,7 @@ func (c *Card) each(fn func(*Card)) {
 
 // folderOf is where the file of a card belongs.
 func (s *state) folderOf(c Card) Folder {
-	joins := false
+	joins := c.Local
 	c.each(func(part *Card) { joins = joins || !s.where.kin(c.Project, part.Project) })
 	if joins {
 		return s.restFor(c.ID)
@@ -120,6 +120,12 @@ func (s *state) settleTopics(now time.Time) {
 			t.Local = true
 		}
 	})
+	for _, list := range [][]Card{s.board, s.archive} {
+		for i, c := range list { // also where all that went with it is of one Project
+			t := topics[c.Topic]
+			list[i].Local = c.Local || c.isTopic() && t != nil && t.Local
+		}
+	}
 }
 
 // settleMarks takes off the marks that join a card that goes to the other machines

@@ -84,6 +84,9 @@ type Card struct {
 	// Unasked says that the Operator moved the card to its Project while nobody
 	// knew whether that one is shared.
 	Unasked bool `json:"-"`
+	// Local says that it is the Plan of a topic whose words are of several Projects
+	// of this machine (see Topic.Local): it has that name, so it lies there too.
+	Local bool `json:"-"`
 }
 
 // Note is one idea in the Operator's own words.
