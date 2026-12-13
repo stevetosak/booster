@@ -1,8 +1,9 @@
 package project
 
 import (
-	"path/filepath"
 	"strings"
+
+	"github.com/stevetosak/booster/internal/realpath"
 )
 
 // Locate finds the worktree a folder is in, as its places in the list of
@@ -10,9 +11,7 @@ import (
 // Project. A worktree may lie inside another one, so it is the deepest one
 // around the folder.
 func Locate(dir string, projects []Detail) (project, worktree int) {
-	if real, err := filepath.EvalSymlinks(dir); err == nil { // git names a worktree by its real path
-		dir = real
-	}
+	dir = realpath.Or(dir) // git names a worktree by its real path
 	project, worktree = -1, -1
 	depth := -1
 	for i, p := range projects {

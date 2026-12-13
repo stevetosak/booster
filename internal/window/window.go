@@ -20,6 +20,10 @@ import (
 	"github.com/stevetosak/booster/internal/core"
 )
 
+// PageOrigin is where Wails serves the page on Linux and macOS; the core lets
+// in only this origin over TCP.
+const PageOrigin = "wails://localhost"
+
 // Options configure the window.
 type Options struct {
 	// App names the instance to the desktop.
@@ -47,6 +51,9 @@ func Run(opts Options) error {
 		Name:   "booster",
 		Assets: application.AssetOptions{Handler: assets(opts, application.AssetFileServerFS(opts.Page))},
 		Linux:  application.LinuxOptions{ProgramName: opts.App},
+		// As on Linux: a closed window ends the app, and the next start makes a
+		// new one. An app with no window would only come to the front.
+		Mac: application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 		// The core tells the page which session to show, so a second start
 		// has only to raise the window.
 		SingleInstance: &application.SingleInstanceOptions{

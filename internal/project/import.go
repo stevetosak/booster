@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/stevetosak/booster/internal/realpath"
 )
 
 // ImportReport says what an import did with each folder.
@@ -97,7 +99,7 @@ func scan(dir string, rep *ImportReport) (mains, worktrees []checkout, err error
 		}
 		// git names the main checkout by its real path; a folder reached
 		// through a symbolic link is that checkout too.
-		if real, err := filepath.EvalSymlinks(path); err == nil && real == main {
+		if real, err := realpath.Of(path); err == nil && real == main {
 			mains = append(mains, checkout{path, main})
 		} else {
 			worktrees = append(worktrees, checkout{path, main})

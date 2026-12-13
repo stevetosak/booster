@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/creack/pty"
-	"golang.org/x/sys/unix"
 )
 
 // TestPTYWhileTheStackMoves: a PTY's terminal is its own, also when the
@@ -65,11 +64,11 @@ func openOwn() error {
 	}
 	defer master.Close()
 	defer terminal.Close()
-	n, err := unix.IoctlGetUint32(int(master.Fd()), unix.TIOCGPTN)
+	want, err := terminalOf(master)
 	if err != nil {
 		return err
 	}
-	if want := fmt.Sprintf("/dev/pts/%d", n); terminal.Name() != want {
+	if terminal.Name() != want {
 		return fmt.Errorf("the terminal of %s is %s", want, terminal.Name())
 	}
 	return nil

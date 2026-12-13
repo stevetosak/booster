@@ -12,7 +12,6 @@ import (
 	"log"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -25,6 +24,7 @@ import (
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/realpath"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -185,9 +185,7 @@ func (h *Host) start(r record, resume bool, prompt string) (session.Info, error)
 	}
 	// The real path, as git names a worktree, so a session in a linked folder
 	// belongs to the worktree behind it.
-	if real, err := filepath.EvalSymlinks(r.Dir); err == nil {
-		r.Dir = real
-	}
+	r.Dir = realpath.Or(r.Dir)
 	argv := prog.command(r.Agent, resume, prompt)
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = r.Dir

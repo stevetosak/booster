@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"fmt"
 	"os"
 	"os/exec"
 	"slices"
@@ -39,15 +38,9 @@ func TestOutliveTerminal(t *testing.T) {
 	if err := syscall.Kill(os.Getpid(), syscall.SIGHUP); err != nil {
 		t.Fatal(err)
 	}
-	out, err := exec.Command("grep", "SigIgn", "/proc/self/status").Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	var ignored uint64
-	if _, err := fmt.Sscanf(string(out), "SigIgn: %x", &ignored); err != nil {
-		t.Fatalf("%q: %v", out, err)
-	}
-	if ignored&(1<<(syscall.SIGHUP-1)) != 0 {
-		t.Errorf("a child ignores SIGHUP: %s", out)
+	// A child that inherits an ignored signal lives on and says so.
+	out, err := exec.Command("sh", "-c", "kill -HUP $$; echo lives").Output()
+	if err == nil || len(out) > 0 {
+		t.Errorf("a child ignores SIGHUP: %q, %v", out, err)
 	}
 }

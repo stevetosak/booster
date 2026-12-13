@@ -9,6 +9,7 @@ import (
 	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/files"
 	"github.com/stevetosak/booster/internal/project"
+	"github.com/stevetosak/booster/internal/realpath"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -89,9 +90,7 @@ func writtenIn(c files.Checkout, p project.Detail, sessions []session.Info, file
 // folderIn is a folder's path in the checkout c of p, "." for the checkout
 // itself; "" for one outside it, or in another checkout that lies inside it.
 func folderIn(c files.Checkout, p project.Detail, dir string) string {
-	if real, err := filepath.EvalSymlinks(dir); err == nil { // git names a checkout by its real path
-		dir = real
-	}
+	dir = realpath.Or(dir) // git names a checkout by its real path
 	i, j := project.Locate(dir, []project.Detail{p})
 	if i < 0 || p.Worktrees[j].Dir != string(c) {
 		return ""

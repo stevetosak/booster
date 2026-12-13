@@ -14,6 +14,19 @@ var terminalEnv = []string{
 // terminal and the session's own extra, which win over what base says (exec
 // takes the last of two values).
 func childEnv(base []string, extra ...string) []string {
-	out := shellenv.WithoutIdentity(base)
-	return append(append(out, terminalEnv...), extra...)
+	out := append(shellenv.WithoutIdentity(base), terminalEnv...)
+	if defaultLang != "" && !namesLocale(base) {
+		out = append(out, "LANG="+defaultLang)
+	}
+	return append(out, extra...)
+}
+
+// namesLocale reports whether environ says which characters a program takes.
+func namesLocale(environ []string) bool {
+	for _, name := range []string{"LC_ALL", "LC_CTYPE", "LANG"} {
+		if shellenv.Get(environ, name) != "" {
+			return true
+		}
+	}
+	return false
 }

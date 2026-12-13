@@ -4,9 +4,12 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stevetosak/booster/internal/proctest"
 )
 
 // shell writes a stand-in for a login shell. It gets `-l -i -c <command>`.
@@ -48,14 +51,9 @@ func TestResolveEndsAHungShellWithItsChildren(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for range 50 { // a zombie is gone too
-		stat, err := os.ReadFile("/proc/" + strings.TrimSpace(string(b)) + "/stat")
-		if err != nil || strings.Contains(string(stat), ") Z ") {
-			return
-		}
-		time.Sleep(20 * time.Millisecond)
+	if child, err := strconv.Atoi(strings.TrimSpace(string(b))); err != nil || !proctest.Gone(t, child, time.Second) {
+		t.Error("the hung shell's child still runs")
 	}
-	t.Error("the hung shell's child still runs")
 }
 
 func TestResolveTakesTheShellsEnvironment(t *testing.T) {
@@ -122,12 +120,13 @@ func TestResolveFails(t *testing.T) {
 
 func TestWithoutIdentity(t *testing.T) {
 	environ := []string{"PATH=/bin", "CLAUDECODE=1", "CLAUDE_CODE_BRIDGE_SESSION_ID=b", "CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS=5",
-		"BOOSTER_SESSION_ID=s1", "BOOSTER_SOCKET=/run/core.sock", "BOOSTER_INSTANCE=dev", "HERDR_PANE_ID=p", "TERM=screen"}
+		"BOOSTER_SESSION_ID=s1", "BOOSTER_SOCKET=/run/core.sock", "BOOSTER_INSTANCE=dev", "HERDR_PANE_ID=p", "TERM=screen",
+		"TERM_SESSION_ID=w0", "ITERM_SESSION_ID=w0", "LC_TERMINAL=iTerm2", "__CFBundleIdentifier=com.apple.Terminal", "LC_ALL=C"}
 	got := WithoutIdentity(environ)
-	if want := []string{"PATH=/bin", "CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS=5"}; !slices.Equal(got, want) {
+	if want := []string{"PATH=/bin", "CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS=5", "LC_ALL=C"}; !slices.Equal(got, want) {
 		t.Errorf("WithoutIdentity = %v, want %v", got, want)
 	}
-	if len(environ) != 9 || environ[1] != "CLAUDECODE=1" {
+	if len(environ) != 14 || environ[1] != "CLAUDECODE=1" {
 		t.Errorf("WithoutIdentity changed its argument: %v", environ)
 	}
 }

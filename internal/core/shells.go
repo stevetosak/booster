@@ -4,9 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"path/filepath"
 
 	"github.com/stevetosak/booster/internal/project"
+	"github.com/stevetosak/booster/internal/realpath"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -50,8 +50,5 @@ func checkoutAround(dir string, projects []project.Detail) string {
 	if i, j := project.Locate(dir, projects); i >= 0 {
 		return projects[i].Worktrees[j].Dir
 	}
-	if real, err := filepath.EvalSymlinks(dir); err == nil {
-		return real
-	}
-	return dir
+	return realpath.Or(dir)
 }

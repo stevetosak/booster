@@ -32,6 +32,11 @@ var identity = []string{
 	"TERM=",
 	"TERM_PROGRAM=",
 	"TERM_PROGRAM_VERSION=",
+	"TERM_SESSION_ID=",
+	"ITERM_",
+	"LC_TERMINAL=",
+	"LC_TERMINAL_VERSION=",
+	"__CFBundleIdentifier=",
 	"COLORTERM=",
 }
 
