@@ -180,7 +180,7 @@ button.board-topic { flex: 0 1 auto; font-weight: 400; }
 .board-parts li::before { content: counter(step) "."; position: absolute; left: -18px; color: var(--color-muted); }
 .board-step { display: flex; align-items: center; gap: var(--space-xs); }
 .board-step b { min-width: 0; color: var(--color-ink); font-weight: 600; }
-.board-piece > .board-words { margin-top: var(--space-2xs); }
+.board-piece > .board-words:not(:first-child) { margin-top: var(--space-2xs); }
 .board-piece + .board-piece { margin-top: var(--space-sm); }
 .board-piece > .board-piece { margin-left: var(--space-sm); }
 .board-yours { margin-top: var(--space-sm); }
