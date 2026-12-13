@@ -654,13 +654,21 @@ func TestTheOperatorSaysYesToWhatGoes(t *testing.T) {
 	// Cards that became one, and a whole topic of several Projects of which one is
 	// shared since.
 	a, b := h.add(s, "ledger", "secret one"), h.add(s, "ledger", "secret two")
+	must(s.Shape(b.ID, Shape{Title: new("The second secret")}))
 	m, err := s.Merge([]string{a.ID, b.ID}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, err = s.Edit(m.ID, Edit{Project: new("beacon")})
-	if share := asks("a merged card", err); len(share.Cards) != 3 {
-		t.Errorf("it names %d cards: %+v", len(share.Cards), share)
+	share = asks("a merged card", err)
+	if len(share.Cards) != 1 {
+		t.Fatalf("a merged card is asked for as %d: %+v", len(share.Cards), share)
+	}
+	says = asJSON(t, share.Cards[0].Says)
+	for _, text := range []string{"secret one", "secret two", "(part ", "The second secret"} {
+		if strings.Count(says, text) != 1 {
+			t.Errorf("the question does not say %q once: %s", text, says)
+		}
 	}
 	if err := s.Delete(m.ID); err != nil {
 		t.Fatal(err)

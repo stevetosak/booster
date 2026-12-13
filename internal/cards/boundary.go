@@ -162,7 +162,7 @@ type Share struct {
 	Yes string `json:"yes"`
 }
 
-// ShareCard is all that the file of one card says.
+// ShareCard is all that the file of one card says, also of what it was made of.
 type ShareCard struct {
 	Name string      `json:"name"`
 	Says []ShareText `json:"says"`
@@ -188,6 +188,8 @@ func (s *state) leaving(before *state) *Share {
 	before.every(func(c, holder *Card) { was[c.ID] = before.shared(*holder) })
 	var out Share
 	var files []cardDoc
+	type entry struct{ at, parts int } // in out.Cards, and how many parts it has there
+	entries := map[string]*entry{}
 	s.every(func(c, holder *Card) {
 		if shared, there := was[c.ID]; !there || shared || !s.shared(*holder) {
 			return
@@ -196,7 +198,18 @@ func (s *state) leaving(before *state) *Share {
 		file := s.where.cardFile(*c, s.folderOf(*holder), left)
 		files = append(files, file)
 		out.Project = c.Project
-		out.Cards = append(out.Cards, ShareCard{Name: c.Name(), Says: textsOf(file, c != holder)})
+		e := entries[holder.ID]
+		if e == nil {
+			e = &entry{at: len(out.Cards)}
+			entries[holder.ID] = e
+			out.Cards = append(out.Cards, ShareCard{Name: holder.Name(), Says: []ShareText{}}) // in JSON a list is never null
+		}
+		part := 0
+		if c != holder {
+			e.parts++
+			part = e.parts
+		}
+		out.Cards[e.at].Says = append(out.Cards[e.at].Says, textsOf(file, part)...)
 		old, _ := before.anywhere(c.ID)
 		out.LeftOut = append(out.LeftOut, before.leftOut(*old, *c, left[c.ID])...)
 	})
@@ -209,11 +222,14 @@ func (s *state) leaving(before *state) *Share {
 	return &out
 }
 
-// textsOf are the words in a card's file. The notes of a part stand in the card
-// that has it.
-func textsOf(f cardDoc, part bool) []ShareText {
+// textsOf are the words in a card's file, or of the part with that number, whose
+// notes stand in the card that has it.
+func textsOf(f cardDoc, part int) []ShareText {
 	var out []ShareText
 	say := func(name, text string) {
+		if part > 0 {
+			name = fmt.Sprintf("%s (part %d)", name, part)
+		}
 		if text != "" {
 			out = append(out, ShareText{name, text})
 		}
@@ -222,7 +238,7 @@ func textsOf(f cardDoc, part bool) []ShareText {
 	say("Goal", f.Goal)
 	say("Done when", f.DoneWhen)
 	for _, n := range f.Notes {
-		if !part {
+		if part == 0 {
 			say("Note of "+n.Written.Format("2 Jan 2006 15:04"), n.Text)
 			say("The window showed", n.Context)
 		}
