@@ -127,6 +127,8 @@ type Waiting struct {
 	Reason WaitReason `json:"reason"`
 	// First is how the first one's text starts, on one line.
 	First string `json:"first"`
+	// Keys are those of the prompts that have one (see Prompt.Key).
+	Keys []string `json:"-"`
 }
 
 // WaitReason is why a prompt waits.
@@ -173,6 +175,9 @@ type Backend interface {
 	// Prompt delivers an Action prompt to the agent as if the Operator had
 	// pasted it: at once, or as the agent's next turn (see Prompt).
 	Prompt(id string, p Prompt) (Delivery, error)
+	// Withdraw takes the prompt with that key off the line of the session, and
+	// reports whether it still waited there: one that was typed is the agent's.
+	Withdraw(id, key string) (bool, error)
 	// DeliverNow types the first prompt that waits in the session now, as a
 	// Prompt that is not WhenIdle, but not into a question or a menu
 	// (ErrNoInput).
@@ -268,6 +273,11 @@ type Prompt struct {
 	// Backend.CloseWhenIdle), which a prompt after it would never outlive: the
 	// prompt is more work for a session whose work was called done.
 	KeepOpen bool `json:"keepOpen,omitempty"`
+	// Key names a prompt of the core's own, which only an agent takes. It is as
+	// WhenIdle, but it always goes through the line, where the next core finds it
+	// too: so it can be taken back until it is typed (Backend.Withdraw), and the
+	// host tells when it is. No client gives one.
+	Key string `json:"-"`
 }
 
 // Delivery is what became of a prompt.
@@ -286,6 +296,9 @@ var (
 	ErrNoPrompt = errors.New("this kind of session takes no first prompt")
 	// ErrQueueFull refuses a prompt to a session that has too many waiting.
 	ErrQueueFull = errors.New("too many prompts wait for this session")
+	// ErrStopping refuses a prompt once the host shuts down: the next core would
+	// not know of it.
+	ErrStopping = errors.New("booster's core stops now")
 	// ErrNoneWaits says that no prompt waits in the session.
 	ErrNoneWaits = errors.New("no prompt waits in this session")
 	// ErrDraft refuses a prompt that would submit the Operator's unsent text.
