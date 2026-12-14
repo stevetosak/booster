@@ -110,6 +110,16 @@ func (s *ptySession) rename(name string) {
 	s.info.Name = name
 }
 
+// setWorkName gives the session the name of its work and reports whether that is
+// another one than before.
+func (s *ptySession) setWorkName(name string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	changed := s.info.WorkName != name
+	s.info.WorkName = name
+	return changed
+}
+
 // readOutput copies the program's output into the emulator and to the
 // clients until the program ends, then calls onEnd with its exit error.
 func (s *ptySession) readOutput(onEnd func(error)) {

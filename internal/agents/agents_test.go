@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/stevetosak/booster/internal/agentstate"
 )
@@ -91,11 +92,12 @@ func TestClaudeState(t *testing.T) {
 		{`{"hook_event_name":"SessionStart","session_id":"` + id + `","source":"clear"}`, &report{Event: agentstate.Started, Agent: id}},
 		{`{"hook_event_name":"SessionStart","session_id":"` + id + `","source":"resume"}`, &report{Event: agentstate.Started, Agent: id}},
 		{`{"hook_event_name":"SessionStart","session_id":"` + id + `","source":"compact"}`, &report{Event: agentstate.Renewed, Agent: id}},
-		{`{"hook_event_name":"UserPromptSubmit","session_id":"` + id + `","prompt":"hi"}`, &report{Event: agentstate.Prompted}},
+		{`{"hook_event_name":"UserPromptSubmit","session_id":"` + id + `","prompt":"hi"}`, &report{Event: agentstate.Prompted, Prompt: "hi"}},
 		{`{"hook_event_name":"UserPromptSubmit","prompt":"\n<task-notification>\n<task-id>b1</task-id>"}`, &report{Event: agentstate.Prompted, Woken: true, Untyped: true}},
 		{`{"hook_event_name":"UserPromptSubmit","prompt":"<cross-session-message from=\"a1\">done</cross-session-message>"}`, &report{Event: agentstate.Prompted, Untyped: true}},
-		{`{"hook_event_name":"UserPromptSubmit","prompt":"<b>bold</b> is what I want"}`, &report{Event: agentstate.Prompted}},
-		{`{"hook_event_name":"UserPromptSubmit","prompt":"what is a <task-notification>?"}`, &report{Event: agentstate.Prompted}},
+		{`{"hook_event_name":"UserPromptSubmit","prompt":"<b>bold</b> is what I want"}`, &report{Event: agentstate.Prompted, Prompt: "<b>bold</b> is what I want"}},
+		{`{"hook_event_name":"UserPromptSubmit","prompt":"what is a <task-notification>?"}`, &report{Event: agentstate.Prompted, Prompt: "what is a <task-notification>?"}},
+		{`{"hook_event_name":"UserPromptSubmit","prompt":"Read this:\n<pasted_content id=\"a1\">the log</pasted_content>"}`, &report{Event: agentstate.Prompted, Prompt: "Read this:\n the log"}},
 		{`{"hook_event_name":"PermissionRequest","session_id":"` + id + `","tool_name":"Bash","tool_input":{"command":"ls"}}`, &report{Event: agentstate.Asked, Detail: "Bash"}},
 		{`{"hook_event_name":"PermissionRequest","tool_name":"Bash","agent_id":"a67"}`, &report{Event: agentstate.Asked, Detail: "Bash"}},
 		{`{"hook_event_name":"Elicitation","mcp_server_name":"drive"}`, &report{Event: agentstate.Asked, Detail: "drive"}},
@@ -230,6 +232,8 @@ func TestPiExtension(t *testing.T) {
 			[]string{`{"event":"started","agent":"i1"}`, `{"event":"prompted"}`, `{"event":"asked","detail":"question"}`, `{"event":"answered"}`, `{"event":"finished"}`}},
 		{"a last text", `[["session_start",{"reason":"startup"},{"id":"i1"}],["agent_start",{},{}],["agent_end",{"messages":[{"role":"assistant","content":[{"type":"text","text":"First."}]},{"role":"toolResult","content":[]},{"role":"assistant","content":[{"type":"thinking","thinking":"hm"},{"type":"text","text":"Done."},{"type":"text","text":"Merge it?"}]}]},{}],["agent_settled",{"aborted":false},{}]]`,
 			[]string{`{"event":"started","agent":"i1"}`, `{"event":"prompted"}`, `{"event":"finished","text":"Done.\n\nMerge it?"}`}},
+		{"what was typed", `[["session_start",{"reason":"startup"},{"id":"i1"}],["input",{"text":"Draw the harbor map","source":"interactive"},{}],["agent_start",{},{}],["input",{"text":"and the piers","source":"interactive","streamingBehavior":"steer"},{}],["agent_start",{},{}],["input",{"text":"from an extension","source":"extension"},{}],["agent_start",{},{}]]`,
+			[]string{`{"event":"started","agent":"i1"}`, `{"event":"prompted","prompt":"Draw the harbor map"}`, `{"event":"prompted"}`, `{"event":"prompted"}`}},
 		{"a run that the Operator stopped", `[["session_start",{"reason":"startup"},{"id":"i1"}],["agent_end",{"messages":[{"role":"assistant","content":[{"type":"text","text":"Shall I"}]}]},{}],["agent_settled",{"aborted":true},{}]]`,
 			[]string{`{"event":"started","agent":"i1"}`, `{"event":"finished"}`}},
 		{"a run with no text", `[["session_start",{"reason":"startup"},{"id":"i1"}],["agent_end",{},{}],["agent_settled",{},{}]]`,
@@ -312,5 +316,14 @@ func TestPiExtension(t *testing.T) {
 	run(cases[0].script, EnvSocket+"="+filepath.Join(dir, "none"), EnvSession+"=s1")
 	if took := time.Since(start); took > 3*time.Second {
 		t.Errorf("with no core the extension took %s", took)
+	}
+}
+
+// TestALongPromptIsCut: it keeps its beginning and its end, whole characters.
+func TestALongPromptIsCut(t *testing.T) {
+	h := ClaudeHook{Event: "UserPromptSubmit", Prompt: "Draw the harbor " + strings.Repeat("é", 5000) + " with its piers"}
+	r, ok := h.State()
+	if !ok || len(r.Prompt) > 2*maxPromptText+10 || !utf8.ValidString(r.Prompt) || !strings.HasPrefix(r.Prompt, "Draw the harbor é") || !strings.HasSuffix(r.Prompt, "é with its piers") {
+		t.Errorf("%d bytes, %v", len(r.Prompt), ok)
 	}
 }

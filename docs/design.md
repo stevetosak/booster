@@ -453,6 +453,42 @@ one line at the group's left edge, a file tree's connectors (they cut the names
 at 300 px), and a bracket round the group. A graph of the Agents and their
 threads comes later, as a place on the Overview.
 
+### The name of a session
+
+A session goes by the work that it does now. Claude Code names a conversation
+once, by its first prompt, and never again, so a main session that lives for
+days kept the subject of its first hour. The core keeps a name of the work
+beside that title, and every place shows the first one that a session has: the
+Operator's own name for it, the name of its work, the program's title.
+
+Where kalfa knows the work, its name comes from there and costs nothing: the
+title of the card that is tied to the session's Task, else the Task's own name,
+and for a request session what its thread asks. Under the heading of a thread
+the Task's name still says something, since the thread asks in a whole sentence
+and the Task names the piece of it. A main session, and one that the Operator
+opened with no Task, goes by what the Operator asks it. Each of their prompts of
+four words or more starts a short run of the smallest model, with no tool. It
+gets the last three of these prompts, the end of the agent's last answer and the
+present name, and says that the name still fits or gives another one. A prompt
+that a program typed starts none, so the result of a worker does not rename the
+session that gets it; once the Operator talks on about that work, the name
+follows.
+
+The run was judged against two ways without one, on 229 prompts of 51 sessions.
+Its name fitted the work of the moment 83 times in 100, Claude Code's title 54
+times, and a name from the work that the session started last, or else from the
+first words of the prompt, 27 times: most prompts approve something or ask on,
+and do not say what it is about. A name that changes at each prompt is as hard
+to find as an old one, so the run is asked first whether the present name still
+fits. It then gives another one for one prompt in eight, where it gave one for
+two in five before.
+
+A run takes some 3 seconds and 1,500 tokens of the Operator's plan. One runs at
+a time, and none from 95 % of one of the account's limits on: the prompt waits
+until there is room again. A run that fails leaves the name as it is and says
+nothing, since the next prompt brings the next one. The names are made from the
+Operator's prompts, so the core's log has neither.
+
 ## The Activity feed
 
 The feed is the **Activity** view, at the right by default. It lists what the

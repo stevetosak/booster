@@ -33,6 +33,7 @@ import (
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/keeper"
 	"github.com/stevetosak/booster/internal/lsp"
+	"github.com/stevetosak/booster/internal/naming"
 	"github.com/stevetosak/booster/internal/offers"
 	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/project"
@@ -88,6 +89,7 @@ func runCore(e env, args []string) error {
 	flags := flag.NewFlagSet("core", flag.ContinueOnError)
 	nudge := flags.Bool("nudge", e.inst.Name == instance.Main, "nudge the kalfa Agents that have not taken a request when the Overview is read (default: in the main instance only)")
 	sortAfter := flags.Duration("sort-after", sortAfter(e.inst), "how long after the last new note an agent sorts Inbox by itself, 0 for never (default: 5m in the main instance, never in any other, since each sort takes some of the Operator's Claude plan)")
+	nameSessions := flags.Bool("name-sessions", e.inst.Name == instance.Main, "name the main sessions by the Operator's prompts, with a run of a small model (default: in the main instance only, since each run takes a little of the Operator's Claude plan)")
 	cardPlaces := flags.Bool("kalfa-places", e.inst.Name == instance.Main, "keep the cards at the places that kalfa names for their Projects (default: in the main instance only, since any other one would write to the Operator's memory)")
 	if err := parse(flags, args); err != nil {
 		return err
@@ -117,6 +119,7 @@ func runCore(e env, args []string) error {
 	var feeds *feed.Feed
 	var sorts *sorter.Sorter
 	var gives *cardwork.Giver
+	var names *naming.Namer
 	var notifications *desktop.Notifications
 	kalfaCLI := &kalfa.Client{Env: gitcli.WithoutRepoEnv(environ)}
 	var places cards.Places // none: the cards stay in the state folder
@@ -201,6 +204,15 @@ func runCore(e env, args []string) error {
 	})
 	deck := cardwork.New(kept, cardwork.Sources{Sessions: live, Projects: projects.Overview, Tasks: tasks.Tasks})
 	feeds = feed.New(feed.Sources{Sessions: live, Finished: past.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }})
+	names = naming.New(naming.Options{
+		Sessions:  live,
+		WorkNames: deck.WorkNames,
+		Set:       func(id, name string) { host.SetWorkName(id, name) },
+		On:        func() bool { return *nameSessions && settings.Get[bool](prefs, "sessions.names") },
+		Limits:    func() *agentwork.Limits { return host.Limits() },
+		Env:       environ,
+		Dir:       e.paths().Names,
+	})
 	var keep *keeper.Keeper // set before the first program starts
 	var srv *core.Server    // set before the first click
 	show := func(id string) {
@@ -240,6 +252,7 @@ func runCore(e env, args []string) error {
 				log.Printf("results: those given to session %s: %v", id, err)
 			}
 		},
+		OnReport: names.Heard,
 	})
 	keep = keeper.New(keeper.Sources{
 		Agents:   registry(kalfaCLI),
@@ -327,7 +340,17 @@ func runCore(e env, args []string) error {
 		defer close(sorted)
 		sorts.Run(ctx)
 	}()
-	go follow(ctx, prefs, sorts.Changed)
+	toName, noMoreNames := feeds.Subscribe()
+	defer noMoreNames()
+	named := make(chan struct{})
+	go func() {
+		defer close(named)
+		names.Run(ctx, toName)
+	}()
+	go follow(ctx, prefs, func() {
+		sorts.Changed()
+		names.Changed()
+	})
 	go notifications.Run(ctx)
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
@@ -336,6 +359,7 @@ func runCore(e env, args []string) error {
 	desktop.Main(srv.Serve)
 	stop()
 	<-sorted // a sort that runs ends with the core
+	<-named  // and so does a run for a name
 	log.Printf("core %d stopped", os.Getpid())
 	return nil
 }
@@ -474,7 +498,7 @@ func runList(e env, args []string) error {
 		return json.NewEncoder(os.Stdout).Encode(list)
 	}
 	for _, s := range list {
-		fmt.Printf("%s  %-6s  %3dx%-3d  clients %d  %s  %q", s.ID, s.Kind, s.Size.Cols, s.Size.Rows, s.Clients, s.Dir, s.Title)
+		fmt.Printf("%s  %-6s  %3dx%-3d  clients %d  %s  %q", s.ID, s.Kind, s.Size.Cols, s.Size.Rows, s.Clients, s.Dir, s.Called())
 		if s.Shown != nil {
 			fmt.Printf("  %s", shownText(*s.Shown, time.Now()))
 		}

@@ -90,8 +90,9 @@ func (t *Tracker) SetQuestion(q Question) {
 	t.changed()
 }
 
-// Typed says that the core types a prompt and submits it now, so the turn or
-// the conversation that begins next is not the Operator's answer.
+// Typed says that the core types a prompt and submits it now, or gives it to the
+// agent at its start, so the turn or the conversation that begins next is not
+// the Operator's answer.
 func (t *Tracker) Typed() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -110,17 +111,19 @@ func (t *Tracker) ProgramsRun(n int) {
 // running counts the background tasks that run on, as far as anyone knows.
 func (t *Tracker) running() int { return t.background - t.ended }
 
-// began takes what begins a turn or a conversation: the Operator's answer,
-// unless the program gave it to itself or the core typed it.
-func (t *Tracker) began(untyped bool) {
+// began takes what begins a turn or a conversation, and says whether it is the
+// Operator's own, and so their answer: it is, unless the program gave it to
+// itself or the core typed it.
+func (t *Tracker) began(untyped bool) (own bool) {
 	if untyped {
-		return
+		return false
 	}
 	if t.typed > 0 {
 		t.typed--
-		return
+		return false
 	}
 	t.question = Question{}
+	return true
 }
 
 // typedGrace is how long a prompt of the core's may go untaken. One that

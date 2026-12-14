@@ -325,8 +325,9 @@ func (o *Overview) closingsOf(p project.Detail, tasks []kalfa.Task, had map[stri
 // they are now. To make it runs no kalfa.
 type Tasks struct {
 	known
-	last []lastTasks              // by the Projects' places
-	on   map[taskID]*session.Info // the live session of each Task that has one
+	last    []lastTasks              // by the Projects' places
+	on      map[taskID]*session.Info // the live session of each Task that has one
+	threads []kalfa.Request          // the live ones
 }
 
 // taskID names a Task by its Project's place in the list and its id.
@@ -360,6 +361,7 @@ type WorkedTask struct {
 func (o *Overview) Tasks(sessions []session.Info, projects []project.Detail) Tasks {
 	t := Tasks{known: known{projects: projects}, on: map[taskID]*session.Info{}}
 	o.mu.Lock()
+	t.threads = o.threads
 	for _, p := range projects {
 		var last lastTasks
 		if r := o.projects[p.Dir]; r != nil {
@@ -415,6 +417,31 @@ func (t Tasks) Find(name, id string) (WorkedTask, error) {
 		return WorkedTask{}, fmt.Errorf("%w: kalfa has no Task %s in %s", ErrNoTask, id, name)
 	}
 	return t.worked(i, last.list.all[at]), nil
+}
+
+// Of is the Task that the Agents tree gives to a session; ok is false where it
+// has none, and where kalfa did not say yet.
+func (t Tasks) Of(s session.Info) (_ WorkedTask, ok bool) {
+	i, task := t.taskOf(s)
+	if task == nil {
+		return WorkedTask{}, false
+	}
+	return t.worked(i, *task), true
+}
+
+// ThreadOf is the live request thread that a request session works on, for either
+// side; ok is false for any other session.
+func (t Tasks) ThreadOf(s session.Info) (_ kalfa.Request, ok bool) {
+	if s.KalfaRole != kalfa.RoleRequest {
+		return kalfa.Request{}, false
+	}
+	i := slices.IndexFunc(t.threads, func(r kalfa.Request) bool {
+		return is(r.Taker, s.ID) || r.Sessions != nil && (is(r.Sessions.Receiver, s.ID) || is(r.Sessions.Asker, s.ID))
+	})
+	if i < 0 {
+		return kalfa.Request{}, false
+	}
+	return t.threads[i], true
 }
 
 // Live are the open Tasks on which a session works, in the order of the

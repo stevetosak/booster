@@ -67,6 +67,9 @@ type Report struct {
 	// Agent is the agent's own session id; /clear and /new give a new one.
 	Agent  string `json:"agent,omitempty"`
 	Detail string `json:"detail,omitempty"`
+	// Prompt is the text of the prompt at Prompted, perhaps cut, as far as the
+	// agent says it.
+	Prompt string `json:"prompt,omitempty"`
 	// Text is the agent's last text at Finished, as far as it says it.
 	Text string `json:"text,omitempty"`
 	// Background counts the background tasks that run on after Finished, and
@@ -194,8 +197,9 @@ func (t *Tracker) Activity() Activity {
 	return Activity{Status: t.status, Begun: t.begun, Last: t.last}
 }
 
-// Report takes an event of the agent; the caller has checked it.
-func (t *Tracker) Report(r Report) {
+// Report takes an event of the agent; the caller has checked it. own says that a
+// prompt which the Operator typed began a turn.
+func (t *Tracker) Report(r Report) (own bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.heard = true
@@ -211,7 +215,7 @@ func (t *Tracker) Report(r Report) {
 	case Prompted:
 		t.turn = true
 		t.leaves(0, 0)
-		t.began(r.Woken || r.Untyped)
+		own = t.began(r.Woken || r.Untyped)
 		t.begun++
 		// A wake also reports a prompt, while a subagent's question is open;
 		// with a title, its spinner ends the question (see Title).
@@ -234,6 +238,7 @@ func (t *Tracker) Report(r Report) {
 		}
 	}
 	t.changed()
+	return own
 }
 
 // leaves takes the background tasks that run on.

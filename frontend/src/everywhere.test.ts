@@ -101,7 +101,7 @@ describe("the settings", () => {
     expect(found("autosave")).toEqual([["Save on its own", "editor.autosave", "On", true]]);
   });
   test("show with no query only in their own scope", () => {
-    expect(found("")).toHaveLength(13);
+    expect(found("")).toHaveLength(14);
     expect(found("", "all")).toEqual([]);
     expect(found("font size", "all")).toHaveLength(1);
   });

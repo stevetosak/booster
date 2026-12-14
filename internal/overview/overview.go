@@ -143,6 +143,7 @@ type Overview struct {
 	personal *read[work]
 	agents   *read[registry]
 	owners   []kalfa.Agent      // the registry as it was read last
+	threads  []kalfa.Request    // the live threads as they were read last
 	asked    map[string]*asking // by the Project's name in lower case
 }
 
@@ -341,6 +342,9 @@ func (o *Overview) beginAgents() {
 		o.mu.Lock()
 		if len(r.agents) > 0 || len(r.Errors) == 0 {
 			o.owners = r.agents // else they stay as they were read last
+		}
+		if len(r.threads) > 0 || len(r.Errors) == 0 {
+			o.threads = r.threads
 		}
 		o.mu.Unlock()
 		if o.src.OnAgents != nil {

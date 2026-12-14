@@ -34,8 +34,9 @@ type Session struct {
 	ID         string       `json:"id"`
 	Kind       session.Kind `json:"kind"`
 	Dir        string       `json:"dir"`
-	Name       string       `json:"name,omitempty"`  // what the Operator named it
-	Title      string       `json:"title,omitempty"` // what its program called itself last
+	Name       string       `json:"name,omitempty"`     // what the Operator named it
+	Title      string       `json:"title,omitempty"`    // what its program called itself last
+	WorkName   string       `json:"workName,omitempty"` // the last name of its work
 	KalfaAgent string       `json:"kalfaAgent,omitempty"`
 	KalfaRole  string       `json:"kalfaRole,omitempty"`
 	StartedBy  string       `json:"startedBy,omitempty"`
@@ -48,7 +49,7 @@ type Session struct {
 
 // Info is the session as it was while it lived, without what its agent did.
 func (s Session) Info() session.Info {
-	return session.Info{ID: s.ID, Kind: s.Kind, Dir: s.Dir, Name: s.Name, Title: s.Title, KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, StartedBy: s.StartedBy, Started: s.Started, Finished: s.Finished}
+	return session.Info{ID: s.ID, Kind: s.Kind, Dir: s.Dir, Name: s.Name, Title: s.Title, WorkName: s.WorkName, KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, StartedBy: s.StartedBy, Started: s.Started, Finished: s.Finished}
 }
 
 // Move is one move of a request thread.
@@ -100,7 +101,7 @@ func (l *Log) Ended(s session.Info) {
 	}
 	l.mu.Lock()
 	l.kept.Sessions = append(l.kept.Sessions, Session{
-		ID: s.ID, Kind: s.Kind, Dir: s.Dir, Name: s.Name, Title: s.Title, KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, StartedBy: s.StartedBy, Started: s.Started, Ended: l.time(), Finished: s.Finished,
+		ID: s.ID, Kind: s.Kind, Dir: s.Dir, Name: s.Name, Title: s.Title, WorkName: s.WorkName, KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, StartedBy: s.StartedBy, Started: s.Started, Ended: l.time(), Finished: s.Finished,
 	})
 	l.save()
 	l.mu.Unlock()

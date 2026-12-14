@@ -49,6 +49,13 @@
       "default": "claude",
       "x-group": "Agents"
     },
+    "sessions.names": {
+      "title": "Name sessions by your prompts",
+      "description": "A main session, and one that you opened with no Task, gets the name of the work that you asked it for last, and keeps it while you stay on it. A small model reads your last prompts for that, about once per prompt and for very little of your Claude plan; none runs while a limit of the plan is nearly used. A name that you gave a session stays. Off: such a session has the title that its program gives it. A worker is named by its card or Task either way.",
+      "type": "boolean",
+      "default": true,
+      "x-group": "Agents"
+    },
     "ask.model": {
       "title": "Model",
       "description": "The model of Ask about code's read-only run, as Claude Code's --model names it.",

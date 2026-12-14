@@ -12,6 +12,7 @@ interface Report {
   event: "started" | "renewed" | "prompted" | "asked" | "answered" | "finished";
   agent?: string;
   detail?: string;
+  prompt?: string;
   text?: string;
 }
 
@@ -130,8 +131,16 @@ export default function (pi: any) {
     if (running) report({ event: "prompted" });
     tellDraft = watchEditor(ctx?.ui);
   });
+  // What was typed last, for the run that it begins; a message that joins a run
+  // begins none.
+  let prompt: string | undefined;
+  pi.on("input", (event: any) => {
+    const text = event?.source === "interactive" && !event.streamingBehavior ? event.text : undefined;
+    prompt = typeof text === "string" && text.length > 4000 ? `${text.slice(0, 2000)} … ${text.slice(-2000)}` : text;
+  });
   pi.on("agent_start", () => {
-    if (shown) report({ event: "prompted" });
+    if (shown) report({ event: "prompted", prompt });
+    prompt = undefined;
   });
   // agent_end is not the end: pi may retry, compact or go on with a queued
   // message. It is the one that has the messages.

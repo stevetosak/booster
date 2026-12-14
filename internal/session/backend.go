@@ -53,15 +53,18 @@ type Size struct {
 
 // Info describes one live session.
 type Info struct {
-	ID      string    `json:"id"`
-	Kind    Kind      `json:"kind"`
-	Dir     string    `json:"dir"`
-	Agent   string    `json:"agent,omitempty"` // the agent's own session id (Claude Code, pi)
-	Name    string    `json:"name,omitempty"`  // what the Operator named it
-	Title   string    `json:"title"`           // what the program calls itself, an agent's without its state glyph
-	Size    Size      `json:"size"`
-	Started time.Time `json:"started"`
-	Clients int       `json:"clients"`
+	ID    string `json:"id"`
+	Kind  Kind   `json:"kind"`
+	Dir   string `json:"dir"`
+	Agent string `json:"agent,omitempty"` // the agent's own session id (Claude Code, pi)
+	Name  string `json:"name,omitempty"`  // what the Operator named it
+	Title string `json:"title"`           // what the program calls itself, an agent's without its state glyph
+	// WorkName is what booster calls an agent's session by the work that it does
+	// now (see package naming); none while booster has no name for it.
+	WorkName string    `json:"workName,omitempty"`
+	Size     Size      `json:"size"`
+	Started  time.Time `json:"started"`
+	Clients  int       `json:"clients"`
 	// KalfaAgent and KalfaRole are the kalfa Agent and role the session was
 	// started with (see Spec); `agent` already holds the agent's session id.
 	KalfaAgent string `json:"kalfaAgent,omitempty"`
@@ -98,9 +101,12 @@ type Info struct {
 	Finished *Finish `json:"finished,omitempty"`
 }
 
-// Label names a session as its tab does: the Operator's name, else the program's
-// title, else its kind.
-func (i Info) Label() string { return cmp.Or(i.Name, i.Title, string(i.Kind)) }
+// Called is the name of a session: the Operator's, else that of its work, else
+// the program's title; "" where it has none.
+func (i Info) Called() string { return cmp.Or(i.Name, i.WorkName, i.Title) }
+
+// Label names a session as its tab does: what it is called, else its kind.
+func (i Info) Label() string { return cmp.Or(i.Called(), string(i.Kind)) }
 
 // Finish is the work that a session did to its end.
 type Finish struct {

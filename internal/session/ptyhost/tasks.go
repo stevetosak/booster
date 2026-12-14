@@ -32,11 +32,12 @@ type tasks struct {
 }
 
 // report takes what the agent says, and follows the programs it left running.
-func (s *ptySession) report(r agentstate.Report) {
+// own is that of Tracker.Report.
+func (s *ptySession) report(r agentstate.Report) (own bool) {
 	t := &s.tasks
 	t.mu.Lock() // no look may count for the turn after it
 	defer t.mu.Unlock()
-	s.agent.Report(r)
+	own = s.agent.Report(r)
 	switch r.Event {
 	case agentstate.Started, agentstate.Prompted:
 		t.count, t.leaders = 0, nil
@@ -47,6 +48,7 @@ func (s *ptySession) report(r agentstate.Report) {
 			go s.followTasks()
 		}
 	}
+	return own
 }
 
 // followTasks looks at the programs until none runs, the next turn begins or

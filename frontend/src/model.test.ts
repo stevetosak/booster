@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Session } from "./core";
 import {
-  afterClose, fullDir, groupSummary, groupsOf, matchGroups, neighbor, nextWaiting, placeOf, placesOf, reachOf, sessionState, shortDir, stateCounts, statusText, tabTitle, workingText,
+  afterClose, firstTitle, fullDir, groupSummary, groupsOf, matchGroups, neighbor, nextWaiting, placeOf, placesOf, reachOf, sessionState, shortDir, stateCounts, statusText, tabTitle, workingText,
 } from "./model";
 import { project, session, shell } from "./fixtures";
 
@@ -42,6 +42,8 @@ test("tabTitle", () => {
   expect(tabTitle({ ...s, title: "Fix it" })).toBe("Fix it");
   expect(tabTitle({ ...s, title: "Fix it", name: "mine" })).toBe("mine");
   expect(tabTitle({ ...s, title: "me@host: ~/x" })).toBe("me@host: ~/x"); // an agent's own title
+  expect(tabTitle({ ...s, title: "Fix it", workName: "Harbor map" })).toBe("Harbor map");
+  expect(tabTitle({ ...s, title: "Fix it", workName: "Harbor map", name: "mine" })).toBe("mine");
   const zsh = shell("a");
   expect(tabTitle({ ...zsh, title: "me@host: ~/Projects/app" })).toBe("app");
   expect(tabTitle({ ...zsh, title: "me@host:/" })).toBe("/");
@@ -49,6 +51,16 @@ test("tabTitle", () => {
   expect(tabTitle({ ...zsh, title: "lazygit" })).toBe("lazygit");
   expect(tabTitle({ ...zsh, title: "me@host: ~", name: "mine" })).toBe("mine");
   expect(tabTitle(zsh)).toBe("shell");
+});
+
+test("firstTitle is the older name of a session that the Operator leads", () => {
+  const s = { ...session("a:idle"), title: "Fix it" };
+  expect(firstTitle(s)).toBe("");
+  expect(firstTitle({ ...s, workName: "Harbor map" })).toBe("Fix it");
+  expect(firstTitle({ ...s, workName: "Harbor map", kalfaRole: "main" })).toBe("Fix it");
+  expect(firstTitle({ ...s, workName: "Harbor map", kalfaRole: "worker" })).toBe("");
+  expect(firstTitle({ ...s, workName: "Fix it" })).toBe("");
+  expect(firstTitle({ ...s, title: "", workName: "Harbor map" })).toBe("");
 });
 
 test("statusText", () => {

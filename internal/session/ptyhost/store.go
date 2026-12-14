@@ -29,13 +29,15 @@ type stateFile struct {
 // record is what the host keeps of a session to start it again after a
 // core restart.
 type record struct {
-	ID      string       `json:"id"`
-	Kind    session.Kind `json:"kind"`
-	Dir     string       `json:"dir"`
-	Agent   string       `json:"agent,omitempty"`
-	Name    string       `json:"name,omitempty"`
-	Size    session.Size `json:"size"`
-	Started time.Time    `json:"started"`
+	ID    string       `json:"id"`
+	Kind  session.Kind `json:"kind"`
+	Dir   string       `json:"dir"`
+	Agent string       `json:"agent,omitempty"`
+	Name  string       `json:"name,omitempty"`
+	// WorkName is the last one, so a restart changes no name.
+	WorkName string       `json:"workName,omitempty"`
+	Size     session.Size `json:"size"`
+	Started  time.Time    `json:"started"`
 	// The kalfa Agent and role, so a restored session keeps them.
 	KalfaAgent string `json:"kalfaAgent,omitempty"`
 	KalfaRole  string `json:"kalfaRole,omitempty"`
@@ -55,11 +57,11 @@ type savedPrompt struct {
 }
 
 func recordOf(i session.Info) record {
-	return record{ID: i.ID, Kind: i.Kind, Dir: i.Dir, Agent: i.Agent, Name: i.Name, Size: i.Size, Started: i.Started, KalfaAgent: i.KalfaAgent, KalfaRole: i.KalfaRole, StartedBy: i.StartedBy}
+	return record{ID: i.ID, Kind: i.Kind, Dir: i.Dir, Agent: i.Agent, Name: i.Name, WorkName: i.WorkName, Size: i.Size, Started: i.Started, KalfaAgent: i.KalfaAgent, KalfaRole: i.KalfaRole, StartedBy: i.StartedBy}
 }
 
 func (r record) info() session.Info {
-	return session.Info{ID: r.ID, Kind: r.Kind, Dir: r.Dir, Agent: r.Agent, Name: r.Name, Size: r.Size, Started: r.Started, KalfaAgent: r.KalfaAgent, KalfaRole: r.KalfaRole, StartedBy: r.StartedBy}
+	return session.Info{ID: r.ID, Kind: r.Kind, Dir: r.Dir, Agent: r.Agent, Name: r.Name, WorkName: r.WorkName, Size: r.Size, Started: r.Started, KalfaAgent: r.KalfaAgent, KalfaRole: r.KalfaRole, StartedBy: r.StartedBy}
 }
 
 // save writes the live sessions and the due main ones to the state file. While

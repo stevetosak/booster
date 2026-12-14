@@ -59,6 +59,10 @@ type Options struct {
 	// began its turn; not when the end of a background task did. It must not
 	// block, and it may call the Host.
 	OnPrompt func(id string)
+	// OnReport, when set, runs after the agent of a session reported, with
+	// whether a prompt that the Operator typed began its turn. It must not block,
+	// and it may call the Host.
+	OnReport func(id string, r agentstate.Report, own bool)
 	// OnTyped, when set, runs after a prompt with a key was typed into the
 	// session that it waited in (see session.Prompt.Key). It must not block or
 	// call the Host.
@@ -237,6 +241,9 @@ func (h *Host) start(r record, resume bool, prompt string) (session.Info, error)
 	if prog.hasSession() {
 		s.agent = agentstate.NewTracker(prog.Source, h.opts.OnChange)
 		s.agent.SetQuestion(r.Question)
+		if prompt != "" {
+			s.agent.Typed()
+		}
 		s.scr.osc.onProgram = s.agent.Program
 		s.work = agentwork.NewLog(r.Work)
 	}
@@ -458,9 +465,12 @@ func (h *Host) Report(id string, r agentstate.Report) error {
 		return fmt.Errorf("%w: session %s is no agent", session.ErrBadReport, id)
 	}
 	asked := s.agent.Question()
-	s.report(r)
+	own := s.report(r)
 	if s.agent.Question() != asked {
 		h.save() // the next core shows it
+	}
+	if h.opts.OnReport != nil {
+		h.opts.OnReport(id, r, own)
 	}
 	if r.Event == agentstate.Prompted && !r.Woken && h.opts.OnPrompt != nil {
 		h.opts.OnPrompt(id)
@@ -554,6 +564,17 @@ func (h *Host) Rename(id, name string) error {
 	h.opts.OnChange()
 	h.save()
 	return nil
+}
+
+// SetWorkName gives a session the name of its work, "" to take it away; the next
+// core has it too. The Operator's name stays before it (see session.Info.Called).
+func (h *Host) SetWorkName(id, name string) {
+	s, err := h.get(id)
+	if err != nil || !s.setWorkName(session.CleanName(name)) {
+		return // it ended a moment ago, or has the name
+	}
+	h.opts.OnChange()
+	h.save()
 }
 
 func (h *Host) Close(id string) error {

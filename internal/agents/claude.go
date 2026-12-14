@@ -115,6 +115,22 @@ const (
 // name has a dash.
 var givenPrompt = regexp.MustCompile(`^\s*<[a-z]+(-[a-z]+)+[ >]`)
 
+// pasteTag stands around what was pasted into a prompt.
+var pasteTag = regexp.MustCompile(`</?pasted_content[^>]*>`)
+
+// maxPromptText is how many bytes of a prompt's beginning and of its end reach
+// the core, which only names the session by it.
+const maxPromptText = 2000
+
+// promptText is what the prompt says, without the middle of a long one.
+func (h ClaudeHook) promptText() string {
+	text := strings.TrimSpace(pasteTag.ReplaceAllString(h.Prompt, " "))
+	if len(text) > 2*maxPromptText {
+		text = text[:maxPromptText] + " … " + text[len(text)-maxPromptText:]
+	}
+	return strings.ToValidUTF8(text, "")
+}
+
 // ReadClaudeHook reads the input of one of Claude Code's hooks.
 func ReadClaudeHook(input io.Reader) (h ClaudeHook, err error) {
 	err = json.NewDecoder(input).Decode(&h)
@@ -135,6 +151,9 @@ func (h ClaudeHook) State() (r agentstate.Report, ok bool) {
 		}
 	case "UserPromptSubmit":
 		r = agentstate.Report{Event: agentstate.Prompted, Woken: strings.HasPrefix(strings.TrimSpace(h.Prompt), notification), Untyped: givenPrompt.MatchString(h.Prompt)}
+		if !r.Untyped {
+			r.Prompt = h.promptText()
+		}
 	case "PermissionRequest":
 		r = agentstate.Report{Event: agentstate.Asked, Detail: h.Tool}
 	case "Elicitation":
