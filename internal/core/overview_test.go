@@ -11,10 +11,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/gittest"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/keeper"
+	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -52,13 +52,13 @@ func TestOverviewOverSocket(t *testing.T) {
 	view(true, "............")
 
 	// The name from before answers the same.
-	var overview, before json.RawMessage
-	if err := errors.Join(c.do(http.MethodGet, "/api/overview", nil, &overview), c.do(http.MethodGet, "/api/board", nil, &before)); err != nil || !bytes.Equal(overview, before) {
-		t.Errorf("/api/board: %v\n%s\nwant what /api/overview says:\n%s", err, before, overview)
+	var now, before json.RawMessage
+	if err := errors.Join(c.do(http.MethodGet, "/api/overview", nil, &now), c.do(http.MethodGet, "/api/board", nil, &before)); err != nil || !bytes.Equal(now, before) {
+		t.Errorf("/api/board: %v\n%s\nwant what /api/overview says:\n%s", err, before, now)
 	}
 
 	// The Agents tree comes from the same reads.
-	var tree board.Tree
+	var tree overview.Tree
 	if err := c.do(http.MethodGet, "/api/agents", nil, &tree); err != nil || len(tree.Agents) != 1 || tree.Agents[0].Name != "kalfa" || len(tree.Folders) != 0 {
 		t.Errorf("the Agents tree: %+v, %v", tree, err)
 	}

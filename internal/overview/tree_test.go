@@ -1,4 +1,4 @@
-package board
+package overview
 
 import (
 	"encoding/json"
@@ -434,14 +434,14 @@ func printed(t *testing.T, list string) []kalfa.Agent {
 	return agents
 }
 
-// TestTheTreeAndTheBoardShareTheReads: a window with both runs kalfa once.
-func TestTheTreeAndTheBoardShareTheReads(t *testing.T) {
+// TestTheTreeAndTheOverviewShareTheReads: a window with both runs kalfa once.
+func TestTheTreeAndTheOverviewShareTheReads(t *testing.T) {
 	w := treeWorld()
 	w.view(t, false)
 	runs := w.kalfa.runs.Load()
 	w.tree(t)
 	if n := w.kalfa.runs.Load(); n != runs {
-		t.Errorf("the tree ran kalfa %d times after the Board", n-runs)
+		t.Errorf("the tree ran kalfa %d times after the Overview", n-runs)
 	}
 	if _, err := w.Tree(ctx, true); err != nil || w.kalfa.runs.Load() != 2*runs {
 		t.Errorf("Read again: %d runs, %v, want %d", w.kalfa.runs.Load(), err, 2*runs)

@@ -14,8 +14,8 @@ import (
 	"time"
 
 	"github.com/stevetosak/booster/internal/agentstate"
-	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/overview"
 )
 
 // overviewTimeout bounds `booster overview`: every Project's reads, when each kalfa
@@ -51,7 +51,7 @@ func runOverview(e env, args []string) error {
 // threads, each Project that has something to show, the sessions in no
 // Project, the personal deferred items, and the names of the Projects with
 // nothing.
-func printOverview(w io.Writer, v board.View, now time.Time) {
+func printOverview(w io.Writer, v overview.View, now time.Time) {
 	if lines := waitingLines(v, now); len(lines) > 0 {
 		printBlock(w, "waiting for you", lines)
 	}
@@ -83,9 +83,9 @@ func printBlock(w io.Writer, title string, lines []string) {
 }
 
 // waitingLines name the sessions whose agent asks the Operator something.
-func waitingLines(v board.View, now time.Time) []string {
+func waitingLines(v overview.View, now time.Time) []string {
 	var lines []string
-	add := func(where string, sessions []board.Session) {
+	add := func(where string, sessions []overview.Session) {
 		for _, s := range sessions {
 			if s.Status != nil && s.Status.State == agentstate.Waiting {
 				lines = append(lines, where+"  "+sessionLine(s, now))
@@ -106,7 +106,7 @@ func waitingLines(v board.View, now time.Time) []string {
 
 // agentLines name each kalfa Agent with its live sessions, main first, then
 // each live request thread, the ones that wait for the Operator first.
-func agentLines(a board.Agents, now time.Time) []string {
+func agentLines(a overview.Agents, now time.Time) []string {
 	var lines []string
 	for _, agent := range a.Agents {
 		line := "agent     " + agent.Name + " (no store)"
@@ -148,7 +148,7 @@ func btoi(b bool) int {
 	return 0
 }
 
-func sessionLines(sessions []board.Session, now time.Time) []string {
+func sessionLines(sessions []overview.Session, now time.Time) []string {
 	var lines []string
 	for _, s := range sessions {
 		lines = append(lines, "session   "+sessionLine(s, now))
@@ -156,7 +156,7 @@ func sessionLines(sessions []board.Session, now time.Time) []string {
 	return lines
 }
 
-func sessionLine(s board.Session, now time.Time) string {
+func sessionLine(s overview.Session, now time.Time) string {
 	line := s.ID + " " + string(s.Kind)
 	if s.Status != nil {
 		line += " " + statusText(*s.Status, now)
@@ -190,7 +190,7 @@ func age(d time.Duration) string {
 	return fmt.Sprintf("%dh", int(d.Hours()))
 }
 
-func projectLines(p board.Project, now time.Time) []string {
+func projectLines(p overview.Project, now time.Time) []string {
 	lines, closed := sessionLines(p.Sessions, now), []string(nil)
 	for _, t := range p.Tasks {
 		if t.Status != kalfa.StatusOpen {
@@ -217,7 +217,7 @@ func projectLines(p board.Project, now time.Time) []string {
 
 // place says where an open Task is worked on: its branch, its folder when that
 // is not the main checkout, and its live sessions.
-func place(p board.Project, t board.Task) string {
+func place(p overview.Project, t overview.Task) string {
 	var at []string
 	if t.Branch != "" {
 		at = append(at, t.Branch)
@@ -249,7 +249,7 @@ func deferredLines(items []kalfa.Deferred) []string {
 	return lines
 }
 
-func faultLines(r board.Reading) []string {
+func faultLines(r overview.Reading) []string {
 	var lines []string
 	for _, e := range r.Errors {
 		lines = append(lines, "error     "+e)

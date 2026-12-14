@@ -13,17 +13,17 @@ type openRequest struct {
 
 // The Overview's API. `refresh=1` reads every Project again, whatever the age
 // of what the core has.
-func (s *Server) boardRoutes(mux *http.ServeMux) {
-	overview := func(w http.ResponseWriter, r *http.Request) {
-		v, err := s.board.View(r.Context(), r.URL.Query().Get("refresh") == "1")
+func (s *Server) overviewRoutes(mux *http.ServeMux) {
+	view := func(w http.ResponseWriter, r *http.Request) {
+		v, err := s.overview.View(r.Context(), r.URL.Query().Get("refresh") == "1")
 		s.reply(w, err, v)
 	}
-	mux.HandleFunc("GET /api/overview", overview)
+	mux.HandleFunc("GET /api/overview", view)
 	// The name from before, which the page of an older booster asks for.
-	mux.HandleFunc("GET /api/board", overview)
+	mux.HandleFunc("GET /api/board", view)
 	// The Agents tree, from the same reads of kalfa as the Overview.
 	mux.HandleFunc("GET /api/agents", func(w http.ResponseWriter, r *http.Request) {
-		v, err := s.board.Tree(r.Context(), r.URL.Query().Get("refresh") == "1")
+		v, err := s.overview.Tree(r.Context(), r.URL.Query().Get("refresh") == "1")
 		s.reply(w, err, v)
 	})
 	// The main session of an Agent that the Operator opens: the one that lives,

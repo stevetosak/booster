@@ -18,13 +18,13 @@ import (
 
 	"github.com/stevetosak/booster/internal/activity"
 	"github.com/stevetosak/booster/internal/agentstate"
-	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
 	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/jsonfile"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/offers"
+	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/recent"
 	"github.com/stevetosak/booster/internal/results"
@@ -98,7 +98,7 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	})
 	projects := project.NewRegistry(filepath.Join(dir, "projects.json"))
 	kept := cards.New(dir, testPlaces{projects: projects.List, dir: dir}, func() { changed() })
-	tasks := board.New(board.Sources{Kalfa: &kalfa.Client{Command: fakeKalfa(t, dir)}, Projects: projects.Overview, Sessions: host.List, Linked: kept.Linked, Plans: kept.Plans, OnTasks: func() { changed() }, OnAgents: func() { changed() }, Home: dir, Past: past})
+	tasks := overview.New(overview.Sources{Kalfa: &kalfa.Client{Command: fakeKalfa(t, dir)}, Projects: projects.Overview, Sessions: host.List, Linked: kept.Linked, Plans: kept.Plans, OnTasks: func() { changed() }, OnAgents: func() { changed() }, Home: dir, Past: past})
 	var f *feed.Feed
 	missing, err := offers.Open(offers.Options{File: filepath.Join(dir, "offers.json"), Agents: tasks.KnownAgents, Projects: projects, Home: dir, OnChange: func() { changed() }, OnAdded: func() { f.Refresh(); kept.Look() }})
 	if err != nil {
@@ -139,7 +139,7 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	go sorts.Run(ctx)
 	cfg = Config{
 		Paths: p, Backend: host, PageOrigin: testOrigin, Projects: projects, Offers: missing, Feed: f, Cards: deck, Sorter: sorts, Results: waiting, Past: past, Recent: recents, Settings: prefs, Themes: themes, ConfigDir: dir, Focus: focus,
-		Board: tasks, BeforeStop: gives.Stop,
+		Overview: tasks, BeforeStop: gives.Stop,
 	}
 	for _, change := range set {
 		change(&cfg)

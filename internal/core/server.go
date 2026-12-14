@@ -23,7 +23,6 @@ import (
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/ask"
-	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
 	"github.com/stevetosak/booster/internal/changes"
@@ -32,6 +31,7 @@ import (
 	"github.com/stevetosak/booster/internal/keeper"
 	"github.com/stevetosak/booster/internal/lsp"
 	"github.com/stevetosak/booster/internal/offers"
+	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/recent"
 	"github.com/stevetosak/booster/internal/results"
@@ -51,8 +51,8 @@ type Config struct {
 	Backend  session.Backend
 	Projects *project.Registry
 	// Offers brings the repositories of kalfa's Agents here that are no Project.
-	Offers *offers.Offers
-	Board  *board.Board
+	Offers   *offers.Offers
+	Overview *overview.Overview
 	// Keeper starts the main session of an Agent that the Operator opens.
 	Keeper *keeper.Keeper
 	Feed   *feed.Feed
@@ -61,7 +61,7 @@ type Config struct {
 	Sorter  *sorter.Sorter
 	Results *results.Store
 	// Past has the finished sessions whose row stays in the Agents tree, as the
-	// Board's does; nil for none.
+	// Overview's does; nil for none.
 	Past     *activity.Log
 	Recent   *recent.Store
 	Settings *settings.Store
@@ -94,7 +94,7 @@ type Server struct {
 	backend  session.Backend
 	projects *project.Registry
 	offers   *offers.Offers
-	board    *board.Board
+	overview *overview.Overview
 	keeper   *keeper.Keeper
 	feed     *feed.Feed
 	cards    *cardwork.Deck
@@ -175,7 +175,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 		return nil, err
 	}
 	s := &Server{
-		backend: cfg.Backend, projects: cfg.Projects, offers: cfg.Offers, board: cfg.Board, keeper: cfg.Keeper, feed: cfg.Feed, cards: cfg.Cards, sorter: cfg.Sorter, results: cfg.Results, past: cmp.Or(cfg.Past, &activity.Log{}), recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p, beforeStop: cfg.BeforeStop,
+		backend: cfg.Backend, projects: cfg.Projects, offers: cfg.Offers, overview: cfg.Overview, keeper: cfg.Keeper, feed: cfg.Feed, cards: cfg.Cards, sorter: cfg.Sorter, results: cfg.Results, past: cmp.Or(cfg.Past, &activity.Log{}), recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p, beforeStop: cfg.BeforeStop,
 		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})), transcripts: cmp.Or(cfg.Transcripts, transcript.New(os.Environ())),
 		token: hex.EncodeToString(tok), lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
 	}
@@ -261,7 +261,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/events", s.handleEvents)
 	s.projectRoutes(mux)
 	s.offerRoutes(mux)
-	s.boardRoutes(mux)
+	s.overviewRoutes(mux)
 	s.cardRoutes(mux)
 	s.resultRoutes(mux)
 	s.finishedRoutes(mux)

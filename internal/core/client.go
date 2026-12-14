@@ -16,9 +16,9 @@ import (
 
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/agentwork"
-	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
+	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/shellenv"
@@ -144,14 +144,14 @@ func (c *Client) MoveProject(name string, to int) error {
 // Overview is the Overview; refresh reads every Project again, whatever the age
 // of what the core has. The core bounds each kalfa run, and many may queue, so
 // only ctx bounds the call.
-func (c *Client) Overview(ctx context.Context, refresh bool) (board.View, error) {
+func (c *Client) Overview(ctx context.Context, refresh bool) (overview.View, error) {
 	path := "/api/overview"
 	if refresh {
 		path += "?refresh=1"
 	}
 	slow := *c
 	slow.http = &http.Client{Transport: c.http.Transport}
-	var out board.View
+	var out overview.View
 	return out, slow.doContext(ctx, http.MethodGet, path, nil, &out)
 }
 

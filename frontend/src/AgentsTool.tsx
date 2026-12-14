@@ -117,7 +117,7 @@ export function AgentsTool(p: Props) {
   const onKeyDown = (ev: KeyboardEvent) => {
     if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return;
     const at = (ev.target as HTMLElement).closest<HTMLElement>("[data-nav]");
-    const all = [...(root.current?.querySelectorAll<HTMLElement>("[data-nav]") ?? [])];
+    const all = [...(root.current?.querySelectorAll<HTMLElement>("[data-nav]:not(:disabled)") ?? [])]; // a repository that is no Project takes no keys
     const go = (i: number) => all[Math.max(0, Math.min(i, all.length - 1))]?.focus();
     const group = at?.dataset.group;
     switch (ev.key) {

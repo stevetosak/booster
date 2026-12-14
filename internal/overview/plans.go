@@ -1,4 +1,4 @@
-package board
+package overview
 
 import (
 	"cmp"
@@ -30,13 +30,13 @@ type CardPlan struct {
 // in several checkouts, each as far as its branch: the one that is the furthest
 // counts, also after its worktree was removed and before the main checkout has
 // what was merged.
-func (b *Board) plansOf(p project.Detail, tasks []kalfa.Task, had map[string]CardPlan) map[string]CardPlan {
+func (o *Overview) plansOf(p project.Detail, tasks []kalfa.Task, had map[string]CardPlan) map[string]CardPlan {
 	out := map[string]CardPlan{}
-	if b.src.Plans == nil {
+	if o.src.Plans == nil {
 		return out
 	}
 	pages := map[string][]kalfa.Plan{} // by the checkout; each is read once
-	for id, title := range b.src.Plans(p.Name) {
+	for id, title := range o.src.Plans(p.Name) {
 		i := slices.IndexFunc(tasks, func(t kalfa.Task) bool { return t.ID == id })
 		if i < 0 {
 			continue
@@ -49,7 +49,7 @@ func (b *Board) plansOf(p project.Detail, tasks []kalfa.Task, had map[string]Car
 		known = known && (best.Part == "" || sameHeading(best.Part, title)) // else the card has another title since
 		for _, dir := range checkoutsOf(p, tasks[i], tasks) {
 			if _, read := pages[dir]; !read {
-				b.side(func() { pages[dir], _, _ = b.src.Kalfa.Plans(context.Background(), dir) })
+				o.side(func() { pages[dir], _, _ = o.src.Kalfa.Plans(context.Background(), dir) })
 			}
 			if plan, ok := planIn(pages[dir], tasks[i].Plan, title); ok && (!known || compareProgress(plan, best) > 0) {
 				best, known = plan, true

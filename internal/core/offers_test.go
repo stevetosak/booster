@@ -8,9 +8,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/gittest"
 	"github.com/stevetosak/booster/internal/offers"
+	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/project"
 )
 
@@ -43,7 +43,7 @@ func harbourCore(t *testing.T) (p Paths, window *listener, checkout string) {
 
 func TestAnOfferBecomesAProject(t *testing.T) {
 	p, window, checkout := harbourCore(t)
-	var tree board.Tree
+	var tree overview.Tree
 	if code := callAsWindow(t, p, http.MethodGet, "/api/agents", nil, &tree); code != http.StatusOK {
 		t.Fatalf("GET /api/agents: %d", code)
 	}
@@ -67,7 +67,7 @@ func TestAnOfferBecomesAProject(t *testing.T) {
 		t.Fatalf("take: %d, %+v", code, made)
 	}
 	window.until("the Project with no offer", func(e event) bool { return len(e.Projects) == 2 && len(e.Offers) == 0 })
-	if code := callAsWindow(t, p, http.MethodGet, "/api/agents", nil, &tree); code != http.StatusOK || !slices.Equal(tree.Agents[1].Repositories, []board.Repository{{Key: harbourKey, Project: "boats", Dir: checkout}}) {
+	if code := callAsWindow(t, p, http.MethodGet, "/api/agents", nil, &tree); code != http.StatusOK || !slices.Equal(tree.Agents[1].Repositories, []overview.Repository{{Key: harbourKey, Project: "boats", Dir: checkout}}) {
 		t.Errorf("the Agent in the tree: %d, %+v", code, tree.Agents)
 	}
 	if list, err := NewClient(p).List(); err != nil || len(list) != 0 {

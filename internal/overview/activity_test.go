@@ -1,4 +1,4 @@
-package board
+package overview
 
 import (
 	"slices"
@@ -235,7 +235,7 @@ func TestTheMovesOfAThreadShowUnderBothAgents(t *testing.T) {
 	expect(t, w.activity(t, "kalfa"), "01 14:00 thread q infra done", "01 13:05 thread q kalfa take", "01 13:00 thread q infra request", "01 12:01 start q in kalfa", "01 12:00 start m in kalfa")
 	expect(t, w.activity(t, "infra"), "01 14:00 thread i infra done", "01 13:05 thread i kalfa take", "01 13:00 thread i infra request", "01 12:02 start i in infra")
 	if v := w.view(t, false); len(v.Agents.Threads) != 0 {
-		t.Errorf("a finished thread is on the Board: %+v", v.Agents.Threads)
+		t.Errorf("a finished thread is on the Overview: %+v", v.Agents.Threads)
 	}
 }
 

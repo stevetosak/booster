@@ -1,4 +1,4 @@
-package board
+package overview
 
 import (
 	"cmp"
@@ -47,24 +47,24 @@ type registry struct {
 // readAgents reads the registry and the threads; with Sources.Nudge it first
 // has kalfa nudge the Agents that have not taken their requests, so that the
 // threads it lists say when they were nudged.
-func (b *Board) readAgents() registry {
+func (o *Overview) readAgents() registry {
 	var r registry
 	var nudgeErr error
-	if b.src.Nudge {
-		b.side(func() {
+	if o.src.Nudge {
+		o.side(func() {
 			var out string
-			out, nudgeErr = b.src.Kalfa.Nudge(context.Background(), b.src.Home)
+			out, nudgeErr = o.src.Kalfa.Nudge(context.Background(), o.src.Home)
 			for line := range strings.Lines(out) {
-				log.Printf("board: kalfa request nudge: %s", strings.TrimSpace(line))
+				log.Printf("overview: kalfa request nudge: %s", strings.TrimSpace(line))
 			}
 		})
 	}
 	var threads []kalfa.Request
 	var agentProblems, threadProblems []string
 	var errs [2]error
-	b.side(
-		func() { r.agents, agentProblems, errs[0] = b.src.Kalfa.Agents(context.Background(), b.src.Home) },
-		func() { threads, threadProblems, errs[1] = b.src.Kalfa.Requests(context.Background(), b.src.Home) },
+	o.side(
+		func() { r.agents, agentProblems, errs[0] = o.src.Kalfa.Agents(context.Background(), o.src.Home) },
+		func() { threads, threadProblems, errs[1] = o.src.Kalfa.Requests(context.Background(), o.src.Home) },
 	)
 	for _, t := range threads {
 		if t.Live() {
@@ -73,8 +73,8 @@ func (b *Board) readAgents() registry {
 			r.finished = append(r.finished, t)
 		}
 	}
-	b.src.Past.Saw(threads)
-	r.Reading = Reading{ReadAt: b.now(), Problems: slices.Concat(agentProblems, threadProblems), Errors: texts(nudgeErr, errs[0], errs[1])}
+	o.src.Past.Saw(threads)
+	r.Reading = Reading{ReadAt: o.now(), Problems: slices.Concat(agentProblems, threadProblems), Errors: texts(nudgeErr, errs[0], errs[1])}
 	return r
 }
 

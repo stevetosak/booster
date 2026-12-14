@@ -16,7 +16,7 @@ func (s *Server) resultRoutes(mux *http.ServeMux) {
 		if !decode(w, r, &req) {
 			return
 		}
-		s.board.ChangedBy(req.Agent)
+		s.overview.ChangedBy(req.Agent)
 		s.reply(w, s.results.Add(req.Agent, req.Session, req.Text), nil)
 	})
 }

@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/overview"
 )
 
 // cardCore is a core with two topics, three cards and one in the archive; it
@@ -146,10 +146,10 @@ func TestTheWorkOfACardInWords(t *testing.T) {
 		})), "The gate [Done when: holds]", []string{"result    2026-12-01 12:00 holds: PR #4", "done      It opens."}},
 		"sent back": {back, "The gate [sent back]", []string{"sent back  2026-12-01 12:00 to session s2: it squeaks", "session    s2"}},
 		"a Plan": {card(with(func(w *cardwork.Work) {
-			w.Session, w.Plan = "s1", &board.CardPlan{Path: "docs/plan.md", Title: "The app", Part: "2. Gates", Done: 2, Total: 5}
+			w.Session, w.Plan = "s1", &overview.CardPlan{Path: "docs/plan.md", Title: "The app", Part: "2. Gates", Done: 2, Total: 5}
 		})), "The gate [2 of 5 steps done]", []string{"plan      2 of 5 steps done: docs/plan.md, 2. Gates"}},
 		"a Plan with no part yet": {card(with(func(w *cardwork.Work) {
-			w.Session, w.Plan = "s1", &board.CardPlan{Path: "docs/plan.md", Title: "The app", Done: 37, Total: 43}
+			w.Session, w.Plan = "s1", &overview.CardPlan{Path: "docs/plan.md", Title: "The app", Done: 37, Total: 43}
 		})), "The gate [37 of 43 steps done of the whole page]", []string{"plan      37 of 43 steps done of the whole page: docs/plan.md"}},
 		"no Task": {card(cardwork.Work{Problem: "no such Task: gone"}), "The gate [no such Task: gone]", []string{"problem  no such Task: gone"}},
 	} {

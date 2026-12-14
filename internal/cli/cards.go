@@ -11,10 +11,10 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/stevetosak/booster/internal/board"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/overview"
 )
 
 // archiveColumn is what -column takes for the cards that have left Done.
@@ -204,7 +204,7 @@ func joinedLine(j cards.Joined) string {
 	return fmt.Sprintf("made of %d cards", len(j.Cards))
 }
 
-func planLine(p board.CardPlan) string {
+func planLine(p overview.CardPlan) string {
 	of := ""
 	if p.Part == "" {
 		of = " of the whole page" // it has no part with the card's title

@@ -1,4 +1,4 @@
-package board
+package overview
 
 import (
 	"errors"
@@ -13,7 +13,7 @@ import (
 	"github.com/stevetosak/booster/internal/session"
 )
 
-// tasksWorld is a Board of two Projects whose reads, when Changed asks for
+// tasksWorld is an Overview of two Projects whose reads, when Changed asks for
 // them, come at once; each end of one goes to the channel.
 func tasksWorld(t *testing.T) (*world, chan struct{}) {
 	t.Helper()
@@ -145,7 +145,7 @@ func TestALinkedTaskIsReadOnceItIsClosed(t *testing.T) {
 		t.Fatalf("a closed Task: %+v, %v", got, err)
 	}
 	if old, err := w.joined().Find("app", "feat-old"); err != nil || old.Closing == nil || !strings.Contains(old.Closing.Err, "broken") {
-		t.Errorf("one that the Board shows no more, and that kalfa cannot read: %+v, %v", old, err)
+		t.Errorf("one that the Overview shows no more, and that kalfa cannot read: %+v, %v", old, err)
 	}
 	for _, id := range []string{"feat-open", "feat-other"} {
 		if got, err := w.joined().Find("app", id); err != nil || got.Closing != nil {
