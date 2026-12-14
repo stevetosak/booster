@@ -193,10 +193,12 @@ func runCore(e env, args []string) error {
 		OnTasks: func() {
 			feeds.Changed()
 			gives.Wake() // a card may wait for a Task that is closed now
+			names.Changed()
 		},
 		OnAgents: func() {
 			feeds.Changed() // the registry may name a repository that is not here
 			gives.Wake()
+			names.Changed() // a thread names its session, and is in no view
 		},
 		Home:  homeDir(),
 		Nudge: *nudge,

@@ -108,7 +108,8 @@ func New(opts Options) *Namer {
 	return &Namer{opts: opts, wake: make(chan struct{}, 1), talks: map[string]*talk{}}
 }
 
-// Changed says that the settings may have changed. It does not block.
+// Changed says that the settings or what kalfa says may have changed; not each
+// such change makes another view. It does not block.
 func (n *Namer) Changed() {
 	select {
 	case n.wake <- struct{}{}:
