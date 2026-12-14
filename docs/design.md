@@ -315,11 +315,14 @@ second line. Rejected: the sent threads in the orchestrator's card, which takes
 no click, and one line that names all the asked Agents, which leads to none of
 them.
 
-An orchestrator runs in the main checkout, whose branch is not its own, so its
-Task is not looked for by the branch, as it is for every other session. It is
-the Task that names the session in kalfa's answer. With a kalfa that names none,
-the orchestrator shows without a Task; nothing is guessed from a title or a
-time.
+A session's Task is the one that names the session in kalfa's answer, else the
+one of its checkout's branch. kalfa names the session where the branch says
+nothing: for an orchestrator, and for a worker whose work has no file of the
+repository as its result, such as a diagnosis or a measurement. Both run in the
+main checkout, any number of them beside the main session. A worker with a branch
+has a worktree of its own, so one in the main checkout that no Task names shows
+without a Task, as an orchestrator does, and never with the Task of the main
+branch, which is someone else's. Nothing is guessed from a title or a time.
 
 A row holds a mark, a name and at most one word at its end: the repository, when
 it is not the Agent's store, or in its place that a prompt waits for the
@@ -462,8 +465,9 @@ they talk to the main session. Merged pull requests come later, since they need
 a read of GitHub.
 
 An orchestrator goes by its role and its name, since an Agent may have several.
-kalfa names only the last session that had an orchestrator's Task, so a Section
-from before that session started, or with no known time, stands without one.
+Where kalfa names the session of a Task, an orchestrator's or that of a worker
+with no branch, it names only the last one that had it, so a Section from before
+that session started, or with no known time, stands without one.
 
 A thread's move shows under both its Agents, and the feed follows the Agent of
 the session on the screen in every place. An event keeps only a time that the

@@ -215,6 +215,8 @@ func TestTheSessionOfATask(t *testing.T) {
 		{ID: "main", Status: "open", Branch: "main", Updated: noon.Add(-time.Hour)},
 		{ID: "whole", Status: "open", Session: booster("o1"), Updated: noon.Add(-2 * time.Hour)},
 		{ID: "idle", Status: "open", Branch: "feat/idle", Updated: noon.Add(-3 * time.Hour)},
+		{ID: "look", Status: "open", Session: booster("w1"), Updated: noon.Add(-4 * time.Hour)},
+		{ID: "measure", Status: "open", Session: booster("w2"), Updated: noon.Add(-5 * time.Hour)},
 	}
 	w.changed(t, "app", read)
 	const worker = kalfa.RoleWorker
@@ -228,7 +230,11 @@ func TestTheSessionOfATask(t *testing.T) {
 		"the waiting":  {[]session.Info{agent("a", "/src/app-gate", worker, agentstate.Waiting, 1), agent("b", "/src/app-gate", "", agentstate.Working, 2)}, "feat-gate:a"},
 		"orchestrator": {[]session.Info{agent("o1", "/src/app", kalfa.RoleOrchestrator, agentstate.Working, 1)}, "whole:o1"},
 		"main":         {[]session.Info{agent("m", "/src/app", kalfa.RoleMain, agentstate.Idle, 1)}, "main:m"},
-		"a shell":      {[]session.Info{{ID: "sh", Kind: session.KindShell, Dir: "/src/app-gate"}}, ""},
+		"no branch": {[]session.Info{
+			agent("m", "/src/app", kalfa.RoleMain, agentstate.Idle, 1), agent("o1", "/src/app", kalfa.RoleOrchestrator, agentstate.Working, 2),
+			agent("w1", "/src/app", worker, agentstate.Waiting, 3), agent("w2", "/src/app", worker, agentstate.Working, 4), agent("w", "/src/app-gate", worker, agentstate.Working, 5),
+		}, "feat-gate:w main:m whole:o1 look:w1 measure:w2"},
+		"a shell": {[]session.Info{{ID: "sh", Kind: session.KindShell, Dir: "/src/app-gate"}}, ""},
 	} {
 		w.sessions = c.sessions
 		var got []string
@@ -240,8 +246,10 @@ func TestTheSessionOfATask(t *testing.T) {
 		}
 	}
 	w.sessions = nil
-	if got, err := w.joined().Find("app", "whole"); err != nil || got.Checkout != "/src/app" {
-		t.Errorf("an orchestrator's Task has the main checkout: %+v, %v", got, err)
+	for _, id := range []string{"whole", "look"} {
+		if got, err := w.joined().Find("app", id); err != nil || got.Checkout != "/src/app" {
+			t.Errorf("a Task with no branch has the main checkout: %+v, %v", got, err)
+		}
 	}
 	if got, err := w.joined().Find("app", "idle"); err != nil || got.Checkout != "" {
 		t.Errorf("a branch that no checkout has: %+v, %v", got, err)

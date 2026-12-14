@@ -242,6 +242,8 @@ func TestAnOpenTaskNamesItsWorktreeAndSessions(t *testing.T) {
 		{ID: "5-none", Status: "open", Branch: "feat/none"},
 		{ID: "6-no-branch", Status: "open"},
 		{ID: "7-closed", Status: "closed", Branch: "main", Closed: "2026-12-01"},
+		{ID: "8-named", Status: "open", Session: booster("s-sub")},
+		{ID: "9-ended", Status: "open", Session: booster("s-gone")},
 	}}
 	for id, dir := range map[string]string{"s-main": "/src/app", "s-sub": "/src/app/internal", "s-nested": "/src/app/.trees/nested/x", "s-side": "/src/app-feature", "s-else": "/src/app-other", "s-up": "/src"} {
 		w.sessions = append(w.sessions, session.Info{ID: id, Dir: dir})
@@ -257,6 +259,7 @@ func TestAnOpenTaskNamesItsWorktreeAndSessions(t *testing.T) {
 		"2-nested": {"/src/app/.trees/nested", []string{"s-nested"}},
 		"3-side":   {"/src/app-feature", []string{"s-side"}},
 		"4-gone":   {}, "5-none": {}, "6-no-branch": {}, "7-closed": {},
+		"8-named": {"", []string{"s-sub"}}, "9-ended": {},
 	}
 	for _, task := range w.view(t, false).Projects[0].Tasks {
 		if got := (where{task.Worktree, task.Sessions}); !reflect.DeepEqual(got, want[task.ID]) {

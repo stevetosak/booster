@@ -446,7 +446,7 @@ export interface OverviewTask {
   sectionTitles?: string[];
   /** The checkout that has the Task's branch. */
   worktree?: string;
-  /** The live sessions in that checkout. */
+  /** The live sessions in that checkout, or the one that a Task with no branch names. */
   sessions?: string[];
 }
 
@@ -562,7 +562,7 @@ export interface ThreadEvent {
 export interface TreeNode {
   id: string;
   role?: AgentRole;
-  /** Its checkout's Task: an open one, and for a worker also the one it closed. An orchestrator's is the one that names it. */
+  /** The Task that names it, else its checkout's: an open one, and for a worker also the one it closed. */
   task?: TreeTask;
   /** The thread of a request session that works for the asking side. */
   thread?: string;
