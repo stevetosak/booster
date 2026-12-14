@@ -142,8 +142,14 @@ func (w *Watcher) update(v feed.View) {
 // stays told while it stands, whatever the agent does meanwhile, and once: when
 // the Operator saw it, only its mark in the window is left. The lock is held.
 func (w *Watcher) follow(s feed.Session) {
-	about, before := Subject{Session: s.ID}, w.agents[s.ID]
+	about := Subject{Session: s.ID}
+	before, known := w.agents[s.ID]
 	now := agent{state: s.Status.State, question: s.Shown.Question}
+	if !known {
+		// From before a restart of the core: it has its mark, and an update must
+		// not sound once for each session that asks.
+		before.question = now.question
+	}
 	if now == before {
 		return
 	}

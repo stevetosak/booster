@@ -84,7 +84,7 @@ export function stateCounts(sessions: Session[]): { working: number; background:
 /** "3 working", with how many of them only in the background. */
 export function workingText({ working, background }: { working: number; background: number }): string {
   if (background === 0) return `${working} working`;
-  return background === working ? `${working} in the background` : `${working} working, ${background} in the background`;
+  return background === working ? `${working} working in the background` : `${working} working, ${background} in the background`;
 }
 
 /**

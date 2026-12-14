@@ -59,7 +59,8 @@ describe("the Agents tree", () => {
     expect(at("asks")).toMatch(/class="gr waits[^]*?class="state waiting"[^]*?DMARC reports/);
     expect(says(at("asks"))).toContain("1 waits");
     expect(at("background")).toMatch(/class="state background"[^]*?DMARC reports[^]*?1 in background/);
-    expect(says(at("background"))).toContain("1 in the background");
+    expect(says(at("background"))).toContain("1 working");
+    expect(says(html(tree, [], null, "", { live: [{ ...session("m@infra:background"), title: "Mail reports" }] })).join(" ")).toContain("1 working Mail reports 1 in background");
     expect(says(at("idle", "q@infra:asks"))).toEqual(expect.arrayContaining(["1 waits", "asks you"]));
     expect(says(at("idle", "q@infra:background"))).toContain("1 in background");
     expect(says(at("idle"))).not.toContain("asks you");

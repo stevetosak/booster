@@ -122,7 +122,7 @@ test("stateCounts", () => {
   expect(some).toEqual({ working: 2, background: 1, waiting: 2 });
   expect(workingText(some)).toBe("2 working, 1 in the background");
   expect(workingText({ working: 2, background: 0 })).toBe("2 working");
-  expect(workingText({ working: 2, background: 2 })).toBe("2 in the background");
+  expect(workingText({ working: 2, background: 2 })).toBe("2 working in the background");
 });
 
 describe("placeOf", () => {

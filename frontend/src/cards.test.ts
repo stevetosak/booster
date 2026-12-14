@@ -121,7 +121,7 @@ describe("what it says", () => {
     const c = card("1@p", { column: "work" });
     expect(doingOf(c, undefined, "", now)).toEqual({ state: "off", words: "No session runs", age: "" });
     expect(doingOf(c, session("a@p:working"), "", now).state).toBe("working");
-    expect(doingOf(c, session("a@p:background"), "", now)).toMatchObject({ state: "background", words: "1 in the background" });
+    expect(doingOf(c, session("a@p:background"), "", now)).toMatchObject({ state: "background", words: "works, 1 in background" });
   });
 });
 

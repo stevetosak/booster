@@ -2,7 +2,7 @@
 
 import { lastSection, plural } from "./overview";
 import type { AgentsTree, Changes, FinishedSession, Session, Subagent, ToolNow, TreeAgent, TreeNode, TreeRepository, TreeTask, TreeThread } from "./core";
-import { baseName, questionIn, sessionState, shortDir, shownOf, stateCounts, tabTitle, workingText } from "./model";
+import { baseName, questionIn, sessionState, shortDir, shownOf, stateCounts, tabTitle } from "./model";
 
 /** One session, as a station on its Agent's line. */
 export interface TreeRow {
@@ -151,7 +151,7 @@ function isDone(s: Session, node: TreeNode): boolean {
 function countOf(main: Session | undefined, others: Session[]): Count | null {
   const counts = stateCounts(main ? [main, ...others] : others);
   if (counts.waiting > 0) return { kind: "waits", text: plural(counts.waiting, "waits", "wait") };
-  if (counts.working > 0) return { kind: "working", text: workingText(counts) };
+  if (counts.working > 0) return { kind: "working", text: `${counts.working} working` };
   return others.length > 0 ? { kind: "idle", text: `${others.length} idle` } : null;
 }
 
@@ -231,7 +231,7 @@ export function nowOf(s: Session, home: string, now: Date): Now {
   const tool = s.tool && toolText(s.tool, s.worktree ?? s.dir, home);
   const asks = questionIn(s);
   if (asks) return { words: "asks:", text: asks, age: age(status.since) };
-  if (status.background) return { words: `${status.background} in the background`, age: age(status.since) };
+  if (status.background) return { words: `works, ${status.background} in background`, age: age(status.since) };
   switch (status.state) {
     case "waiting":
       // The tool it asks about is the one that the question names.

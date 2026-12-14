@@ -106,8 +106,8 @@ describe("treeView", () => {
     expect(count(["waiting", "waiting"])).toBe("2 wait");
     expect(count(["working", "working", "idle"])).toBe("2 working");
     expect(count(["working", "asks", "idle"])).toBe("1 waits");
-    expect(count(["working", "background", "idle"])).toBe("2 working, 1 in the background");
-    expect(count(["idle", "background", "idle"])).toBe("1 in the background");
+    expect(count(["working", "background", "idle"])).toBe("2 working"); // the line of each says whether it is the agent
+    expect(count(["idle", "background", "idle"])).toBe("1 working");
     expect(count(["idle", "idle", "idle"])).toBe("2 idle");
     expect(count(["idle"])).toBeUndefined();
     // The session on a thread counts too, once, also when it is the main one.
@@ -231,7 +231,7 @@ describe("what a session does now", () => {
 
   test("what runs on in the background, since its turn ended", () => {
     const shown = { state: "working" as const, since: "2026-12-12T10:35:00Z", background: 2 };
-    expect(at("idle", { shown }, { background: 3 })).toEqual({ words: "2 in the background", age: "25 min" });
+    expect(at("idle", { shown }, { background: 3 })).toEqual({ words: "works, 2 in background", age: "25 min" });
   });
 
   test("idle, or not there yet", () => {

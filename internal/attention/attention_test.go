@@ -188,23 +188,23 @@ func TestRules(t *testing.T) {
 			"view a:working?Merge => ", "view a:idle?Merge => ", "wait 1s => +a",
 		},
 		"a turn that no answer began, with the question not seen yet": {
-			"view a:idle?Merge => ", "wait 1s => +a!", "view a:working?Merge => ", "wait 5s => ", "view a:idle?Merge => ", "wait 5s => ", "view a:working => -a",
+			"view a:working => ", "view a:idle?Merge => ", "wait 1s => +a!", "view a:working?Merge => ", "wait 5s => ", "view a:idle?Merge => ", "wait 5s => ", "view a:working => -a",
 		},
 		"a turn that no answer began, with the question seen": {
-			"view a:idle?Merge => ", "wait 1s => +a!", "focus w a => -a", "blur w => ", "view a:working?Merge => ", "view a:idle?Merge => ", "wait 1s => +a",
+			"view a:working => ", "view a:idle?Merge => ", "wait 1s => +a!", "focus w a => -a", "blur w => ", "view a:working?Merge => ", "view a:idle?Merge => ", "wait 1s => +a",
 		},
 		"a second question": {
-			"view a:idle?Merge => ", "wait 1s => +a!", "view a:working?Merge => ", "view a:idle?Start => -a", "wait 1s => +a!",
+			"view a:working => ", "view a:idle?Merge => ", "wait 1s => +a!", "view a:working?Merge => ", "view a:idle?Start => -a", "wait 1s => +a!",
 		},
 		"a question that needs no answer": {
-			"view a:idle?Merge => ", "wait 1s => +a!", "view a:idle => -a", "wait 5s => ",
+			"view a:working => ", "view a:idle?Merge => ", "wait 1s => +a!", "view a:idle => -a", "wait 5s => ",
 		},
 		"a permission while a question is open": {
-			"view a:idle?Merge => ", "wait 1s => +a!", "view a:working?Merge => ", "view a:waiting?Merge => -a", "wait 1s => +a!",
+			"view a:working => ", "view a:idle?Merge => ", "wait 1s => +a!", "view a:working?Merge => ", "view a:waiting?Merge => -a", "wait 1s => +a!",
 			"view a:working?Merge => -a", "wait 5s => ", "view a:idle?Merge => ", "wait 1s => +a",
 		},
-		"a question at the core's start": {
-			"view a:starting?Merge => ", "wait 1s => +a!", "view a:idle?Merge => ", "wait 5s => ",
+		"a question from before a restart of the core, and a new one": {
+			"view a:starting?Merge => ", "wait 5s => ", "view a:idle?Merge => ", "wait 5s => ", "view a:idle?Start => ", "wait 1s => +a!",
 		},
 		"a shell": {
 			"view a:shell => ", "wait 5s => ",

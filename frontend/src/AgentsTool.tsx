@@ -390,7 +390,7 @@ export function AgentsTool(p: Props) {
                   title: (
                     <span className={main ? "gtopic" : "gtopic off"}>
                       <span className="name">{main ? tabTitle(main.session) : none(agent).says}</span>
-                      {main && isStuck(main.session) && stuck}
+                      {main && (isStuck(main.session) ? stuck : inBackground(main.session))}
                     </span>
                   ),
                 },
