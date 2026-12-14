@@ -340,7 +340,8 @@ type WorkedTask struct {
 	kalfa.Task
 	Project string
 	// Checkout is the one that has the Task's branch, and for a Task with no
-	// branch, an orchestrator's, the main one; none when no checkout has it.
+	// branch, an orchestrator's or a worker's, the main one; none when no
+	// checkout has it.
 	Checkout string
 	// Session is the live session that the Agents tree gives the Task to; nil
 	// when none lives.

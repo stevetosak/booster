@@ -510,9 +510,9 @@ func TestTheOrderOfTheColumns(t *testing.T) {
 	w.kalfa.tasks = []kalfa.Task{
 		{ID: "first", Status: kalfa.StatusOpen, StartedAt: at(1)}, {ID: "last", Status: kalfa.StatusOpen, StartedAt: at(2)},
 		closed("old", 10), closed("new", 20),
-		{ID: "asks", Status: kalfa.StatusOpen, Branch: "feat/gate", StartedAt: at(3)}, {ID: "asks-long", Status: kalfa.StatusOpen, Branch: "main", StartedAt: at(3)},
+		{ID: "asks", Status: kalfa.StatusOpen, Branch: "feat/gate", StartedAt: at(3)}, {ID: "asks-long", Status: kalfa.StatusOpen, Session: &kalfa.HostSession{Host: kalfa.HostBooster, ID: "l"}, StartedAt: at(3)},
 	}
-	long := worker("l", agentstate.Waiting, "")
+	long := worker("l", agentstate.Waiting, "") // a worker with no branch
 	long.Dir, long.Shown.Since = "/src/harbor", noon.Add(-time.Hour)
 	w.sessions = []session.Info{worker("w", agentstate.Waiting, ""), long}
 	for _, task := range []string{"old", "first", "asks", "new", "", "asks-long", "last"} {

@@ -205,8 +205,8 @@ func (h *historian) taskEvents(project int, t kalfa.Task, add func(int, Event)) 
 // doerOf is the session that did the work of a Task at a moment: the one that
 // the Task names, else one in the checkout of the Task's branch that lived
 // then, a worker for the Task of a worker. Of several it is the last that
-// started, the best guess there is: kalfa names only an orchestrator, whose
-// checkout says nothing of its work.
+// started, the best guess there is: kalfa names the session only for a Task with
+// no branch, an orchestrator's or a worker's.
 func (h *historian) doerOf(project int, t kalfa.Task, m moment) *workTime {
 	if t.Session != nil {
 		return h.holderOf(t, m)
@@ -219,8 +219,8 @@ func (h *historian) doerOf(project int, t kalfa.Task, m moment) *workTime {
 			continue
 		}
 		for _, s := range slices.Backward(h.worked[worktreeID{project, j}]) {
-			mayHave := t.Thread == "" && t.Starter == nil && s.KalfaRole != kalfa.RoleOrchestrator
-			if (mayHave || s.KalfaRole == kalfa.RoleWorker) && m.within(s.Started, s.ended) {
+			isWorkers := t.Thread != "" || t.Starter != nil
+			if worksOnBranch(s.KalfaRole, j) && (!isWorkers || s.KalfaRole == kalfa.RoleWorker) && m.within(s.Started, s.ended) {
 				return &s
 			}
 		}

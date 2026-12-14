@@ -124,8 +124,10 @@ type Reading struct {
 // Task is a Task with where it is worked on; a closed Task has no place.
 type Task struct {
 	kalfa.Task
-	Worktree string   `json:"worktree,omitempty"` // the checkout that has the Task's branch
-	Sessions []string `json:"sessions,omitempty"` // the ids of the live sessions in it
+	Worktree string `json:"worktree,omitempty"` // the checkout that has the Task's branch
+	// Sessions are the ids of the live sessions in it, or of the one that a Task
+	// with no branch names.
+	Sessions []string `json:"sessions,omitempty"`
 }
 
 // Overview keeps what it read of each Project.
@@ -416,6 +418,8 @@ func newProject(index int, p project.Detail, w work, places map[worktreeID][]Ses
 			for _, s := range places[worktreeID{index, i}] {
 				task.Sessions = append(task.Sessions, s.ID)
 			}
+		} else if t.Branch == "" && t.Status == kalfa.StatusOpen && slices.ContainsFunc(out.Sessions, func(s Session) bool { return is(t.Session, s.ID) }) {
+			task.Sessions = []string{t.Session.ID}
 		}
 		out.Tasks = append(out.Tasks, task)
 	}
