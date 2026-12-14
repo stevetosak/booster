@@ -1,4 +1,4 @@
-import { ArrowRight, Folder, Hourglass, Search, SendHorizontal, SquarePlus, X } from "lucide-react";
+import { ArrowRight, Combine, Folder, Hourglass, ListChecks, Search, SendHorizontal, SquarePlus, X } from "lucide-react";
 import { useCallback, useMemo, useRef, type KeyboardEvent, type MouseEvent } from "react";
 import { archiveGroup, chips, doneGroups, inboxGroups, isOpen, rowKey, shelfGroup, stopsOf, type CardGroup } from "./board";
 import { beside, isArrow, type Arrow, type Box } from "./boardNav";
@@ -8,6 +8,7 @@ import { CardGlance } from "./CardSheet";
 import { cardsText, mayPlace } from "./cards";
 import { useNow } from "./clock";
 import type { Session } from "./core";
+import { mergeWhy } from "./joined";
 import { takeKey } from "./input";
 import { hasClickModifier, keyOf } from "./keys";
 import type { Point } from "./popup";
@@ -215,6 +216,15 @@ function PickBar({ board }: { board: BoardWays }) {
   if (!first) return null;
   const marked = cards.every((c) => c.mark);
   const places = cards.every(mayPlace);
+  const why = mergeWhy(cards);
+  /** Where the cards cannot become one the button stays, with the reason for a hand and for a screen reader. */
+  const join = (plan: boolean, title: string) => ({
+    type: "button" as const,
+    title: why || title,
+    "aria-disabled": why ? true : undefined,
+    "aria-describedby": why ? "board-why" : undefined,
+    onClick: () => !why && board.merge(picked, plan),
+  });
   return (
     <div className="board-picked" role="toolbar" aria-label="The picked cards">
       <strong role="status">{cardsText(cards.length)} picked</strong>
@@ -224,16 +234,24 @@ function PickBar({ board }: { board: BoardWays }) {
         </button>
       ) : (
         <>
-          {cards.some((c) => c.column === "inbox") && (
-            <button className="btn primary" type="button" title={`Your yes to them: an agent starts them now (${keyOf("moveRight")})`} onClick={() => board.move(picked, "ready")}>
-              <ArrowRight />
-              Move to Ready
-            </button>
-          )}
+          <button className="btn primary" {...join(false, "Every note stays, and an agent gives the card one title and goal")}>
+            <Combine />
+            Merge into one card
+          </button>
+          <button className="btn" {...join(true, "One card; an agent writes the Plan and its steps")}>
+            <ListChecks />
+            Make one Plan
+          </button>
           {places && (
             <button className="btn" type="button" title="They stand together in Inbox (T)" onClick={(ev) => board.run("topic", first, pointAbove(ev.currentTarget))}>
               <Folder />
               Move to a topic
+            </button>
+          )}
+          {cards.some((c) => c.column === "inbox") && (
+            <button className="btn" type="button" title={`Your yes to them: an agent starts them now (${keyOf("moveRight")})`} onClick={() => board.move(picked, "ready")}>
+              <ArrowRight />
+              Move to Ready
             </button>
           )}
           {places && (
@@ -242,14 +260,19 @@ function PickBar({ board }: { board: BoardWays }) {
               Later
             </button>
           )}
-          <button className="btn" type="button" title="An agent that runs gets them as one prompt" onClick={() => board.run("send", first)}>
+          <button className="btn board-short" type="button" aria-label="Send to a session…" title="Send to a session: an agent that runs gets them as one prompt" onClick={() => board.run("send", first)}>
             <SendHorizontal />
-            Send to a session…
+            <span>Send to a session…</span>
           </button>
-          <button className="btn" type="button" title="A new agent gets them as its first prompt" onClick={() => board.run("start", first)}>
+          <button className="btn board-short" type="button" aria-label="New session with them…" title="New session with them: a new agent gets them as its first prompt" onClick={() => board.run("start", first)}>
             <SquarePlus />
-            New session with them…
+            <span>New session with them…</span>
           </button>
+          {why && (
+            <span className="board-why" id="board-why">
+              {why}
+            </span>
+          )}
         </>
       )}
       <button className="btn" type="button" title="Esc" onClick={() => board.change({ do: "unpick" })}>

@@ -658,6 +658,31 @@ with its column. For a topic that needs no control of its own: in Inbox its card
 would say the same as the topic, so a move back to Inbox gives the cards back.
 Accepted, both go to Done and the archive as one card that keeps every note.
 
+On the Board picked cards are merged from their bar, into one card or into one
+whose work is a Plan. Where the core would refuse, the two controls stay and say
+why: one card alone, cards of two Projects, a whole topic, a card that is tied to
+a Task. The merged card has the edge of a second one behind it and says how many
+notes it has; until it gets a title its name is the first words of the newest
+one. Open, it shows each part with what that one said, and the way to split it.
+A topic goes to Ready from its row, and the line at the foot says how many steps
+the Plan has, that an agent starts it now, and what stays behind. In Ready the
+card names its first steps, open it shows each step with its Done when and the
+words that it came from, and from In work on how many steps are done. While the
+Plan page was not read it says nothing of that. Its words are the topic's, so it
+is not edited there.
+
+A part has no place of its own on the Board. A search that finds it, or a link to
+it from a duplicate or from a card that waits for it, leads to the card that
+holds it. A filter by Project finds a Plan by each Project of its steps.
+
+Undo takes back each of these, also after another one: a card that Undo has to
+make anew gets another id, and what is older in Undo finds it under that. The
+words of an agent come back as an agent's, so that agents may still change them.
+To undo can be a yes: where it puts a card in Ready again, an agent gets it at
+once, and the line at the foot says so before and after. Rejected: to merge by a
+drop of one card on another, since in Ready that is how the order changes, and in
+Inbox how a card gets into a group.
+
 The session that gets a Plan card writes the Plan as a part of the repository's
 Plan page under the card's title, and starts the work as one piece. The card then
 shows how many of its steps are done, which kalfa counts. The page is read in the
@@ -757,7 +782,8 @@ it waits for.
 
 Every move goes by drag, by the card's menu and by a key, and a line at the foot
 says what it did, with Undo. After a key the next card has the focus, so that
-several can be judged in a row. Several cards can be picked and moved together.
+several can be judged in a row. Several cards can be picked, and moved together or
+[made one](#cards-that-become-one).
 What the Operator places is theirs: the open card says that agents leave it
 there. Deleting for good is only in the menu of a closed card, and asks first.
 
@@ -1004,7 +1030,7 @@ Cmd where Linux has Ctrl (decision 41 in [plan.md](plan.md)); the
 |---|---|
 | the arrows | the next card or row in that direction, also while a card is open |
 | Enter, Space | a row: open or close it; a card: keep it open, pick it with others |
-| Alt+Shift+Right, Alt+Shift+Left | a card of Inbox to Ready, a result accepted; a card of Ready back to Inbox |
+| Alt+Shift+Right, Alt+Shift+Left | a card of Inbox, or a whole topic as one Plan, to Ready, a result accepted; a card of Ready back to Inbox |
 | Alt+Shift+Up, Alt+Shift+Down | a card of Ready up, down |
 | T, L | move to a topic, to Later and out of it; on a topic's row all its cards |
 | F2 | edit the card, rename the topic |

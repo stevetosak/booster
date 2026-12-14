@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { stepsBack } from "./cardUndo";
+import { startedAgain, startsIn, stepsBack, undoStarts, wordsBack } from "./cardUndo";
 import type { Card } from "./core";
-import { card, closedAt } from "./fixtures";
+import { card, closedAt, joined } from "./fixtures";
 
 const done = closedAt("2026-12-13T09:00:00Z");
 const order = ["a", "b", "c", "d"];
@@ -33,4 +33,28 @@ describe("the way back", () => {
     expect(back({ topic: "t" }, { topic: "t" })).toEqual([]);
     expect(stepsBack([card("b@p")], [], order)).toEqual([]);
   });
+});
+
+test("a whole topic that went back to Inbox is made a Plan again, and one that only moved in Ready is not", () => {
+  const plan: Partial<Card> = { ...joined("topic"), column: "ready", topic: "t" };
+  const was = card("b@p", plan);
+  expect(stepsBack([was], [card("b@p", { ...plan, column: "inbox" })], order)).toEqual([{ card: "b", topic: was, before: "c" }]);
+  expect(stepsBack([was], [card("b@p", { ...plan, ...done })], order)).toEqual([{ card: "b", putBack: true }, { card: "b", topic: was, before: "c" }]);
+  expect(back(plan, plan)).toEqual([{ place: { before: "c" } }]);
+});
+
+test("an Undo says what an agent starts again", () => {
+  const steps = stepsBack(["a", "b"].map((id) => card(`${id}@p`, { column: "ready" })), ["a", "b"].map((id) => card(`${id}@p`)), order);
+  expect(startsIn(steps)).toBe(2);
+  expect(startsIn(stepsBack([card("b@p")], [card("b@p", { column: "ready" })], order))).toBe(0);
+  expect([undoStarts(0, 1), undoStarts(1, 1), undoStarts(2, 2), undoStarts(1, 3)]).toEqual([
+    "", " Undo puts it back in Ready, where an agent starts it.", " Undo puts them back in Ready, where an agent starts them.", " Undo puts 1 of them back in Ready, where an agent starts it.",
+  ]);
+  expect([startedAgain(1, "“A”"), startedAgain(2, "“A”")]).toEqual(["“A” is Ready again: an agent starts it now.", "2 cards are Ready again: an agent starts them now."]);
+});
+
+test("the words of a card that is made anew stay the Operator's or an agent's", () => {
+  const was = card("a@p", { title: "Parsing", goal: "Reads both", doneWhen: "The tests pass", yours: ["place", "title"] });
+  expect(wordsBack(was, card("b@p"))).toEqual({ yours: { title: "Parsing" }, agents: { goal: "Reads both", doneWhen: "The tests pass" } });
+  expect(wordsBack(was, card("b@p", { title: "Parsing", goal: "Reads both", doneWhen: "The tests pass" }))).toEqual({ yours: {}, agents: {} });
 });

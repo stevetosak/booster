@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { inboxGroups, noFilter, type BoardSource } from "./board";
 import { asksMenu, asksMove, cardKey, cardMenu, cardWays, groupKey, groupMenu } from "./cardCommands";
 import type { Card } from "./core";
-import { card, closedAt } from "./fixtures";
+import { card, closedAt, joined } from "./fixtures";
 
 const since = "2026-12-13T09:00:00Z";
 const marked: Partial<Card> = { mark: { kind: "duplicate", reason: "r" } };
@@ -25,7 +25,7 @@ const key = (text: string) => {
 
 describe("the menu of a card", () => {
   const menu = (more: Partial<Card>) => cardMenu(card("1@p", more)).map((o) => o.command).join(" ");
-  test("has what its place allows, and nothing of merging or a Plan", () => {
+  test("has what its place allows", () => {
     expect(menu({})).toBe("open ready topic later send start edit pick hand");
     expect(menu({ later: true })).toContain("outOfLater");
     expect(menu(marked)).toBe("open confirm refuse send start edit pick hand");
@@ -38,6 +38,15 @@ describe("the menu of a card", () => {
     expect(menu(asks)).toBe("open session");
     expect(menu(result)).toBe("open accept sendBack session");
     expect(menu(done)).toBe("open putBack delete");
+  });
+  test("a card of several can be taken apart before its work, and a whole topic goes back to Inbox instead", () => {
+    expect(menu(joined("merge"))).toBe("open ready topic later send start edit split pick hand");
+    expect(menu({ ...joined("merge", true), ...ready })).toBe("open up down inbox send start edit split pick hand");
+    expect(menu({ ...joined("merge"), ...marked })).not.toContain("split");
+    expect(menu({ ...joined("merge"), ...work })).toBe("open session");
+    expect(menu({ ...joined("topic"), ...ready })).toBe("open up down inbox send start pick hand");
+    expect(cardMenu(card("1@p", { ...joined("topic"), ...ready })).find((o) => o.command === "inbox")!.label).toBe("Back to Inbox as a topic");
+    expect(cardMenu(card("1@p", joined("merge"))).find((o) => o.command === "split")!.label).toBe("Split into its 2 cards");
   });
   test("no control sets In work or For you, and only a closed card is deleted", () => {
     for (const more of [{}, marked, ready, work, asks, result]) expect(menu(more)).not.toContain("delete");
@@ -58,6 +67,9 @@ test("an open card has one first way out of it", () => {
   expect(ways(asks)).toEqual(["Answer in its session!"]);
   expect(ways(result)).toEqual(["Accept!", "Send back"]);
   expect(ways(done)).toEqual(["Put it back in Inbox"]);
+  expect(ways(joined("merge"))).toEqual(["Move to Ready!", "Edit", "Later", "Done by hand", "Split into its 2 cards"]);
+  expect(ways({ ...joined("merge"), ...given })).toEqual(["Back to Inbox!", "Edit", "Split into its 2 cards", "Go to its session"]);
+  expect(ways({ ...joined("topic"), ...ready })).toEqual(["Back to Inbox as a topic!"]);
 });
 
 describe("the keys on a card", () => {
@@ -73,20 +85,24 @@ describe("the keys on a card", () => {
     expect([does("ctrl+Enter", work), does("ctrl+Enter", asks), does("ctrl+Enter")]).toEqual(["session", "session", null]);
     expect([does("F2", work), does("KeyT", ready), does("KeyL", marked), does("ctrl+KeyT"), does("KeyX")]).toEqual([null, null, null, null, null]);
   });
+  test("change no words of a whole topic", () => expect(does("F2", { ...joined("topic"), ...ready })).toBe(null));
   test("the letters hold with a Cyrillic layout", () => expect(cardKey({ ...key("KeyT"), key: "т" }, card("1@p"))).toBe("topic"));
   test("the menu key and Shift+F10 open the menu", () => expect([key("ContextMenu"), key("shift+F10"), key("F10")].map(asksMenu)).toEqual([true, true, false]));
 });
 
 test("a group's menu and its keys", () => {
   const src: BoardSource = {
-    cards: [card("1@p"), card("2@p", { topic: "t" }), card("3@p", { ...marked }), card("4@p", { later: true })],
+    cards: [card("1@p"), card("2@p", { topic: "t" }), card("3@p", { ...marked }), card("4@p", { later: true }), card("5@p", { topic: "t" })],
     topics: [{ id: "t", name: "Parsing" }], sort: { running: false }, projects: ["p"], current: "p",
   };
   const groups = inboxGroups(src, noFilter, new Date(2026, 11, 13));
   const of = (kind: string) => groups.find((g) => g.kind === kind)!;
   const menu = (kind: string) => groupMenu(of(kind), false).map((o) => o.command).join(" ");
-  expect([menu("new"), menu("topic"), menu("close"), menu("later")]).toEqual(["flip sort", "flip rename topic later", "flip confirmAll", "flip"]);
+  expect([menu("new"), menu("topic"), menu("close"), menu("later")]).toEqual(["flip sort", "flip ready rename topic later", "flip confirmAll", "flip"]);
   expect(groupMenu(of("later"), true)[0].label).toBe("Close the group");
   const does = (text: string, kind = "topic") => groupKey(key(text), of(kind));
   expect([does("Enter"), does("Space"), does("F2"), does("KeyT"), does("KeyL"), does("F2", "new"), does("KeyL", "later")]).toEqual(["flip", "flip", "rename", "topic", "later", null, null]);
+  expect([does("alt+shift+ArrowRight"), does("alt+shift+ArrowLeft"), does("alt+shift+ArrowRight", "new")]).toEqual(["ready", null, null]);
+  const readyLabel = (query: string) => groupMenu(inboxGroups(src, { project: "", query }, new Date(2026, 11, 13)).find((g) => g.kind === "topic")!, true).find((o) => o.command === "ready")!.label;
+  expect([readyLabel(""), readyLabel("idea 2")]).toEqual(["Move to Ready as one Plan", "Move all 2 to Ready as one Plan"]);
 });

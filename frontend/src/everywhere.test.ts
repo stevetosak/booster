@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { actionsAt } from "./actions";
 import { listKey, scopesOf, sectionsOf, symbolMark, type SettingHit, type Sources } from "./everywhere";
-import { card, closedAt, project, session } from "./fixtures";
+import { card, closedAt, joined, project, session } from "./fixtures";
 import { groupsOf } from "./model";
 import { settingDefs } from "./pageSettings";
 import { valueText } from "./settingDefs";
@@ -180,6 +180,15 @@ describe("actionsAt", () => {
     expect(names({ group: true, project: true, code: true, session: false, prompt: false, transcript: false, ordered: false, agent: false, file: true, shellKept: false, offers: false, picked: 0, unsorted: false })).toEqual(expect.arrayContaining(["Find in files", "Save the files", "Close the file", "Show another checkout"]));
     expect(names({ group: true, project: true, code: false, session: true, prompt: false, transcript: false, ordered: false, agent: true, file: false, shellKept: false, offers: false, picked: 0, unsorted: false })).toEqual(expect.arrayContaining(["Search the scrollback", "End the session"]));
   });
+});
+
+test("a card that stands in another one is found by its name and leads to the one that holds it", () => {
+  const parts = [card("a@booster", { title: "Read the old years" }), card("b@booster", { title: "Vectors for the words" })];
+  const plan = card("t@booster", { ...joined("topic", true, parts), title: "Finding a tree", column: "ready" });
+  const rows = (q: string) => sectionsOf({ ...sources(), cards: [plan] }, q, "cards", now).flatMap((s) => s.rows).map((r) => [r.kind === "card" && r.card.id, r.label, r.where]);
+  expect(rows("vectors")).toEqual([["t", "Vectors for the words", expect.stringContaining("in “Finding a tree”, Ready")]]);
+  expect(rows("tree")).toEqual([["t", "Finding a tree", expect.not.stringContaining("in “")]]);
+  expect(rows("")).toHaveLength(1);
 });
 
 test("picked cards and unsorted notes have their actions, only while there are some", () => {

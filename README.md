@@ -459,13 +459,21 @@ by keys, and Undo at the foot takes the last change back:
 |---|---|---|
 | The arrows | The arrows | Go to the next card or row |
 | Enter | Enter | Keep the card open; open or close the row |
-| Alt+Shift+Right, Alt+Shift+Left | Option+Shift+Right, Option+Shift+Left | Move to Ready, or accept a result; back to Inbox |
+| Alt+Shift+Right, Alt+Shift+Left | Option+Shift+Right, Option+Shift+Left | Move to Ready, on the row of a topic all of it as one Plan, or accept a result; back to Inbox |
 | Alt+Shift+Up, Alt+Shift+Down | Option+Shift+Up, Option+Shift+Down | Move a card of Ready up, down |
 | T, L | T, L | Move to a topic, by its name or a new one; to Later and back |
 | F2 | F2 | Edit the card, rename the topic |
-| Space, Ctrl and a click | Space, Cmd and a click | Pick several cards, to move or send them together |
+| Space, Ctrl and a click | Space, Cmd and a click | Pick several cards, to move or send them together, or to make them one |
 | Ctrl+Enter | Cmd+Enter | Go to the card's session, also to the one that a card of Ready was given to |
 | Ctrl+Z | Cmd+Z | Undo the last change |
+
+Picked cards of one Project become one with Merge into one card, or with Make one
+Plan where the work has steps; every note stays, and Split, in the menu and on the
+open card, makes them single cards again until the work begins. A whole topic goes
+to Ready as one Plan, by its row's menu, by a drag of the row or by the key above:
+one card that shows the steps and, once an agent works on them, how many are done.
+What stands in the topic for later or with a mark stays in Inbox, and back in Inbox
+the Plan is the topic again ([docs/design.md](docs/design.md#cards-that-become-one)).
 
 Done by hand closes a card without an agent, and Keep it refuses what an agent
 marked as a duplicate or as built already. Put it back opens a closed card again,
@@ -509,11 +517,10 @@ session could get it, for example because no Agent of kalfa's registry owns the
 Project ([docs/design.md](docs/design.md#from-ready-to-a-session)). A card that is
 in Ready when this version of booster starts for the first time is given then too.
 
-Cards of one Project can be merged into one that has the notes of all, and a whole
-topic can go to Ready as one Plan with its cards as the steps; before the work
-begins both can be undone. Until the Board's page has controls for these, they are
-requests of the window alone: `POST /api/cards/merge`, `/api/cards/<id>/split` and
-`/api/topics/<id>/ready`.
+The main session gets a merged card as one card with every note, and a topic that
+went to Ready as one Plan with its cards as the steps. It writes the Plan as a part
+of the repository's Plan page under the card's title, and the card counts the steps
+that are done there.
 
 Only the Operator's hand, in the window, writes a card, moves it to Ready, merges
 it, closes it, accepts its result or sends it back, puts it back or deletes it.
@@ -885,7 +892,7 @@ The feed has the rows as `finished`, each a session with its `finished` (`task`,
 | `internal/session/ptyhost` | The PTY session host: each program on its own PTY, its output fed to an emulator (`charmbracelet/x/vt`) so a window that attaches later gets the screen; the saved session list, the resume after a core restart and the main sessions that are to start again; the prompts that wait for an agent's next turn |
 | `internal/window` | The Wails window, one per instance; its page talks to the core directly |
 | `internal/webviewgpu` | Draws the webview on the integrated GPU of a hybrid laptop |
-| `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `model.ts`, `ui.ts`, `keys.ts`, `railOrder.ts`, `cards.ts`, `board.ts`, `cardCommands.ts`, `overview.ts`, `tree.ts`, `shells.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
+| `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `model.ts`, `ui.ts`, `keys.ts`, `railOrder.ts`, `cards.ts`, `board.ts`, `joined.ts`, `cardCommands.ts`, `overview.ts`, `tree.ts`, `shells.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
 | `packaging` | What the Makefile does on each system (`Linux.mk`, `Darwin.mk`), the desktop entry and the icon, and the macOS app with the check that CI runs on it |
 | `spikes` | The platform and session spikes, kept as the record of Parts 1 and 2 |
 

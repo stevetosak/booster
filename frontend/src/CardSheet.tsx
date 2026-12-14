@@ -1,11 +1,12 @@
-import { ArrowRight, Check, ChevronDown, CircleAlert, Copy, Hourglass, Inbox, PackageCheck, Pencil, Reply, RotateCcw, SendHorizontal, SquarePlus, SquareTerminal, Undo2, X, CircleCheck, type LucideIcon } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, CircleAlert, Copy, Hourglass, Inbox, PackageCheck, Pencil, Reply, RotateCcw, SendHorizontal, Split, SquarePlus, SquareTerminal, Undo2, X, CircleCheck, type LucideIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { groupOf, topicOf, type BoardSource, type CardMode } from "./board";
 import { asksMenu, asksMove, cardKey, cardWays, type CardCommand } from "./cardCommands";
-import { beforeWork, closedVerdict, columnTitle, doingOf, endText, isRaw, mayPlace, nameOf, noteFoot, sessionOf, startSays, verdictText } from "./cards";
-import { DoingText, EndMark } from "./CardTile";
+import { beforeWork, cardsText, closedVerdict, columnTitle, doingOf, endText, isRaw, mayPlace, nameOf, noteFoot, sessionOf, startSays, verdictText } from "./cards";
+import { DoingText, EndMark, Joined, Progress } from "./CardTile";
 import type { Card, CardEdit, CardNote, Session } from "./core";
 import { takeKey } from "./input";
+import { findCard, isTopic, partsOf, progressText } from "./joined";
 import { isKey, keyOf } from "./keys";
 import { ageOf } from "./tree";
 import { dayAndTime } from "./overview";
@@ -131,7 +132,7 @@ const pointUnder = (el: HTMLElement): Point => {
 };
 
 const wayIcons: Partial<Record<CardCommand, LucideIcon>> = {
-  ready: ArrowRight, inbox: Undo2, putBack: Undo2, outOfLater: Undo2, refuse: Undo2, again: RotateCcw, later: Hourglass, hand: CircleCheck, confirm: Check, accept: Check, sendBack: Reply, edit: Pencil, session: SquareTerminal, start: SquarePlus,
+  ready: ArrowRight, inbox: Undo2, split: Split, putBack: Undo2, outOfLater: Undo2, refuse: Undo2, again: RotateCcw, later: Hourglass, hand: CircleCheck, confirm: Check, accept: Check, sendBack: Reply, edit: Pencil, session: SquareTerminal, start: SquarePlus,
 };
 
 /** Whose card it is and where it stands: buttons where the Operator may change it. */
@@ -144,7 +145,7 @@ function Head({ card, source, board, onClose }: Props & { board?: BoardWays; onC
   return (
     <>
       <header>
-        {board && beforeWork(card) ? (
+        {board && beforeWork(card) && !isTopic(card) ? (
           <button className="board-project" type="button" title="Change the Project" onClick={(ev) => board.askProject(card, at(ev))}>
             <ProjectMark project={card.project} named />
             <span>{card.project}</span>
@@ -191,6 +192,7 @@ function Told({ card, cards, sessions, home, now, onOther, children }: Props & {
   return (
     <div className="board-body">
       <Lead card={card} cards={cards} sessions={sessions} home={home} now={now} onOther={onOther} />
+      <PlanPage card={card} />
       <Part title="Goal" text={card.goal} />
       <Part title="Done when" text={card.doneWhen} />
       <Part title="What was done" text={done} />
@@ -200,7 +202,7 @@ function Told({ card, cards, sessions, home, now, onOther, children }: Props & {
           <p className="board-address">{card.pullRequest}</p>
         </>
       )}
-      {raw && card.notes.length === 1 && !card.title ? <Quote note={card.notes[0]} now={now} whole /> : <Words notes={card.notes} now={now} />}
+      {card.joined ? <Parts card={card} now={now} /> : raw && card.notes.length === 1 && !card.title ? <Quote note={card.notes[0]} now={now} whole /> : <Words notes={card.notes} now={now} />}
       {written && <p className="dim">An agent wrote {written}.</p>}
       {mayPlace(card) && card.yours?.includes("place") && <p className="dim board-yours">You put it here, so the agent leaves it here.</p>}
       {children}
@@ -221,6 +223,74 @@ function Part({ title, text }: { title: string; text: string | undefined }) {
       <h4>{title}</h4>
       <p className="board-told">{text}</p>
     </>
+  );
+}
+
+/** How far the Plan of the card is, and the page that says so. */
+function PlanPage({ card }: { card: Card }) {
+  const plan = card.work?.plan;
+  if (!plan || !progressText(card)) return null;
+  return (
+    <>
+      <h4>The Plan</h4>
+      <Progress card={card} />
+      <p className="dim">
+        {plan.path}, {plan.part ?? plan.title}
+      </p>
+    </>
+  );
+}
+
+/** The cards that a card was made of, whole: the steps of a topic's Plan, or what the Operator put together with the newest note first. */
+function Parts({ card, now }: { card: Card; now: Date }) {
+  const parts = partsOf(card);
+  const waits = beforeWork(card);
+  if (isTopic(card)) {
+    return (
+      <>
+        <h4>{waits ? `The steps, ${cardsText(parts.length)}` : `The topic's ${cardsText(parts.length)}`}</h4>
+        {waits && <p className="dim">An agent puts them in order and writes the Plan before it starts the first.</p>}
+        <ol className="board-parts" role="list">
+          {parts.map((p) => (
+            <li key={p.id}>
+              <Piece part={p} of={card} now={now} waits={waits} />
+            </li>
+          ))}
+        </ol>
+      </>
+    );
+  }
+  const newest = [...parts].sort((a, b) => Date.parse(b.notes[0]?.written ?? "") - Date.parse(a.notes[0]?.written ?? ""));
+  return (
+    <>
+      <h4>
+        Your words, {card.notes.length} notes of {cardsText(parts.length)}
+      </h4>
+      {newest.map((p) => (
+        <Piece key={p.id} part={p} of={card} now={now} />
+      ))}
+    </>
+  );
+}
+
+/** One of the cards that a card was made of: what it said, and its notes, or the cards that it was made of itself. A raw note is its own name. */
+function Piece({ part, of, now, waits }: { part: Card; of: Card; now: Date; waits?: boolean }) {
+  const elsewhere = part.project !== of.project;
+  const named = !!part.title || !!part.joined;
+  return (
+    <div className="board-piece">
+      {(named || elsewhere) && (
+        <p className="board-step">
+          {named && <b>{nameOf(part)}</b>}
+          {elsewhere && <ProjectMark project={part.project} />}
+        </p>
+      )}
+      <Joined card={part} />
+      {part.joined ? partsOf(part).map((p) => <Piece key={p.id} part={p} of={part} now={now} />) : part.notes.map((n, i) => <Quote key={i} note={n} now={now} />)}
+      {part.goal && <p className="dim board-told">Goal: {part.goal}</p>}
+      {part.doneWhen && <p className="dim board-told">Done when: {part.doneWhen}</p>}
+      {waits && !part.doneWhen && <p className="dim">Raw: an agent writes its Done when before it starts.</p>}
+    </div>
   );
 }
 
@@ -249,7 +319,7 @@ function Quote({ note, now, whole }: { note: CardNote; now: Date; whole?: boolea
 function Lead({ card, cards, sessions, home, now, onOther }: Omit<SheetOf, "source"> & { card: Card; onOther?(): void }) {
   const { work, mark, closed } = card;
   if (mark && !closed) {
-    const twin = mark.of ? cards.find((c) => c.id === mark.of) : undefined;
+    const twin = findCard(cards, mark.of);
     return (
       <div className="board-lead">
         {mark.kind === "built" ? <PackageCheck /> : <Copy />}
@@ -258,7 +328,7 @@ function Lead({ card, cards, sessions, home, now, onOther }: Omit<SheetOf, "sour
           {mark.proof && <p className="dim">{mark.proof}</p>}
           {twin && (
             <p className="dim">
-              The same as “{nameOf(twin)}”. <OtherCard onOther={onOther} />
+              The same as “{nameOf(twin.card)}”{twin.holder !== twin.card && `, which is a part of “${nameOf(twin.holder)}” now`}. <OtherCard onOther={onOther} />
             </p>
           )}
         </div>
@@ -318,7 +388,7 @@ function Lead({ card, cards, sessions, home, now, onOther }: Omit<SheetOf, "sour
           </p>
           {start.reason && <p className="board-told">{sentence(start.reason)}</p>}
           <p className="dim">
-            {start.next} {cards.some((c) => c.id === card.start?.for) && <OtherCard onOther={onOther} />}
+            {start.next} {findCard(cards, card.start?.for) && <OtherCard onOther={onOther} />}
           </p>
         </div>
       </div>
@@ -387,7 +457,7 @@ function EditForm({ card, board, now }: { card: Card; board: BoardWays; now: Dat
             board.drafts.set(card.id, next);
           }}
         />
-        {!(raw && card.notes.length === 1) && <Words notes={card.notes} now={now} />}
+        {card.joined ? <Parts card={card} now={now} /> : !(raw && card.notes.length === 1) && <Words notes={card.notes} now={now} />}
       </div>
       <div className="board-ways">
         <button className="btn primary" type="button" title={keyOf("submit")} disabled={!ready} onClick={save}>
