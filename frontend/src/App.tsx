@@ -71,7 +71,7 @@ import { RoomBar } from "./RoomBar";
 import { beside, finishedMenu, sessionMenu, type SessionCommand } from "./sessionMenu";
 import { setCurrentLook, terminalTheme, type AttachedTerminal, type AttachState, type TerminalLook } from "./terminal";
 import { TopBar } from "./TopBar";
-import { PastPage } from "./PastPage";
+import { PastPage, type FocusPast } from "./PastPage";
 import { PastSessionPage } from "./PastSessionPage";
 import { Transcript } from "./Transcript";
 import { liveIn, treeView } from "./tree";
@@ -276,7 +276,7 @@ export function App() {
   /** The transcript's turns, which take the keys in the terminal's place. */
   const transcriptList = useRef<HTMLDivElement>(null);
   /** Gives the keys to the past sessions on the screen: to the list or to the open one, which say how. */
-  const pastFocus = useRef<() => void>(undefined);
+  const pastFocus = useRef<FocusPast>(undefined);
   const pastShown = past && (past.session ?? "the list");
   const shellsOpen = prefs.ready && shows("shells");
   const shells = useShells({
@@ -899,7 +899,7 @@ export function App() {
         case "search":
           // The scrollback of the shell with the keys; the Board's filter; find in files in the code room; in the agents' room, the terminal's scrollback.
           if (shell !== undefined) return setShellSearch(shell !== null && !shellSearch);
-          if (pastShown) return pastFocus.current?.();
+          if (pastShown) return pastFocus.current?.("filter");
           if (onBoard) return board.root.current?.querySelector<HTMLElement>(".board-filter input")?.focus();
           return inCode ? dispatch({ type: "dialog", dialog: { kind: "find" } }) : dispatch({ type: "search" });
         case "nextWaiting":

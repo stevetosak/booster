@@ -1,13 +1,13 @@
 import { ArrowRight, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CloudDownload, FolderGit2, History, Inbox, RotateCw } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { clockOf } from "./activity";
-import { cameOf } from "./past";
-import { PastMark } from "./PastMark";
 import { useToday } from "./clock";
 import type { AgentsTree, Core, FinishedSession, PastSession, Session, TreeAgent, TreeRepository, WaitingResult } from "./core";
 import { FinishedMark } from "./FinishedMark";
 import { keepFocus, takeKey } from "./input";
 import { sessionState, tabTitle } from "./model";
+import { cameOf } from "./past";
+import { PastMark } from "./PastMark";
 import { SessionNameField } from "./NameField";
 import { OfferLine, type OfferLineProps } from "./OfferLine";
 import { PlaceRows, type PlaceRowsProps } from "./PlaceRows";

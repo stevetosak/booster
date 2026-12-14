@@ -138,8 +138,8 @@ Task and last Section, what it does now, its changes, its model, effort and
 context, and its subagents. pi reports only its state and the files it writes.
 Ctrl+Shift+1 gives the tree the keys (Up, Down, Home and End move, Left and
 Right fold and open a group, Right again goes to its repository, Enter opens,
-Delete takes a finished row away, Esc goes back) and, pressed there,
-folds it. The status bar shows how much of the Claude account's 5-hour and 7-day
+Delete takes a finished row away, P shows or hides the recent
+[past sessions](#past-sessions), Esc goes back) and, pressed there, folds it. The status bar shows how much of the Claude account's 5-hour and 7-day
 limits is used, and each one's reset in its tip.
 
 The Projects view, the next button on the stripe, is the rail of Projects, and
@@ -294,7 +294,7 @@ this document names the keys of Linux.
 | Ctrl+Shift+N | Cmd+Shift+N | Write a note |
 | Ctrl+Enter | Cmd+Enter | Save the note, or the words of a form |
 | Ctrl+, | Cmd+, | Settings, and back |
-| Ctrl+Shift+F | Cmd+Shift+F | Search the scrollback; in the code room, find in files; on the Board, filter it |
+| Ctrl+Shift+F | Cmd+Shift+F | Search the scrollback; in the code room, find in files; on the Board and over the past sessions, the filter |
 | Alt+C, Alt+W, Alt+X | Cmd+Option+C, Cmd+Option+W, Cmd+Option+X | Match case, Words and Regex, in Find in files |
 | Ctrl+Shift+E | Cmd+Shift+E | Recent, and again to move down the list |
 | Shift, Shift | Shift, Shift | Search Everywhere |
@@ -730,7 +730,7 @@ Activity view costs no read of its own. The core joins the starts it saw with
 the closed Sections and Tasks and the moves of the request threads, at most a
 hundred for an Agent from the last fourteen days. kalfa gives only a thread's
 last move, and the session list forgets a session that ended, so the core keeps
-both in `activity.json` in its state folder. An event whose time kalfa does not
+both for that time in `activity.json` in its state folder. An event whose time kalfa does not
 know has only its day, or neither. The sessions whose row stays after their end
 are in that file too.
 
@@ -890,6 +890,36 @@ The feed has the rows as `finished`, each a session with its `finished` (`task`,
 /api/sessions/{id}?whenIdle` takes `finished` in its body, and `DELETE
 /api/finished/{id}` takes a row away.
 
+### Past sessions
+
+booster keeps every agent session that ended, with no limit in time. The clock in
+the header of the Agents tree, or P with the keys in the tree, shows the recent
+ones: at most five workers, orchestrators and request sessions of each Agent, of
+the last three days, under what started them or under Past at the foot of their
+Agent's group. The tree is without them until then, and the window remembers the
+choice.
+
+All past sessions, a row at the top of the tree while they show and a command of
+Search Everywhere, lists every one by the day it ended: with its Agent, its Task
+and what came of it, when it ended and how long it ran, also the main sessions
+and the Operator's own. Words in the filter narrow the list (a name, a Task, a
+result, a branch), and so does an Agent beside it; Past in an Agent's group opens
+the list with that Agent. Down goes from the filter to the rows, and Enter or a
+click opens one: its result, its Task, when it ran and who started it, then its
+transcript, read-only. Esc leads back. The folder of the session may be gone.
+
+Claude Code deletes a transcript after some time (`cleanupPeriodDays` in its
+settings); such a session says so and still shows its Task and its result. One
+that ended before booster kept past sessions says so too, where it is not certain
+which transcript is its own.
+
+`past-sessions.jsonl` in the core's state folder holds them, a line for each
+thing that became known, and no words of a transcript. A booster from before the
+file leaves it alone, and the next start takes over what ended meanwhile. `GET
+/api/past?text=&agent=&limit=` gives the list, where `agent=-` asks for those of
+no Agent, `GET /api/past/<id>` one of them with how its Task was closed, and `GET
+/api/sessions/<id>/transcript` its transcript.
+
 ## The code
 
 | Path | What it holds |
@@ -909,6 +939,7 @@ The feed has the rows as `finished`, each a session with its `finished` (`task`,
 | `internal/notes` | The form of a note as a booster from before the cards keeps it in its file |
 | `internal/feed` | What is open now, the Projects, the sessions in them, the finished ones that keep a row, the cards and the results that wait, pushed at each change |
 | `internal/activity` | What the Activity feed needs and nothing else keeps: the sessions that ended and the moves of the request threads; and which finished sessions keep their row in the Agents tree |
+| `internal/past` | Every session that ended, with its transcript's id, its Task and what came of it, in a file that only grows |
 | `internal/attention` | What the Operator is told, and when |
 | `internal/results` | The results of the kalfa Agents' work that no session took and that wait for the Operator's next prompt, and which session gets a result |
 | `internal/desktop` | The desktop notifications, over D-Bus; none on macOS yet |
@@ -917,7 +948,7 @@ The feed has the rows as `finished`, each a session with its `finished` (`task`,
 | `internal/keeper` | Starts the main session of a kalfa Agent that the Operator opens, and starts it again when its program ends by itself |
 | `internal/agentstate` | An agent's state, from its reports, its title or program status, and the Operator's Esc; its activity (turns begun, the last thing it did) |
 | `internal/agentwork` | What an agent's work shows beside its state: its model and context, its subagents, the files it wrote, and the account's limits |
-| `internal/transcript` | What the agents said and were told, read and searched in the transcripts that Claude Code and pi keep |
+| `internal/transcript` | What the agents said and were told, read and searched in the transcripts that Claude Code and pi keep; which one is that of an old session |
 | `internal/agents` | What makes the agents report: Claude Code's hooks and the tap in front of its status line, pi's extension |
 | `internal/priority` | The lower priority of what booster starts for an agent |
 | `internal/shellenv` | The login shell's environment, for a core the desktop started |

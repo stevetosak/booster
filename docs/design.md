@@ -1,6 +1,6 @@
 ---
 title: "booster: the design of the window"
-description: "The places of booster's full window (the Board of cards, the Overview of every Project, the agents' room and the code room, and Settings), the Agents tree, the cards and their Board, the views in slots, what the agents wrote, how an agent asks for attention, the look and its themes, settings and plugins, the keys, and what the core needs for it."
+description: "The places of booster's full window (the Board of cards, the Overview of every Project, the agents' room and the code room, and Settings), the Agents tree, the past sessions, the cards and their Board, the views in slots, what the agents wrote, how an agent asks for attention, the look and its themes, settings and plugins, the keys, and what the core needs for it."
 type: design
 status: active
 topics: [ide, ui]
@@ -452,6 +452,67 @@ the Agents apart: a rule between them, and a panel round each. For the spine:
 one line at the group's left edge, a file tree's connectors (they cut the names
 at 300 px), and a bracket round the group. A graph of the Agents and their
 threads comes later, as a place on the Overview.
+
+## The past sessions
+
+A session that ended is kept, so the Operator can see later what a worker did.
+Two ways lead to one. A button in the tree's header, or P with the keys in the
+tree, shows the **recent** ones where they belong; **All past sessions**, a row
+that comes with them under the Overview, opens the list of every one. Both are
+also in Search Everywhere. The tree does not show them at first and is then as
+high as before. The window remembers the switch beside which groups are folded,
+and not in the settings file, which an older booster would refuse for a key that
+it does not know.
+
+In the tree a past session stands under the orchestrator, the thread or the
+session of the Operator's own that started it, while that has a place there.
+The others come last in their Agent's group, under a small heading **Past** that
+says how many there are in all and leads to them in the list. A row is like a
+finished one and quieter: how the Task was closed (a check, or a cross where its
+Done when did not hold), the name, one line on what came of it, and the time.
+
+Recent is at most five for each Agent and none older than three days. The number
+is for the busy Agent, which can end dozens of workers in a day, and the time
+for the one at rest, whose old work would fill its group for weeks. With ten
+Agents, six of them with past work, the tree goes from 804 px to 1592 px; seven
+days make it 1688 px, and three rows instead of five 1424 px, too few to see one
+piece of work with its parts. The tree has workers, orchestrators and request
+sessions. A main session and the Operator's own say little in one line of a tree
+that is about work given away, so these are only in the list, which the count
+beside **Past** includes.
+
+Three forms were drawn in the window with the same tree, five rows and seven
+days. Two were lower than the chosen one (1688 px) and rejected all the same:
+past rows on the spine itself, right after the live workers (1624 px), where
+five old rows stand between the main session and its orchestrators, and the line
+that shows who started what runs through sessions whose starter is gone; and one
+group for all Agents at the foot of the tree (1536 px), where each row has to
+name its Agent, which cuts its own name, and which is below the fold just when
+the tree is full.
+
+The list covers the main area, and the views beside it stay. It is no place of
+its own that the window could open on or that has a layout: an older booster
+would not know it, and the Operator only looks and goes back. Esc leads back one
+step, from a session to its row in the list and from the list to what it
+covered; any other place takes it away. The list has every session, the last
+ended first, under the day it ended. A filter takes words of the name, the Task,
+the result, the branch or the folder, and the Agents stand beside it, each with
+how many the words find. The core finds and counts, and the window gets a
+hundred rows at a time, since there are thousands after a year. A shell is no
+agent, so it is in neither.
+
+A past session opens read-only: first the short answer (the result, what was
+done, the Task with its Done when, when it ran and for how long, who started it,
+and its checkout, also when that is gone), then its
+[transcript](#what-the-agents-wrote). Rejected: the transcript alone with the
+Task in a card, since the result is what the Operator mostly came for; and its
+row in the tree as a tab of the session's room, since nothing runs there.
+
+kalfa names the Task of a session that had no branch, and the branch, after
+which kalfa also names the worktree, tells a worker's. What came of it is how
+that Task was closed, so it is shown for a worker and an orchestrator only.
+Where the transcript is the session's own only by a guess, or Claude Code has
+deleted it, the window says so and shows none.
 
 ## The Activity feed
 
@@ -974,14 +1035,15 @@ agents at work the numbers would jump between them. A folder that holds a
 written file is not dimmed, so a folded one still leads to it. The order is
 that of each file's first write, and a file that is gone leaves it.
 
-What an agent said is in its transcript, which Search Everywhere's Output
-finds. The transcript takes the terminal's place in the session's room, at the
-hit and as it was when it opened, until Esc or another session, room or place.
-It holds the Operator's prompts and the agent's texts with the tools it used;
-its thinking, the tools' output and the agent program's own messages are left
-out, since they are most of the file and nobody said them. Transcripts can hold
-private text, so the core reads one only for a session it has, keeps no copy
-or index, and the page draws it as text.
+What an agent said is in its transcript, which Search Everywhere's Output finds.
+The transcript takes the terminal's place in the session's room, at the hit and
+as it was when it opened, until Esc or another session, room or place. That of a
+session that ended shows with [its Task](#the-past-sessions). It holds the
+Operator's prompts and the agent's texts with the tools it used; its thinking,
+the tools' output and the agent program's own messages are left out, since they
+are most of the file and nobody said them. Transcripts can hold private text, so
+the core reads one only for a session it has, keeps no copy or index, and the
+page draws it as text.
 
 Rejected: a view of its own, and Changes sorted by time.
 
@@ -1134,14 +1196,14 @@ Cmd where Linux has Ctrl (decision 41 in [plan.md](plan.md)); the
 | Ctrl+Shift+D | deliver the waiting prompt now, the text in the input kept |
 | Ctrl+Shift+N | write a note (Ctrl+Enter saves, Esc keeps the draft) |
 | Ctrl+Shift+E | Recent; again moves down the list |
-| Ctrl+Shift+F | search here: the scrollback in a terminal, find in files in the code room, the filter on the Board |
+| Ctrl+Shift+F | search here: the scrollback in a terminal, find in files in the code room, the filter on the Board and over the past sessions |
 | Ctrl+Shift+Y | ask about the selected code |
 | Ctrl+Shift+1 to 5 | the views Agents, Files, Changes, Activity and Cards |
 | Ctrl+Shift+` | Shells |
 | Ctrl+, | Settings, GNOME's key for Preferences |
 | Ctrl+Shift+C, Ctrl+Shift+V | copy and paste in a terminal |
 | Shift Shift | Search Everywhere |
-| Esc | close the overlay or the menu, then leave a transcript or Settings; outside a terminal, back to the main session |
+| Esc | close the overlay or the menu, then leave a transcript, the past sessions or Settings; outside a terminal, back to the main session |
 | Alt+Shift+Up, Alt+Shift+Down | move the focused rail row |
 
 | Keys, on the Board | Command |
@@ -1248,6 +1310,15 @@ Elsewhere under a new name. New in the core:
 - for the Activity feed: one list of events per Agent, joined from the
   sessions' states and starts, which the core sees itself, and kalfa's
   Sections, Tasks and threads; pull requests come later, from GitHub;
+- for the past sessions: each session that ended, with the id of the agent's own
+  session, which names its transcript, its Task and how that was closed, in a file
+  that only grows (`past-sessions.jsonl`). The log of the Activity feed keeps its
+  fourteen days and its form, so an older booster still reads the folder, and each
+  start takes over what that log has and the file has not, also from an older
+  booster that ran in between. Of a session from before the file the transcript
+  is the one that began in its folder within its first seconds, if there is
+  exactly one. The list (`GET /api/past`), one with how its Task was closed
+  (`/api/past/<id>`), and the recent ones with the tree (`?past=1`);
 - for Shells: one shell per checkout, kept across a restart of the window and
   apart from the Agent sessions (`perCheckout` in `POST /api/sessions` answers
   the one that runs there, else starts it);

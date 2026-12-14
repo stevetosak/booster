@@ -7,11 +7,14 @@ import { plural } from "./overview";
 import { cameOf, clockTime, daysOf, ranFor, whoseOf, type PastAt } from "./past";
 import { PastMark } from "./PastMark";
 
+/** Gives the keys to the past sessions: to their filter where that is asked for, else to where they were. */
+export type FocusPast = ((to?: "filter") => void) | undefined;
+
 interface Props {
   core: Pick<Core, "pastSessions">;
   at: PastAt;
   /** Takes how the list gets the keys: in the row that was open last, else in the filter. */
-  focus: MutableRefObject<(() => void) | undefined>;
+  focus: MutableRefObject<FocusPast>;
   /** It changes when a session ends, and the list is read again. */
   live: string;
   onNarrow(to: Partial<Pick<PastAt, "text" | "agent">>): void;
@@ -38,6 +41,8 @@ export function PastPage({ core, at, focus, live, onNarrow, onOpen, onLeave }: P
   const root = useRef<HTMLElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const opened = useRef("");
+  /** How many rows there were when the Operator asked for more. */
+  const had = useRef(0);
   const today = useToday();
 
   useEffect(() => {
@@ -61,8 +66,14 @@ export function PastPage({ core, at, focus, live, onNarrow, onOpen, onLeave }: P
 
   const open = at.session !== null;
   useEffect(() => {
-    if (!open) focus.current = () => (root.current?.querySelector<HTMLElement>(`[data-past="${opened.current}"]`) ?? field.current)?.focus();
+    if (!open) focus.current = (to) => ((to !== "filter" && root.current?.querySelector<HTMLElement>(`[data-past="${opened.current}"]`)) || field.current)?.focus();
   }, [focus, open]);
+
+  // The keys go on at the first of the new rows, where the button was.
+  useEffect(() => {
+    if (had.current) root.current?.querySelectorAll<HTMLElement>("[data-past]")[had.current]?.focus({ preventScroll: true });
+    had.current = 0;
+  }, [found]);
 
   const narrow = (to: Parameters<typeof onNarrow>[0]) => {
     setLimit(pageOf);
@@ -154,7 +165,10 @@ export function PastPage({ core, at, focus, live, onNarrow, onOpen, onLeave }: P
             </section>
           ))}
         {found && found.found > found.sessions.length && (
-          <button className="btn more" type="button" data-past onClick={() => setLimit(limit + pageOf)}>
+          <button className="btn more" type="button" data-past onClick={() => {
+              had.current = found.sessions.length;
+              setLimit(limit + pageOf);
+            }}>
             {Math.min(pageOf, found.found - found.sessions.length)} more of {plural(found.found, "session", "sessions")}
           </button>
         )}

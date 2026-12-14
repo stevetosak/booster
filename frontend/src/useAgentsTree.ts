@@ -25,6 +25,9 @@ export function useAgentsTree(core: Core, on: boolean, connected: boolean, feed:
   const [state, setState] = useState<{ tree: AgentsTree | null; error: string }>({ tree: null, error: "" });
   const last = useRef("");
   const sessions = useRef(feed?.sessions ?? []);
+  /** What is asked for now: an answer that comes after the switch says what the tree does not show any more. */
+  const wanted = useRef(past);
+  wanted.current = past;
   /** When kalfa was read for the tree, and when an agent last changed its state, with the states then. */
   const times = useRef({ readAt: 0, movedAt: 0, moves: "" });
   useEffect(() => {
@@ -37,6 +40,7 @@ export function useAgentsTree(core: Core, on: boolean, connected: boolean, feed:
     (refresh: boolean) => {
       core.agents(refresh, past).then(
         (tree) => {
+          if (wanted.current !== past) return;
           times.current.readAt = Date.parse(tree.readAt);
           const says = JSON.stringify({ ...tree, readAt: "" });
           if (says === last.current) return;

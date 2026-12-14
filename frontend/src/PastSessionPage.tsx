@@ -6,13 +6,14 @@ import { CoreError, type Core, type PastDetail, type TranscriptTurn } from "./co
 import { keepFocus } from "./input";
 import { shortDir } from "./model";
 import { noTranscript, ranAt, ranFor, starterText, whoseOf } from "./past";
+import type { FocusPast } from "./PastPage";
 import { Turns } from "./Transcript";
 
 interface Props {
   core: Pick<Core, "pastSession" | "transcript">;
   id: string;
   /** Takes how the page gets the keys: in the part that scrolls. */
-  focus: MutableRefObject<(() => void) | undefined>;
+  focus: MutableRefObject<FocusPast>;
   home: string;
   /** Goes back to the list, or with none to what was on the screen. */
   onBack(): void;
