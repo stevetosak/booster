@@ -159,6 +159,24 @@ function countOf(main: Session | undefined, others: Session[]): Count | null {
   return others.length > 0 ? { kind: "idle", text: `${others.length} idle` } : null;
 }
 
+/** What an Agent says in the place of the main session that it has not. */
+export interface NoMain {
+  /** In full, as the header with sessions under it and the card say it. */
+  says: string;
+  /** At the end of a header that is one line; "" where nothing is out of the ordinary. */
+  word: string;
+  /** What a click on the header does about it. */
+  click?: string;
+}
+
+/** offered: its repository is not on this machine; starts: the session is on its way. */
+export function noMain(agent: TreeAgent, { offered, starts }: { offered: boolean; starts: boolean }): NoMain {
+  if (!agent.store) return { says: "no store, so no main session", word: "no store" };
+  if (offered) return { says: "its repository is not here", word: "not here", click: "a click adds or clones it" };
+  if (starts) return { says: "its main session starts", word: "starts" };
+  return { says: "no main session runs", word: "", click: "a click starts one" };
+}
+
 /** The thread waits for the Operator's release. */
 export const isHeld = (t: TreeThread) => t.waits === "operator";
 
@@ -328,6 +346,9 @@ export function ageOf(iso: string, now = new Date()): string {
 export function repositoryName(r: TreeRepository): string {
   return r.project ?? r.key.slice(r.key.lastIndexOf("/") + 1);
 }
+
+/** The repository of an Agent that has one only: its place is in the header, and a group with more ends with a line of them. */
+export const onlyRepository = (agent: TreeAgent): TreeRepository | undefined => (agent.repositories.length === 1 ? agent.repositories[0] : undefined);
 
 /** How many repositories a group names before it counts the rest. */
 const repositoriesShown = 3;

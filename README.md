@@ -95,8 +95,8 @@ Project.
 
 On the left the Agents tree (Ctrl+Shift+1) has one group for each kalfa Agent.
 Its header is the Agent's main session, with the count of its sessions that
-wait, work or are idle. Where no main session runs the header says so, and a
-click on it starts one ([below](#main-sessions)). A line runs from there through
+wait, work or are idle. An Agent where nothing runs is one grey line, and a click
+on it starts its main session ([below](#main-sessions)). A line runs through
 the sessions it started and branches off to each orchestrator, with its workers
 and a line for each request thread it sent, to each request thread the Agent
 received, with that thread's workers, and to Yours, the sessions the Operator
@@ -104,7 +104,7 @@ started. A row names its repository when that is not the Agent's store, and a
 worker or an orchestrator that closed its Task dims. One that finished and
 ended keeps its row, with a check, what came of it and when, until the Operator
 has seen its result ([below](#finished-sessions)). An Agent has one Project,
-the repository that is its store; the foot names it, and a click there opens its
+the repository that is its store; the mark at its header's end opens the
 main checkout in the code room. Folders follows, folded at first, with the
 sessions no Agent owns. A click on a row opens its session and leaves the keys
 where they are; a click on a thread, also on a sent one, goes to the session on
@@ -119,8 +119,8 @@ says the rest, on hover and on focus: who started the session, its checkout, its
 Task and last Section, what it does now, its changes, its model, effort and
 context, and its subagents. pi reports only its state and the files it writes.
 Ctrl+Shift+1 gives the tree the keys (Up, Down, Home and End move, Left and
-Right fold and open a group, Enter opens, Delete takes a finished row away, Esc
-goes back) and, pressed there,
+Right fold and open a group, Right again goes to its repository, Enter opens,
+Delete takes a finished row away, Esc goes back) and, pressed there,
 folds it. The status bar shows how much of the Claude account's 5-hour and 7-day
 limits is used, and each one's reset in its tip.
 

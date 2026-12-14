@@ -161,7 +161,7 @@ The selected Agent fills the window with one of two rooms, one key apart:
 - The **code room** shows open files as tabs and the editor with its
   breadcrumb, for the checkout of the session on the screen; a picker before
   the tabs lists every checkout of the Agent's repository, and the
-  repository's name in the tree opens its main checkout here. Files, Changes
+  repository's mark or name in the tree opens its main checkout here. Files, Changes
   and the shell are of the picked checkout, until the room switch goes back to
   the session, which a pick leaves as it is. Files and
   Changes are its views. Changes runs from where
@@ -269,11 +269,16 @@ of those that wait. Before it stands an inbox mark while a result waits that the
 Operator has not seen, with the number of more than one.
 
 An Agent has a main session from when the Operator opens the Agent until they
-close it. Before that its header has a hollow mark and the words "no main
-session runs" in the faint grey of things that are off, and a click starts one
-and shows it; so does the row of its Project in Switch Project. Where the
-Agent's repository is not on this machine the header says that and leads to [its
-offer](#the-places), since no session could start. The Projects view, the
+close it. Before that the Agent is one line, its name in the grey of things that
+are off, and a click starts the session and shows it; so does the row of its
+Project in Switch Project. The card beside that line says what the line stands
+for: no main session runs, what a click does about it, and what the Agent owns.
+A word at the line's end names only what is out of the ordinary: that the
+session starts now, that the Agent has no store, or that its repository is not
+on this machine. In that last case the header leads to [its offer](#the-places),
+since no session could start. Where other sessions run and no main one does, the
+second line stays, with a hollow mark where their spine begins and "no main
+session runs" beside it. The Projects view, the
 Overview and Search Everywhere start none, so a look at a Project's code costs
 no agent. What was opened stays: a main session that ends by itself starts
 again, and a restart of the core brings back the ones that were open, also one
@@ -289,10 +294,11 @@ Under the header come the workers that the main session started, then the
 Agent's orchestrators, then each request thread the Agent received, as one small
 heading (who asked, and what) over the workers that its request session started;
 a click on the heading goes to that request session. The sessions the Operator
-started themselves sit under **Yours**. The group ends with the Agent's
-repository, a way into the code room. A thread shows only under the Agent that
-received it, with one exception below, and a running subagent only in its
-session's card.
+started themselves sit under **Yours**. The Agent's repository, a way into the
+code room, is a small mark at the end of the header; an Agent with several has
+their names on one line at the group's foot instead. A thread shows only under
+the Agent that received it, with one exception below, and a running subagent
+only in its session's card.
 
 An **orchestrator** holds one piece of work with several parts together: workers
 of its own Agent, and requests to others. Its row is a heading of its own,
@@ -333,20 +339,42 @@ the marks from the main session down, and an orchestrator, a thread and Yours
 branch off at their heading, so the line itself shows who started what. An
 orchestrator's branch runs on from its own mark, and a thread it sent leaves
 that branch with an arrow. The session on the screen has a magenta ring round
-its mark. The groups stand 24 px apart with no rule or box. The Agent's name is
-15 px, a session 13 px, and headings and repositories 12 px; the marks centre on
-one line and every text starts at one edge, 14 px to the right of it, whatever
-the size of the mark; a branch moves both 16 px in. Left of the Agent's name
-stands the [mark](#project-marks) of its Project, in the space of the arrow
-that folds the group, so no row is higher for it; the arrow takes the place on
-hover and under the keys. An Agent whose store is no Project here has only the
-arrow. Folders starts folded, since its count says enough until a session there
-waits.
+its mark. The Agent's name is 15 px, a session 13 px, and headings and
+repositories 12 px; the marks centre on one line and every text starts at one
+edge, 14 px to the right of it, whatever the size of the mark; a branch moves
+both 16 px in. Left of the Agent's name stands the [mark](#project-marks) of its
+Project, in the space of the arrow that folds the group, so no row is higher for
+it; the arrow takes the place on hover and under the keys, where there is
+something to fold. An Agent whose store is no Project here has only the arrow.
+Folders starts folded, since its count says enough until a session there waits.
+
+The tree is dense, so that ten Agents need little scrolling. A header with a
+main session is 46 px high, one line for the name and one for what the session
+does, and an Agent with no session at all is one line of 26 px. A session's row
+and a heading are 24 px, and nothing that takes a click is lower than 22 px.
+What tells one Agent from the next is the weight of the header and its mark in
+colour, with no rule or box, and space only where rows end: 14 px after a group
+with rows, 8 px before one, and 4 px between the others, which read as a list.
+The heights stand once, at the top of the tree's styles, because the spine, the
+ring and the arrow are placed by them.
+
+At first the groups stood 24 px apart, each with a header of 52 px and a line
+for its repository, so an Agent where nothing ran took 104 px to say two things.
+Three ways were drawn in the window with one tree of ten Agents, three of them
+at work: 1469 px high before, 788 px now. Rejected: the same parts with less
+space (1177 px), where a quiet Agent still has three lines; and the main session
+beside the Agent's name on one line (716 px), which cuts its title, the one text
+that says what the Agent does, to two words. The repository's mark shows also
+without the pointer, since a control that appears in an empty place hides a way
+that was in sight before, and it has a place of its own, so that no click on the
+count meets it.
 
 The tree takes the keys as a JetBrains tool window does: Ctrl+Shift+1 opens it
 on the row of the session on the screen, and pressed again there it folds and
-gives the keys back. A click does not take them, so the Operator types on in
-the session a click opened. The Projects view has no key of its own.
+gives the keys back. On a header Left folds the group and Right opens it, and
+Right once more goes to the mark of the repository, so a quiet Agent is one stop
+on the way down. A click does not take the keys, so the Operator types on in the
+session a click opened. The Projects view has no key of its own.
 
 A thread that waits for the Operator's release says so in amber, and its card
 has the command that releases it. Nothing guesses at a question in an agent's

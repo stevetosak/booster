@@ -5,7 +5,7 @@ import type { AgentsTree, Core, FinishedSession, Offer, Session, WaitingResult }
 import { agent, finished, result, session, shell, tree as shown } from "./fixtures";
 import type { FrameOf } from "./Slots";
 import { ProjectMarks } from "./ProjectMark";
-import { treeView } from "./tree";
+import { noMain, treeView } from "./tree";
 import { TreeCard, type CardOf } from "./TreeCard";
 
 const frame: FrameOf = { side: "left", onFold() {}, onMove() {} } as unknown as FrameOf;
@@ -46,33 +46,78 @@ describe("the Agents tree", () => {
   test("a group: its header with its main session, the workers, the threads, Yours, the repositories", () => {
     const text = says(html(tree));
     expect(text.slice(text.indexOf("infra"), text.indexOf("finki"))).toEqual(["infra", "1 waits", "Mail reports", "DMARC reports", "work", "raise the limit", "Yours", "Old grafana", "doma", "infra", "charts"]);
-    expect(text).toContain("no store, so no main session");
+    expect(text.slice(text.indexOf("finki"), text.indexOf("Folders"))).toEqual(["finki", "no store"]);
     expect(text.slice(text.indexOf("Folders"))).toEqual(["Folders", "1 idle", "Draft", "x", "a thread file is bad", "Read again"]);
   });
 
   test("the header of an Agent with no main session says that none runs, and that a click starts one", () => {
     const none = live.filter((s) => s.id !== "m");
     const head = (opening: string[]) => {
-      const h = html(tree, [], null, "", { live: none, opening });
-      const text = says(h);
-      return { says: text[text.indexOf("infra") + 2], tips: h.match(/Start infra[^"]*/g) };
+      const text = says(html(tree, [], null, "", { live: none, opening }));
+      return text[text.indexOf("infra") + 2];
     };
-    expect(head([])).toEqual({ says: "no main session runs", tips: ["Start infra&#x27;s main session"] }); // finki has no store, so it can have none
-    expect(head(["infra"])).toEqual({ says: "its main session starts", tips: null });
-    expect(html(tree)).not.toContain("Start infra");
+    expect(head([])).toBe("no main session runs");
+    expect(head(["infra"])).toBe("its main session starts");
+    const card = (agent: AgentsTree["agents"][number], of: Parameters<typeof noMain>[1]) =>
+      says(renderToStaticMarkup(<TreeCard id="c" of={{ agent, none: noMain(agent, of) }} at={{} as HTMLElement} core={core} tree={tree} live={none} results={[]} home="/home/me" />)).join(" ");
+    expect(card(tree.agents[0], { offered: false, starts: false })).toBe("infra Agent Main no main session runs ; a click starts one Owns infra, charts ; live systems: kluster");
+    expect(card(tree.agents[0], { offered: true, starts: false })).toContain("its repository is not here ; a click adds or clones it");
+    expect(card(tree.agents[0], { offered: false, starts: true })).toContain("Main its main session starts Owns");
+    expect(card(tree.agents[1], { offered: false, starts: false })).toContain("Main no store, so no main session Owns no repository");
+  });
+
+  describe("an Agent with no session at all", () => {
+    const group = (a: AgentsTree["agents"][number], more: More = {}, folded: string[] = []) => /<section class="ag-group[^]*?<\/section>/.exec(html(shown([a]), folded, null, "", { live: [], ...more }))![0];
+    /** What a screen reader gets and the eye does not. */
+    const hidden = (h: string) => [...h.matchAll(/class="visually-hidden">([^<]*)/g)].map((m) => m[1]);
+
+    test("is one line: its name, with a word only for what is out of the ordinary", () => {
+      const h = group(agent("quay"));
+      expect(says(h)).toEqual(["quay"]);
+      expect(hidden(h)).toEqual(["no main session runs"]);
+      expect(h).toContain('data-card="a:quay"');
+      expect(says(group(agent("quay"), { opening: ["quay"] }))).toEqual(["quay", "starts"]);
+      expect(says(group(agent("quay"), { results: [result("a@quay")] }))).toEqual(["quay"]);
+      expect(hidden(group(agent("quay"), { results: [result("a@quay")] }))).toEqual(["no main session runs", "1 result waits"]);
+    });
+
+    test("has nothing to fold, unless it names several repositories", () => {
+      expect(group(agent("quay"))).not.toMatch(/aria-expanded|gfold/);
+      const two = agent("quay", { repositories: [...agent("quay").repositories, { key: "h/o/pier", project: "pier", dir: "/p/pier" }] });
+      expect(says(group(two))).toEqual(["quay", "quay", "pier"]);
+      expect(group(two)).toMatch(/aria-expanded="true"[^]*gfold/);
+      expect(says(group(two, {}, ["quay"]))).toEqual(["quay"]);
+    });
+
+    test("says more on a second line once a session stands under it", () => {
+      const y = session("y@quay:idle");
+      const h = group(agent("quay", { yours: [{ id: "y", started: [] }] }), { live: [{ ...y, title: "Ports" }] });
+      expect(says(h)).toEqual(["quay", "1 idle", "no main session runs", "Yours", "Ports"]);
+      expect(h).toMatch(/class="state off"/);
+    });
+  });
+
+  test("the one repository of an Agent is a button in its header, and several are the group's last line", () => {
+    const h = html(shown([agent("quay"), tree.agents[0]]));
+    expect(h.match(/class="grepo"[^>]*/g)).toEqual([expect.stringContaining('title="Open quay in the code room" aria-label="Open quay in the code room"')]);
+    expect([...h.matchAll(/class="rp"[^>]*>([^<]*)/g)].map((m) => m[1])).toEqual(["infra", "charts"]);
+    const bad = html(shown([agent("quay", { repositories: [{ key: "h/o/quay" }] })]));
+    expect(bad).toMatch(/class="grepo"[^>]*disabled="" title="h\/o\/quay is not a Project in booster"/);
   });
 
   test("a repository that is no Project here leads to its offer, and so does the header of an Agent whose store is one", () => {
     const away = agent("harbour", { repositories: [{ key: "h/o/harbour" }] });
     const offers: Offer[] = [{ key: "h/o/harbour", agents: ["harbour"] }];
     const offered = html(shown([away]), [], null, "", { offers });
-    expect(says(offered)).toContain("its repository is not here");
-    expect(offered).toContain('title="Add or clone h/o/harbour"');
-    expect(offered).toMatch(/class="rp offered"[^>]*title="h\/o\/harbour is not here: add or clone it"/);
+    expect(says(offered)).toContain("not here");
+    expect(offered).toMatch(/class="visually-hidden">its repository is not here</);
+    expect(offered).toMatch(/class="grepo offered"[^>]*title="h\/o\/harbour is not here: add or clone it"/);
+    const several = html(shown([{ ...away, repositories: [...away.repositories, { key: "h/o/pier" }] }]), [], null, "", { offers });
+    expect(several).toMatch(/class="rp offered"[^>]*title="h\/o\/harbour is not here: add or clone it"/);
     expect(says(offered)).toContain("1 repository is not here");
     const none = html(shown([away]));
-    expect(says(none)).toContain("no main session runs");
-    expect(none).toMatch(/class="rp"[^>]*disabled="" title="h\/o\/harbour is not a Project in booster"/);
+    expect(none).toContain("no main session runs");
+    expect(none).toMatch(/class="grepo"[^>]*disabled="" title="h\/o\/harbour is not a Project in booster"/);
     expect(none).not.toContain("not here");
   });
 
