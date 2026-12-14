@@ -68,11 +68,24 @@ type Wait struct {
 type Starts struct {
 	Given map[string]Given
 	Waits map[string]Wait
+	// Machine is the name of this one: what became of a card that got its yes on
+	// another one is known there alone.
+	Machine string
+	// Unsure says that not every card can be read now, so that one that is not
+	// there may come again.
+	Unsure bool
 }
 
 func (s Starts) clone() Starts {
-	return Starts{Given: maps.Clone(s.Given), Waits: maps.Clone(s.Waits)}
+	s.Given, s.Waits = maps.Clone(s.Given), maps.Clone(s.Waits)
+	return s
 }
+
+// Here says that a card of Ready got its yes on this machine, which starts it.
+func (s Starts) Here(c Card) bool { return c.ReadyOn == s.Machine }
+
+// Elsewhere says that a card got its yes on another machine.
+func (s Starts) Elsewhere(c Card) bool { return c.ReadyOn != "" && !s.Here(c) }
 
 // WaitsOn says whether a card waits for another one now.
 func (s Starts) WaitsOn(id string) (Wait, bool) {
@@ -93,7 +106,7 @@ func (s *state) startable(id string) (*Card, error) {
 func (s *state) dropWaits() {
 	maps.DeleteFunc(s.starts.Waits, func(id string, _ Wait) bool {
 		_, err := s.startable(id)
-		return err != nil
+		return err != nil && !(s.unsure && errors.Is(err, ErrNotFound))
 	})
 }
 
@@ -113,7 +126,9 @@ func (s *state) moveWaits(from []string, to string) {
 func (s *Store) Board() ([]Card, Starts) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.state.listed(), s.state.starts.clone()
+	starts := s.state.starts.clone()
+	starts.Machine, starts.Unsure = s.state.machine, s.state.unsure
+	return s.state.listed(), starts
 }
 
 // Give writes down that a session is to get a card, before it does. It is refused
@@ -128,10 +143,10 @@ func (s *Store) Give(id string, yes time.Time, to Session) (Given, error) {
 		if _, given := st.starts.Given[id]; given {
 			return ErrOnItsWay
 		}
-		if _, waits := st.starts.WaitsOn(id); waits || c.Approved == nil || !c.Approved.Equal(yes) {
+		if _, waits := st.starts.WaitsOn(id); waits || c.ReadyOn != st.machine || c.Approved == nil || !c.Approved.Equal(yes) {
 			return ErrNotReady
 		}
-		g = Given{Session: to, Project: c.Project, Yes: yes, At: s.now(), State: Sending}
+		g = Given{Session: to, Project: c.Project, Yes: yes, At: s.clock(), State: Sending}
 		if st.starts.Given == nil {
 			st.starts.Given = map[string]Given{}
 		}
@@ -169,12 +184,15 @@ func (s *Store) Ungive(id string, g Given) error {
 }
 
 // GiveAgain has a card of Ready given again that a session had, or that waits for
-// another one. It gives the wait that this ends, if there was one.
+// another one. One that got its yes on another machine starts here from then on. It
+// gives the wait that this ends, if there was one.
 func (s *Store) GiveAgain(id string) (c Card, ended *Wait, err error) {
 	c, err = s.changeOne(id, func(st *state) error {
-		if _, err := st.startable(id); err != nil {
+		c, err := st.startable(id)
+		if err != nil {
 			return err
 		}
+		c.ReadyOn = st.machine
 		if g, ok := st.starts.Given[id]; ok && g.State != Taken {
 			return fmt.Errorf("%w: it waits for its turn in the session %s", ErrOnItsWay, g.Session.ID)
 		}
@@ -216,7 +234,7 @@ func (s *Store) Wait(id, other, reason string) (Card, error) {
 		if st.starts.Waits == nil {
 			st.starts.Waits = map[string]Wait{}
 		}
-		st.starts.Waits[id] = Wait{For: other, Reason: reason, Since: s.now()}
+		st.starts.Waits[id] = Wait{For: other, Reason: reason, Since: s.clock()}
 		return nil
 	})
 }

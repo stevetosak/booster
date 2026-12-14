@@ -74,7 +74,7 @@ func newWorld(t *testing.T) *world {
 		{Project: project.Project{Name: "ledger", Dir: "/src/ledger"}, Worktrees: []project.Worktree{tree("/src/ledger", "main")}},
 	}}
 	w.dir = t.TempDir()
-	store := cards.New(w.dir, nil)
+	store := cards.New(w.dir, nil, nil)
 	if err := store.Load(); err != nil {
 		t.Fatal(err)
 	}

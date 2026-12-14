@@ -2,8 +2,10 @@ package cards
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"net/url"
 	"reflect"
 	"slices"
@@ -11,69 +13,131 @@ import (
 	"sync"
 	"time"
 
-	"github.com/stevetosak/booster/internal/jsonfile"
+	"github.com/stevetosak/booster/internal/watch"
 )
 
-// archiveEvery is how often the cards that are due go to the archive with no
-// other change.
-const archiveEvery = time.Hour
+const (
+	// lookEvery is how often the store looks at the folders with no sign of a
+	// change: a watch can miss one, and cards leave Done by the clock.
+	lookEvery = time.Minute
+	// askWait is the longest wait for the answer to where the cards lie.
+	askWait = 5 * time.Second
+	// askAgain is how long after an answer that failed, or that told of a problem,
+	// the next one is asked for: twice as long after each more, up to askAtMost.
+	askAgain  = time.Minute
+	askAtMost = time.Hour
+	// tries is how often a change begins anew that met one from outside.
+	tries = 5
+)
 
 // Store holds the cards and writes each change to the disk at once.
 type Store struct {
-	disk     disk
+	places   Places // nil: the cards lie in the state folder
 	onChange func()
 	now      func() time.Time
+	wake     chan struct{}
 
 	sending sync.Mutex // one send at a time, so that a card goes out once
+
+	// writing is held by one change at a time, with the disk and what follows.
+	writing sync.Mutex
+	disk    disk
+	asked   asked
+	known   state // what the files say, as the disk knows them now
 
 	mu    sync.Mutex
 	state state
 }
 
-// New is the store of the cards in the folder dir, with none until Load.
-// onChange runs after each change; it must not block.
-func New(dir string, onChange func()) *Store {
+// asked is the last time that the store asked where the cards lie.
+type asked struct {
+	version string // of the Projects then
+	failed  error
+	bad     int // the answers in a row that failed or told of a problem
+	at      time.Time
+	says    []string // kalfa's, for the Operator
+}
+
+// New is the store of the cards of an instance with the state folder dir, with
+// none until Load. places says where the cards lie; with nil they lie in the state
+// folder. onChange runs after each change; it must not block.
+func New(dir string, places Places, onChange func()) *Store {
 	if onChange == nil {
 		onChange = func() {}
 	}
-	return &Store{disk: disk{dir: dir, write: jsonfile.WriteDurable}, onChange: onChange, now: time.Now}
+	s := &Store{places: places, onChange: onChange, now: time.Now, wake: make(chan struct{}, 1), disk: newDisk(dir)}
+	s.known.where = where{own: s.disk.own()}
+	s.state = s.known
+	return s
 }
 
-// Load reads the cards, and takes in the notes that an older booster wrote in
-// the same folder. It writes, so the caller must be the only core of the
-// folder.
+// clock is the time as a file keeps it.
+func (s *Store) clock() time.Time { return s.now().Round(0) }
+
+// Load reads the cards, and takes in what an older booster keeps in the same
+// folder. It writes, so the caller must be the only core of the folder.
 func (s *Store) Load() error {
-	kept, err := s.disk.load()
+	s.writing.Lock()
+	err := s.disk.load()
+	if err == nil && s.disk.here.Layout != nil {
+		s.known.where.Layout = *s.disk.here.Layout
+	}
+	old := older{}
+	if err == nil {
+		old, err = s.disk.older()
+	}
+	s.writing.Unlock()
 	if err != nil {
 		return err
 	}
-	older, err := s.disk.olderNotes()
-	if err != nil {
-		return err
-	}
-	s.mu.Lock()
-	s.state = kept
-	s.mu.Unlock()
-	return s.change(func(st *state) error {
-		if n := st.take(older); n > 0 {
-			log.Printf("cards: %d notes of an older booster came in as cards", n)
+	_, err = s.apply(change{migrates: true, edit: func(st *state) error {
+		if n := st.take(old); n > 0 {
+			log.Printf("cards: %d cards of an older booster came in", n)
 		}
 		return nil
-	})
+	}})
+	clean(s.folders())
+	return err
 }
 
-// Run moves the cards that are due to the archive until ctx ends.
+func (s *Store) folders() []Folder {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.state.where.folders()
+}
+
+// Look says that something outside may have changed: the list of the Projects, or
+// the files. It does not block.
+func (s *Store) Look() {
+	select {
+	case s.wake <- struct{}{}:
+	default: // a look is due already
+	}
+}
+
+// Run follows the folders of the cards until ctx ends.
 func (s *Store) Run(ctx context.Context) {
-	tick := time.NewTicker(archiveEvery)
+	follow, err := watch.NewFolders(func(name string) bool { return !strings.HasPrefix(name, ".") }, s.Look)
+	if err != nil {
+		log.Printf("cards: changes from outside show with a delay: %v", err)
+	}
+	defer follow.Close()
+	tick := time.NewTicker(lookEvery)
 	defer tick.Stop()
 	for {
+		var dirs []string
+		for _, f := range s.folders() {
+			dirs = append(dirs, f.Dir)
+		}
+		follow.Set(dirs)
 		select {
 		case <-ctx.Done():
 			return
 		case <-tick.C:
-			if err := s.change(func(*state) error { return nil }); err != nil {
-				log.Printf("cards: the move to the archive: %v", err)
-			}
+		case <-s.wake:
+		}
+		if _, err := s.apply(change{}); err != nil {
+			log.Printf("cards: a look at the folders: %v", err)
 		}
 	}
 }
@@ -91,6 +155,9 @@ func (s *Store) Archive() []Card {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := append([]Card{}, s.state.archive...) // in JSON a list is never null
+	for i := range out {
+		out[i] = s.state.derived(out[i])
+	}
 	slices.SortStableFunc(out, func(a, b Card) int { return b.closedAt().Compare(a.closedAt()) })
 	return out
 }
@@ -99,18 +166,18 @@ func (s *Store) Archive() []Card {
 func (s *Store) Topics() []Topic {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return append([]Topic{}, s.state.topics...) // in JSON a list is never null
+	out := append([]Topic{}, s.state.topics...) // in JSON a list is never null
+	for i := range out {
+		out[i] = s.state.shownTopic(out[i])
+	}
+	return out
 }
 
 // Get gives one card, also from the archive.
 func (s *Store) Get(id string) (Card, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	c, err := s.state.card(id)
-	if err != nil {
-		return Card{}, err
-	}
-	return *c, nil
+	return s.state.shown(id)
 }
 
 // Add puts a new card of the Operator's in Inbox. Its words are kept as
@@ -127,31 +194,54 @@ func (s *Store) Add(d Draft) (Card, error) {
 	case text == "":
 		return Card{}, fmt.Errorf("%w: it has no text", ErrInvalid)
 	}
-	c := Card{Project: d.Project, Column: Inbox, Notes: []Note{{Text: text, Context: d.Context}}}
+	c := Card{Project: d.Project, Column: Inbox, Notes: []Note{{Text: text, Context: d.Context, Of: d.Of}}}
 	_ = set(Operator, &c.Yours, PartTitle, &c.Title, title)
-	err := s.change(func(st *state) error {
+	return s.make(func(st *state) (string, error) {
 		// Here, where no sort reads the cards: one that does so later finds it.
-		c.ID, c.Notes[0].Written = st.newID(), s.now()
-		st.add(c)
-		return nil
+		c.ID, c.Notes[0].Written = st.newID(), s.clock()
+		st.add(c.clone())
+		return c.ID, nil
 	})
-	return c, err
 }
 
 // Edit changes an open card as the Operator asks.
 func (s *Store) Edit(id string, e Edit) (Card, error) {
-	return s.changeOne(id, func(st *state) error {
+	return s.changeAsked(id, e.Share, func(st *state) error {
 		c, err := st.open(id)
 		if err != nil {
 			return err
+		}
+		if e.Project != nil {
+			if err := st.moveTo(c, *e.Project); err != nil {
+				return err
+			}
 		}
 		return c.edit(e)
 	})
 }
 
+// moveTo gives a card another Project, with what it was made of. Its file goes to
+// the place of that one, also where the card had stayed behind.
+func (s *state) moveTo(c *Card, project string) error {
+	if project == "" {
+		return fmt.Errorf("%w: it has no Project", ErrInvalid)
+	}
+	was := c.Project
+	c.each(func(p *Card) {
+		if strings.EqualFold(p.Project, was) {
+			p.Project = project
+		}
+	})
+	delete(s.at, c.ID)
+	if !strings.EqualFold(project, was) {
+		c.Unasked = !s.where.asked // nobody knows yet whether the other machines get it
+	}
+	return nil
+}
+
 // Place puts an open card where the Operator wants it.
 func (s *Store) Place(id string, p Place) (Card, error) {
-	return s.changeOne(id, func(st *state) error {
+	return s.changeAsked(id, p.Share, func(st *state) error {
 		c, err := st.open(id)
 		if err != nil {
 			return err
@@ -166,7 +256,7 @@ func (s *Store) Place(id string, p Place) (Card, error) {
 		}
 		before := p.Before
 		if p.Column != nil && *p.Column != c.Column {
-			if err := c.moveTo(*p.Column, s.now()); err != nil {
+			if err := c.putIn(*p.Column, s.clock(), st.machine); err != nil {
 				return err
 			}
 			if before == nil {
@@ -188,8 +278,12 @@ func (s *Store) Place(id string, p Place) (Card, error) {
 func (s *state) group(c *Card, p Place) error {
 	if p.Topic != nil {
 		if *p.Topic != "" {
-			if _, err := s.topic(*p.Topic); err != nil {
+			t, err := s.topic(*p.Topic)
+			if err != nil {
 				return err
+			}
+			if !s.takes(*t, *c) {
+				return fmt.Errorf("%w: a topic has cards that go to your other machines, or cards that stay here, not both", ErrInvalid)
 			}
 		}
 		c.Topic, c.Later = *p.Topic, false
@@ -201,16 +295,17 @@ func (s *state) group(c *Card, p Place) error {
 	return nil
 }
 
-// moveTo puts an open card in another column.
-func (c *Card) moveTo(to Column, now time.Time) error {
+// putIn puts an open card in another column. It starts on the machine where it
+// comes to Ready.
+func (c *Card) putIn(to Column, now time.Time, machine string) error {
 	switch to {
 	case Inbox:
-		c.Approved = nil
+		c.Approved, c.ReadyOn = nil, ""
 	case Ready:
 		if c.Mark != nil {
 			return fmt.Errorf("%w: an agent marked it: confirm the mark or refuse it first", ErrInvalid)
 		}
-		c.Approved, c.Later = &now, false
+		c.Approved, c.ReadyOn, c.Later = &now, machine, false
 	case Done:
 		return fmt.Errorf("%w: a card comes to Done when it is closed", ErrInvalid)
 	default:
@@ -239,7 +334,7 @@ func (s *Store) Close(id string, how Closing) (Card, error) {
 		default:
 			return fmt.Errorf("%w: no hand closes a card as %q", ErrInvalid, how.How)
 		}
-		c.close(Closed{How: how.How, At: s.now(), Result: strings.TrimSpace(how.Result)})
+		c.close(Closed{How: how.How, At: s.clock(), Result: strings.TrimSpace(how.Result)})
 		return nil
 	})
 }
@@ -251,7 +346,7 @@ func (s *Store) Accept(id string, r Result) (Card, error) {
 		if err != nil {
 			return err
 		}
-		c.close(Closed{How: Accepted, At: s.now(), Result: r.Proof, Verdict: r.Verdict, Done: r.Done})
+		c.close(Closed{How: Accepted, At: s.clock(), Result: r.Proof, Verdict: r.Verdict, Done: r.Done})
 		return nil
 	})
 }
@@ -264,7 +359,7 @@ func (s *Store) SendBack(id, words string, to Session, of Task) (Card, error) {
 		if err != nil {
 			return err
 		}
-		c.SentBack = &SentBack{Words: words, At: s.now(), Session: to, Task: of}
+		c.SentBack = &SentBack{Words: words, At: s.clock(), Session: to, Task: of}
 		return nil
 	})
 }
@@ -342,10 +437,10 @@ func (s *state) shapePlace(c *Card, sh Shape) error {
 			topic = ""
 		}
 	default:
-		t := s.topicNamed(*sh.TopicName)
+		t := s.topicFor(*c, *sh.TopicName)
 		if t == nil {
 			var err error
-			if t, err = s.addTopic(Agent, *sh.TopicName, ""); err != nil {
+			if t, err = s.addTopic(Agent, c, *sh.TopicName, ""); err != nil {
 				return err
 			}
 		}
@@ -441,15 +536,32 @@ func checkAddress(address string) error {
 	return nil
 }
 
-// AddTopic makes a topic.
-func (s *Store) AddTopic(by By, name, about string) (Topic, error) {
-	var out Topic
-	err := s.change(func(st *state) error {
-		t, err := st.addTopic(by, name, about)
-		out = *t
+// AddTopic makes a topic, for the card of, or with "" for any one: no other topic
+// that it may be in has the name.
+func (s *Store) AddTopic(by By, of, name, about string) (Topic, error) {
+	var id string
+	now, err := s.changed(func(st *state) error {
+		var c *Card
+		if of != "" {
+			var err error
+			if c, err = st.card(of); err != nil {
+				return err
+			}
+		}
+		t, err := st.addTopic(by, c, name, about)
+		if err == nil {
+			id = t.ID
+		}
 		return err
-	})
-	return out, err
+	}, "")
+	if err != nil {
+		return Topic{}, err
+	}
+	t, err := now.topic(id)
+	if err != nil {
+		return Topic{}, err
+	}
+	return now.shownTopic(*t), nil
 }
 
 // EditTopic changes a topic's name and what it is about; nil leaves one as it
@@ -462,7 +574,7 @@ func (s *Store) EditTopic(by By, id string, name, about *string) (Topic, error) 
 			return err
 		}
 		err = st.editTopic(by, t, name, about)
-		out = *t
+		out = st.shownTopic(*t)
 		return err
 	})
 	return out, err
@@ -475,48 +587,206 @@ func (s *Store) DeleteTopic(id string) error {
 
 // changeOne applies edit and gives the card id as it is then, wherever it went.
 func (s *Store) changeOne(id string, edit func(*state) error) (Card, error) {
-	now, err := s.changed(edit)
+	return s.changeAsked(id, "", edit)
+}
+
+// changeAsked is changeOne with the Operator's yes to what would go to their other
+// machines (see Share).
+func (s *Store) changeAsked(id, yes string, edit func(*state) error) (Card, error) {
+	now, err := s.changed(edit, yes)
 	if err != nil {
 		return Card{}, err
 	}
 	if c, split := now.gone[id]; split {
 		return c, nil // as it was when it became its cards again
 	}
-	c, err := now.card(id)
-	if err != nil {
-		return Card{}, err
-	}
-	return *c, nil
+	return now.shown(id)
 }
 
 func (s *Store) change(edit func(*state) error) error {
-	_, err := s.changed(edit)
+	_, err := s.changed(edit, "")
 	return err
 }
 
-// changed applies edit to a copy of the state, moves what is due to the
-// archive, writes the result and only then keeps it, so that the store and the
-// disk agree. It gives the state as it is then, which nothing changes.
-func (s *Store) changed(edit func(*state) error) (state, error) {
+func (s *Store) changed(edit func(*state) error, yes string) (state, error) {
+	return s.apply(change{edit: edit, yes: yes})
+}
+
+// change is what is done to the state. One with no edit takes in what changed
+// outside.
+type change struct {
+	edit func(*state) error
+	yes  string
+	// migrates says that the cards come from an older booster, which asked for
+	// nothing.
+	migrates bool
+}
+
+// apply does a change to the state as the files have it now, writes what differs,
+// and keeps what the files say then, so that the store and the disk agree. It gives
+// the state as it is then, which nothing changes.
+func (s *Store) apply(c change) (state, error) {
+	s.writing.Lock()
+	before := s.state
+	now, gone, err := s.settled(c)
 	s.mu.Lock()
-	next, differs := s.state.clone(), false
-	err := edit(&next)
-	var gone map[string]Card
-	if err == nil {
-		next.splitTopics()
-		next.dropWaits()
-		next.archiveDue(s.now())
-		gone, next.gone = next.gone, nil
-		err = s.disk.save(s.state, next)
-	}
-	if err == nil {
-		differs = !reflect.DeepEqual(next, s.state)
-		s.state = next
-	}
+	s.state = now
 	s.mu.Unlock()
-	if differs {
+	s.writing.Unlock()
+	if !reflect.DeepEqual(before, now) {
 		s.onChange()
 	}
-	next.gone = gone
-	return next, err
+	now.gone = gone
+	return now, err
+}
+
+// settled is apply without the locks: the state after the change, and the cards
+// that it split.
+func (s *Store) settled(c change) (now state, gone map[string]Card, err error) {
+	ask := false
+	for range tries {
+		asked := s.look(ask)
+		base, next := &s.known, s.known.clone()
+		if c.edit != nil {
+			if err := c.edit(&next); err != nil {
+				return s.known, nil, err
+			}
+			next.splitTopics()
+			rankReady(next.board)
+		}
+		next.settleTopics(s.clock())
+		next.settleMarks()
+		next.dropWaits()
+		next.archiveDue(s.clock())
+		if c.edit != nil && !c.migrates {
+			if share := next.leaving(base); share != nil && share.Yes != c.yes {
+				return s.known, nil, &ShareError{*share}
+			}
+		}
+		gone, next.gone = next.gone, nil
+		err = s.disk.save(base, &next, asked)
+		s.read(next.where) // also after a fault: some of it may be written
+		if !errors.Is(err, errOutside) && !errors.Is(err, errAskFirst) {
+			break
+		}
+		ask = errors.Is(err, errAskFirst)
+	}
+	return s.known, gone, err
+}
+
+// look takes in what changed in the folders. It asks first where the cards lie
+// when the Projects changed, or with ask; and when a file is gone, since kalfa may
+// have taken it to another home. asked says that the answer is of now.
+func (s *Store) look(ask bool) (asked bool) {
+	w := s.known.where
+	if s.due(ask) {
+		w, asked = s.ask(w), true
+	}
+	changed, gone := s.disk.look(w.folders())
+	if gone && !asked && s.places != nil {
+		w, asked = s.ask(w), true
+		s.disk.look(w.folders())
+	}
+	if w.asked && s.disk.mend(w) {
+		changed = true
+	}
+	if changed || asked || s.known.at == nil {
+		s.read(w)
+	} else {
+		s.known = s.known.clone() // the one before is given out
+		s.known.archiveDue(s.clock())
+	}
+	return asked && w.asked
+}
+
+// read takes what the files say, as the disk knows them.
+func (s *Store) read(w where) {
+	s.known = s.disk.state(w, s.clock())
+	s.known.unsure = !w.asked && s.places != nil || s.disk.hasFaults()
+	s.known.problems = s.problems(s.known)
+}
+
+// due says that it is time to ask where the cards lie.
+func (s *Store) due(ask bool) bool {
+	if s.places == nil {
+		return false
+	}
+	wait := askAtMost
+	if n := s.asked.bad; n > 0 && n < 7 {
+		wait = min(askAgain<<(n-1), askAtMost)
+	}
+	return ask || s.asked.at.IsZero() || s.asked.version != s.places.Version() || s.asked.bad > 0 && s.now().Sub(s.asked.at) >= wait
+}
+
+// ask asks where the cards lie. With no answer the last one still says where they
+// are, and nothing new goes there.
+func (s *Store) ask(w where) where {
+	if v := s.places.Version(); v != s.asked.version { // it has another answer, also where the last ones failed
+		s.asked.version, s.asked.bad = v, 0
+	}
+	s.asked.at = s.now()
+	ctx, cancel := context.WithTimeout(context.Background(), askWait)
+	defer cancel()
+	answer, err := s.places.Ask(ctx)
+	if err != nil {
+		if s.asked.failed == nil || s.asked.failed.Error() != err.Error() {
+			log.Printf("cards: where they lie is not known: %v", err)
+		}
+		s.asked.failed, s.asked.says = err, nil
+		s.asked.bad++
+		w.asked = false
+		return w
+	}
+	s.asked.failed, s.asked.says = nil, answer.Problems
+	if s.asked.bad++; len(answer.Problems) == 0 {
+		s.asked.bad = 0
+	}
+	return where{Layout: answer.Layout.remembers(w.Layout), own: w.own, asked: true}
+}
+
+// problems are what the Operator should know of the files, with no word of a card.
+func (s *Store) problems(now state) []string {
+	out := slices.Clone(s.asked.says)
+	own, held := 0, map[string]int{}
+	for _, list := range [][]Card{now.board, now.archive} {
+		for _, c := range list {
+			at := now.at[c.ID]
+			h, _ := now.where.home(c.Project)
+			switch {
+			case at.Key == "" && h.Folder.Shared:
+				held[c.Project]++
+			case at == now.where.own:
+				own++
+			}
+		}
+	}
+	if err := s.asked.failed; err != nil && own > 0 {
+		out = append(out, fmt.Sprintf("%s in booster's own folder until kalfa says where they belong: %v", waitText(own), err))
+	}
+	for _, project := range slices.Sorted(maps.Keys(held)) {
+		out = append(out, fmt.Sprintf("%s of %s on this machine alone: choose the Project on the card to send it to the others", stayText(held[project]), project))
+	}
+	return append(out, s.disk.faults()...)
+}
+
+func waitText(n int) string {
+	if n == 1 {
+		return "1 card waits"
+	}
+	return fmt.Sprintf("%d cards wait", n)
+}
+
+func stayText(n int) string {
+	if n == 1 {
+		return "1 card"
+	}
+	return fmt.Sprintf("%d cards", n)
+}
+
+// Problems are what the Operator should know of where the cards lie, in words
+// that have nothing of a card.
+func (s *Store) Problems() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string{}, s.state.problems...) // in JSON a list is never null
 }

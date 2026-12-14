@@ -22,6 +22,9 @@ const (
 	StartLine   StartState = "line"   // it goes to the session after the cards before it
 	StartWaits  StartState = "waits"  // its work waits for another card
 	StartFailed StartState = "failed" // no session could get it
+	// StartElsewhere is for a card that got its yes on another machine: that one
+	// starts it.
+	StartElsewhere StartState = "elsewhere"
 )
 
 // Start says what became of the Operator's yes to a card of Ready that has no
@@ -41,6 +44,8 @@ type Start struct {
 	Since   time.Time `json:"since,omitzero"`
 	// Reason is why it waits, or why no session could get it.
 	Reason string `json:"reason,omitempty"`
+	// Machine is the name of the other machine that starts it.
+	Machine string `json:"machine,omitempty"`
 }
 
 // Text is the Start in one line.
@@ -62,6 +67,11 @@ func (s Start) Text() string {
 		return fmt.Sprintf("waits for %s: %s", other, s.Reason)
 	case StartFailed:
 		return "not given: " + s.Reason
+	case StartElsewhere:
+		if s.Machine == "" {
+			return "no machine starts it: give it again to have this one do so"
+		}
+		return "starts on the machine " + s.Machine
 	}
 	if s.Before == 1 {
 		return "goes to its Agent after the card before it"
@@ -111,6 +121,9 @@ func (b *book) read() (map[string]trouble, map[string]int) {
 func (n now) startOf(c cards.Card) *Start {
 	if c.Column != cards.Ready || c.Closed != nil || c.Task != nil {
 		return nil
+	}
+	if !n.starts.Here(c) {
+		return &Start{State: StartElsewhere, Machine: c.ReadyOn}
 	}
 	s := &Start{State: StartLine}
 	if g, ok := n.starts.Given[c.ID]; ok && g.For(c) {
@@ -206,8 +219,8 @@ func (d *Deck) Unwait(id string) (Card, error) {
 }
 
 // GiveAgain has a card of Ready given once more, as the Operator asks: one whose
-// session does nothing with it, one that waits, and one that no session could
-// get.
+// session does nothing with it, one that waits, one that no session could get, and
+// one that another machine would start.
 func (d *Deck) GiveAgain(id string) (Card, error) {
 	if err := d.own(id); err != nil {
 		return Card{}, err

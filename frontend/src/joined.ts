@@ -1,7 +1,7 @@
 /** A card that was made of others: several that the Operator put together, or a whole topic as one Plan. No DOM, no React. */
 
 import type { Card } from "./core";
-import { plural } from "./overview";
+import { listed, plural } from "./overview";
 
 /** The cards that a card was made of, as they were then; none for a card of its own. */
 export const partsOf = (c: Card): readonly Card[] => c.joined?.cards ?? [];
@@ -59,7 +59,7 @@ export function mergeWhy(cards: readonly Card[]): string {
   if (cards.some(isTopic)) return "One of them is a whole topic, which is one Plan already.";
   if (cards.some((c) => c.task)) return "One of them is tied to a Task.";
   const projects = [...new Set(cards.map((c) => c.project))];
-  if (projects.length > 1) return `One card has one Project, and these are of ${projects.slice(0, -1).join(", ")} and ${projects[projects.length - 1]}.`;
+  if (projects.length > 1) return `One card has one Project, and these are of ${listed(projects)}.`;
   return "";
 }
 

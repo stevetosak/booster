@@ -39,3 +39,31 @@ func writeAndRead(t *testing.T, write func(string, any) error) {
 		t.Error("Read of a broken file: no error")
 	}
 }
+
+// TestPutAndRemove: a folder that is gone stays so, and a second removal is no
+// fault.
+func TestPutAndRemove(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "x.json")
+	if err := PutBytesDurable(path, []byte("7")); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(path); err != nil || string(b) != "7" {
+		t.Errorf("the file: %q, %v", b, err)
+	}
+	gone := filepath.Join(dir, "gone")
+	if err := PutBytesDurable(filepath.Join(gone, "x.json"), []byte("7")); err == nil {
+		t.Error("a file in a folder that is gone: no error")
+	}
+	if _, err := os.Stat(gone); err == nil {
+		t.Error("the folder came to life")
+	}
+	for range 2 {
+		if err := RemoveDurable(path); err != nil {
+			t.Error(err)
+		}
+	}
+	if _, err := os.Stat(path); err == nil {
+		t.Error("the file is still there")
+	}
+}

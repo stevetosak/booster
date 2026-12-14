@@ -16,7 +16,7 @@ One entry in `cards` for each card of `fresh`, by its `id`:
 - `duplicate`: only when another open card asks for the same thing, so that one of them can go with nothing lost. Name the older card as `of`. Two cards about one subject are not duplicates; they share a topic.
 - `built`: only as "Built already" below says.
 
-Take `title`, `goal` and `doneWhen` from the note alone. Add no wish, number, name or solution that it does not have. When a note is too thin or too unclear to say a goal, give the title alone; a question gets a title alone too. Write in the note's language, with short common words.
+Take `title`, `goal` and `doneWhen` from the note alone. Add no wish, number, name or solution that it does not have, and nothing from a card or a folder of another Project: the cards of each Project are kept apart, and may go to other places. When a note is too thin or too unclear to say a goal, give the title alone; a question gets a title alone too. Write in the note's language, with short common words.
 
 A card's `theirs` names what the Operator gave it. Leave those fields out, and every field that the card has already.
 

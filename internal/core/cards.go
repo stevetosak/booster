@@ -31,12 +31,20 @@ type (
 		Title   string `json:"title"`
 		Text    string `json:"text"`
 		Context string `json:"context"` // what the window shows
+		// Of is the Project that it shows; "" for none, or for several.
+		Of string `json:"of"`
 	}
 	// topicRequest is a topic's name and what it is about; on a change, one that
-	// is left out stays as it is.
+	// is left out stays as it is. A new one is for the card Card, or for any.
 	topicRequest struct {
 		Name  *string `json:"name"`
 		About *string `json:"about"`
+		Card  string  `json:"card"`
+	}
+	// splitRequest has the Operator's yes to what goes to their other machines by it
+	// (see cards.Share).
+	splitRequest struct {
+		Share string `json:"share"`
 	}
 	// mergeRequest names the cards that become one, the first with the place and
 	// the topic that it gets.
@@ -58,6 +66,14 @@ type (
 		Size session.Size `json:"size"`
 	}
 )
+
+// shareReply refuses a change of cards that would bring text to the Operator's
+// other machines: the window shows it and asks, and makes the call again with the
+// yes in it.
+type shareReply struct {
+	Error string      `json:"error"`
+	Share cards.Share `json:"share"`
+}
 
 func (s *Server) cardRoutes(mux *http.ServeMux) {
 	route := func(pattern string, h http.HandlerFunc) { mux.HandleFunc(pattern, private(h)) }
@@ -99,7 +115,11 @@ func (s *Server) cardRoutes(mux *http.ServeMux) {
 		s.reply(w, err, c)
 	})
 	operators("POST /api/cards/{id}/split", func(w http.ResponseWriter, r *http.Request) {
-		list, err := s.cards.Split(r.PathValue("id"))
+		var req splitRequest
+		if r.ContentLength != 0 && !decode(w, r, &req) {
+			return
+		}
+		list, err := s.cards.Split(r.PathValue("id"), req.Share)
 		s.reply(w, err, list)
 	})
 	operators("POST /api/cards/{id}/give", func(w http.ResponseWriter, r *http.Request) {
@@ -133,7 +153,7 @@ func (s *Server) cardRoutes(mux *http.ServeMux) {
 		if !decode(w, r, &req) {
 			return
 		}
-		t, err := s.cards.AddTopic(askedBy(r), orEmpty(req.Name), orEmpty(req.About))
+		t, err := s.cards.AddTopic(askedBy(r), req.Card, orEmpty(req.Name), orEmpty(req.About))
 		s.reply(w, err, t)
 	})
 	route("PUT /api/topics/{id}", func(w http.ResponseWriter, r *http.Request) {
@@ -176,7 +196,7 @@ func (s *Server) handleAddCard(w http.ResponseWriter, r *http.Request) {
 	name, err := s.projectName(req.Project)
 	var c cards.Card
 	if err == nil {
-		c, err = s.cards.Add(cards.Draft{Project: name, Title: req.Title, Text: req.Text, Context: req.Context})
+		c, err = s.cards.Add(cards.Draft{Project: name, Title: req.Title, Text: req.Text, Context: req.Context, Of: req.Of})
 	}
 	s.reply(w, err, c)
 }
@@ -217,7 +237,7 @@ func (s *Server) handleSendBack(w http.ResponseWriter, r *http.Request) {
 				return cards.Session{}, err
 			}
 			_, err = s.backend.Prompt(info.ID, session.Prompt{Text: prompt, Submit: true, WhenIdle: true, KeepOpen: true})
-			return named(info), err
+			return s.named(info), err
 		})
 	})
 }

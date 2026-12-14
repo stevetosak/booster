@@ -57,7 +57,7 @@ data folder its updater would point `~/.local/bin/claude` into that folder, and
 
 ```sh
 bin/booster                         # the window; -session <id> shows that session
-bin/booster core                    # the core in the foreground; -nudge nudges the kalfa Agents that have not taken a request (on in the main instance); -sort-after sets the wait before a sort of Inbox (5m in the main instance, 0 for never in any other)
+bin/booster core                    # the core in the foreground; -nudge nudges the kalfa Agents that have not taken a request (on in the main instance); -sort-after sets the wait before a sort of Inbox (5m in the main instance, 0 for never in any other); -kalfa-places keeps the cards in the folders that kalfa names (on in the main instance; see The files of the cards)
 bin/booster list                    # the core's sessions
 bin/booster new -kind claude -dir ~/Projects/Active/booster
 bin/booster new -kind claude -dir <store> -agent kalfa -role main -prompt 'text'   # a session of a kalfa Agent (KALFA_AGENT, KALFA_AGENT_ROLE: main, orchestrator, request or worker), with its first prompt
@@ -539,32 +539,54 @@ key. Settings, Inbox switches it off and sets its model and effort. Another
 instance sorts by itself only with `booster core -sort-after 5m`. When a sort
 fails, the core's log says why, with no text of a card.
 
-The files are in `$XDG_STATE_HOME/booster`, for the user alone:
+### The files of the cards
+
+Each card is a file of its own, `<id>.json`, and each topic one too,
+`topic-<id>.json`. They lie in the folder that kalfa names for the card's Project,
+so they travel with kalfa's memory:
+
+```sh
+kalfa notes ~/Projects/harbor        # the folder of one Project; --json for a program
+kalfa notes --all                    # each folder that holds cards now
+```
+
+kalfa commits these files and, once its sync runs, brings those of the Shared
+Projects to the Operator's other machines. A card there shows on the Board like any
+other. One that an agent could start, or that a sort could shape, is left to the
+machine that it names, and "Start it here" and Sort now take it over. Cards of a
+Project that this machine does not have show under its kalfa key.
+
+A file in a Project's folder has no word of another Project, unless both are Shared.
+What a card cannot say there, such as what the window showed of another Project,
+stays on the machine. A card that would go from a Local Project to a Shared one is
+shown whole first, with what stays here, and goes only after the Operator's
+Ctrl+Enter ([docs/design.md](docs/design.md#the-cards-on-more-than-one-machine)).
+
+What belongs to the machine is in `$XDG_STATE_HOME/booster`, for the user alone:
 
 | File | What it holds |
 |---|---|
-| `cards.json` | The cards of Inbox, Ready and Done, the topics, and when Inbox was sorted last |
-| `cards-archive.json` | The cards that were closed more than two weeks ago, or as a duplicate or already built, with their words, their result and their links |
-| `cards-joined.json` | What the merged cards and the topics in Ready were made of, each card as it was |
+| `cards/` | Cards and topics in the same form, while kalfa names no folder for them; all of them in an instance that is not main |
+| `cards-here.json` | The name of this machine, when Inbox was sorted last, what came in from an older booster, what the cards' files leave out, and the folders that kalfa named last |
 | `cards-starts.json` | Which session got which card of Ready, and which card waits for another; no word of a card but the reason of a wait |
-| `notes.json` | The notes of a booster from before the cards, which the core reads and never writes |
-| `notes.json.before-cards` | That file, byte for byte, as it was when its notes first came in |
+| `cards.json`, `cards-archive.json`, `cards-joined.json` | The cards of a booster that kept them together (such as 7fd4904), which the core reads and never writes |
+| `notes.json` | The notes of a booster from before the cards (such as 5a748fe), read and never written too |
+| `….before-files`, `notes.json.before-cards` | Each of these, byte for byte, as it was when its cards first came in |
 
-A file of the cards that cannot be read is kept beside it as
-`cards.json.bad-<time>`, and the notes come in from `notes.json` again.
+Without kalfa, with one that has no `kalfa notes` or while it fails, the cards lie in
+`cards/` and everything works as ever; they move when kalfa answers. A button at the
+right end of the line above the columns says so, and names a file that cannot be
+read, which stays as it is.
 
-A booster from before the start from Ready (such as 2248f39) can be installed
-again too. It shows a merged card as one card with every note, and leaves the two
-files alone that it does not know; the next newer version reads them again.
+The first start after the update makes these files from the cards or the notes that
+are there. An older booster can be installed again at any time: it finds its files as
+it left them and goes on with those, without what was written since. The next start
+of the newer one brings in the cards and the notes that are new there. What the older
+one changed on a card that had come in before stays in the older one's file.
 
-The first start after the update makes a card of every note, the sent and the
-done ones too. An older booster (from before the cards, such as 5a748fe) can be
-installed again at any time: it finds `notes.json` as it left it and goes on
-with those notes, while the cards written since wait in `cards.json`, which it
-does not know. The next start of the newer one brings in what was written,
-changed, closed or opened again there. Two things stay as they were: a card that
-was deleted here does not come back, and a note that was deleted there keeps its
-card, since an older booster also drops what was closed two weeks ago.
+Another instance can have a trial with kalfa's folders by
+`booster core -kalfa-places`, which needs an `XDG_DATA_HOME` of its own, so that it
+cannot reach the Operator's.
 
 ### Repositories that are not here
 
@@ -862,8 +884,8 @@ The feed has the rows as `finished`, each a session with its `finished` (`task`,
 | `internal/files` | A checkout's files for the code room: a folder's entries with git's ignored marks, a file's text with its version, a save only over that version, and the watch of the folders the window shows |
 | `internal/changes` | What changed in a checkout since its base (its merge base with the main branch, or HEAD in the main checkout), untracked files included, with each file's counts and its text at the base; the tracker that reads it again for the window that shows the checkout |
 | `internal/gitcli` | Runs git for the core, which only reads: cut off from the core's own git variables, and without optional locks |
-| `internal/cards` | The cards: what an agent and the Operator may change on one, the archive, the prompt that an agent gets with some of them, and the notes of an older booster that come in as cards; several cards as one; what became of those of Ready; `disk.go` alone knows the files |
-| `internal/cardwork` | The cards with their work: In work and For you from a card's Task and its session, the cards of Tasks that have none, what a card in work refuses, and Send back; the Giver, which gives the cards of Ready to the Agents' main sessions, and what it says to them |
+| `internal/cards` | The cards: what an agent and the Operator may change on one, the archive, the prompt that an agent gets with some of them, and what comes in from an older booster; several cards as one; what became of those of Ready; `boundary.go` says what may lie in which folder, and `disk.go` alone knows the files |
+| `internal/cardwork` | The cards with their work: In work and For you from a card's Task and its session, the cards of Tasks that have none, what a card in work refuses, and Send back; the Giver, which gives the cards of Ready to the Agents' main sessions, and what it says to them; the folders of the cards, as kalfa names them for the Projects |
 | `internal/sorter` | The sort of Inbox: when it runs, what the run is asked (`system.md`) and answers (`answer.schema.json`), and the proof of what is already built |
 | `internal/headless` | A headless, read-only run of Claude Code, as Ask about code and the sort use it |
 | `internal/notes` | The form of a note as a booster from before the cards keeps it in its file |
@@ -892,7 +914,7 @@ The feed has the rows as `finished`, each a session with its `finished` (`task`,
 | `internal/session/ptyhost` | The PTY session host: each program on its own PTY, its output fed to an emulator (`charmbracelet/x/vt`) so a window that attaches later gets the screen; the saved session list, the resume after a core restart and the main sessions that are to start again; the prompts that wait for an agent's next turn |
 | `internal/window` | The Wails window, one per instance; its page talks to the core directly |
 | `internal/webviewgpu` | Draws the webview on the integrated GPU of a hybrid laptop |
-| `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `model.ts`, `ui.ts`, `keys.ts`, `railOrder.ts`, `cards.ts`, `board.ts`, `joined.ts`, `cardCommands.ts`, `overview.ts`, `tree.ts`, `shells.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
+| `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `model.ts`, `ui.ts`, `keys.ts`, `railOrder.ts`, `cards.ts`, `board.ts`, `joined.ts`, `share.ts`, `cardCommands.ts`, `overview.ts`, `tree.ts`, `shells.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
 | `packaging` | What the Makefile does on each system (`Linux.mk`, `Darwin.mk`), the desktop entry and the icon, and the macOS app with the check that CI runs on it |
 | `spikes` | The platform and session spikes, kept as the record of Parts 1 and 2 |
 

@@ -31,13 +31,15 @@ import (
 // View is what is open at one moment. Its subscribers share it and must not
 // change it.
 type View struct {
-	Projects []project.Detail  `json:"projects"` // in the registry's order
-	Sessions []Session         `json:"sessions"` // the first started first
-	Finished []Finished        `json:"finished"` // the first ended first
-	Cards    []cardwork.Card   `json:"cards"`    // of the Board, in its order, with their work
-	Topics   []cards.Topic     `json:"topics"`   // the first made first
-	Sort     sorter.State      `json:"sort"`     // of Inbox
-	Results  []results.Waiting `json:"results"`  // the oldest first
+	Projects []project.Detail `json:"projects"` // in the registry's order
+	Sessions []Session        `json:"sessions"` // the first started first
+	Finished []Finished       `json:"finished"` // the first ended first
+	Cards    []cardwork.Card  `json:"cards"`    // of the Board, in its order, with their work
+	Topics   []cards.Topic    `json:"topics"`   // the first made first
+	// CardProblems are what the Operator should know of where the cards lie.
+	CardProblems []string          `json:"cardProblems"`
+	Sort         sorter.State      `json:"sort"`    // of Inbox
+	Results      []results.Waiting `json:"results"` // the oldest first
 	// Offers are the repositories of kalfa's Agents that no Project has.
 	Offers []offers.Offer `json:"offers"`
 	// Limits are the account's usage limits; none until an agent reported
@@ -86,7 +88,9 @@ type Sources struct {
 	// Cards gives the cards, with the work that the sessions do; none without it.
 	Cards  func([]session.Info, []project.Detail) []cardwork.Card
 	Topics func() []cards.Topic // none without it
-	Sort   func() sorter.State  // none without it
+	// CardProblems gives what is wrong with the cards' files; none without it.
+	CardProblems func() []string
+	Sort         func() sorter.State // none without it
 	// Results gives the results that wait, for the sessions that live; none
 	// without it.
 	Results func([]session.Info) []results.Waiting
@@ -193,7 +197,7 @@ func (f *Feed) Run(ctx context.Context) {
 			start()
 		}
 		if first == nil {
-			f.publish(View{Projects: projects, Sessions: place(sessions, projects), Finished: f.finished(sessions, projects), Cards: f.cards(sessions, projects), Topics: listOf(f.src.Topics), Sort: f.sort(), Results: f.results(sessions), Offers: f.offers(projects), Limits: f.limits(), Notices: f.notices(), Error: fault})
+			f.publish(View{Projects: projects, Sessions: place(sessions, projects), Finished: f.finished(sessions, projects), Cards: f.cards(sessions, projects), Topics: listOf(f.src.Topics), CardProblems: listOf(f.src.CardProblems), Sort: f.sort(), Results: f.results(sessions), Offers: f.offers(projects), Limits: f.limits(), Notices: f.notices(), Error: fault})
 		}
 
 		var tick <-chan time.Time

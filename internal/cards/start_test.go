@@ -3,6 +3,7 @@ package cards
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -231,15 +232,15 @@ func TestAWaitGoesWithItsCards(t *testing.T) {
 	}
 }
 
-// TestTheStartsAreNotInTheBoardsFile, which a booster from before them writes
-// without what it does not know.
-func TestTheStartsAreNotInTheBoardsFile(t *testing.T) {
+// TestTheStartsAreNotInTheCardsFile, which goes to other machines: a session is
+// of this one.
+func TestTheStartsAreNotInTheCardsFile(t *testing.T) {
 	s, _ := newStore(t)
 	c := ready(t, s, "open the gate")
 	if _, err := s.Give(c.ID, *c.Approved, Session{ID: "m1"}); err != nil {
 		t.Fatal(err)
 	}
-	if b := string(contents(t, s.disk.path(boardName))); strings.Contains(b, "m1") {
+	if b := fmt.Sprint(filesIn(t, s.disk.own().Dir)); strings.Contains(b, "m1") || !strings.Contains(b, "gate") {
 		t.Error(b)
 	}
 	if b := string(contents(t, s.disk.path(startsName))); !strings.Contains(b, "m1") || strings.Contains(b, "gate") {

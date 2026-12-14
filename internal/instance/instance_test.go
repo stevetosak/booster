@@ -1,6 +1,7 @@
 package instance
 
 import (
+	"os"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -62,6 +63,30 @@ func TestFolders(t *testing.T) {
 		config, _ := i.ConfigDir()
 		if state != "/home/op/.local/state/booster" || config != "/home/op/.config/booster" {
 			t.Errorf("the XDG folders %q: %s, %s", base, state, config)
+		}
+	}
+}
+
+// TestOwnsData: another instance than the main one never writes to the Operator's
+// data folder.
+func TestOwnsData(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	live := filepath.Join(home, ".local", "share")
+	if err := os.MkdirAll(live, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(home, "link")
+	if err := os.Symlink(live, link); err != nil {
+		t.Fatal(err)
+	}
+	for data, want := range map[string]bool{"": false, live: false, live + "/": false, link: false, "scratch": false, filepath.Join(home, "scratch"): true} {
+		t.Setenv("XDG_DATA_HOME", data)
+		if got := (Instance{Name: Dev}).OwnsData(); got != want {
+			t.Errorf("the dev instance with the data folder %q: %v, want %v", data, got, want)
+		}
+		if !(Instance{Name: Main}).OwnsData() {
+			t.Error("the main instance does not own its data")
 		}
 	}
 }

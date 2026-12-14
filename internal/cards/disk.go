@@ -1,6 +1,7 @@
 package cards
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,59 +11,64 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/stevetosak/booster/internal/jsonfile"
-	"github.com/stevetosak/booster/internal/notes"
 )
 
-// The files of the cards in the state folder of the instance.
+// The files in the state folder of the instance.
 const (
-	boardName   = "cards.json"
-	archiveName = "cards-archive.json"
-	// joinedName has what some cards of the other two were made of, and
-	// startsName what became of those of Ready. They are files of their own for
-	// a booster from before them: it reads a card and writes it without what it
-	// does not know, and these it leaves alone.
-	joinedName = "cards-joined.json"
+	// ownName is the folder for the cards that no other place is named for.
+	ownName = "cards"
+	// hereName has what belongs to this machine and to no card's file.
+	hereName = "cards-here.json"
+	// startsName has what became of the cards of Ready.
 	startsName = "cards-starts.json"
-	// notesName is where a booster from before the cards keeps its notes. No
-	// card is ever written there, so such a booster goes on with what it has.
-	notesName = "notes.json"
-	// copyName is notes.json as it was when its notes first came in as cards.
-	copyName = "notes.json.before-cards"
 )
 
 // disk is where the cards are kept. It is the only part that knows in which
-// files: the store hands it whole states.
+// files. The folders also change from outside: kalfa syncs them and moves them
+// from one home to the other. So it looks at them before each change, and what it
+// knows of a file is what it read of it or wrote to it last.
 type disk struct {
-	dir   string
-	write func(path string, v any) error // whole, and on the disk once it returns
-	// archiveBehind says that the archive's file may hold another list than the
-	// state that was saved last.
-	archiveBehind bool
-	// joinedBehind and startsBehind say it of their files.
-	joinedBehind, startsBehind bool
+	dir    string
+	put    func(path string, b []byte) error // whole, and on the disk once it returns; it makes no folder
+	files  map[string]*file                  // by their paths
+	closed map[string]error                  // the folders that cannot be read
+	here   hereFile
+	kept   []byte // here, as its file has it
+	starts Starts
 }
 
 type (
-	boardFile struct {
-		Cards  []Card  `json:"cards"`
-		Topics []Topic `json:"topics"`
-		// Sorted is when the last sort read the cards.
+	// file is the file of a card or of a topic.
+	file struct {
+		folder Folder
+		name   string
+		info   fs.FileInfo
+		raw    []byte
+		card   *cardDoc // one of the two
+		topic  *topicDoc
+		fault  error // why it has none
+		// written says that this core wrote it: the card that it has is at least as
+		// new as a copy that somebody made of the file.
+		written bool
+	}
+	hereFile struct {
+		// Machine is the name of this machine, as it was when a card was first kept.
+		Machine string `json:"machine"`
+		// Sorted is when the last sort read the cards, and Missed the older ones
+		// that it did not get.
 		Sorted time.Time `json:"sorted,omitzero"`
-		// Taken is what was taken from notes.json, by the note's id: a card that
-		// the Operator deleted does not come in again, and what an older booster
-		// changed since does.
-		Taken map[string]takenNote `json:"taken,omitempty"`
-	}
-	archiveFile struct {
-		Cards []Card `json:"cards"`
-	}
-	// joinedFile has the other cards by the id of the one that they became.
-	joinedFile struct {
-		Joined map[string]*Joined `json:"joined"`
+		Missed []string  `json:"missed,omitempty"`
+		// Taken are the ids of what came in from the files of an older booster.
+		Taken  []string         `json:"taken,omitempty"`
+		Asides map[string]aside `json:"asides,omitempty"`
+		// Layout is the last answer to where the cards lie.
+		Layout *Layout `json:"layout,omitempty"`
 	}
 	startsFile struct {
 		Given map[string]Given `json:"given"`
@@ -70,87 +76,62 @@ type (
 	}
 )
 
+var (
+	// errOutside says that a file changed since it was read.
+	errOutside = errors.New("a card changed from outside in this moment")
+	// errAskFirst says that a folder is not there: whether it is to be made is
+	// asked for first.
+	errAskFirst = errors.New("the folder of a card is gone")
+)
+
+func newDisk(dir string) disk {
+	return disk{dir: dir, put: jsonfile.PutBytesDurable, files: map[string]*file{}, closed: map[string]error{}}
+}
+
 func (d *disk) path(name string) string { return filepath.Join(d.dir, name) }
 
-// load reads the cards; there are no files before the first one. A card in both
-// files is one whose move between them was cut short: cards.json has it right.
-func (d *disk) load() (state, error) {
-	var board boardFile
-	var archive archiveFile
-	var joined joinedFile
+func (d *disk) own() Folder { return Folder{Dir: d.path(ownName)} }
+
+func (f *file) path() string { return filepath.Join(f.folder.Dir, f.name) }
+
+// load reads what belongs to this machine. A file that cannot be read is kept
+// beside it, and what it has starts anew.
+func (d *disk) load() error {
 	var starts startsFile
-	lost, err := d.read(boardName, &board)
-	if err != nil {
-		return state{}, err
+	err := errors.Join(d.read(hereName, &d.here), d.read(startsName, &starts))
+	d.starts = Starts{Given: starts.Given, Waits: starts.Waits}
+	d.kept, _ = indented(d.here)
+	if d.here.Machine == "" {
+		d.here.Machine = machineName()
 	}
-	if lost { // what belongs to the cards that are in it stays beside it
-		err = errors.Join(d.copyAside(joinedName), d.setAside(startsName, "its cards are in the file that cannot be read"))
-	}
-	for name, into := range map[string]any{archiveName: &archive, joinedName: &joined, startsName: &starts} {
-		_, rerr := d.read(name, into)
-		err = errors.Join(err, rerr)
-	}
-	if err != nil {
-		return state{}, err
-	}
-	once := slices.DeleteFunc(slices.Clone(archive.Cards), func(c Card) bool { return indexOf(board.Cards, c.ID) >= 0 })
-	d.archiveBehind = len(once) != len(archive.Cards)
-	found := 0
-	for _, list := range [][]Card{board.Cards, once} {
-		for i, c := range list {
-			if j := joined.Joined[c.ID]; j != nil {
-				list[i].Joined = j
-				found++
-			}
-		}
-	}
-	// What is left belongs to no card: the write of a merge or of its undo was cut
-	// short, or an older booster deleted the card.
-	d.joinedBehind = found != len(joined.Joined)
-	return state{board: board.Cards, topics: board.Topics, sorted: board.Sorted, taken: board.Taken, archive: once, starts: Starts(starts)}, nil
+	return err
 }
 
-// read loads one file. One that cannot be read is kept beside it and its list
-// starts empty, so that the core still starts; lost says so.
-func (d *disk) read(name string, into any) (lost bool, err error) {
-	_, err = jsonfile.Read(d.path(name), into)
+// machineName is the host's name without its domain. It is taken once, so a host
+// that gets another name stays the same machine.
+func machineName() string {
+	name, err := os.Hostname()
+	if err != nil {
+		log.Printf("cards: the name of this machine: %v", err)
+	}
+	name, _, _ = strings.Cut(strings.ToLower(name), ".")
+	if name == "" {
+		name = "this machine"
+	}
+	return name
+}
+
+func (d *disk) read(name string, into any) error {
+	_, err := jsonfile.Read(d.path(name), into)
 	if err == nil {
-		return false, nil
+		return nil
 	}
-	if err := d.setAside(name, fault(err)); err != nil {
-		return false, err
+	aside := fmt.Sprintf("%s.bad-%d", d.path(name), time.Now().Unix())
+	if err := os.Rename(d.path(name), aside); err != nil {
+		return fmt.Errorf("%s cannot be read (%s): %w", d.path(name), fault(err), err)
 	}
+	log.Printf("cards: %s cannot be read: %s; it is kept as %s and starts empty", d.path(name), fault(err), aside)
 	reflect.ValueOf(into).Elem().SetZero() // what was read of it before the fault
-	return true, nil
-}
-
-// asideOf is the name under which a file is kept.
-func (d *disk) asideOf(name string) string {
-	return fmt.Sprintf("%s.bad-%d", d.path(name), time.Now().Unix())
-}
-
-// copyAside keeps a file as it is now, if there is one.
-func (d *disk) copyAside(name string) error {
-	b, err := os.ReadFile(d.path(name))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	return jsonfile.WriteBytesDurable(d.asideOf(name), b)
-}
-
-// setAside keeps a file that is not read under another name, if there is one.
-func (d *disk) setAside(name, why string) error {
-	aside := d.asideOf(name)
-	switch err := os.Rename(d.path(name), aside); {
-	case errors.Is(err, fs.ErrNotExist):
-		return nil
-	case err != nil:
-		return fmt.Errorf("%s cannot be read (%s): %w", d.path(name), why, err)
-	}
-	log.Printf("cards: %s cannot be read: %s; it is kept as %s and its list starts empty", d.path(name), why, aside)
 	return nil
 }
 
@@ -171,117 +152,512 @@ func fault(err error) string {
 	return "a value in another form"
 }
 
-// save writes what differs between the state that was saved last and the next
-// one. A card that goes from one file to the other is written where it goes
-// before it is taken away where it was, so a stop between two writes loses no
-// card, and load shows the one that is in both once. So it goes with the cards
-// that become one: they are in the file of the joined ones before they leave the
-// Board, and leave it once they are back there.
-func (d *disk) save(last, next state) error {
-	if d.startsBehind || !reflect.DeepEqual(next.starts, last.starts) {
-		d.startsBehind = true // until all of the state is written
-		if err := d.write(d.path(startsName), startsFile(next.starts)); err != nil {
-			return err
+// look reads the folders again, and the files in them that are not as they were.
+// gone says that one is there no more.
+func (d *disk) look(folders []Folder) (changed, gone bool) {
+	there := map[string]bool{}
+	was := d.closed
+	d.closed = map[string]error{}
+	for _, folder := range folders {
+		entries, err := os.ReadDir(folder.Dir)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			d.closed[folder.Dir] = err // what is known of its files stays
+			for path, f := range d.files {
+				there[path] = there[path] || f.folder.Dir == folder.Dir
+			}
+			continue
 		}
-	}
-	had, has := joinedOf(last), joinedOf(next)
-	both := maps.Clone(had)
-	maps.Copy(both, has)
-	if d.joinedBehind || !reflect.DeepEqual(both, had) {
-		d.joinedBehind = true // until the cards are written too
-		if err := d.write(d.path(joinedName), joinedFile{Joined: both}); err != nil {
-			return err
-		}
-	}
-	if err := d.saveCards(last, next); err != nil {
-		return err
-	}
-	d.startsBehind = false
-	if len(both) != len(has) {
-		d.joinedBehind = true
-		if err := d.write(d.path(joinedName), joinedFile{Joined: has}); err != nil {
-			log.Printf("cards: %s still has what %d cards were made of that are gone: %v", d.path(joinedName), len(both)-len(has), err)
-			return nil // the Board says which cards there are
-		}
-	}
-	d.joinedBehind = false
-	return nil
-}
-
-// joinedOf is what the cards of a state were made of, by their ids.
-func joinedOf(s state) map[string]*Joined {
-	out := map[string]*Joined{}
-	for _, list := range [][]Card{s.board, s.archive} {
-		for _, c := range list {
-			if c.Joined != nil {
-				out[c.ID] = c.Joined
+		for _, e := range entries {
+			if !cardName.MatchString(e.Name()) && !topicName.MatchString(e.Name()) {
+				continue
+			}
+			info, err := e.Info()
+			if err != nil || !info.Mode().IsRegular() {
+				continue
+			}
+			path := filepath.Join(folder.Dir, e.Name())
+			there[path] = true
+			f := d.files[path]
+			switch {
+			case f == nil || !sameFile(f.info, info):
+				d.files[path] = readFile(folder, e.Name(), info)
+				changed = true
+			case f.folder != folder:
+				f.folder, changed = folder, true
 			}
 		}
 	}
+	for path := range d.files {
+		if !there[path] {
+			delete(d.files, path)
+			changed, gone = true, true
+		}
+	}
+	return changed || len(was) != len(d.closed), gone
+}
+
+// sameFile says that a file was not written since: a write puts another file in
+// its place, or at least changes its time.
+func sameFile(a, b fs.FileInfo) bool {
+	return os.SameFile(a, b) && a.Size() == b.Size() && a.ModTime().Equal(b.ModTime())
+}
+
+func readFile(folder Folder, name string, info fs.FileInfo) *file {
+	f := &file{folder: folder, name: name, info: info}
+	b, err := os.ReadFile(f.path())
+	if err != nil {
+		f.fault = errors.New(fault(err))
+		return f
+	}
+	f.parse(b)
+	return f
+}
+
+func (f *file) parse(b []byte) {
+	f.raw = b
+	if id, ok := f.isTopic(); ok {
+		var doc topicDoc
+		if f.fault = readDoc(b, id, &doc); f.fault == nil {
+			f.topic = &doc
+		}
+		return
+	}
+	var doc cardDoc
+	if f.fault = readDoc(b, f.id(), &doc); f.fault == nil {
+		f.card = &doc
+	}
+}
+
+func (f *file) isTopic() (id string, ok bool) {
+	m := topicName.FindStringSubmatch(f.name)
+	if m == nil {
+		return "", false
+	}
+	return m[1], true
+}
+
+func (f *file) id() string {
+	if id, ok := f.isTopic(); ok {
+		return id
+	}
+	return strings.TrimSuffix(f.name, ".json")
+}
+
+// byName gives the files that can be read by their names; two with one name are
+// the same card in two folders.
+func (d *disk) byName() map[string][]*file {
+	out := map[string][]*file{}
+	for _, path := range slices.Sorted(maps.Keys(d.files)) {
+		if f := d.files[path]; f.fault == nil {
+			out[f.name] = append(out[f.name], f)
+		}
+	}
 	return out
 }
 
-// alone gives cards without what they were made of, as their own files have
-// them.
-func alone(list []Card) []Card {
-	out := slices.Clone(list)
-	for i := range out {
-		out[i].Joined = nil
+// latest is the one of several files with the same card that counts: the one that
+// was written last, and of equal ones the one that lies where it belongs.
+func (w where) latest(same []*file) *file {
+	return slices.MaxFunc(same, func(a, b *file) int {
+		right := w.weight(a.folder) - w.weight(b.folder)
+		switch {
+		case reflect.DeepEqual(a.says(), b.says()):
+			return right
+		case w.leaves(a, b):
+			return 1
+		case w.leaves(b, a):
+			return -1
+		}
+		if c := a.info.ModTime().Compare(b.info.ModTime()); c != 0 {
+			return c
+		}
+		return right
+	})
+}
+
+// leaves says that from is a file of this core's, and to the copy that kalfa made
+// of it when it took the Project to the shared home: kalfa removes what it copied
+// as it was, so what is still there changed after that.
+func (w where) leaves(from, to *file) bool {
+	return from.written && !from.folder.Shared && to.folder.Shared && from.folder.Key == to.folder.Key
+}
+
+// says is what a file says, apart from how it names its Project.
+func (f *file) says() map[string]any {
+	out := parsed(f.raw)
+	delete(out, "key")
+	delete(out, "project")
+	return out
+}
+
+// mend ends the moves of files that were cut short, so that each card is in one
+// folder. Of two in the shared home it takes none away: a sync may be at work
+// there.
+func (d *disk) mend(w where) (changed bool) {
+	for _, same := range d.byName() {
+		if len(same) < 2 {
+			continue
+		}
+		f := w.latest(same)
+		for _, o := range same {
+			switch {
+			case o == f, o.folder.Shared && f.folder.Shared:
+				continue
+			case w.leaves(f, o):
+				if d.write(o.folder, o.name, f.raw) != nil || d.remove(f) != nil {
+					continue
+				}
+			case d.remove(o) != nil:
+				continue
+			}
+			changed = true
+		}
+	}
+	return changed
+}
+
+// state makes the state of what the files say.
+func (d *disk) state(w where, now time.Time) state {
+	s := state{
+		where: w, at: map[string]Folder{}, machine: d.here.Machine, sorted: d.here.Sorted,
+		missed: setOf(d.here.Missed), taken: setOf(d.here.Taken), starts: d.starts.clone(),
+	}
+	var list []Card
+	parts := map[string]bool{}
+	for _, same := range d.byName() {
+		f := w.latest(same)
+		s.at[f.id()] = f.folder
+		if f.topic != nil {
+			s.topics = append(s.topics, w.topic(*f.topic, f.folder))
+			continue
+		}
+		c := w.card(*f.card, f.folder, d.here.Asides)
+		list = append(list, c)
+		c.each(func(p *Card) { parts[p.ID] = parts[p.ID] || p.ID != c.ID })
+	}
+	for _, c := range list {
+		if parts[c.ID] { // a merge or its undo is half way here, or in a sync
+			delete(s.at, c.ID)
+			continue
+		}
+		s.board = append(s.board, c)
+	}
+	slices.SortFunc(s.board, compareReady)
+	slices.SortFunc(s.topics, func(a, b Topic) int {
+		if c := a.Made.Compare(b.Made); c != 0 {
+			return c
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
+	s.archiveDue(now)
+	return s
+}
+
+func setOf(list []string) map[string]bool {
+	out := map[string]bool{}
+	for _, id := range list {
+		out[id] = true
 	}
 	return out
 }
 
-// saveCards writes the Board and the archive.
-func (d *disk) saveCards(last, next state) error {
-	back := slices.DeleteFunc(slices.Clone(last.archive), func(c Card) bool { return indexOf(next.board, c.ID) < 0 })
-	if first := slices.Concat(next.archive, back); d.archiveBehind || !same(first, last.archive) {
-		d.archiveBehind = true // until the Board is written too
-		if err := d.write(d.path(archiveName), archiveFile{Cards: alone(first)}); err != nil {
+// entry is a card or a topic that gets a file.
+type entry struct {
+	folder Folder
+	name   string
+	doc    map[string]any
+	from   *file // the file that it has now; nil for none
+	plain  bool  // what is not known in that file does not go along
+	same   bool  // the file is so already
+}
+
+// save writes what differs between the state that the files have and the next one.
+// A topic is written before its cards. A card gets its new file before it loses the
+// old one, and one that is made of others is written before those lose theirs; state
+// shows what is there twice then as one. What stays on this machine of a card is written before the card, and
+// what says that the change is done after it.
+func (d *disk) save(base, next *state, asked bool) error {
+	entries, left := d.entries(base, next, asked)
+	before := d.here
+	before.Asides = maps.Clone(d.here.Asides)
+	if before.Asides == nil {
+		before.Asides = map[string]aside{}
+	}
+	maps.Copy(before.Asides, left)
+	if err := d.saveHere(before); err != nil {
+		return err
+	}
+	if !reflect.DeepEqual(next.starts, d.starts) {
+		b, err := indented(startsFile{Given: next.starts.Given, Waits: next.starts.Waits})
+		if err != nil {
+			return err
+		}
+		if err := d.writeOwn(startsName, b); err != nil {
+			return err
+		}
+		d.starts = next.starts.clone()
+	}
+	for _, e := range entries { // before the first one is written, since the change begins anew then
+		if err := d.mayWrite(e, asked); err != nil {
 			return err
 		}
 	}
-	if !same(next.board, last.board) || !same(next.topics, last.topics) || !next.sorted.Equal(last.sorted) || !reflect.DeepEqual(next.taken, last.taken) {
-		file := boardFile{Cards: alone(next.board), Topics: next.topics, Sorted: next.sorted, Taken: next.taken}
-		if err := d.write(d.path(boardName), file); err != nil {
+	for _, e := range entries {
+		if err := d.saveEntry(e, asked); err != nil {
 			return err
 		}
 	}
-	if len(back) > 0 {
-		d.archiveBehind = true
-		if err := d.write(d.path(archiveName), archiveFile{Cards: alone(next.archive)}); err != nil {
-			log.Printf("cards: the archive still holds %d cards that are back on the Board: %v", len(back), err)
-			return nil // the Board has them, which counts
+	if err := d.sweep(base, next, entries); err != nil {
+		return err
+	}
+	was := map[string]bool{}
+	base.every(func(c, _ *Card) { was[c.ID] = true })
+	for id, a := range before.Asides { // of cards that are not there now, and may come again
+		if _, has := left[id]; !has && !was[id] {
+			left[id] = a
 		}
 	}
-	d.archiveBehind = false
+	return d.saveHere(hereFile{Machine: next.machine, Sorted: next.sorted, Missed: idsOf(next.missed), Taken: idsOf(next.taken), Asides: left, Layout: &next.where.Layout})
+}
+
+func idsOf(set map[string]bool) []string { return slices.Sorted(maps.Keys(set)) }
+
+func (d *disk) saveHere(h hereFile) error {
+	b, err := indented(h)
+	if err != nil || bytes.Equal(b, d.kept) {
+		return err
+	}
+	if err := d.writeOwn(hereName, b); err != nil {
+		return err
+	}
+	d.here, d.kept = h, b
 	return nil
 }
 
-// same compares two lists; none and an empty one are the same.
-func same[T any](a, b []T) bool {
-	return len(a) == 0 && len(b) == 0 || reflect.DeepEqual(a, b)
+// writeOwn writes a file of the state folder.
+func (d *disk) writeOwn(name string, b []byte) error {
+	if err := os.MkdirAll(d.dir, 0o700); err != nil {
+		return err
+	}
+	return d.put(d.path(name), b)
 }
 
-// olderNotes reads the notes of a booster from before the cards, and keeps a
-// copy of their file the first time. A file that cannot be read stays as it is,
-// for that booster and for the next start.
-func (d *disk) olderNotes() ([]notes.Note, error) {
-	b, err := os.ReadFile(d.path(notesName))
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
+// indented is a document as a person can read it.
+func indented(v any) ([]byte, error) {
+	b, err := json.MarshalIndent(v, "", "  ")
+	return append(b, '\n'), err
+}
+
+// entries are the files that the next state needs and that are not there so, with
+// all that stays on this machine of its cards. After a new answer each file is
+// compared: what was of no Project when it was written may be of another one now.
+func (d *disk) entries(base, next *state, asked bool) (out []entry, left map[string]aside) {
+	left = map[string]aside{}
+	add := func(id, name string, folder Folder, doc any, plain bool) {
+		e := entry{folder: folder, name: name, doc: values(doc), plain: plain}
+		if at, ok := base.at[id]; ok {
+			e.from = d.files[filepath.Join(at.Dir, name)]
+		}
+		e.doc, e.same = e.whole(next.where, d.here.Asides)
+		out = append(out, e)
 	}
-	var list []notes.Note
-	if err == nil {
-		list, err = notes.Parse(b)
+	for _, t := range next.topics {
+		folder := next.folderOfTopic(t)
+		old, _ := base.topic(t.ID)
+		if old != nil && base.at[t.ID] == folder && reflect.DeepEqual(*old, t) {
+			continue
+		}
+		add(t.ID, nameOfTopic(t.ID), folder, next.where.topicFile(t, folder), old != nil && old.Project != t.Project)
 	}
+	for _, list := range [][]Card{next.board, next.archive} {
+		for _, c := range list {
+			folder := next.folderOf(c)
+			old, _ := base.card(c.ID)
+			if !asked && old != nil && base.at[c.ID] == folder && reflect.DeepEqual(*old, c) {
+				c.each(func(p *Card) {
+					if a, ok := d.here.Asides[p.ID]; ok {
+						left[p.ID] = a
+					}
+				})
+				continue
+			}
+			doc := next.where.cardFile(c, folder, left)
+			add(c.ID, nameOfCard(c.ID), folder, doc, old != nil && !strings.EqualFold(old.Project, c.Project))
+		}
+	}
+	return slices.DeleteFunc(out, func(e entry) bool { return e.same }), left
+}
+
+// whole gives the document of the entry with what its file has beside it and this
+// booster does not know; same says that the file is so already.
+func (e entry) whole(w where, left map[string]aside) (doc map[string]any, same bool) {
+	if e.from == nil || e.plain {
+		return e.doc, false
+	}
+	has := parsed(e.from.raw)
+	var would, read any
+	if t := e.from.topic; t != nil {
+		would, read = w.topicFile(w.topic(*t, e.from.folder), e.from.folder), *t
+	} else {
+		would, read = w.cardFile(w.card(*e.from.card, e.from.folder, left), e.from.folder, nil), *e.from.card
+	}
+	was, _ := withRead(values(would), values(read)).(map[string]any)
+	doc = keepUnknown(has, was, e.doc)
+	return doc, e.from.folder.Dir == e.folder.Dir && reflect.DeepEqual(doc, has)
+}
+
+// mayMake says that a folder that is not there may be made: a Project may have left
+// it, so only after an answer of now.
+func (d *disk) mayMake(f Folder, asked bool) bool { return asked || f == d.own() }
+
+// mayWrite refuses an entry whose folder is gone, or whose file is not as it was
+// read.
+func (d *disk) mayWrite(e entry, asked bool) error {
+	if _, err := os.Stat(e.folder.Dir); errors.Is(err, fs.ErrNotExist) && !d.mayMake(e.folder, asked) {
+		return errAskFirst
+	}
+	return d.asKnown(filepath.Join(e.folder.Dir, e.name))
+}
+
+// saveEntry writes the file of one entry.
+func (d *disk) saveEntry(e entry, asked bool) error {
+	b, err := indented(e.doc)
 	if err != nil {
-		log.Printf("cards: %s cannot be read: %s; its notes do not come in as cards", d.path(notesName), fault(err))
-		return nil, nil
+		return err
 	}
-	if _, err := os.Lstat(d.path(copyName)); errors.Is(err, os.ErrNotExist) {
-		return list, jsonfile.WriteBytesDurable(d.path(copyName), b)
-	} else if err != nil {
-		return nil, err
+	if d.mayMake(e.folder, asked) {
+		if err := os.MkdirAll(e.folder.Dir, 0o700); err != nil {
+			return err
+		}
 	}
-	return list, nil
+	return d.write(e.folder, e.name, b)
+}
+
+func (d *disk) write(folder Folder, name string, b []byte) error {
+	f := &file{folder: folder, name: name, written: true}
+	if err := d.asKnown(f.path()); err != nil {
+		return err
+	}
+	if err := d.put(f.path(), b); err != nil {
+		return err
+	}
+	info, err := os.Lstat(f.path())
+	if err != nil {
+		return err
+	}
+	f.info = info
+	f.parse(b)
+	d.files[f.path()] = f
+	return nil
+}
+
+// asKnown refuses a file that is not as it was read.
+func (d *disk) asKnown(path string) error {
+	info, err := os.Lstat(path)
+	f := d.files[path]
+	switch {
+	case err != nil && !errors.Is(err, fs.ErrNotExist):
+		return err
+	case (err == nil) != (f != nil), f != nil && !sameFile(f.info, info):
+		return errOutside
+	}
+	return nil
+}
+
+func (d *disk) remove(f *file) error {
+	if err := d.asKnown(f.path()); err != nil {
+		return err
+	}
+	if err := jsonfile.RemoveDurable(f.path()); err != nil {
+		return err
+	}
+	delete(d.files, f.path())
+	return nil
+}
+
+// sweep takes the files away that the next state does not have: of cards that are
+// deleted, that became part of another one, or that lie in another folder now.
+func (d *disk) sweep(base, next *state, entries []entry) error {
+	written := map[string]bool{}
+	for _, e := range entries {
+		written[e.name] = true
+	}
+	for _, path := range slices.Sorted(maps.Keys(d.files)) {
+		f := d.files[path]
+		folder, stays := next.lies(f)
+		switch {
+		case f.fault != nil, stays && folder.Dir == f.folder.Dir, stays && !written[f.name], !stays && !base.had(next, f.id()):
+			continue
+		}
+		err := d.remove(f)
+		if c, _ := next.anywhere(f.id()); err != nil && c == nil && !stays {
+			return err
+		}
+		if err != nil { // the card is in another file too, which counts
+			log.Printf("cards: %s is still there: %v", path, err)
+		}
+	}
+	return nil
+}
+
+// lies is the folder for the file of a card or a topic of the state.
+func (s *state) lies(f *file) (folder Folder, ok bool) {
+	if id, topic := f.isTopic(); topic {
+		t, err := s.topic(id)
+		if err != nil {
+			return Folder{}, false
+		}
+		return s.folderOfTopic(*t), true
+	}
+	c, err := s.card(f.id())
+	if err != nil {
+		return Folder{}, false
+	}
+	return s.folderOf(*c), true
+}
+
+// had says that what is gone in the next state was in this one: as a card or a
+// topic, or as a part of a card that is gone with it.
+func (s *state) had(next *state, id string) bool {
+	if _, ok := s.at[id]; ok {
+		return true
+	}
+	_, holder := s.part(id)
+	if holder == nil {
+		return false
+	}
+	_, err := next.card(holder.ID)
+	return err != nil
+}
+
+// hasFaults says that a file or a folder cannot be read.
+func (d *disk) hasFaults() bool { return len(d.faults()) > 0 }
+
+// faults names the files and the folders that cannot be read.
+func (d *disk) faults() []string {
+	var out []string
+	for _, dir := range slices.Sorted(maps.Keys(d.closed)) {
+		out = append(out, fmt.Sprintf("the cards in %s cannot be read: %s", dir, fault(d.closed[dir])))
+	}
+	for _, path := range slices.Sorted(maps.Keys(d.files)) {
+		if err := d.files[path].fault; err != nil {
+			out = append(out, fmt.Sprintf("the card in %s cannot be read: %v", path, err))
+		}
+	}
+	return out
+}
+
+// unfinished is the name that jsonfile gives a file until it is whole.
+var unfinished = regexp.MustCompile(`^\.(topic-)?[0-9A-Za-z]+\.json-[0-9]+$`)
+
+// clean takes away what a core that was stopped left of a write.
+func clean(folders []Folder) {
+	for _, f := range folders {
+		entries, _ := os.ReadDir(f.Dir)
+		for _, e := range entries {
+			if unfinished.MatchString(e.Name()) {
+				_ = os.Remove(filepath.Join(f.Dir, e.Name()))
+			}
+		}
+	}
 }

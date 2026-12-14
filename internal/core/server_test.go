@@ -97,10 +97,10 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 		},
 	})
 	projects := project.NewRegistry(filepath.Join(dir, "projects.json"))
-	kept := cards.New(dir, func() { changed() })
+	kept := cards.New(dir, testPlaces{projects: projects.List, dir: dir}, func() { changed() })
 	tasks := overview.New(overview.Sources{Kalfa: &kalfa.Client{Command: fakeKalfa(t, dir)}, Projects: projects.Overview, Sessions: host.List, Linked: kept.Linked, Plans: kept.Plans, OnTasks: func() { changed() }, OnAgents: func() { changed() }, Home: dir, Past: past})
 	var f *feed.Feed
-	missing, err := offers.Open(offers.Options{File: filepath.Join(dir, "offers.json"), Agents: tasks.KnownAgents, Projects: projects, Home: dir, OnChange: func() { changed() }, OnAdded: func() { f.Refresh() }})
+	missing, err := offers.Open(offers.Options{File: filepath.Join(dir, "offers.json"), Agents: tasks.KnownAgents, Projects: projects, Home: dir, OnChange: func() { changed() }, OnAdded: func() { f.Refresh(); kept.Look() }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +121,7 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	t.Cleanup(themes.Close)
 	// Its Claude Code is a program that fails, and it sorts only when asked to.
 	sorts := sorter.New(sorter.Options{Cards: kept, Projects: projects.Overview, Program: "false", Env: os.Environ(), Dir: p.Sort, OnChange: func() { changed() }})
-	f = feed.New(feed.Sources{Sessions: host.List, Finished: past.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, Sort: sorts.State, Results: waiting.Waiting, Offers: missing.List, Limits: host.Limits})
+	f = feed.New(feed.Sources{Sessions: host.List, Finished: past.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Offers: missing.List, Limits: host.Limits})
 	var cfg Config
 	gives = cardwork.NewGiver(deck, cardwork.GiverSources{
 		Owner: tasks.Owner, KnownOwner: tasks.KnownOwner, Sessions: host.List, Prompt: host.Prompt, Withdraw: host.Withdraw, OnChange: f.Changed,

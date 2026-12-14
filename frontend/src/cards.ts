@@ -1,6 +1,6 @@
 /** A card of the Board: what it is called, what it says and where a hand may put it. No DOM, no React. */
 
-import type { Card, CardClosed, CardNote, Column, Session } from "./core";
+import type { Card, CardClosed, CardMark, CardNote, Column, Session } from "./core";
 import { findCard, isTopic } from "./joined";
 import { keyOf } from "./keys";
 import { sessionState, tabTitle } from "./model";
@@ -87,13 +87,17 @@ export function fixedWhy(c: Card): string {
 
 /* What it says ----------------------------------------------------------------------------------------------------- */
 
-/** What an agent found, on one line. */
+/** What an agent found, on one line. A mark without words has the name of the other card. */
 export function markText(c: Card, all: readonly Card[]): string {
   if (!c.mark) return "";
-  const twin = findCard(all, c.mark.of)?.card;
-  if (c.mark.kind === "duplicate") return twin ? `Same as “${nameOf(twin)}”` : `A duplicate: ${c.mark.reason}`;
-  return `Built: ${c.mark.proof || c.mark.reason}`;
+  const { kind, of, reason, proof } = c.mark;
+  const twin = findCard(all, of)?.card;
+  if (kind === "duplicate") return twin ? `Same as “${nameOf(twin)}”` : reason ? `A duplicate: ${reason}` : "A duplicate of another card";
+  return proof || reason ? `Built: ${proof || reason}` : "Built already";
 }
+
+/** Why an agent marked a card, as the open card says it. */
+export const markWhy = (m: CardMark) => m.reason || (m.kind === "duplicate" ? "It says the same as a card of another Project." : "Its work exists already.");
 
 /** What became of a closed card, on one line. */
 export function endText(c: Card, all: readonly Card[]): string {
@@ -106,8 +110,11 @@ export function endText(c: Card, all: readonly Card[]): string {
 /** The session that a card of Ready is in, while it lives: its agent has it, or gets it at its turn. */
 export const startSession = (c: Card) => (c.start && !c.start.ended ? c.start.session?.id : undefined);
 
-/** A card that its agent may have lost, that waits, or that no session could get: the Operator can have it given again. */
-export const mayGiveAgain = (c: Card) => !!c.start && ["given", "waits", "failed"].includes(c.start.state);
+/** Another machine starts it, since it got its yes there. */
+export const startsElsewhere = (c: Card) => c.start?.state === "elsewhere";
+
+/** A card that its agent may have lost, that waits, that no session could get, or that another machine starts: the Operator can have it given here. */
+export const mayGiveAgain = (c: Card) => startsElsewhere(c) || (!!c.start && ["given", "waits", "failed"].includes(c.start.state));
 
 /** The session that a card was given to: by its name of now, or for one that ended by its name of then. */
 function givenTo(c: Card, sessions: readonly Session[]): string {
@@ -129,6 +136,8 @@ export function startText(c: Card, sessions: readonly Session[]): string {
       return `Waits for “${s.forName || "another card"}”`;
     case "failed":
       return `Not given: ${s.reason}`;
+    case "elsewhere":
+      return s.machine ? `Starts on ${s.machine}` : "No machine starts it";
     default:
       return "";
   }
@@ -150,13 +159,17 @@ export function startSays(c: Card, sessions: readonly Session[]): { text: string
       return { text: `${startText(c, sessions)}.`, at: s.since, reason: s.reason, next: "It is given again when that card has its result or is closed." };
     case "failed":
       return { text: "Not given to an agent.", reason: s.reason, next: "It is given by itself once that has changed.", bad: true };
+    case "elsewhere":
+      return s.machine
+        ? { text: `The machine ${s.machine} starts it.`, next: "You moved it to Ready there. Start it here only when that machine has not begun it." }
+        : { text: "No machine starts it.", next: "Nothing says on which one you moved it to Ready.", bad: true };
     default:
       return null;
   }
 }
 
 /** A start that needs the Operator: no agent has the card. */
-export const startStuck = (c: Card) => !!c.start && (c.start.state === "failed" || !!c.start.ended);
+export const startStuck = (c: Card) => !!c.start && (c.start.state === "failed" || !!c.start.ended || (startsElsewhere(c) && !c.start.machine));
 
 /** How a Task's Done when was answered. */
 export function verdictText(verdict: string | undefined): { text: string; met: boolean } {
@@ -165,6 +178,9 @@ export function verdictText(verdict: string | undefined): { text: string; met: b
 }
 
 export const closedVerdict = (c: CardClosed) => (c.verdict ? verdictText(c.verdict) : null);
+
+/** A reason that an agent or the core gave, as a sentence of its own. */
+export const sentence = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}${/[.!?]$/.test(text) ? "" : "."}`;
 
 /** The session that works on a card, while it lives. */
 export const sessionOf = (c: Card, sessions: readonly Session[]) => sessions.find((s) => s.id === c.work?.session);

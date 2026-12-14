@@ -20,20 +20,32 @@ type state struct {
 	// order in which agents start them.
 	board   []Card
 	topics  []Topic
-	archive []Card // in the order in which they left Done
-	// sorted is when the last sort read the cards; the zero time for never.
+	archive []Card
+	// where says where the files of all that belong, and at where they lie now, by
+	// the ids of the cards and the topics. One that is not in at has none yet.
+	where where
+	at    map[string]Folder
+	// machine is the name of this one.
+	machine string
+	// sorted is when the last sort read the cards, the zero time for never, and
+	// missed the cards that were new then and that it did not get.
 	sorted time.Time
-	// taken is what was taken from an older booster's notes, by the note's id.
-	taken map[string]takenNote
+	missed map[string]bool
+	// taken are the ids of what came in from the files of an older booster.
+	taken map[string]bool
 	// starts is what became of the cards of Ready.
 	starts Starts
+	// unsure and problems say what is wrong with the files now.
+	unsure   bool
+	problems []string
 	// gone has the cards that one change split, for its answer; it is not kept.
 	gone map[string]Card
 }
 
 func (s state) clone() state {
 	s.board, s.archive = clones(s.board), clones(s.archive)
-	s.topics, s.taken, s.starts, s.gone = slices.Clone(s.topics), maps.Clone(s.taken), s.starts.clone(), nil
+	s.topics, s.starts, s.gone = slices.Clone(s.topics), s.starts.clone(), nil
+	s.at, s.missed, s.taken = maps.Clone(s.at), maps.Clone(s.missed), maps.Clone(s.taken)
 	for i := range s.topics {
 		s.topics[i].Yours = slices.Clone(s.topics[i].Yours)
 	}
@@ -41,6 +53,9 @@ func (s state) clone() state {
 }
 
 func clones(list []Card) []Card {
+	if list == nil {
+		return nil
+	}
 	out := make([]Card, len(list))
 	for i, c := range list {
 		out[i] = c.clone()
@@ -63,6 +78,38 @@ func (s *state) card(id string) (*Card, error) {
 	return nil, fmt.Errorf("%w: %q", ErrNotFound, id)
 }
 
+// shown is a card as the store gives it.
+func (s *state) shown(id string) (Card, error) {
+	c, err := s.card(id)
+	if err != nil {
+		return Card{}, err
+	}
+	return s.derived(*c), nil
+}
+
+// derived gives a card what follows from all the cards and from where they lie.
+func (s *state) derived(c Card) Card {
+	c.Fresh, c.Shared = s.fresh(c), s.shared(c)
+	return c
+}
+
+// reach says which cards a topic may have.
+func (s *state) reach(t Topic) Reach {
+	switch {
+	case t.Project == "" && !t.Local:
+		return ""
+	case s.folderOfTopic(t).Shared:
+		return OfShared
+	}
+	return OfLocal
+}
+
+// shownTopic is a topic as the store gives it.
+func (s *state) shownTopic(t Topic) Topic {
+	t.Of = s.reach(t)
+	return t
+}
+
 // open finds a card that is not closed.
 func (s *state) open(id string) (*Card, error) {
 	c, err := s.card(id)
@@ -73,7 +120,12 @@ func (s *state) open(id string) (*Card, error) {
 }
 
 // add puts a new card on the Board.
-func (s *state) add(c Card) { s.board = append(s.board, c) }
+func (s *state) add(c Card) {
+	if c.Machine == "" {
+		c.Machine = s.machine
+	}
+	s.board = append(s.board, c)
+}
 
 // remove deletes a card for good. A card that was marked as its duplicate says
 // something of its own again.
@@ -104,7 +156,7 @@ func (s *state) putBack(id string, b Back) error {
 	}
 	c.putBack(b)
 	if i := indexOf(s.archive, id); i >= 0 {
-		s.add(s.archive[i])
+		s.board = append(s.board, s.archive[i])
 		s.archive = slices.Delete(s.archive, i, i+1)
 	}
 	return nil
@@ -112,22 +164,27 @@ func (s *state) putBack(id string, b Back) error {
 
 // archiveDue moves the cards that have left Done to the archive: two weeks
 // after they were closed, and at once what the Operator confirmed as a
-// duplicate or as built, which tells nothing of what was done lately.
+// duplicate or as built, which tells nothing of what was done lately. That
+// follows from the time of the close, so no machine writes it in a file.
 func (s *state) archiveDue(now time.Time) {
 	stay := s.board[:0:0]
 	for _, c := range s.board {
-		if !due(c, now) {
+		if c.Closed == nil || now.Before(c.leaves()) {
 			stay = append(stay, c)
 			continue
 		}
-		c.Archived = &now
+		c.Archived = new(c.leaves())
 		s.archive = append(s.archive, c)
 	}
 	s.board = stay
 }
 
-func due(c Card, now time.Time) bool {
-	return c.Closed != nil && (c.Closed.How == Duplicate || c.Closed.How == Built || !c.Closed.At.After(now.Add(-inDone)))
+// leaves is when a closed card goes from Done to the archive.
+func (c Card) leaves() time.Time {
+	if c.Closed.How == Duplicate || c.Closed.How == Built {
+		return c.Closed.At
+	}
+	return c.Closed.At.Add(inDone)
 }
 
 // moveBefore puts a card in front of another one of Ready, or with "" at the
@@ -155,38 +212,64 @@ func (s *state) topic(id string) (*Topic, error) {
 	return &s.topics[i], nil
 }
 
-// topicNamed finds a topic by its name, in any case; nil when there is none.
-func (s *state) topicNamed(name string) *Topic {
-	i := slices.IndexFunc(s.topics, func(t Topic) bool { return strings.EqualFold(t.Name, oneLine(name)) })
+// topicFor finds the topic of that name, in any case, that a card may be in; nil
+// when there is none. The cards that go to the other machines have their own
+// topics, so a name can be there twice.
+func (s *state) topicFor(c Card, name string) *Topic {
+	i := slices.IndexFunc(s.topics, func(t Topic) bool { return strings.EqualFold(t.Name, oneLine(name)) && s.takes(t, c) })
 	if i < 0 {
 		return nil
 	}
 	return &s.topics[i]
 }
 
-// addTopic makes a topic with a name that no other has.
-func (s *state) addTopic(by By, name, about string) (*Topic, error) {
+// addTopic makes a topic for a card, with a name that no other has where the card
+// may be; nil is for any card.
+func (s *state) addTopic(by By, of *Card, name, about string) (*Topic, error) {
+	if of != nil && s.topicFor(*of, name) != nil {
+		return nil, errTopicName
+	}
 	s.topics = append(s.topics, Topic{ID: s.newID()})
 	t := &s.topics[len(s.topics)-1]
+	if of != nil { // it is compared with no topic of the other cards
+		if err := s.nameTopic(by, t, name); err != nil {
+			return nil, err
+		}
+		return t, s.editTopic(by, t, nil, &about)
+	}
 	return t, s.editTopic(by, t, &name, &about)
 }
 
+var errTopicName = fmt.Errorf("%w: another topic has that name", ErrInvalid)
+
 func (s *state) editTopic(by By, t *Topic, name, about *string) error {
 	if name != nil {
-		if other := s.topicNamed(*name); other != nil && other.ID != t.ID {
-			return fmt.Errorf("%w: another topic has that name", ErrInvalid)
+		for _, o := range s.topics {
+			if o.ID != t.ID && strings.EqualFold(o.Name, oneLine(*name)) && s.meet(*t, o) {
+				return errTopicName
+			}
 		}
-		if err := set(by, &t.Yours, PartName, &t.Name, oneLine(*name)); err != nil {
+		if err := s.nameTopic(by, t, *name); err != nil {
 			return err
 		}
-	}
-	if t.Name == "" {
-		return fmt.Errorf("%w: the topic has no name", ErrInvalid)
 	}
 	if about == nil {
 		return nil
 	}
 	return set(by, &t.Yours, PartAbout, &t.About, oneLine(*about))
+}
+
+func (s *state) nameTopic(by By, t *Topic, name string) error {
+	if name = oneLine(name); name == "" {
+		return fmt.Errorf("%w: the topic has no name", ErrInvalid)
+	}
+	return set(by, &t.Yours, PartName, &t.Name, name)
+}
+
+// meet says that a card may be in both topics.
+func (s *state) meet(a, b Topic) bool {
+	x, y := s.reach(a), s.reach(b)
+	return x == "" || y == "" || x == y
 }
 
 // removeTopic takes a topic away; its cards stay, in no topic.
@@ -212,7 +295,7 @@ func (s *state) newID() string {
 		_, cardErr := s.card(id)
 		_, topicErr := s.topic(id)
 		part, _ := s.part(id)
-		if _, taken := s.taken[id]; cardErr != nil && topicErr != nil && part == nil && !taken {
+		if cardErr != nil && topicErr != nil && part == nil && !s.taken[id] {
 			return id
 		}
 	}
@@ -224,6 +307,9 @@ func (s *state) newID() string {
 func (s state) listed() []Card {
 	order := []Column{Inbox, Ready, Done}
 	out := append([]Card{}, s.board...) // in JSON a list is never null
+	for i := range out {
+		out[i] = s.derived(out[i])
+	}
 	slices.SortStableFunc(out, func(a, b Card) int {
 		if a.Column != b.Column {
 			return cmp.Compare(slices.Index(order, a.Column), slices.Index(order, b.Column))

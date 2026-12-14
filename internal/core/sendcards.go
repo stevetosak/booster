@@ -2,10 +2,12 @@ package core
 
 import (
 	"fmt"
+	"log"
 	"net/http"
 
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
+	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -47,7 +49,7 @@ func (s *Server) handleSendCards(w http.ResponseWriter, r *http.Request) {
 		if _, err := s.backend.Prompt(info.ID, session.Prompt{Text: cards.Prompt(list...), Submit: true}); err != nil {
 			return cards.Session{}, err
 		}
-		return named(info), nil
+		return s.named(info), nil
 	})
 	s.reply(w, err, sent)
 }
@@ -66,7 +68,7 @@ func (s *Server) handleStartCards(w http.ResponseWriter, r *http.Request) {
 			return cards.Session{}, err
 		}
 		started = info
-		return named(info), nil
+		return s.named(info), nil
 	})
 	s.reply(w, err, startCardsReply{Cards: sent, Session: started})
 }
@@ -80,7 +82,17 @@ func (s *Server) session(id string) (session.Info, error) {
 	return session.Info{}, fmt.Errorf("%w: %s", session.ErrNoSession, id)
 }
 
-// named is a session as a card keeps it, which may end before the card goes.
-func named(info session.Info) cards.Session {
-	return cards.Session{ID: info.ID, Title: info.Label()}
+// named is a session as a card keeps it, which may end before the card goes. Its
+// title can have words of the Project that it works in.
+func (s *Server) named(info session.Info) cards.Session {
+	out := cards.Session{ID: info.ID, Title: info.Label()}
+	overview, err := s.projects.Overview()
+	if err != nil {
+		log.Printf("cards: the Project of session %s: %v", info.ID, err)
+		return out
+	}
+	if i, _ := project.Locate(info.Dir, overview.Projects); i >= 0 {
+		out.Project = overview.Projects[i].Name
+	}
+	return out
 }

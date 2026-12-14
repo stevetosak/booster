@@ -12,6 +12,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+
+	"github.com/stevetosak/booster/internal/realpath"
 )
 
 const (
@@ -99,6 +101,18 @@ func (i Instance) StateDir() (string, error) { return i.dirIn("XDG_STATE_HOME", 
 // that the Operator edits by hand and carries between machines, and the tools
 // beside booster (git, gh, kalfa) keep theirs in ~/.config there too.
 func (i Instance) ConfigDir() (string, error) { return i.dirIn("XDG_CONFIG_HOME", ".config") }
+
+// OwnsData says that what the instance's programs keep below the data folder
+// (kalfa's memory is there) is the instance's own to change: the Operator's for the
+// main one, and for another one only a data folder beside the Operator's.
+func (i Instance) OwnsData() bool {
+	if i.Name == Main {
+		return true
+	}
+	home, err := os.UserHomeDir()
+	base := os.Getenv("XDG_DATA_HOME")
+	return err == nil && filepath.IsAbs(base) && realpath.Or(base) != realpath.Or(filepath.Join(home, ".local", "share"))
+}
 
 // dirIn is the instance's folder in the XDG base folder that the variable name
 // gives, else in the one at home below the home folder. The XDG specification
