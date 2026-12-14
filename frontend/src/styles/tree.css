@@ -80,8 +80,7 @@
 .atree .gr.finished .end { font-variant-numeric: tabular-nums; }
 
 /* A past session: quieter than one that lives, and than a result that waits to be seen. */
-.atree .gr.past { color: var(--color-muted); }
-.atree .gr.past :is(.gdone, .name) { color: var(--color-muted); }
+.atree .gr.past:not(.here) :is(.gdone, .name) { color: var(--color-muted); }
 .atree .gr.past .end { font-variant-numeric: tabular-nums; }
 
 /* An orchestrator: its row is the heading of its branch. */

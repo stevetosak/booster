@@ -271,23 +271,26 @@ export function AgentsTool(p: Props) {
   );
 
   /** The row of a session that ended: how its Task was closed, what came of it, and when. */
-  const pastRow = (s: PastSession, last: boolean): ReactNode => (
-    <button
-      key={s.id}
-      type="button"
-      className={words("gr past d1", last && "last", s.id === p.pastSession && "here")}
-      aria-current={s.id === p.pastSession}
-      data-nav
-      data-card={`p:${s.id}`}
-      aria-describedby={card.at?.key === `p:${s.id}` ? cardId : undefined}
-      onClick={() => p.onPastSession(s.id)}
-    >
-      <PastMark of={s} />
-      <span className="name">{s.label}</span>
-      <span className="came">{cameOf(s)}</span>
-      <span className="end">{clockOf(s.ended, today)}</span>
-    </button>
-  );
+  const pastRow = (s: PastSession, last: boolean): ReactNode => {
+    const came = cameOf(s);
+    return (
+      <button
+        key={s.id}
+        type="button"
+        className={words("gr past d1", last && "last", s.id === p.pastSession && "here")}
+        aria-current={s.id === p.pastSession}
+        data-nav
+        data-card={`p:${s.id}`}
+        aria-describedby={card.at?.key === `p:${s.id}` ? cardId : undefined}
+        onClick={() => p.onPastSession(s.id)}
+      >
+        <PastMark of={s} />
+        <span className="name">{s.label}</span>
+        {came && <span className="came">{came}</span>}
+        <span className="end">{clockOf(s.ended, today)}</span>
+      </button>
+    );
+  };
 
   /** The last past sessions that stand under nothing that lives, at the foot of their Agent's group; the heading leads to all of them. */
   const pastBranch = (agent: string, rows: PastSession[], all: number): ReactNode => (
