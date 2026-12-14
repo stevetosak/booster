@@ -11,6 +11,9 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/stevetosak/booster/internal/priority"
+	"github.com/stevetosak/booster/internal/proctest"
 )
 
 // TestEnv: a run has the Operator's environment and login, but no key and no
@@ -32,9 +35,9 @@ func TestChoiceOr(t *testing.T) {
 	}
 }
 
-// TestCommandEndsWithWhatItStarted: a run that is stopped takes the commands
-// that it started with it.
-func TestCommandEndsWithWhatItStarted(t *testing.T) {
+// TestCommandWithWhatItStarted: the commands that a run started have its lower
+// priority, and end with it when it is stopped.
+func TestCommandWithWhatItStarted(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	cmd := Command(ctx, "bash", t.TempDir(), os.Environ(), []string{"-c", "sleep 60 & echo $!; wait"})
@@ -56,6 +59,9 @@ func TestCommandEndsWithWhatItStarted(t *testing.T) {
 	child, err := strconv.Atoi(strings.TrimSpace(string(bytes.TrimSpace(b[:n]))))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if got, want := proctest.Nice(t, child), min(proctest.Nice(t, os.Getpid())+priority.Step, 19); got != want {
+		t.Errorf("the command that the run started has nice %d, want %d", got, want)
 	}
 	cancel()
 	if err := cmd.Wait(); err == nil {

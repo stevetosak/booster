@@ -25,6 +25,7 @@ import (
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/priority"
 	"github.com/stevetosak/booster/internal/realpath"
 	"github.com/stevetosak/booster/internal/session"
 )
@@ -193,6 +194,9 @@ func (h *Host) start(r record, resume bool, prompt string) (session.Info, error)
 	r.Dir = realpath.Or(r.Dir)
 	argv := prog.command(r.Agent, resume, prompt)
 	cmd := exec.Command(argv[0], argv[1:]...)
+	if prog.hasSession() {
+		priority.Lower(cmd) // an agent's program; a shell is the Operator's
+	}
 	cmd.Dir = r.Dir
 	extra := append(slices.Clone(prog.Env), agents.EnvSession+"="+r.ID, agents.EnvSocket+"="+h.opts.Socket)
 	cmd.Env = childEnv(h.opts.Env, append(extra, kalfa.AgentEnv(r.KalfaAgent, r.KalfaRole)...)...)

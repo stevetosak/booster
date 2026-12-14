@@ -1,5 +1,5 @@
 // Package proctest tells tests whether a process they started indirectly still
-// runs, on every system that has ps.
+// runs and at which priority, on every system that has ps.
 package proctest
 
 import (
@@ -34,4 +34,19 @@ func Gone(t testing.TB, pid int, within time.Duration) bool {
 		}
 	}
 	return true
+}
+
+// Nice is the priority of the process pid, as nice(1) counts it: 0 is the
+// normal one, and a higher number yields to it.
+func Nice(t testing.TB, pid int) int {
+	t.Helper()
+	out, err := exec.Command("ps", "-o", "nice=", "-p", strconv.Itoa(pid)).Output()
+	if err != nil {
+		t.Fatalf("ps: %v", err)
+	}
+	nice, err := strconv.Atoi(strings.TrimSpace(string(out)))
+	if err != nil {
+		t.Fatalf("ps: %v", err)
+	}
+	return nice
 }
