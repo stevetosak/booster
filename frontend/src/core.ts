@@ -9,7 +9,7 @@ export interface Size {
   rows: number;
 }
 
-/** What an agent does; a shell has none. */
+/** What an agent's program does; a shell has none. What prompts and closes go by. */
 export interface AgentStatus {
   state: "starting" | "working" | "waiting" | "idle";
   since: string;
@@ -17,6 +17,16 @@ export interface AgentStatus {
   detail?: string;
   /** How many background tasks an idle agent left running. */
   background?: number;
+}
+
+/**
+ * What the Operator is shown of an agent: its status, but that one whose last
+ * text asks them something waits, and one whose turn ended with background
+ * tasks that still run works.
+ */
+export interface AgentShown extends AgentStatus {
+  /** What its last text asks, until the Operator answers. */
+  question?: string;
 }
 
 export interface SessionInfo {
@@ -30,6 +40,8 @@ export interface SessionInfo {
   size: Size;
   started: string;
   status?: AgentStatus;
+  /** Read it through shownOf (model.ts). */
+  shown?: AgentShown;
   /** The kalfa Agent it works for, and its role there. */
   kalfaAgent?: string;
   kalfaRole?: AgentRole;
@@ -1182,6 +1194,11 @@ export class Core {
   }
 
   /** Types the first prompt that waits in a session now; the Operator's unsent text stays in the input. */
+  /** Says that what a session's agent asks in its last text needs no answer. */
+  dropQuestion(id: string): Promise<void> {
+    return this.call("DELETE", `/api/sessions/${id}/question`);
+  }
+
   deliverNow(id: string): Promise<void> {
     return this.call("POST", `/api/sessions/${id}/deliver`);
   }

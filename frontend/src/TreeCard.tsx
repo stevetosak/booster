@@ -194,7 +194,7 @@ function SessionFacts({ row, core, tree, live, results, home, now, inThread }: {
           {task.note && <i className="note">{task.note}</i>}
         </Fact>
       )}
-      <Fact name="Now" className={s.status?.state === "waiting" ? "waits" : undefined}>
+      <Fact name="Now" className={sessionState(s) === "waiting" ? "waits" : undefined}>
         {doing.words}
         {doing.age && <i>, {doing.age}</i>}
         {doing.code && <code>{doing.code}</code>}

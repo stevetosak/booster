@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Session } from "./core";
 import {
-  afterClose, fullDir, groupSummary, groupsOf, matchGroups, neighbor, nextWaiting, placeOf, placesOf, reachOf, sessionState, shortDir, stateCounts, statusText, tabTitle,
+  afterClose, fullDir, groupSummary, groupsOf, matchGroups, neighbor, nextWaiting, placeOf, placesOf, reachOf, sessionState, shortDir, stateCounts, statusText, tabTitle, workingText,
 } from "./model";
 import { project, session, shell } from "./fixtures";
 
@@ -23,6 +23,9 @@ describe("groupsOf", () => {
   test.each([
     [["a@p:idle", "b@p:working", "c@p:waiting"], "waiting"],
     [["a@p:idle", "b@p:working", "c@p"], "working"],
+    [["a@p:background", "b@p:working"], "working"],
+    [["a@p:idle", "b@p:background"], "background"],
+    [["a@p:background", "b@p:asks"], "waiting"],
     [["a@p:idle", "c@p"], "idle"],
     [["a@p:starting"], "idle"],
     [["c@p"], "none"],
@@ -49,10 +52,14 @@ test("tabTitle", () => {
 });
 
 test("statusText", () => {
-  expect(statusText(undefined)).toBe("");
-  expect(statusText({ state: "working", since: "" })).toBe("working");
-  expect(statusText({ state: "waiting", since: "", detail: "Bash" })).toBe("waiting: Bash");
-  expect(statusText({ state: "idle", since: "", background: 2 })).toBe("idle, 2 in the background");
+  const text = (state: string, more: Partial<Session> = {}) => statusText({ ...session(`a:${state}`), ...more });
+  expect(statusText(shell("a"))).toBe("");
+  expect(text("working")).toBe("working");
+  expect(text("asks")).toBe("waiting, it asks: Merge it?");
+  expect(text("background")).toBe("working, 1 in the background");
+  const status = { state: "waiting" as const, since: "", detail: "Bash" };
+  expect(text("waiting", { status })).toBe("waiting: Bash");
+  expect(text("waiting", { status, shown: { ...status, question: "Merge it?" } })).toBe("waiting: Bash"); // the one that holds its turn
 });
 
 test.each([
@@ -60,6 +67,9 @@ test.each([
 ])("nextWaiting from %s is %s", (current, want) => {
   const groups = groupsOf(feed(["p", "q"], "a@p:waiting", "b@p:waiting", "c@q:idle", "d:waiting"));
   expect(nextWaiting(groups, current)).toBe(want);
+});
+test("nextWaiting goes to a question in a last text, and not to a background task", () => {
+  expect(nextWaiting(groupsOf(feed(["p"], "a@p:idle", "b@p:background", "c@p:asks")), "a")).toBe("c");
 });
 test("nextWaiting with no other one", () => {
   expect(nextWaiting(groupsOf(feed(["p"], "a@p:waiting", "b@p:idle")), "a")).toBeNull();
@@ -107,7 +117,12 @@ test.each([["~", "/home/me"], [" ~/x ", "/home/me/x"], ["/tmp", "/tmp"], ["~x", 
 });
 
 test("stateCounts", () => {
-  expect(stateCounts(["a:working", "b:waiting", "c:working", "d:idle", "e"].map(session))).toEqual({ working: 2, waiting: 1 });
+  expect(stateCounts(["a:working", "b:waiting", "c:working", "d:idle", "e"].map(session))).toEqual({ working: 2, background: 0, waiting: 1 });
+  const some = stateCounts(["a:working", "b:background", "c:asks", "d:waiting"].map(session));
+  expect(some).toEqual({ working: 2, background: 1, waiting: 2 });
+  expect(workingText(some)).toBe("2 working, 1 in the background");
+  expect(workingText({ working: 2, background: 0 })).toBe("2 working");
+  expect(workingText({ working: 2, background: 2 })).toBe("2 in the background");
 });
 
 describe("placeOf", () => {
@@ -126,6 +141,8 @@ describe("placeOf", () => {
 
 test("sessionState", () => {
   expect(sessionState(session("a:waiting"))).toBe("waiting");
+  expect(sessionState(session("a:asks"))).toBe("waiting");
+  expect(sessionState(session("a:background"))).toBe("background");
   expect(sessionState(shell("b"))).toBe("shell");
   expect(sessionState({ ...session("c:idle"), status: undefined })).toBe("none");
 });

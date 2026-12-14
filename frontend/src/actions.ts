@@ -18,6 +18,8 @@ export interface ActionPlace {
   session: boolean;
   /** A prompt waits in it that can be delivered now. */
   prompt: boolean;
+  /** Its agent's last text asks the Operator something. */
+  question: boolean;
   /** Its transcript covers its terminal. */
   transcript: boolean;
   /** The agents' room is on the screen, of an Agent whose main session is live. */
@@ -85,6 +87,7 @@ const entries: Entry[] = [
   { name: "Go to the session before", keys: keyOf("previousTab"), command: { do: "step", step: -1 }, when: (p) => p.session },
   { name: "Rename the session", keys: keyOf("rename"), command: { do: "rename" }, when: (p) => p.session },
   { name: "Deliver the waiting prompt now", keys: keyOf("deliver"), command: { do: "deliver" }, when: (p) => p.prompt },
+  { name: "The agent's question needs no answer", keys: "", command: { do: "noAnswer" }, when: (p) => p.question },
   { name: "End the session", keys: keyOf("close"), command: { do: "close" }, when: (p) => p.session },
   { name: "Close the file", keys: keyOf("close"), command: { do: "close" }, when: (p) => p.code && p.file },
 ];

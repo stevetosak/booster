@@ -85,6 +85,7 @@ describe("treeView", () => {
       const closed = (state: string) => of([session("m@work:idle"), session(`o@work:${state}`)], agent("work", { main: "m", orchestrators: [orchestrator("o", { task: task("t", { status: "closed" }) })] }))[0];
       expect([closed("idle").branches[0].lead?.done, closed("idle").count]).toEqual([true, null]);
       expect([closed("waiting").branches[0].lead?.done, closed("waiting").count?.text]).toEqual([false, "1 waits"]);
+      expect([closed("asks").branches[0].lead?.done, closed("background").branches[0].lead?.done]).toEqual([false, false]);
     });
   });
 
@@ -104,6 +105,9 @@ describe("treeView", () => {
     expect(count(["working", "waiting", "working"])).toBe("1 waits");
     expect(count(["waiting", "waiting"])).toBe("2 wait");
     expect(count(["working", "working", "idle"])).toBe("2 working");
+    expect(count(["working", "asks", "idle"])).toBe("1 waits");
+    expect(count(["working", "background", "idle"])).toBe("2 working, 1 in the background");
+    expect(count(["idle", "background", "idle"])).toBe("1 in the background");
     expect(count(["idle", "idle", "idle"])).toBe("2 idle");
     expect(count(["idle"])).toBeUndefined();
     // The session on a thread counts too, once, also when it is the main one.
@@ -163,6 +167,7 @@ test("the tree is read again while an agent works, after one did, and rarely at 
   expect(readDue(rest, at(100_000, 130_000), 160_000)).toBe(true);
   expect(readDue(rest, at(100_000, 80_000), 700_000)).toBe(true);
   expect(readDue(["a@p:working"].map(session), at(100_000, 80_000), 160_000)).toBe(true);
+  expect(readDue(["a@p:background", "b@p:asks"].map(session), at(100_000, 80_000), 160_000)).toBe(false); // a read costs, and a server can run for days
   expect(agentMoves(rest)).not.toBe(agentMoves(["a@p:idle", "b@p:idle"].map(session)));
 });
 
@@ -216,9 +221,21 @@ describe("what a session does now", () => {
     expect(at("waiting").words).toBe("waits for you");
   });
 
-  test("idle, with what runs on in the background", () => {
+  test("what its last text asks, since then, also while it works on something else", () => {
+    const shown = { state: "waiting" as const, since: "2026-12-12T10:55:00Z", question: "Merge it?" };
+    const asks = { words: "asks:", text: "Merge it?", age: "5 min" };
+    expect(at("idle", { shown })).toEqual(asks);
+    expect(at("working", { shown, tool: { name: "Bash", detail: "make check", since: "2026-12-12T10:57:00Z" } })).toEqual(asks);
+    expect(at("waiting", { shown: { ...shown, detail: "drive" } }, { detail: "drive" }).words).toBe("waits for you: drive"); // what its program asks holds its turn
+  });
+
+  test("what runs on in the background, since its turn ended", () => {
+    const shown = { state: "working" as const, since: "2026-12-12T10:35:00Z", background: 2 };
+    expect(at("idle", { shown }, { background: 3 })).toEqual({ words: "2 in the background", age: "25 min" });
+  });
+
+  test("idle, or not there yet", () => {
     expect(at("idle")).toEqual({ words: "idle", age: "25 min" });
-    expect(at("idle", {}, { background: 2 }).words).toBe("idle, 2 in the background");
     expect(at("starting").words).toBe("starts");
     expect(nowOf({ ...session("a@infra"), kind: "claude" }, "/home/me", now).words).toBe("nothing reported yet");
   });

@@ -7,6 +7,7 @@ import { keepFocus } from "./input";
 import { keyOf } from "./keys";
 import { limitTexts, untilReset } from "./limits";
 import { Meter } from "./Meter";
+import { workingText } from "./model";
 import { StateMark } from "./StateMark";
 
 interface Props {
@@ -18,7 +19,8 @@ interface Props {
   notices?: NoticeFault;
   /** Opens the system's settings that let them through. */
   onNoticeSettings(url: string): void;
-  working: number;
+  /** How many agents work, and how many of those only in the background. */
+  working: { working: number; background: number };
   waiting: number;
   lost: boolean;
   /** The code room on the screen, or the file that Settings edits, for the cursor's place and the file's language server. */
@@ -62,10 +64,10 @@ export function StatusBar({ place, limits, notices, onNoticeSettings, working, w
           No notifications
         </button>
       )}
-      {working > 0 && (
+      {working.working > 0 && (
         <button className="item" type="button" title={`The Board (${keyOf("board")})`} onClick={onBoard}>
-          <StateMark state="working" />
-          {working} working
+          <StateMark state={working.working > working.background ? "working" : "background"} />
+          {workingText(working)}
         </button>
       )}
       {waiting > 0 && (

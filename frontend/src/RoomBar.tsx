@@ -1,9 +1,9 @@
-import { ArrowLeft, GitCompare, Hourglass, Inbox } from "lucide-react";
+import { ArrowLeft, GitCompare, Hourglass, Inbox, MessageCircleQuestionMark } from "lucide-react";
 import type { Session, WaitingResult } from "./core";
 import type { Crew } from "./crew";
 import { keepFocus } from "./input";
 import { keyOf } from "./keys";
-import { kindNames, sessionState, shortDir, statusText, tabTitle } from "./model";
+import { kindNames, questionIn, sessionState, shortDir, statusText, tabTitle } from "./model";
 import { SessionNameField } from "./NameField";
 import { broughtBy, resultsIn } from "./results";
 import { StateMark } from "./StateMark";
@@ -24,6 +24,8 @@ interface Props {
   onMain(): void;
   /** Types the first prompt that waits in the session now. */
   onDeliver(): void;
+  /** What the agent's last text asks needs no answer. */
+  onNoAnswer(): void;
   /** The changes of the checkout on the screen, when it has any. */
   changes: { files: number; added: number; removed: number } | null;
   /** Opens their review in the code room. */
@@ -32,18 +34,19 @@ interface Props {
 
 /**
  * The bar over the terminal: the Agent's main session, or the session in its
- * place with the way back. At its end, the results that its next prompt
- * brings, the prompts that wait in it and why, and the changes of the checkout
+ * place with the way back. At its end, what its agent asks in its last text,
+ * the results that its next prompt brings, the prompts that wait in it and why, and the changes of the checkout
  * on the screen, which open their review.
  */
-export function RoomBar({ crew, session, results, home, renaming, onRenamed, onMain, onDeliver, changes, onReview }: Props) {
+export function RoomBar({ crew, session, results, home, renaming, onRenamed, onMain, onDeliver, onNoAnswer, changes, onReview }: Props) {
   const { agent, main } = crew;
   const held = heldOf(session);
+  const asks = questionIn(session);
   const brought = resultsIn(results, session.id);
   const isMain = !!agent && main?.id === session.id;
   const title = renaming ? <SessionNameField key={session.id} session={session} onEnd={onRenamed} /> : tabTitle(session);
   return (
-    <div className="session-bar" onMouseDown={keepFocus} title={[kindNames[session.kind], session.dir, statusText(session.status)].filter(Boolean).join("\n")}>
+    <div className="session-bar" onMouseDown={keepFocus} title={[kindNames[session.kind], session.dir, statusText(session)].filter(Boolean).join("\n")}>
       {main && !isMain && (
         <button className="back" type="button" title={`Back to ${agent!.name}'s main session (${keyOf("tab1")})`} onClick={onMain}>
           <ArrowLeft />
@@ -64,6 +67,15 @@ export function RoomBar({ crew, session, results, home, renaming, onRenamed, onM
         </>
       )}
       <span className="fill" />
+      {asks && (
+        <span className="held-prompt yours" role="status" title={asks}>
+          <MessageCircleQuestionMark />
+          <span>{asks}</span>
+          <button type="button" title="Take its mark off; an answer does so too" onClick={onNoAnswer}>
+            Needs no answer
+          </button>
+        </span>
+      )}
       {brought && (
         <span className="held-prompt brought" role="status" title={brought.lines}>
           <Inbox />

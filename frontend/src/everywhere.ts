@@ -109,7 +109,7 @@ export function symbolMark(kind: number): SymbolMark {
   return "other";
 }
 
-const said: Record<string, string> = { waiting: "waits for you", working: "works", starting: "starts", idle: "idle", shell: "a shell", none: "" };
+const said: Record<string, string> = { waiting: "waits for you", working: "works", background: "works in the background", starting: "starts", idle: "idle", shell: "a shell", none: "" };
 
 /** The sections for a query in a scope, with no empty section. */
 export function sectionsOf(src: Sources, query: string, scope: Scope, now = new Date()): Section[] {

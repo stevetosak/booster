@@ -2,7 +2,7 @@
 
 import { months } from "./overview";
 import type { ActivityActor, ActivityEvent, AgentRole, AgentsTree, Session, ThreadEvent } from "./core";
-import { kindNames, tabTitle } from "./model";
+import { kindNames, questionIn, sessionState, shownOf, tabTitle } from "./model";
 import { isHeld, toolText } from "./tree";
 
 /** What the chips narrow the feed to. A start shows only under all. */
@@ -50,7 +50,7 @@ export interface Activity {
 export function activityOf(tree: AgentsTree | null, agent: string | undefined, members: readonly Session[], live: readonly Session[], home: string, now: Date): Activity {
   const byId = new Map(live.map((s) => [s.id, s]));
   const own = tree?.agents.find((a) => a.name === agent);
-  const questions = members.filter((s) => s.status?.state === "waiting").map((s) => questionOf(agent, s, home, now));
+  const questions = members.filter((s) => sessionState(s) === "waiting").map((s) => questionOf(agent, s, home, now));
   // The tree has a thread under its receiver only; what waits for its release concerns both.
   const held = (tree?.agents ?? [])
     .flatMap((a) => a.threads)
@@ -82,10 +82,12 @@ export function narrowed(a: Activity, filter: Filter): Activity {
 /** What the core says of a session that waits before its agent reported once: for a folder to trust, or a sign-in. */
 const notStarted = "start";
 
-/** What an agent asks, as it reported it: its question, or the tool that it wants a yes for. */
+/** What an agent asks, as it reported it: its question, the one in its last text, or the tool that it wants a yes for. */
 function questionOf(agent: string | undefined, s: Session, home: string, now: Date): Line {
-  const status = s.status!;
+  const status = shownOf(s)!;
   const line = { key: `waits ${s.id}`, kind: "waiting" as const, time: clockOf(status.since, now), who: whoOf(agent, undefined, s), session: s.id };
+  const asks = questionIn(s);
+  if (asks) return { ...line, words: "asks:", what: asks };
   // The tool it asks about is the one that the state names. Its report runs
   // in the background, so the question can be here before it.
   const asked = s.tool && status.detail === s.tool.name ? s.tool : undefined;
