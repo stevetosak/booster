@@ -35,6 +35,8 @@ export interface SessionInfo {
   dir: string;
   /** What the Operator named it. */
   name?: string;
+  /** What the core calls it by the work that it does now. */
+  workName?: string;
   /** What the program calls itself. */
   title: string;
   size: Size;

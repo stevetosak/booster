@@ -41,8 +41,9 @@ type PastSession struct {
 	ID   string       `json:"id"`
 	Kind session.Kind `json:"kind"`
 	Dir  string       `json:"dir"`
-	// Label names it: the Operator's name, else its Task's, its thread's, the
-	// title of its program, or its folder's.
+	// Label names it as it was named while it lived; one from before its work
+	// had a name goes by its Task's, its thread's, the title of its program, or
+	// its folder's.
 	Label string `json:"label"`
 	// Agent is the one it worked for; none for a session that no Agent owns.
 	Agent     string    `json:"agent,omitempty"`

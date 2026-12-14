@@ -75,7 +75,7 @@ data folder its updater would point `~/.local/bin/claude` into that folder, and
 
 ```sh
 bin/booster                         # the window; -session <id> shows that session
-bin/booster core                    # the core in the foreground; -nudge nudges the kalfa Agents that have not taken a request (on in the main instance); -sort-after sets the wait before a sort of Inbox (5m in the main instance, 0 for never in any other); -kalfa-places keeps the cards in the folders that kalfa names (on in the main instance; see The files of the cards)
+bin/booster core                    # the core in the foreground; -nudge nudges the kalfa Agents that have not taken a request (on in the main instance); -sort-after sets the wait before a sort of Inbox (5m in the main instance, 0 for never in any other); -kalfa-places keeps the cards in the folders that kalfa names (on in the main instance; see The files of the cards); -name-sessions names the main sessions by the Operator's prompts (on in the main instance, since each run takes a little of the Claude plan)
 bin/booster list                    # the core's sessions
 bin/booster new -kind claude -dir ~/Projects/Active/booster
 bin/booster new -kind claude -dir <store> -agent kalfa -role main -prompt 'text'   # a session of a kalfa Agent (KALFA_AGENT, KALFA_AGENT_ROLE: main, orchestrator, request or worker), with its first prompt
@@ -127,9 +127,10 @@ main checkout in the code room. Folders follows, folded at first, with the
 sessions no Agent owns. A click on a row opens its session and leaves the keys
 where they are; a click on a thread, also on a sent one, goes to the session on
 it, else to the main one of the Agent that received it. A session is named by
-what the Operator called it, else by the program's title:
+what the Operator called it, else by its work ([below](#the-name-of-a-session)),
+else by the program's title:
 Ctrl+Shift+R makes its name a field (Enter or a click beside it keeps the name,
-Esc the old one), and a right click opens its menu: Rename, Close (asked about
+Esc the old one, and an empty one gives it back to booster), and a right click opens its menu: Rename, Close (asked about
 when the agent works or waits, or a prompt waits in it) and New session in the
 same checkout. "prompt waits" at a row's end says that a prompt is held back by
 text the Operator has not sent there, or by an open menu. A card beside a row
@@ -763,6 +764,34 @@ a panel that stays open, such as pi-status's sidebar, counts as a prompt there
 and hides every real one. The question of rpiv-ask-user-question is not in the
 status, so the extension reports it.
 
+### The name of a session
+
+The core names each agent's session by the work that it does now, so a main
+session that turns to another subject gets another name by itself. The name that
+the Operator gave it stands before that, until they empty it.
+
+| A session | Its name |
+| --- | --- |
+| with a kalfa Task: a worker, an orchestrator, one on the branch of a Task | The title of the card that is tied to the Task, else the Task's own name |
+| on a request thread | What the thread asks, its first 60 characters |
+| a main one, or one that the Operator opened with no Task | What the Operator's last prompts ask for, in 2 to 5 words |
+| with none of these yet, and each shell | What its program calls itself |
+
+For the third, each prompt of four words or more that the Operator typed starts
+one run of Claude Code's `haiku` with no tool, which keeps the present name while
+it fits. It uses the Claude subscription as [the sort](#the-cards-for-agents)
+does, some 1,500 tokens a run, and none starts while the 5-hour or the 7-day
+limit of the account stands at 95 % or more. "Name sessions by your prompts" in
+Settings turns it off, and such a session has its program's title again. An
+instance other than the main one names them only with `booster core
+-name-sessions`. The core's log has a line for each run, with its time and
+tokens and without the name.
+
+The name is the same after a restart of the core. `booster list` shows it, and
+`booster list -json` has it as `workName`, beside the Operator's `name` and the
+program's `title`. The card beside a row in the Agents tree still has the title
+that the conversation began with.
+
 ### Prompts that wait
 
 A prompt that `booster prompt` sends becomes the agent's next turn. Typed
@@ -952,7 +981,8 @@ no Agent, `GET /api/past/<id>` one of them with how its Task was closed, and `GE
 | `internal/cards` | The cards: what an agent and the Operator may change on one, the archive, the prompt that an agent gets with some of them, and what comes in from an older booster; several cards as one; what became of those of Ready; `boundary.go` says what may lie in which folder, and `disk.go` alone knows the files |
 | `internal/cardwork` | The cards with their work: In work and For you from a card's Task and its session, the cards of Tasks that have none, what a card in work refuses, and Send back; the Giver, which gives the cards of Ready to the Agents' main sessions, and what it says to them; the folders of the cards, as kalfa names them for the Projects |
 | `internal/sorter` | The sort of Inbox: when it runs, what the run is asked (`system.md`) and answers (`answer.schema.json`), and the proof of what is already built |
-| `internal/headless` | A headless, read-only run of Claude Code, as Ask about code and the sort use it |
+| `internal/headless` | A headless, read-only run of Claude Code, as Ask about code, the sort and the names of the sessions use it |
+| `internal/naming` | The name of the work that a session does now: from its card, Task or thread, else by a short run of a small model over the Operator's last prompts |
 | `internal/notes` | The form of a note as a booster from before the cards keeps it in its file |
 | `internal/feed` | What is open now, the Projects, the sessions in them, the finished ones that keep a row, the cards and the results that wait, pushed at each change |
 | `internal/activity` | What the Activity feed needs and nothing else keeps: the sessions that ended and the moves of the request threads; and which finished sessions keep their row in the Agents tree |

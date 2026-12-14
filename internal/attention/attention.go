@@ -221,7 +221,7 @@ func (w *Watcher) focused(id string) bool {
 // titleOf says which session a notice is about.
 func titleOf(s feed.Session) string {
 	title := cmp.Or(s.Project, filepath.Base(s.Dir))
-	if label := cmp.Or(s.Name, s.Title); label != "" {
+	if label := s.Called(); label != "" {
 		title += " · " + label
 	}
 	return title
@@ -256,7 +256,7 @@ func NotDelivered(s session.Info) Notice {
 		what = fmt.Sprintf("%d prompts were not delivered, the first", n)
 	}
 	return Notice{
-		Title:  cmp.Or(s.Name, s.Title, filepath.Base(s.Dir)),
+		Title:  cmp.Or(s.Called(), filepath.Base(s.Dir)),
 		Body:   fmt.Sprintf("%s ended; %s: %s", agentName(s.Kind), what, s.Waiting.First),
 		Urgent: true,
 	}

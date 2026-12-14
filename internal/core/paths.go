@@ -22,6 +22,7 @@ type Paths struct {
 	Lock   string // held while a core runs
 	Log    string // the detached core's stdout and stderr, and how it was started
 	Sort   string // the empty folder where the sort of Inbox runs
+	Names  string // the empty folder where the names of the work are asked for
 }
 
 // Info tells the window how to reach the core's TCP listener.
@@ -40,6 +41,7 @@ func PathsIn(dir string) Paths {
 		Lock:   filepath.Join(dir, "core.lock"),
 		Log:    filepath.Join(dir, "core.log"),
 		Sort:   filepath.Join(dir, "sort"),
+		Names:  filepath.Join(dir, "names"),
 	}
 }
 

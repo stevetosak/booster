@@ -45,13 +45,22 @@ export function strongest(sessions: Session[]): GroupState {
 }
 
 /**
- * A session's name: the Operator's, else what the program calls itself. Of
- * the title that a shell's prompt sets ("user@host: folder") the folder's
- * name counts.
+ * A session's name: the Operator's, else that of its work, else what the
+ * program calls itself. Of the title that a shell's prompt sets
+ * ("user@host: folder") the folder's name counts.
  */
 export function tabTitle(s: Session): string {
   const prompt = s.kind === "shell" ? /^[^\s@]+@[^\s:]+: ?(\S.*)$/.exec(s.title) : null;
-  return s.name || (prompt ? baseName(prompt[1]) : s.title) || kindNames[s.kind];
+  return s.name || s.workName || (prompt ? baseName(prompt[1]) : s.title) || kindNames[s.kind];
+}
+
+/**
+ * The title that Claude Code gave a conversation by its first prompt, while the
+ * session goes by a later piece of work: the Operator may remember it by that
+ * one. "" for a session that kalfa gave its work, whose title only repeats it.
+ */
+export function firstTitle(s: Session): string {
+  return s.kind === "claude" && s.workName && (!s.kalfaRole || s.kalfaRole === "main") && s.title !== tabTitle(s) ? s.title : "";
 }
 
 export function statusText(s: Session): string {

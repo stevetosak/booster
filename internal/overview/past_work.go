@@ -40,8 +40,8 @@ func (k known) past(one past.Session) (PastSession, int, *kalfa.Task) {
 		s.Thread = &PastThread{ID: r.ID, Summary: r.Summary, From: r.From.Agent, To: r.To, Status: r.Status}
 	}
 	switch {
-	case one.Name != "":
-		s.Label = one.Name
+	case one.Name != "" || one.WorkName != "":
+		s.Label = cmp.Or(one.Name, one.WorkName)
 	case task != nil && one.KalfaRole != "":
 		s.Label = task.Name()
 	case s.Thread != nil:

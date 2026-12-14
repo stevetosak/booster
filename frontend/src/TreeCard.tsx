@@ -4,7 +4,7 @@ import { useNow } from "./clock";
 import type { AgentsTree, Changes, Core, FinishedSession, PastSession, Session, TreeAgent, TreeThread, WaitingResult } from "./core";
 import { FinishedMark } from "./FinishedMark";
 import { Meter } from "./Meter";
-import { kindNames, sessionState, shortDir, tabTitle } from "./model";
+import { firstTitle, kindNames, sessionState, shortDir, tabTitle } from "./model";
 import { cameOf, ranAt, ranFor, whoseOf } from "./past";
 import { PastMark } from "./PastMark";
 import { broughtBy, resultsIn } from "./results";
@@ -220,12 +220,13 @@ function SessionFacts({ row, core, tree, live, results, home, now, inThread }: {
   return (
     <>
       {inThread ? (
-        <Fact name="Session">{tabTitle(s)}</Fact>
+        s.name && <Fact name="Session">{s.name}</Fact> // its work name is what the thread asks, which stands above
       ) : (
         <Fact name="Started by">
           <Named by={starter} />
         </Fact>
       )}
+      {firstTitle(s) && <Fact name="Began as">{firstTitle(s)}</Fact>}
       <Place of={s} home={home} />
       {task && (
         <Fact name="Task">

@@ -39,8 +39,9 @@ type Session struct {
 	// and for a session from before booster kept it whose transcript is not
 	// certain.
 	Agent      string    `json:"agent,omitempty"`
-	Name       string    `json:"name,omitempty"`  // what the Operator named it
-	Title      string    `json:"title,omitempty"` // what its program called itself last
+	Name       string    `json:"name,omitempty"`     // what the Operator named it
+	Title      string    `json:"title,omitempty"`    // what its program called itself last
+	WorkName   string    `json:"workName,omitempty"` // the last name of its work
 	KalfaAgent string    `json:"kalfaAgent,omitempty"`
 	KalfaRole  string    `json:"kalfaRole,omitempty"`
 	StartedBy  string    `json:"startedBy,omitempty"`
@@ -66,7 +67,7 @@ type Place struct {
 // Of is a session that ended at that time.
 func Of(s session.Info, ended time.Time) Session {
 	out := Session{
-		ID: s.ID, Kind: s.Kind, Dir: s.Dir, Agent: s.Agent, Name: s.Name, Title: s.Title,
+		ID: s.ID, Kind: s.Kind, Dir: s.Dir, Agent: s.Agent, Name: s.Name, Title: s.Title, WorkName: s.WorkName,
 		KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, StartedBy: s.StartedBy, Started: s.Started, Ended: ended,
 	}
 	if s.Finished != nil {
@@ -77,7 +78,7 @@ func Of(s session.Info, ended time.Time) Session {
 
 // Info is the session as it was while it lived, without what its agent did.
 func (s Session) Info() session.Info {
-	return session.Info{ID: s.ID, Kind: s.Kind, Dir: s.Dir, Agent: s.Agent, Name: s.Name, Title: s.Title, KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, StartedBy: s.StartedBy, Started: s.Started}
+	return session.Info{ID: s.ID, Kind: s.Kind, Dir: s.Dir, Agent: s.Agent, Name: s.Name, Title: s.Title, WorkName: s.WorkName, KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, StartedBy: s.StartedBy, Started: s.Started}
 }
 
 // Store holds the sessions that ended and appends each to its file. A nil Store

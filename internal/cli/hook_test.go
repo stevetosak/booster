@@ -80,7 +80,7 @@ func TestHook(t *testing.T) {
 	t.Cleanup(func() { _ = srv.Close() })
 
 	hook(t, promptInput, socket)
-	for _, want := range []string{`/api/sessions/s1/agent {"event":"` + string(agentstate.Prompted) + `"}`, `/api/sessions/s1/work {"tool":{"event":"ended"}}`} {
+	for _, want := range []string{`/api/sessions/s1/agent {"event":"` + string(agentstate.Prompted) + `","prompt":"hi"}`, `/api/sessions/s1/work {"tool":{"event":"ended"}}`} {
 		if got := <-reports; got != want {
 			t.Errorf("report %q, want %q", got, want)
 		}

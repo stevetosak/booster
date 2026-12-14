@@ -94,6 +94,8 @@ func TestAPastSessionHasItsTask(t *testing.T) {
 		{"a request session", ago("q", request, "", time.Hour), "kalfa", "", "a thread", "a thread"},
 		{"the Operator's own, by its title", ago("y", "", "", time.Hour, func(s *past.Session) { s.Title, s.Task = "A look around", "kept" }), "kalfa", "kept", "A look around", ""},
 		{"a main session with a name", ago("m0", main, "", time.Hour, func(s *past.Session) { s.Name, s.Title = "Plans", "A look around" }), "kalfa", "", "Plans", ""},
+		{"a main session by the work that it did last", ago("m0", main, "", time.Hour, func(s *past.Session) { s.WorkName, s.Title = "Lost mail", "A look around" }), "kalfa", "", "Lost mail", ""},
+		{"a worker by its card", ago("w", worker, "m", time.Hour, inDir("/src/booster.worktrees/feat-cart"), func(s *past.Session) { s.WorkName = "Carts for all" }), "booster", "feat-cart", "Carts for all", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			w := pastWorld(t, nil, c.s)

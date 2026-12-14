@@ -298,3 +298,38 @@ func TestTheOwnerOfAProject(t *testing.T) {
 		t.Errorf("%d reads of Tasks, want one for each sign of app", n)
 	}
 }
+
+// TestThreadOf: a request session has the thread that kalfa started it for, or
+// that it took, on either side; the threads stay while kalfa does not answer.
+func TestThreadOf(t *testing.T) {
+	w, _ := tasksWorld(t)
+	at := func(id string) *kalfa.HostSession { return &kalfa.HostSession{Host: kalfa.HostBooster, ID: id} }
+	thread := func(id string) kalfa.Request {
+		return kalfa.Request{ID: id, Summary: "About " + id, Status: "taken", To: "app"}
+	}
+	started, taken := thread("r1"), thread("r2")
+	started.Sessions = &struct {
+		Asker    *kalfa.HostSession `json:"asker,omitempty"`
+		Receiver *kalfa.HostSession `json:"receiver,omitempty"`
+	}{Asker: at("asks"), Receiver: at("answers")}
+	taken.Taker = at("takes")
+	w.kalfa.requests = []kalfa.Request{started, taken}
+	w.view(t, true)
+	check := func(when string) {
+		t.Helper()
+		for id, want := range map[string]string{"asks": "r1", "answers": "r1", "takes": "r2", "other": ""} {
+			got, ok := w.joined().ThreadOf(agent(id, "/src/app", kalfa.RoleRequest, agentstate.Idle, 0))
+			if got.ID != want || ok != (want != "") {
+				t.Errorf("%s: session %s has the thread %q, want %q", when, id, got.ID, want)
+			}
+		}
+		if _, ok := w.joined().ThreadOf(agent("takes", "/src/app", kalfa.RoleMain, agentstate.Idle, 0)); ok {
+			t.Errorf("%s: a main session that took a thread is named by it", when)
+		}
+	}
+	check("read")
+	w.kalfa.errs["requests /home/op"] = errors.New("no answer")
+	w.kalfa.requests = nil
+	w.view(t, true)
+	check("with kalfa gone")
+}

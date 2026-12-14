@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -571,5 +572,35 @@ func TestTheWordsOfAQuestion(t *testing.T) {
 	s := inState(worker("w", "", ""), agentstate.Status{State: agentstate.Working, Since: noon.Add(time.Hour)}, agentstate.Question{Text: "Open the gate?", Asked: asked})
 	if q := questionOf(s, ""); *q != (Question{Words: "asks:", What: "Open the gate?", Since: asked}) {
 		t.Errorf("the question of a last text: %+v", q)
+	}
+}
+
+// TestWorkNames: the title of the card that is tied to a session's Task comes
+// before the Task's own name; a main session and a shell have neither.
+func TestWorkNames(t *testing.T) {
+	w := newWorld(t)
+	w.sessions = []session.Info{
+		worker("s1", agentstate.Working, ""),
+		{ID: "m", Kind: session.KindClaude, Dir: "/src/harbor", KalfaRole: kalfa.RoleMain, Started: noon},
+		{ID: "sh", Kind: session.KindShell, Dir: "/src/harbor-gate", Started: noon},
+	}
+	names := func() map[string]string { return w.WorkNames(w.sessions, w.projects) }
+	if got := names(); len(got) != 0 {
+		t.Errorf("before kalfa was read: %q, want none", got)
+	}
+	w.kalfa.tasks = []kalfa.Task{gate(kalfa.StatusOpen)}
+	w.reread()
+	if got := names(); !maps.Equal(got, map[string]string{"s1": "Gate"}) {
+		t.Errorf("a worker with no card: %q, want its Task's name", got)
+	}
+	w.card("Open the gate by itself", "feat-gate")
+	if got := names(); !maps.Equal(got, map[string]string{"s1": "Open the gate by itself"}) {
+		t.Errorf("a worker with a card: %q, want the card's title", got)
+	}
+	// A kalfa that does not answer takes no name away.
+	w.kalfa.err = errors.New("no answer")
+	w.reread()
+	if got := names(); got["s1"] != "Open the gate by itself" {
+		t.Errorf("with kalfa gone: %q", got)
 	}
 }
