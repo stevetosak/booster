@@ -485,6 +485,9 @@ export function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
+/** Things in a sentence: "a, b and c". */
+export const listed = (things: readonly string[]) => (things.length > 1 ? `${things.slice(0, -1).join(", ")} and ${things[things.length - 1]}` : (things[0] ?? ""));
+
 function faultsOf(reading: { errors: string[]; problems: string[] } | undefined): string[] {
   return reading ? [...reading.errors, ...reading.problems] : [];
 }
@@ -492,8 +495,7 @@ function faultsOf(reading: { errors: string[]; problems: string[] } | undefined)
 /** The foot line of the Projects with nothing to show: "Nothing done, open or planned in a, b and c." */
 export function quietText(names: string[]): string {
   if (names.length === 0) return "";
-  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-  return `Nothing done, open or planned in ${list}.`;
+  return `Nothing done, open or planned in ${listed(names)}.`;
 }
 
 // ------------------------------------------------------------------ Days and times

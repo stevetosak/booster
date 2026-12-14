@@ -6,9 +6,9 @@ import { card, closedAt } from "./fixtures";
 const now = new Date(2026, 11, 13, 12, 0);
 const at = (day: number, hour = 9) => new Date(2026, 11, day, hour).toISOString();
 const note = (day: number, text = "an idea") => ({ notes: [{ text, written: at(day) }] });
-/** Sorted on 10 December: one note is new, two are in a topic, one stands alone, one is marked and one is for later. */
+/** Sorted on 10 December: one note is fresh, two are in a topic, one stands alone, one is marked and one is for later. */
 const cards = [
-  card("new@p", note(12)),
+  card("new@p", { ...note(12), fresh: true }),
   card("a@p", { ...note(8, "the parser is slow"), topic: "t" }),
   card("b@q", { ...note(9), topic: "t" }),
   card("alone@q", note(7)),
@@ -18,7 +18,7 @@ const cards = [
   card("r2@q", { column: "ready" }),
   card("w@p", { column: "work" }),
 ];
-const src: BoardSource = { cards, topics: [{ id: "t", name: "Parsing", about: "Reading files" }, { id: "empty", name: "Empty" }], sort: { running: false, last: at(10) }, projects: ["p", "q", "r"], current: "q" };
+const src: BoardSource = { cards, topics: [{ id: "t", name: "Parsing", about: "Reading files" }, { id: "empty", name: "Empty" }], problems: [], sort: { running: false, last: at(10) }, projects: ["p", "q", "r"], current: "q" };
 const run = (s: BoardState, ...changes: BoardChange[]) => changes.reduce((s, c) => changeBoard(s, c, src, now), s);
 const ids = (list: readonly Card[]) => list.map((c) => c.id).join(" ");
 
@@ -33,9 +33,9 @@ describe("Inbox", () => {
     expect(inboxGroups(src, { project: "q", query: "" }, now)[0]).toMatchObject({ all: 2, name: "Parsing", about: "Reading files", yours: false });
   });
   test("what the Operator placed is never new, and a card of a topic that is gone stands alone", () => {
-    expect(groupOf(card("x@p", { ...note(12), yours: ["place"] }), src)).toBe("alone");
-    expect(groupOf(card("x@p", { ...note(9), topic: "gone" }), src)).toBe("alone");
-    expect(groupOf(card("x@p", note(9)), { ...src, sort: { running: false } })).toBe("new");
+    expect(groupOf(card("x@p", { fresh: true, yours: ["place"] }), src)).toBe("alone");
+    expect(groupOf(card("x@p", { topic: "gone" }), src)).toBe("alone");
+    expect(groupOf(card("x@p", { ...note(1), fresh: true }), src)).toBe("new"); // one of another machine is new at any age
   });
   test("New says when the sort comes, and why one failed", () => {
     const soon = new Date(2026, 11, 13, 18, 20).toISOString();
@@ -159,5 +159,13 @@ describe("where cards of Inbox can go", () => {
     expect(names(["new"], "pars")).toEqual(["t Parsing 2", "+ pars"]);
     expect(names(["new"], "PARSING")).toEqual(["t Parsing 2"]);
     expect(names(["a"], "parsing")).toEqual([]);
+  });
+  test("a topic has cards that go to the other machines, or cards that stay", () => {
+    const cards = [card("here@p"), card("away@q", { shared: true })];
+    const topics = [{ id: "h", name: "Here", of: "local" as const }, { id: "s", name: "There", of: "shared" as const }, { id: "e", name: "Empty" }];
+    const names = (of: string[], query = "") => destinations(of, query, { ...src, cards, topics }).filter((d) => !["alone", "later"].includes(d.to)).map((d) => d.to || `+ ${d.name}`);
+    expect([names(["here"]), names(["away"]), names(["here", "away"])]).toEqual([["h", "e"], ["s", "e"], ["e"]]);
+    // A name of the other kind is free, and for both kinds together one that neither has.
+    expect([names(["here"], "there"), names(["away"], "there"), names(["here", "away"], "there")]).toEqual([["+ there"], ["s"], []]);
   });
 });

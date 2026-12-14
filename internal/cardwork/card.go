@@ -115,6 +115,9 @@ func (n now) show(c cards.Card) Card {
 	}
 	t, err := n.tasks.Find(c.Task.Project, c.Task.ID)
 	switch {
+	case errors.Is(err, board.ErrNoTask) && n.starts.Elsewhere(c): // and its Record too
+		out.Column, out.Work = InWork, &Work{Problem: "its work is on the machine " + c.ReadyOn}
+		return out
 	case errors.Is(err, board.ErrNoTask):
 		out.Work = &Work{Problem: err.Error()}
 		return out

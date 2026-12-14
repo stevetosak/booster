@@ -5,13 +5,14 @@ import { beside, type Arrow } from "./boardNav";
 import { ageEvery } from "./BoardPage";
 import { cardMenu, groupMenu, type Offer } from "./cardCommands";
 import { CardSheet } from "./CardSheet";
-import { cardsText, nameOf } from "./cards";
+import { cardsText, nameOf, sentence } from "./cards";
 import { useNow } from "./clock";
 import type { Session } from "./core";
 import { keepFocus, takeKey } from "./input";
 import { keyOf } from "./keys";
 import { Anchored, Menu, moved, Overlay, useSelectedInView, type MenuItem, type Point } from "./popup";
 import { ProjectList } from "./ProjectPicker";
+import { ShareDialog } from "./ShareDialog";
 import type { Dialog } from "./ui";
 import { onScreen, type BoardWays, type Word } from "./useBoard";
 
@@ -129,7 +130,8 @@ function BoardDialog({ board, projects, dialog, onDismiss }: { board: BoardWays;
           onDismiss={onDismiss}
           onChoose={(project) => {
             onDismiss();
-            if (project !== card.project) board.edit(card, { project });
+            // Its own Project once more takes a card that stayed behind to where the others of it lie.
+            if (project !== card.project || !card.shared) board.edit(card, { project });
           }}
         />
       );
@@ -167,6 +169,20 @@ function BoardDialog({ board, projects, dialog, onDismiss }: { board: BoardWays;
         </Overlay>
       );
     }
+    case "share":
+      return <ShareDialog share={dialog.share} onAnswer={board.answerShare} />;
+    case "cardProblems":
+      return (
+        <Anchored className="board-problems" label="Where the cards lie" at={dialog} selectable onDismiss={onDismiss}>
+          <h3>Where the cards lie</h3>
+          <ul>
+            {source.problems.map((text) => (
+              <li key={text}>{sentence(text)}</li>
+            ))}
+            {source.problems.length === 0 && <li>Nothing is wrong now.</li>}
+          </ul>
+        </Anchored>
+      );
     default:
       return null;
   }

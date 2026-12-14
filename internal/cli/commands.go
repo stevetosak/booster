@@ -88,8 +88,12 @@ func runCore(e env, args []string) error {
 	flags := flag.NewFlagSet("core", flag.ContinueOnError)
 	nudge := flags.Bool("nudge", e.inst.Name == instance.Main, "nudge the kalfa Agents that have not taken a request when the Overview is read (default: in the main instance only)")
 	sortAfter := flags.Duration("sort-after", sortAfter(e.inst), "how long after the last new note an agent sorts Inbox by itself, 0 for never (default: 5m in the main instance, never in any other, since each sort takes some of the Operator's Claude plan)")
+	cardPlaces := flags.Bool("kalfa-places", e.inst.Name == instance.Main, "keep the cards at the places that kalfa names for their Projects (default: in the main instance only, since any other one would write to the Operator's memory)")
 	if err := parse(flags, args); err != nil {
 		return err
+	}
+	if *cardPlaces && !e.inst.OwnsData() {
+		return fmt.Errorf("the instance %s has no data folder of its own: -kalfa-places needs an XDG_DATA_HOME beside the Operator's", e.inst.Name)
 	}
 	config, err := e.inst.ConfigDir()
 	if err != nil {
@@ -114,7 +118,12 @@ func runCore(e env, args []string) error {
 	var sorts *sorter.Sorter
 	var gives *cardwork.Giver
 	var notifications *desktop.Notifications
-	kept := cards.New(state, func() {
+	kalfaCLI := &kalfa.Client{Env: gitcli.WithoutRepoEnv(environ)}
+	var places cards.Places // none: the cards stay in the state folder
+	if *cardPlaces {
+		places = cardwork.Places{Projects: projects.List, Notes: kalfaCLI.Notes, All: kalfaCLI.AllNotes}
+	}
+	kept := cards.New(state, places, func() {
 		feeds.Changed()
 		sorts.Changed()
 		gives.Wake()
@@ -133,6 +142,7 @@ func runCore(e env, args []string) error {
 		OnChange: func() { feeds.Changed() },
 		OnAdded: func() {
 			feeds.Refresh()
+			kept.Look()  // kalfa may name another place for its cards
 			gives.Wake() // a card may wait for the Agent whose repository came
 		},
 	})
@@ -171,7 +181,6 @@ func runCore(e env, args []string) error {
 	}
 	past.OnChange = func() { feeds.Changed() }
 	live := func() []session.Info { return host.List() }
-	kalfaCLI := &kalfa.Client{Env: gitcli.WithoutRepoEnv(environ)}
 	tasks = board.New(board.Sources{
 		Kalfa:    kalfaCLI,
 		Projects: projects.Overview,
@@ -191,7 +200,7 @@ func runCore(e env, args []string) error {
 		Past:  past,
 	})
 	deck := cardwork.New(kept, cardwork.Sources{Sessions: live, Projects: projects.Overview, Tasks: tasks.Tasks})
-	feeds = feed.New(feed.Sources{Sessions: live, Finished: past.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, Sort: sorts.State, Results: waiting.Waiting, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }})
+	feeds = feed.New(feed.Sources{Sessions: live, Finished: past.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }})
 	var keep *keeper.Keeper // set before the first program starts
 	var srv *core.Server    // set before the first click
 	show := func(id string) {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { agentsFor, cardAge, doingOf, endText, firstWords, fixedWhy, isRaw, markText, mayGo, mayPlace, movedAt, nameOf, noteFoot, oneLine, startSays, startStuck, startText, theCards, verdictText } from "./cards";
-import type { Card, Session } from "./core";
+import { agentsFor, cardAge, doingOf, endText, firstWords, fixedWhy, isRaw, markText, markWhy, mayGo, mayPlace, movedAt, nameOf, noteFoot, oneLine, startSays, startStuck, startText, theCards, verdictText } from "./cards";
+import type { Card, CardMark, Session } from "./core";
 import { card, closedAt, joined, session, shell } from "./fixtures";
 
 const now = new Date(2026, 11, 13, 12, 0);
@@ -52,13 +52,16 @@ test("a card of Ready says what became of the yes to it", () => {
   expect(says({ state: "line", before: 3 })).toBe("Goes to its agent after 3 cards");
   expect(says({ state: "waits", for: "2", forName: "The gate", reason: "r" })).toBe("Waits for “The gate”");
   expect(says({ state: "failed", reason: "no Agent owns the Project p" })).toBe("Not given: no Agent owns the Project p");
+  expect(says({ state: "elsewhere", machine: "den" })).toBe("Starts on den");
+  expect(says({ state: "elsewhere" })).toBe("No machine starts it");
 });
 
 test("a card that no agent has needs the Operator, and the open card says what comes next", () => {
   const of = (start: Card["start"]) => card("1@p", { column: "ready", start });
   const session = { id: "a", title: "Main" };
-  expect([of(undefined), of({ state: "line" }), of({ state: "given", session }), of({ state: "waits" })].map(startStuck)).toEqual([false, false, false, false]);
-  expect([of({ state: "given", session, ended: true }), of({ state: "failed", reason: "r" })].map(startStuck)).toEqual([true, true]);
+  expect([of(undefined), of({ state: "line" }), of({ state: "given", session }), of({ state: "waits" }), of({ state: "elsewhere", machine: "den" })].map(startStuck)).toEqual([false, false, false, false, false]);
+  expect([of({ state: "given", session, ended: true }), of({ state: "failed", reason: "r" }), of({ state: "elsewhere" })].map(startStuck)).toEqual([true, true, true]);
+  expect(startSays(of({ state: "elsewhere", machine: "den" }), [])).toMatchObject({ text: "The machine den starts it.", next: expect.stringContaining("Start it here only when") as string });
   expect(startSays(of({ state: "waits", forName: "The gate", reason: "both change it", since: at(13, 9) }), [])).toMatchObject({ text: "Waits for “The gate”.", reason: "both change it", at: at(13, 9) });
   expect(startSays(card("1@p", { column: "work", work: {} }), [])).toBeNull();
 });
@@ -93,6 +96,12 @@ describe("what it says", () => {
     expect(marked({ kind: "duplicate", of: "gone", reason: "the same wish" })).toBe("A duplicate: the same wish");
     expect(marked({ kind: "built", reason: "it is there", proof: "PR #12" })).toBe("Built: PR #12");
     expect(marked(undefined)).toBe("");
+  });
+  test("of a mark across two Projects, whose words are not kept: the other card is known by its id", () => {
+    const marked = (mark: CardMark) => [markText(card("1@q", { mark }), [twin]), markWhy(mark)];
+    expect(marked({ kind: "duplicate", of: "2", reason: "" })).toEqual(["Same as “Faster parser”", "It says the same as a card of another Project."]);
+    expect(marked({ kind: "duplicate", of: "gone", reason: "" })[0]).toBe("A duplicate of another card");
+    expect(marked({ kind: "built", reason: "" })).toEqual(["Built already", "Its work exists already."]);
   });
   test("of its end", () => {
     const ended = (more: Partial<Card["closed"]>) => endText(card("1@p", closedAt(at(12, 9), more as never)), []);

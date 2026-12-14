@@ -78,6 +78,7 @@ type world struct {
 	dir    string
 	deck   *cards.Store
 	sorter *Sorter
+	places cards.Places
 	stop   func()
 
 	mu  sync.Mutex
@@ -100,7 +101,7 @@ func (w *world) start(after time.Duration, set ...func(*Options)) {
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	w.deck = cards.New(w.dir, func() { w.sorter.Changed() })
+	w.deck = cards.New(w.dir, w.places, func() { w.sorter.Changed() })
 	opts := Options{
 		Cards:    w.deck,
 		Projects: func() (project.Overview, error) { return project.Overview{}, nil },
@@ -430,6 +431,102 @@ func TestTheRun(t *testing.T) {
 	if left, err := os.ReadDir(run.Dir); err != nil || len(left) != 0 || filepath.Base(run.Dir) != "sort" {
 		t.Errorf("the run's folder %s: %v, %v", run.Dir, left, err)
 	}
+}
+
+// twoHomes has the Project harbor in the home that the other machines get, and the
+// others in the one that stays.
+type twoHomes struct{ dir string }
+
+func (twoHomes) Version() string { return "1" }
+func (h twoHomes) Ask(context.Context) (cards.Answer, error) {
+	return cards.Answer{Layout: cards.Layout{
+		Homes: []cards.Home{
+			{Project: "harbor", Key: "host/harbor", Folder: cards.Folder{Dir: filepath.Join(h.dir, "shared"), Key: "host/harbor", Shared: true}},
+			{Project: "ledger", Key: "host/ledger", Folder: cards.Folder{Dir: filepath.Join(h.dir, "local"), Key: "host/ledger"}},
+		},
+		Rest: cards.Folder{Dir: filepath.Join(h.dir, "rest")},
+	}}, nil
+}
+
+// TestARunForEachKind: the cards that go to the other machines have a run of their
+// own, which gets no word, no folder and no name of the others; a kind with nothing
+// new has none. What another machine wrote is sorted only by hand.
+func TestARunForEachKind(t *testing.T) {
+	w := newWorld(t, 0)
+	w.stop()
+	w.places = twoHomes{t.TempDir()}
+	dirs := map[string]string{"harbor": t.TempDir(), "ledger": t.TempDir()}
+	const soon = 100 * time.Millisecond
+	set := func(o *Options) {
+		o.Projects = func() (project.Overview, error) {
+			return project.Overview{Projects: []project.Detail{
+				{Project: project.Project{Name: "harbor", Dir: dirs["harbor"]}}, {Project: project.Project{Name: "ledger", Dir: dirs["ledger"]}},
+			}}, nil
+		}
+	}
+	w.start(0, set)
+	draft := func(project, text string) cards.Card {
+		c, err := w.deck.Add(cards.Draft{Project: project, Text: text, Context: "the page of " + project, Of: project})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	a, b := draft("harbor", "the heron"), draft("ledger", "the invoice")
+	if _, err := w.deck.Shape(b.ID, cards.Shape{TopicName: new("Money of the ledger")}); err != nil {
+		t.Fatal(err)
+	}
+	w.stop()
+	answer := func(ids ...string) string {
+		var list []string
+		for _, id := range ids {
+			list = append(list, `{"id":"`+id+`","title":"Sorted"}`)
+		}
+		return success(`{"cards":[` + strings.Join(list, ",") + `],"topics":[]}`)
+	}
+	w.does(answer(a.ID, b.ID)) // each run also answers for the card that it did not get
+	w.start(soon, set)
+	w.ended(2)
+	w.stays(2)
+	shared, rest := w.runs()[0], w.runs()[1]
+	for _, text := range []string{"ledger", "invoice", "Money", dirs["ledger"], b.ID} {
+		if strings.Contains(shared.Stdin, text) || slices.Contains(shared.Args, text) {
+			t.Errorf("the run over the cards that go away gets %q", text)
+		}
+	}
+	if !strings.Contains(shared.Stdin, "heron") || !strings.Contains(rest.Stdin, "invoice") || strings.Contains(rest.Stdin, "heron") {
+		t.Errorf("the runs got %s and %s", shared.Stdin, rest.Stdin)
+	}
+	if n := w.deck.News(); n.All != 0 {
+		t.Errorf("after it %+v", n)
+	}
+
+	// Only one kind is new.
+	draft("ledger", "a receipt")
+	w.ended(3)
+	w.stays(3)
+	if run := w.runs()[2]; strings.Contains(run.Stdin, "heron") {
+		t.Error("a kind with nothing new has a run")
+	}
+
+	// A note of another machine.
+	far := `{"schema":1,"id":"fa11","machine":"far","column":"inbox","notes":[{"text":"the osprey","written":"` + time.Now().Format(time.RFC3339Nano) + `"}]}`
+	if err := os.WriteFile(filepath.Join(w.places.(twoHomes).dir, "shared", "fa11.json"), []byte(far), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.deck.Shape(b.ID, cards.Shape{Goal: new("x")}); err != nil { // a change reads the files first
+		t.Fatal(err)
+	}
+	if n := w.deck.News(); n.All != 2 || n.Own != 1 { // the answer had nothing of the receipt
+		t.Errorf("with a note of another machine: %+v", n)
+	}
+	runs := len(w.runs())
+	w.stays(runs)
+	w.does(answer("fa11"))
+	if err := w.sorter.Now(); err != nil {
+		t.Fatal(err)
+	}
+	w.until("the card of the other machine is sorted", func() bool { c, _ := w.deck.Get("fa11"); return c.Title == "Sorted" })
 }
 
 // TestACoreThatStops ends the run, which is then neither done nor failed.

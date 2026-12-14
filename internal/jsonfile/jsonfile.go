@@ -22,7 +22,7 @@ func Write(path string, v any) error {
 }
 
 // WriteBytes saves b at path as Write does.
-func WriteBytes(path string, b []byte) error { return write(path, b, false) }
+func WriteBytes(path string, b []byte) error { return writeIn(path, b, false) }
 
 // WriteDurable saves v as Write does, and returns only once the disk has it: of
 // two files written one after the other, a power cut never keeps the second
@@ -36,13 +36,21 @@ func WriteDurable(path string, v any) error {
 }
 
 // WriteBytesDurable saves b at path as WriteDurable does.
-func WriteBytesDurable(path string, b []byte) error { return write(path, b, true) }
+func WriteBytesDurable(path string, b []byte) error { return writeIn(path, b, true) }
+
+// PutBytesDurable is WriteBytesDurable for a folder that must be there: with none
+// it fails, and makes none.
+func PutBytesDurable(path string, b []byte) error { return write(path, b, true) }
+
+func writeIn(path string, b []byte, durable bool) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	return write(path, b, durable)
+}
 
 func write(path string, b []byte, durable bool) error {
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
 	tmp, err := os.CreateTemp(dir, "."+filepath.Base(path)+"-*")
 	if err != nil {
 		return err
@@ -62,6 +70,15 @@ func write(path string, b []byte, durable bool) error {
 		return err
 	}
 	return syncDir(dir)
+}
+
+// RemoveDurable takes the file at path away, and returns only once the disk has it
+// so. One that is gone already is no fault.
+func RemoveDurable(path string) error {
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return syncDir(filepath.Dir(path))
 }
 
 // syncDir brings a folder's list of names to the disk.

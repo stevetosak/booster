@@ -1,15 +1,15 @@
-import { ArrowRight, Check, ChevronDown, CircleAlert, Copy, Hourglass, Inbox, PackageCheck, Pencil, Reply, RotateCcw, SendHorizontal, Split, SquarePlus, SquareTerminal, Undo2, X, CircleCheck, type LucideIcon } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, CircleAlert, Copy, Hourglass, Inbox, Laptop, PackageCheck, Pencil, Reply, RotateCcw, SendHorizontal, Split, SquarePlus, SquareTerminal, Undo2, X, CircleCheck, type LucideIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { groupOf, topicOf, type BoardSource, type CardMode } from "./board";
 import { asksMenu, asksMove, cardKey, cardWays, type CardCommand } from "./cardCommands";
-import { beforeWork, cardsText, closedVerdict, columnTitle, doingOf, endText, isRaw, mayPlace, nameOf, noteFoot, sessionOf, startSays, verdictText } from "./cards";
+import { beforeWork, cardsText, closedVerdict, columnTitle, doingOf, endText, isRaw, markWhy, mayPlace, nameOf, noteFoot, sentence, sessionOf, startSays, startsElsewhere, verdictText } from "./cards";
 import { DoingText, EndMark, Joined, Progress } from "./CardTile";
 import type { Card, CardEdit, CardNote, Session } from "./core";
 import { takeKey } from "./input";
 import { findCard, isTopic, partsOf, progressText } from "./joined";
 import { isKey, keyOf } from "./keys";
 import { ageOf } from "./tree";
-import { dayAndTime } from "./overview";
+import { dayAndTime, listed } from "./overview";
 import { ProjectMark } from "./ProjectMark";
 import { StateMark } from "./StateMark";
 import type { Point } from "./popup";
@@ -213,7 +213,7 @@ function Told({ card, cards, sessions, home, now, onOther, children }: Props & {
 /** The parts of a shaped card that are not the Operator's, in words. */
 function writtenParts(card: Card): string {
   const parts = ([["title", "the title"], ["goal", "the goal"], ["doneWhen", "the Done when"]] as const).filter(([part]) => card[part] && !card.yours?.includes(part)).map(([, name]) => name);
-  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : (parts[0] ?? "");
+  return listed(parts);
 }
 
 function Part({ title, text }: { title: string; text: string | undefined }) {
@@ -324,7 +324,7 @@ function Lead({ card, cards, sessions, home, now, onOther }: Omit<SheetOf, "sour
       <div className="board-lead">
         {mark.kind === "built" ? <PackageCheck /> : <Copy />}
         <div>
-          <p>{mark.reason}</p>
+          <p>{markWhy(mark)}</p>
           {mark.proof && <p className="dim">{mark.proof}</p>}
           {twin && (
             <p className="dim">
@@ -378,7 +378,7 @@ function Lead({ card, cards, sessions, home, now, onOther }: Omit<SheetOf, "sour
   }
   const start = startSays(card, sessions);
   if (start) {
-    const Icon = start.bad ? CircleAlert : card.start?.state === "waits" ? Hourglass : SendHorizontal;
+    const Icon = start.bad ? CircleAlert : startsElsewhere(card) ? Laptop : card.start?.state === "waits" ? Hourglass : SendHorizontal;
     return (
       <div className="board-lead">
         <Icon />
@@ -419,9 +419,6 @@ function OtherCard({ onOther }: { onOther?(): void }) {
     </button>
   );
 }
-
-/** A reason that an agent or the core gave, as a sentence of its own. */
-const sentence = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}${/[.!?]$/.test(text) ? "" : "."}`;
 
 function waitedText(since: string, now: Date): string {
   const age = ageOf(since, now);

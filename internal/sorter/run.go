@@ -17,12 +17,29 @@ import (
 	"github.com/stevetosak/booster/internal/headless"
 )
 
-// sort reads the cards, runs Claude Code over them and applies what it found.
-func (s *Sorter) sort(ctx context.Context) outcome {
-	r := s.opts.Cards.Read()
-	out := outcome{read: r.At}
-	if len(r.Fresh) == 0 { // the Operator closed them in the meantime
-		return out
+// sort has one run over the cards that go to the Operator's other machines, and one
+// over those that stay here. A kind with no new card has none.
+func (s *Sorter) sort(ctx context.Context, byHand bool) outcome {
+	var out outcome
+	for _, shared := range []bool{true, false} {
+		read, why := s.sortKind(ctx, cards.Kind{Shared: shared, ByHand: byHand})
+		if ctx.Err() != nil {
+			break
+		}
+		if why != "" {
+			log.Printf("sort: %s; no card was changed", why)
+			out = outcome{read: read, why: why}
+		}
+	}
+	return out
+}
+
+// sortKind reads the cards of one kind, runs Claude Code over them and applies what
+// it found. why is "" when there was nothing to do or it was applied.
+func (s *Sorter) sortKind(ctx context.Context, k cards.Kind) (read time.Time, why string) {
+	r := s.opts.Cards.Read(k)
+	if len(r.Fresh) == 0 {
+		return r.At, ""
 	}
 	places := s.places(r.Fresh)
 	began := time.Now()
@@ -32,19 +49,17 @@ func (s *Sorter) sort(ctx context.Context) outcome {
 		why = "its answer has none of the new cards"
 	}
 	if why != "" {
-		out.why = why
-		return out
+		return r.At, why
 	}
 	found, unproven := a.sorting(r, places)
 	refused, err := s.opts.Cards.Sort(found)
 	if err != nil {
 		log.Printf("sort: the cards are not saved: %v", err)
-		out.why = "the cards could not be saved"
-		return out
+		return r.At, "the cards could not be saved"
 	}
 	log.Printf("sort: done in %s (%d turns, worth $%.2f of the plan): %d cards, %d refused, %d with no true proof",
 		time.Since(began).Round(time.Second), cost.Turns, cost.Dollars, len(found.Cards), len(refused), unproven)
-	return out
+	return r.At, ""
 }
 
 // place is the main checkout of a Project with a new card, which a run may

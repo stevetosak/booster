@@ -90,8 +90,12 @@ _Avoid_: todo, ticket, deferred item (kalfa's shaped work for later); Card for t
 An idea of the Operator on its way from their words to finished work, the unit of the Board: beside its Notes it has what an agent adds (a title, a goal, a Done when, a Topic, the kalfa Task and the pull request it became) and the column it stands in. Inbox, Ready (the Operator's yes to start it, on which the Core gives it to the Main session of its Project's Agent) and Done are set; In work and For you (a question or a result waits for the Operator) follow from its Task and that Task's session. A closed card goes from Done to the archive, and only the Operator deletes one. Several cards of one Project can be merged into one, and a whole Topic can be one card, whose work is one Plan with the Topic's cards as its steps; until that work begins, both can be undone. A Card that became a part of another one has no place of its own on the Board; whoever looks for it finds the one that holds it.
 _Avoid_: issue, ticket, story, item, Task (kalfa's work that a card may become)
 
+**Shared Project, Local Project**:
+Whether kalfa takes a Project's memory to the Operator's other machines or keeps it on this one. The Cards of the Project go the same way, so no word of a Local Project stands in the file of a Shared one's Card, and a Card moves from a Local to a Shared one only after the Operator has read what goes.
+_Avoid_: public, private (which say who may read a repository), synced
+
 **Topic**:
-A group of Cards about one thing, with a name, across Projects.
+A group of Cards about one thing, with a name, across Projects: all of them Shared ones, or all Local.
 _Avoid_: label, tag, epic, category
 
 **Sort**:

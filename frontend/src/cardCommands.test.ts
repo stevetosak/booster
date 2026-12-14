@@ -10,6 +10,7 @@ const ready: Partial<Card> = { column: "ready" };
 const started = (start: Card["start"]): Partial<Card> => ({ column: "ready", start });
 const given = started({ state: "given", session: { id: "a", title: "Main" } });
 const ended = started({ state: "given", session: { id: "a", title: "Main" }, ended: true });
+const elsewhere = started({ state: "elsewhere", machine: "den" });
 const work: Partial<Card> = { column: "work", work: { session: "a" } };
 const asks: Partial<Card> = { column: "you", work: { session: "a", question: { words: "asks", since } } };
 const result: Partial<Card> = { column: "you", work: { result: { verdict: "holds", at: since } } };
@@ -33,7 +34,7 @@ describe("the menu of a card", () => {
     expect(menu(given)).toBe("open up down inbox again session send start edit pick hand");
     expect(menu(started({ state: "queued", session: { id: "a", title: "Main" } }))).toBe("open up down inbox session send start edit pick hand");
     expect(menu(started({ state: "line" }))).toBe(menu(ready));
-    for (const stuck of [ended, started({ state: "waits" }), started({ state: "failed" })]) expect(menu(stuck)).toBe("open up down inbox again send start edit pick hand");
+    for (const stuck of [ended, elsewhere, started({ state: "waits" }), started({ state: "failed" })]) expect(menu(stuck)).toBe("open up down inbox again send start edit pick hand");
     expect(menu(work)).toBe("open session");
     expect(menu(asks)).toBe("open session");
     expect(menu(result)).toBe("open accept sendBack session");
@@ -62,6 +63,8 @@ test("an open card has one first way out of it", () => {
   expect(ways(given)).toEqual(["Back to Inbox!", "Edit", "Go to its session"]);
   expect(ways(started({ state: "waits", session: { id: "a", title: "Main" } }))).toEqual(["Back to Inbox!", "Edit", "Give again"]);
   for (const stuck of [ended, started({ state: "failed" })]) expect(ways(stuck)).toEqual(["Give again!", "Back to Inbox", "Edit"]);
+  expect(ways(elsewhere)).toEqual(["Back to Inbox!", "Edit", "Start it here"]);
+  expect(ways(started({ state: "elsewhere" }))).toEqual(["Start it here!", "Back to Inbox", "Edit"]);
   expect(ways(work)).toEqual(["Go to its session!"]);
   expect(ways({ column: "work", work: {} })).toEqual(["Start a session!"]);
   expect(ways(asks)).toEqual(["Answer in its session!"]);
@@ -92,8 +95,8 @@ describe("the keys on a card", () => {
 
 test("a group's menu and its keys", () => {
   const src: BoardSource = {
-    cards: [card("1@p"), card("2@p", { topic: "t" }), card("3@p", { ...marked }), card("4@p", { later: true }), card("5@p", { topic: "t" })],
-    topics: [{ id: "t", name: "Parsing" }], sort: { running: false }, projects: ["p"], current: "p",
+    cards: [card("1@p", { fresh: true }), card("2@p", { topic: "t" }), card("3@p", { ...marked }), card("4@p", { later: true }), card("5@p", { topic: "t" })],
+    topics: [{ id: "t", name: "Parsing" }], problems: [], sort: { running: false }, projects: ["p"], current: "p",
   };
   const groups = inboxGroups(src, noFilter, new Date(2026, 11, 13));
   const of = (kind: string) => groups.find((g) => g.kind === kind)!;

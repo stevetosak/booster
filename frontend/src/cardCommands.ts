@@ -5,7 +5,7 @@
  */
 
 import type { CardGroup } from "./board";
-import { beforeWork, cardsText, mayGiveAgain, mayGo, mayPlace, startSession, startStuck } from "./cards";
+import { beforeWork, cardsText, mayGiveAgain, mayGo, mayPlace, startSession, startsElsewhere, startStuck } from "./cards";
 import type { Card } from "./core";
 import { isTopic, maySplit, partsOf } from "./joined";
 import { isKey, keyOf } from "./keys";
@@ -20,7 +20,7 @@ export type CardCommand =
   /** To another place of Ready, and of Inbox. */
   | "up"
   | "down"
-  /** To its Project's agent once more. */
+  /** To its Project's agent once more, or to the one of this machine. */
   | "again"
   | "topic"
   | "later"
@@ -91,7 +91,7 @@ export function cardMenu(c: Card): Offer<CardCommand>[] {
     c.column === "ready" && { command: "inbox", label: backLabel(c), keys: keyOf("moveLeft") },
     work?.result && { command: "accept", label: "Accept", keys: keyOf("moveRight") },
     work?.result && { command: "sendBack", label: "Send back" },
-    mayGiveAgain(c) && againWay,
+    mayGiveAgain(c) && againWay(c),
     hasSession(c) && { command: "session", label: sessionLabel(c), keys: keyOf("cardSession") },
   );
   if (maySend(c)) group({ command: "send", label: "Send to a session…" }, { command: "start", label: "New session with it…" });
@@ -100,7 +100,10 @@ export function cardMenu(c: Card): Offer<CardCommand>[] {
   return out;
 }
 
-const againWay = { command: "again" as const, label: "Give again", tip: "Its Project’s agent gets the card once more" };
+const againWay = (c: Card) =>
+  startsElsewhere(c)
+    ? { command: "again" as const, label: "Start it here", tip: "Its Project’s agent on this machine gets the card" }
+    : { command: "again" as const, label: "Give again", tip: "Its Project’s agent gets the card once more" };
 
 /** Its work has a session or can get one, or the agent of one has the card. */
 const hasSession = (c: Card) => c.column === "work" || c.column === "you" || !!startSession(c);
@@ -134,11 +137,11 @@ export function cardWays(c: Card): (Offer<CardCommand> & { primary?: boolean })[
   if (c.column === "ready") {
     const stuck = startStuck(c);
     return [
-      ...(stuck ? [{ ...againWay, primary: true }] : []),
+      ...(stuck ? [{ ...againWay(c), primary: true }] : []),
       { command: "inbox", label: backLabel(c), tip: `No agent starts it (${keyOf("moveLeft")})`, primary: !stuck },
       ...(mayEdit(c) ? [{ command: "edit" as const, label: "Edit", tip: "Change its words (F2)" }] : []),
       ...(maySplit(c) ? [splitWay(c)] : []),
-      ...(c.start?.state === "waits" ? [againWay] : startSession(c) ? [session] : []),
+      ...(c.start?.state === "waits" || (startsElsewhere(c) && !stuck) ? [againWay(c)] : startSession(c) ? [session] : []),
     ];
   }
   if (c.work?.result) {

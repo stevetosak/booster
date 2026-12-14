@@ -277,7 +277,7 @@ the next and make a rename write every card; the archive as a write of the day i
 falls due; a sort per Project (its cost); and a clone or a Project that is added
 by itself.
 
-- [ ] The cards at kalfa's places: the files, what may lie in which, the watch of what a sync brings, the two runs of the sort, the start from Ready on one machine, the question before a card becomes Shared, and the move of the cards and notes that are there now, with copies kept and no card lost or twice.
+- [x] The cards at kalfa's places: the files, what may lie in which, the watch of what a sync brings, the two runs of the sort, the start from Ready on one machine, the question before a card becomes Shared, and the move of the cards and notes that are there now, with copies kept and no card lost or twice. With no kalfa, an older one or one that fails, the cards lie in booster's state folder and move later. From an older booster that runs again in between only what is new comes in ([design.md](design.md#the-cards-on-more-than-one-machine)).
 - [x] The repositories of the registry: booster offers those that its Project list does not have, to add where a checkout lies beside the other Projects and to clone where none does. Nothing is cloned, added or started without the Operator's click. One quiet line in the Agents tree and the Projects view leads to them; a clone shows how far it is, can be stopped and leaves no half folder; an offer can be put away on this machine and taken back ([the design](design.md#the-places)).
 - [ ] The Operator's check: the cards that are there now after the install, and a note, a topic and a card of Ready on two machines once kalfa's sync runs there; the faults they name are fixed within this step.
 

@@ -70,6 +70,7 @@ func TestSorting(t *testing.T) {
 		{"id":"built","title":"B","built":{"project":"APP","commit":"` + head + `","reason":"it does"}},
 		{"id":"guess","title":"C","built":{"project":"app","commit":"0123456789ab","reason":"surely"}},
 		{"id":"elsewhere","built":{"project":"other","commit":"` + head + `","reason":"surely"}},
+		{"id":"foreign","built":{"project":"app","commit":"` + head + `","reason":"it does"}},
 		{"id":"old","title":"no","later":true,"topic":"Mail","duplicate":{"of":"new","reason":"same"}}],
 		"topics":[{"name":"Mail","about":"what guests get"}]}`
 	if err := answerChecker.Check([]byte(doc)); err != nil {
@@ -79,9 +80,10 @@ func TestSorting(t *testing.T) {
 		t.Fatal(err)
 	}
 	at := time.Now()
-	fresh := []cards.Card{{ID: "new"}, {ID: "built"}, {ID: "guess"}, {ID: "elsewhere"}}
-	got, unproven := a.sorting(cards.Reading{At: at, Fresh: fresh, Others: []cards.Card{{ID: "old"}}}, []place{placeOf("app", dir)})
-	if unproven != 2 || len(got.Cards) != 5 || !strings.Contains(got.Cards[1].Mark.Proof, head[:7]) {
+	fresh := []cards.Card{{ID: "new"}, {ID: "built", Project: "app"}, {ID: "guess", Project: "app"}, {ID: "elsewhere", Project: "app"}, {ID: "foreign", Project: "ledger"}}
+	r := cards.Reading{At: at, Fresh: fresh, Others: []cards.Card{{ID: "old"}}}
+	got, unproven := a.sorting(r, []place{placeOf("app", dir)})
+	if unproven != 3 || len(got.Cards) != 6 || !strings.Contains(got.Cards[1].Mark.Proof, head[:7]) {
 		t.Fatalf("%d unproven, %+v", unproven, got.Cards)
 	}
 	got.Cards[1].Mark.Proof = ""
@@ -90,10 +92,15 @@ func TestSorting(t *testing.T) {
 		{Card: "built", Title: "B", Mark: &cards.Mark{Kind: cards.Built, Reason: "it does"}},
 		{Card: "guess", Title: "C"},
 		{Card: "elsewhere"},
+		{Card: "foreign"}, // its proof is of a Project that its card may not name
 		{Card: "old", Topic: "Mail"},
 	}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the sorting: %+v\nwant %+v", got, want)
+	}
+	r.Kind = cards.Kind{Shared: true, ByHand: true} // these lie together on every machine
+	if got, unproven := a.sorting(r, []place{placeOf("app", dir)}); unproven != 2 || got.Kind != r.Kind || got.Cards[4].Mark == nil {
+		t.Errorf("of the cards that go to the other machines: %d unproven, %+v", unproven, got)
 	}
 }
 

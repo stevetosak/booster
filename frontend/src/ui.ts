@@ -3,7 +3,7 @@
 import { changeBoard, firstBoard, followBoard, type BoardChange, type BoardSource, type BoardState } from "./board";
 import { beforeWork } from "./cards";
 import type { CloseQuestion } from "./closing";
-import type { Card, Feed, Session, SortState } from "./core";
+import type { Card, Feed, Session, Share, SortState } from "./core";
 import { afterClose, folders, groupsOf, hasCheckout, nextWaiting, placeAt, placeOf, type Group } from "./model";
 import { moveItem } from "./railOrder";
 import type { TranscriptAt } from "./transcriptText";
@@ -40,6 +40,10 @@ export type Dialog =
   | { kind: "boardProjects"; projects: readonly string[]; x: number; y: number }
   /** Deletes a closed card for good after a yes. */
   | { kind: "deleteCard"; card: string }
+  /** Asks before the text of cards goes to the Operator's other machines. */
+  | { kind: "share"; share: Share }
+  /** What the Operator should know of where the cards lie, under the button that counts it. */
+  | { kind: "cardProblems"; x: number; y: number }
   /** A turn's answer of the code room's thread of Ask about code, as a draft for an agent. */
   | { kind: "sendAnswer"; turn: number }
   /** A file tab whose edits cannot be saved now. */
@@ -171,7 +175,7 @@ const unsorted: SortState = { running: false };
 
 /** The cards, with what the Board makes its groups from. */
 export function boardSource(feed: Feed | null, group: string): BoardSource {
-  return { cards: feed?.cards ?? [], topics: feed?.topics ?? [], sort: feed?.sort ?? unsorted, projects: feed?.projects.map((p) => p.name) ?? [], current: group };
+  return { cards: feed?.cards ?? [], topics: feed?.topics ?? [], problems: feed?.cardProblems ?? [], sort: feed?.sort ?? unsorted, projects: feed?.projects.map((p) => p.name) ?? [], current: group };
 }
 
 const sourceOf = (ui: UI) => boardSource(ui.feed, ui.group);

@@ -1,127 +1,201 @@
 package cards
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"log"
+	"os"
 	"time"
 
+	"github.com/stevetosak/booster/internal/jsonfile"
 	"github.com/stevetosak/booster/internal/notes"
 )
 
-// takenNote is what was read of an older booster's note the last time, to see
-// what that booster changed since.
-type takenNote struct {
-	Project string     `json:"project"`
-	Text    string     `json:"text"` // its sha256
-	Closed  *time.Time `json:"closed,omitempty"`
-}
+// What older boosters keep in the state folder. Such a booster may run again in
+// the same folder, so its files stay as they are for it, with a copy of each as it
+// was when it first came in. From then on only what it adds comes in: of a card
+// that is here already the file of its own counts, whatever the older file says.
 
-func takenOf(n notes.Note) takenNote {
-	t := takenNote{Project: n.Project, Text: hashOf(n.Text)}
-	if closed := closingOf(n); closed != nil {
-		t.Closed = &closed.At
+const (
+	// The cards of a booster from before each one had a file: those of the Board
+	// with the topics, those that left it, and what some of them were made of.
+	boardName   = "cards.json"
+	archiveName = "cards-archive.json"
+	joinedName  = "cards-joined.json"
+	// notesName has the notes of a booster from before the cards.
+	notesName = "notes.json"
+
+	boardCopy = ".before-files"
+	notesCopy = ".before-cards"
+)
+
+type (
+	boardFile struct {
+		Cards  []Card    `json:"cards"`
+		Topics []Topic   `json:"topics"`
+		Sorted time.Time `json:"sorted,omitzero"`
+		// Taken has the ids of the notes that came in as these cards, also of those
+		// that the Operator deleted since.
+		Taken map[string]any `json:"taken,omitempty"`
 	}
-	return t
+	archiveFile struct {
+		Cards []Card `json:"cards"`
+	}
+	// joinedFile has the other cards by the id of the one that they became.
+	joinedFile struct {
+		Joined map[string]*Joined `json:"joined"`
+	}
+)
+
+// older is what an older booster keeps.
+type older struct {
+	cards  []Card
+	topics []Topic
+	taken  map[string]any // of notes
+	sorted time.Time
+	notes  []notes.Note
 }
 
-func hashOf(text string) string {
-	sum := sha256.Sum256([]byte(text))
-	return hex.EncodeToString(sum[:])
+// older reads the files of an older booster. One that cannot be read stays as it
+// is, for that booster and for the next start.
+func (d *disk) older() (older, error) {
+	var board boardFile
+	var archive archiveFile
+	var joined joinedFile
+	var list []notes.Note
+	err := errors.Join(
+		d.readOlder(boardName, boardCopy, into(&board)),
+		d.readOlder(archiveName, boardCopy, into(&archive)),
+		d.readOlder(joinedName, boardCopy, into(&joined)),
+		d.readOlder(notesName, notesCopy, func(b []byte) (err error) {
+			list, err = notes.Parse(b)
+			return err
+		}),
+	)
+	out := older{cards: board.Cards, topics: board.Topics, taken: board.Taken, sorted: board.Sorted, notes: list}
+	for _, c := range archive.Cards {
+		// One in both files is on its way between them, and the Board's is right.
+		if indexOf(board.Cards, c.ID) < 0 {
+			out.cards = append(out.cards, c)
+		}
+	}
+	for i := range out.cards {
+		out.cards[i].Joined = joined.Joined[out.cards[i].ID]
+	}
+	return out, err
 }
 
-// take brings in the notes of a booster from before the cards and says how many
-// were new. The Operator may go back to such a booster for a while, so a note
-// that was taken before brings what changed on it since; only its removal there
-// does not count, since that booster also drops a closed note after two weeks.
-// A card that was deleted here stays so.
-func (s *state) take(older []notes.Note) (came int) {
-	for _, n := range older {
-		before, known := s.taken[n.ID]
-		now := takenOf(n)
-		if s.taken == nil {
-			s.taken = map[string]takenNote{}
+// into reads JSON to v, which stays empty where the form is another one.
+func into[T any](v *T) func([]byte) error {
+	return func(b []byte) error {
+		var read T
+		err := json.Unmarshal(b, &read)
+		if err == nil {
+			*v = read
 		}
-		s.taken[n.ID] = now
-		c, err := s.card(n.ID)
-		switch {
-		case err == nil && known:
-			s.follow(c, n, before, now)
-		case err != nil && !known:
-			s.add(fromNote(n))
-			came++
-		case known:
-			s.followPart(n, before, now)
+		return err
+	}
+}
+
+// readOlder reads one file and keeps a copy of it the first time.
+func (d *disk) readOlder(name, copySuffix string, read func([]byte) error) error {
+	b, err := os.ReadFile(d.path(name))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err == nil {
+		err = read(b)
+	}
+	if err != nil {
+		log.Printf("cards: %s cannot be read: %s; nothing of it comes in", d.path(name), fault(err))
+		return nil
+	}
+	if _, err := os.Lstat(d.path(name + copySuffix)); !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return jsonfile.WriteBytesDurable(d.path(name+copySuffix), b)
+}
+
+// take brings in what an older booster has and was never here, and says how many
+// cards came.
+func (s *state) take(o older) (came int) {
+	if s.taken == nil {
+		s.taken = map[string]bool{}
+	}
+	if s.sorted.IsZero() {
+		s.sorted = o.sorted
+	}
+	for _, t := range o.topics {
+		if _, err := s.topic(t.ID); err != nil && !s.taken[t.ID] {
+			s.topics = append(s.topics, t)
 		}
+		s.taken[t.ID] = true
+	}
+	for id := range o.taken { // a note that became a card of cards.json, or was deleted there
+		if !hasCard(o.cards, id) {
+			s.taken[id] = true
+		}
+	}
+	for _, c := range o.cards {
+		came += s.takeCard(c)
+	}
+	for _, n := range o.notes {
+		came += s.takeCard(fromNote(n))
 	}
 	return came
 }
 
-func fromNote(n notes.Note) Card {
-	c := Card{ID: n.ID, Project: n.Project, Column: Inbox, Notes: []Note{wordsOf(n)}}
-	if closed := closingOf(n); closed != nil {
-		c.close(*closed)
+func hasCard(list []Card, id string) bool {
+	for i := range list {
+		if list[i].holds(id) {
+			return true
+		}
 	}
-	return c
+	return false
 }
 
-func wordsOf(n notes.Note) Note { return Note{Text: n.Text, Written: n.Created, Context: n.Context} }
+// takeCard brings in one card. One that was made of others, of which some are here,
+// comes in as those that are not.
+func (s *state) takeCard(c Card) (came int) {
+	known := false
+	c.each(func(p *Card) { known = known || s.knows(p.ID) })
+	if known {
+		s.taken[c.ID] = true
+		for _, p := range c.parts() {
+			came += s.takeCard(p)
+		}
+		return came
+	}
+	c.each(func(p *Card) {
+		s.taken[p.ID] = true
+		p.Machine = s.machine
+		if p.Column == Ready {
+			p.ReadyOn = s.machine
+		}
+		if p.Task != nil && p.Task.Project == "" {
+			p.Task.Project = p.Project
+		}
+	})
+	if !anID.MatchString(c.ID) { // no file can have its name
+		c.ID = s.newID()
+	}
+	s.add(c)
+	return 1
+}
 
-// closingOf is how a note was closed, nil for an open one.
-func closingOf(n notes.Note) *Closed {
+func (s *state) knows(id string) bool {
+	c, _ := s.anywhere(id)
+	return c != nil || s.taken[id]
+}
+
+func fromNote(n notes.Note) Card {
+	c := Card{ID: n.ID, Project: n.Project, Column: Inbox, Notes: []Note{{Text: n.Text, Written: n.Created, Context: n.Context}}}
 	switch {
 	case n.Sent != nil:
-		return sentTo(*n.Sent)
+		c.close(Closed{How: Sent, At: n.Sent.At, Session: &Session{ID: n.Sent.Session, Title: n.Sent.Title}})
 	case n.Done != nil:
-		return &Closed{How: ByHand, At: *n.Done}
+		c.close(Closed{How: ByHand, At: *n.Done})
 	}
-	return nil
-}
-
-func sentTo(s notes.Sent) *Closed {
-	return &Closed{How: Sent, At: s.At, Session: &Session{ID: s.Session, Title: s.Title}}
-}
-
-// follow brings to a card what an older booster changed on its note. That
-// booster ran after the last change here, so its word is the later one. Where
-// both changed the text, both texts stay.
-func (s *state) follow(c *Card, n notes.Note, before, now takenNote) {
-	if now.Project != before.Project {
-		c.Project = n.Project
-	}
-	if now.Text != before.Text {
-		c.followText(n, before)
-	}
-	switch {
-	case sameTime(now.Closed, before.Closed):
-	case now.Closed == nil && c.Closed != nil:
-		_ = s.putBack(c.ID, Back{}) // it is closed, so there is no fault
-	case now.Closed != nil && (c.Closed == nil || sameTime(&c.Closed.At, before.Closed)):
-		c.close(*closingOf(n))
-	}
-}
-
-func (c *Card) followText(n notes.Note, before takenNote) {
-	if len(c.Notes) == 1 && hashOf(c.Notes[0].Text) == before.Text {
-		c.Notes[0].Text = n.Text
-	} else {
-		c.Notes = append([]Note{wordsOf(n)}, c.Notes...)
-	}
-}
-
-// followPart is follow for a note whose card became part of another one: only its
-// text still counts, which the other card has too.
-func (s *state) followPart(n notes.Note, before, now takenNote) {
-	p, holder := s.part(n.ID)
-	if p == nil || now.Text == before.Text {
-		return
-	}
-	p.followText(n, before)
-	holder.renote()
-}
-
-func sameTime(a, b *time.Time) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return a.Equal(*b)
+	return c
 }
