@@ -19,7 +19,7 @@ function sources(): Sources {
       card("c2@booster", { title: "Board filter", notes: note("the notes are hard to find"), ...closedAt(new Date(2026, 11, 1, 21, 21).toISOString()), archived: "2026-12-02T10:00:00Z" }),
       card("c1@booster", { notes: note("\n  make the notes   pane wider\nsecond line") }),
     ],
-    actions: actionsAt({ group: true, project: true, code: true, session: false, prompt: false, transcript: false, ordered: false, agent: false, file: true, shellKept: false, offers: false, picked: 0, unsorted: true }),
+    actions: actionsAt({ group: true, project: true, code: true, session: false, prompt: false, question: false, transcript: false, ordered: false, agent: false, file: true, shellKept: false, offers: false, picked: 0, unsorted: true }),
     files: { project: "booster", paths: ["internal/notes/notes.go", "frontend/src/NotesPlace.tsx", "README.md"] },
   };
 }
@@ -147,12 +147,17 @@ test("scopesOf leaves Files and Symbols out without a Project", () => {
 describe("actionsAt", () => {
   const names = (p: Parameters<typeof actionsAt>[0]) => actionsAt(p).map((a) => a.name);
   test("a prompt that waits can be delivered, and only where one waits", () => {
-    const here = { group: true, project: true, code: false, session: true, prompt: true, transcript: false, ordered: false, agent: true, file: false, shellKept: false, offers: false, picked: 0, unsorted: false };
+    const here = { group: true, project: true, code: false, session: true, prompt: true, question: false, transcript: false, ordered: false, agent: true, file: false, shellKept: false, offers: false, picked: 0, unsorted: false };
     expect(names(here)).toContain("Deliver the waiting prompt now");
     expect(names({ ...here, prompt: false })).not.toContain("Deliver the waiting prompt now");
   });
+  test("a question in an agent's last text can need no answer, and only where one stands", () => {
+    const here = { group: true, project: true, code: false, session: true, prompt: false, question: true, transcript: false, ordered: false, agent: true, file: false, shellKept: false, offers: false, picked: 0, unsorted: false };
+    expect(names(here)).toContain("The agent's question needs no answer");
+    expect(names({ ...here, question: false })).not.toContain("The agent's question needs no answer");
+  });
   test("the Overview has the actions that work everywhere", () => {
-    const overview = names({ group: false, project: false, code: false, session: false, prompt: false, transcript: false, ordered: false, agent: false, file: false, shellKept: false, offers: false, picked: 0, unsorted: false });
+    const overview = names({ group: false, project: false, code: false, session: false, prompt: false, question: false, transcript: false, ordered: false, agent: false, file: false, shellKept: false, offers: false, picked: 0, unsorted: false });
     expect(overview).toContain("Switch Project");
     expect(overview).toContain("Add a Project");
     expect(overview).not.toContain("New session");
@@ -161,15 +166,15 @@ describe("actionsAt", () => {
     expect(overview).not.toContain("Find in files");
   });
   test("the repositories that are not here have an action while there are some", () => {
-    const here = { group: false, project: false, code: false, session: false, prompt: false, transcript: false, ordered: false, agent: false, file: false, shellKept: false, offers: false, picked: 0, unsorted: false };
+    const here = { group: false, project: false, code: false, session: false, prompt: false, question: false, transcript: false, ordered: false, agent: false, file: false, shellKept: false, offers: false, picked: 0, unsorted: false };
     expect(names(here)).not.toContain("Repositories of your Agents that are not here");
     expect(names({ ...here, offers: true })).toContain("Repositories of your Agents that are not here");
   });
   test("a pinned shell can follow again", () => {
-    expect(names({ group: false, project: false, code: false, session: false, prompt: false, transcript: false, ordered: false, agent: false, file: false, shellKept: true, offers: false, picked: 0, unsorted: false })).toContain("Let Shells follow the session");
+    expect(names({ group: false, project: false, code: false, session: false, prompt: false, question: false, transcript: false, ordered: false, agent: false, file: false, shellKept: true, offers: false, picked: 0, unsorted: false })).toContain("Let Shells follow the session");
   });
   test("Written order is a Project's, and the list of its sessions needs the order on", () => {
-    const here = { group: true, project: true, code: false, session: true, prompt: false, transcript: false, ordered: false, agent: true, file: false, shellKept: false, offers: false, picked: 0, unsorted: false };
+    const here = { group: true, project: true, code: false, session: true, prompt: false, question: false, transcript: false, ordered: false, agent: true, file: false, shellKept: false, offers: false, picked: 0, unsorted: false };
     expect(names(here)).toContain("Written order");
     expect(names(here)).not.toContain("Number another session's writes");
     expect(names({ ...here, ordered: true })).toContain("Number another session's writes");
@@ -177,8 +182,8 @@ describe("actionsAt", () => {
     expect(names({ ...here, transcript: true })).not.toContain("Search the scrollback");
   });
   test("the code room has find in files and save, a terminal its scrollback", () => {
-    expect(names({ group: true, project: true, code: true, session: false, prompt: false, transcript: false, ordered: false, agent: false, file: true, shellKept: false, offers: false, picked: 0, unsorted: false })).toEqual(expect.arrayContaining(["Find in files", "Save the files", "Close the file", "Show another checkout"]));
-    expect(names({ group: true, project: true, code: false, session: true, prompt: false, transcript: false, ordered: false, agent: true, file: false, shellKept: false, offers: false, picked: 0, unsorted: false })).toEqual(expect.arrayContaining(["Search the scrollback", "End the session"]));
+    expect(names({ group: true, project: true, code: true, session: false, prompt: false, question: false, transcript: false, ordered: false, agent: false, file: true, shellKept: false, offers: false, picked: 0, unsorted: false })).toEqual(expect.arrayContaining(["Find in files", "Save the files", "Close the file", "Show another checkout"]));
+    expect(names({ group: true, project: true, code: false, session: true, prompt: false, question: false, transcript: false, ordered: false, agent: true, file: false, shellKept: false, offers: false, picked: 0, unsorted: false })).toEqual(expect.arrayContaining(["Search the scrollback", "End the session"]));
   });
 });
 
@@ -192,7 +197,7 @@ test("a card that stands in another one is found by its name and leads to the on
 });
 
 test("picked cards and unsorted notes have their actions, only while there are some", () => {
-  const nowhere = { group: false, project: false, code: false, session: false, prompt: false, transcript: false, ordered: false, agent: false, file: false, shellKept: false, offers: false };
+  const nowhere = { group: false, project: false, code: false, session: false, prompt: false, question: false, transcript: false, ordered: false, agent: false, file: false, shellKept: false, offers: false };
   const names = (picked: number, unsorted = false) => actionsAt({ ...nowhere, picked, unsorted }).map((a) => a.name).filter((n) => /picked|Sort/.test(n));
   expect(names(0)).toEqual([]);
   expect(names(2)).toEqual(["Send the picked cards to a session", "New session with the picked cards"]);

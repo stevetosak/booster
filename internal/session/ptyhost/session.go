@@ -40,6 +40,7 @@ type ptySession struct {
 	aside    string              // Program.Aside
 	work     *agentwork.Log      // nil for a program that is no agent
 	delivery delivery            // prompts that wait for the agent's next turn
+	tasks    tasks               // programs that run on after the agent's turn
 
 	mu      sync.Mutex
 	scr     *screen
@@ -60,8 +61,8 @@ func (s *ptySession) snapshotInfo() session.Info {
 	info.Clients = len(s.clients)
 	if s.agent != nil {
 		info.Title = agentstate.Label(info.Title)
-		status := s.agent.Status()
-		info.Status = &status
+		status, shown := s.agent.Status(), s.agent.Shown(s.delivery.closes())
+		info.Status, info.Shown = &status, &shown
 		info.Usage, info.Subagents = s.work.Usage(), s.work.Subagents()
 		info.FilesWritten, info.LastWrite = s.work.FileCount(), s.work.LastWrite()
 		// After an Esc no hook says that the tool ended.
@@ -80,6 +81,9 @@ func (s *ptySession) record() record {
 		r.Work = s.work.Save()
 	}
 	r.Prompts = s.delivery.prompts()
+	if s.agent != nil {
+		r.Question = s.agent.Question()
+	}
 	return r
 }
 

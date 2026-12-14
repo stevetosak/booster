@@ -23,30 +23,8 @@ func script(t *testing.T, source Source, steps ...string) {
 	last := tr.Status()
 	for i, step := range steps {
 		do, want, _ := strings.Cut(step, " => ")
-		what, arg, _ := strings.Cut(do, " ")
 		now = now.Add(time.Second)
-		switch what {
-		case "report":
-			tr.Report(parseReport(arg))
-		case "title":
-			tr.Title(arg)
-		case "status":
-			tr.Program(arg)
-		case "type":
-			var s string
-			if _, err := fmt.Sscanf(arg, "%q", &s); err != nil {
-				t.Fatal(err)
-			}
-			tr.Input([]byte(s))
-		case "wait":
-			d, err := time.ParseDuration(arg)
-			if err != nil {
-				t.Fatal(err)
-			}
-			now = now.Add(d - time.Second)
-		default:
-			t.Fatalf("step %q", step)
-		}
+		perform(t, tr, do, &now)
 		got := tr.Status()
 		if show(got) != want {
 			t.Fatalf("step %d, %s: got %q, want %q", i+1, do, show(got), want)
@@ -55,6 +33,34 @@ func script(t *testing.T, source Source, steps ...string) {
 			t.Errorf("step %d, %s: since %s (was %s), now %s", i+1, do, got.Since, last.Since, now)
 		}
 		last = got
+	}
+}
+
+// perform does one step of a script.
+func perform(t *testing.T, tr *Tracker, do string, now *time.Time) {
+	t.Helper()
+	what, arg, _ := strings.Cut(do, " ")
+	switch what {
+	case "report":
+		tr.Report(parseReport(arg))
+	case "title":
+		tr.Title(arg)
+	case "status":
+		tr.Program(arg)
+	case "type":
+		var s string
+		if _, err := fmt.Sscanf(arg, "%q", &s); err != nil {
+			t.Fatal(err)
+		}
+		tr.Input([]byte(s))
+	case "wait":
+		d, err := time.ParseDuration(arg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		*now = now.Add(d - time.Second)
+	default:
+		t.Fatalf("step %q", do)
 	}
 }
 

@@ -71,6 +71,9 @@ type Info struct {
 	StartedBy string `json:"startedBy,omitempty"`
 	// Status is what the agent does; nil for a program that is no agent.
 	Status *agentstate.Status `json:"status,omitempty"`
+	// Shown is what the Operator is shown of it; nil with no Status. Whoever
+	// types prompts, ends sessions or waits for an agent goes by the Status.
+	Shown *agentstate.Shown `json:"shown,omitempty"`
 	// Usage is the agent's model, effort and context; nil until it reports
 	// them.
 	Usage *agentwork.Usage `json:"usage,omitempty"`
@@ -192,6 +195,9 @@ type Backend interface {
 	ReportDraft(id string, draft bool) error
 	// Report takes what the session's agent says about itself.
 	Report(id string, r agentstate.Report) error
+	// DropQuestion says that what the session's agent asks in its last text
+	// needs no answer; ErrNoQuestion when it asks nothing there.
+	DropQuestion(id string) error
 	// ReportWork takes what the session's agent says of its work.
 	ReportWork(id string, r agentwork.Report) error
 	// Files are the files the session's agent wrote, the first written first.
@@ -306,6 +312,8 @@ var (
 	ErrStopping = errors.New("booster's core stops now")
 	// ErrNoneWaits says that no prompt waits in the session.
 	ErrNoneWaits = errors.New("no prompt waits in this session")
+	// ErrNoQuestion says that the agent's last text asks nothing.
+	ErrNoQuestion = errors.New("this session's agent asks nothing in its last text")
 	// ErrDraft refuses a prompt that would submit the Operator's unsent text.
 	ErrDraft = errors.New("the session holds text that is not sent, and it cannot be set aside: send it or clear it first")
 	// ErrNoInput refuses a prompt that would answer a question or a menu.

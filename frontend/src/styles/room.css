@@ -43,6 +43,7 @@
 .held-prompt { flex: 0 1 auto; display: inline-flex; align-items: center; gap: var(--space-2xs); min-width: 0; color: var(--color-muted); font-size: var(--text-xs); }
 .held-prompt.yours { color: var(--color-waiting); }
 .held-prompt.brought { flex-shrink: 8; min-width: 13px; overflow: hidden; } /* it gives its room to a prompt that waits, down to its icon */
+.held-prompt.asks { max-width: 50%; } /* a question can be long, and the session keeps its name */
 .held-prompt svg { flex: none; width: 13px; height: 13px; }
 .held-prompt > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .held-prompt button {

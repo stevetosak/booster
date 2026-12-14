@@ -107,6 +107,12 @@ describe("what waits for the Operator", () => {
     expect(asks(waits(undefined))).toBe("14:58 DMARC reports waits for you > w");
   });
 
+  test("what its last text asks, since then, and not what runs in the background", () => {
+    const status = { state: "idle" as const, since: at(12, 14, 30), background: 1 };
+    expect(asks({ ...live[1], status, shown: { state: "waiting", since: at(12, 14, 10), question: "Merge it?" } })).toBe("14:10 DMARC reports asks: Merge it? > w");
+    expect(asks({ ...live[1], status, shown: { ...status, state: "working" } })).toBeUndefined();
+  });
+
   test("it goes when it is answered", () => expect(of([]).waiting).toEqual([]));
 
   test("a thread that waits for a release, for both its Agents", () => {

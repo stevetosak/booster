@@ -128,7 +128,13 @@ func (w *world) get(id string) Card {
 }
 
 func worker(id string, state agentstate.State, detail string) session.Info {
-	return session.Info{ID: id, Kind: session.KindClaude, Dir: "/src/harbor-gate", KalfaRole: kalfa.RoleWorker, Started: noon, Status: &agentstate.Status{State: state, Detail: detail, Since: noon}}
+	return inState(session.Info{ID: id, Kind: session.KindClaude, Dir: "/src/harbor-gate", KalfaRole: kalfa.RoleWorker, Started: noon}, agentstate.Status{State: state, Detail: detail, Since: noon}, agentstate.Question{})
+}
+
+func inState(s session.Info, status agentstate.Status, asks agentstate.Question) session.Info {
+	shown := agentstate.ShownOf(status, asks, status.Background)
+	s.Status, s.Shown = &status, &shown
+	return s
 }
 
 func gate(status string) kalfa.Task {
@@ -178,6 +184,16 @@ func TestACardStandsWhereItsWorkDoes(t *testing.T) {
 	if c = w.get(id); c.Column != InWork {
 		t.Errorf("once it is answered: %s", c.Column)
 	}
+	asks := agentstate.Question{Text: "Open the gate now?", Asked: noon}
+	w.sessions[0] = inState(w.sessions[0], agentstate.Status{State: agentstate.Idle}, asks)
+	if c = w.get(id); c.Column != ForYou || c.Work.Question == nil || c.Work.Question.Text() != "asks: Open the gate now?" {
+		t.Errorf("at a question in its last text: %s, %+v", c.Column, c.Work)
+	}
+	w.sessions[0] = inState(w.sessions[0], agentstate.Status{State: agentstate.Idle, Background: 1}, agentstate.Question{})
+	if c = w.get(id); c.Column != InWork {
+		t.Errorf("with a background task: %s", c.Column)
+	}
+	w.sessions[0] = worker("w", agentstate.Idle, "")
 
 	w.closeGate()
 	c = w.get(id)
@@ -497,7 +513,7 @@ func TestTheOrderOfTheColumns(t *testing.T) {
 		{ID: "asks", Status: kalfa.StatusOpen, Branch: "feat/gate", StartedAt: at(3)}, {ID: "asks-long", Status: kalfa.StatusOpen, Session: &kalfa.HostSession{Host: kalfa.HostBooster, ID: "l"}, StartedAt: at(3)},
 	}
 	long := worker("l", agentstate.Waiting, "") // a worker with no branch
-	long.Dir, long.Status.Since = "/src/harbor", noon.Add(-time.Hour)
+	long.Dir, long.Shown.Since = "/src/harbor", noon.Add(-time.Hour)
 	w.sessions = []session.Info{worker("w", agentstate.Waiting, ""), long}
 	for _, task := range []string{"old", "first", "asks", "new", "", "asks-long", "last"} {
 		w.card("card "+task, task)
@@ -550,5 +566,10 @@ func TestTheWordsOfAQuestion(t *testing.T) {
 		if q := questionOf(s, "/src/harbor-gate"); q.Text() != c.want || q.Code != c.code || !q.Since.Equal(noon) {
 			t.Errorf("%q with %+v: %q, code %v, want %q", c.detail, c.tool, q.Text(), q.Code, c.want)
 		}
+	}
+	asked := noon.Add(time.Minute)
+	s := inState(worker("w", "", ""), agentstate.Status{State: agentstate.Working, Since: noon.Add(time.Hour)}, agentstate.Question{Text: "Open the gate?", Asked: asked})
+	if q := questionOf(s, ""); *q != (Question{Words: "asks:", What: "Open the gate?", Since: asked}) {
+		t.Errorf("the question of a last text: %+v", q)
 	}
 }

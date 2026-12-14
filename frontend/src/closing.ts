@@ -1,6 +1,7 @@
 /** What the window asks before it ends a session. No DOM, no React. */
 
 import type { Core, Session, ShellCommand } from "./core";
+import { shownOf } from "./model";
 
 /** The question before a session ends, as the dialog has it. */
 export interface CloseQuestion {
@@ -10,8 +11,12 @@ export interface CloseQuestion {
   commands?: ShellCommand[] | null;
 }
 
-/** The end of an agent that works or waits would lose its turn, and the prompts that wait in it would never reach it. */
-const losesWork = (s: Session) => s.status?.state === "working" || s.status?.state === "waiting" || !!s.waiting;
+/**
+ * The end of an agent that works or whose program asks would lose its turn, its
+ * background tasks would stop, and the prompts that wait in it would never reach
+ * it. A question in its last text is no loss: its turn ended.
+ */
+const losesWork = (s: Session) => s.status?.state === "working" || s.status?.state === "waiting" || !!shownOf(s)?.background || !!s.waiting;
 
 /**
  * The question for the end of a session, or null when it ends at once: an

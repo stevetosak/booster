@@ -35,7 +35,7 @@ import { Kept, keptElement } from "./Kept";
 import { commandFor, DoubleShift, keyOf, leaves, windowKey, type Command } from "./keys";
 import { isOpen, layoutSetting, move as moveView, readLayout, resize, serves, slotOf, toggle, type Layout, type Sizes } from "./layout";
 import { marksOf } from "./marks";
-import { checkoutName, neighbor, reachOf, shortDir, stateCounts, tabTitle, type Group } from "./model";
+import { checkoutName, neighbor, questionIn, reachOf, shortDir, stateCounts, tabTitle, type Group } from "./model";
 import { NewSession } from "./NewSession";
 import { Menu, Overlay, type MenuItem, type Point } from "./popup";
 import { contextOf, isWritten, noDraft, projectFor, readDraft, type Draft } from "./newNote";
@@ -796,6 +796,9 @@ export function App() {
   /** Types the first prompt that waits in a session now. */
   const deliver = useCallback((id: string) => attempt(core.deliverNow(id)), [attempt]);
 
+  /** Takes the mark off a session whose question needs no answer. */
+  const dropQuestion = useCallback((id: string) => attempt(core.dropQuestion(id)), [attempt]);
+
   const run = useCallback(
     (c: Command) => {
       // With the keys in the Shells view, the terminal's commands are the shell's.
@@ -886,9 +889,11 @@ export function App() {
           return dispatch({ type: c.do });
         case "deliver":
           return shown && heldOf(shown)?.deliverable && deliver(shown.id);
+        case "noAnswer":
+          return shown && questionIn(shown) && dropQuestion(shown.id);
       }
     },
-    [ui, shown, crew, members, close, deliver, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, followShells, transcript, switchOrder, onBoard, board.root, sendCards, startCards, openArchive, attempt],
+    [ui, shown, crew, members, close, deliver, dropQuestion, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, followShells, transcript, switchOrder, onBoard, board.root, sendCards, startCards, openArchive, attempt],
   );
 
   useEffect(() => {
@@ -1341,6 +1346,7 @@ export function App() {
                   onRenamed={(name) => renamed(shown.id, name)}
                   onMain={() => toSession(mainId)}
                   onDeliver={() => deliver(shown.id)}
+                  onNoAnswer={() => dropQuestion(shown.id)}
                   changes={changeTotals}
                   onReview={reviewAll}
                 />
@@ -1396,7 +1402,7 @@ export function App() {
             limits={ui.feed?.limits}
             notices={ui.feed?.notices}
             onNoticeSettings={(url) => attempt(wails.openSettings(url))}
-            working={counts.working}
+            working={counts}
             waiting={counts.waiting}
             lost={!connected}
             code={inCode ? code : editingConfig ? config.room : null}
@@ -1468,7 +1474,7 @@ export function App() {
               sessions: everySession,
               cards: [...cardSource.cards, ...(board.archive ?? [])],
               settings: settingHits,
-              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode, session: !!shown, prompt: !!shown && !!heldOf(shown)?.deliverable, transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept, offers: offers.length > 0 }),
+              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode, session: !!shown, prompt: !!shown && !!heldOf(shown)?.deliverable, question: !!shown && !!questionIn(shown), transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept, offers: offers.length > 0 }),
             }}
             files={projectAt ? { project: projectAt.project, load: () => core.paths(projectAt.project, projectAt.dir) } : null}
             symbols={

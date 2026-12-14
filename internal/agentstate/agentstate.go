@@ -34,7 +34,7 @@ const (
 	Idle     State = "idle"    // its turn ended; it waits for a prompt
 )
 
-// Status is an agent's state at one moment.
+// Status is what an agent's program does at one moment (see Shown).
 type Status struct {
 	State State     `json:"state"`
 	Since time.Time `json:"since"`
@@ -67,13 +67,20 @@ type Report struct {
 	// Agent is the agent's own session id; /clear and /new give a new one.
 	Agent  string `json:"agent,omitempty"`
 	Detail string `json:"detail,omitempty"`
-	// Background counts the background tasks that run on after Finished.
+	// Text is the agent's last text at Finished, as far as it says it.
+	Text string `json:"text,omitempty"`
+	// Background counts the background tasks that run on after Finished, and
+	// Programs those of them that are programs, which the system shows.
 	Background int `json:"background,omitempty"`
+	Programs   int `json:"programs,omitempty"`
 	// Subagents says that a subagent runs on, whose question may be open.
 	Subagents bool `json:"subagents,omitempty"`
 	// Woken says that the end of a background task began the turn, and no
 	// prompt.
 	Woken bool `json:"woken,omitempty"`
+	// Untyped says that the agent's program gave the prompt by itself: what a
+	// background task or another session says.
+	Untyped bool `json:"untyped,omitempty"`
 }
 
 // agentID is what an agent's session id may look like; the core puts it on a
@@ -125,6 +132,14 @@ type Tracker struct {
 	status     Status
 	begun      uint64    // turns and conversations begun (Prompted, Started)
 	last       time.Time // the last report, change of status or input
+
+	// What only the Operator is shown (see Shown); no prompt waits for it.
+	shown    Shown
+	question Question
+	programs int // of background
+	ended    int // of programs: those that the system shows no more
+	typed    int // prompts of the core's that began no turn yet
+	typedAt  time.Time
 }
 
 type glyph int
@@ -146,6 +161,7 @@ func NewTracker(source Source, onChange func()) *Tracker {
 func newTracker(source Source, onChange func(), now func() time.Time) *Tracker {
 	t := &Tracker{source: source, onChange: onChange, now: now, launched: now()}
 	t.status = Status{State: Starting, Since: t.launched}
+	t.shown = ShownOf(t.status, t.question, 0)
 	return t
 }
 
@@ -186,12 +202,16 @@ func (t *Tracker) Report(r Report) {
 	t.last = t.now()
 	switch r.Event {
 	case Started:
-		t.turn, t.asks, t.background = false, 0, 0
+		t.turn, t.asks = false, 0
+		t.leaves(0, 0)
+		t.began(t.begun == 0) // the first is the start of the program
 		t.begun++
 	case Renewed:
 		// The session id may be new; the state goes on.
 	case Prompted:
-		t.turn, t.background = true, 0
+		t.turn = true
+		t.leaves(0, 0)
+		t.began(r.Woken || r.Untyped)
 		t.begun++
 		// A wake also reports a prompt, while a subagent's question is open;
 		// with a title, its spinner ends the question (see Title).
@@ -204,12 +224,21 @@ func (t *Tracker) Report(r Report) {
 	case Answered:
 		t.asks = max(0, t.asks-1)
 	case Finished:
-		t.turn, t.background = false, r.Background
+		t.turn = false
+		t.leaves(r.Background, r.Programs)
 		if !r.Subagents {
 			t.asks = 0
 		}
+		if asks := asksIn(r.Text, t.last); asks != (Question{}) {
+			t.question = asks // else one that stands stays: this text does not answer it
+		}
 	}
 	t.changed()
+}
+
+// leaves takes the background tasks that run on.
+func (t *Tracker) leaves(background, programs int) {
+	t.background, t.programs, t.ended = background, min(programs, background), 0
 }
 
 // Title takes a new terminal title of the program.
@@ -255,6 +284,9 @@ func (t *Tracker) Input(input []byte) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.last = t.now()
+	if enterKey.Match(input) {
+		t.submits()
+	}
 	if t.source != Titles {
 		return
 	}
@@ -271,21 +303,21 @@ func (t *Tracker) Input(input []byte) {
 	t.changed()
 }
 
-// changed brings the status up to date after something the agent did, and
-// tells when that changed it.
+// changed brings the status and what is shown of it up to date after something
+// the agent did, and tells when that changed one of them.
 func (t *Tracker) changed() {
-	before := t.status
+	status, shown := t.status, t.shown
 	t.update()
-	if t.status == before {
-		return
+	if t.status != status {
+		t.last = t.now()
 	}
-	t.last = t.now()
-	if t.onChange != nil {
+	if (t.status != status || t.shown != shown) && t.onChange != nil {
 		t.onChange()
 	}
 }
 
-// update sets status to the state the fields say, and Since when it changed.
+// update sets status to the state the fields say, and Since when it changed,
+// and shown to what follows from it.
 func (t *Tracker) update() {
 	now := t.now()
 	next := Status{State: t.state(now)}
@@ -307,6 +339,7 @@ func (t *Tracker) update() {
 		next.Since = now
 	}
 	t.status = next
+	t.shown = ShownOf(next, t.question, t.running())
 }
 
 func (t *Tracker) state(now time.Time) State {

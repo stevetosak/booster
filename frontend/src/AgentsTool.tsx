@@ -5,7 +5,7 @@ import { useToday } from "./clock";
 import type { AgentsTree, Core, FinishedSession, Session, TreeAgent, TreeRepository, WaitingResult } from "./core";
 import { FinishedMark } from "./FinishedMark";
 import { keepFocus, takeKey } from "./input";
-import { sessionState, tabTitle } from "./model";
+import { sessionState, shownOf, tabTitle } from "./model";
 import { SessionNameField } from "./NameField";
 import { OfferLine, type OfferLineProps } from "./OfferLine";
 import { PlaceRows, type PlaceRowsProps } from "./PlaceRows";
@@ -227,7 +227,7 @@ export function AgentsTool(p: Props) {
         <StateMark state={state} bare />
         <span className="name">{tabTitle(r.session)}</span>
         <ResultMark of={newIn(results, r.session.id)} />
-        {isStuck(r.session) ? stuck : r.end && <span className="end">{r.end}</span>}
+        {isStuck(r.session) ? stuck : (inBackground(r.session) ?? (r.end && <span className="end">{r.end}</span>))}
       </button>
     );
   };
@@ -270,7 +270,7 @@ export function AgentsTool(p: Props) {
 
   /** The heading of a thread that the Agent received, which stands for the session on it. */
   const threadHead = (l: ThreadLine, alone: boolean): ReactNode => {
-    const { thread, target } = l;
+    const { thread, session } = l;
     const here = !!thread.session && thread.session === current;
     return threadButton(
       l,
@@ -281,7 +281,7 @@ export function AgentsTool(p: Props) {
           <b>{thread.from.agent}</b> {thread.summary}
         </span>
         {thread.session && <ResultMark of={newIn(results, thread.session)} />}
-        {isHeld(thread) ? held : thread.session && target && isStuck(target) && stuck}
+        {isHeld(thread) ? held : session && (sessionState(session) === "waiting" ? asks : isStuck(session) ? stuck : inBackground(session))}
       </>,
     );
   };
@@ -390,7 +390,7 @@ export function AgentsTool(p: Props) {
                   title: (
                     <span className={main ? "gtopic" : "gtopic off"}>
                       <span className="name">{main ? tabTitle(main.session) : none(agent).says}</span>
-                      {main && isStuck(main.session) && stuck}
+                      {main && (isStuck(main.session) ? stuck : inBackground(main.session))}
                     </span>
                   ),
                 },
@@ -480,6 +480,10 @@ const isStuck = (s: Session) => !!heldOf(s)?.yours;
 const stuck = <span className="end held">prompt waits</span>;
 /** A thread waits for the Operator's release. */
 const held = <span className="end held">waits</span>;
+/** The session on a thread waits for them; its heading has no mark to say so. */
+const asks = <span className="end held">asks you</span>;
+/** How many background tasks run on in a session whose agent has ended its turn. */
+const inBackground = (s: Session) => (sessionState(s) === "background" ? <span className="end">{shownOf(s)!.background} in background</span> : null);
 
 /** Results that the Operator has not seen, with their number when there are more. */
 function ResultMark({ of }: { of: Results | null }) {

@@ -29,6 +29,7 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 1.75; flex: none; }
    of the screen, 144 times a second on some. */
 .state { flex: none; width: 8px; height: 8px; border-radius: 50%; }
 .state.working { background: var(--color-working); animation: breathe 1.6s steps(2) infinite; }
+.state.background { background: none; box-shadow: inset 0 0 0 2px var(--color-working); } /* a shell's ring in the colour of work, and still: it can run for days */
 .state.waiting { width: 10px; height: 10px; background: var(--color-waiting); box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-waiting) 30%, transparent); }
 .state.idle, .state.starting { background: var(--color-idle); }
 .state.none { background: none; }

@@ -1,6 +1,6 @@
 /** What the window shows, worked out from the feed. No DOM, no React. */
 
-import type { AgentStatus, Feed, Kind, Project, Session } from "./core";
+import type { AgentShown, AgentStatus, Feed, Kind, Project, Session } from "./core";
 import { matchItems, type Matched } from "./match";
 
 /** The key of Folders: the group of the sessions in no Project. */
@@ -16,7 +16,7 @@ export interface Group {
 }
 
 /** The strongest state of a group's agents, or that it has none. */
-export type GroupState = "waiting" | "working" | "idle" | "none";
+export type GroupState = "waiting" | "working" | "background" | "idle" | "none";
 
 export const kindNames: Record<Kind, string> = { claude: "Claude Code", pi: "pi", shell: "shell" };
 
@@ -31,12 +31,17 @@ function group(key: string, name: string, project: Project | null, all: Session[
   return { key, name, project, sessions, state: strongest(sessions) };
 }
 
-/** The strongest state of the sessions' agents: waiting, then working, then idle. */
+/** What the Operator is shown of a session's agent; a core from before it sends only the status. */
+export const shownOf = (s: Session): AgentShown | undefined => s.shown ?? s.status;
+
+/** What the agent's last text asks; none where its program asks something itself. */
+export const questionIn = (s: Session): string | undefined => (s.status?.state === "waiting" ? undefined : s.shown?.question);
+
+/** The strongest state of the sessions' agents: waiting, then working, then background tasks alone, then idle. */
 export function strongest(sessions: Session[]): GroupState {
-  const states = sessions.map((s) => s.status?.state);
-  if (states.includes("waiting")) return "waiting";
-  if (states.includes("working")) return "working";
-  return states.some((s) => s !== undefined) ? "idle" : "none";
+  const states = sessions.map(sessionState);
+  for (const state of ["waiting", "working", "background"] as const) if (states.includes(state)) return state;
+  return sessions.some(shownOf) ? "idle" : "none";
 }
 
 /**
@@ -49,22 +54,37 @@ export function tabTitle(s: Session): string {
   return s.name || (prompt ? baseName(prompt[1]) : s.title) || kindNames[s.kind];
 }
 
-export function statusText(status: AgentStatus | undefined): string {
-  if (!status) return "";
-  if (status.detail) return `${status.state}: ${status.detail}`;
-  if (status.background) return `${status.state}, ${status.background} in the background`;
-  return status.state;
+export function statusText(s: Session): string {
+  const shown = shownOf(s);
+  if (!shown) return "";
+  const asks = questionIn(s);
+  if (asks) return `${shown.state}, it asks: ${asks}`;
+  if (shown.detail) return `${shown.state}: ${shown.detail}`;
+  if (shown.background) return `${shown.state}, ${shown.background} in the background`;
+  return shown.state;
 }
 
-/** The mark of a session: its agent's state, a ring for a shell, none for an agent that has not reported yet. */
-export function sessionState(s: Session): AgentStatus["state"] | "shell" | "none" {
-  return s.status?.state ?? (s.kind === "shell" ? "shell" : "none");
+/**
+ * The mark of a session: its agent's state, "background" where only background
+ * tasks work, a ring for a shell, none for an agent that has not reported yet.
+ */
+export function sessionState(s: Session): AgentStatus["state"] | "background" | "shell" | "none" {
+  const shown = shownOf(s);
+  if (!shown) return s.kind === "shell" ? "shell" : "none";
+  return shown.state === "working" && shown.background ? "background" : shown.state;
 }
 
-/** How many agents work and how many wait. */
-export function stateCounts(sessions: Session[]): { working: number; waiting: number } {
-  const count = (state: string) => sessions.filter((s) => s.status?.state === state).length;
-  return { working: count("working"), waiting: count("waiting") };
+/** How many agents work, how many of those only in the background, and how many wait. */
+export function stateCounts(sessions: Session[]): { working: number; background: number; waiting: number } {
+  const count = (state: string) => sessions.filter((s) => sessionState(s) === state).length;
+  const background = count("background");
+  return { working: count("working") + background, background, waiting: count("waiting") };
+}
+
+/** "3 working", with how many of them only in the background. */
+export function workingText({ working, background }: { working: number; background: number }): string {
+  if (background === 0) return `${working} working`;
+  return background === working ? `${working} working in the background` : `${working} working, ${background} in the background`;
 }
 
 /**
@@ -86,7 +106,7 @@ export function nextWaiting(groups: Group[], current: string | null): string | n
   const all = groups.flatMap((g) => g.sessions);
   const from = all.findIndex((s) => s.id === current);
   const after = [...all.slice(from + 1), ...all.slice(0, Math.max(from, 0))];
-  return after.find((s) => s.status?.state === "waiting")?.id ?? null;
+  return after.find((s) => sessionState(s) === "waiting")?.id ?? null;
 }
 
 /** The one that is step places after the current one, around the end; by their ids. */

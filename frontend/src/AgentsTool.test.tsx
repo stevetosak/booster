@@ -50,6 +50,22 @@ describe("the Agents tree", () => {
     expect(text.slice(text.indexOf("Folders"))).toEqual(["Folders", "1 idle", "Draft", "x", "a thread file is bad", "Read again"]);
   });
 
+  test("a question in a last text and a background task: the mark, the count, and a word where there is no mark", () => {
+    const at = (w: string, q = "q@infra:idle") => {
+      const sessions = live.map((s) => (s.id === "w" ? { ...s, status: undefined, ...session(`w@infra:${w}`), title: "DMARC reports" } : s));
+      const thread = { ...tree.agents[0].threads[0], session: "q" };
+      return html({ ...tree, agents: [{ ...tree.agents[0], threads: [thread] }] }, [], null, "", { live: [...sessions, session(q)] });
+    };
+    expect(at("asks")).toMatch(/class="gr waits[^]*?class="state waiting"[^]*?DMARC reports/);
+    expect(says(at("asks"))).toContain("1 waits");
+    expect(at("background")).toMatch(/class="state background"[^]*?DMARC reports[^]*?1 in background/);
+    expect(says(at("background"))).toContain("1 working");
+    expect(says(html(tree, [], null, "", { live: [{ ...session("m@infra:background"), title: "Mail reports" }] })).join(" ")).toContain("1 working Mail reports 1 in background");
+    expect(says(at("idle", "q@infra:asks"))).toEqual(expect.arrayContaining(["1 waits", "asks you"]));
+    expect(says(at("idle", "q@infra:background"))).toContain("1 in background");
+    expect(says(at("idle"))).not.toContain("asks you");
+  });
+
   test("the header of an Agent with no main session says that none runs, and that a click starts one", () => {
     const none = live.filter((s) => s.id !== "m");
     const head = (opening: string[]) => {

@@ -11,7 +11,7 @@ const worker: Session = { ...session("w@infra:working"), title: "DMARC reports",
 const crew: Crew = { agent: agent("infra"), main, others: [worker] };
 const noop = () => {};
 const draw = (c: Crew, s = worker, more: { renaming?: boolean; changes?: { files: number; added: number; removed: number }; results?: WaitingResult[] } = {}) =>
-  renderToStaticMarkup(<RoomBar crew={c} session={s} results={more.results ?? []} home="/p" renaming={more.renaming ?? false} changes={more.changes ?? null} onRenamed={noop} onMain={noop} onDeliver={noop} onReview={noop} />);
+  renderToStaticMarkup(<RoomBar crew={c} session={s} results={more.results ?? []} home="/p" renaming={more.renaming ?? false} changes={more.changes ?? null} onRenamed={noop} onMain={noop} onDeliver={noop} onNoAnswer={noop} onReview={noop} />);
 const says = (html: string) => html.replace(/<[^>]+>/g, "|").split("|").filter(Boolean);
 
 test("the main session's bar names its Agent, with no way back", () => {
@@ -32,6 +32,11 @@ test("with no main session there is no way back, and a folder is the place in no
 test("the checkout's changes open their review from its end", () => {
   expect(says(draw(crew, worker, { changes: { files: 4, added: 26, removed: 0 } })).slice(-2)).toEqual(["4 files", "+26"]);
   expect(draw(crew, worker, { changes: { files: 0, added: 0, removed: 0 } })).not.toContain("handoff");
+});
+
+test("what the agent's last text asks stands in the bar, with the way to say that it needs no answer", () => {
+  expect(says(draw(crew, session("a@infra:asks"))).slice(-2)).toEqual(["Merge it?", "Needs no answer"]);
+  for (const state of ["idle", "working", "waiting", "background"]) expect(draw(crew, session(`a@infra:${state}`))).not.toContain("Needs no answer");
 });
 
 test("a prompt that waits says why, with the way to deliver it when the core can type it now", () => {
