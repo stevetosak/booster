@@ -35,6 +35,7 @@ import (
 	"github.com/stevetosak/booster/internal/lsp"
 	"github.com/stevetosak/booster/internal/offers"
 	"github.com/stevetosak/booster/internal/overview"
+	"github.com/stevetosak/booster/internal/past"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/realpath"
 	"github.com/stevetosak/booster/internal/recent"
@@ -175,11 +176,13 @@ func runCore(e env, args []string) error {
 		Dir:      e.paths().Sort,
 		OnChange: func() { feeds.Changed() },
 	})
-	past, err := activity.Open(filepath.Join(state, "activity.json"))
+	did, err := activity.Open(filepath.Join(state, "activity.json"))
 	if err != nil {
 		return err
 	}
-	past.OnChange = func() { feeds.Changed() }
+	did.OnChange = func() { feeds.Changed() }
+	ended := past.Open(filepath.Join(state, "past-sessions.jsonl"))
+	transcripts := transcript.New(environ)
 	live := func() []session.Info { return host.List() }
 	tasks = overview.New(overview.Sources{
 		Kalfa:    kalfaCLI,
@@ -195,12 +198,13 @@ func runCore(e env, args []string) error {
 			feeds.Changed() // the registry may name a repository that is not here
 			gives.Wake()
 		},
-		Home:  homeDir(),
-		Nudge: *nudge,
-		Past:  past,
+		Home:     homeDir(),
+		Nudge:    *nudge,
+		Activity: did,
+		Past:     ended,
 	})
 	deck := cardwork.New(kept, cardwork.Sources{Sessions: live, Projects: projects.Overview, Tasks: tasks.Tasks})
-	feeds = feed.New(feed.Sources{Sessions: live, Finished: past.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }})
+	feeds = feed.New(feed.Sources{Sessions: live, Finished: did.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }})
 	var keep *keeper.Keeper // set before the first program starts
 	var srv *core.Server    // set before the first click
 	show := func(id string) {
@@ -229,7 +233,7 @@ func runCore(e env, args []string) error {
 		},
 		OnTyped: func(id, key string) { gives.Typed(id, key) },
 		OnEnd: func(info session.Info, closed bool) {
-			past.Ended(info)
+			tasks.Ended(info, did.Ended(info).Ended)
 			keep.Ended(info, closed)
 			if info.Waiting != nil {
 				notifications.Show(attention.NotDelivered(info))
@@ -276,7 +280,8 @@ func runCore(e env, args []string) error {
 		Cards:      deck,
 		Sorter:     sorts,
 		Results:    waiting,
-		Past:       past,
+		Activity:   did,
+		Past:       ended,
 		Recent:     recents,
 		Settings:   prefs,
 		Themes:     themes,
@@ -287,7 +292,7 @@ func runCore(e env, args []string) error {
 		Asker: ask.New(ask.Options{Env: environ, Choice: func() headless.Choice {
 			return headless.Choice{Model: settings.Get[string](prefs, "ask.model"), Effort: settings.Get[string](prefs, "ask.effort")}
 		}}),
-		Transcripts: transcript.New(environ),
+		Transcripts: transcripts,
 		BeforeStop:  gives.Stop,
 	})
 	if err != nil {
@@ -297,6 +302,12 @@ func runCore(e env, args []string) error {
 	// cards.
 	if err := deck.Load(); err != nil {
 		return err
+	}
+	// After Listen too, and before a session can end.
+	if added, known := ended.TakeOver(did.Sessions(), func(s past.Session) string {
+		return transcripts.Began(s.Kind, s.Dir, s.Started, s.Ended)
+	}); added > 0 {
+		log.Printf("past sessions: took over %d from the activity log, %d with their transcript", added, known)
 	}
 	// Before Restore starts the first program.
 	outliveTerminal()
@@ -317,9 +328,10 @@ func runCore(e env, args []string) error {
 	views, unsubscribe := feeds.Subscribe()
 	defer unsubscribe()
 	go feeds.Run(ctx)
-	go missing.Sweep() // after Listen: the core's lock
-	go keep.Run(ctx)   // after Restore, which says which main sessions could not start
-	gives.Start()      // after Restore too, which says which prompts still wait
+	go missing.Sweep()       // after Listen: the core's lock
+	go tasks.SettlePast(ctx) // after TakeOver
+	go keep.Run(ctx)         // after Restore, which says which main sessions could not start
+	gives.Start()            // after Restore too, which says which prompts still wait
 	go watcher.Run(ctx, views)
 	go deck.Run(ctx)
 	sorted := make(chan struct{})

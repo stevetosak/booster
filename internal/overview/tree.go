@@ -3,9 +3,7 @@ package overview
 import (
 	"context"
 	"slices"
-	"time"
 
-	"github.com/stevetosak/booster/internal/activity"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
@@ -44,6 +42,9 @@ type Group struct {
 	Repositories []Repository `json:"repositories"` // the Store first
 	// Activity is what its sessions did, the newest first.
 	Activity []Event `json:"activity"`
+	// Past are its last past sessions, when they were asked for; nil when it has
+	// none.
+	Past *Recent `json:"past,omitempty"`
 }
 
 // Node is one session and the sessions it started.
@@ -86,18 +87,27 @@ type Repository struct {
 	Dir     string `json:"dir,omitempty"`
 }
 
-// Tree is the Agents tree now; force reads kalfa again, as for View.
-func (o *Overview) Tree(ctx context.Context, force bool) (Tree, error) {
+// Tree is the Agents tree now; force reads kalfa again, as for View, and recent
+// asks for the last past sessions of each Agent too.
+func (o *Overview) Tree(ctx context.Context, force, recent bool) (Tree, error) {
 	k, err := o.read(ctx, force)
 	if err != nil {
 		return Tree{}, err
 	}
 	live := o.src.Sessions()
 	var finished []session.Info
-	for _, r := range o.src.Past.Finished(live) {
+	for _, r := range o.src.Activity.Finished(live) {
 		finished = append(finished, r.Info)
 	}
-	return treeOf(k, live, finished, o.src.Past, o.now()), nil
+	p := placed(k, live, finished)
+	t := p.tree(newHistorian(p, live, o.src.Activity).events(o.now()))
+	if recent {
+		past := o.recent(p, finished)
+		for i := range t.Agents {
+			t.Agents[i].Past = past[i]
+		}
+	}
+	return t, nil
 }
 
 // spot is a list of the tree: one of an Agent's, the Folders, or the sessions
@@ -121,14 +131,20 @@ const (
 
 const noAgent = -1
 
-// treeOf is the tree of all the live sessions and the finished ones. A finished
-// one has only its own place: it is no Agent's main session, and on no thread.
-func treeOf(k known, all, finished []session.Info, past *activity.Log, now time.Time) Tree {
+// placed has all the live sessions and the finished ones in their places. A
+// finished one has only its own: it is no Agent's main session, and on no
+// thread.
+func placed(k known, all, finished []session.Info) *placer {
 	p := newPlacer(k, all)
 	for _, s := range byStart(slices.Concat(p.sessions, finished)) {
 		p.place(s)
 	}
-	did := newHistorian(p, all, past).events(now)
+	return p
+}
+
+// tree is the tree of the placed sessions, with what each Agent's did.
+func (p *placer) tree(did map[int][]Event) Tree {
+	k := p.known
 	t := Tree{Agents: make([]Group, 0, len(k.agents.agents)), Folders: p.nodes(spot{noAgent, folders, ""}), Activity: list(did[noAgent]), Reading: k.agents.Reading.lists()}
 	// Each read has an age of its own, and the tree is as old as the oldest.
 	for _, w := range k.work {

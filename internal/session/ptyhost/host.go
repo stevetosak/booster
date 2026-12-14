@@ -8,6 +8,7 @@
 package ptyhost
 
 import (
+	"cmp"
 	"fmt"
 	"log"
 	"maps"
@@ -233,6 +234,7 @@ func (h *Host) start(r record, resume bool, prompt string) (session.Info, error)
 		s.work = agentwork.NewLog(r.Work)
 	}
 	s.scr.onTitle = func(title string) {
+		s.called = cmp.Or(agentstate.Label(title), s.called) // under the session's lock, as each write to the screen
 		if s.agent != nil {
 			s.agent.Title(title)
 		}
@@ -275,8 +277,7 @@ func restartNotice(now time.Time) []byte {
 // closed, so a closed agent never starts new, and OnEnd tells which. The
 // prompts that wait go to the agent started new, or to OnEnd.
 func (h *Host) ended(s *ptySession, exitErr error) {
-	info := s.snapshotInfo()
-	info.Finished = s.finished.Load()
+	info := s.lastInfo()
 	h.mu.Lock()
 	current := h.sessions[info.ID] == s
 	h.mu.Unlock()

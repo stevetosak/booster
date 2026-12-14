@@ -19,6 +19,7 @@ import (
 	"github.com/stevetosak/booster/internal/activity"
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/past"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 )
@@ -65,9 +66,11 @@ type Sources struct {
 	// starts a request session for a thread that has none: on in one core only,
 	// so that a dev core never starts a second one.
 	Nudge bool
-	// Past is what the activity keeps of the time before now; nil for a log
+	// Activity is what the activity keeps of the time before now; nil for a log
 	// that ends with the Overview.
-	Past *activity.Log
+	Activity *activity.Log
+	// Past are the sessions that ended; nil for none.
+	Past *past.Store
 }
 
 // View is the Overview at one moment.
@@ -141,6 +144,8 @@ type Overview struct {
 	agents   *read[registry]
 	owners   []kalfa.Agent      // the registry as it was read last
 	asked    map[string]*asking // by the Project's name in lower case
+
+	settling sync.Mutex // held while SettlePast runs
 }
 
 // projectReads are the reads of one Project.
@@ -153,6 +158,7 @@ type projectReads struct {
 // work is what kalfa gives of one Project, or of the personal layer.
 type work struct {
 	tasks    []kalfa.Task // the ones shown
+	all      []kalfa.Task // every one, in kalfa's order
 	plans    []kalfa.Plan // the open ones
 	finished []FinishedPlan
 	deferred []kalfa.Deferred
@@ -181,8 +187,8 @@ func (r *read[T]) running() bool {
 
 // New makes an Overview that has read nothing yet.
 func New(src Sources) *Overview {
-	if src.Past == nil {
-		src.Past = &activity.Log{}
+	if src.Activity == nil {
+		src.Activity = &activity.Log{}
 	}
 	return &Overview{src: src, now: time.Now, runs: make(chan struct{}, maxRuns), settle: settle, gap: gap, projects: map[string]*projectReads{}, asked: map[string]*asking{}}
 }
@@ -322,7 +328,7 @@ func (o *Overview) readRest(p project.Detail) work {
 // with is a Project's work, of the read of its Plans and deferred items and that
 // of its Tasks. It is as old as the older one.
 func (w work) with(t taskList) work {
-	w.tasks = t.shown
+	w.tasks, w.all = t.shown, t.all
 	w.plans, w.finished = splitPlans(w.plans, w.tasks)
 	w.Errors = slices.Concat(t.Errors, w.Errors)
 	if t.ReadAt.Before(w.ReadAt) {

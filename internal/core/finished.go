@@ -35,7 +35,7 @@ func (s *Server) handleCloseWhenIdle(w http.ResponseWriter, r *http.Request) {
 // the Agents tree (see package activity). The feed has them.
 func (s *Server) finishedRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/finished/{id}", func(w http.ResponseWriter, r *http.Request) {
-		s.past.TakeAway(r.PathValue("id"))
+		s.activity.TakeAway(r.PathValue("id"))
 		s.reply(w, nil, nil) // also when the row went a moment before
 	})
 }
@@ -46,6 +46,6 @@ func (s *Server) finishedRoutes(mux *http.ServeMux) {
 func (s *Server) looks(win *window, id string, again bool) {
 	s.focus(win, id)
 	if id != "" && !again {
-		s.past.Looked(id, s.backend.List())
+		s.activity.Looked(id, s.backend.List())
 	}
 }

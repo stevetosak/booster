@@ -17,7 +17,7 @@ func (w *world) finish(t *testing.T, id, task string) {
 		if s.ID == id {
 			s.Finished = &session.Finish{Task: task, Text: "merged"}
 			w.sessions = append(w.sessions[:i:i], w.sessions[i+1:]...)
-			w.src.Past.Ended(s)
+			w.src.Activity.Ended(s)
 			return
 		}
 	}
@@ -85,7 +85,7 @@ func TestAFinishedSessionKeepsItsPlace(t *testing.T) {
 			look("while it lives", c.before)
 			w.finish(t, c.ends, "t")
 			look("after its end", c.before)
-			w.src.Past.TakeAway(c.ends)
+			w.src.Activity.TakeAway(c.ends)
 			look("with no row", c.after)
 		})
 	}

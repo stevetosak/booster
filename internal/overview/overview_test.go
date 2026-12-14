@@ -116,7 +116,7 @@ func newWorld(projects ...project.Detail) *world {
 		Projects: func() (project.Overview, error) { return project.Overview{Projects: w.projects}, nil },
 		Sessions: func() []session.Info { return w.sessions },
 		Home:     "/home/op",
-		Past:     &activity.Log{Now: func() time.Time { return w.now }},
+		Activity: &activity.Log{Now: func() time.Time { return w.now }},
 	})
 	w.Overview.now = func() time.Time { return w.now }
 	return w
