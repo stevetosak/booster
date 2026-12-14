@@ -1,8 +1,8 @@
 // Package headless starts Claude Code with no screen (claude -p) for booster's
-// own questions: Ask about code and the sort of Inbox. Such a run reads and
-// changes nothing, takes no settings, hooks or MCP servers of the Operator's,
-// and goes on the Operator's Claude subscription, never on an API that is paid
-// by use.
+// own questions: Ask about code, the sort of Inbox and the name of a session's
+// work. Such a run changes nothing, takes no settings, hooks or MCP servers of
+// the Operator's, and goes on the Operator's Claude subscription, never on an
+// API that is paid by use.
 package headless
 
 import (
@@ -33,15 +33,20 @@ func (c Choice) Or(other Choice) Choice {
 	return Choice{Model: cmp.Or(c.Model, other.Model), Effort: cmp.Or(c.Effort, other.Effort)}
 }
 
-// Args are the arguments that every run has, then its own.
-func Args(c Choice, own ...string) []string {
+// Args are the arguments of a run that may read, then its own.
+func Args(c Choice, own ...string) []string { return args(c, "Read,Grep,Glob,Bash", own) }
+
+// TextArgs are the arguments of a run that only answers: it has no tool at all.
+func TextArgs(c Choice, own ...string) []string { return args(c, "", own) }
+
+func args(c Choice, tools string, own []string) []string {
 	return append([]string{
 		"-p",
 		// No settings files of the Operator's or the checkout's (so no
 		// hooks), no MCP servers, no plugins' language servers, and the
 		// file tools confined to the working folder and those of --add-dir.
 		"--restricted", "--strict-mcp-config",
-		"--tools", "Read,Grep,Glob,Bash",
+		"--tools", tools,
 		// No allow rule: Bash runs only Claude Code's own set of read-only
 		// commands (read-only git among them) and refuses every other.
 		"--permission-mode", "dontAsk",
