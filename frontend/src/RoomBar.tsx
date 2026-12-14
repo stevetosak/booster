@@ -35,8 +35,8 @@ interface Props {
 /**
  * The bar over the terminal: the Agent's main session, or the session in its
  * place with the way back. At its end, what its agent asks in its last text,
- * the results that its next prompt brings, the prompts that wait in it and why, and the changes of the checkout
- * on the screen, which open their review.
+ * the results that its next prompt brings, the prompts that wait in it and why,
+ * and the changes of the checkout on the screen, which open their review.
  */
 export function RoomBar({ crew, session, results, home, renaming, onRenamed, onMain, onDeliver, onNoAnswer, changes, onReview }: Props) {
   const { agent, main } = crew;
@@ -68,7 +68,7 @@ export function RoomBar({ crew, session, results, home, renaming, onRenamed, onM
       )}
       <span className="fill" />
       {asks && (
-        <span className="held-prompt yours" role="status" title={asks}>
+        <span className="held-prompt yours asks" role="status" title={asks}>
           <MessageCircleQuestionMark />
           <span>{asks}</span>
           <button type="button" title="Take its mark off; an answer does so too" onClick={onNoAnswer}>
