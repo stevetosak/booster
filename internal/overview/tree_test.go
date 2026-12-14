@@ -350,6 +350,57 @@ func TestAnOrchestratorsTaskNamesItsSession(t *testing.T) {
 	}
 }
 
+// TestSessionsThatShareACheckoutHaveEachTheirOwnTask: the branch of the main
+// checkout says nothing of an orchestrator there, nor of a worker, which is one
+// that has no branch; a worker in a worktree has the Task of its branch.
+func TestSessionsThatShareACheckoutHaveEachTheirOwnTask(t *testing.T) {
+	named := func(id, status string, s *kalfa.HostSession) kalfa.Task {
+		return kalfa.Task{ID: id, Status: status, Closed: "2026-12-01", Session: s}
+	}
+	onMain := kalfa.Task{ID: "on-main", Branch: "main", Status: kalfa.StatusOpen}
+	onFix := kalfa.Task{ID: "on-fix", Branch: "fix", Status: kalfa.StatusOpen}
+	closedOnMain := kalfa.Task{ID: "old-on-main", Branch: "main", Status: kalfa.StatusClosed, Closed: "2026-12-01"}
+	for _, c := range []struct {
+		name  string
+		tasks []kalfa.Task
+		want  string
+	}{
+		{
+			"each the one that names it",
+			[]kalfa.Task{onMain, onFix, named("whole", kalfa.StatusOpen, booster("o")), named("look", kalfa.StatusOpen, booster("w1")), named("measure", kalfa.StatusOpen, booster("w2"))},
+			"o:whole w1:look w2:measure w3:on-fix y:on-main",
+		},
+		{
+			"also once it is closed",
+			[]kalfa.Task{onMain, named("look", kalfa.StatusClosed, booster("w1")), named("measure", kalfa.StatusOpen, booster("w2"))},
+			"o: w1:look w2:measure w3: y:on-main",
+		},
+		{
+			"none before kalfa names it, and none of another host's session",
+			[]kalfa.Task{onMain, closedOnMain, named("look", kalfa.StatusOpen, nil), named("measure", kalfa.StatusOpen, &kalfa.HostSession{Host: "herdr", ID: "w2"})},
+			"o: w1: w2: w3: y:on-main",
+		},
+	} {
+		w := treeWorld(
+			of("m", kalfa.RoleMain, ""), of("o", kalfa.RoleOrchestrator, "m"), of("w1", kalfa.RoleWorker, "m"), of("w2", kalfa.RoleWorker, "m"),
+			in(of("w3", kalfa.RoleWorker, "m"), "/src/kalfa-fix"), of("y", "", ""),
+		)
+		w.kalfa.tasks = map[string][]kalfa.Task{"/src/kalfa": c.tasks}
+		g := w.tree(t).Agents[1]
+		var got []string
+		for _, n := range slices.Concat([]Node{g.Orchestrators[0].Node}, g.Workers, g.Yours) {
+			task := ""
+			if n.Task != nil {
+				task = n.Task.ID
+			}
+			got = append(got, n.ID+":"+task)
+		}
+		if s := strings.Join(got, " "); s != c.want {
+			t.Errorf("%s:\n got %s\nwant %s", c.name, s, c.want)
+		}
+	}
+}
+
 func TestAnAgentNamesItsRepositories(t *testing.T) {
 	w := treeWorld()
 	w.kalfa.problems = map[string][]string{"agents /home/op": {"agents.yaml: x"}}

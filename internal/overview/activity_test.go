@@ -211,6 +211,21 @@ func TestAnOrchestratorsTaskIsTheWorkOfTheSessionItNames(t *testing.T) {
 	expect(t, tell(t, kalfa.Task{ID: "t", Branch: "main", Status: kalfa.StatusOpen, Started: "2026-12-01", Updated: noon, SectionTitles: []string{"One"}, SectionTimes: []*time.Time{at(12, 30)}}), "01 12:30 section m One")
 }
 
+// TestAWorkerWithNoBranchDidItsOwnTaskOnly: several share the main checkout, and
+// none of them did the work of its branch's Task, also the last that started.
+func TestAWorkerWithNoBranchDidItsOwnTaskOnly(t *testing.T) {
+	w := treeWorld(of("m", kalfa.RoleMain, ""), of("w1", kalfa.RoleWorker, "m"), of("w2", kalfa.RoleWorker, "m"))
+	w.now = noon.Add(8 * time.Hour)
+	task := func(id, branch string, s *kalfa.HostSession, section string, when *time.Time) kalfa.Task {
+		return kalfa.Task{ID: id, Branch: branch, Session: s, Status: kalfa.StatusOpen, Started: "2026-12-01", Updated: noon, SectionTitles: []string{section}, SectionTimes: []*time.Time{when}}
+	}
+	w.kalfa.tasks = map[string][]kalfa.Task{"/src/kalfa": {
+		task("look", "", booster("w1"), "Read", at(12, 30)), task("measure", "", booster("w2"), "Count", at(12, 40)), task("on-main", "main", nil, "Talk", at(12, 50)),
+	}}
+	got := slices.DeleteFunc(w.activity(t, "kalfa"), func(line string) bool { return strings.Contains(line, " start ") })
+	expect(t, got, "01 12:50 section m Talk", "01 12:40 section w2 Count", "01 12:30 section w1 Read")
+}
+
 func TestTheMovesOfAThreadShowUnderBothAgents(t *testing.T) {
 	w := treeWorld(of("m", kalfa.RoleMain, ""), of("q", kalfa.RoleRequest, ""), session.Info{ID: "i", Dir: "/src/infra", KalfaAgent: "infra", KalfaRole: kalfa.RoleMain})
 	w.now = noon.Add(4 * time.Hour)

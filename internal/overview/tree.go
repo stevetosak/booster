@@ -51,9 +51,8 @@ type Group struct {
 type Node struct {
 	ID   string `json:"id"`
 	Role string `json:"role,omitempty"`
-	// Task is the Task of the session's checkout: an open one, and for a
-	// worker also the one it closed. An orchestrator's is the one that names
-	// its session.
+	// Task is the Task that names the session, else the one of the branch in its
+	// checkout: an open one, and for a worker also the one it closed.
 	Task *kalfa.Task `json:"task,omitempty"`
 	// Thread is the thread of a request session that works for the asking
 	// side, since a thread shows only under the Agent that received it.
@@ -321,28 +320,35 @@ func (p *placer) hasThread(agent int, id string) bool {
 	return false
 }
 
-// taskOf is the Task of the branch in the session's checkout, with the place of
-// its Project. An orchestrator runs in the main checkout, whose branch is not
-// its own, so its Task is only the one that names its session. The Tasks come
-// open first, the last written first.
+// taskOf is the Task of a session, with the place of its Project: the one that
+// names the session, else the one of the branch in its checkout, where that says
+// something of its work. The Tasks come open first, the last written first.
 func (k known) taskOf(s session.Info) (int, *kalfa.Task) {
 	i, j := project.Locate(s.Dir, k.projects)
 	if i < 0 {
 		return i, nil
 	}
-	branch := k.projects[i].Worktrees[j].Branch
-	isOwn := func(t kalfa.Task) bool {
-		return branch != "" && t.Branch == branch && (t.Status == kalfa.StatusOpen || s.KalfaRole == kalfa.RoleWorker)
+	tasks := k.work[i].tasks
+	at := slices.IndexFunc(tasks, func(t kalfa.Task) bool { return is(t.Session, s.ID) })
+	if branch := k.projects[i].Worktrees[j].Branch; at < 0 && branch != "" && worksOnBranch(s.KalfaRole, j) {
+		at = slices.IndexFunc(tasks, func(t kalfa.Task) bool {
+			return t.Branch == branch && (t.Status == kalfa.StatusOpen || s.KalfaRole == kalfa.RoleWorker)
+		})
 	}
-	if s.KalfaRole == kalfa.RoleOrchestrator {
-		isOwn = func(t kalfa.Task) bool { return is(t.Session, s.ID) }
+	if at < 0 {
+		return i, nil
 	}
-	for _, t := range k.work[i].tasks {
-		if isOwn(t) {
-			return i, &t
-		}
-	}
-	return i, nil
+	t := tasks[at]
+	return i, &t
+}
+
+// worksOnBranch says that a session with a role may work on the branch of its
+// checkout, which is the one at a place in its Project's list, the main one
+// first. An orchestrator does not, nor does a worker in the main checkout: one
+// with a branch has a worktree of its own, and any number with none share the
+// main checkout, so only the Task that names such a session is its own.
+func worksOnBranch(role string, worktree int) bool {
+	return role != kalfa.RoleOrchestrator && (role != kalfa.RoleWorker || worktree > 0)
 }
 
 // finishedTask is the Task that a session of the Agent finished, by its id: the
