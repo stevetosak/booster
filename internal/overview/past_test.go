@@ -68,9 +68,12 @@ func TestAPastSessionHasItsTask(t *testing.T) {
 	const worker, request, main, orchestrator = kalfa.RoleWorker, kalfa.RoleRequest, kalfa.RoleMain, kalfa.RoleOrchestrator
 	whole := closed("whole", "", "2026-11-30")
 	whole.Session = booster("o")
+	branchless := closed("look-round", "", "2026-11-30")
+	branchless.Session = booster("wn")
+	onMain := func(s *past.Session) { s.Place = past.Place{Project: "kalfa", Branch: "main"} }
 	tasks := map[string][]kalfa.Task{
 		"/src/infra":   {closed("feat-cart", "feat/cart", "2026-11-30")},
-		"/src/kalfa":   {whole, closed("kept", "fix/kept", "2026-11-30")},
+		"/src/kalfa":   {closed("others", "main", "2026-12-01"), branchless, whole, closed("kept", "fix/kept", "2026-11-30")},
 		"/src/booster": {closed("feat-cart-2", "feat/cart", "2026-12-20"), closed("feat-cart", "feat/cart", "2026-11-30"), closed("cart-old", "feat/cart", "2026-11-01")},
 	}
 	for _, c := range []struct {
@@ -83,6 +86,8 @@ func TestAPastSessionHasItsTask(t *testing.T) {
 		{"a worker whose branch was kept", ago("w", worker, "m", time.Hour, inDir("/elsewhere"), func(s *past.Session) { s.Place = past.Place{Project: "booster", Branch: "feat/cart"} }), "booster", "feat-cart", "Cart", ""},
 		{"a worker whose Task was kept", ago("w", worker, "m", time.Hour, inDir("/elsewhere"), func(s *past.Session) { s.Task = "feat-cart" }), "", "feat-cart", "Cart", ""},
 		{"a Task that kalfa does not have", ago("w", worker, "m", time.Hour, inDir("/src/booster.worktrees/feat-shelf")), "booster", "", "feat-shelf", ""},
+		{"a worker with no branch, whose Task names it", ago("wn", worker, "m", time.Hour, onMain), "kalfa", "look-round", "Look round", ""},
+		{"another one in the main checkout, whose branch is not its own", ago("w", worker, "m", time.Hour, onMain), "kalfa", "", "kalfa", ""},
 		{"a worktree of no Project", ago("w", worker, "m", time.Hour, inDir("/src/boosters.worktrees/feat-cart")), "", "", "feat-cart", ""},
 		{"an orchestrator", ago("o", orchestrator, "m", time.Hour), "kalfa", "whole", "Whole", ""},
 		{"another orchestrator", ago("o2", orchestrator, "m", time.Hour), "kalfa", "", "kalfa", ""},

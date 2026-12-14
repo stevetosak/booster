@@ -370,21 +370,44 @@ func (k known) madeWorktree(dir string) (int, string) {
 	return -1, ""
 }
 
-// pastTask is the Task of a past session, with the place of its Project: by the
-// id that was kept, for an orchestrator by the session that the Task names, and
-// for a worker by the branch, after which kalfa names the worktree.
+// pastTask is the Task of a past session, with the place of its Project: the one
+// whose id was kept, else the one that names the session, else a worker's by its
+// branch.
 func (k known) pastTask(one past.Session) (int, *kalfa.Task) {
-	isOwn := func(t kalfa.Task) bool { return false }
-	switch _, name := k.madeWorktree(one.Dir); {
-	case one.Task != "":
-		isOwn = func(t kalfa.Task) bool { return t.ID == one.Task }
-	case one.KalfaRole == kalfa.RoleOrchestrator:
-		isOwn = func(t kalfa.Task) bool { return is(t.Session, one.ID) }
-	case one.KalfaRole == kalfa.RoleWorker && one.Branch != "":
-		isOwn = func(t kalfa.Task) bool { return t.Branch == one.Branch }
-	case one.KalfaRole == kalfa.RoleWorker && name != "":
-		isOwn = func(t kalfa.Task) bool { return t.Branch != "" && strings.ReplaceAll(t.Branch, "/", "-") == name }
+	if one.Task != "" {
+		return k.lastTask(one, func(t kalfa.Task) bool { return t.ID == one.Task })
 	}
+	if i, t := k.lastTask(one, func(t kalfa.Task) bool { return is(t.Session, one.ID) }); t != nil {
+		return i, t
+	}
+	if isOwn := k.onBranchOf(one); isOwn != nil {
+		return k.lastTask(one, isOwn)
+	}
+	return -1, nil
+}
+
+// onBranchOf tells the Tasks of the branch that a worker had, by its name or by
+// the folder that kalfa named after it; nil where the branch says nothing of the
+// session's work, as that of the main checkout does not.
+func (k known) onBranchOf(one past.Session) func(kalfa.Task) bool {
+	if one.KalfaRole != kalfa.RoleWorker {
+		return nil
+	}
+	if i, j := project.Locate(one.Dir, k.projects); i >= 0 && !worksOnBranch(one.KalfaRole, j) {
+		return nil
+	}
+	if one.Branch != "" {
+		return func(t kalfa.Task) bool { return t.Branch == one.Branch }
+	}
+	if _, name := k.madeWorktree(one.Dir); name != "" {
+		return func(t kalfa.Task) bool { return t.Branch != "" && strings.ReplaceAll(t.Branch, "/", "-") == name }
+	}
+	return nil
+}
+
+// lastTask is the last Task of a kind that began before a past session ended,
+// since the name of a branch or of a Task can come again.
+func (k known) lastTask(one past.Session, isOwn func(kalfa.Task) bool) (int, *kalfa.Task) {
 	at := k.pastProject(one)
 	for i, w := range k.work {
 		if at >= 0 && i != at {
@@ -395,7 +418,6 @@ func (k known) pastTask(one past.Session) (int, *kalfa.Task) {
 		}
 		var found *kalfa.Task
 		for _, t := range w.all {
-			// A branch's name can come again: the last Task before the end.
 			if isOwn(t) && !t.StartedMoment().After(one.Ended) && (found == nil || t.StartedMoment().After(found.StartedMoment())) {
 				found = &t
 			}
