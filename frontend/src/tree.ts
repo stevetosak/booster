@@ -1,7 +1,7 @@
 /** The Agents tree, worked out from the core's answer and the feed: what each group, row and card says. No DOM, no React. */
 
 import { lastSection, plural } from "./overview";
-import type { AgentsTree, Changes, FinishedSession, Session, Subagent, ToolNow, TreeAgent, TreeNode, TreeRepository, TreeTask, TreeThread } from "./core";
+import type { AgentsTree, Changes, FinishedSession, PastSession, Session, Subagent, ToolNow, TreeAgent, TreeNode, TreeRepository, TreeTask, TreeThread } from "./core";
 import { baseName, shortDir, tabTitle } from "./model";
 
 /** One session, as a station on its Agent's line. */
@@ -33,6 +33,8 @@ export interface TreeBranch extends Partial<ThreadLine> {
   /** The orchestrator, whose row is the heading. */
   lead?: TreeRow;
   rows: TreeRow[];
+  /** The past sessions that one of its sessions started, or that worked on its thread. */
+  past: PastSession[];
   /** The live threads that the orchestrator sent. */
   sent: ThreadLine[];
 }
@@ -55,6 +57,8 @@ export interface TreeGroup {
   /** The sessions that the main one started, each with those that it started after it. */
   line: TreeRow[];
   branches: TreeBranch[];
+  /** The past sessions that stand under nothing that is still there, and how many the Agent has in all; none while the tree does not show them. */
+  past: { rows: PastSession[]; all: number } | null;
   count: Count | null;
 }
 
@@ -118,17 +122,22 @@ export function treeView(tree: AgentsTree, live: readonly Session[], finished: r
       .filter(hasOwnRow)
       .map((o): TreeBranch => {
         const [lead, ...own] = rowOf(o, store);
-        return { key: o.id, lead, rows: own, sent: o.sent.flatMap((id) => threadLines.get(id) ?? []).map((l) => ({ ...l, key: `sent ${l.key}` })) };
+        return { key: o.id, lead, rows: own, past: [], sent: o.sent.flatMap((id) => threadLines.get(id) ?? []).map((l) => ({ ...l, key: `sent ${l.key}` })) };
       });
-    const threads = agent.threads.map((t): TreeBranch => ({ ...threadLines.get(t.id)!, rows: rows(t.workers), sent: [] }));
+    const threads = agent.threads.map((t): TreeBranch => ({ ...threadLines.get(t.id)!, rows: rows(t.workers), past: [], sent: [] }));
     const yours = rows(agent.yours);
-    const branches = [...led, ...threads, ...(yours.length > 0 ? [{ key: "yours", rows: yours, sent: [] }] : [])];
+    const branches = [...led, ...threads, ...(yours.length > 0 ? [{ key: "yours", rows: yours, past: [], sent: [] }] : [])];
     // The sessions on the threads have no row: the heading stands for them, and a sent thread's is of its own Agent.
     const heads = threads.flatMap((b) => b.session ?? []);
     const listed = liveIn([...line, ...branches.flatMap(rowsOf)].filter((r) => !r.done));
     const others = new Map([...heads, ...listed].map((s) => [s.id, s]));
     if (main) others.delete(main.session.id);
-    return { agent, main, line, branches, count: countOf(main?.session, [...others.values()]) };
+    // One that runs again, or whose row stays, is not past here.
+    const past = (agent.past?.sessions ?? []).filter((s) => !byId.has(s.id) && !ended.has(s.id));
+    const under = (b: TreeBranch) => past.filter((s) => s.under && (s.under === b.thread?.id || rowsOf(b).some((r) => r.session.id === s.under)));
+    for (const b of branches) b.past = under(b);
+    const alone = past.filter((s) => !branches.some((b) => b.past.includes(s)));
+    return { agent, main, line, branches, past: agent.past ? { rows: alone, all: agent.past.all } : null, count: countOf(main?.session, [...others.values()]) };
   });
   const folders = tree.folders.flatMap((n) => rowOf(n, undefined));
   return { groups, folders: { rows: folders, count: countOf(undefined, liveIn(folders)) }, faults: [...tree.errors, ...tree.problems] };

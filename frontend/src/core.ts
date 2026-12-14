@@ -517,6 +517,73 @@ export interface TreeAgent {
   repositories: TreeRepository[];
   /** What its sessions did, the newest first. */
   activity: ActivityEvent[];
+  /** Its last past sessions, when the tree was asked for them; none of an Agent that has none. */
+  past?: RecentPast;
+}
+
+/** A session that ended, as the list of them has it. A core from before the list has none. */
+export interface PastSession {
+  id: string;
+  kind: Kind;
+  dir: string;
+  /** What names it: its name, its Task's or its thread's, its title, or its folder's. */
+  label: string;
+  /** The Agent it worked for; none for a session that no Agent owns. */
+  agent?: string;
+  role?: AgentRole;
+  startedBy?: string;
+  started: string;
+  ended: string;
+  project?: string;
+  branch?: string;
+  task?: { id: string; goal: string; status: "open" | "closed" };
+  /** The request thread that a request session worked on. */
+  thread?: { id: string; summary: string; from: string; to: string; status: string };
+  /** How its Task answered its Done when, and the proof or why not, where that is known. */
+  verdict?: Verdict;
+  result?: string;
+}
+
+export type Verdict = "holds" | "not met" | "not answered";
+
+/** What the tree shows of an Agent's past sessions. */
+export interface RecentPast {
+  /** The last ended first; under is the live session or the thread that one stands under. */
+  sessions: (PastSession & { under?: string })[];
+  /** How many the Agent has, with all that the tree leaves out. */
+  all: number;
+}
+
+/** Which past sessions a list has: those with every word of text, of one Agent, noAgent for those of none, or with "" of every one. */
+export interface PastQuery {
+  text: string;
+  agent: string;
+  limit: number;
+}
+
+/** What stands for no Agent in a PastQuery. */
+export const noAgent = "-";
+
+export interface PastList {
+  sessions: PastSession[];
+  /** How many the query finds, with those over its limit. */
+  found: number;
+  /** How many the text finds of each Agent; "" for those of none. */
+  agents: { agent: string; count: number }[];
+}
+
+/** One past session with how its Task was closed. */
+export interface PastDetail extends PastSession {
+  doneWhen?: string;
+  done?: string;
+  proof?: string;
+  /** Why kalfa did not say how it was closed. */
+  fault?: string;
+  starter?: ActivityActor;
+  /** Its folder is not there any more. */
+  dirGone: boolean;
+  /** booster knows which transcript is its own. */
+  conversation: boolean;
 }
 
 /** One thing that an Agent's sessions did. */
@@ -1238,9 +1305,17 @@ export class Core {
     return this.call("GET", `/api/overview${refresh ? "?refresh=1" : ""}`);
   }
 
-  /** The Agents tree, from the core's reads of kalfa; refresh reads kalfa again. */
-  agents(refresh: boolean): Promise<AgentsTree> {
-    return this.call("GET", `/api/agents${refresh ? "?refresh=1" : ""}`);
+  /** The Agents tree, from the core's reads of kalfa; refresh reads kalfa again, and past asks for the last past sessions too. */
+  agents(refresh: boolean, past: boolean): Promise<AgentsTree> {
+    return this.call("GET", `/api/agents?${new URLSearchParams({ ...(refresh && { refresh: "1" }), ...(past && { past: "1" }) })}`);
+  }
+
+  pastSessions(q: PastQuery, signal?: AbortSignal): Promise<PastList> {
+    return this.call("GET", `/api/past?${new URLSearchParams({ text: q.text, agent: q.agent, limit: String(q.limit) })}`, undefined, signal);
+  }
+
+  pastSession(id: string, signal?: AbortSignal): Promise<PastDetail> {
+    return this.call("GET", `/api/past/${id}`, undefined, signal);
   }
 
   /** A checkout's changes, read once. */

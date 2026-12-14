@@ -1,6 +1,6 @@
 import { ArrowLeft, ScrollText } from "lucide-react";
 import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
-import type { Core, Session, TranscriptTurn } from "./core";
+import type { Core, Kind, Session, TranscriptTurn } from "./core";
 import { keepFocus } from "./input";
 import { tabTitle } from "./model";
 import { Marked } from "./popup";
@@ -51,22 +51,22 @@ export function Transcript({ core, session, at, list, onBack }: Props) {
         </button>
       </div>
       <div className="turns" ref={list} tabIndex={0}>
-        {error ? <p className="note error">The transcript cannot be read: {error}</p> : turns ? <Turns turns={turns} session={session} at={at} /> : <p className="note">Reading the transcript…</p>}
+        {error ? <p className="note error">The transcript cannot be read: {error}</p> : turns ? <Turns turns={turns} kind={session.kind} at={at} /> : <p className="note">Reading the transcript…</p>}
       </div>
     </section>
   );
 }
 
-/** The turns, as plain text: what an agent wrote is never markup of the page. */
-export function Turns({ turns, session, at }: { turns: readonly TranscriptTurn[]; session: Session; at: TranscriptAt }) {
+/** The turns, with the one that a search found, as plain text: what an agent wrote is never markup of the page. */
+export function Turns({ turns, kind, at }: { turns: readonly TranscriptTurn[]; kind: Kind; at?: TranscriptAt }) {
   return (
     <>
       {turns.map((t, i) => (
-        <article key={i} className={i === at.turn ? "turn at" : "turn"}>
-          <span className="who">{speaker(t.who, session.kind)}</span>
+        <article key={i} className={i === at?.turn ? "turn at" : "turn"}>
+          <span className="who">{speaker(t.who, kind)}</span>
           {t.text && (
             <p className={t.who === "you" ? "you" : "said"}>
-              <Marked text={t.text} marks={queryMarks(t.text, at.query)} />
+              <Marked text={t.text} marks={queryMarks(t.text, at?.query ?? "")} />
             </p>
           )}
           {t.tools?.map((tool, j) => (

@@ -25,7 +25,7 @@ const (
 	// recentFor and recentPerAgent say which past sessions the tree shows. The
 	// number keeps a busy Agent's group short: it can end dozens of workers in a
 	// day. The time keeps the group of an Agent at rest free of old work.
-	recentFor      = 7 * 24 * time.Hour
+	recentFor      = 3 * 24 * time.Hour
 	recentPerAgent = 5
 
 	// maxPastGoal is how many characters of a goal a list has; a goal is often a

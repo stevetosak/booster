@@ -71,6 +71,8 @@ import { RoomBar } from "./RoomBar";
 import { beside, finishedMenu, sessionMenu, type SessionCommand } from "./sessionMenu";
 import { setCurrentLook, terminalTheme, type AttachedTerminal, type AttachState, type TerminalLook } from "./terminal";
 import { TopBar } from "./TopBar";
+import { PastPage } from "./PastPage";
+import { PastSessionPage } from "./PastSessionPage";
 import { Transcript } from "./Transcript";
 import { liveIn, treeView } from "./tree";
 import { agentsGroup, agentsSession, codePlace, boardSource, currentGroup, currentSession, escapeOf, followedPlace, groups, initial, placeIn, projectPlace, reduce, roomOf, shownSession, viewPlace, type ProjectPlace } from "./ui";
@@ -91,6 +93,8 @@ const draftKey = "booster.noteDraft";
 const noteProjectKey = "booster.noteProject";
 /** Where the page keeps the folded groups of the Agents tree. */
 const foldedKey = "booster.agentsFolded";
+/** The tree shows the recent past sessions: "1" or nothing. The core's settings file does not have it, since an older build would refuse the whole file. */
+const recentPastKey = "booster.recentPast";
 
 const noProjects: Project[] = [];
 const noResults: WaitingResult[] = [];
@@ -190,9 +194,11 @@ export function App() {
   const shown = shownSession(ui);
   const group = currentGroup(ui);
   const room = roomOf(ui);
-  const inCode = room === "code";
-  const onOverview = ui.view === "overview";
-  const onBoard = ui.view === "board";
+  /** The past sessions that cover the place; the views beside it stay the place's. */
+  const past = ui.past;
+  const inCode = room === "code" && !past;
+  const onOverview = ui.view === "overview" && !past;
+  const onBoard = ui.view === "board" && !past;
   /** An undone note is in the note box again, with a draft that began since. */
   const takenBack = useCallback((note: NewNote) => {
     const d = draft.current!;
@@ -207,7 +213,7 @@ export function App() {
   useEffect(() => {
     if (searches) readArchive(); // Search Everywhere finds its cards too
   }, [searches, readArchive]);
-  const onSettings = ui.view === "settings";
+  const onSettings = ui.view === "settings" && !past;
   /** The files that Settings edits, and the one on the screen. */
   const config = useConfigRoom(core, onSettings, themes);
   const editingConfig = config.file !== null;
@@ -225,8 +231,11 @@ export function App() {
   const finished = useMemo(() => ui.feed?.finished ?? noFinished, [ui.feed]);
   const projectMarks = useMemo(() => marksOf(ui.feed?.projects ?? noProjects), [ui.feed]);
   const everySession = useMemo(() => [...sessions, ...ui.shells], [sessions, ui.shells]);
+  /** The tree shows the recent past sessions of each Agent. */
+  const [recentPast, setRecentPast] = useState(() => stored(recentPastKey) === "1");
+  useEffect(() => store(recentPastKey, recentPast ? "1" : ""), [recentPast]);
   /** The core's Agents tree, which the Agents and Activity views, the agents' room, the Overview and Switch Project share. */
-  const agents = useAgentsTree(core, prefs.ready && (room === "agents" || onOverview || shows("agents") || shows("activity") || ui.dialog?.kind === "switch"), connected, ui.feed);
+  const agents = useAgentsTree(core, prefs.ready && (room === "agents" || onOverview || shows("agents") || shows("activity") || ui.dialog?.kind === "switch"), connected, ui.feed, recentPast);
   const tree = useMemo(() => agents.tree && treeView(agents.tree, sessions, finished), [agents.tree, sessions, finished]);
   /** The Overview read kalfa again, so the core has the tree's part of it too. */
   const readTree = useCallback(() => agents.read(false), [agents.read]);
@@ -266,6 +275,9 @@ export function App() {
   const transcript = ui.transcript;
   /** The transcript's turns, which take the keys in the terminal's place. */
   const transcriptList = useRef<HTMLDivElement>(null);
+  /** Gives the keys to the past sessions on the screen: to the list or to the open one, which say how. */
+  const pastFocus = useRef<() => void>(undefined);
+  const pastShown = past && (past.session ?? "the list");
   const shellsOpen = prefs.ready && shows("shells");
   const shells = useShells({
     core,
@@ -451,12 +463,13 @@ export function App() {
 
   /** Gives the keys to the place: to its session's program, to the editor, or to the Board. */
   const keysToRoom = useCallback(() => {
-    if (inCode) code.focus();
+    if (pastShown) pastFocus.current?.();
+    else if (inCode) code.focus();
     else if (onBoard) board.focus();
     else if (editingConfig) config.room.focus();
     else if (transcript) transcriptList.current?.focus();
     else pool.current?.shown()?.focus();
-  }, [inCode, code, onBoard, board.focus, editingConfig, config.room, transcript]);
+  }, [pastShown, inCode, code, onBoard, board.focus, editingConfig, config.room, transcript]);
   /** Gives the keys back to what had them: the open card, the shell, or the room. */
   const keysBack = useCallback(() => {
     if (board.sheet.current) board.focus();
@@ -703,7 +716,7 @@ export function App() {
   /** A Project picked in Switch Project, with the main session of the Agent whose store it is. */
   const openProject = (key: string) => {
     dispatch({ type: "group", key });
-    const read = agents.tree ? Promise.resolve(agents.tree) : core.agents(false); // a pick can come before the first read
+    const read = agents.tree ? Promise.resolve(agents.tree) : core.agents(false, false); // a pick can come before the first read
     attempt(
       read.then((tree) => {
         const agent = agentToOpen(tree, key, sessions);
@@ -818,6 +831,7 @@ export function App() {
         case "close":
           if (shell !== undefined) return shell && close(shell);
           if (editingConfig) return void config.back();
+          if (pastShown) return dispatch({ type: "leavePast" });
           if (reading) return dispatch({ type: "transcript", at: null });
           return inCode ? closeFile(code.checkout()?.active ?? null) : shown && close(shown);
         case "copy":
@@ -855,6 +869,11 @@ export function App() {
           return dispatch({ type: "settings" });
         case "settingsFile":
           return openConfig(settingsFile);
+        case "past":
+          return dispatch({ type: "past" });
+        case "recentPast":
+          setRecentPast((on) => !on);
+          return toggleView("agents", true);
         case "change":
           return code.change(c.step);
         case "edit":
@@ -880,6 +899,7 @@ export function App() {
         case "search":
           // The scrollback of the shell with the keys; the Board's filter; find in files in the code room; in the agents' room, the terminal's scrollback.
           if (shell !== undefined) return setShellSearch(shell !== null && !shellSearch);
+          if (pastShown) return pastFocus.current?.();
           if (onBoard) return board.root.current?.querySelector<HTMLElement>(".board-filter input")?.focus();
           return inCode ? dispatch({ type: "dialog", dialog: { kind: "find" } }) : dispatch({ type: "search" });
         case "nextWaiting":
@@ -888,7 +908,7 @@ export function App() {
           return shown && heldOf(shown)?.deliverable && deliver(shown.id);
       }
     },
-    [ui, shown, crew, members, close, deliver, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, followShells, transcript, switchOrder, onBoard, board.root, sendCards, startCards, openArchive, attempt],
+    [ui, shown, crew, members, close, deliver, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, followShells, transcript, pastShown, switchOrder, onBoard, board.root, sendCards, startCards, openArchive, attempt],
   );
 
   useEffect(() => {
@@ -969,8 +989,12 @@ export function App() {
   const projectNames = ui.feed?.projects.map((p) => p.name) ?? [];
   const nextWaiting = () => dispatch({ type: "nextWaiting" });
   const toBoard = () => dispatch({ type: "view", view: "board", open: true });
-  /** The rows of the Board and of the Overview, in the Agents and the Projects views. */
-  const placeRows: PlaceRowsProps = { place: onBoard ? "board" : onOverview ? "overview" : null, forYou: forYou(cardSource.cards), onPlace: (view) => dispatch({ type: "view", view, open: true }) };
+  /** The rows of the places of every Project, in the Agents and the Projects views. */
+  const placeRows: PlaceRowsProps = {
+    place: past ? (past.session ? null : "past") : onBoard ? "board" : onOverview ? "overview" : null,
+    forYou: forYou(cardSource.cards),
+    onPlace: (to) => dispatch(to === "past" ? { type: "past" } : { type: "view", view: to, open: true }),
+  };
   const now = new Date();
   /** The path of a file of the config folder, as the window names it. */
   const configPath = (path: string) => shortHome(`${prefs.file.slice(0, prefs.file.lastIndexOf("/"))}/${path}`);
@@ -1078,6 +1102,11 @@ export function App() {
               onSession={openSession}
               onFinished={openFinished}
               onTakeAway={takeAway}
+              past={recentPast}
+              onPast={setRecentPast}
+              pastSession={past?.session ?? null}
+              onPastSession={(id) => dispatch({ type: "pastSession", id })}
+              onAllPast={(agent) => dispatch({ type: "past", agent })}
               onOpenAgent={openAgent}
               offers={offers}
               onOffer={openOffers}
@@ -1238,7 +1267,7 @@ export function App() {
   );
 
   /** What the main area shows: another place draws it again after a fault. */
-  const mainPlace = [room ? ui.group : ui.view, ui.room, shown?.id ?? "", transcript ? "transcript" : "", inCode ? (checkout.active ?? "") : (config.file?.path ?? "")].join("\n");
+  const mainPlace = [past ? `past ${past.session}` : "", room ? ui.group : ui.view, ui.room, shown?.id ?? "", transcript ? "transcript" : "", inCode ? (checkout.active ?? "") : (config.file?.path ?? "")].join("\n");
   /** Reloads the page once the files with edits are saved, or after a short wait. */
   const reload = () => void savedOrLate(saveBoth(code, config.room)).finally(() => location.reload());
 
@@ -1247,12 +1276,12 @@ export function App() {
       <div className={onBoard ? "window on-board" : "window"} {...slotDrag.handlers}>
         <Region name="The top bar" line frame={(view) => <header className="topbar">{view}</header>}>
           <TopBar
-            place={ui.view === "sessions" ? (group ?? "board") : ui.view}
+            place={past ? "past" : ui.view === "sessions" ? (group ?? "board") : ui.view}
             branch={place.branch}
             only={onBoard ? ui.board.project : ""}
             waiting={counts.waiting}
             rooms={
-              room && group?.project
+              room && group?.project && !past
                 ? { room: ui.room, waiting: stateCounts(members).waiting, changed: changeTotals?.files ?? 0, onRoom: (room) => dispatch({ type: "room", room }) }
                 : null
             }
@@ -1286,6 +1315,20 @@ export function App() {
                 <p className="banner" title="Click to dismiss" onMouseDown={keepFocus} onClick={() => setError("")}>
                   {error}
                 </p>
+              )}
+              {past?.session && (
+                <PastSessionPage key={past.session} core={core} id={past.session} focus={pastFocus} home={params.home} listed={past.listed} onBack={() => dispatch({ type: "leavePast" })} />
+              )}
+              {past?.listed && (
+                <PastPage
+                  core={core}
+                  at={past}
+                  focus={pastFocus}
+                  live={sessions.map((s) => s.id).join()}
+                  onNarrow={(to) => dispatch({ type: "narrowPast", to })}
+                  onOpen={(id) => dispatch({ type: "pastSession", id })}
+                  onLeave={() => dispatch({ type: "leavePast" })}
+                />
               )}
               {onOverview && (
                 <OverviewPage
@@ -1346,8 +1389,8 @@ export function App() {
                 />
               )}
               {shown && transcript && <Transcript core={core} session={shown} at={transcript} list={transcriptList} onBack={() => dispatch({ type: "transcript", at: null })} />}
-              <Kept className="stage" element={terminals} style={{ display: room === "agents" && !transcript ? undefined : "none" }}>
-                {ui.feed && room === "agents" && !shown && group && <Empty group={group} hasProjects={ui.feed.projects.length > 0} onNew={() => openNew(group.key)} />}
+              <Kept className="stage" element={terminals} style={{ display: room === "agents" && !transcript && !past ? undefined : "none" }}>
+                {ui.feed && room === "agents" && !past && !shown && group && <Empty group={group} hasProjects={ui.feed.projects.length > 0} onNew={() => openNew(group.key)} />}
                 {shown && attach[shown.id] === "lost" && <p className="lost-note">The connection to this session is lost; attaching again…</p>}
               </Kept>
               <section className="code-room" aria-label="The code room" style={{ display: inCode ? undefined : "none" }}>
@@ -1389,7 +1432,7 @@ export function App() {
         <Region name="The status bar" line frame={(view) => <footer className="statusbar">{view}</footer>}>
           <StatusBar
             place={
-              onOverview || onBoard
+              onOverview || onBoard || past
                 ? { counts: ui.feed ? `${plural(ui.feed.projects.length, "Project", "Projects")}, ${plural(sessions.length, "session", "sessions")}` : "" }
                 : { branch: place.branch, dir: onSettings ? configPath(config.file?.path ?? settingsFile) : shortHome(place.dir) }
             }

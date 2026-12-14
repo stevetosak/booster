@@ -19,9 +19,9 @@ export interface AgentsTreeState {
  * or a Project comes or goes, since the feed tells those, and every minute
  * while an agent works or after one did, since only that changes what kalfa
  * says; a read runs kalfa a few times per Project. An answer that says the same as the last one changes nothing, so a window
- * at rest draws nothing.
+ * at rest draws nothing. past asks for the Agents' last past sessions too.
  */
-export function useAgentsTree(core: Core, on: boolean, connected: boolean, feed: Feed | null): AgentsTreeState {
+export function useAgentsTree(core: Core, on: boolean, connected: boolean, feed: Feed | null, past: boolean): AgentsTreeState {
   const [state, setState] = useState<{ tree: AgentsTree | null; error: string }>({ tree: null, error: "" });
   const last = useRef("");
   const sessions = useRef(feed?.sessions ?? []);
@@ -35,7 +35,7 @@ export function useAgentsTree(core: Core, on: boolean, connected: boolean, feed:
 
   const read = useCallback(
     (refresh: boolean) => {
-      core.agents(refresh).then(
+      core.agents(refresh, past).then(
         (tree) => {
           times.current.readAt = Date.parse(tree.readAt);
           const says = JSON.stringify({ ...tree, readAt: "" });
@@ -50,7 +50,7 @@ export function useAgentsTree(core: Core, on: boolean, connected: boolean, feed:
         },
       );
     },
-    [core],
+    [core, past],
   );
 
   const open = feed ? [...feed.sessions, ...(feed.finished ?? [])].map((s) => s.id).concat(feed.projects.map((p) => p.name)).join("\n") : null;

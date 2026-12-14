@@ -1,8 +1,10 @@
-import { ArrowRight, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CloudDownload, FolderGit2, Inbox, RotateCw } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CloudDownload, FolderGit2, History, Inbox, RotateCw } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { clockOf } from "./activity";
+import { cameOf } from "./past";
+import { PastMark } from "./PastMark";
 import { useToday } from "./clock";
-import type { AgentsTree, Core, FinishedSession, Session, TreeAgent, TreeRepository, WaitingResult } from "./core";
+import type { AgentsTree, Core, FinishedSession, PastSession, Session, TreeAgent, TreeRepository, WaitingResult } from "./core";
 import { FinishedMark } from "./FinishedMark";
 import { keepFocus, takeKey } from "./input";
 import { sessionState, tabTitle } from "./model";
@@ -56,6 +58,15 @@ interface Props extends PlaceRowsProps, OfferLineProps {
   onSession(id: string): void;
   /** A click on a finished session, which has no terminal any more. */
   onFinished(f: FinishedSession): void;
+  /** The tree shows the recent past sessions. */
+  past: boolean;
+  onPast(on: boolean): void;
+  /** The past session that is open in the main area. */
+  pastSession: string | null;
+  /** Opens a past session, to read what it did. */
+  onPastSession(id: string): void;
+  /** Opens the list of an Agent's past sessions. */
+  onAllPast(agent: string): void;
   /** Takes the row of a finished session out of the tree. */
   onTakeAway(id: string): void;
   /** Starts the main session of an Agent that has none, and shows it. */
@@ -156,6 +167,9 @@ export function AgentsTool(p: Props) {
         p.onTakeAway(finished);
         break;
       }
+      case "p":
+        p.onPast(!p.past);
+        break;
       case "Escape":
         p.onLeave();
         break;
@@ -180,6 +194,10 @@ export function AgentsTool(p: Props) {
       return { thread, row: session && { session, node: { id: session.id, role: session.kalfaRole, started: [] }, end: "", done: false } };
     }
     const groups = view?.groups ?? [];
+    if (kind === "p") {
+      const past = groups.flatMap((g) => [...(g.past?.rows ?? []), ...g.branches.flatMap((b) => b.past)]).find((s) => s.id === id);
+      return past ? { past } : null;
+    }
     if (kind === "a") {
       const g = groups.find((g) => g.agent.name === id && !g.main);
       return g ? { agent: g.agent, none: none(g.agent) } : null;
@@ -252,6 +270,36 @@ export function AgentsTool(p: Props) {
     </button>
   );
 
+  /** The row of a session that ended: how its Task was closed, what came of it, and when. */
+  const pastRow = (s: PastSession, last: boolean): ReactNode => (
+    <button
+      key={s.id}
+      type="button"
+      className={words("gr past d1", last && "last", s.id === p.pastSession && "here")}
+      aria-current={s.id === p.pastSession}
+      data-nav
+      data-card={`p:${s.id}`}
+      aria-describedby={card.at?.key === `p:${s.id}` ? cardId : undefined}
+      onClick={() => p.onPastSession(s.id)}
+    >
+      <PastMark of={s} />
+      <span className="name">{s.label}</span>
+      <span className="came">{cameOf(s)}</span>
+      <span className="end">{clockOf(s.ended, today)}</span>
+    </button>
+  );
+
+  /** The last past sessions that stand under nothing that lives, at the foot of their Agent's group; the heading leads to all of them. */
+  const pastBranch = (agent: string, rows: PastSession[], all: number): ReactNode => (
+    <div className="gbranch last">
+      <button type="button" className="gsub thread pasts" data-nav title={`All past sessions of ${agent}`} onClick={() => p.onAllPast(agent)}>
+        <span className="t">Past</span>
+        <span className="end">{all} in all</span>
+      </button>
+      {rows.map((s, i) => pastRow(s, i === rows.length - 1))}
+    </div>
+  );
+
   const threadButton = ({ key, target }: ThreadLine, className: string, here: boolean, says: ReactNode) => (
     <button
       key={key}
@@ -303,17 +351,19 @@ export function AgentsTool(p: Props) {
     );
 
   const branch = (b: TreeBranch, last: boolean): ReactNode => {
-    const { thread, lead, rows, sent } = b;
+    const { thread, lead, rows, past, sent } = b;
+    const after = past.length + sent.length;
     return (
       <div key={b.key} className={words("gbranch", lead && "led", last && "last")}>
-        {lead && row(lead, "lead", rows.length + sent.length === 0)}
-        {thread && threadHead({ ...b, thread }, rows.length === 0)}
+        {lead && row(lead, "lead", rows.length + after === 0)}
+        {thread && threadHead({ ...b, thread }, rows.length + after === 0)}
         {!lead && !thread && (
           <div className="gsub">
             <span className="t">Yours</span>
           </div>
         )}
-        {rows.map((r, i) => row(r, "branch", sent.length === 0 && i === rows.length - 1))}
+        {rows.map((r, i) => row(r, "branch", after === 0 && i === rows.length - 1))}
+        {past.map((s, i) => pastRow(s, sent.length === 0 && i === past.length - 1))}
         {sent.map((l, i) => sentLine(l, i === sent.length - 1))}
       </div>
     );
@@ -363,10 +413,11 @@ export function AgentsTool(p: Props) {
 
   const group = (g: TreeGroup): ReactNode => {
     const { agent, main, line, branches } = g;
+    const past = g.past?.rows ?? [];
     const runs = line.length + branches.length > 0;
     const only = onlyRepository(agent);
     const foot = agent.repositories.length > 1;
-    const open = runs || foot ? !folded.has(agent.name) : null;
+    const open = runs || foot || past.length > 0 ? !folded.has(agent.name) : null;
     const quiet = !main && !runs;
     const start = () => {
       if (!agent.store) {
@@ -408,8 +459,9 @@ export function AgentsTool(p: Props) {
         )}
         {open && (
           <div className="grows">
-            {line.map((r, i) => row(r, "spine", branches.length === 0 && i === line.length - 1))}
-            {branches.map((b, i) => branch(b, i === branches.length - 1))}
+            {line.map((r, i) => row(r, "spine", branches.length + past.length === 0 && i === line.length - 1))}
+            {branches.map((b, i) => branch(b, past.length === 0 && i === branches.length - 1))}
+            {g.past && past.length > 0 && pastBranch(agent.name, past, g.past.all)}
             {foot && <Repositories list={agent.repositories} {...ways} />}
           </div>
         )}
@@ -433,15 +485,21 @@ export function AgentsTool(p: Props) {
       className="agents-tool"
       acts={
         keys.length > 0 && (
-          <button className="icon-btn" type="button" title={allFolded ? "Open every group" : "Fold every group"} onClick={() => p.onFolded(new Set(allFolded ? [] : keys))}>
-            {allFolded ? <ChevronsUpDown /> : <ChevronsDownUp />}
-            <span className="visually-hidden">{allFolded ? "Open every group" : "Fold every group"}</span>
-          </button>
+          <>
+            <button className="icon-btn" type="button" aria-pressed={p.past} title={`${p.past ? "Hide" : "Show"} the recent past sessions (P)`} onClick={() => p.onPast(!p.past)}>
+              <History />
+              <span className="visually-hidden">Show the recent past sessions</span>
+            </button>
+            <button className="icon-btn" type="button" title={allFolded ? "Open every group" : "Fold every group"} onClick={() => p.onFolded(new Set(allFolded ? [] : keys))}>
+              {allFolded ? <ChevronsUpDown /> : <ChevronsDownUp />}
+              <span className="visually-hidden">{allFolded ? "Open every group" : "Fold every group"}</span>
+            </button>
+          </>
         )
       }
     >
       <div className="scroll atree" ref={root} onMouseDown={keepFocus} onKeyDown={onKeyDown} {...card.handlers}>
-        <PlaceRows place={p.place} forYou={p.forYou} onPlace={p.onPlace} />
+        <PlaceRows place={p.place} forYou={p.forYou} onPlace={p.onPlace} past={p.past} />
         {!view && !p.error && <Skeleton />}
         {p.error && <p className="gfault">The Agents cannot be read: {p.error}</p>}
         {view && view.groups.length === 0 && (

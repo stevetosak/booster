@@ -1,7 +1,7 @@
 /** What the tests share: what they make the feed from, and how they reach an element of a component. */
 
 import { isValidElement, type ReactNode } from "react";
-import type { AgentsTree, AgentStatus, Card, CardClosed, CardJoined, OverviewTask, FinishedSession, Project, Session, TreeAgent, TreeNode, TreeOrchestrator, TreeThread, WaitingResult } from "./core";
+import type { AgentsTree, AgentStatus, Card, CardClosed, CardJoined, OverviewTask, FinishedSession, PastSession, Project, Session, TreeAgent, TreeNode, TreeOrchestrator, TreeThread, WaitingResult } from "./core";
 
 /** An agent's session as "id@project:state"; with no state it has not reported yet. */
 export function session(text: string): Session {
@@ -17,6 +17,12 @@ export function session(text: string): Session {
 export const finished = (text: string, more: Partial<FinishedSession> = {}): FinishedSession => {
   const s = session(text);
   return { ...s, kalfaRole: "worker", finished: { task: `task-${s.id}`, text: `result of ${s.id}` }, ended: "2026-12-13T14:05:00Z", ...more };
+};
+
+/** A worker that ended at 14:05 UTC on 13 December 2026, as "id@agent", with nothing that says what came of it. */
+export const past = (text: string, more: Partial<PastSession> = {}): PastSession => {
+  const [id, agent] = text.split("@");
+  return { id, kind: "claude", dir: `/p/${agent ?? "x"}`, label: id, ...(agent && { agent, role: "worker" }), started: "2026-12-13T13:05:00Z", ended: "2026-12-13T14:05:00Z", ...more };
 };
 
 /** A shell as "id@project", in that checkout of it, or in a folder of no Project as "id". */

@@ -53,6 +53,8 @@ const entries: Entry[] = [
   { name: "The Board of cards", keys: keyOf("board"), command: { do: "board" } },
   { name: "The Overview of every Project", keys: keyOf("overview"), command: { do: "overview" } },
   { name: "Recent sessions and files", keys: keyOf("recent"), command: { do: "recent" } },
+  { name: "All past sessions", keys: "", command: { do: "past" } },
+  { name: "Show or hide the recent past sessions in the tree", keys: "", command: { do: "recentPast" } },
   { name: "Write a note", keys: keyOf("note"), command: { do: "note" } },
   { name: "Sort the new notes now", keys: "", command: { do: "sortCards" }, when: (p) => p.unsorted },
   { name: "The archive of cards", keys: "", command: { do: "archive" } },
