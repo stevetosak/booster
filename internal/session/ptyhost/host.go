@@ -67,6 +67,9 @@ type Options struct {
 	// timing paces the prompts that wait for an agent's next turn; the zero
 	// value takes defaultTiming. Only the tests change it.
 	timing deliveryTiming
+	// tasksPoll is how often the background tasks of an idle agent are looked
+	// at; 0 takes the const of that name. Only the tests change it.
+	tasksPoll time.Duration
 }
 
 // Host is the PTY session host.
@@ -104,6 +107,9 @@ func New(opts Options) *Host {
 	}
 	if opts.timing == (deliveryTiming{}) {
 		opts.timing = defaultTiming
+	}
+	if opts.tasksPoll == 0 {
+		opts.tasksPoll = tasksPoll
 	}
 	return &Host{opts: opts, sessions: map[string]*ptySession{}, due: map[string]record{}}
 }
@@ -219,6 +225,7 @@ func (h *Host) start(r record, resume bool, prompt string) (session.Info, error)
 		input:    input{source: prog.Input},
 		aside:    prog.Aside,
 		delivery: delivery{timing: h.opts.timing, changed: h.queueChanged},
+		tasks:    tasks{poll: h.opts.tasksPoll},
 	}
 	if h.opts.OnTyped != nil {
 		s.delivery.told = func(key string) { h.opts.OnTyped(info.ID, key) }
@@ -229,6 +236,7 @@ func (h *Host) start(r record, resume bool, prompt string) (session.Info, error)
 	}
 	if prog.hasSession() {
 		s.agent = agentstate.NewTracker(prog.Source, h.opts.OnChange)
+		s.agent.SetQuestion(r.Question)
 		s.scr.osc.onProgram = s.agent.Program
 		s.work = agentwork.NewLog(r.Work)
 	}
@@ -449,7 +457,11 @@ func (h *Host) Report(id string, r agentstate.Report) error {
 	if s.agent == nil {
 		return fmt.Errorf("%w: session %s is no agent", session.ErrBadReport, id)
 	}
-	s.agent.Report(r)
+	asked := s.agent.Question()
+	s.report(r)
+	if s.agent.Question() != asked {
+		h.save() // the next core shows it
+	}
 	if r.Event == agentstate.Prompted && !r.Woken && h.opts.OnPrompt != nil {
 		h.opts.OnPrompt(id)
 	}
@@ -458,6 +470,19 @@ func (h *Host) Report(id string, r agentstate.Report) error {
 		h.opts.OnChange()
 		h.save()
 	}
+	return nil
+}
+
+func (h *Host) DropQuestion(id string) error {
+	s, err := h.get(id)
+	if err != nil {
+		return err
+	}
+	if s.agent == nil || s.agent.Question() == (agentstate.Question{}) {
+		return session.ErrNoQuestion
+	}
+	s.agent.SetQuestion(agentstate.Question{})
+	h.save()
 	return nil
 }
 

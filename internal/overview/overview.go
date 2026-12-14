@@ -105,6 +105,7 @@ type Session struct {
 	Kind   session.Kind       `json:"kind"`
 	Dir    string             `json:"dir"`
 	Status *agentstate.Status `json:"status,omitempty"` // nil for a program that is no agent
+	Shown  *agentstate.Shown  `json:"shown,omitempty"`  // what the Operator is shown of it
 }
 
 // Personal is the deferred work of no one Project.
@@ -443,7 +444,7 @@ func place(sessions []session.Info, projects []project.Detail) map[worktreeID][]
 	for _, s := range sessions {
 		i, j := project.Locate(s.Dir, projects)
 		at := worktreeID{i, j}
-		places[at] = append(places[at], Session{ID: s.ID, Kind: s.Kind, Dir: s.Dir, Status: s.Status})
+		places[at] = append(places[at], Session{ID: s.ID, Kind: s.Kind, Dir: s.Dir, Status: s.Status, Shown: s.Shown})
 	}
 	return places
 }

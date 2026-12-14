@@ -44,7 +44,7 @@ func (w *world) changed(t *testing.T, name string, read <-chan struct{}) {
 func (w *world) joined() Tasks { return w.Tasks(w.sessions, w.projects) }
 
 func agent(id, dir, role string, state agentstate.State, after int) session.Info {
-	return session.Info{ID: id, Kind: session.KindClaude, Dir: dir, KalfaRole: role, Started: noon.Add(time.Duration(after) * time.Minute), Status: &agentstate.Status{State: state}}
+	return session.Info{ID: id, Kind: session.KindClaude, Dir: dir, KalfaRole: role, Started: noon.Add(time.Duration(after) * time.Minute), Status: &agentstate.Status{State: state}, Shown: &agentstate.Shown{State: state}}
 }
 
 func TestChangedReadsTheTasksOfOneProject(t *testing.T) {

@@ -53,16 +53,23 @@ type Watcher struct {
 	now      func() time.Time
 
 	mu      sync.Mutex
-	states  map[string]agentstate.State
+	agents  map[string]agent
 	pending map[Subject]pending
 	shown   map[Subject]bool
-	focus   map[any]string // per window, the session the Operator looks at
+	asks    map[string]bool // the sessions whose notice, to tell or told, is the question of the agent's last text
+	focus   map[any]string  // per window, the session the Operator looks at
 	results toldResults
 }
 
 type pending struct {
 	notice Notice
 	due    time.Time
+}
+
+// agent is what the Operator is told of by its changes.
+type agent struct {
+	state    agentstate.State // what its program does
+	question string           // what its last text asks
 }
 
 // New makes a watcher. saw runs when the Operator looks at a session for which
@@ -72,7 +79,7 @@ func New(n Notifier, saw func(session string)) *Watcher { return newWatcher(n, s
 func newWatcher(n Notifier, saw func(string), now func() time.Time) *Watcher {
 	return &Watcher{
 		notifier: n, saw: saw, now: now,
-		states: map[string]agentstate.State{}, pending: map[Subject]pending{}, shown: map[Subject]bool{}, focus: map[any]string{},
+		agents: map[string]agent{}, pending: map[Subject]pending{}, shown: map[Subject]bool{}, asks: map[string]bool{}, focus: map[any]string{},
 		results: newToldResults(),
 	}
 }
@@ -115,28 +122,44 @@ func (w *Watcher) update(v feed.View) {
 	defer w.mu.Unlock()
 	live := map[string]bool{}
 	for _, s := range v.Sessions {
-		if s.Status == nil {
-			continue
-		}
-		live[s.ID] = true
-		before, state := w.states[s.ID], s.Status.State
-		if before == state {
-			continue
-		}
-		w.states[s.ID] = state
-		w.drop(Subject{Session: s.ID})
-		if state == agentstate.Waiting || before == agentstate.Working && state == agentstate.Idle {
-			w.hold(noticeOf(s))
+		if s.Status != nil {
+			live[s.ID] = true
+			w.follow(s)
 		}
 	}
-	for id := range w.states {
+	for id := range w.agents {
 		if !live[id] {
-			delete(w.states, id)
 			w.drop(Subject{Session: id})
+			delete(w.agents, id)
 		}
 	}
 	w.results.waiting, w.results.sessions = v.Results, v.Sessions
 	w.tellResults()
+}
+
+// follow takes the state of an agent: the Operator is told when it begins to
+// ask, its program or its text, and when its turn ends. A question of its text
+// stays told while it stands, whatever the agent does meanwhile, and once: when
+// the Operator saw it, only its mark in the window is left. The lock is held.
+func (w *Watcher) follow(s feed.Session) {
+	about, before := Subject{Session: s.ID}, w.agents[s.ID]
+	now := agent{state: s.Status.State, question: s.Shown.Question}
+	if now == before {
+		return
+	}
+	w.agents[s.ID] = now
+	permission := now.state == agentstate.Waiting && before.state != agentstate.Waiting
+	question := now.state != agentstate.Waiting && now.question != "" && now.question != before.question
+	if w.asks[s.ID] && now.question == before.question && !permission {
+		return
+	}
+	w.drop(about)
+	if permission || question || before.state == agentstate.Working && now.state == agentstate.Idle {
+		w.hold(noticeOf(s, permission || question))
+	}
+	if question {
+		w.asks[s.ID] = true
+	}
 }
 
 // hold keeps a notice until it is due. The lock is held.
@@ -148,6 +171,9 @@ func (w *Watcher) hold(n Notice) {
 // lock is held.
 func (w *Watcher) drop(about Subject) {
 	delete(w.pending, about)
+	if about.Agent == "" {
+		delete(w.asks, about.Session)
+	}
 	if w.shown[about] {
 		delete(w.shown, about)
 		w.notifier.Withdraw(about)
@@ -166,11 +192,13 @@ func (w *Watcher) tell() (wait time.Duration, ok bool) {
 			}
 			continue
 		}
-		delete(w.pending, about)
-		if !w.focused(about.Session) {
-			w.shown[about] = true
-			w.notifier.Show(p.notice)
+		if w.focused(about.Session) {
+			w.drop(about)
+			continue
 		}
+		delete(w.pending, about)
+		w.shown[about] = true
+		w.notifier.Show(p.notice)
 	}
 	return wait, ok
 }
@@ -193,15 +221,18 @@ func titleOf(s feed.Session) string {
 	return title
 }
 
-func noticeOf(s feed.Session) Notice {
-	n := Notice{About: Subject{Session: s.ID}, Title: titleOf(s), Urgent: s.Status.State == agentstate.Waiting}
+// noticeOf says that the agent asks something, or that its turn ended.
+func noticeOf(s feed.Session, asks bool) Notice {
+	n := Notice{About: Subject{Session: s.ID}, Title: titleOf(s), Urgent: asks}
 	n.Body = agentName(s.Kind)
 	switch {
-	case !n.Urgent:
+	case !asks:
 		n.Body += " ended its turn"
-		if s.Status.Background > 0 {
-			n.Body += fmt.Sprintf(", %d in the background", s.Status.Background)
+		if s.Shown.Background > 0 {
+			n.Body += fmt.Sprintf(", %d in the background", s.Shown.Background)
 		}
+	case s.Status.State != agentstate.Waiting:
+		n.Body += " asks: " + s.Shown.Question
 	case s.Status.Detail != "":
 		n.Body += " waits: " + s.Status.Detail
 	default:

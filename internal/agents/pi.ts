@@ -12,6 +12,7 @@ interface Report {
   event: "started" | "renewed" | "prompted" | "asked" | "answered" | "finished";
   agent?: string;
   detail?: string;
+  text?: string;
 }
 
 // What outlives this load of the extension: /new and /reload load it anew.
@@ -94,6 +95,13 @@ function watchEditor(ui: any): (() => void) | undefined {
   return tell;
 }
 
+// lastText is what the agent wrote last in a run: its question stands there.
+function lastText(messages: any): string {
+  const last = Array.isArray(messages) ? messages.findLast((m) => m?.role === "assistant") : undefined;
+  const parts = Array.isArray(last?.content) ? last.content : [];
+  return parts.map((p: any) => (p?.type === "text" ? p.text : "")).join("\n\n").trim();
+}
+
 export default function (pi: any) {
   if (!socketPath || !session) return;
   // A session without a terminal (print mode, a subagent's own runtime) is not
@@ -126,11 +134,15 @@ export default function (pi: any) {
     if (shown) report({ event: "prompted" });
   });
   // agent_end is not the end: pi may retry, compact or go on with a queued
-  // message.
-  pi.on("agent_settled", (_event: any, ctx: any) => {
+  // message. It is the one that has the messages.
+  let text = "";
+  pi.on("agent_end", (event: any) => {
+    text = lastText(event?.messages);
+  });
+  pi.on("agent_settled", (event: any, ctx: any) => {
     if (!shown) return;
     tellDraft?.(); // pi puts back the messages that an Esc kept from it
-    if (ctx?.isIdle?.() !== false) report({ event: "finished" });
+    if (ctx?.isIdle?.() !== false) report({ event: "finished", text: event?.aborted || !text ? undefined : text });
   });
   pi.on("tool_result", (event: any, ctx: any) => {
     if (!shown || event?.isError || (event?.toolName !== "write" && event?.toolName !== "edit")) return;

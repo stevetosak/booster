@@ -35,7 +35,8 @@ func nameOf(about Subject) string {
 	return about.Session
 }
 
-// view is of sessions, "a:working", and of results: "1=shop/a" waits for the
+// view is of sessions, "a:working", or "a:idle?Merge" for one whose last text
+// asks "Merge", and of results: "1=shop/a" waits for the
 // session a, "1=shop/" for a main session that does not live, "1=shop/a:main"
 // for a live one, and with "!" at the end the Operator saw it.
 func view(states ...string) feed.View {
@@ -50,12 +51,18 @@ func view(states ...string) feed.View {
 		}
 		id, state, _ := strings.Cut(s, ":")
 		info := session.Info{ID: id, Kind: session.KindClaude, Dir: "/tmp"}
-		if state != "shell" {
-			info.Status = &agentstate.Status{State: agentstate.State(state)}
+		if state, question, _ := strings.Cut(state, "?"); state != "shell" {
+			info = withState(info, agentstate.Status{State: agentstate.State(state)}, question)
 		}
 		v.Sessions = append(v.Sessions, feed.Session{Info: info})
 	}
 	return v
+}
+
+func withState(s session.Info, status agentstate.Status, question string) session.Info {
+	shown := agentstate.ShownOf(status, agentstate.Question{Text: question}, status.Background)
+	s.Status, s.Shown = &status, &shown
+	return s
 }
 
 // TestRules drives a watcher through steps; a step is "view a:working
@@ -164,6 +171,41 @@ func TestRules(t *testing.T) {
 		"an unseen result at the core's start": {
 			"view m:starting 1=shop/m:main => ", "wait 1s => +shop/",
 		},
+		"a question in the last text": {
+			"view a:working => ", "view a:idle?Merge => ", "wait 1s => +a!", "wait 5s => ", "view a:working => -a", "view a:idle => ", "wait 1s => +a",
+		},
+		"a question just after the title stops": {
+			"view a:working => ", "view a:idle => ", "wait 50ms => ", "view a:idle?Merge => ", "wait 1s => +a!",
+		},
+		"a question just before the title stops": {
+			"view a:working => ", "view a:working?Merge => ", "wait 50ms => ", "view a:idle?Merge => ", "wait 950ms => +a!",
+		},
+		"a look at a question, which stays open": {
+			"view a:working => ", "view a:idle?Merge => ", "wait 1s => +a!", "focus w a => -a", "blur w => ", "wait 5s => ",
+		},
+		"a question that the Operator looks at as it comes": {
+			"focus w a => ", "view a:working => ", "view a:idle?Merge => ", "wait 1s => ", "blur w => ", "wait 5s => ",
+			"view a:working?Merge => ", "view a:idle?Merge => ", "wait 1s => +a",
+		},
+		"a turn that no answer began, with the question not seen yet": {
+			"view a:idle?Merge => ", "wait 1s => +a!", "view a:working?Merge => ", "wait 5s => ", "view a:idle?Merge => ", "wait 5s => ", "view a:working => -a",
+		},
+		"a turn that no answer began, with the question seen": {
+			"view a:idle?Merge => ", "wait 1s => +a!", "focus w a => -a", "blur w => ", "view a:working?Merge => ", "view a:idle?Merge => ", "wait 1s => +a",
+		},
+		"a second question": {
+			"view a:idle?Merge => ", "wait 1s => +a!", "view a:working?Merge => ", "view a:idle?Start => -a", "wait 1s => +a!",
+		},
+		"a question that needs no answer": {
+			"view a:idle?Merge => ", "wait 1s => +a!", "view a:idle => -a", "wait 5s => ",
+		},
+		"a permission while a question is open": {
+			"view a:idle?Merge => ", "wait 1s => +a!", "view a:working?Merge => ", "view a:waiting?Merge => -a", "wait 1s => +a!",
+			"view a:working?Merge => -a", "wait 5s => ", "view a:idle?Merge => ", "wait 1s => +a",
+		},
+		"a question at the core's start": {
+			"view a:starting?Merge => ", "wait 1s => +a!", "view a:idle?Merge => ", "wait 5s => ",
+		},
 		"a shell": {
 			"view a:shell => ", "wait 5s => ",
 		},
@@ -207,23 +249,25 @@ func TestRules(t *testing.T) {
 }
 
 func TestNotices(t *testing.T) {
-	status := func(s agentstate.State, detail string, background int) *agentstate.Status {
-		return &agentstate.Status{State: s, Detail: detail, Background: background}
-	}
 	for _, c := range []struct {
-		s    feed.Session
-		want Notice
+		s        session.Info
+		project  string
+		status   agentstate.Status
+		question string
+		want     Notice
 	}{
-		{feed.Session{Info: session.Info{ID: "1", Kind: session.KindClaude, Title: "Fix it", Dir: "/p/app", Status: status(agentstate.Waiting, "Bash", 0)}, Project: "app"},
+		{session.Info{ID: "1", Kind: session.KindClaude, Title: "Fix it", Dir: "/p/app"}, "app", agentstate.Status{State: agentstate.Waiting, Detail: "Bash"}, "",
 			Notice{Subject{Session: "1"}, "app · Fix it", "Claude Code waits: Bash", true}},
-		{feed.Session{Info: session.Info{ID: "2", Kind: session.KindPi, Name: "mine", Title: "π", Dir: "/home/me/Downloads", Status: status(agentstate.Waiting, "", 0)}},
+		{session.Info{ID: "2", Kind: session.KindPi, Name: "mine", Title: "π", Dir: "/home/me/Downloads"}, "", agentstate.Status{State: agentstate.Waiting}, "",
 			Notice{Subject{Session: "2"}, "Downloads · mine", "pi waits", true}},
-		{feed.Session{Info: session.Info{ID: "3", Kind: session.KindClaude, Dir: "/p/app", Status: status(agentstate.Idle, "", 2)}, Project: "app"},
+		{session.Info{ID: "3", Kind: session.KindClaude, Dir: "/p/app"}, "app", agentstate.Status{State: agentstate.Idle, Background: 2}, "",
 			Notice{Subject{Session: "3"}, "app", "Claude Code ended its turn, 2 in the background", false}},
-		{feed.Session{Info: session.Info{ID: "4", Kind: session.KindPi, Dir: "/p/app", Status: status(agentstate.Idle, "", 0)}, Project: "app"},
+		{session.Info{ID: "4", Kind: session.KindPi, Dir: "/p/app"}, "app", agentstate.Status{State: agentstate.Idle}, "",
 			Notice{Subject{Session: "4"}, "app", "pi ended its turn", false}},
+		{session.Info{ID: "5", Kind: session.KindClaude, Dir: "/p/app"}, "app", agentstate.Status{State: agentstate.Idle, Background: 1}, "Shall I merge it?",
+			Notice{Subject{Session: "5"}, "app", "Claude Code asks: Shall I merge it?", true}},
 	} {
-		if got := noticeOf(c.s); !reflect.DeepEqual(got, c.want) {
+		if got := noticeOf(feed.Session{Info: withState(c.s, c.status, c.question), Project: c.project}, c.want.Urgent); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("got %+v, want %+v", got, c.want)
 		}
 	}

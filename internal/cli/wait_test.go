@@ -11,7 +11,8 @@ import (
 
 // TestWaitIdle: wait returns at the first idle state with no background
 // task, and fails for a missing session, a program that is no agent and a
-// timeout.
+// timeout. What the Operator is shown of the agent, here a question in its last
+// text, does not count.
 func TestWaitIdle(t *testing.T) {
 	states := []agentstate.Status{{State: agentstate.Working}, {State: agentstate.Idle, Background: 1}, {State: agentstate.Waiting}, {State: agentstate.Idle}}
 	clock := time.Unix(0, 0)
@@ -21,7 +22,7 @@ func TestWaitIdle(t *testing.T) {
 	list := func() ([]session.Info, error) {
 		st := states[min(asked, len(states)-1)]
 		asked++
-		return []session.Info{{ID: "other"}, {ID: "s1", Status: &st}}, nil
+		return []session.Info{{ID: "other"}, {ID: "s1", Status: &st, Shown: &agentstate.Shown{State: agentstate.Waiting, Question: "Merge it?"}}}, nil
 	}
 	if err := waitIdle(list, "s1", time.Minute, now, sleep); err != nil || asked != 4 {
 		t.Fatalf("waitIdle: %v after %d answers; want nil after 4", err, asked)

@@ -44,9 +44,10 @@ func TestPrintOverview(t *testing.T) {
 				},
 				Deferred: []kalfa.Deferred{{ID: "later", Created: "2026-11-12", Summary: "Do it later"}},
 				Sessions: []overview.Session{
-					{ID: "a1", Kind: session.KindClaude, Status: &agentstate.Status{State: agentstate.Waiting, Since: now.Add(-3 * time.Minute), Detail: "Bash"}},
-					{ID: "b2", Kind: session.KindClaude, Status: &agentstate.Status{State: agentstate.Idle, Since: now.Add(-2 * time.Hour), Background: 2}},
+					{ID: "a1", Kind: session.KindClaude, Shown: &agentstate.Shown{State: agentstate.Waiting, Since: now.Add(-3 * time.Minute), Detail: "Bash"}},
+					{ID: "b2", Kind: session.KindClaude, Shown: &agentstate.Shown{State: agentstate.Working, Since: now.Add(-2 * time.Hour), Background: 2}},
 					{ID: "c3", Kind: session.KindShell},
+					{ID: "c4", Kind: session.KindClaude, Shown: &agentstate.Shown{State: agentstate.Waiting, Since: now.Add(-time.Minute), Question: "Merge it?", Background: 1}},
 				},
 				Reading: overview.Reading{Errors: []string{"kalfa task list: no"}, Problems: []string{"p.md: not valid:\nstatus"}},
 			},
@@ -54,7 +55,7 @@ func TestPrintOverview(t *testing.T) {
 			{Name: "broken", Dir: "/src/broken", Reading: overview.Reading{Errors: []string{"git failed"}}},
 			{Name: "silent", Dir: "/src/silent"},
 		},
-		Folders:  []overview.Session{{ID: "d4", Kind: session.KindPi, Status: &agentstate.Status{State: agentstate.Waiting, Since: now.Add(-30 * time.Second), Detail: "Tea?"}}},
+		Folders:  []overview.Session{{ID: "d4", Kind: session.KindPi, Shown: &agentstate.Shown{State: agentstate.Waiting, Since: now.Add(-30 * time.Second), Detail: "Tea?"}}},
 		Personal: overview.Personal{Deferred: []kalfa.Deferred{{ID: "quiz", Created: "2026-11-12", Summary: "Quiz"}}},
 		Agents: overview.Agents{
 			Agents: []overview.Agent{
@@ -67,6 +68,7 @@ func TestPrintOverview(t *testing.T) {
 	}
 	want := `waiting for you
   app  a1 claude waiting 3m: Bash
+  app  c4 claude waiting 1m, asks: Merge it?, 1 background task
   folders  d4 pi waiting 30s: Tea?
   thread  r-2 work → infra (hop 4): kalfa request release r-2
 
@@ -79,8 +81,9 @@ agents
 
 app
   session   a1 claude waiting 3m: Bash
-  session   b2 claude idle 2h, 2 background tasks
+  session   b2 claude working 2h, 2 background tasks
   session   c3 shell
+  session   c4 claude waiting 1m, asks: Merge it?, 1 background task
   task      main-task (main, sessions a1 b2): Goal of main-task
             next: the next step
   task      side (feat/side, in app-side): Goal of side

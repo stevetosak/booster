@@ -87,7 +87,7 @@ func waitingLines(v overview.View, now time.Time) []string {
 	var lines []string
 	add := func(where string, sessions []overview.Session) {
 		for _, s := range sessions {
-			if s.Status != nil && s.Status.State == agentstate.Waiting {
+			if s.Shown != nil && s.Shown.State == agentstate.Waiting {
 				lines = append(lines, where+"  "+sessionLine(s, now))
 			}
 		}
@@ -158,17 +158,21 @@ func sessionLines(sessions []overview.Session, now time.Time) []string {
 
 func sessionLine(s overview.Session, now time.Time) string {
 	line := s.ID + " " + string(s.Kind)
-	if s.Status != nil {
-		line += " " + statusText(*s.Status, now)
+	if s.Shown != nil {
+		line += " " + shownText(*s.Shown, now)
 	}
 	return line
 }
 
-// statusText says what an agent does, since when, and why.
-func statusText(s agentstate.Status, now time.Time) string {
+// shownText says what an agent does, since when, and why, as the window shows
+// it.
+func shownText(s agentstate.Shown, now time.Time) string {
 	text := string(s.State) + " " + age(now.Sub(s.Since))
-	if s.Detail != "" {
+	switch {
+	case s.Detail != "":
 		text += ": " + s.Detail
+	case s.Question != "":
+		text += ", asks: " + s.Question
 	}
 	switch {
 	case s.Background == 1:

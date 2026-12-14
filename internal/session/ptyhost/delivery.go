@@ -308,6 +308,9 @@ func (s *ptySession) typePrompt(text string, submit bool) error {
 	if !submit {
 		s.input.typed(paste, before, time.Now())
 	}
+	if submit {
+		s.agent.Typed()
+	}
 	if err := s.typePaste(paste, submit); err != nil {
 		return err
 	}
@@ -400,6 +403,14 @@ func (d *delivery) drop() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.waiting, d.failing = d.waiting[1:], false
+}
+
+// closes reports whether a close waits in the line, so the session ends by
+// itself.
+func (d *delivery) closes() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return slices.ContainsFunc(d.waiting, func(p waitingPrompt) bool { return p.close })
 }
 
 // dropCloses takes the closes off the line; the prompts in it stay.
