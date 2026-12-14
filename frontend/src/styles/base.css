@@ -24,9 +24,11 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 1.75; flex: none; }
 .num { font-variant-numeric: tabular-nums; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* An agent's state, in the shape of the state, the same wherever it shows. */
+/* An agent's state, in the shape of the state, the same wherever it shows. The mark of a working one breathes
+   in steps: WebKitGTK draws the whole window for each change of it, and a smooth one changes with each refresh
+   of the screen, 144 times a second on some. */
 .state { flex: none; width: 8px; height: 8px; border-radius: 50%; }
-.state.working { background: var(--color-working); animation: breathe 1.6s var(--ease-out) infinite; }
+.state.working { background: var(--color-working); animation: breathe 1.6s steps(2) infinite; }
 .state.waiting { width: 10px; height: 10px; background: var(--color-waiting); box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-waiting) 30%, transparent); }
 .state.idle, .state.starting { background: var(--color-idle); }
 .state.none { background: none; }

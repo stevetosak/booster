@@ -48,7 +48,7 @@
 .board-card.landed { animation: board-land 1.4s var(--ease-out); }
 @keyframes board-land { from { background: var(--color-accent-soft); box-shadow: inset 0 0 0 1px var(--color-accent); } }
 /* Where the Board stands, and on its cards anywhere, the marks of a state stand still, those of the tree and
-   of the status bar too: one dot that breathes has WebKitGTK draw the whole window 33 times a second. */
+   of the status bar too: the page at rest is drawn only when an age on it changes. */
 :is(.on-board, .board-sheet, .cards-tool) .state.working { animation: none; }
 
 .board-top { display: flex; align-items: flex-start; gap: var(--space-xs); min-width: 0; }

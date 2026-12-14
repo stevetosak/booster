@@ -908,8 +908,8 @@ marks the card that the session on the screen works on.
 The page at rest is drawn again only when an age on it changes, once a minute at
 most, and a change of one session draws one card. The marks of the working agents
 therefore stand still while the Board shows, also those in the tree and in the
-status bar: one dot that breathes has the whole window drawn 33 times a second,
-and the Board may stay open all day. Rejected: in Inbox a group per Project
+status bar: each change of a dot has the whole window drawn, and the Board may
+stay open all day. Rejected: in Inbox a group per Project
 (most cards can be of one) and one by age (it only hides), lanes per Project
 (they hide For you in a narrow window), a card in a popup or in a side panel (both
 cover columns), and a list of the closed cards that hides what is older than some
@@ -988,21 +988,23 @@ on the rail, the Overview, Search and the status bar.
 
 | State | Mark | Colour |
 |---|---|---|
-| Working | a dot that breathes slowly | sky cyan, hue 215 |
+| Working | a dot that breathes slowly, in steps | sky cyan, hue 215 |
 | Waiting for the Operator | a larger dot with a halo | amber, hue 78 |
 | Idle | a dot | grey |
 | Shell | a ring | grey |
 
 Amber is the one state that asks the Operator to act, so nothing else in the
 window is amber. Working has a calm colour of its own because agents work most
-of the day: in the tosak magenta it would sit on many rows at once and look
-like the current place. Magenta marks only where the Operator is (the ring in
-the tree, the pressed room, the selected tab, the focus) and the one primary
-action of a panel. Ctrl+Shift+J goes to the next waiting agent from anywhere,
-and the core's notifications cover the window when it is closed or not in
-focus. The notification of a result asks the desktop to keep it (`resident`),
-since GNOME Shell takes the others away as soon as any window of booster gets
-the focus.
+of the day: in the tosak magenta it would sit on many rows at once and look like
+the current place. Its dot changes in steps, every 0.4 seconds, since WebKitGTK
+draws the whole window for each of them: a smooth one had it drawn at every
+refresh of the screen, which cost more than all the rest of booster. Magenta
+marks only where the Operator is (the ring in the tree, the pressed room, the
+selected tab, the focus) and the one primary action of a panel. Ctrl+Shift+J
+goes to the next waiting agent from anywhere, and the core's notifications cover
+the window when it is closed or not in focus. The notification of a result asks
+the desktop to keep it (`resident`), since GNOME Shell takes the others away as
+soon as any window of booster gets the focus.
 
 ## Project marks
 
