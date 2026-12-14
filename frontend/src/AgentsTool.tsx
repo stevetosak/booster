@@ -1,8 +1,8 @@
-import { ArrowRight, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FolderGit2, Inbox, RotateCw } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CloudDownload, FolderGit2, Inbox, RotateCw } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { clockOf } from "./activity";
 import { useToday } from "./clock";
-import type { AgentsTree, Core, FinishedSession, Session, TreeRepository, WaitingResult } from "./core";
+import type { AgentsTree, Core, FinishedSession, Session, TreeAgent, TreeRepository, WaitingResult } from "./core";
 import { FinishedMark } from "./FinishedMark";
 import { keepFocus, takeKey } from "./input";
 import { sessionState, tabTitle } from "./model";
@@ -15,7 +15,7 @@ import { newIn, newOf, type Results } from "./results";
 import { Skeleton } from "./Skeleton";
 import { ViewFrame, type FrameOf } from "./Slots";
 import { StateMark } from "./StateMark";
-import { footOf, isHeld, projectOfAgent, repositoryName, rowsOf, type Count, type ThreadLine, type TreeBranch, type TreeGroup, type TreeRow, type TreeView } from "./tree";
+import { footOf, isHeld, noMain, onlyRepository, projectOfAgent, repositoryName, rowsOf, type Count, type NoMain, type ThreadLine, type TreeBranch, type TreeGroup, type TreeRow, type TreeView } from "./tree";
 import { TreeCard, type CardOf } from "./TreeCard";
 import { useHoverCard } from "./useHoverCard";
 import { heldOf } from "./waiting";
@@ -78,15 +78,17 @@ interface Props extends PlaceRowsProps, OfferLineProps {
 
 /**
  * The Agents tree: a group per kalfa Agent, whose header is its main session,
- * or starts one when the Agent has none. The mark of the Agent's Project stands
- * in the header, and gives its place to the arrow that folds the group.
+ * or starts one when the Agent has none; with no session at all the Agent is
+ * that one line. The mark of the Agent's Project stands in the header, and gives
+ * its place to the arrow that folds the group, where there is something to fold.
+ * At the header's end is the way to the Agent's one repository.
  * The spine runs from there through the sessions it started; each orchestrator
  * with its workers and the threads it sent, each thread the Agent received and
  * the Operator's own sessions branch off at their heading.
- * A group ends with the Agent's repositories, and the tree with Folders. A
- * repository that is no Project here leads to its offer, as does the header of
- * an Agent whose store is one: no session can start in it. What
- * a row does not say is in its card, on hover and on focus. A click leaves the
+ * A group ends with the Agent's repositories when they are several, and the
+ * tree with Folders. A repository that is no Project here leads to its offer, as
+ * does the header of an Agent whose store is one: no session can start in it.
+ * What a row does not say is in its card, on hover and on focus. A click leaves the
  * keys where they are, and a right click opens the session's menu. A session
  * that finished its work keeps its row after it ended: a click on it goes to
  * the session that got its result, and Delete takes it away.
@@ -116,10 +118,13 @@ export function AgentsTool(p: Props) {
 
   const onKeyDown = (ev: KeyboardEvent) => {
     if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return;
-    const at = (ev.target as HTMLElement).closest<HTMLElement>("[data-nav]");
+    const target = ev.target as HTMLElement;
+    const header = target.closest(".gh")?.querySelector<HTMLElement>("[data-group]");
+    const at = target.closest<HTMLElement>("[data-nav]") ?? header; // the repository in a header is on the header's line
     const all = [...(root.current?.querySelectorAll<HTMLElement>("[data-nav]:not(:disabled)") ?? [])]; // a repository that is no Project takes no keys
     const go = (i: number) => all[Math.max(0, Math.min(i, all.length - 1))]?.focus();
     const group = at?.dataset.group;
+    const open = at?.getAttribute("aria-expanded"); // none where there is nothing to fold
     switch (ev.key) {
       case "ArrowDown":
         go(all.indexOf(at!) + 1);
@@ -134,11 +139,14 @@ export function AgentsTool(p: Props) {
         go(all.length - 1);
         break;
       case "ArrowLeft":
-        if (group) fold(group, true);
-        else at?.closest(".ag-group")?.querySelector<HTMLElement>("[data-group]")?.focus(); // from a row to its header
+        if (header && target !== header) header.focus();
+        else if (group) {
+          if (open === "true") fold(group, true);
+        } else at?.closest(".ag-group")?.querySelector<HTMLElement>("[data-group]")?.focus(); // from a row to its header
         break;
       case "ArrowRight":
-        if (group) fold(group, false);
+        if (group && open === "false") fold(group, false);
+        else if (target === header) header.closest(".gh")?.querySelector<HTMLElement>(".grepo")?.focus();
         break;
       case "Delete": {
         const finished = at?.dataset.finished;
@@ -157,6 +165,10 @@ export function AgentsTool(p: Props) {
     takeKey(ev);
   };
 
+  const ways: RepositoryWays = { offers: p.offers, onOpen: p.onRepository, onOffer: p.onOffer };
+  const isOffered = (key: string | undefined) => p.offers.some((o) => o.key === key);
+  const none = (agent: TreeAgent) => noMain(agent, { offered: isOffered(agent.store), starts: p.opening.has(agent.name) });
+
   /** What the card of a row says; none once its session is gone. */
   const cardOf = (key: string): CardOf | null => {
     const [kind, id] = [key.slice(0, 1), key.slice(2)];
@@ -168,6 +180,10 @@ export function AgentsTool(p: Props) {
       return { thread, row: session && { session, node: { id: session.id, role: session.kalfaRole, started: [] }, end: "", done: false } };
     }
     const groups = view?.groups ?? [];
+    if (kind === "a") {
+      const g = groups.find((g) => g.agent.name === id && !g.main);
+      return g ? { agent: g.agent, none: none(g.agent) } : null;
+    }
     const agent = groups.find((g) => g.main?.session.id === id);
     const row = agent?.main ?? [...groups.flatMap((g) => [...g.line, ...g.branches.flatMap(rowsOf)]), ...(view?.folders.rows ?? [])].find((r) => r.session.id === id);
     return row ? { agent: agent?.agent, row } : null;
@@ -303,8 +319,13 @@ export function AgentsTool(p: Props) {
     );
   };
 
-  const header = (group: string, name: string, open: boolean, count: Count | null, waiting: Results | null, main: { mark: ReactNode; title: ReactNode } | null, button: { project?: string; card?: string; here?: boolean; session?: string; tip?: string; field?: ReactNode; onClick(): void }) => (
-    <div className={words("gh", !main && "single", button.here && "here")} onContextMenu={menu(button.session)}>
+  /** The header of a group: open is null where there is nothing to fold, and main is its second line. */
+  const header = (
+    { group, name, open, count, waiting = null, main }: { group: string; name: string; open: boolean | null; count: Count | null; waiting?: Results | null; main?: { mark: ReactNode; title: ReactNode } },
+    button: { project?: string; card?: string; here?: boolean; session?: string; none?: NoMain; field?: ReactNode; onClick(): void },
+    repository?: TreeRepository,
+  ) => (
+    <div className={words("gh", !main && "single", button.none && "quiet", button.here && "here")} onContextMenu={menu(button.session)}>
       <button
         type="button"
         className="to-main"
@@ -312,16 +333,17 @@ export function AgentsTool(p: Props) {
         data-group={group}
         data-card={button.card}
         aria-current={button.here ?? false}
-        aria-expanded={open}
-        title={button.tip}
+        aria-expanded={open ?? undefined}
         aria-describedby={button.card && card.at?.key === button.card ? cardId : undefined}
         onClick={button.onClick}
       >
         <ProjectMark project={button.project} named={button.project === name} />
         <span className="gname">{name}</span>
-        {(waiting || count) && (
+        {button.none && <span className="visually-hidden">{button.none.says}</span>}
+        {(waiting || count || button.none?.word) && (
           <span className="gside">
             <ResultMark of={waiting} />
+            {button.none?.word && <span className="gsum">{button.none.word}</span>}
             {count && <span className={count.kind === "waits" ? "gwaits" : "gsum"}>{count.text}</span>}
           </span>
         )}
@@ -329,52 +351,66 @@ export function AgentsTool(p: Props) {
         {!button.field && main?.title}
       </button>
       {button.field && <div className="gfield">{button.field}</div>}
-      <button type="button" className="gfold" tabIndex={-1} title={`${open ? "Fold" : "Open"} ${name}`} onClick={() => fold(group)}>
-        {open ? <ChevronDown /> : <ChevronRight />}
-        <span className="visually-hidden">{`${open ? "Fold" : "Open"} ${name}`}</span>
-      </button>
+      {open !== null && (
+        <button type="button" className="gfold" tabIndex={-1} title={`${open ? "Fold" : "Open"} ${name}`} onClick={() => fold(group)}>
+          {open ? <ChevronDown /> : <ChevronRight />}
+          <span className="visually-hidden">{`${open ? "Fold" : "Open"} ${name}`}</span>
+        </button>
+      )}
+      {repository && <RepositoryWay to={repository} inHeader {...ways} />}
     </div>
   );
 
   const group = (g: TreeGroup): ReactNode => {
     const { agent, main, line, branches } = g;
-    const open = !folded.has(agent.name);
-    const stations = line.length + branches.length;
-    const starts = !main && p.opening.has(agent.name);
-    const offered = !main && p.offers.some((o) => o.key === agent.store) ? agent.store : undefined;
-    const none = !agent.store ? "no store, so no main session" : offered ? "its repository is not here" : starts ? "its main session starts" : "no main session runs";
+    const runs = line.length + branches.length > 0;
+    const only = onlyRepository(agent);
+    const foot = agent.repositories.length > 1;
+    const open = runs || foot ? !folded.has(agent.name) : null;
+    const quiet = !main && !runs;
+    const start = () => {
+      if (!agent.store) {
+        if (open !== null) fold(agent.name);
+      } else if (isOffered(agent.store)) p.onOffer(agent.store);
+      else p.onOpenAgent(agent.name);
+    };
     return (
-      <section key={agent.name} className={words("ag-group", open ? "open" : "folded", stations === 0 && "bare")} aria-label={`The Agent ${agent.name}`}>
+      <section key={agent.name} className={words("ag-group", open !== null && (open ? "open" : "folded"), !runs && "bare")} aria-label={`The Agent ${agent.name}`}>
         {header(
-          agent.name,
-          agent.name,
-          open,
-          g.count,
-          newOf(results, agent.name),
           {
-            mark: main ? <StateMark state={sessionState(main.session)} bare /> : <span className="state off" />,
-            title: (
-              <span className={main ? "gtopic" : "gtopic off"}>
-                <span className="name">{main ? tabTitle(main.session) : none}</span>
-                {main && isStuck(main.session) && stuck}
-              </span>
-            ),
+            group: agent.name,
+            name: agent.name,
+            open,
+            count: g.count,
+            waiting: newOf(results, agent.name),
+            main: quiet
+              ? undefined
+              : {
+                  mark: main ? <StateMark state={sessionState(main.session)} bare /> : <span className="state off" />,
+                  title: (
+                    <span className={main ? "gtopic" : "gtopic off"}>
+                      <span className="name">{main ? tabTitle(main.session) : none(agent).says}</span>
+                      {main && isStuck(main.session) && stuck}
+                    </span>
+                  ),
+                },
           },
           {
             project: projectOfAgent(agent),
-            card: main && `s:${main.session.id}`,
+            card: main ? `s:${main.session.id}` : `a:${agent.name}`,
             here: !!main && main.session.id === current,
             session: main?.session.id,
-            tip: offered ? `Add or clone ${offered}` : !main && agent.store && !starts ? `Start ${agent.name}'s main session` : undefined,
+            none: quiet ? none(agent) : undefined,
             field: main && main.session.id === renaming && field(main.session),
-            onClick: () => (main ? p.onSession(main.session.id) : offered ? p.onOffer(offered) : agent.store ? p.onOpenAgent(agent.name) : fold(agent.name)),
+            onClick: main ? () => p.onSession(main.session.id) : start,
           },
+          only,
         )}
         {open && (
           <div className="grows">
             {line.map((r, i) => row(r, "spine", branches.length === 0 && i === line.length - 1))}
             {branches.map((b, i) => branch(b, i === branches.length - 1))}
-            {agent.repositories.length > 0 && <Repositories list={agent.repositories} offers={p.offers} onOpen={p.onRepository} onOffer={p.onOffer} />}
+            {foot && <Repositories list={agent.repositories} {...ways} />}
           </div>
         )}
       </section>
@@ -385,7 +421,7 @@ export function AgentsTool(p: Props) {
   const folders = ({ folders: { rows, count } }: TreeView): ReactNode =>
     rows.length > 0 && (
       <section className={words("ag-group folders", folded.has(foldersGroup) ? "folded" : "open")} aria-label="Folders: the sessions that no Agent owns">
-        {header(foldersGroup, "Folders", !folded.has(foldersGroup), count, null, null, { onClick: () => fold(foldersGroup) })}
+        {header({ group: foldersGroup, name: "Folders", open: !folded.has(foldersGroup), count }, { onClick: () => fold(foldersGroup) })}
         {!folded.has(foldersGroup) && <div className="grows">{rows.map((r) => row(r, "spine", false))}</div>}
       </section>
     );
@@ -458,30 +494,42 @@ function ResultMark({ of }: { of: Results | null }) {
   );
 }
 
-/** The repositories of an Agent on one line, each a way into the code room, or to its offer when it is no Project here. */
-function Repositories({ list, offers, onOpen, onOffer }: OfferLineProps & { list: TreeRepository[]; onOpen(project: string): void }) {
+interface RepositoryWays extends OfferLineProps {
+  /** Opens a Project in the code room. */
+  onOpen(project: string): void;
+}
+
+/** A repository as a way into the code room, or to its offer when it is no Project here: by its name, or in a header by a mark. */
+function RepositoryWay({ to, inHeader = false, offers, onOpen, onOffer }: RepositoryWays & { to: TreeRepository; inHeader?: boolean }) {
+  const offered = !to.project && offers.some((o) => o.key === to.key);
+  const says = to.project ? `Open ${to.project} in the code room` : offered ? `${to.key} is not here: add or clone it` : `${to.key} is not a Project in booster`;
+  const Mark = offered ? CloudDownload : FolderGit2;
+  return (
+    <button
+      className={words(inHeader ? "grepo" : "rp", offered && "offered")}
+      type="button"
+      data-nav={inHeader ? undefined : true}
+      disabled={!to.project && !offered}
+      title={says}
+      aria-label={inHeader ? says : undefined}
+      onClick={() => (to.project ? onOpen(to.project) : onOffer(to.key))}
+    >
+      {inHeader ? <Mark /> : repositoryName(to)}
+    </button>
+  );
+}
+
+/** The repositories of an Agent that has several, on one line. */
+function Repositories({ list, ...ways }: RepositoryWays & { list: TreeRepository[] }) {
   const [all, setAll] = useState(false);
   const { named, more } = footOf(list, all);
   return (
     <div className="grepos">
       <FolderGit2 />
       <span className="rps">
-        {named.map((r) => {
-          const offered = !r.project && offers.some((o) => o.key === r.key);
-          return (
-            <button
-              key={r.key}
-              className={offered ? "rp offered" : "rp"}
-              type="button"
-              data-nav
-              disabled={!r.project && !offered}
-              title={r.project ? `Open ${r.project} in the code room` : offered ? `${r.key} is not here: add or clone it` : `${r.key} is not a Project in booster`}
-              onClick={() => (r.project ? onOpen(r.project) : onOffer(r.key))}
-            >
-              {repositoryName(r)}
-            </button>
-          );
-        })}
+        {named.map((r) => (
+          <RepositoryWay key={r.key} to={r} {...ways} />
+        ))}
         {more > 0 && (
           <button className="rp" type="button" data-nav title={list.slice(named.length).map(repositoryName).join(", ")} onClick={() => setAll(true)}>
             {more} more

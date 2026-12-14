@@ -7,12 +7,14 @@ import { Meter } from "./Meter";
 import { kindNames, sessionState, shortDir, tabTitle } from "./model";
 import { broughtBy, resultsIn } from "./results";
 import { StateMark } from "./StateMark";
-import { ageOf, changesText, nowOf, receiverOf, repositoryName, starterOf, subagentLines, taskText, threadText, tokensText, type Starter, type TreeRow } from "./tree";
+import { ageOf, changesText, nowOf, receiverOf, repositoryName, starterOf, subagentLines, taskText, threadText, tokensText, type NoMain, type Starter, type TreeRow } from "./tree";
 import { heldOf } from "./waiting";
 
-/** What a card is of: a session, with its Agent when it is the main one, or a thread with the session on it. */
+/** What a card is of: a session, with its Agent when it is the main one, an Agent with no main session, or a thread with the session on it. */
 export interface CardOf {
   agent?: TreeAgent;
+  /** Why the Agent has no main session. */
+  none?: NoMain;
   thread?: TreeThread;
   row?: TreeRow;
 }
@@ -52,12 +54,18 @@ export function TreeCard({ id, of, at, core, tree, live, results, home }: Props)
     el.style.top = `${Math.max(gap, Math.min(at.getBoundingClientRect().top, window.innerHeight - el.offsetHeight - gap))}px`;
   });
 
-  const { agent, thread, row } = of;
+  const { agent, none, thread, row } = of;
   return (
     <div className="tree-card" id={id} role="tooltip" ref={card}>
-      {thread ? <ThreadHead thread={thread} /> : row && <SessionHead agent={agent} row={row} />}
+      {thread ? <ThreadHead thread={thread} /> : row ? <SessionHead agent={agent} row={row} /> : agent && <AgentHead agent={agent} />}
       <dl>
         {thread && <ThreadFacts thread={thread} now={now} />}
+        {none && (
+          <Fact name="Main">
+            {none.says}
+            {none.click && <i>; {none.click}</i>}
+          </Fact>
+        )}
         {agent && (
           <Fact name="Owns">
             {agent.repositories.map(repositoryName).join(", ") || "no repository"}
@@ -77,6 +85,17 @@ function SessionHead({ agent, row }: { agent?: TreeAgent; row: TreeRow }) {
       {row.finished ? <FinishedMark /> : <StateMark state={sessionState(row.session)} bare />}
       <strong>{tabTitle(row.session)}</strong>
       <span>{agent ? `${agent.name}, main` : (row.node.role ?? (row.session.kalfaAgent ? "yours" : kindNames[row.session.kind]))}</span>
+    </header>
+  );
+}
+
+/** Of an Agent with no main session. */
+function AgentHead({ agent }: { agent: TreeAgent }) {
+  return (
+    <header>
+      <span className="state off" />
+      <strong>{agent.name}</strong>
+      <span>Agent</span>
     </header>
   );
 }
