@@ -170,9 +170,9 @@ func (n *Namer) Run(ctx context.Context, views <-chan feed.View) {
 		sessions := n.opts.Sessions()
 		names := n.opts.WorkNames(sessions, projects)
 		n.give(sessions, names)
-		if s, q, ok := n.next(sessions, names, projects); ok {
+		if id, q, ok := n.next(sessions, names, projects); ok {
 			runs.Go(func() {
-				n.name(ctx, s, q)
+				n.name(ctx, id, q)
 				n.mu.Lock()
 				n.running = false
 				n.mu.Unlock()
