@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -86,6 +87,7 @@ type ClaudeHook struct {
 	MCPServer    string `json:"mcp_server_name"`
 	Subagent     string `json:"agent_id"` // set when the event is a subagent's
 	SubagentType string `json:"agent_type"`
+	LastText     string `json:"last_assistant_message"` // Stop
 	// Background is every background task that runs when a turn ends; nil when
 	// Claude Code does not say.
 	Background []struct {
@@ -93,6 +95,7 @@ type ClaudeHook struct {
 		Type        string `json:"type"`
 		Description string `json:"description"`
 		AgentType   string `json:"agent_type"`
+		Command     string `json:"command"` // of a program: a shell or a monitor
 	} `json:"background_tasks"`
 	// Input and Response are a tool's; their shape is the tool's own.
 	Input    json.RawMessage `json:"tool_input"`
@@ -106,6 +109,11 @@ const (
 	// background task ended.
 	notification = "<task-notification>"
 )
+
+// givenPrompt is how a prompt begins that nobody typed: Claude Code gives a
+// session what a background task or another session has to say in a tag whose
+// name has a dash.
+var givenPrompt = regexp.MustCompile(`^\s*<[a-z]+(-[a-z]+)+[ >]`)
 
 // ReadClaudeHook reads the input of one of Claude Code's hooks.
 func ReadClaudeHook(input io.Reader) (h ClaudeHook, err error) {
@@ -126,7 +134,7 @@ func (h ClaudeHook) State() (r agentstate.Report, ok bool) {
 			r.Event = agentstate.Renewed
 		}
 	case "UserPromptSubmit":
-		r = agentstate.Report{Event: agentstate.Prompted, Woken: strings.HasPrefix(strings.TrimSpace(h.Prompt), notification)}
+		r = agentstate.Report{Event: agentstate.Prompted, Woken: strings.HasPrefix(strings.TrimSpace(h.Prompt), notification), Untyped: givenPrompt.MatchString(h.Prompt)}
 	case "PermissionRequest":
 		r = agentstate.Report{Event: agentstate.Asked, Detail: h.Tool}
 	case "Elicitation":
@@ -137,10 +145,16 @@ func (h ClaudeHook) State() (r agentstate.Report, ok bool) {
 	case "ElicitationResult":
 		r = agentstate.Report{Event: agentstate.Answered}
 	case "Stop", "StopFailure":
-		r = agentstate.Report{Event: agentstate.Finished, Background: len(h.Background)}
+		r = agentstate.Report{Event: agentstate.Finished, Text: h.LastText, Background: len(h.Background)}
+		if h.Event == "StopFailure" {
+			r.Text = "" // a fault of the program's, and no word of the agent's
+		}
 		for _, task := range h.Background {
 			if task.Type == backgroundAgent {
 				r.Subagents = true
+			}
+			if task.Command != "" {
+				r.Programs++
 			}
 		}
 	default:

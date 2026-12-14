@@ -41,7 +41,7 @@ export function CloseDialog({ session, shell, commands, onClose, onDismiss }: Cl
         <>
           <h3>End “{tabTitle(session)}”?</h3>
           <p>
-            {kindNames[session.kind]} is {statusText(session.status)}.
+            {kindNames[session.kind]} is {statusText(session)}.
           </p>
           {session.waiting && <p>{session.waiting.count === 1 ? "The prompt that waits in it is" : `The ${session.waiting.count} prompts that wait in it are`} not delivered then.</p>}
         </>
@@ -199,7 +199,7 @@ export function SendDialog({ what, to, text, sessions, home, verb, onSend, onNew
           <li key={s.id} className={i === at ? "selected" : ""} onMouseEnter={() => setAt(i)} onClick={() => choose(i)}>
             <StateMark state={sessionState(s)} />
             <span className="name">{tabTitle(s)}</span>
-            <span className="muted">{statusText(s.status)}</span>
+            <span className="muted">{statusText(s)}</span>
             <span className="path">
               <bdi>{shortDir(s.worktree ?? s.dir, home)}</bdi>
             </span>

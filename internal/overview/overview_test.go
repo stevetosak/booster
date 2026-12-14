@@ -281,20 +281,20 @@ func TestAnOpenTaskNamesItsWorktreeAndSessions(t *testing.T) {
 }
 
 func TestSessionsByPlace(t *testing.T) {
-	waiting := &agentstate.Status{State: agentstate.Waiting, Detail: "Bash"}
+	waiting, shown := &agentstate.Status{State: agentstate.Waiting, Detail: "Bash"}, &agentstate.Shown{State: agentstate.Waiting, Detail: "Bash"}
 	w := newWorld(
 		detail("app", project.Worktree{Dir: "/src/app", Branch: "main"}, project.Worktree{Dir: "/src/app-side", Branch: "side"}),
 		detail("lib", project.Worktree{Dir: "/src/app/vendor/lib", Branch: "main"}),
 	)
 	w.sessions = []session.Info{
 		{ID: "side", Kind: session.KindPi, Dir: "/src/app-side"},
-		{ID: "main", Kind: session.KindClaude, Dir: "/src/app", Status: waiting},
+		{ID: "main", Kind: session.KindClaude, Dir: "/src/app", Status: waiting, Shown: shown},
 		{ID: "lib", Kind: session.KindShell, Dir: "/src/app/vendor/lib"}, // another Project's worktree, inside app's
 		{ID: "home", Kind: session.KindShell, Dir: "/home/op"},
 	}
 	v := w.view(t, false)
 	want := [][]Session{
-		{{ID: "main", Kind: session.KindClaude, Dir: "/src/app", Status: waiting}, {ID: "side", Kind: session.KindPi, Dir: "/src/app-side"}},
+		{{ID: "main", Kind: session.KindClaude, Dir: "/src/app", Status: waiting, Shown: shown}, {ID: "side", Kind: session.KindPi, Dir: "/src/app-side"}},
 		{{ID: "lib", Kind: session.KindShell, Dir: "/src/app/vendor/lib"}},
 		{{ID: "home", Kind: session.KindShell, Dir: "/home/op"}},
 	}

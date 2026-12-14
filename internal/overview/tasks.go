@@ -390,9 +390,10 @@ func (o *Overview) Tasks(sessions []session.Info, projects []project.Detail) Tas
 	return t
 }
 
-// Waits says that a session's agent asks the Operator.
+// Waits says that a session's agent asks the Operator, its program or its last
+// text.
 func Waits(s session.Info) bool {
-	return s.Status != nil && s.Status.State == agentstate.Waiting
+	return s.Shown != nil && s.Shown.State == agentstate.Waiting
 }
 
 // Find gives a Task of a Project. ErrNoTask says that there is none; another

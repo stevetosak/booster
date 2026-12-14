@@ -1,7 +1,7 @@
 /** The Overview: what was done, what is under way and what comes next, per Project, worked out from the core's reads of kalfa, the Agents tree and the feed. No DOM, no React. */
 
 import type { AgentsTree, Overview, OverviewDeferred, OverviewPlan, OverviewProject, OverviewTask, Session, TreeNode } from "./core";
-import { strongest, tabTitle, type Group } from "./model";
+import { sessionState, strongest, tabTitle, type Group } from "./model";
 
 /** How many days Done counts, today with them. */
 export const doneDays = 14;
@@ -29,7 +29,7 @@ export interface Done {
 }
 
 /** The agent's mark on a Task; "none" for no agent that works or waits. */
-export type TaskState = "waiting" | "working" | "none";
+export type TaskState = "waiting" | "working" | "background" | "none";
 
 export interface OpenTask {
   task: OverviewTask;
@@ -205,11 +205,11 @@ function nextOf({ progress, next }: OverviewPlan): string {
 
 function openTask(task: OverviewTask, agents: Agents, now: Date): OpenTask {
   const strong = strongest(agents.of.get(task.record) ?? []);
-  const state = strong === "waiting" || strong === "working" ? strong : "none";
+  const state = strong === "idle" ? "none" : strong;
   const touched = new Date(task.updated);
   const still = state === "none" && daysAgo(touched, now) > stillAfter;
   const day = dayOf(touched, now);
-  const when = { waiting: "waits for you", working: "now", none: still ? `still since ${day}` : day === "today" ? `today ${dayTime(task.updated, now)}` : day };
+  const when = { waiting: "waits for you", working: "now", background: "in the background", none: still ? `still since ${day}` : day === "today" ? `today ${dayTime(task.updated, now)}` : day };
   return { task, name: taskName(task), state, still, day, when: when[state], next: firstStep(task.next) };
 }
 
@@ -272,7 +272,7 @@ export function linesOf(row: Row, open: boolean): Line[] {
 }
 
 /** The states in the order that the Operator needs to see them. */
-const byNeed: TaskState[] = ["waiting", "working", "none"];
+const byNeed: TaskState[] = ["waiting", "working", "background", "none"];
 
 /** The strongest mark of some Tasks. */
 const markOf = (tasks: OpenTask[]): TaskState => byNeed.find((s) => tasks.some((t) => t.state === s)) ?? "none";
@@ -394,13 +394,13 @@ export function cardOf(overview: Overview | null, at: CardOf, tree: AgentsTree |
 }
 
 /** What a way to a session says: its title, and that it waits. */
-export const wayText = (s: Session) => `${tabTitle(s)}${s.status?.state === "waiting" ? ", waits for you" : ""}`;
+export const wayText = (s: Session) => `${tabTitle(s)}${sessionState(s) === "waiting" ? ", waits for you" : ""}`;
 
-const order = ["waiting", "working", "starting", "idle"];
+const order = ["waiting", "working", "background", "starting", "idle"];
 
 /** The session that needs the Operator first. */
 function inNeed(sessions: Session[]): Session[] {
-  const rank = (s: Session) => (s.status ? order.indexOf(s.status.state) : order.length);
+  const rank = (s: Session) => (order.includes(sessionState(s)) ? order.indexOf(sessionState(s)) : order.length);
   return [...sessions].sort((a, b) => rank(a) - rank(b));
 }
 

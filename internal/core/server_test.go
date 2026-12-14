@@ -436,6 +436,36 @@ func TestPromptIfReady(t *testing.T) {
 	}
 }
 
+// TestAQuestionThatNeedsNoAnswer: the list has what the agent does and what is
+// shown of it, and only the window can say that a question needs no answer.
+func TestAQuestionThatNeedsNoAnswer(t *testing.T) {
+	p, srv, _ := startCore(t)
+	c := NewClient(p)
+	id := createIn(t, srv, "agent", t.TempDir()).ID
+	path := "/api/sessions/" + id + "/question"
+	if err := c.Report(t.Context(), id, agentstate.Report{Event: agentstate.Finished, Text: "Done.\n\nMerge it?"}); err != nil {
+		t.Fatal(err)
+	}
+	if code := call(t, p, "DELETE", path, nil, nil); code != http.StatusForbidden {
+		t.Errorf("an agent takes its question away: %d, want 403", code)
+	}
+	state := func(shown agentstate.State, question string) {
+		t.Helper()
+		list, err := c.List()
+		if err != nil || len(list) != 1 || list[0].Status.State != agentstate.Idle || list[0].Shown.State != shown || list[0].Shown.Question != question {
+			t.Fatalf("the list: %+v, %v; want an idle agent shown as %s, %q", list, err, shown, question)
+		}
+	}
+	state(agentstate.Waiting, "Merge it?")
+	if code := callAsWindow(t, p, "DELETE", path, nil, nil); code != http.StatusOK {
+		t.Errorf("the window takes it away: %d", code)
+	}
+	state(agentstate.Idle, "")
+	if code := callAsWindow(t, p, "DELETE", path, nil, nil); code != http.StatusConflict {
+		t.Errorf("with no question: %d, want 409", code)
+	}
+}
+
 // TestAPromptThatWaits: the API says that a prompt waits and why, delivers it
 // on the window's word, and refuses that with a clear answer while text that is
 // not sent stands in the input.

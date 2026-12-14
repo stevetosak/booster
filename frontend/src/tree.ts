@@ -2,7 +2,7 @@
 
 import { lastSection, plural } from "./overview";
 import type { AgentsTree, Changes, FinishedSession, PastSession, Session, Subagent, ToolNow, TreeAgent, TreeNode, TreeRepository, TreeTask, TreeThread } from "./core";
-import { baseName, shortDir, tabTitle } from "./model";
+import { baseName, questionIn, sessionState, shortDir, shownOf, stateCounts, tabTitle } from "./model";
 
 /** One session, as a station on its Agent's line. */
 export interface TreeRow {
@@ -69,7 +69,7 @@ export interface TreeView {
   faults: string[];
 }
 
-/** What the agents have done, as their states with their starts: it stays the same while all rest. */
+/** What the agents have done, as their programs' states with their starts: it stays the same while all rest. A background task writes nothing of kalfa's. */
 export function agentMoves(live: readonly Session[]): string {
   return live.map((s) => `${s.id} ${s.status?.state} ${s.status?.since}`).join("\n");
 }
@@ -153,18 +153,14 @@ function placeName(s: Session, store: string | undefined): string {
 }
 
 function isDone(s: Session, node: TreeNode): boolean {
-  const state = s.status?.state;
-  return (node.role === "worker" || node.role === "orchestrator") && node.task?.status === "closed" && state !== "working" && state !== "waiting";
+  return (node.role === "worker" || node.role === "orchestrator") && node.task?.status === "closed" && !["working", "background", "waiting"].includes(sessionState(s));
 }
 
 /** The main session shows its own state in the header, so it counts where it waits or works, and not among the idle ones. */
 function countOf(main: Session | undefined, others: Session[]): Count | null {
-  const all = main ? [main, ...others] : others;
-  const inState = (state: string) => all.filter((s) => s.status?.state === state).length;
-  const waits = inState("waiting");
-  if (waits > 0) return { kind: "waits", text: plural(waits, "waits", "wait") };
-  const working = inState("working");
-  if (working > 0) return { kind: "working", text: `${working} working` };
+  const counts = stateCounts(main ? [main, ...others] : others);
+  if (counts.waiting > 0) return { kind: "waits", text: plural(counts.waiting, "waits", "wait") };
+  if (counts.working > 0) return { kind: "working", text: `${counts.working} working` };
   return others.length > 0 ? { kind: "idle", text: `${others.length} idle` } : null;
 }
 
@@ -235,13 +231,16 @@ export interface Now {
 }
 
 export function nowOf(s: Session, home: string, now: Date): Now {
-  const status = s.status;
+  const status = shownOf(s);
   if (!status) return { words: "nothing reported yet", age: "" };
   const age = (since: string) => {
     const text = ageOf(since, now);
     return text === "now" ? "" : text;
   };
   const tool = s.tool && toolText(s.tool, s.worktree ?? s.dir, home);
+  const asks = questionIn(s);
+  if (asks) return { words: "asks:", text: asks, age: age(status.since) };
+  if (status.background) return { words: `works, ${status.background} in background`, age: age(status.since) };
   switch (status.state) {
     case "waiting":
       // The tool it asks about is the one that the question names.
@@ -252,7 +251,7 @@ export function nowOf(s: Session, home: string, now: Date): Now {
     case "starting":
       return { words: "starts", age: age(status.since) };
     case "idle":
-      return { words: status.background ? `idle, ${status.background} in the background` : "idle", age: age(status.since) };
+      return { words: "idle", age: age(status.since) };
   }
 }
 

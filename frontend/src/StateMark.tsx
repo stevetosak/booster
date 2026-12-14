@@ -1,6 +1,7 @@
 const said: Record<string, string> = {
   waiting: "waits for you",
   working: "works",
+  background: "works in the background",
   starting: "starts",
   idle: "idle",
   shell: "a shell",

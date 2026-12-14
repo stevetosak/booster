@@ -3,13 +3,19 @@
 import { isValidElement, type ReactNode } from "react";
 import type { AgentsTree, AgentStatus, Card, CardClosed, CardJoined, OverviewTask, FinishedSession, PastSession, Project, Session, TreeAgent, TreeNode, TreeOrchestrator, TreeThread, WaitingResult } from "./core";
 
+/** What two states show of an idle agent: "asks" for one whose last text asks "Merge it?", "background" for one that left a task running. */
+const shownStates: Record<string, Pick<Session, "status" | "shown">> = {
+  asks: { status: { state: "idle", since: "" }, shown: { state: "waiting", since: "", question: "Merge it?" } },
+  background: { status: { state: "idle", since: "", background: 1 }, shown: { state: "working", since: "", background: 1 } },
+};
+
 /** An agent's session as "id@project:state"; with no state it has not reported yet. */
 export function session(text: string): Session {
   const [, id, project, state] = /^(\w+)(?:@(\w+))?(?::(\w+))?$/.exec(text)!;
   return {
     id, kind: "claude", dir: "/p/" + (project ?? "x"), title: "", size: { cols: 80, rows: 24 }, started: "",
     ...(project ? { project, worktree: "/p/" + project, branch: "main" } : {}),
-    ...(state ? { status: { state: state as AgentStatus["state"], since: "" } } : {}),
+    ...(state ? (shownStates[state] ?? { status: { state: state as AgentStatus["state"], since: "" } }) : {}),
   };
 }
 

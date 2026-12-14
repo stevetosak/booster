@@ -380,9 +380,9 @@ on the way down. A click does not take the keys, so the Operator types on in the
 session a click opened. The Projects view has no key of its own.
 
 A thread that waits for the Operator's release says so in amber, and its card
-has the command that releases it. Nothing guesses at a question in an agent's
-last text: an agent asks the Operator through its program's question, which
-booster already reports as waiting.
+has the command that releases it. A session that asks the Operator something in
+its last text waits as one whose program asks does
+([why](#a-question-in-the-last-text)).
 
 A prompt for an agent's next turn never joins text that stands unsent in its
 input. It waits, and the window says so in the two places where the Operator
@@ -1056,6 +1056,7 @@ on the rail, the Overview, Search and the status bar.
 |---|---|---|
 | Working | a dot that breathes slowly, in steps | sky cyan, hue 215 |
 | Waiting for the Operator | a larger dot with a halo | amber, hue 78 |
+| Works in the background | a ring, still | sky cyan |
 | Idle | a dot | grey |
 | Shell | a ring | grey |
 
@@ -1071,6 +1072,74 @@ goes to the next waiting agent from anywhere, and the core's notifications cover
 the window when it is closed or not in focus. The notification of a result asks
 the desktop to keep it (`resident`), since GNOME Shell takes the others away as
 soon as any window of booster gets the focus.
+
+### A question in the last text
+
+An agent mostly asks in prose: its turn ends with "Shall I merge it?", and its
+program asks nothing. At first booster showed that as idle, because nothing
+should guess at a text and an agent has its program's question to ask with. In
+use this hid most of the questions. Of 1168 turns in two weeks about 450 ended with
+something that the Operator had to answer, and each of them looked like work
+that was done. So the last text is read, and a turn that asks makes its session
+wait as a permission does: amber, a notification with sound, Ctrl+Shift+J, the
+counts, and For you on the Board.
+
+The rule is plain, costs nothing and answers at once (`QuestionIn` in
+`internal/agentstate`). It takes the last question in the agent's own prose,
+wherever it stands in the last text, else a request in the last three paragraphs
+or list items, such as "Tell me when it is installed". Code, quoted words,
+headings and tables are not the agent's own prose, and "If it fails, tell me"
+asks for nothing now. It was measured on 2812 turns of real use, with samples
+judged by hand: all of 120 marked questions were real, 4 of 50 marked requests
+were not, and 6 of 120 unmarked turns did want an answer. A question in the last
+paragraph alone would miss a quarter of them, since a note or a source often
+follows. Rejected: a model that judges each turn, which would take a part of the
+Operator's plan at every turn, and come seconds later, for the few that the rule
+gets wrong.
+
+The mark goes with the Operator's own next prompt, or with **Needs no answer**
+in the bar over the session, where the question stands. A prompt that a program
+typed, such as the result of a worker, is no answer: the question outlives that
+turn, unless the turn ends with one of its own. A look is no answer either. It
+takes the notification away, as for every other state, and leaves the mark,
+since an Operator who reads a question and goes on to the next session would
+lose it otherwise. The question also outlives a restart of the core, which does
+not notify of it again. A session that ends itself when its turn is over, as
+that of a worker whose Task is done, is not marked: what is left to ask comes
+from the session that gets its result.
+
+### Work in the background
+
+A turn can end while a shell, a monitor or a subagent that it started runs on.
+That was idle with a count at first, since the agent itself does nothing. But the
+Operator looks at the tree to see where something still goes on, so it counts as
+work: the colour of work, with a ring in place of the dot and the number of tasks
+at the end of the row, which tell it from an agent that works. A question goes
+before it, since that one needs the Operator. The ring does not move, because it
+can stand for days, beside a server that an agent left running, and each draw of
+the window costs. Such a server does show as work for as long as it runs.
+
+Claude Code names its background tasks when a turn ends, and one that ends by
+itself or is killed wakes the agent, whose next report is right again. One that
+the Operator stops in its `/tasks` panel reports nothing. So the core looks at
+the processes of the tasks every two seconds, one system call for each, and
+counts those that live; a subagent has no process of its own, and there the
+report stands. The tasks end with their agent when the core stops, so none is
+left on the list after a restart.
+
+A command in the Operator's own shell has no such mark. A shell reports nothing,
+so the core would have to search the processes of every shell again and again,
+for a command that the Operator started and knows of.
+
+### What is shown, and what the program does
+
+The two cases above change only what the Operator is shown. What booster does
+with an agent goes by what its program does: an agent that asks in its text, or
+left a shell running, has ended its turn and takes the next prompt at once. With
+one state for both, the result of a worker would wait for ever behind a
+question. The core therefore keeps the two apart (`Status` and `Shown` in
+`internal/agentstate`): prompts, closes, `booster wait` and the reads of kalfa go
+by the first, and all that the Operator sees goes by the second.
 
 ## Project marks
 
@@ -1192,7 +1261,7 @@ Cmd where Linux has Ctrl (decision 41 in [plan.md](plan.md)); the
 | Ctrl+Shift+R | rename the session, in the tree |
 | Alt+1 | the Agent's main session |
 | Alt+2 to 9, Ctrl+Tab, Ctrl+Shift+Tab | the Agent's other sessions in the tree's order, the next, the one before; in the code room the files |
-| Ctrl+Shift+J | the next waiting agent |
+| Ctrl+Shift+J | the next waiting agent, also one that asks in its last text |
 | Ctrl+Shift+D | deliver the waiting prompt now, the text in the input kept |
 | Ctrl+Shift+N | write a note (Ctrl+Enter saves, Esc keeps the draft) |
 | Ctrl+Shift+E | Recent; again moves down the list |

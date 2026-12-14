@@ -28,7 +28,7 @@ test("the end of an idle agent asks while a prompt waits in it", async () => {
   expect(await closeQuestion({ ...session("a:idle"), waiting }, running())).toEqual({ kind: "close", session: "a" });
 });
 
-test.each([["working", true], ["waiting", true], ["idle", false], ["starting", false]])("the end of an agent that is %s asks: %s", async (state, asks) => {
+test.each([["working", true], ["waiting", true], ["background", true], ["idle", false], ["asks", false], ["starting", false]])("the end of an agent that is %s asks: %s", async (state, asks) => {
   const core = running({ line: "sleep 600", state: "foreground" });
   expect(await closeQuestion(session("a:" + state), core)).toEqual(asks ? { kind: "close", session: "a" } : null);
   expect(core.commands).not.toHaveBeenCalled();

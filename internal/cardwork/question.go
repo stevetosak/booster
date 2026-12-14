@@ -34,7 +34,11 @@ var mcpTool = regexp.MustCompile(`^mcp__(.+?)__(.+)$`)
 
 // questionOf gives the question of a session that waits; its checkout is dir.
 func questionOf(s session.Info, dir string) *Question {
-	q := &Question{Since: s.Status.Since}
+	q := &Question{Since: s.Shown.Since}
+	if s.Status.State != agentstate.Waiting { // its program asks nothing, its last text does
+		q.Words, q.What = "asks:", s.Shown.Question
+		return q
+	}
 	detail := s.Status.Detail
 	// The tool that it asks about is the one that the state names. Its report
 	// runs in the background, so the question can be here before it.

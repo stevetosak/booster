@@ -245,6 +245,10 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/sessions/{id}/deliver", func(w http.ResponseWriter, r *http.Request) {
 		s.reply(w, s.backend.DeliverNow(r.PathValue("id")), nil)
 	})
+	// Only the Operator can say it: an agent could hide what it asks.
+	mux.HandleFunc("DELETE /api/sessions/{id}/question", s.operatorOnly(func(w http.ResponseWriter, r *http.Request) {
+		s.reply(w, s.backend.DropQuestion(r.PathValue("id")), nil)
+	}))
 	mux.HandleFunc("POST /api/sessions/{id}/agent", s.handleReport)
 	mux.HandleFunc("POST /api/sessions/{id}/draft", s.handleDraft)
 	mux.HandleFunc("POST /api/sessions/{id}/work", s.handleWork)
@@ -416,7 +420,7 @@ func (s *Server) reply(w http.ResponseWriter, err error, v any) {
 	case errors.Is(err, errOperator), errors.Is(err, cards.ErrYours):
 		http.Error(w, err.Error(), http.StatusForbidden)
 	case errors.Is(err, project.ErrConflict), errors.Is(err, cards.ErrClosed), errors.Is(err, cards.ErrNotReady), errors.Is(err, cards.ErrOnItsWay), errors.Is(err, cardwork.ErrBegun), errors.Is(err, cardwork.ErrMade), errors.Is(err, cardwork.ErrPart), errors.Is(err, cardwork.ErrNoResult), errors.Is(err, sorter.ErrRunning), errors.Is(err, sorter.ErrNothing), errors.Is(err, settings.ErrFaulty), errors.Is(err, session.ErrQueueFull),
-		errors.Is(err, session.ErrNoneWaits), errors.Is(err, session.ErrStopping), errors.Is(err, session.ErrDraft), errors.Is(err, session.ErrNoInput):
+		errors.Is(err, session.ErrNoneWaits), errors.Is(err, session.ErrNoQuestion), errors.Is(err, session.ErrStopping), errors.Is(err, session.ErrDraft), errors.Is(err, session.ErrNoInput):
 		http.Error(w, err.Error(), http.StatusConflict)
 	case err != nil:
 		http.Error(w, err.Error(), http.StatusUnprocessableEntity)

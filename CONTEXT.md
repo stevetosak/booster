@@ -58,6 +58,10 @@ _Avoid_: notification (which only tells of it), prompt that waits (a text the ag
 What an Agent session does now, as the agent reports it: starting, working, waiting for the Operator (it asks something) or idle (its turn ended).
 _Avoid_: status (in design text), busy, blocked
 
+**Shown state**:
+What the Operator is shown of an Agent session: its Agent state, but waiting while a question in the agent's last text has no answer yet, and working while background tasks run on after its turn. What booster does with the session goes by the Agent state alone.
+_Avoid_: agent state (for what is shown)
+
 **Room**:
 One of the two views that fill the window for the selected kalfa Agent, one key apart: the agents' room (its main session with the Activity feed) and the code room (the editor and the review of a checkout).
 _Avoid_: mode, workspace

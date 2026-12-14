@@ -487,8 +487,8 @@ func runList(e env, args []string) error {
 	}
 	for _, s := range list {
 		fmt.Printf("%s  %-6s  %3dx%-3d  clients %d  %s  %q", s.ID, s.Kind, s.Size.Cols, s.Size.Rows, s.Clients, s.Dir, s.Title)
-		if s.Status != nil {
-			fmt.Printf("  %s", statusText(*s.Status, time.Now()))
+		if s.Shown != nil {
+			fmt.Printf("  %s", shownText(*s.Shown, time.Now()))
 		}
 		if s.Agent != "" {
 			fmt.Printf("  agent %s", s.Agent)

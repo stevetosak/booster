@@ -119,6 +119,8 @@ describe("Now and Next", () => {
     const states = (sessions: string[], t: AgentsTree | null) => rowOf(project("p", { tasks: [mine, other] }), { sessions, agents: t }).entries.map((e) => `${e.tasks[0].task.id} ${e.tasks[0].state} ${e.tasks[0].when}`);
     expect(states(["w@p:working"], agents)).toEqual(["other none today 09:05", "mine working now"]);
     expect(states(["w@p:waiting"], agents)).toEqual(["other none today 09:05", "mine waiting waits for you"]);
+    expect(states(["w@p:asks"], agents)).toEqual(["other none today 09:05", "mine waiting waits for you"]);
+    expect(states(["w@p:background"], agents)).toEqual(["other none today 09:05", "mine background in the background"]);
     expect(states(["w@p:idle"], agents)).toEqual(["other none today 09:05", "mine none still since 1 Dec"]);
     // The session ended since the tree was read, or the tree is not there yet.
     expect(states([], agents)).toEqual(["other none today 09:05", "mine none still since 1 Dec"]);
@@ -385,6 +387,7 @@ describe("a Task's card", () => {
 
   test("a way names the session, and that it waits", () => {
     expect(wayText({ ...session("a@app:waiting"), title: "The layout" })).toBe("The layout, waits for you");
+    expect(wayText(session("a@app:asks"))).toBe("Claude Code, waits for you");
     expect(wayText(session("a@app:idle"))).toBe("Claude Code");
   });
 });

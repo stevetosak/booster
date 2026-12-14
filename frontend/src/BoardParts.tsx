@@ -6,6 +6,7 @@ import { cardAge, columns, sessionOf } from "./cards";
 import { CardTile, Marks, tileProps, type TileOf } from "./CardTile";
 import type { Card, Column } from "./core";
 import { keyOf } from "./keys";
+import { stateCounts } from "./model";
 import { NameField } from "./NameField";
 import { plural } from "./overview";
 import type { Point } from "./popup";
@@ -83,7 +84,7 @@ export function Chips({ all, each, project, onChoose, onRest }: { all: number; e
 const infoOf = (id: Column) => columns.find((c) => c.id === id)!;
 
 function Head({ id, list, of, onNew }: { id: Column; list: readonly Card[]; of: BoardOf; onNew?(): void }) {
-  const working = id === "work" ? list.filter((c) => sessionOf(c, of.sessions)?.status?.state === "working").length : 0;
+  const working = id === "work" ? stateCounts(list.flatMap((c) => sessionOf(c, of.sessions) ?? [])).working : 0;
   return (
     <header className="board-head">
       <h3>

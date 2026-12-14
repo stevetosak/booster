@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/jsonfile"
 	"github.com/stevetosak/booster/internal/session"
@@ -43,6 +44,8 @@ type record struct {
 	Work *agentwork.Saved `json:"work,omitempty"`
 	// Prompts wait for the agent's next turn; the resumed agent gets them.
 	Prompts []savedPrompt `json:"prompts,omitempty"`
+	// Question is what the agent's last text asks, which stays open.
+	Question agentstate.Question `json:"question,omitzero"`
 }
 
 type savedPrompt struct {
