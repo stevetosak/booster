@@ -135,3 +135,30 @@ func TestABadFinishClosesNothing(t *testing.T) {
 		t.Errorf("the sessions that live: %+v", h.List())
 	}
 }
+
+// TestAnEndedSessionKeepsItsNames: an agent takes its title away when it ends.
+// What is kept of the session has the last title that said something, and the
+// agent's own id, which names its transcript.
+func TestAnEndedSessionKeepsItsNames(t *testing.T) {
+	ended := make(chan session.Info, 1)
+	o := restoreOptions(t)
+	o.Programs["titled"] = Program{Argv: []string{"bash", "-c", `printf '\033]0;✳ The cart\007'; read -r; printf '\033]0;✳ \007\033]0;\007'`, "titled"}, Start: []string{idArg}, Source: agentstate.Titles}
+	o.OnEnd = func(info session.Info, _ bool) { ended <- info }
+	h := New(o)
+	t.Cleanup(h.Shutdown)
+	s := create(t, h, "titled", t.TempDir())
+	if s.Agent == "" {
+		t.Fatal("the agent has no id of its own")
+	}
+	if err := h.Write(s.ID, []byte("\r")); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case info := <-ended:
+		if info.Title != "The cart" || info.Agent != s.Agent {
+			t.Errorf("title %q, agent %q; want %q and %q", info.Title, info.Agent, "The cart", s.Agent)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the session did not end")
+	}
+}

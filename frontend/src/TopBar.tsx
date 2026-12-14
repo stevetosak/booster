@@ -1,4 +1,4 @@
-import { Bot, ChartGantt, ChevronDown, CodeXml, GitBranch, Hand, NotebookPen, Plus, Search, Settings, SquareKanban } from "lucide-react";
+import { Bot, ChartGantt, ChevronDown, CodeXml, GitBranch, Hand, History, NotebookPen, Plus, Search, Settings, SquareKanban } from "lucide-react";
 import { keepFocus } from "./input";
 import { keyOf } from "./keys";
 import type { Group } from "./model";
@@ -14,7 +14,7 @@ export interface Rooms {
 
 interface Props {
   /** The group on the screen, or the place that is of no group. */
-  place: Group | Exclude<View, "sessions">;
+  place: Group | Exclude<View, "sessions"> | "past";
   branch: string;
   /** The one Project that the Board shows; "" for every one. */
   only: string;
@@ -55,10 +55,10 @@ export function TopBar({ place, branch, only, waiting, rooms, onSwitch, onNew, o
               </span>
             )}
           </>
-        ) : place === "settings" ? (
+        ) : place === "settings" || place === "past" ? (
           <span className="place-title">
-            <Settings />
-            <strong>Settings</strong>
+            {place === "past" ? <History /> : <Settings />}
+            <strong>{place === "past" ? "Past sessions" : "Settings"}</strong>
           </span>
         ) : (
           <span className="place-title">

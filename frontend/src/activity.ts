@@ -178,8 +178,13 @@ export function clockOf(iso: string, now: Date): string {
 /** The day that an event is under: "Today", "Yesterday", "10 Dec", or that no one knows it. */
 function dayName(e: ActivityEvent, now: Date): string {
   const t = e.at ? new Date(e.at) : e.day ? new Date(`${e.day}T00:00`) : null;
-  if (!t || Number.isNaN(t.getTime())) return "Day not known";
+  return !t || Number.isNaN(t.getTime()) ? "Day not known" : dayOf(t, now);
+}
+
+/** A day by its name: "Today", "Yesterday", "10 Dec", and of another year "10 Dec 2025". */
+export function dayOf(t: Date, now: Date): string {
   if (t.toDateString() === now.toDateString()) return "Today";
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-  return t.toDateString() === yesterday.toDateString() ? "Yesterday" : dayText(t);
+  if (t.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return t.getFullYear() === now.getFullYear() ? dayText(t) : `${dayText(t)} ${t.getFullYear()}`;
 }

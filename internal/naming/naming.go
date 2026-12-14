@@ -27,6 +27,7 @@ import (
 	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/headless"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/oneline"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 )
@@ -188,7 +189,7 @@ func (n *Namer) give(sessions []session.Info, names map[string]string) {
 		name, hasWork := names[s.ID]
 		switch {
 		case hasWork:
-			if name = firstWords(name, maxGiven); name != s.WorkName {
+			if name = oneline.Of(name, maxGiven); name != s.WorkName {
 				n.opts.Set(s.ID, name)
 			}
 		case !on && byPrompts(s) && s.WorkName != "":
@@ -261,22 +262,6 @@ func (n *Namer) name(ctx context.Context, id string, q question) {
 		}
 	}
 	log.Printf("names: session %s %s (%.1f s, %d tokens in, %d out)", id, says, time.Since(began).Seconds(), a.Usage.In, a.Usage.Out)
-}
-
-// firstWords is the beginning of a text on one line, cut between two words.
-func firstWords(text string, max int) string {
-	line := strings.Join(strings.Fields(text), " ")
-	r := []rune(line)
-	if len(r) <= max {
-		return line
-	}
-	cut := string(r[:max]) // one character goes for the mark, or a space does
-	if i := strings.LastIndexByte(cut, ' '); i > 0 {
-		cut = cut[:i]
-	} else {
-		cut = string(r[:max-1])
-	}
-	return strings.TrimRight(cut, " ,;:.") + "…"
 }
 
 // repositoryOf is what stands beside the name already: the Project, else the

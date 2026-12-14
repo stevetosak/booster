@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { OverviewTask, Session, TreeAgent, TreeNode } from "./core";
-import { agent, overviewTask, finished, node, orchestrator, session, shell, thread, tree } from "./fixtures";
+import { agent, overviewTask, finished, node, orchestrator, past, session, shell, thread, tree } from "./fixtures";
 import { ageOf, agentMoves, changesText, footOf, lastMove, nowOf, readDue, receiverOf, repositoryName, rowsOf, starterOf, subagentLines, taskText, threadText, tokensText, toolText, treeView, type TreeRow } from "./tree";
 
 const now = new Date("2026-12-12T11:00:00Z");
@@ -118,6 +118,35 @@ describe("treeView", () => {
   test("a finished worker is in no count", () => {
     const done = node("w", { role: "worker", task: task("t", { status: "closed" }) });
     expect(treeView(tree([agent("infra", { main: "m", workers: [done] })]), ["m@infra:idle", "w@infra:idle"].map(session)).groups[0].count).toBeNull();
+  });
+});
+
+describe("the recent past sessions", () => {
+  const live = ["m@infra:idle", "o@infra:working", "w@infra:working", "y@infra:idle"].map(session);
+  const infra = (...under: [string, string?][]) =>
+    agent("infra", {
+      main: "m",
+      orchestrators: [orchestrator("o", { started: [node("w", { role: "worker" })] })],
+      threads: [thread("r1")],
+      yours: [node("y")],
+      past: { sessions: under.map(([id, under]) => ({ ...past(`${id}@infra`), ...(under && { under }) })), all: 40 },
+    });
+  const places = (a: TreeAgent, ended: string[] = []) => {
+    const [g] = treeView(tree([a]), live, ended.map((id) => finished(`${id}@infra`))).groups;
+    return [...g.branches.map((b) => `${b.key}: ${b.past.map((s) => s.id)}`), `alone: ${g.past?.rows.map((s) => s.id)}`];
+  };
+  test("stand under what started them while that has a row, else at the foot of their group", () => {
+    expect(places(infra(["a", "o"], ["b", "w"], ["c", "r1"], ["d", "y"], ["e", "m"], ["f", "gone"], ["g"]))).toEqual(["o: a,b", "r1: c", "yours: d", "alone: e,f,g"]);
+  });
+  test("never stand there twice: not one that lives, nor one whose row stays until its result is seen", () => {
+    expect(places(infra(["w", "o"], ["z"], ["a"]), ["z"])).toEqual(["o: ", "r1: ", "yours: ", "alone: a"]);
+  });
+  test("are in no count, and none are there until they are asked for", () => {
+    const [on] = treeView(tree([infra(["a"])]), live).groups;
+    const [off] = treeView(tree([{ ...infra(), past: undefined }]), live).groups;
+    expect(on.count).toEqual(off.count);
+    expect(on.past?.all).toBe(40);
+    expect(off.past).toBeNull();
   });
 });
 

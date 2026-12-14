@@ -93,21 +93,23 @@ func Open(path string) (*Log, error) {
 	return l, nil
 }
 
-// Ended keeps a session whose program ended. One that finished its work has a
-// row from now on.
-func (l *Log) Ended(s session.Info) {
+// Ended keeps a session whose program ended, and returns it as it is kept. One
+// that finished its work has a row from now on.
+func (l *Log) Ended(s session.Info) Session {
 	if endsRows(s) {
 		l.takeAway(func(of Session) bool { return of.StartedBy == s.ID })
 	}
 	l.mu.Lock()
-	l.kept.Sessions = append(l.kept.Sessions, Session{
+	one := Session{
 		ID: s.ID, Kind: s.Kind, Dir: s.Dir, Name: s.Name, Title: s.Title, WorkName: s.WorkName, KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, StartedBy: s.StartedBy, Started: s.Started, Ended: l.time(), Finished: s.Finished,
-	})
+	}
+	l.kept.Sessions = append(l.kept.Sessions, one)
 	l.save()
 	l.mu.Unlock()
 	if s.Finished != nil {
 		l.changed()
 	}
+	return one
 }
 
 func (l *Log) changed() {

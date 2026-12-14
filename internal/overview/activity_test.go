@@ -69,8 +69,8 @@ func TestStartsNameTheirStarterAlsoOfAnEndedSession(t *testing.T) {
 	// They start at 12:00, 12:01 and so on.
 	w := treeWorld(of("m", kalfa.RoleMain, ""), in(of("w", kalfa.RoleWorker, "m"), "/src/booster-feat"), session.Info{ID: "sh", Kind: session.KindShell, Dir: "/src/kalfa"}, session.Info{ID: "f", Dir: "/tmp/elsewhere"})
 	w.now = noon.Add(time.Hour)
-	w.src.Past.Ended(session.Info{ID: "gone", Kind: session.KindClaude, Title: "The nudge's wording", Dir: "/src/kalfa", KalfaAgent: "kalfa", KalfaRole: kalfa.RoleWorker, StartedBy: "m", Started: *at(12, 30)})
-	w.src.Past.Ended(session.Info{ID: "old shell", Kind: session.KindShell, Dir: "/src/kalfa", Started: *at(12, 31)})
+	w.src.Activity.Ended(session.Info{ID: "gone", Kind: session.KindClaude, Title: "The nudge's wording", Dir: "/src/kalfa", KalfaAgent: "kalfa", KalfaRole: kalfa.RoleWorker, StartedBy: "m", Started: *at(12, 30)})
+	w.src.Activity.Ended(session.Info{ID: "old shell", Kind: session.KindShell, Dir: "/src/kalfa", Started: *at(12, 31)})
 	expect(t, w.activity(t, "kalfa"), "01 12:30 start gone by m in kalfa", "01 12:01 start w by m in booster", "01 12:00 start m in kalfa")
 	expect(t, w.activity(t, "infra"))
 	expect(t, w.activity(t, "none"), "01 12:03 start f in elsewhere")
@@ -164,7 +164,7 @@ func TestAnEventOpensTheSessionThatDidIt(t *testing.T) {
 			w.now = noon.Add(time.Hour)
 			for _, s := range c.ended {
 				s.Kind, s.Started = session.KindClaude, noon.Add(-time.Hour)
-				w.src.Past.Ended(s)
+				w.src.Activity.Ended(s)
 			}
 			w.work(c.task)
 			for _, line := range w.activity(t, "kalfa") {
@@ -188,7 +188,7 @@ func TestAnOrchestratorsTaskIsTheWorkOfTheSessionItNames(t *testing.T) {
 	tell := func(t *testing.T, tasks ...kalfa.Task) []string {
 		w := treeWorld(of("m", kalfa.RoleMain, ""), of("o", kalfa.RoleOrchestrator, "m"))
 		w.now = *at(11, 30)
-		w.src.Past.Ended(session.Info{ID: "gone", Kind: session.KindClaude, Dir: "/src/kalfa", KalfaAgent: "kalfa", KalfaRole: kalfa.RoleOrchestrator, StartedBy: "m", Started: *at(11, 0)})
+		w.src.Activity.Ended(session.Info{ID: "gone", Kind: session.KindClaude, Dir: "/src/kalfa", KalfaAgent: "kalfa", KalfaRole: kalfa.RoleOrchestrator, StartedBy: "m", Started: *at(11, 0)})
 		w.now = noon.Add(8 * time.Hour)
 		w.kalfa.tasks = map[string][]kalfa.Task{"/src/kalfa": tasks}
 		return slices.DeleteFunc(w.activity(t, "kalfa"), func(line string) bool { return strings.Contains(line, " start ") })
@@ -260,7 +260,7 @@ func TestTheActivityIsCutAndDropsTheOld(t *testing.T) {
 	expect(t, w.activity(t, "kalfa"))
 	w = treeWorld()
 	for range maxEvents + 1 {
-		w.src.Past.Ended(session.Info{ID: "s", Kind: session.KindPi, Dir: "/src/kalfa", Started: noon})
+		w.src.Activity.Ended(session.Info{ID: "s", Kind: session.KindPi, Dir: "/src/kalfa", Started: noon})
 	}
 	if n := len(w.activity(t, "kalfa")); n != maxEvents {
 		t.Errorf("%d events, want %d", n, maxEvents)

@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { AgentsTool, foldersGroup, hasRow } from "./AgentsTool";
 import type { AgentsTree, Core, FinishedSession, Offer, Session, WaitingResult } from "./core";
-import { agent, finished, result, session, shell, tree as shown } from "./fixtures";
+import { agent, finished, past, result, session, shell, tree as shown } from "./fixtures";
 import type { FrameOf } from "./Slots";
 import { ProjectMarks } from "./ProjectMark";
 import { noMain, treeView } from "./tree";
@@ -30,13 +30,13 @@ const tree: AgentsTree = {
   folders: [{ id: "f", started: [] }], activity: [], readAt: "", problems: ["a thread file is bad"], errors: [],
 };
 
-type More = { live?: Session[]; finished?: FinishedSession[]; results?: WaitingResult[]; renaming?: string; opening?: string[]; offers?: Offer[] };
+type More = { live?: Session[]; finished?: FinishedSession[]; results?: WaitingResult[]; renaming?: string; opening?: string[]; offers?: Offer[]; past?: boolean; pastSession?: string };
 const html = (...of: Parameters<typeof tool>) => renderToStaticMarkup(tool(...of));
 const tool = (t: AgentsTree | null, folded: string[] = [], current: string | null = null, error = "", more: More = {}) => (
   <AgentsTool
     frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live, more.finished)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} forYou={2} onPlace={nothing} current={current} folded={new Set(folded)} onFolded={nothing}
     wantsKeys={false} onKeysTaken={nothing} onLeave={nothing} onSession={nothing} onFinished={nothing} onTakeAway={nothing} onOpenAgent={nothing} opening={new Set(more.opening)}
-    renaming={more.renaming ?? null} onRenamed={nothing} onMenu={nothing} onFinishedMenu={nothing} onRepository={nothing} offers={more.offers ?? []} onOffer={nothing} onProjects={nothing} onRefresh={nothing}
+    renaming={more.renaming ?? null} onRenamed={nothing} onMenu={nothing} onFinishedMenu={nothing} past={more.past ?? false} onPast={nothing} pastSession={more.pastSession ?? null} onPastSession={nothing} onAllPast={nothing} onRepository={nothing} offers={more.offers ?? []} onOffer={nothing} onProjects={nothing} onRefresh={nothing}
   />
   );
 /** The texts on the screen, in their order. */
@@ -80,6 +80,33 @@ describe("the Agents tree", () => {
     expect(card(tree.agents[0], { offered: true, starts: false })).toContain("its repository is not here ; a click adds or clones it");
     expect(card(tree.agents[0], { offered: false, starts: true })).toContain("Main its main session starts Owns");
     expect(card(tree.agents[1], { offered: false, starts: false })).toContain("Main no store, so no main session Owns no repository");
+  });
+
+  describe("the recent past sessions", () => {
+    const quay = agent("quay", { past: { sessions: [past("a@quay", { label: "Count the crates", result: "all counted", verdict: "holds" }), past("b@quay", { label: "Paint the crane" })], all: 12 } });
+    const h = html(shown([quay]), [], null, "", { live: [], past: true, pastSession: "b" });
+
+    test("stand under a heading that leads to all of their Agent, with what came of each and when", () => {
+      const text = says(h);
+      expect(text.slice(text.indexOf("Past"), text.indexOf("Past") + 4)).toEqual(["Past", "12 in all", "Count the crates", "all counted"]);
+      expect(text).toContain("All past sessions");
+      expect(h).toContain('title="All past sessions of quay"');
+    });
+    test("are rows for the keys and the card, and the open one is marked", () => {
+      expect(h.match(/data-card="p:\w+"/g)).toEqual(['data-card="p:a"', 'data-card="p:b"']);
+      expect(h).toMatch(/class="gr past d1 last here" aria-current="true" data-nav="true" data-card="p:b"/);
+    });
+    test("fold with their group", () => expect(says(html(shown([quay]), ["quay"], null, "", { live: [], past: true }))).not.toContain("Count the crates"));
+    test("leave the tree as it was while they are off", () => {
+      const off = says(html(shown([agent("quay")]), [], null, "", { live: [] }));
+      expect(off).not.toContain("All past sessions");
+      expect(off).not.toContain("Past");
+    });
+    test("have a card with the Task, what came of it and how long it ran", () => {
+      const of = { past: past("a@quay", { label: "Count the crates", result: "all counted", verdict: "holds", task: { id: "t", goal: "Count every crate", status: "closed" } }) };
+      const text = says(renderToStaticMarkup(<TreeCard id="c" of={of} at={{} as HTMLElement} core={core} tree={tree} live={[]} results={[]} home="/home/me" />)).join(" ");
+      expect(text).toMatch(/^Count the crates quay, worker Result all counted Ran .* \(1 h\) Checkout \/p\/quay Task Count every crate$/);
+    });
   });
 
   describe("an Agent with no session at all", () => {

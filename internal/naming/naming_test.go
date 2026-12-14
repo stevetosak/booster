@@ -399,16 +399,3 @@ func TestNameIn(t *testing.T) {
 		}
 	}
 }
-
-func TestFirstWords(t *testing.T) {
-	for text, want := range map[string]string{
-		"Open the gate":          "Open the gate",
-		"Open  the\ngate":        "Open the gate",
-		"Open the gate, please.": "Open the gate…",
-		"Openthegateatthepier":   "Openthegateatth…",
-	} {
-		if got := firstWords(text, 16); got != want {
-			t.Errorf("%q: %q, want %q", text, got, want)
-		}
-	}
-}

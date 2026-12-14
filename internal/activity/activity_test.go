@@ -41,7 +41,7 @@ func verbs(l *Log) (out string) {
 func TestTheLogOutlivesTheCore(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "activity.json")
 	l := open(t, path)
-	info := session.Info{ID: "w", Kind: session.KindClaude, Dir: "/src", Title: "Host doma", KalfaAgent: "infra", KalfaRole: kalfa.RoleWorker, StartedBy: "m", Started: noon.Add(-time.Minute)}
+	info := session.Info{ID: "w", Kind: session.KindClaude, Dir: "/src", Title: "Host doma", WorkName: "A home for doma", KalfaAgent: "infra", KalfaRole: kalfa.RoleWorker, StartedBy: "m", Started: noon.Add(-time.Minute)}
 	l.Ended(info)
 	l.Saw([]kalfa.Request{request("r", "take", noon)})
 	l = open(t, path)
@@ -49,7 +49,7 @@ func TestTheLogOutlivesTheCore(t *testing.T) {
 	if len(got) != 1 || !got[0].Ended.Equal(noon) {
 		t.Fatalf("the sessions: %+v", got)
 	}
-	if i := got[0].Info(); i.ID != "w" || i.Title != "Host doma" || i.KalfaAgent != "infra" || i.KalfaRole != kalfa.RoleWorker || i.StartedBy != "m" || !i.Started.Equal(info.Started) {
+	if i := got[0].Info(); i.ID != "w" || i.Title != "Host doma" || i.WorkName != "A home for doma" || i.KalfaAgent != "infra" || i.KalfaRole != kalfa.RoleWorker || i.StartedBy != "m" || !i.Started.Equal(info.Started) {
 		t.Errorf("the session: %+v", i)
 	}
 	if got := verbs(l); got != "r request; r take; " {

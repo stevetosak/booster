@@ -415,6 +415,45 @@ describe("the shells", () => {
   });
 });
 
+describe("the past sessions", () => {
+  const all: Action = { type: "past" };
+  const one = (id: string): Action => ({ type: "pastSession", id });
+  const back: Action = { type: "leavePast" };
+  const open = (ui: UI) => ui.past && (ui.past.session ?? `list ${ui.past.agent}:${ui.past.text}`);
+
+  test("cover the place, which is there again after them", () => {
+    const ui = run(start("a@p", "b@p"), { type: "session", id: "b" });
+    const covered = run(ui, all);
+    expect(open(covered)).toBe("list :");
+    expect(shownSession(covered)).toBeNull();
+    expect(viewPlace(covered)).toBe(viewPlace(ui));
+    expect(at(run(covered, back))).toBe("p/b");
+  });
+  test("one leads back to the list as it was, and one from the tree to the place", () => {
+    const list = run(start("a@p"), { type: "past", agent: "p" }, { type: "narrowPast", to: { text: "crate" } });
+    expect(open(run(list, one("x"), back))).toBe("list p:crate");
+    expect(open(run(start("a@p"), one("x"), one("y")))).toBe("y");
+    expect(open(run(start("a@p"), one("x"), back))).toBeNull();
+    expect(escapeOf(run(start("a@p"), one("x")))).toEqual(back);
+  });
+  test("go when the Operator goes to a place, also to the one that they cover", () => {
+    const ui = run(start("a@p", "b@q"), all);
+    const goes: Action[] = [{ type: "session", id: "a" }, { type: "session", id: "b" }, { type: "group", key: "q" }, { type: "view", view: "board" }, { type: "settings" }];
+    for (const go of goes) expect(open(run(ui, go)), go.type).toBeNull();
+    const board = run(start("a@p"), { type: "view", view: "board", open: true }, all, { type: "view", view: "board" });
+    expect([open(board), board.view]).toEqual([null, "board"]);
+  });
+  test("stay over a change of the feed and over a dialog", () => {
+    const ui = run(start("a@p"), one("x"), feed("a@p", "b@p"), { type: "dialog", dialog: { kind: "note" } });
+    expect(open(ui)).toBe("x");
+  });
+  test("a session that starts shows over them only once the feed has it", () => {
+    const ui = run(start("a@p"), all, { type: "session", id: "n" });
+    expect(open(ui)).toBe("list :");
+    expect(at(run(ui, feed("a@p", "n@p")))).toBe("p/n");
+  });
+});
+
 describe("a transcript", () => {
   const hit = (session: string): Action => ({ type: "transcript", at: { session, turn: 2, query: "settings file" } });
   const open = run(start("a@p", "b@p", "c@q"), { type: "main", id: "a" }, { type: "dialog", dialog: { kind: "everywhere" } }, hit("b"));

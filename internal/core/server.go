@@ -32,6 +32,7 @@ import (
 	"github.com/stevetosak/booster/internal/lsp"
 	"github.com/stevetosak/booster/internal/offers"
 	"github.com/stevetosak/booster/internal/overview"
+	"github.com/stevetosak/booster/internal/past"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/recent"
 	"github.com/stevetosak/booster/internal/results"
@@ -60,9 +61,11 @@ type Config struct {
 	// Sorter sorts Inbox.
 	Sorter  *sorter.Sorter
 	Results *results.Store
-	// Past has the finished sessions whose row stays in the Agents tree, as the
-	// Overview's does; nil for none.
-	Past     *activity.Log
+	// Activity has the finished sessions whose row stays in the Agents tree, as
+	// the Overview's does; nil for none.
+	Activity *activity.Log
+	// Past are the sessions that ended, as the Overview's are; nil for none.
+	Past     *past.Store
 	Recent   *recent.Store
 	Settings *settings.Store
 	Themes   *theme.Store
@@ -100,7 +103,8 @@ type Server struct {
 	cards    *cardwork.Deck
 	sorter   *sorter.Sorter
 	results  *results.Store
-	past     *activity.Log
+	activity *activity.Log
+	past     *past.Store
 	recent   *recent.Store
 	settings *settings.Store
 	themes   *theme.Store
@@ -175,7 +179,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 		return nil, err
 	}
 	s := &Server{
-		backend: cfg.Backend, projects: cfg.Projects, offers: cfg.Offers, overview: cfg.Overview, keeper: cfg.Keeper, feed: cfg.Feed, cards: cfg.Cards, sorter: cfg.Sorter, results: cfg.Results, past: cmp.Or(cfg.Past, &activity.Log{}), recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p, beforeStop: cfg.BeforeStop,
+		backend: cfg.Backend, projects: cfg.Projects, offers: cfg.Offers, overview: cfg.Overview, keeper: cfg.Keeper, feed: cfg.Feed, cards: cfg.Cards, sorter: cfg.Sorter, results: cfg.Results, activity: cmp.Or(cfg.Activity, &activity.Log{}), past: cfg.Past, recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p, beforeStop: cfg.BeforeStop,
 		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})), transcripts: cmp.Or(cfg.Transcripts, transcript.New(os.Environ())),
 		token: hex.EncodeToString(tok), lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
 	}
@@ -269,6 +273,7 @@ func (s *Server) routes() http.Handler {
 	s.cardRoutes(mux)
 	s.resultRoutes(mux)
 	s.finishedRoutes(mux)
+	s.pastRoutes(mux)
 	s.settingRoutes(mux)
 	s.themeRoutes(mux)
 	s.fileRoutes(mux)
