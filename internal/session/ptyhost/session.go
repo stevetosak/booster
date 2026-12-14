@@ -1,6 +1,7 @@
 package ptyhost
 
 import (
+	"cmp"
 	"errors"
 	"io"
 	"log"
@@ -44,6 +45,7 @@ type ptySession struct {
 
 	mu      sync.Mutex
 	scr     *screen
+	called  string    // the last title that said something
 	drawnAt time.Time // when the program last wrote
 	clients map[*attachment]struct{}
 	ended   bool
@@ -71,6 +73,17 @@ func (s *ptySession) snapshotInfo() session.Info {
 		}
 		info.Waiting = s.delivery.info()
 	}
+	return info
+}
+
+// lastInfo is the session at its end. An agent takes its title away when it
+// ends, and the one before names the session for good.
+func (s *ptySession) lastInfo() session.Info {
+	info := s.snapshotInfo()
+	info.Finished = s.finished.Load()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	info.Title = cmp.Or(info.Title, s.called)
 	return info
 }
 

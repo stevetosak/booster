@@ -15,6 +15,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -92,6 +93,23 @@ func New(environ []string) *Store {
 		},
 		gate: make(chan struct{}, readsAtOnce),
 	}
+}
+
+// openWritten opens a regular file and tells when it was written last.
+func openWritten(path string) (*os.File, time.Time, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, time.Time{}, err
+	}
+	st, err := file.Stat()
+	if err == nil && !st.Mode().IsRegular() {
+		err = fmt.Errorf("%s is no regular file", filepath.Base(path))
+	}
+	if err != nil {
+		_ = file.Close()
+		return nil, time.Time{}, err
+	}
+	return file, st.ModTime(), nil
 }
 
 // expand is a path whose "~" is the home folder.

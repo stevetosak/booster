@@ -10,8 +10,8 @@ import (
 )
 
 // Search Everywhere's Output: what the agents' sessions said and were told,
-// from their own transcripts. A request names sessions of the core, never a
-// path, and neither its query nor a word of a transcript goes to the log. The
+// from their own transcripts. A request names sessions of the core, live ones
+// for a search and also past ones for one transcript, never a path, and neither its query nor a word of a transcript goes to the log. The
 // answers are not to be stored: a transcript can hold private text, and WebKit
 // has a cache on the disk.
 
@@ -37,14 +37,26 @@ func (s *Server) outputRoutes(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("GET /api/sessions/{id}/transcript", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		sources, err := s.transcriptsOf([]string{r.PathValue("id")})
+		kind, agent, err := s.agentOf(r.PathValue("id"))
 		if err != nil {
 			s.reply(w, err, nil)
 			return
 		}
-		turns, err := s.transcripts.Read(r.Context(), sources[0].Kind, sources[0].Agent)
+		turns, err := s.transcripts.Read(r.Context(), kind, agent)
 		s.reply(w, err, conversation{turns})
 	})
+}
+
+// agentOf is the kind of a session, live or past, and its agent's own id.
+func (s *Server) agentOf(id string) (session.Kind, string, error) {
+	live, err := s.transcriptsOf([]string{id})
+	if err == nil {
+		return live[0].Kind, live[0].Agent, nil
+	}
+	if one, ok := s.past.Find(id); ok {
+		return one.Kind, one.Agent, nil
+	}
+	return "", "", err
 }
 
 // transcriptsOf names the transcripts of live sessions; one that the core does

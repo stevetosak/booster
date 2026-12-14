@@ -46,6 +46,10 @@ _Avoid_: brief, ticket, message (one entry of a thread is meant)
 An Agent session that ended because its work, a kalfa Task, is done, as the close that ended it said. Its row stays in the Agents tree, with one line on what came of the work, until the Operator has seen the result in the session that got it or takes the row away. One that the Operator closed or that crashed is none.
 _Avoid_: closed session, done (a session that closed its Task and still lives)
 
+**Past session**:
+An Agent session that ended, however it ended, as booster keeps it: with its kalfa Task, what came of that, and the way to its transcript. A finished session is one too, and shows as one once its row is gone from the Agents tree.
+_Avoid_: history, old session, closed session
+
 **Waiting result**:
 The result of a worker, an orchestrator or a request that no Agent session took. A result normally comes as a prompt of its own to the session that started the work, else to the kalfa Agent's main session; when none lives or the prompt is refused, kalfa keeps it and gives it with the Operator's next prompt there. booster keeps one line of it, to say that it waits.
 _Avoid_: notification (which only tells of it), prompt that waits (a text the agent has not got yet)

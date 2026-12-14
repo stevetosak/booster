@@ -1,22 +1,25 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { clockOf } from "./activity";
 import { useNow } from "./clock";
-import type { AgentsTree, Changes, Core, FinishedSession, Session, TreeAgent, TreeThread, WaitingResult } from "./core";
+import type { AgentsTree, Changes, Core, FinishedSession, PastSession, Session, TreeAgent, TreeThread, WaitingResult } from "./core";
 import { FinishedMark } from "./FinishedMark";
 import { Meter } from "./Meter";
 import { kindNames, sessionState, shortDir, tabTitle } from "./model";
+import { cameOf, ranAt, ranFor, whoseOf } from "./past";
+import { PastMark } from "./PastMark";
 import { broughtBy, resultsIn } from "./results";
 import { StateMark } from "./StateMark";
 import { ageOf, changesText, nowOf, receiverOf, repositoryName, starterOf, subagentLines, taskText, threadText, tokensText, type NoMain, type Starter, type TreeRow } from "./tree";
 import { heldOf } from "./waiting";
 
-/** What a card is of: a session, with its Agent when it is the main one, an Agent with no main session, or a thread with the session on it. */
+/** What a card is of: a session, with its Agent when it is the main one, an Agent with no main session, a thread with the session on it, or a past session. */
 export interface CardOf {
   agent?: TreeAgent;
   /** Why the Agent has no main session. */
   none?: NoMain;
   thread?: TreeThread;
   row?: TreeRow;
+  past?: PastSession;
 }
 
 interface Props {
@@ -54,11 +57,13 @@ export function TreeCard({ id, of, at, core, tree, live, results, home }: Props)
     el.style.top = `${Math.max(gap, Math.min(at.getBoundingClientRect().top, window.innerHeight - el.offsetHeight - gap))}px`;
   });
 
-  const { agent, none, thread, row } = of;
+  const { agent, none, thread, row, past } = of;
   return (
     <div className="tree-card" id={id} role="tooltip" ref={card}>
+      {past && <PastHead of={past} />}
       {thread ? <ThreadHead thread={thread} /> : row ? <SessionHead agent={agent} row={row} /> : agent && <AgentHead agent={agent} />}
       <dl>
+        {past && <PastFacts of={past} home={home} now={now} />}
         {thread && <ThreadFacts thread={thread} now={now} />}
         {none && (
           <Fact name="Main">
@@ -86,6 +91,40 @@ function SessionHead({ agent, row }: { agent?: TreeAgent; row: TreeRow }) {
       <strong>{tabTitle(row.session)}</strong>
       <span>{agent ? `${agent.name}, main` : (row.node.role ?? (row.session.kalfaAgent ? "yours" : kindNames[row.session.kind]))}</span>
     </header>
+  );
+}
+
+function PastHead({ of }: { of: PastSession }) {
+  return (
+    <header>
+      <PastMark of={of} />
+      <strong>{of.label}</strong>
+      <span>{whoseOf(of)}</span>
+    </header>
+  );
+}
+
+/** What a past session was for and what came of it; a click opens the rest. */
+function PastFacts({ of: s, home, now }: { of: PastSession; home: string; now: Date }) {
+  const came = cameOf(s);
+  return (
+    <>
+      {came && (
+        <Fact name="Result">
+          <span className="goal lines">{came}</span>
+        </Fact>
+      )}
+      <Fact name="Ran">
+        {ranAt(s, now)}
+        <i> ({ranFor(s)})</i>
+      </Fact>
+      <Place of={s} home={home} />
+      {(s.task ?? s.thread) && (
+        <Fact name={s.task ? "Task" : "Asks"}>
+          <span className="goal">{s.task?.goal ?? s.thread?.summary}</span>
+        </Fact>
+      )}
+    </>
   );
 }
 
@@ -160,7 +199,7 @@ function Named({ by }: { by: Starter }) {
   );
 }
 
-function Place({ of, home }: { of: Session; home: string }) {
+function Place({ of, home }: { of: Pick<Session, "dir" | "worktree" | "branch">; home: string }) {
   return (
     <Fact name="Checkout">
       {shortDir(of.worktree ?? of.dir, home)}

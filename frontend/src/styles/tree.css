@@ -79,6 +79,10 @@
 .atree .gr .came { flex: 1 1 0; min-width: 25%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-faint); font-size: var(--text-xs); }
 .atree .gr.finished .end { font-variant-numeric: tabular-nums; }
 
+/* A past session: quieter than one that lives, and than a result that waits to be seen. */
+.atree .gr.past:not(.here) :is(.gdone, .name) { color: var(--color-muted); }
+.atree .gr.past .end { font-variant-numeric: tabular-nums; }
+
 /* An orchestrator: its row is the heading of its branch. */
 .atree .gbranch.led { padding-top: calc(var(--join-at) - var(--h-session) / 2); }
 .atree .gr.lead:not(.finished) { color: var(--color-ink); }

@@ -18,7 +18,7 @@ import (
 
 func (w *world) tree(t *testing.T) Tree {
 	t.Helper()
-	v, err := w.Tree(ctx, false)
+	v, err := w.Tree(ctx, false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -494,7 +494,7 @@ func TestTheTreeAndTheOverviewShareTheReads(t *testing.T) {
 	if n := w.kalfa.runs.Load(); n != runs {
 		t.Errorf("the tree ran kalfa %d times after the Overview", n-runs)
 	}
-	if _, err := w.Tree(ctx, true); err != nil || w.kalfa.runs.Load() != 2*runs {
+	if _, err := w.Tree(ctx, true, false); err != nil || w.kalfa.runs.Load() != 2*runs {
 		t.Errorf("Read again: %d runs, %v, want %d", w.kalfa.runs.Load(), err, 2*runs)
 	}
 }

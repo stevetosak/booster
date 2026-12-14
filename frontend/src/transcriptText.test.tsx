@@ -30,7 +30,7 @@ describe("queryMarks", () => {
 });
 
 test("a transcript says who said what, with the tools, and marks the hit's turn and every match", () => {
-  const html = renderToStaticMarkup(<Turns turns={turns} session={writer} at={at} />);
+  const html = renderToStaticMarkup(<Turns turns={turns} kind="claude" at={at} />);
   expect(html.match(/class="who">[^<]*/g)).toEqual(['class="who">You', 'class="who">Claude Code', 'class="who">Claude Code']);
   expect(html.match(/<article class="turn at">/g)).toHaveLength(1);
   expect(html.indexOf('class="turn at"')).toBeGreaterThan(html.indexOf("Where is the"));
@@ -40,7 +40,7 @@ test("a transcript says who said what, with the tools, and marks the hit's turn 
 });
 
 test("what was said is text, never markup of the page", () => {
-  const html = renderToStaticMarkup(<Turns turns={[{ who: "agent", text: '<img src=x onerror="alert(1)">', tools: [{ name: "<i>x</i>" }] }]} session={writer} at={{ ...at, query: "img" }} />);
+  const html = renderToStaticMarkup(<Turns turns={[{ who: "agent", text: '<img src=x onerror="alert(1)">', tools: [{ name: "<i>x</i>" }] }]} kind="claude" at={{ ...at, query: "img" }} />);
   expect(html).toContain("&lt;<");
   expect(html).not.toMatch(/<img|<i>/);
 });

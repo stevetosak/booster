@@ -73,7 +73,7 @@ func (o *Overview) readAgents() registry {
 			r.finished = append(r.finished, t)
 		}
 	}
-	o.src.Past.Saw(threads)
+	o.src.Activity.Saw(threads)
 	r.Reading = Reading{ReadAt: o.now(), Problems: slices.Concat(agentProblems, threadProblems), Errors: texts(nudgeErr, errs[0], errs[1])}
 	return r
 }
