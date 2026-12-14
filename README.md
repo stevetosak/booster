@@ -145,7 +145,8 @@ limits is used, and each one's reset in its tip.
 The Projects view, the next button on the stripe, is the rail of Projects, and
 the way in where kalfa has no Agents. It lists the Board and the Overview, as the
 tree does, then the Projects in the Operator's own order, each with the
-strongest state of its agents (waiting, working, idle) and its open cards, then
+strongest state of its agents (waiting, working, working in the background,
+idle) and its open cards, then
 Folders under a rule. A row moves by drag, or by Alt+Shift+Up and Down when it
 has the focus; the core keeps the order. Add a Project (the + in the rail's
 header, the last row of Switch Project, or Search Everywhere) takes a folder in
@@ -281,9 +282,9 @@ this document names the keys of Linux.
 | Ctrl+Shift+P | Cmd+Shift+P | Open a Project by name, with its Agent's main session when none runs |
 | Ctrl+Shift+Space | Cmd+Shift+Space | The other room of the Project |
 | Ctrl+Shift+T | Cmd+Shift+T | Start a session |
-| Ctrl+Shift+W | Cmd+W | End the session (an agent that works or waits, or in which a prompt waits, is asked about, and so is a shell in which a command runs); in the code room it closes the file, and over a transcript only that |
+| Ctrl+Shift+W | Cmd+W | End the session (an agent that works, whose program asks, or in which a prompt waits or a background task runs, is asked about, and so is a shell in which a command runs); in the code room it closes the file, and over a transcript only that |
 | Ctrl+Shift+R | Cmd+Shift+R | Name the session, in the tree, or the shell, in its tab |
-| Ctrl+Shift+J | Cmd+Shift+J | The next session that waits for the Operator |
+| Ctrl+Shift+J | Cmd+Shift+J | The next session that waits for the Operator, also one that asks in its last text |
 | Ctrl+Shift+D | Cmd+Shift+D | Deliver the prompt that waits in the session now |
 | Ctrl+Shift+B | Cmd+Shift+B | The Board, and back to the Project |
 | Ctrl+Shift+O | Cmd+Shift+O | The Overview, and back to the Project |
@@ -319,9 +320,10 @@ Ctrl and a click, on macOS Cmd and a click, open a link in the browser (`http`
 and `https` only). A program may set the clipboard with OSC 52 and may not read
 it.
 
-On Linux the core notifies over D-Bus when an agent starts to wait for the Operator,
-with a sound, and when its turn ends or a result waits (see Results that wait),
-without one, unless the window has the focus on that session. A state must hold
+On Linux the core notifies over D-Bus when an agent starts to wait for the Operator
+or its turn ends with a question, with a sound, and when its turn ends without
+one or a result waits (see Results that wait), in silence, unless the window has
+the focus on that session. A state must hold
 for a second to be told. A click on the notification opens the session, and the
 notification goes when the session is looked at or goes on.
 
@@ -664,14 +666,29 @@ Every instance keeps the ones that were opened in it.
 
 Each agent reports its state to the core: starting, working, waiting for the
 Operator (with what it asks) or idle (with the number of background tasks that
-run on). `booster list`, the tree and the Overview show it. The
-reporting is added on the agent's command line, so nothing goes into the
+run on). The reporting is added on the agent's command line, so nothing goes into the
 user's own settings, and an agent started elsewhere does not report. Claude
 Code gets `--settings` with hooks that run `booster hook claude`, beside the
 user's own hooks; pi gets an `--extension` and `PI_PROGRAM_STATUS=1`. The core
 writes both files, `claude-settings.json` and `pi-agent-state.ts`, into its
 state folder at each start. A hook prints nothing, never fails and ends within two seconds, also
 when no core runs.
+
+`booster list`, the tree, the Overview and the Board show two things on top of
+that. An agent whose turn ended with something that the Operator has to answer
+waits for them: a question anywhere in its last text, or a request near its end
+such as "Tell me when it is installed". The mark goes with the Operator's next
+prompt, or with Needs no answer in the bar over the session, which is also an
+action of Search Everywhere; a prompt that a program typed leaves it, and so does
+a restart. An agent whose turn ended while background tasks run on works, with a
+mark and words of its own, until the last one ended; a server that it left
+running shows as work for days. [docs/design.md](docs/design.md) has the rule, how
+well it does, and the reasons.
+
+`booster list -json` has both: `status` is what the program does, and prompts,
+`booster close -idle` and `booster wait` go by it; `shown` is what the Operator is
+shown, with `question`, the question's text, and `background`, how many tasks
+run.
 
 A Claude Code session also reports its work, which `booster list -json` and
 the feed show beside its state: `usage` (model, effort and context),
@@ -915,7 +932,7 @@ The feed has the rows as `finished`, each a session with its `finished` (`task`,
 | `internal/overview` | The Overview: kalfa's answers kept per Project, joined with the worktrees and the live sessions; the Tasks, and the Plan of a card that is one, read again at a sign, for the cards; the Agents with their sessions and threads, and the Agents tree by who started what |
 | `internal/kalfa` | Runs kalfa and reads its JSON |
 | `internal/keeper` | Starts the main session of a kalfa Agent that the Operator opens, and starts it again when its program ends by itself |
-| `internal/agentstate` | An agent's state, from its reports, its title or program status, and the Operator's Esc; its activity (turns begun, the last thing it did) |
+| `internal/agentstate` | An agent's state, from its reports, its title or program status, and the Operator's Esc; the question in its last text, and what the Operator is shown; its activity (turns begun, the last thing it did) |
 | `internal/agentwork` | What an agent's work shows beside its state: its model and context, its subagents, the files it wrote, and the account's limits |
 | `internal/transcript` | What the agents said and were told, read and searched in the transcripts that Claude Code and pi keep |
 | `internal/agents` | What makes the agents report: Claude Code's hooks and the tap in front of its status line, pi's extension |
@@ -953,6 +970,11 @@ Claude Code's title can turn to `✳` up to 0.1 s before its hook says that it
 asks something, so a session may be idle for that moment before it is waiting.
 A prompt sent as soon as a new Claude Code is idle can be lost, since its
 SessionStart hook fires before it reads its input.
+
+A background task that is stopped in Claude Code's `/tasks` panel is not
+reported. The window knows it from the processes, but `booster wait` and `booster
+close -idle` go by the report, so they wait until the agent's next turn has
+ended.
 
 The emulator takes about 0.3 MB of output a second once the scrollback is full
 (10,000 lines), so a program that prints faster than that is slowed down.
