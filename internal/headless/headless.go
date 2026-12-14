@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/stevetosak/booster/internal/priority"
 	"github.com/stevetosak/booster/internal/shellenv"
 )
 
@@ -70,10 +71,12 @@ func Env(environ []string) []string {
 // command that it started holds it open.
 const pipeGrace = time.Second
 
-// Command is a run that is not started yet. The commands that it runs are in
-// its process group, and end with it when ctx ends.
+// Command is a run that is not started yet. It has the lower priority of an
+// agent. The commands that it runs are in its process group, and end with it
+// when ctx ends.
 func Command(ctx context.Context, program, dir string, env, args []string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, program, args...)
+	priority.Lower(cmd)
 	cmd.Dir, cmd.Env = dir, env
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return Kill(cmd) }

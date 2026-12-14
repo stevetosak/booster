@@ -45,6 +45,24 @@ Shell's own service for a start from the app grid, a terminal's service
 otherwise. Without a user systemd the window forks the core, and `core.log`
 says why.
 
+An agent and all that it starts run at a lower priority (`nice` 10): Claude
+Code and pi in their sessions, and the headless runs of Ask about code and the
+sort of Inbox. A command of an agent that fills every core, such as one test run
+many times at once, so gets the CPU time that the desktop, booster's window and
+core and the Operator's shells leave, and takes no longer than before when they
+leave all of it. Measured on two cores with 40 busy processes of one agent:
+4 ms of work at the normal priority, about what a window needs for a frame, are
+done after 10 ms and at worst 14; at one priority for all it was 80 ms and at
+worst 120, and with no load it is 4. Nice 19 and the scheduler's idle class
+bring that to 7 and 4 ms, but beside a build of the Operator's that fills the
+cores an agent's own program then needs 0.6 s and 2.4 s for those 4 ms of work,
+against 80 ms at nice 10. A CPU share for the core's unit (`CPUWeight`) has no
+effect on Ubuntu 22.04, whose systemd gives a user's units no cpu controller,
+and would hold the core back with its agents. Language servers keep the normal
+priority, since the Operator waits for their answers. What a service of the
+system does for an agent, such as a Docker container, has the priority of that
+service, and memory and the disk are shared as before.
+
 Each build belongs to an instance with its own core and folders: the one
 `make install` builds is the main instance, every other build is the dev
 instance, so a booster built while working on booster never reaches the
@@ -901,6 +919,7 @@ The feed has the rows as `finished`, each a session with its `finished` (`task`,
 | `internal/agentwork` | What an agent's work shows beside its state: its model and context, its subagents, the files it wrote, and the account's limits |
 | `internal/transcript` | What the agents said and were told, read and searched in the transcripts that Claude Code and pi keep |
 | `internal/agents` | What makes the agents report: Claude Code's hooks and the tap in front of its status line, pi's extension |
+| `internal/priority` | The lower priority of what booster starts for an agent |
 | `internal/shellenv` | The login shell's environment, for a core the desktop started |
 | `internal/realpath` | A path as git and the system name it: links resolved, and on macOS the case on the disk |
 | `internal/proctest` | What processes run, for tests |
