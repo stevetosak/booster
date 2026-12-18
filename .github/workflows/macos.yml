@@ -6,18 +6,13 @@
 # A red run is fixed at once. The agent that merged waits for the runs of its
 # merge commit. The job macos-on-main (ci.yml) shows a red or missing result in
 # each pull request, also that of a night run, which nobody waits for.
-#
-# Until the run on main is proved, pull requests run it too, and the schedule is
-# a short one.
 name: macos
 on:
-  pull_request:
-    paths-ignore: ["docs/**", "design/**", "**/*.md"]
   push:
     branches: [main]
     paths-ignore: ["docs/**", "design/**", "**/*.md"]
   schedule:
-    - cron: "17,47 * * * *"
+    - cron: "41 3 * * *"
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,7 +20,7 @@ permissions:
 # the newest, whose tree has the changes of all before it.
 concurrency:
   group: macos-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 jobs:
   macos:
     # A standard runner: free for a public repository. The larger ones
