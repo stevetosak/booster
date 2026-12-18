@@ -162,7 +162,7 @@ func (s *Store) Run(ctx context.Context) {
 func (s *Store) again() <-chan time.Time {
 	s.writing.Lock()
 	defer s.writing.Unlock()
-	if s.disk.kalfa.failed == nil && !s.disk.kalfa.unsent() {
+	if s.disk.kalfa.failed == nil && !s.disk.unsent(s.known.where) {
 		return nil
 	}
 	return time.After(max(s.disk.kalfa.again.Sub(s.clock()), 0))
@@ -782,6 +782,20 @@ func (s *Store) look(ask, all bool) (asked bool) {
 		s.disk.look(w)
 		changed = true
 	}
+	if s.disk.hasToFile(w) {
+		if !asked && s.places != nil {
+			if question(); notes != nil {
+				w, _ = s.disk.takeNotes(w, *notes)
+			} else {
+				w = w.withPlaces(s.disk.kalfa.places)
+			}
+			s.disk.look(w)
+			changed = true
+		}
+		if s.disk.hasToFile(w) { // also after that answer
+			changed = s.disk.fileWaiting(w, w.asked || s.places == nil) || changed
+		}
+	}
 	if w.asked && s.disk.keepBack(w) {
 		changed = true
 	}
@@ -813,7 +827,7 @@ func (s *Store) due(ask bool) bool {
 	if n := s.asked.bad; n > 0 && n < 7 {
 		wait = min(askAgain<<(n-1), askAtMost)
 	}
-	return ask || s.disk.waitsForPlace() || s.asked.at.IsZero() || s.asked.version != s.places.Version() || s.asked.bad > 0 && s.now().Sub(s.asked.at) >= wait
+	return ask || s.disk.waitsForPlace(s.known.where) || s.asked.at.IsZero() || s.asked.version != s.places.Version() || s.asked.bad > 0 && s.now().Sub(s.asked.at) >= wait
 }
 
 // ask asks where the cards lie. With no answer the last one still says where they

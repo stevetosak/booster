@@ -977,6 +977,11 @@ apply`. The two homes can differ, and one can change while booster runs, by
   the start, so a write that was made and never answered makes no second Note. What
   kalfa refuses goes back to the Operator, and the card is as it was. An agent's change
   does not wait: it fails, and the agent can ask again.
+- A home can go back to files while a change waits for it. What waits gets its card file
+  then (`internal/cards/waiting.go`), with what the Operator changed put on the file as
+  it is now, and is forgotten only once the file is written. It goes on waiting where
+  kalfa does not say the places, where the card is a deferred item, which has no card
+  file, and where Local words would come to a Project that went to the Shared home.
 - A change names a Project by its key, and kalfa puts the Note in the home that the
   Project has in that moment. So words that are there already go to a Local Project, as a Note or a file, only
   on an answer of now to where the Projects lie: after a `kalfa sync add` the Operator
