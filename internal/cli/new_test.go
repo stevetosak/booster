@@ -79,3 +79,30 @@ func TestNewNamesTheSessionThatRunsIt(t *testing.T) {
 		}
 	}
 }
+
+// TestNewTemporary checks that -temp, and nothing else, asks for a temporary
+// session.
+func TestNewTemporary(t *testing.T) {
+	dir, err := os.MkdirTemp("", "new") // short: a Unix socket path has a 108-byte limit
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	t.Setenv("XDG_RUNTIME_DIR", dir)
+	t.Setenv(agents.EnvSocket, "")
+	t.Setenv(agents.EnvSession, "")
+	e := env{inst: instance.Instance{Name: "x"}}
+	core := fakeCore(t, e.paths().Socket)
+	for _, want := range []bool{false, true} {
+		args := []string{"-dir", dir}
+		if want {
+			args = append(args, "-temp")
+		}
+		if err := runNew(e, args); err != nil {
+			t.Fatal(err)
+		}
+		if spec := <-core; spec.Temporary != want || spec.Kind != session.KindShell {
+			t.Errorf("%q asks for %+v, want temporary %v", args, spec, want)
+		}
+	}
+}

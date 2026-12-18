@@ -540,6 +540,7 @@ func runNew(e env, args []string) error {
 	flags := flag.NewFlagSet("new", flag.ContinueOnError)
 	kind := flags.String("kind", string(session.KindShell), "claude, pi or shell")
 	dir := flags.String("dir", homeDir(), "working folder")
+	temporary := flags.Bool("temp", false, "automatically close the session after commands are done")
 	agent := flags.String("agent", "", "the kalfa Agent the session works for")
 	role := flags.String("role", "", "the session's role for its Agent: "+kalfa.RoleNames())
 	prompt := flags.String("prompt", "", "the agent's first prompt")
@@ -550,7 +551,15 @@ func runNew(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	info, err := e.client().Create(session.Spec{Kind: session.Kind(*kind), Dir: abs, KalfaAgent: *agent, KalfaRole: *role, StartedBy: e.callingSession(), Prompt: *prompt})
+	info, err := e.client().Create(session.Spec{
+		Kind:       session.Kind(*kind),
+		Dir:        abs,
+		KalfaAgent: *agent,
+		KalfaRole:  *role,
+		StartedBy:  e.callingSession(),
+		Prompt:     *prompt,
+		Temporary:  *temporary,
+	})
 	if err != nil {
 		return err
 	}
