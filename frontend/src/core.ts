@@ -218,7 +218,8 @@ export interface CardMark {
 
 /** How a card came to Done. */
 export interface CardClosed {
-  how: "sent" | "hand" | "duplicate" | "built" | "accepted";
+  /** The last two were said with kalfa, and not on the Board. */
+  how: "sent" | "hand" | "duplicate" | "built" | "accepted" | "dropped" | "kalfa";
   at: string;
   /** The session that it was sent to, with its title then. */
   session?: { id: string; title: string };
@@ -311,12 +312,17 @@ export interface Card {
   id: string;
   project: string;
   column: Column;
-  /** The newest first; none on a card that booster made from a Task. */
+  /** The newest first; none on a card that booster made from a Task, or that was written with kalfa. */
   notes: CardNote[];
   /** None on a raw note. */
   title?: string;
   goal?: string;
   doneWhen?: string;
+  /** What somebody wrote under its title with kalfa, and when an idea for later is due. The Board changes neither. */
+  body?: string;
+  condition?: string;
+  /** When it came to be, for a card that kalfa keeps. */
+  added?: string;
   /** The id of its topic. */
   topic?: string;
   later?: boolean;
@@ -350,6 +356,8 @@ export interface Topic {
   yours?: ("name" | "about")[];
   /** Which cards it may have: those that go to the Operator's other machines, or those that stay here; any while it has none. */
   of?: "shared" | "local";
+  /** Its cards go to the other machines, and it waits here until the Operator lets its own words go too. */
+  mayGo?: boolean;
 }
 
 /** Where the sort of Inbox stands. */
@@ -1137,6 +1145,11 @@ export class Core {
 
   renameTopic(id: string, name: string): Promise<Topic> {
     return this.call("PUT", `/api/topics/${encodeURIComponent(id)}`, { name });
+  }
+
+  /** Lets the words of a topic go to the Operator's other machines, as they were shown. */
+  letTopicGo(t: Topic): Promise<Topic> {
+    return this.call("POST", `/api/topics/${encodeURIComponent(t.id)}/go`, { name: t.name, about: t.about ?? "" });
   }
 
   /** Deletes a topic; its cards stay, on their own. */

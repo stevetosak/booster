@@ -73,6 +73,8 @@ export interface BoardWays {
   remove(card: Card): void;
   /** Answers whether the text that the dialog shows goes to the Operator's other machines. */
   answerShare(yes: boolean): void;
+  /** Lets the words of a topic go to the Operator's other machines, where its cards are. */
+  letTopicGo(t: Topic): void;
   add(note: NewNote): Promise<void>;
   /** Takes the last command back; false when there is none. */
   undo(): boolean;
@@ -555,6 +557,15 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
   );
   const askProject = useCallback((card: Card, at: Point) => dialog({ kind: "cardProject", card: card.id, ...at }), [dialog]);
 
+  const letTopicGo = useCallback(
+    (t: Topic) =>
+      void core.letTopicGo(t).then(
+        () => say(`“${t.name}” is on your other machines too, with its cards.`),
+        (e: unknown) => say(`“${t.name}” stays on this machine: ${why(e)}`),
+      ),
+    [core, say],
+  );
+
   const rename = useCallback(
     (name: string | null) => {
       const { renames, source } = now.current;
@@ -585,7 +596,12 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
             if (card.topic && now.topic !== card.topic) await put(id, { topic: card.topic, ...(card.later ? { later: true } : {}) });
           });
         },
-        (e: unknown) => say(e instanceof KeptHere ? `${quoted(card)} stays in ${card.project}, on this machine.` : `${quoted(card)} stays as it was: ${why(e)}`),
+        (e: unknown) => {
+          const { project: _, ...typed } = edit;
+          const kept = Object.keys(typed).length > 0;
+          if (kept) drafts.set(card.id, { ...typed, ...drafts.get(card.id) }); // what they typed is there at the next Edit
+          say(e instanceof KeptHere ? `${quoted(card)} stays in ${card.project}, on this machine.` : `${quoted(card)} stays as it was: ${why(e)}${kept ? ". Your text is there when you edit it again" : ""}`);
+        },
       );
     },
     [core, asked, put, drafts, idNow, keepUndo, say],
@@ -640,8 +656,8 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
   );
 
   return useMemo(
-    () => ({ state, source, archive, readArchive, find, change, run, openMenu, askProject, runGroup, move, merge, topicToReady, place, edit, sendBack, rename, confirm, remove, answerShare, add, undo, refuseMove, say, word, renames, landed, at, goTo, drafts, root, sheet, takeKeys, focus }),
-    [state, source, archive, readArchive, find, change, run, openMenu, askProject, runGroup, move, merge, topicToReady, place, edit, sendBack, rename, confirm, remove, answerShare, add, undo, refuseMove, say, word, renames, landed, at, goTo, drafts, focus],
+    () => ({ state, source, archive, readArchive, find, change, run, openMenu, askProject, runGroup, move, merge, topicToReady, place, edit, sendBack, rename, confirm, remove, answerShare, letTopicGo, add, undo, refuseMove, say, word, renames, landed, at, goTo, drafts, root, sheet, takeKeys, focus }),
+    [state, source, archive, readArchive, find, change, run, openMenu, askProject, runGroup, move, merge, topicToReady, place, edit, sendBack, rename, confirm, remove, answerShare, letTopicGo, add, undo, refuseMove, say, word, renames, landed, at, goTo, drafts, focus],
   );
 }
 

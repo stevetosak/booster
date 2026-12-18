@@ -38,7 +38,7 @@ export function passes(c: Card, f: Filter, topics: readonly Topic[]): boolean {
   if (f.project && !projectsIn(c).includes(f.project)) return false;
   const query = f.query.trim().toLowerCase();
   if (!query) return true;
-  const says = [topicOf(c, topics)?.name, c.task?.id, ...c.notes.map((n) => n.text), ...[c, ...allParts(c)].flatMap((x) => [x.title, x.goal, x.doneWhen, x.project])];
+  const says = [topicOf(c, topics)?.name, c.task?.id, ...c.notes.map((n) => n.text), ...[c, ...allParts(c)].flatMap((x) => [x.title, x.goal, x.doneWhen, x.body, x.condition, x.project])];
   return says.some((t) => t?.toLowerCase().includes(query));
 }
 
@@ -71,7 +71,7 @@ export interface CardGroup {
   yours?: boolean;
 }
 
-const written = (c: Card) => Date.parse(newestNote(c)?.written ?? "") || 0;
+const written = (c: Card) => Date.parse(newestNote(c)?.written ?? c.added ?? "") || 0;
 export const topicGroup = (topic: string) => `topic:${topic}`;
 
 /** The group that a card of Inbox stands in: a mark waits for a yes first, and what the Operator placed is never new. */
@@ -188,7 +188,7 @@ export function aboutColumn(src: BoardSource, column: Column, list: readonly Car
 export function chips(src: BoardSource): { all: number; each: { project: string; count: number }[] } {
   const open = src.cards.filter((c) => c.column !== "done");
   const counts = openCounts(src.cards);
-  const names = [...new Set([...src.projects.filter((p) => p === src.current), ...src.projects, ...open.flatMap(projectsIn)])];
+  const names = [...new Set([...src.projects.filter((p) => p === src.current), ...src.projects, ...open.flatMap(projectsIn)])].filter(Boolean);
   return { all: open.length, each: names.filter((p) => counts[p]).map((project) => ({ project, count: counts[project] })) };
 }
 

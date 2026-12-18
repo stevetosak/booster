@@ -2,7 +2,7 @@ import { ArrowRight, Check, ChevronDown, CircleAlert, Copy, Hourglass, Inbox, La
 import { useEffect, useLayoutEffect, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { groupOf, topicOf, type BoardSource, type CardMode } from "./board";
 import { asksMenu, asksMove, cardKey, cardWays, type CardCommand } from "./cardCommands";
-import { beforeWork, cardsText, closedVerdict, columnTitle, doingOf, endText, isRaw, markWhy, mayPlace, nameOf, noteFoot, sentence, sessionOf, startSays, startsElsewhere, verdictText } from "./cards";
+import { beforeWork, cardsText, closedVerdict, columnTitle, doingOf, endText, isRaw, markWhy, mayPlace, nameOf, noteFoot, projectName, sentence, sessionOf, startSays, startsElsewhere, verdictText } from "./cards";
 import { DoingText, EndMark, Joined, Progress } from "./CardTile";
 import type { Card, CardEdit, CardNote, Session } from "./core";
 import { takeKey } from "./input";
@@ -148,13 +148,13 @@ function Head({ card, source, board, onClose }: Props & { board?: BoardWays; onC
         {board && beforeWork(card) && !isTopic(card) ? (
           <button className="board-project" type="button" title="Change the Project" onClick={(ev) => board.askProject(card, at(ev))}>
             <ProjectMark project={card.project} named />
-            <span>{card.project}</span>
+            <span>{projectName(card.project)}</span>
             <ChevronDown />
           </button>
         ) : (
           <span className="board-project">
             <ProjectMark project={card.project} named />
-            <span>{card.project}</span>
+            <span>{projectName(card.project)}</span>
           </span>
         )}
         {board && mayPlace(card) ? (
@@ -188,13 +188,15 @@ function placeName(card: Card, source: BoardSource): string {
 function Told({ card, cards, sessions, home, now, onOther, children }: Props & { onOther?(): void; children?: ReactNode }) {
   const raw = isRaw(card);
   const done = card.work?.result?.done ?? card.closed?.done;
-  const written = !raw && card.column === "inbox" && writtenParts(card);
+  const written = !raw && card.notes.length > 0 && card.column === "inbox" && writtenParts(card); // without a note, anybody can have written it with kalfa
   return (
     <div className="board-body">
       <Lead card={card} cards={cards} sessions={sessions} home={home} now={now} onOther={onOther} />
       <PlanPage card={card} />
       <Part title="Goal" text={card.goal} />
       <Part title="Done when" text={card.doneWhen} />
+      <Part title="For later, until" text={card.condition} />
+      <Part title="Text" text={card.body} />
       <Part title="What was done" text={done} />
       {card.pullRequest && (
         <>
@@ -289,6 +291,7 @@ function Piece({ part, of, now, waits }: { part: Card; of: Card; now: Date; wait
       {part.joined ? partsOf(part).map((p) => <Piece key={p.id} part={p} of={part} now={now} />) : part.notes.map((n, i) => <Quote key={i} note={n} now={now} />)}
       {part.goal && <p className="dim board-told">Goal: {part.goal}</p>}
       {part.doneWhen && <p className="dim board-told">Done when: {part.doneWhen}</p>}
+      {part.body && <p className="board-told">{part.body}</p>}
       {waits && !part.doneWhen && <p className="dim">Raw: an agent writes its Done when before it starts.</p>}
     </div>
   );

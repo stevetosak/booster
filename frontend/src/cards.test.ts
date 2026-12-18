@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { agentsFor, cardAge, doingOf, endText, firstWords, fixedWhy, isRaw, markText, markWhy, mayGo, mayPlace, movedAt, nameOf, noteFoot, oneLine, startSays, startStuck, startText, theCards, verdictText } from "./cards";
+import { agentsFor, cardAge, doingOf, endText, firstWords, fixedWhy, isRaw, markText, markWhy, mayGo, mayPlace, movedAt, nameOf, noteFoot, oneLine, projectName, startSays, startStuck, startText, theCards, verdictText } from "./cards";
 import type { Card, CardMark, Session } from "./core";
 import { card, closedAt, joined, session, shell } from "./fixtures";
 
@@ -130,4 +130,11 @@ test("cards go to the agents of their Projects, never to a shell", () => {
   expect(agentsFor([card("1@p")], sessions).map((s) => s.id)).toEqual(["a", "d"]);
   expect(agentsFor([card("1@p"), card("2@q")], sessions).map((s) => s.id)).toEqual(["a", "c", "d"]);
   expect([theCards(1), theCards(3)]).toEqual(["the card", "3 cards"]);
+});
+
+test("a card that was written with kalfa can have no Project and no note", () => {
+  const c = card("1@p", { project: "", notes: [], title: "The tap", body: "It drips", added: at(13, 10) });
+  expect([projectName(c.project), projectName("p"), nameOf(c), movedAt(c)]).toEqual(["No project", "p", "The tap", at(13, 10)]);
+  const ended = (how: "dropped" | "kalfa", result?: string) => endText({ ...c, ...closedAt(at(13, 11), { how, result } as never) }, []);
+  expect([ended("dropped"), ended("dropped", "it holds"), ended("kalfa"), ended("kalfa", "it shuts")]).toEqual(["Dropped", "Dropped: it holds", "Done, as kalfa says", "it shuts"]);
 });

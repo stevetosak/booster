@@ -46,9 +46,12 @@ export function isRaw(c: Card): boolean {
   return !c.title || (!c.goal && !c.doneWhen && !c.made && !!c.yours?.includes("title"));
 }
 
+/** A card's Project by name; one that was written with kalfa can have none. */
+export const projectName = (project: string) => project || "No project";
+
 /** The moment that the Board counts a card's age from: what it waits since, or when it was written or closed. */
 export function movedAt(c: Card): string {
-  return c.closed?.at ?? c.work?.question?.since ?? c.work?.result?.at ?? newestNote(c)?.written ?? c.work?.started ?? "";
+  return c.closed?.at ?? c.work?.question?.since ?? c.work?.result?.at ?? newestNote(c)?.written ?? c.work?.started ?? c.added ?? "";
 }
 
 /** A card's age, as short as it can be said: "now", "12 min", "3 h", "yesterday", "12 Dec". */
@@ -104,7 +107,8 @@ export function endText(c: Card, all: readonly Card[]): string {
   const how = c.closed?.how;
   if (how === "duplicate" || how === "built") return markText(c, all) || (how === "built" ? "Built already" : "A duplicate");
   if (how === "sent") return `Sent to “${c.closed!.session?.title || "a session"}”`;
-  return c.closed?.result || (how === "accepted" ? "Accepted" : "Done by hand");
+  if (how === "dropped") return c.closed?.result ? `Dropped: ${c.closed.result}` : "Dropped";
+  return c.closed?.result || (how === "accepted" ? "Accepted" : how === "kalfa" ? "Done, as kalfa says" : "Done by hand");
 }
 
 /** The session that a card of Ready is in, while it lives: its agent has it, or gets it at its turn. */
