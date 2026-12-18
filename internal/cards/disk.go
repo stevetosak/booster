@@ -439,6 +439,9 @@ func (d *disk) save(base, next *state, how saving) error {
 		}
 	}
 	if how.by == Operator {
+		if err := d.tookFiles(entries, next.where); err != nil {
+			return err
+		}
 		d.goneNotes(base, next, notes)
 	} else {
 		d.ownPart(notes)
@@ -515,7 +518,7 @@ func (d *disk) entries(base, next *state, how saving) (out []entry, left map[str
 			folder := how.folder(base, c.ID, next.folderOf(c))
 			old, _ := base.card(c.ID)
 			same := old != nil && base.at[c.ID] == folder && reflect.DeepEqual(*old, c)
-			if same && (!asked || next.where.isNote(folder)) {
+			if same && (!asked || next.where.isNote(folder) || d.isWithoutNotes(c.ID, next.where)) {
 				c.each(func(p *Card) {
 					if a, ok := d.here.Asides[p.ID]; ok {
 						left[p.ID] = a
@@ -622,8 +625,8 @@ func (d *disk) remove(f *file) error {
 func (d *disk) sweep(base, next *state, entries []entry, notes map[string]pending) error {
 	waits := false // kalfa has not all of the change yet
 	for name := range notes {
-		_, there := d.kalfa.waiting[name]
-		waits = waits || there
+		p, there := d.kalfa.waiting[name]
+		waits = waits || there && next.where.isNote(p.Folder)
 	}
 	written := map[string]bool{}
 	for _, e := range entries {

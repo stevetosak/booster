@@ -155,7 +155,7 @@ func (s *Store) Run(ctx context.Context) {
 func (s *Store) again() <-chan time.Time {
 	s.writing.Lock()
 	defer s.writing.Unlock()
-	if s.disk.kalfa.failed == nil && !s.disk.kalfa.unsent() {
+	if s.disk.kalfa.failed == nil && !s.disk.unsent(s.known.where) {
 		return nil
 	}
 	return time.After(max(s.disk.kalfa.again.Sub(s.clock()), 0))
@@ -747,6 +747,13 @@ func (s *Store) look(ask, all bool) (asked bool) {
 	if isNews {
 		s.disk.look(w)
 		changed = true
+	}
+	if s.disk.hasToFile(w) {
+		if !asked && s.places != nil {
+			w, asked = s.ask(w).withPlaces(s.disk.kalfa.places), true
+			s.disk.look(w)
+		}
+		changed = s.disk.fileWaiting(w, w.asked || s.places == nil) || changed
 	}
 	if w.asked && s.disk.mend(w) {
 		changed = true

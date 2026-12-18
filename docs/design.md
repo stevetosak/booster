@@ -977,6 +977,11 @@ of the above holds as it is, and with 2 booster runs only `kalfa planner note li
   the start, so a write that was made and never answered makes no second Note. What
   kalfa refuses goes back to the Operator, and the card is as it was. An agent's change
   does not wait: it fails, and the agent can ask again.
+- A home can go back to files while a change waits for it. What waits gets its card file
+  then (`internal/cards/waiting.go`), with what the Operator changed put on the file as
+  it is now, and is forgotten only once the file is written. It goes on waiting where
+  kalfa does not say the places, where the card is a deferred item, which has no card
+  file, and where Local words would come to a Project that went to the Shared home.
 - booster says `--operator` only for what the Operator did in the window, never for the
   sort or for an agent that runs `booster card`.
 - A change of a file in the folder is only the sign to ask kalfa for the list again, and

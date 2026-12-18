@@ -89,7 +89,7 @@ jobs:
           }
           (build /tmp/kalfa e36400c4fd32e359c67746598098605a655fce47)
           (build /tmp/kalfa-old b20b181db39813a7b2b9466886437ea31d88eb38)
-      - run: go test -v -count=1 -run "$(sed -n 's/^func \(Test[A-Za-z]*\)(.*/^\1$/p' internal/cardwork/realkalfa_test.go | paste -sd '|')" ./internal/cardwork
+      - run: go test -v -count=1 -run "$(sed -n 's/^func \(Test[A-Za-z]*\)(.*/^\1$/p' internal/cardwork/realkalfa_test.go internal/cardwork/wayback_test.go | paste -sd '|')" ./internal/cardwork
 
   # macOS runs after the merge and each night (macos.yml). This tells the agent
   # of a pull request when its last result on main is red or missing. main

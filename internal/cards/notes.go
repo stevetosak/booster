@@ -292,7 +292,11 @@ func (d *disk) showNotes(w where) {
 			b, _ := json.Marshal(doc) // it was JSON before
 			f.parse(b)
 		}
-		d.files[f.path()] = f
+		key := f.path()
+		if waits && !w.isNote(folder) { // the card can have its file too
+			key = waitingKey(folder, f.name)
+		}
+		d.files[key] = f
 	}
 	for name, n := range d.kalfa.notes {
 		if _, waits := d.kalfa.waiting[name]; !waits {
@@ -356,7 +360,11 @@ func (d *disk) parted(all []entry, w where, how saving) (files []entry, notes, o
 	notes, own = map[string]pending{}, map[string]pending{}
 	for _, e := range all {
 		name := noteName(e.name)
+		isHeld := d.isWithoutNotes(name, w)
 		switch {
+		case isHeld && how.quiet: // it shows with what waits, which is no change
+		case isHeld && (how.by != Operator || d.isItem(name, w)): // an agent's is refused
+			notes[name] = d.pendingOf(e)
 		case !w.isNote(e.folder):
 			files = append(files, e)
 		case !how.quiet:
@@ -369,7 +377,8 @@ func (d *disk) parted(all []entry, w where, how saving) (files []entry, notes, o
 }
 
 // goneNotes adds to a batch the Notes that the Operator's change takes away: of cards
-// that are deleted, that became part of another one, or that have a file now.
+// that are deleted, that became part of another one, or that have a file now. What only
+// waits, and has no file yet, is no such card.
 func (d *disk) goneNotes(base, next *state, batch map[string]pending) {
 	var after []string
 	for name, p := range batch {
@@ -381,6 +390,9 @@ func (d *disk) goneNotes(base, next *state, batch map[string]pending) {
 	for _, f := range d.files {
 		folder, stays := next.lies(f)
 		if !f.isNote || f.fault != nil || stays && next.where.isNote(folder) || !stays && !base.had(next, f.id()) {
+			continue
+		}
+		if stays && (d.isWithoutNotes(noteName(f.name), next.where) || len(d.byFile(f.name)) == 0) {
 			continue
 		}
 		p := d.pendingOf(entry{name: f.name, folder: f.folder})
@@ -465,6 +477,9 @@ func (d *disk) putNotes(batch map[string]pending, w where, how saving) error {
 	if k.failed != nil || k.stuck != nil { // it is made when kalfa answers again (see sendWaiting)
 		return nil
 	}
+	if batch = w.forKalfa(batch); len(batch) == 0 {
+		return nil
+	}
 	sent, err := d.send(batch, w, true)
 	if err == nil {
 		return nil
@@ -536,12 +551,12 @@ func (d *disk) refuse(names []string, err error) {
 func (d *disk) sendWaiting(w where) (changed bool) {
 	k := &d.kalfa
 	batch := map[string]pending{}
-	for name, p := range k.waiting {
+	for name, p := range w.forKalfa(k.waiting) {
 		if p.Fault == "" {
 			batch[name] = p
 		}
 	}
-	if len(batch) == 0 {
+	if len(batch) == 0 && !d.unsent(w) {
 		k.stuck = nil
 	}
 	if len(batch) == 0 || k.failed != nil || d.now().Before(k.again) {
@@ -691,10 +706,11 @@ func (d *disk) documents(batch map[string]pending, w where, operator bool) (docs
 	return docs, done
 }
 
-// unsent says that something waits that can go to kalfa.
-func (k *inKalfa) unsent() bool {
-	for _, p := range k.waiting {
-		if p.Fault == "" {
+// unsent says that something waits that can go to kalfa, or to a file.
+func (d *disk) unsent(w where) bool {
+	for name, p := range d.kalfa.waiting {
+		isHeld := d.isWithoutNotes(name, w) && (d.isItem(name, w) || slices.ContainsFunc(p.After, func(o string) bool { return d.kalfa.waiting[o].Fault != "" }))
+		if p.Fault == "" && !isHeld {
 			return true
 		}
 	}
@@ -796,9 +812,13 @@ func (d *disk) noteFaults(now *state) []string {
 	if errors.Is(k.own, kalfa.ErrRefused) {
 		out = append(out, fmt.Sprintf("a card waits in booster's own folder, and %v", k.own))
 	}
-	waits := 0
+	waits, items := 0, 0
 	for _, name := range slices.Sorted(maps.Keys(k.waiting)) {
 		p := k.waiting[name]
+		if d.isWithoutNotes(name, now.where) && d.isItem(name, now.where) {
+			items++
+			continue
+		}
 		if p.Fault == "" {
 			waits++
 			continue
@@ -810,6 +830,9 @@ func (d *disk) noteFaults(now *state) []string {
 			called = "the card “" + c.Name() + "”"
 		}
 		out = append(out, fmt.Sprintf("your change of %s is kept here, and kalfa does not take it: %s. Change it again to try it once more", called, p.Fault))
+	}
+	if items > 0 {
+		out = append(out, fmt.Sprintf("%s until kalfa keeps the cards as Notes again, since it is of a deferred item, and nothing is lost", changesWait(items)))
 	}
 	switch why := cmp.Or(k.failed, k.stuck); {
 	case why != nil && waits > 0:
