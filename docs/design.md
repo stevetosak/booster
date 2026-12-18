@@ -958,10 +958,10 @@ last word.
 
 **Cards that kalfa keeps as Notes.** kalfa is the one source of the work data, and
 booster a consumer. A home of kalfa whose form is 2 has no card files of booster's: it
-has Notes, which the deferred items and the words of other tools are too. `kalfa notes
---json` tells the form of each place, and the form alone decides, per home: with 1 all
-of the above holds as it is, and with 2 booster runs only `kalfa planner note list` and
-`note apply`. The two homes can differ, and one can change while booster runs, by
+has Notes, which the deferred items and the words of other tools are too. `kalfa planner
+note list` tells the form of each place, and the form alone decides, per home: with 1 all
+of the above holds as it is, and with 2 booster writes only with `kalfa planner note
+apply`. The two homes can differ, and one can change while booster runs, by
 `kalfa planner note migrate` and its way back.
 
 - A card and its Note are the same thing under one id (`internal/cards/noteform.go`).
@@ -981,8 +981,13 @@ of the above holds as it is, and with 2 booster runs only `kalfa planner note li
   Project has in that moment. So words that are there already go to a Local Project, as a Note or a file, only
   on an answer of now to where the Projects lie: after a `kalfa sync add` the Operator
   is asked first, also when booster has not looked since. What waited while the Project
-  went stays on the machine until they choose the Project again. For the rest booster
-  asks anew when the list has a Project at another place than the last answer.
+  went stays on the machine until they choose the Project again.
+- One question gives the Notes and the places: `kalfa planner note list` takes the folder
+  of each registered Project and names the place of each, also of one with no Note, no
+  Agent or no repository. So the two cannot be of different moments, and each list is an
+  answer of now. `kalfa notes` is asked only of a kalfa that does not know `--folder`;
+  there the places are a question of their own, asked anew when the list has a Project
+  at another place than the last answer.
 - booster says `--operator` only for what the Operator did in the window, never for the
   sort or for an agent that runs `booster card`.
 - A change of a file in the folder is only the sign to ask kalfa for the list again, and

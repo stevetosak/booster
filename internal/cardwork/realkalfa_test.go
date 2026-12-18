@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -27,11 +28,17 @@ const (
 	oldKalfaEnv = "BOOSTER_TEST_KALFA_OLD"
 )
 
+// withoutFolders names the tests with a kalfa that lists Notes and names their places by
+// kalfa notes alone.
+const withoutFolders = "form 2, the places by kalfa notes"
+
 // realHome is a machine with a kalfa, two Projects that go to the other machines,
 // harbor and beacon, two that stay, ledger and orchard, and scratch in no repository.
 type realHome struct {
 	t        *testing.T
 	dir      string
+	apart    bool // it is one that names the places by kalfa notes
+	checked  sync.Once
 	client   *kalfa.Client
 	projects []project.Project
 }
@@ -42,8 +49,8 @@ func newRealHome(t *testing.T, env string) *realHome {
 	if program == "" {
 		t.Skipf("%s names no kalfa", env)
 	}
-	h := &realHome{t: t, dir: t.TempDir()}
-	h.write("kalfa", "#!/bin/sh\n[ -f '"+h.dir+"/before' ] && . '"+h.dir+"/before'\nnode '"+program+"' \"$@\"\ncode=$?\n[ -f '"+h.dir+"/after' ] && . '"+h.dir+"/after'\nexit $code\n")
+	h := &realHome{t: t, dir: t.TempDir(), apart: env == oldKalfaEnv}
+	h.write("kalfa", "#!/bin/sh\necho \"$*\" >> '"+h.dir+"/runs'\n[ -f '"+h.dir+"/apart' ] && . '"+h.dir+"/apart'\n[ -f '"+h.dir+"/before' ] && . '"+h.dir+"/before'\nnode '"+program+"' \"$@\"\ncode=$?\n[ -f '"+h.dir+"/after' ] && . '"+h.dir+"/after'\nexit $code\n")
 	if err := os.Chmod(filepath.Join(h.dir, "kalfa"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -65,6 +72,33 @@ func newRealHome(t *testing.T, env string) *realHome {
 	}
 	slices.SortFunc(h.projects, func(a, b project.Project) int { return strings.Compare(a.Name, b.Name) })
 	return h
+}
+
+// withoutFolders has it be a kalfa that lists Notes and does not know --folder.
+func (h *realHome) withoutFolders() {
+	h.apart = true
+	h.write("apart", `case "$*" in *--folder*) echo "kalfa planner note list: Unknown option '--folder'" >&2; exit 2 ;; esac`)
+}
+
+// asksAsItShould: booster runs kalfa notes only for a kalfa that does not name the places
+// with its Notes. Every test with a store ends with it.
+func (h *realHome) asksAsItShould() {
+	b, _ := os.ReadFile(filepath.Join(h.dir, "runs"))
+	var notes, folders int
+	for run := range strings.Lines(string(b)) {
+		if strings.HasPrefix(run, "notes ") {
+			notes++
+		}
+		if strings.Contains(run, "note list") && strings.Contains(run, "--folder=") {
+			folders++
+		}
+	}
+	switch {
+	case !h.apart && (notes > 0 || folders == 0):
+		h.t.Errorf("%d runs of kalfa notes and %d lists with the places", notes, folders)
+	case h.apart && (notes == 0 || folders != 1):
+		h.t.Errorf("%d runs of kalfa notes, and --folder was tried %d times", notes, folders)
+	}
 }
 
 func (h *realHome) git(dir string, args ...string) {
@@ -121,8 +155,9 @@ func (h *realHome) state() string { return filepath.Join(h.dir, "state", "booste
 // store is a core that starts with the homes.
 func (h *realHome) store() *cards.Store {
 	h.t.Helper()
+	h.checked.Do(func() { h.t.Cleanup(h.asksAsItShould) })
 	list := func() ([]project.Project, error) { return h.projects, nil }
-	s := cards.New(h.state(), Places{Projects: list, Notes: h.client.Notes, All: h.client.AllNotes}, nil)
+	s := cards.New(h.state(), Places{Projects: list, List: h.client.ListNotesOf, Notes: h.client.Notes, All: h.client.AllNotes}, nil)
 	s.UseNotes(h.client)
 	if err := s.Load(); err != nil {
 		h.t.Fatal(err)
@@ -201,6 +236,7 @@ func TestTheBoardWithARealKalfa(t *testing.T) {
 		shared, local bool // the home holds cards as files
 	}{
 		{"form 2", newKalfaEnv, false, false},
+		{withoutFolders, newKalfaEnv, false, false},
 		{"form 1", newKalfaEnv, true, true},
 		{"form 1 of an old kalfa", oldKalfaEnv, true, true},
 		{"only the Shared home has Notes", newKalfaEnv, false, true},
@@ -209,6 +245,9 @@ func TestTheBoardWithARealKalfa(t *testing.T) {
 		t.Run(k.name, func(t *testing.T) {
 			t.Parallel()
 			h := newRealHome(t, k.env)
+			if k.name == withoutFolders {
+				h.withoutFolders()
+			}
 			h.keepCards(k.shared, k.local)
 			everyAction(t, h)
 			for path, form := range h.files() {
@@ -865,14 +904,27 @@ func (h *realHome) sharedText() string {
 // can follow them.
 func TestAProjectGoesWhileTheCoreRuns(t *testing.T) {
 	for _, k := range []struct {
-		name          string
+		name, env     string
 		shared, local bool // the home holds cards as files
-	}{{"form 2", false, false}, {"form 1", true, true}, {"only the Shared home has Notes", false, true}} {
+	}{
+		{"form 2", newKalfaEnv, false, false},
+		{withoutFolders, newKalfaEnv, false, false},
+		{"form 1", newKalfaEnv, true, true},
+		{"form 1 of an old kalfa", oldKalfaEnv, true, true},
+		{"only the Shared home has Notes", newKalfaEnv, false, true},
+	} {
+		home := func(t *testing.T) *realHome {
+			h := newRealHome(t, k.env)
+			if k.name == withoutFolders {
+				h.withoutFolders()
+			}
+			h.keepCards(k.shared, k.local)
+			return h
+		}
 		for _, has := range []string{"with cards", "with none", "with none whose folder stays"} {
 			t.Run(k.name+", a Project "+has, func(t *testing.T) {
 				t.Parallel()
-				h := newRealHome(t, newKalfaEnv)
-				h.keepCards(k.shared, k.local)
+				h := home(t)
 				s := h.store()
 				if has == "with cards" {
 					must(s.Add(cards.Draft{Project: "ledger", Text: "Count the trees"}))(t)
@@ -910,8 +962,7 @@ func TestAProjectGoesWhileTheCoreRuns(t *testing.T) {
 		}
 		t.Run(k.name+", a topic", func(t *testing.T) {
 			t.Parallel()
-			h := newRealHome(t, newKalfaEnv)
-			h.keepCards(k.shared, k.local)
+			h := home(t)
 			s := h.store()
 			a, b := must(s.Add(cards.Draft{Project: "ledger", Text: "Count the trees"}))(t).ID, must(s.Add(cards.Draft{Project: "orchard", Text: "Count the rows"}))(t).ID
 			must(s.Shape(a, cards.Shape{TopicName: new("Counting"), TopicAbout: new("what is counted")}))(t)
@@ -993,7 +1044,21 @@ func TestWhatWaitsAsksAfterAProjectWent(t *testing.T) {
 // Projects lie. What was moved to a Project of this machine is kept and goes nowhere
 // until kalfa says it.
 func TestNobodySaysWhereAProjectIs(t *testing.T) {
+	for _, apart := range []bool{false, true} {
+		t.Run(fmt.Sprintf("by kalfa notes: %t", apart), func(t *testing.T) {
+			t.Parallel()
+			nobodySays(t, apart)
+		})
+	}
+}
+
+func nobodySays(t *testing.T, apart bool) {
 	h := newRealHome(t, newKalfaEnv)
+	asks := `"planner note list"*--folder*`
+	if apart {
+		h.withoutFolders()
+		asks = `"notes "*`
+	}
 	s := h.store()
 	add := func(text string) string {
 		return must(s.Add(cards.Draft{Project: "scratch", Text: text}))(t).ID
@@ -1001,7 +1066,7 @@ func TestNobodySaysWhereAProjectIs(t *testing.T) {
 	waits, moved := add("A loose end"), add("Another end")
 	h.write("before", fmt.Sprintf(onApply, "cat >/dev/null; echo 'the lock cannot be taken' >&2; exit 1"))
 	must(s.Edit(waits, cards.Edit{Project: new("ledger")}))(t)
-	h.write("before", `case "$*" in *"note list"*|*"note apply"*) ;; *notes*) echo 'no places' >&2; exit 1 ;; esac`)
+	h.write("before", `case "$*" in `+asks+`) echo 'no places' >&2; exit 1 ;; esac`)
 	must(s.Edit(moved, cards.Edit{Project: new("ledger")}))(t)
 	h.follow(s)
 	time.Sleep(3 * time.Second)
@@ -1099,5 +1164,54 @@ func TestTheNamesOfBothKalfas(t *testing.T) {
 				t.Errorf("a Task that is not there: %v", err)
 			}
 		})
+	}
+}
+
+// TestThePlaceOfEachFolder: kalfa names with its Notes the place of a Project that holds
+// none, of one that is an Agent's, and of a folder in no repository or gone, as kalfa
+// notes does. A card of each goes there.
+func TestThePlaceOfEachFolder(t *testing.T) {
+	h := newRealHome(t, newKalfaEnv)
+	h.write("data/kalfa/memory-shared/agents.yaml", "schema: 1\nagents:\n  harbor:\n    store: github.com/pier/harbor\n")
+	h.projects = append(h.projects, project.Project{Name: "gone", Dir: filepath.Join(h.dir, "src", "gone")})
+	list, err := h.client.ListNotesOf(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var named []string
+	for _, p := range list.Places {
+		if p.Layer == kalfa.LayerProject {
+			named = append(named, p.Key)
+		}
+	}
+	if !slices.Equal(named, []string{"github.com/pier/harbor"}) {
+		t.Fatalf("with no folder kalfa names %v, and only harbor is an Agent's", named)
+	}
+	places := Places{Projects: func() ([]project.Project, error) { return h.projects, nil }, List: h.client.ListNotesOf, Notes: h.client.Notes, All: h.client.AllNotes}
+	got, err := places.Ask(context.Background())
+	if err != nil || got.Notes == nil {
+		t.Fatalf("Ask: %+v, %v", got, err)
+	}
+	places.List = func(context.Context, ...string) (kalfa.NoteList, error) { return kalfa.NoteList{}, kalfa.ErrNoFolders }
+	want, err := places.Ask(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprintf("%+v", got.Layout) != fmt.Sprintf("%+v", want.Layout) {
+		t.Errorf("with the Notes the places are\n%+v\nand by kalfa notes\n%+v", got.Layout, want.Layout)
+	}
+	if err := os.Remove(filepath.Join(h.dir, "runs")); err != nil { // kalfa notes was this test's
+		t.Fatal(err)
+	}
+	s := h.store()
+	for name, place := range map[string]string{"harbor": "github.com/pier/harbor", "beacon": "github.com/pier/beacon", "ledger": "github.com/desk/ledger", "scratch": "", "gone": ""} {
+		c := must(s.Add(cards.Draft{Project: name, Text: "A note of " + name}))(t)
+		n := h.note(c.ID)
+		if key, _ := n["key"].(string); place != "" && (key != place || n["layer"] != "project") || place == "" && n["layer"] != "machine" {
+			t.Errorf("the Note of %s is %v", name, n)
+		}
+	}
+	if p := s.Problems(); len(p) > 0 {
+		t.Errorf("the Operator is told %q", p)
 	}
 }

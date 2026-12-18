@@ -4,6 +4,8 @@ import (
 	"context"
 	"slices"
 	"strings"
+
+	"github.com/stevetosak/booster/internal/kalfa"
 )
 
 // Folder is one in which cards lie, one file each.
@@ -46,8 +48,11 @@ type Layout struct {
 // Answer is what a Places says.
 type Answer struct {
 	Layout
-	// Problems are texts for the Operator.
+	// Problems are texts for the Operator, beside those of the Notes.
 	Problems []string
+	// Notes are kalfa's, where it gives them in the same answer, so that they and the
+	// layout are of one moment; nil where they are a question of their own.
+	Notes *kalfa.NoteList
 }
 
 // Places says where the cards lie.

@@ -3,6 +3,7 @@ package cardwork
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/stevetosak/booster/internal/cards"
@@ -17,6 +18,10 @@ const noRepository = "/"
 // Places asks kalfa where the cards of the registered Projects lie.
 type Places struct {
 	Projects func() ([]project.Project, error)
+	// List gives the Notes and, in the same answer, the place of the Project in each
+	// folder. A kalfa that cannot do that gives kalfa.ErrNoFolders, and then the other
+	// two tell the places.
+	List func(ctx context.Context, folders ...string) (kalfa.NoteList, error)
 	// Notes are the places of the Projects in these folders, in their order, and
 	// All every place that holds something now (see kalfa.Client).
 	Notes func(ctx context.Context, folders ...string) ([]kalfa.NotesPlace, []string, error)
@@ -46,6 +51,36 @@ func (p Places) Ask(ctx context.Context) (cards.Answer, error) {
 	for _, project := range list {
 		folders = append(folders, project.Dir)
 	}
+	notes, err := p.List(ctx, folders...)
+	switch {
+	case errors.Is(err, kalfa.ErrNoFolders):
+		return p.askApart(ctx, list, folders)
+	case err != nil:
+		return cards.Answer{}, err
+	}
+	var places, all []kalfa.NotesPlace
+	for _, folder := range folders {
+		place, ok := notes.PlaceOf(folder)
+		if !ok {
+			return cards.Answer{}, fmt.Errorf("kalfa named no place for the Notes of %s", folder)
+		}
+		places = append(places, notesPlaceOf(place))
+	}
+	for _, place := range notes.Places {
+		if place.Layer == kalfa.LayerProject {
+			all = append(all, notesPlaceOf(place))
+		}
+	}
+	layout, err := layoutOf(list, places, all)
+	return cards.Answer{Layout: layout, Notes: &notes}, err
+}
+
+func notesPlaceOf(p kalfa.NotePlace) kalfa.NotesPlace {
+	return kalfa.NotesPlace{Key: p.Key, Dir: p.Dir, Shared: p.Shared}
+}
+
+// askApart asks a kalfa that does not name the places with its Notes.
+func (p Places) askApart(ctx context.Context, list []project.Project, folders []string) (cards.Answer, error) {
 	places, problems, err := p.Notes(ctx, folders...)
 	if err != nil {
 		return cards.Answer{}, err
@@ -64,7 +99,8 @@ func (p Places) Ask(ctx context.Context) (cards.Answer, error) {
 }
 
 // layoutOf makes the layout of kalfa's answers: places has the one of what has no
-// Project and then one for each Project, and all the places that hold something.
+// Project and then one for each Project, and all the places of Projects that kalfa
+// knows of, at least each one that holds something.
 func layoutOf(list []project.Project, places, all []kalfa.NotesPlace) (cards.Layout, error) {
 	if places[0].Shared || places[0].Key != "" {
 		return cards.Layout{}, errors.New("kalfa names a Project's place for what has no Project")

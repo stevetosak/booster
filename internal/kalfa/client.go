@@ -27,7 +27,8 @@ type Client struct {
 	Env     []string      // its environment; nil is the process's own
 	Timeout time.Duration // bounds one run; 10 s when zero
 
-	names spoken
+	names      learnt // whether it knows only the older names
+	folderless learnt // whether it lists no Notes with the places of folders
 }
 
 func (c *Client) command() string {
@@ -234,7 +235,9 @@ func (c *Client) runAs(ctx context.Context, dir string, stdin []byte, args ...st
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err := cmd.Run()
 	// A fault stands in the window, where the folders that were asked for only fill it.
-	what := strings.Join(slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == "--json" || filepath.IsAbs(a) }), " ")
+	what := strings.Join(slices.DeleteFunc(slices.Clone(args), func(a string) bool {
+		return a == "--json" || filepath.IsAbs(a) || strings.HasPrefix(a, folderOption+"=")
+	}), " ")
 	switch {
 	case errors.Is(err, exec.ErrNotFound):
 		return nil, ErrNotInstalled
