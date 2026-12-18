@@ -351,6 +351,62 @@ func (w where) task(doc *taskDoc, project string, own *Task) *Task {
 	return &Task{Project: project, ID: doc.ID}
 }
 
+// keepBeside puts in left what a card has and its file does not say. cardFile names what
+// may not stand there; but what stayed on this machine once also stays out of a file that
+// did not change there, when its Project goes to the other machines meanwhile.
+func (w where) keepBeside(c Card, e entry, left map[string]aside) {
+	var doc cardDoc
+	b, err := json.Marshal(e.doc)
+	if err != nil || json.Unmarshal(b, &doc) != nil {
+		return // it is written as it is
+	}
+	says := map[string]Card{}
+	read := w.card(doc, e.folder, left)
+	read.each(func(p *Card) { says[p.ID] = *p })
+	c.each(func(p *Card) {
+		if now, there := says[p.ID]; there {
+			out := left[p.ID]
+			if out.add(*p, now); !out.isEmpty() {
+				left[p.ID] = out
+			}
+		}
+	})
+}
+
+// add takes what a card has and the same one as it is read does not.
+func (a *aside) add(has, read Card) {
+	for i, n := range has.Notes {
+		if n.Context != "" && i < len(read.Notes) && read.Notes[i].Context == "" {
+			put(&a.Contexts, writtenKey(n.Written), said{n.Context, n.Of})
+		}
+	}
+	title := func(has, read Session) {
+		if has.Title != "" && read.Title == "" {
+			put(&a.Titles, has.ID, said{has.Title, has.Project})
+		}
+	}
+	if has.Task != nil && read.Task == nil {
+		a.Task = copied(has.Task)
+	}
+	if read.PullRequest == "" {
+		a.PullRequest = has.PullRequest
+	}
+	if b, r := has.SentBack, read.SentBack; b != nil && r != nil {
+		title(b.Session, r.Session)
+		if b.Task.ID != "" && r.Task.ID == "" {
+			a.BackTask = copied(&b.Task)
+		}
+	}
+	if e, r := has.Closed, read.Closed; e != nil && r != nil {
+		if e.Session != nil && r.Session != nil {
+			title(*e.Session, *r.Session)
+		}
+		if e.How == Accepted && r.Result == "" && r.Done == "" {
+			a.Result, a.Done = e.Result, e.Done
+		}
+	}
+}
+
 func (a aside) session(doc sessionDoc, project string) Session {
 	s := Session{ID: doc.ID, Title: doc.Title}
 	if s.Title != "" {
