@@ -784,10 +784,17 @@ func (s *Store) look(ask, all bool) (asked bool) {
 	}
 	if s.disk.hasToFile(w) {
 		if !asked && s.places != nil {
-			w, asked = s.ask(w).withPlaces(s.disk.kalfa.places), true
+			if question(); notes != nil {
+				w, _ = s.disk.takeNotes(w, *notes)
+			} else {
+				w = w.withPlaces(s.disk.kalfa.places)
+			}
 			s.disk.look(w)
+			changed = true
 		}
-		changed = s.disk.fileWaiting(w, w.asked || s.places == nil) || changed
+		if s.disk.hasToFile(w) { // also after that answer
+			changed = s.disk.fileWaiting(w, w.asked || s.places == nil) || changed
+		}
 	}
 	if w.asked && s.disk.keepBack(w) {
 		changed = true
