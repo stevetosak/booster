@@ -92,6 +92,7 @@ func TestWhatWaitsIsAFileAfterTheWayBack(t *testing.T) {
 					h.intoTheWayBack(what != "a note" && what != "a topic")
 					var made cards.Card
 					var topic cards.Topic
+					met := false
 					switch what {
 					case "a note":
 						made = add("Open the gate")
@@ -99,6 +100,7 @@ func TestWhatWaitsIsAFileAfterTheWayBack(t *testing.T) {
 						must(s.Edit(old.ID, cards.Edit{Goal: new("It is seen")}))(t)
 					case "a topic":
 						topic = must(s.AddTopic(cards.Operator, old.ID, "Gates", "what opens"))(t)
+						met = len(h.waits()) > 0 // the next change has kalfa asked again
 						must(s.Place(old.ID, cards.Place{Topic: &topic.ID}))(t)
 					case "a deletion":
 						if err := s.Delete(old.ID); err != nil {
@@ -107,7 +109,10 @@ func TestWhatWaitsIsAFileAfterTheWayBack(t *testing.T) {
 					case "a merge":
 						made = must(s.Merge([]string{old.ID, other.ID}, false, ""))(t)
 					}
-					if len(h.waits()) == 0 {
+					if what != "a topic" {
+						met = len(h.waits()) > 0
+					}
+					if !met {
 						t.Fatal("the change did not meet the way back")
 					}
 

@@ -52,7 +52,7 @@ var (
 	// inBlock are all the fields of the block, and inCard and inTopic those of a
 	// document.
 	inBlock = append([]string{"schema", "taskProject", "contexts", "markRefused", "closed", "unknown"}, ofBoard...)
-	inCard  = slices.Concat(asIs, ofBoard, []string{"schema", "id", "key", "column", "later", "notes", "yours", "task", "approved", "readyOn", "closed", "machine", "made", restOfBlock})
+	inCard  = slices.Concat(asIs, ofBoard, []string{"schema", "id", "key", "column", "later", "notes", "yours", "task", "approved", "readyOn", "closed", "machine", "made", "madeDay", restOfBlock})
 	inTopic = []string{"schema", "id", "key", "project", "local", "made", "name", "about", "yours", restOfBlock}
 )
 
@@ -179,6 +179,9 @@ func docOf(n kalfa.Note, isTopic bool, names alias) (object, error) {
 		}
 		copyTo(end, closed, "result")
 		putField(end, "at", moment(closed["at"]))
+		if _, ok := dayOf(closed["at"]); ok {
+			end["day"] = true
+		}
 		if end["how"] == nil { // it was closed in kalfa and not on the Board
 			end["how"] = string(InKalfa)
 			if f["state"] == stateDropped {
@@ -189,19 +192,27 @@ func docOf(n kalfa.Note, isTopic bool, names alias) (object, error) {
 	}
 	made := sub(f, "made")
 	putField(doc, "made", moment(made["at"]))
+	if _, ok := dayOf(made["at"]); ok {
+		doc["madeDay"] = true
+	}
 	putField(doc, "machine", names.of(made["machine"]))
 	return doc, nil
 }
 
-// moment gives a time as a file has it. What kalfa made of an old deferred item can
-// have its day alone.
+// moment gives a time as a file has it: for a day alone, where it begins here.
 func moment(v any) any {
-	if day, ok := v.(string); ok {
-		if at, err := time.ParseInLocation(time.DateOnly, day, time.Local); err == nil {
-			return at.Format(time.RFC3339)
-		}
+	if at, ok := dayOf(v); ok {
+		return at.Format(time.RFC3339)
 	}
 	return v
+}
+
+// dayOf reads a time of kalfa's that is a day alone, as what it made of an old deferred
+// item has it. That stays so in the Note, since no change names these times.
+func dayOf(v any) (begin time.Time, ok bool) {
+	day, _ := v.(string)
+	at, err := time.ParseInLocation(time.DateOnly, day, time.Local)
+	return at, err == nil
 }
 
 // fieldsOf gives what a Note with this document has, of all that booster can set. The
@@ -236,7 +247,7 @@ func fieldsOf(doc object, isTopic bool) object {
 	}
 	if closed != nil {
 		copyTo(out, closed, "result")
-		end := others(closed, []string{"at", "result"})
+		end := others(closed, []string{"at", "day", "result"})
 		if how == string(Dropped) || how == string(InKalfa) {
 			delete(end, "how")
 		}

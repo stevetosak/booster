@@ -33,7 +33,7 @@ export type Dialog =
   /** The menu of a card, and of a group of Inbox. */
   | { kind: "cardMenu"; card: string; x: number; y: number }
   | { kind: "groupMenu"; cardGroup: string; x: number; y: number }
-  /** Where cards of Inbox can go: the topics, on their own, and Later. */
+  /** Where cards of Inbox can go: the topics, on their own, and Deferred. */
   | { kind: "topics"; cards: readonly string[]; x: number; y: number }
   /** Another Project for a card. */
   | { kind: "cardProject"; card: string; x: number; y: number }

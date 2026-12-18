@@ -51,6 +51,7 @@ type (
 		Joined      *joinedDoc   `json:"joined,omitempty"`
 		Local       bool         `json:"local,omitempty"`
 		Made        time.Time    `json:"made,omitzero"`
+		MadeDay     bool         `json:"madeDay,omitempty"`
 	}
 	noteDoc struct {
 		Text    string    `json:"text"`
@@ -81,6 +82,7 @@ type (
 	closedDoc struct {
 		How     How         `json:"how"`
 		At      time.Time   `json:"at"`
+		Day     bool        `json:"day,omitempty"`
 		Session *sessionDoc `json:"session,omitempty"`
 		Result  string      `json:"result,omitempty"`
 		Verdict string      `json:"verdict,omitempty"`
@@ -168,7 +170,7 @@ func (w where) cardForm(c Card, p Folder, left map[string]aside) cardDoc {
 	doc := cardDoc{
 		ID: c.ID, Machine: c.Machine, Column: c.Column, Rank: c.Rank, Approved: c.Approved, ReadyOn: c.ReadyOn,
 		Notes: make([]noteDoc, len(c.Notes)), Title: c.Title, Goal: c.Goal, DoneWhen: c.DoneWhen,
-		Topic: c.Topic, Later: c.Later, Yours: c.Yours, Local: c.Local, Body: c.Body, Condition: c.Condition, Made: c.Added,
+		Topic: c.Topic, Later: c.Later, Yours: c.Yours, Local: c.Local, Body: c.Body, Condition: c.Condition, Made: c.Added, MadeDay: c.AddedDay,
 	}
 	for i, n := range c.Notes {
 		doc.Notes[i] = noteDoc{Text: n.Text, Written: n.Written, Context: n.Context}
@@ -191,7 +193,7 @@ func (w where) cardForm(c Card, p Folder, left map[string]aside) cardDoc {
 		doc.SentBack.Task, out.BackTask = w.taskIn(c, &b.Task)
 	}
 	if e := c.Closed; e != nil {
-		doc.Closed = &closedDoc{How: e.How, At: e.At, Result: e.Result, Verdict: e.Verdict, Done: e.Done}
+		doc.Closed = &closedDoc{How: e.How, At: e.At, Day: e.Day, Result: e.Result, Verdict: e.Verdict, Done: e.Done}
 		if e.Session != nil {
 			doc.Closed.Session = new(w.sessionIn(c, *e.Session, &out))
 		}
@@ -294,7 +296,7 @@ func (w where) cardOf(doc cardDoc, project string, left map[string]aside) Card {
 		ID: doc.ID, Project: project, Machine: doc.Machine, Column: doc.Column, Rank: doc.Rank, Approved: doc.Approved, ReadyOn: doc.ReadyOn,
 		Notes: make([]Note, len(doc.Notes)), Title: doc.Title, Goal: doc.Goal, DoneWhen: doc.DoneWhen,
 		Topic: doc.Topic, Later: doc.Later, Yours: slices.Clone(doc.Yours), PullRequest: doc.PullRequest, Unasked: own.Unasked, Local: doc.Local,
-		Body: doc.Body, Condition: doc.Condition, Added: doc.Made,
+		Body: doc.Body, Condition: doc.Condition, Added: doc.Made, AddedDay: doc.MadeDay,
 	}
 	for i, n := range doc.Notes {
 		c.Notes[i] = Note{Text: n.Text, Written: n.Written, Context: n.Context}
@@ -318,7 +320,7 @@ func (w where) cardOf(doc cardDoc, project string, left map[string]aside) Card {
 		}
 	}
 	if e := doc.Closed; e != nil {
-		c.Closed = &Closed{How: e.How, At: e.At, Result: e.Result, Verdict: e.Verdict, Done: e.Done}
+		c.Closed = &Closed{How: e.How, At: e.At, Day: e.Day, Result: e.Result, Verdict: e.Verdict, Done: e.Done}
 		if e.Session != nil {
 			c.Closed.Session = new(own.session(*e.Session, project))
 		}

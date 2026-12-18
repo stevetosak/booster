@@ -55,6 +55,9 @@ type (
 		card   *cardDoc // one of the two
 		topic  *topicDoc
 		fault  error // why it has none
+		// isLast says that the card is as the file had it before it got a form that this
+		// booster does not read: kalfa makes Notes of the files, and says so soon.
+		isLast bool
 		// written says that this core wrote it: the card that it has is at least as
 		// new as a copy that somebody made of the file.
 		written bool
@@ -189,8 +192,9 @@ func (d *disk) look(w where) (changed, gone bool) {
 			f := d.files[path]
 			switch {
 			case f == nil || !sameFile(f.info, info):
-				d.files[path] = readFile(folder, e.Name(), info)
-				changed = true
+				now := readFile(folder, e.Name(), info)
+				now.keepLast(f)
+				d.files[path], changed = now, true
 			case f.folder != folder:
 				f.folder, changed = folder, true
 			}
@@ -221,6 +225,17 @@ func readFile(folder Folder, name string, info fs.FileInfo) *file {
 	f.parse(b)
 	return f
 }
+
+// keepLast has a file whose form is newer now show what it had before.
+func (f *file) keepLast(before *file) {
+	if before == nil || before.isNote || !before.isShown() || !errors.Is(f.fault, errNewer) {
+		return
+	}
+	f.raw, f.card, f.topic, f.isLast = before.raw, before.card, before.topic, true
+}
+
+// isShown says that the file has a card or a topic for the Board.
+func (f *file) isShown() bool { return f.fault == nil || f.isLast }
 
 func (f *file) parse(b []byte) {
 	f.raw = b
@@ -257,7 +272,7 @@ func (f *file) id() string {
 func (d *disk) byName() map[string][]*file {
 	out := map[string][]*file{}
 	for _, path := range slices.Sorted(maps.Keys(d.files)) {
-		if f := d.files[path]; f.fault == nil {
+		if f := d.files[path]; f.isShown() {
 			out[f.name] = append(out[f.name], f)
 		}
 	}
@@ -391,6 +406,7 @@ type entry struct {
 // saving is how a change is written.
 type saving struct {
 	asked bool // where the cards lie is known as of now
+	tried bool // it was asked for this change, also when no answer came
 	by    By
 	// quiet says that the change is of what this machine keeps alone, so that no Note is
 	// written for it.
@@ -428,6 +444,9 @@ func (d *disk) save(base, next *state, how saving) error {
 		}
 		d.starts = next.starts.clone()
 	}
+	if !asked && !how.tried && (movesFiles(base, next, entries) || d.kalfa.answers() && (d.movesByKey(base, next, notes) || d.movesByKey(base, next, own))) {
+		return errAskFirst
+	}
 	for _, e := range entries { // before the first one is written, since the change begins anew then
 		if err := d.mayWrite(e, asked); err != nil {
 			return err
@@ -446,10 +465,13 @@ func (d *disk) save(base, next *state, how saving) error {
 	} else {
 		d.ownPart(notes)
 	}
-	if err := d.putNotes(notes, next.where, how); err != nil {
+	isUnsure := !asked && d.movesByKey(base, next, notes)
+	if err := d.putNotes(notes, next.where, how, isUnsure); err != nil {
 		return err
 	}
-	d.putOwn(own, next.where)
+	if asked || !d.movesByKey(base, next, own) {
+		d.putOwn(own, next.where)
+	}
 	if err := d.sweep(base, next, all, notes); err != nil {
 		return err
 	}
@@ -483,6 +505,16 @@ func (d *disk) writeOwn(name string, b []byte) error {
 		return err
 	}
 	return d.put(d.path(name), b)
+}
+
+// movesFiles says that words which were there before the change come to the folder of a
+// Project of this machine. It can have gone to the others since the last answer, also
+// where its old folder is still there (see goesByKey for the Notes).
+func movesFiles(base, next *state, entries []entry) bool {
+	return slices.ContainsFunc(entries, func(e entry) bool {
+		isNew := e.from == nil || e.from.folder.Dir != e.folder.Dir
+		return isNew && e.folder.Key != "" && !e.folder.Shared && base.hasWordsOf(next, noteName(e.name))
+	})
 }
 
 // indented is a document as a person can read it.
@@ -596,14 +628,15 @@ func (d *disk) write(folder Folder, name string, b []byte) error {
 	return nil
 }
 
-// asKnown refuses a file that is not as it was read.
+// asKnown refuses a file that is not as it was read, and one of which only the last card
+// is known.
 func (d *disk) asKnown(path string) error {
 	info, err := os.Lstat(path)
 	f := d.files[path]
 	switch {
 	case err != nil && !errors.Is(err, fs.ErrNotExist):
 		return err
-	case (err == nil) != (f != nil), f != nil && !sameFile(f.info, info):
+	case (err == nil) != (f != nil), f != nil && (f.isLast || !sameFile(f.info, info)):
 		return errOutside
 	}
 	return nil
@@ -713,7 +746,11 @@ func (d *disk) faults() []string {
 		out = append(out, fmt.Sprintf("the cards in %s cannot be read: %s", dir, fault(d.closed[dir])))
 	}
 	for _, path := range slices.Sorted(maps.Keys(d.files)) {
-		if err := d.files[path].fault; err != nil {
+		f := d.files[path]
+		if f.isLast && d.kalfa.failed != nil {
+			continue // it is said that the cards are as they were
+		}
+		if err := f.fault; err != nil {
 			out = append(out, fmt.Sprintf("the card in %s cannot be read: %v", path, err))
 		}
 	}

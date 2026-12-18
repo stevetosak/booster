@@ -2,7 +2,7 @@ import { ArrowRight, Check, ChevronDown, CircleAlert, Copy, Hourglass, Inbox, La
 import { useEffect, useLayoutEffect, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { groupOf, topicOf, type BoardSource, type CardMode } from "./board";
 import { asksMenu, asksMove, cardKey, cardWays, type CardCommand } from "./cardCommands";
-import { beforeWork, cardsText, closedVerdict, columnTitle, doingOf, endText, isRaw, markWhy, mayPlace, nameOf, noteFoot, projectName, sentence, sessionOf, startSays, startsElsewhere, verdictText } from "./cards";
+import { beforeWork, cardsText, closedText, closedVerdict, columnTitle, doingOf, endText, isRaw, markWhy, mayPlace, nameOf, noteFoot, projectName, sentence, sessionOf, startSays, startsElsewhere, verdictText } from "./cards";
 import { DoingText, EndMark, Joined, Progress } from "./CardTile";
 import type { Card, CardEdit, CardNote, Session } from "./core";
 import { takeKey } from "./input";
@@ -148,13 +148,13 @@ function Head({ card, source, board, onClose }: Props & { board?: BoardWays; onC
         {board && beforeWork(card) && !isTopic(card) ? (
           <button className="board-project" type="button" title="Change the Project" onClick={(ev) => board.askProject(card, at(ev))}>
             <ProjectMark project={card.project} named />
-            <span>{projectName(card.project)}</span>
+            <span>{projectName(card.project, card.personal)}</span>
             <ChevronDown />
           </button>
         ) : (
           <span className="board-project">
             <ProjectMark project={card.project} named />
-            <span>{projectName(card.project)}</span>
+            <span>{projectName(card.project, card.personal)}</span>
           </span>
         )}
         {board && mayPlace(card) ? (
@@ -180,7 +180,7 @@ function Head({ card, source, board, onClose }: Props & { board?: BoardWays; onC
 
 /** The group of Inbox that a card stands in, by name. */
 function placeName(card: Card, source: BoardSource): string {
-  const names: Record<string, string> = { new: "New", close: "To close", later: "Later", alone: "On its own" };
+  const names: Record<string, string> = { new: "New", close: "To close", later: "Deferred", alone: "On its own" };
   return names[groupOf(card, source)] ?? topicOf(card, source.topics)?.name ?? "";
 }
 
@@ -195,7 +195,7 @@ function Told({ card, cards, sessions, home, now, onOther, children }: Props & {
       <PlanPage card={card} />
       <Part title="Goal" text={card.goal} />
       <Part title="Done when" text={card.doneWhen} />
-      <Part title="For later, until" text={card.condition} />
+      <Part title="Deferred until" text={card.condition} />
       <Part title="Text" text={card.body} />
       <Part title="What was done" text={done} />
       {card.pullRequest && (
@@ -345,7 +345,7 @@ function Lead({ card, cards, sessions, home, now, onOther }: Omit<SheetOf, "sour
         <EndMark card={card} />
         <div>
           <p>
-            {endText(card, cards)} <span className="dim">{dayAndTime(closed.at, now)}</span>
+            {endText(card, cards)} <span className="dim">{closedText(closed, now)}</span>
           </p>
           {verdict && <p className={verdict.met ? "board-met" : "board-unmet"}>{verdict.text}</p>}
         </div>

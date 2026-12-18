@@ -149,7 +149,7 @@ func cardLine(c cardwork.Card) string {
 	}
 	line := clip(name)
 	if c.Later {
-		line += " [later]"
+		line += " [deferred]"
 	}
 	if c.Mark != nil && c.Closed == nil {
 		line += " [" + strings.TrimSpace(string(c.Mark.Kind)+" "+c.Mark.Of) + "]"
@@ -263,7 +263,7 @@ func printCard(w io.Writer, c cardwork.Card, topics []cards.Topic) {
 	}
 	row("topic", topicName(topics, c.Topic))
 	if c.Later {
-		row("later", "yes")
+		row("deferred", "yes")
 	}
 	row("title", c.Title)
 	row("goal", c.Goal)
@@ -304,7 +304,11 @@ func printCard(w io.Writer, c cardwork.Card, topics []cards.Topic) {
 		row("sent back", minute(back.At)+" to session "+back.Session.ID+": "+back.Words)
 	}
 	if end := c.Closed; end != nil {
-		row("closed", minute(end.At)+" ("+string(end.How)+")")
+		at := minute(end.At)
+		if end.Day {
+			at = end.At.Local().Format(time.DateOnly)
+		}
+		row("closed", at+" ("+string(end.How)+")")
 		if end.Session != nil {
 			row("sent to", end.Session.ID+" "+end.Session.Title)
 		}

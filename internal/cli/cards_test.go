@@ -106,7 +106,7 @@ func TestCardList(t *testing.T) {
 		}
 	}
 	_, stdout, _ := booster(t, socket, "card", "list")
-	for _, want := range []string{"c1  inbox   harbor   The mail  1h ago   (raw) which gate to use?\n", "Last year beside it [later] [duplicate c3]\n"} {
+	for _, want := range []string{"c1  inbox   harbor   The mail  1h ago   (raw) which gate to use?\n", "Last year beside it [deferred] [duplicate c3]\n"} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("no %q in\n%s", want, stdout)
 		}

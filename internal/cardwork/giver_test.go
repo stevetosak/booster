@@ -412,6 +412,30 @@ func TestACardThatNoSessionCouldGet(t *testing.T) {
 	d.says("with the next one", id, "waits for its turn in session c2")
 }
 
+// TestACardWithNoProject is of nobody until the Operator chooses its Project.
+func TestACardWithNoProject(t *testing.T) {
+	d := newDesk(t)
+	const id = "aaaaaaaa"
+	if err := os.MkdirAll(filepath.Join(d.dir, "cards"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(d.dir, "cards", id+".json"), []byte(`{"schema":1,"id":"aaaaaaaa","column":"inbox","title":"The tap","notes":[]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d.restart()
+	d.place(id, cards.Ready)
+	d.look()
+	d.says("with no Project", id, "not given: it has no Project: choose one on the card")
+	if d.asked != 0 {
+		t.Errorf("the registry was asked %d times for no Project", d.asked)
+	}
+	if _, err := d.Edit(id, cards.Edit{Project: new("harbor")}); err != nil {
+		t.Fatal(err)
+	}
+	d.look()
+	d.says("with a Project", id, "waits for its turn in session m1")
+}
+
 // TestAFailureIsTriedOncePerAgent: ten cards of an Agent that cannot start do not
 // start it ten times, and the next core tries anew.
 func TestAFailureIsTriedOncePerAgent(t *testing.T) {

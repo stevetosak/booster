@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/watch"
 )
 
@@ -56,6 +57,9 @@ type asked struct {
 	bad     int // the answers in a row that failed or told of a problem
 	at      time.Time
 	says    []string // kalfa's, for the Operator
+	// places are those of kalfa's list that did not fit the answer before, so that the
+	// same ones are no reason to ask again.
+	places []kalfa.NotePlace
 }
 
 // New is the store of the cards of an instance with the state folder dir, with
@@ -688,7 +692,7 @@ func (s *Store) settled(c change) (now state, gone map[string]Card, err error) {
 	how := saving{by: c.by, quiet: c.quiet || c.edit == nil}
 	for range tries {
 		asked := s.look(ask, c.all)
-		if c.edit == nil && s.disk.sendWaiting(s.known.where) {
+		if c.edit == nil && s.disk.sendWaiting(s.known.where, asked) {
 			s.read(s.known.where)
 		}
 		base, next := &s.known, s.known.clone()
@@ -715,7 +719,7 @@ func (s *Store) settled(c change) (now state, gone map[string]Card, err error) {
 			}
 		}
 		gone, next.gone = next.gone, nil
-		how.asked, how.shown = asked, func() {
+		how.asked, how.tried, how.shown = asked, ask, func() {
 			s.read(next.where)
 			s.publish(s.known)
 		}
@@ -730,20 +734,31 @@ func (s *Store) settled(c change) (now state, gone map[string]Card, err error) {
 }
 
 // look takes in what changed in the folders. It asks first where the cards lie
-// when the Projects changed, or with ask; and when a file is gone, since kalfa may
-// have taken it to another home. asked says that the answer is of now.
+// when the Projects changed, or with ask; and when a file is gone or kalfa lists a
+// Project at another place, since kalfa may have taken it to another home. asked says
+// that the answer is of now.
 func (s *Store) look(ask, all bool) (asked bool) {
 	w := s.known.where
 	if s.due(ask) {
 		w, asked = s.ask(w), true
 	}
 	changed, gone := s.disk.look(w)
-	if gone && !asked && s.places != nil {
+	for range tries { // a Project can go while the answer for another one is on its way
+		if !gone || s.places == nil || asked && !w.asked {
+			break
+		}
 		w, asked = s.ask(w), true
-		s.disk.look(w)
+		_, gone = s.disk.look(w)
 	}
 	// What booster did not write itself can be a sign that a home has another form now.
+	before := w
 	w, isNews := s.disk.lookNotes(w, all || changed || asked)
+	if places := s.disk.kalfa.places; s.places != nil && before.misses(places) && !reflect.DeepEqual(places, s.asked.places) {
+		w, asked, isNews = s.ask(before).withPlaces(places), true, true
+		w.Forms = s.disk.kalfa.forms
+		s.asked.places = places
+		s.disk.showNotes(w)
+	}
 	if isNews {
 		s.disk.look(w)
 		changed = true
@@ -754,6 +769,9 @@ func (s *Store) look(ask, all bool) (asked bool) {
 			s.disk.look(w)
 		}
 		changed = s.disk.fileWaiting(w, w.asked || s.places == nil) || changed
+	}
+	if w.asked && s.disk.keepBack(w) {
+		changed = true
 	}
 	if w.asked && s.disk.mend(w) {
 		changed = true
@@ -783,7 +801,7 @@ func (s *Store) due(ask bool) bool {
 	if n := s.asked.bad; n > 0 && n < 7 {
 		wait = min(askAgain<<(n-1), askAtMost)
 	}
-	return ask || s.asked.at.IsZero() || s.asked.version != s.places.Version() || s.asked.bad > 0 && s.now().Sub(s.asked.at) >= wait
+	return ask || s.disk.waitsForPlace(s.known.where) || s.asked.at.IsZero() || s.asked.version != s.places.Version() || s.asked.bad > 0 && s.now().Sub(s.asked.at) >= wait
 }
 
 // ask asks where the cards lie. With no answer the last one still says where they

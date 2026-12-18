@@ -53,7 +53,7 @@ test("what of a topic goes to Ready, and what stays", () => {
   const mark = { kind: "duplicate" as const, reason: "r" };
   const cards = [card("1@p", { topic: "t" }), card("2@p", { topic: "t", later: true }), card("3@p", { topic: "t", mark }), card("4@p", { topic: "t", column: "ready" }), card("5@p", { topic: "u" }), card("6@p", { topic: "t" })];
   expect(topicCards("t", cards)).toEqual({ go: [cards[0], cards[5]], later: 1, marked: 1 });
-  expect([staysText(0, 0), staysText(1, 0), staysText(0, 2), staysText(2, 1)]).toEqual(["", " 1 card for later stays in Inbox.", " 2 cards with a mark stay in Inbox.", " 2 cards for later and 1 with a mark stay in Inbox."]);
+  expect([staysText(0, 0), staysText(1, 0), staysText(0, 2), staysText(2, 1)]).toEqual(["", " 1 deferred card stays in Inbox.", " 2 cards with a mark stay in Inbox.", " 2 deferred cards and 1 with a mark stay in Inbox."]);
 });
 
 test("a topic that goes back to Inbox stands there as its row", () => {

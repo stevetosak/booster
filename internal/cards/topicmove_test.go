@@ -1,6 +1,7 @@
 package cards
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -218,4 +219,43 @@ func TestAStopWhileATopicGoes(t *testing.T) {
 	s = again(t, s)
 	h.lies("there twice", nameOfTopic(topic), h.of("ledger"))
 	h.keep("there twice", s, topic, list)
+}
+
+// slowHomes lets something happen between an answer and its arrival.
+type slowHomes struct {
+	*homes
+	meanwhile func()
+}
+
+func (h *slowHomes) Ask(ctx context.Context) (Answer, error) {
+	out, err := h.homes.Ask(ctx)
+	if then := h.meanwhile; then != nil {
+		h.meanwhile = nil
+		then()
+	}
+	return out, err
+}
+
+// TestASecondProjectGoesWhileBoosterAsks where the first one went: the answer is older
+// than the second move, so it is asked for again, and the topic follows its cards.
+func TestASecondProjectGoesWhileBoosterAsks(t *testing.T) {
+	h := &slowHomes{homes: newHomes(t)}
+	s := New(t.TempDir(), h, nil)
+	s.disk.put = putQuick
+	if err := s.Load(); err != nil {
+		t.Fatal(err)
+	}
+	topic, list := gates(t, h.homes, s, "gates", "ledger", "orchard")
+	h.syncAdd("ledger", nil)
+	h.meanwhile = func() { h.syncAdd("orchard", nil) }
+	look(t, s)
+	h.keep("after both went", s, topic, list)
+	if got := s.Topics(); len(got) != 1 || got[0].Of != OfShared {
+		t.Errorf("the topic is %+v, and the Operator is told %q", got, s.Problems())
+	}
+	asks := h.asks
+	look(t, s)
+	if h.asks != asks {
+		t.Error("it is asked again with nothing new")
+	}
 }
