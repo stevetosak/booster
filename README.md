@@ -456,7 +456,7 @@ Each note is a card on the Board, which has five columns:
 
 | Column | What stands there |
 |---|---|
-| Inbox | What was written down, in groups that open in place, one at a time: New, a row per topic, To close, Later, and the cards that belong to none |
+| Inbox | What was written down, in groups that open in place, one at a time: New, a row per topic, To close, Deferred, and the cards that belong to none |
 | Ready | What the Operator said yes to and an agent starts now, in the order in which the agents get it |
 | In work | What an agent works on now, with what its session does |
 | For you | A question of an agent, or a result to accept |
@@ -482,7 +482,7 @@ by keys, and Undo at the foot takes the last change back:
 | Enter | Enter | Keep the card open; open or close the row |
 | Alt+Shift+Right, Alt+Shift+Left | Option+Shift+Right, Option+Shift+Left | Move to Ready, on the row of a topic all of it as one Plan, or accept a result; back to Inbox |
 | Alt+Shift+Up, Alt+Shift+Down | Option+Shift+Up, Option+Shift+Down | Move a card of Ready up, down |
-| T, L | T, L | Move to a topic, by its name or a new one; to Later and back |
+| T, L | T, L | Move to a topic, by its name or a new one; to Deferred and back |
 | F2 | F2 | Edit the card, rename the topic |
 | Space, Ctrl and a click | Space, Cmd and a click | Pick several cards, to move or send them together, or to make them one |
 | Ctrl+Enter | Cmd+Enter | Go to the card's session, also to the one that a card of Ready was given to |
@@ -493,7 +493,7 @@ Plan where the work has steps; every note stays, and Split, in the menu and on t
 open card, makes them single cards again until the work begins. A whole topic goes
 to Ready as one Plan, by its row's menu, by a drag of the row or by the key above:
 one card that shows the steps and, once an agent works on them, how many are done.
-What stands in the topic for later or with a mark stays in Inbox, and back in Inbox
+What stands in the topic deferred or with a mark stays in Inbox, and back in Inbox
 the Plan is the topic again ([docs/design.md](docs/design.md#cards-that-become-one)).
 
 Done by hand closes a card without an agent, and Keep it refuses what an agent

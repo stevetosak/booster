@@ -66,12 +66,15 @@ export interface CardGroup {
   all: number;
   /** When its newest note was written, in ms. */
   newest: number;
+  /** Only the day of it is known. */
+  newestDay?: boolean;
   /** The topic, and whether the Operator named it. */
   topic?: string;
   yours?: boolean;
 }
 
 const written = (c: Card) => Date.parse(newestNote(c)?.written ?? c.added ?? "") || 0;
+const writtenOnADay = (c: Card) => !newestNote(c) && !!c.addedDay;
 export const topicGroup = (topic: string) => `topic:${topic}`;
 
 /** The group that a card of Inbox stands in: a mark waits for a yes first, and what the Operator placed is never new. */
@@ -82,23 +85,23 @@ export function groupOf(c: Card, src: Pick<BoardSource, "topics">): string {
   return c.fresh && !c.yours?.includes("place") ? "new" : "alone";
 }
 
-/** Inbox from top to foot: New, the topics and the cards that stand alone with the newest note first, To close, Later. A group with no card that passes the filter is not there. */
+/** Inbox from top to foot: New, the topics and the cards that stand alone with the newest note first, To close, Deferred. A group with no card that passes the filter is not there. */
 export function inboxGroups(src: BoardSource, f: Filter, now: Date): CardGroup[] {
   const every = src.cards.filter((c) => c.column === "inbox").sort((a, b) => written(b) - written(a));
   const group = (id: string, kind: CardGroup["kind"], name: string, about: string, more: Partial<CardGroup> = {}): CardGroup => {
     const own = every.filter((c) => groupOf(c, src) === id);
-    return { id, kind, name, about, cards: own.filter((c) => passes(c, f, src.topics)), all: own.length, newest: own[0] ? written(own[0]) : 0, ...more };
+    return { id, kind, name, about, cards: own.filter((c) => passes(c, f, src.topics)), all: own.length, newest: own[0] ? written(own[0]) : 0, newestDay: !!own[0] && writtenOnADay(own[0]), ...more };
   };
   const topics = src.topics.map((t) => group(topicGroup(t.id), "topic", t.name, t.about ?? "", { topic: t.id, yours: !!t.yours?.includes("name") }));
   const alone = every
     .filter((c) => groupOf(c, src) === "alone")
-    .map((c): CardGroup => ({ id: c.id, kind: "alone", name: nameOf(c), about: "", cards: passes(c, f, src.topics) ? [c] : [], all: 1, newest: written(c) }));
+    .map((c): CardGroup => ({ id: c.id, kind: "alone", name: nameOf(c), about: "", cards: passes(c, f, src.topics) ? [c] : [], all: 1, newest: written(c), newestDay: writtenOnADay(c) }));
   const marked = (kind: "duplicate" | "built") => every.filter((c) => c.mark?.kind === kind).length;
   return [
     group("new", "new", "New", sortText(src.sort, now)),
     ...[...topics, ...alone].sort((a, b) => b.newest - a.newest),
     group("close", "close", "To close", [marked("duplicate") > 0 && plural(marked("duplicate"), "duplicate", "duplicates"), marked("built") > 0 && `${marked("built")} already built`].filter(Boolean).join(", ")),
-    group("later", "later", "Later", "Ideas, not for now"),
+    group("later", "later", "Deferred", "Ideas, not for now"),
   ].filter((g) => g.cards.length > 0);
 }
 
@@ -344,7 +347,7 @@ export function stopsOf(src: BoardSource, state: BoardState, archive: readonly C
   ];
 }
 
-/** Where cards of Inbox can go: the topics that take all of them, on their own, and Later; not where all of them stand. */
+/** Where cards of Inbox can go: the topics that take all of them, on their own, and Deferred; not where all of them stand. */
 export interface Destination {
   /** A topic's id, "later" or "alone"; "" for a new topic. */
   to: string;
@@ -356,7 +359,7 @@ export interface Destination {
 /** Whether a topic may have a card: one has cards that go to the Operator's other machines, or cards that stay here. */
 export const takes = (t: Topic, c: Card) => !t.of || (t.of === "shared") === !!c.shared;
 
-/** What a whole topic takes with it to Ready, and what of it stays in Inbox: the cards for later, and those with a mark. */
+/** What a whole topic takes with it to Ready, and what of it stays in Inbox: the deferred cards, and those with a mark. */
 export function topicCards(topic: string, cards: readonly Card[]): { go: Card[]; later: number; marked: number } {
   const all = cards.filter((c) => c.column === "inbox" && c.topic === topic);
   const marked = all.filter((c) => c.mark).length;
@@ -370,7 +373,7 @@ export function destinations(ids: readonly string[], query: string, src: BoardSo
   const all = [
     ...src.topics.filter((t) => cards.every((c) => takes(t, c))).map((t) => ({ group: topicGroup(t.id), to: t.id, name: t.name, count: count(t) })),
     { group: "alone", to: "alone", name: "On its own", count: undefined },
-    { group: "later", to: "later", name: "Later", count: undefined },
+    { group: "later", to: "later", name: "Deferred", count: undefined },
   ];
   const typed = query.trim();
   const found = all.filter((d) => !here(d.group) && d.name.toLowerCase().includes(typed.toLowerCase()));

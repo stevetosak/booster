@@ -66,7 +66,15 @@ func (h *homes) of(name string) Folder {
 	return h.rest()
 }
 
-func (h *homes) Version() string { return fmt.Sprint(h.projects, h.known) }
+// Version has the names and no home, as the real one: nothing tells booster that a
+// Project went to the other machines.
+func (h *homes) Version() string {
+	var out []string
+	for _, p := range h.projects {
+		out = append(out, p.name+" "+p.key)
+	}
+	return fmt.Sprint(out, h.known)
+}
 
 func (h *homes) Ask(context.Context) (Answer, error) {
 	h.asks++
@@ -379,7 +387,9 @@ func (h *homes) syncAdd(name string, between func(step string)) {
 }
 
 // TestSyncAddWhileBoosterRuns: whatever the Operator does at each step of it, no
-// card is lost or there twice, and none comes to life where the Project was.
+// card is lost or there twice. Nothing tells booster of the step between kalfa's copy of
+// the files and the end of the old ones: a card that is written then stays on this
+// machine, for the next sync add, and one that is deleted then is in the copy.
 func TestSyncAddWhileBoosterRuns(t *testing.T) {
 	for _, step := range []string{"", "listed", "copied", "removed"} {
 		h := newHomes(t)
@@ -407,6 +417,11 @@ func TestSyncAddWhileBoosterRuns(t *testing.T) {
 		} else {
 			want[made.ID] = "written while it goes"
 		}
+		stays := map[string]string{} // at the old place
+		if step == "copied" {
+			want[c.ID] = "is deleted"
+			stays[nameOfCard(made.ID)] = ""
+		}
 		got := map[string]string{}
 		for _, c := range s.List() {
 			got[c.ID] = c.Notes[0].Text
@@ -415,16 +430,20 @@ func TestSyncAddWhileBoosterRuns(t *testing.T) {
 			t.Errorf("at %q: the cards are %v, want %v", step, got, want)
 		}
 		for id := range want {
+			at := h.of("ledger")
+			if _, ok := stays[nameOfCard(id)]; ok {
+				at = old
+			}
 			if id != other.ID {
-				h.lies("a card, changed at "+step, nameOfCard(id), h.of("ledger"))
+				h.lies("a card, changed at "+step, nameOfCard(id), at)
 			}
 		}
 		h.lies("the topic", nameOfTopic(topic), h.of("ledger"))
-		if _, err := os.Stat(old.Dir); err == nil {
-			t.Errorf("at %q: the folder that the Project left is there with %v", step, filesIn(t, old.Dir))
+		if got := filesIn(t, old.Dir); !slices.Equal(slices.Sorted(maps.Keys(got)), slices.Sorted(maps.Keys(stays))) {
+			t.Errorf("at %q: the folder that the Project left has %v", step, got)
 		}
 		h.add(s, "ledger", "after it")
-		if _, err := os.Stat(old.Dir); err == nil {
+		if got := filesIn(t, old.Dir); len(got) != len(stays) {
 			t.Errorf("at %q: a new card came to the folder that the Project left", step)
 		}
 		sameAfterRestart(t, "after the sync at "+step, s)

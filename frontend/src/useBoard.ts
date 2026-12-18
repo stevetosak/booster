@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { archiveGroup, groupOf, inColumn, isOpen, keyInInbox, nextTo, rowKey, takes, topicCards, topicGroup, type BoardChange, type BoardSource, type BoardState, type CardGroup, type Destination } from "./board";
-import { beforeWork, cardsText, fixedWhy, mayGo, mayPlace, quoted, startSession, startsElsewhere } from "./cards";
+import { beforeWork, cardsText, fixedWhy, mayGo, mayPlace, quoted, readyText, startSession, startsElsewhere } from "./cards";
 import type { CardCommand, GroupCommand } from "./cardCommands";
 import { startedAgain, startsIn, stepsBack, undoStarts, wordsBack, type BackStep } from "./cardUndo";
 import type { Card, CardEdit, CardPlace, Column, Core, Share, Size, Topic } from "./core";
@@ -63,7 +63,7 @@ export interface BoardWays {
   merge(ids: readonly string[], plan: boolean): void;
   /** Puts a whole topic in Ready as one Plan, before a card that is there. */
   topicToReady(topic: string, before?: string): void;
-  /** Puts cards of Inbox in a topic, in Later or on their own. */
+  /** Puts cards of Inbox in a topic, in Deferred or on their own. */
   place(ids: readonly string[], to: Destination): void;
   edit(card: Card, edit: CardEdit): void;
   sendBack(card: Card, words: string): void;
@@ -273,7 +273,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
           const ids = was.map((c) => idNow(c.id));
           goTo(ids[0], byKeys.current);
           land(ids);
-          if (starts > 0) say(startedAgain(starts, quoted(was[0])));
+          if (starts > 0) say(startedAgain(starts, was));
         });
         if (after.reveals) change({ do: "reveal", card: done[0] });
       }
@@ -301,7 +301,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
       const one = list.length === 1;
       switch (to) {
         case "ready":
-          return void changeCards(list, (c) => put(c.id, { column: "ready", ...(before === undefined ? {} : { before }) }), () => (one ? `${quoted(list[0])} is Ready: an agent starts it now.` : `${list.length} cards are Ready: an agent starts them now.`));
+          return void changeCards(list, (c) => put(c.id, { column: "ready", ...(before === undefined ? {} : { before }) }), (done) => readyText(done));
         case "inbox": {
           const text = one && isTopic(list[0]) ? `${topicAgain(list[0])}: no agent starts it.` : one ? `${quoted(list[0])} is back in Inbox: no agent starts it.` : `${list.length} cards are back in Inbox.`;
           return void changeCards(list, (c) => put(c.id, { column: "inbox" }), () => text, { reveals: !isTopic(list[0]), keyOf: keyInInbox });
@@ -334,7 +334,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
             await goBack(stepsBack(list.map((c) => ({ ...c, id: idNow(c.id) })), parts, ready.map(idNow)));
             goTo(parts[0].id, byKeys.current);
             land(parts.map((c) => c.id));
-            if (starts > 0) say(startedAgain(starts, quoted(list.find((c) => c.column === "ready")!)));
+            if (starts > 0) say(startedAgain(starts, list));
           });
           say(`${list.length} cards are one ${plan ? "Plan" : "card"} in Inbox, with every note.${undoStarts(starts, list.length)}`, true);
         },
@@ -384,7 +384,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
             await goBack(stepsBack([card], [{ ...made, id: card.id }], ready));
             goTo(made.id, byKeys.current);
             land([made.id]);
-            if (card.column === "ready") say(startedAgain(1, quoted(card)));
+            if (card.column === "ready") say(startedAgain(1, [card]));
           });
           const starts = readyIn(parts);
           const started = starts > 0 ? ` ${starts === 1 ? "One of them is" : `${starts} of them are`} in Ready again, where an agent starts ${starts === 1 ? "it" : "them"}.` : "";
@@ -418,7 +418,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
         return put(c.id, { topic: await topicFor(c) });
       };
       const many = list.length > 1;
-      const where = to.to === "alone" ? `on ${many ? "their" : "its"} own` : `in ${to.to === "later" ? "Later" : `“${to.name}”`}`;
+      const where = to.to === "alone" ? `on ${many ? "their" : "its"} own` : `in ${to.to === "later" ? "Deferred" : `“${to.name}”`}`;
       void changeCards(list, call, () => `${many ? `${list.length} cards are` : `${quoted(list[0])} is`} ${where} now. The agent leaves ${many ? "them" : "it"} there.`, {
         ...(group && !isOpen(group, state) ? { lands: group } : {}),
         undone: () => Promise.all(made.map((t) => core.deleteTopic(t.id))),
@@ -431,7 +431,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
     (cards: readonly Card[]) => {
       const { source } = now.current;
       const topic = source.topics.find((t) => t.id === cards[0]?.topic);
-      const text = cards.length > 1 ? `${cardsText(cards.length)} are out of Later.` : `${quoted(cards[0])} is ${topic ? `back in “${topic.name}”` : "out of Later, on its own"}.`;
+      const text = cards.length > 1 ? `${cardsText(cards.length)} are out of Deferred.` : `${quoted(cards[0])} is ${topic ? `back in “${topic.name}”` : "out of Deferred, on its own"}.`;
       void changeCards(cards, (c) => put(c.id, { later: false }), () => text, topic && !isOpen(topicGroup(topic.id), now.current.state) ? { lands: topicGroup(topic.id) } : {});
     },
     [put, changeCards],
@@ -497,7 +497,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
         case "topic":
           return dialog({ kind: "topics", cards: several, ...point });
         case "later":
-          return place(several, { to: "later", name: "Later" });
+          return place(several, { to: "later", name: "Deferred" });
         case "outOfLater":
           return outOfLater(cardsOf(several).filter((c) => c.later));
         case "split":
@@ -539,7 +539,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
         case "topic":
           return dialog({ kind: "topics", cards: g.cards.map((c) => c.id), ...(at ?? pointOf(key)) });
         case "later":
-          return place(g.cards.map((c) => c.id), { to: "later", name: "Later" });
+          return place(g.cards.map((c) => c.id), { to: "later", name: "Deferred" });
         case "confirmAll":
           return confirm(g.cards);
         case "sort":
