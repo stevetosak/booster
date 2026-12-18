@@ -38,6 +38,7 @@ type asking struct {
 type taskList struct {
 	all   []kalfa.Task
 	shown []kalfa.Task // the ones that the Overview shows, in its order
+	old   []kalfa.Task // the ones that it shows no more
 	Reading
 }
 
@@ -266,7 +267,8 @@ func (o *Overview) readTasks(p project.Detail) taskList {
 	var tasks []kalfa.Task
 	var err error
 	o.side(func() { tasks, err = o.src.Kalfa.Tasks(context.Background(), p.Dir) })
-	return taskList{all: tasks, shown: o.shown(tasks), Reading: Reading{ReadAt: o.now(), Errors: texts(err)}}
+	shown, old := o.split(tasks)
+	return taskList{all: tasks, shown: shown, old: old, Reading: Reading{ReadAt: o.now(), Errors: texts(err)}}
 }
 
 // keep makes t what the cards go by.
@@ -344,8 +346,8 @@ type WorkedTask struct {
 	// branch, an orchestrator's or a worker's, the main one; none when no
 	// checkout has it.
 	Checkout string
-	// Session is the live session that the Agents tree gives the Task to; nil
-	// when none lives.
+	// Session is the live session that the Agents tree gives the Task to, or for
+	// a Task that it shows no more would give it to; nil when none lives.
 	Session *session.Info
 	// Closing is how the Task was closed; nil for one that is open, and for one
 	// that no card waited for at the last read.
@@ -369,7 +371,7 @@ func (o *Overview) Tasks(sessions []session.Info, projects []project.Detail) Tas
 		}
 		var w work
 		if last.list != nil {
-			w.tasks = last.list.shown
+			w.tasks, w.old = last.list.shown, last.list.old
 		}
 		t.last, t.work = append(t.last, last), append(t.work, w)
 	}
@@ -379,6 +381,9 @@ func (o *Overview) Tasks(sessions []session.Info, projects []project.Detail) Tas
 			continue
 		}
 		i, task := t.taskOf(s)
+		if task == nil {
+			i, task = t.oldTaskOf(s) // a card waits for the Operator however long it takes
+		}
 		if task == nil {
 			continue
 		}

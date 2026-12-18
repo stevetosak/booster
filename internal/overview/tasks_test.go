@@ -256,6 +256,38 @@ func TestTheSessionOfATask(t *testing.T) {
 	}
 }
 
+// TestTheSessionOfAnOldTask: the cards find the session of a Task that the
+// Overview shows no more; the tree and the names do not, and a Task that is shown
+// comes first.
+func TestTheSessionOfAnOldTask(t *testing.T) {
+	w, read := tasksWorld(t)
+	old := noon.AddDate(0, 0, -ClosedDays-1).Format(time.DateOnly)
+	w.kalfa.tasks["/src/app"] = []kalfa.Task{
+		{ID: "first", Status: "closed", Closed: old, Branch: "feat/gate", Updated: noon.Add(-time.Hour)},
+		{ID: "second", Status: "closed", Closed: old, Branch: "feat/gate", Updated: noon},
+		{ID: "look", Status: "closed", Closed: old, Session: booster("w1")},
+	}
+	w.sessions = []session.Info{agent("w", "/src/app-gate", kalfa.RoleWorker, agentstate.Idle, 1), agent("w1", "/src/app", kalfa.RoleWorker, agentstate.Idle, 2)}
+	check := func(want map[string]string) {
+		t.Helper()
+		w.changed(t, "app", read)
+		for id, session := range want {
+			got, err := w.joined().Find("app", id)
+			if err != nil || (got.Session == nil) != (session == "") || got.Session != nil && got.Session.ID != session {
+				t.Errorf("the session of %s: %+v, %v, want %q", id, got.Session, err, session)
+			}
+		}
+	}
+	check(map[string]string{"first": "", "second": "w", "look": "w1"})
+	for _, s := range w.sessions {
+		if got, ok := w.joined().Of(s); ok {
+			t.Errorf("the tree gives %s the old Task %s", s.ID, got.ID)
+		}
+	}
+	w.kalfa.tasks["/src/app"] = append(w.kalfa.tasks["/src/app"], kalfa.Task{ID: "next", Status: "open", Branch: "feat/gate"})
+	check(map[string]string{"second": "", "next": "w", "look": "w1"})
+}
+
 func TestTheOwnerOfAProject(t *testing.T) {
 	w, read := tasksWorld(t)
 	w.kalfa.agents = []kalfa.Agent{{Name: "harbour", Store: "o/app", Repositories: []string{"o/app"}}}

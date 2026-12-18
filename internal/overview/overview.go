@@ -162,6 +162,7 @@ type projectReads struct {
 // work is what kalfa gives of one Project, or of the personal layer.
 type work struct {
 	tasks    []kalfa.Task // the ones shown
+	old      []kalfa.Task // the ones closed too long ago to be shown; only the cards have them
 	all      []kalfa.Task // every one, in kalfa's order
 	plans    []kalfa.Plan // the open ones
 	finished []FinishedPlan
@@ -384,11 +385,23 @@ func (o *Overview) side(fns ...func()) {
 	wg.Wait()
 }
 
-// shown are the Tasks the Overview has room for, in its order: the open ones,
-// then the ones closed in the last ClosedDays days; the last written first.
-func (o *Overview) shown(tasks []kalfa.Task) []kalfa.Task {
+// split gives the Tasks the Overview has room for, in its order: the open ones,
+// then the ones closed in the last ClosedDays days; the last written first. The
+// old ones are the others, in the same order.
+func (o *Overview) split(tasks []kalfa.Task) (shown, old []kalfa.Task) {
 	since := o.now().AddDate(0, 0, -ClosedDays).Format(time.DateOnly)
-	tasks = slices.DeleteFunc(slices.Clone(tasks), func(t kalfa.Task) bool { return t.Status != kalfa.StatusOpen && t.Closed < since })
+	for _, t := range inOrder(tasks) {
+		if t.Status != kalfa.StatusOpen && t.Closed < since {
+			old = append(old, t)
+		} else {
+			shown = append(shown, t)
+		}
+	}
+	return shown, old
+}
+
+func inOrder(tasks []kalfa.Task) []kalfa.Task {
+	tasks = slices.Clone(tasks)
 	slices.SortStableFunc(tasks, func(x, y kalfa.Task) int {
 		if xo, yo := x.Status == kalfa.StatusOpen, y.Status == kalfa.StatusOpen; xo != yo {
 			if xo {

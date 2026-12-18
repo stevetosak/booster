@@ -19,6 +19,7 @@ import (
 	"github.com/stevetosak/booster/internal/gittest"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/keeper"
+	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -53,12 +54,21 @@ func workCore(t *testing.T) (p Paths, app, gate string) {
 }
 
 // theTasks are what the stand-in for kalfa lists: feat-gate with that status,
-// started by a session.
+// started by a session; a closed one was closed an hour ago.
 func theTasks(t *testing.T, p Paths, status, starter string) {
 	t.Helper()
-	task := kalfa.Task{ID: "feat-gate", Goal: "Open the gate", Status: status, Branch: "feat/gate", Started: "2026-12-01", Record: "/r", Starter: &kalfa.HostSession{Host: kalfa.HostBooster, ID: starter}}
+	theTasksOf(t, p, status, starter, time.Now().Add(-time.Hour))
+}
+
+// theTasksOf is theTasks with the moment at which feat-gate was started and, if
+// it is closed, closed. The core has the real clock, so the moment is one that
+// counts from now.
+func theTasksOf(t *testing.T, p Paths, status, starter string, at time.Time) {
+	t.Helper()
+	day := at.Format(time.DateOnly)
+	task := kalfa.Task{ID: "feat-gate", Goal: "Open the gate", Status: status, Branch: "feat/gate", Started: day, Record: "/r", Starter: &kalfa.HostSession{Host: kalfa.HostBooster, ID: starter}}
 	if status == kalfa.StatusClosed {
-		task.Closed, task.ClosedAt = "2026-12-01", new(time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC))
+		task.Closed, task.ClosedAt = day, &at
 	}
 	kalfaSays(t, p, "task-list", map[string]any{"schema": 1, "tasks": []kalfa.Task{task}})
 }
@@ -130,6 +140,28 @@ func TestACardFollowsItsTask(t *testing.T) {
 	}
 }
 
+// TestAnOldResultWaitsForTheOperator: a Task that the Overview shows no more
+// leaves its card in For you, with the result to accept.
+func TestAnOldResultWaitsForTheOperator(t *testing.T) {
+	p, _, _ := workCore(t)
+	card := addCard(t, p, addCardRequest{Project: "app", Title: "The gate"})
+	theTasksOf(t, p, kalfa.StatusClosed, "gone", time.Now().AddDate(0, 0, -overview.ClosedDays-1))
+	if _, err := NewClient(p).LinkCard(card.ID, cards.Links{Task: &cards.Task{ID: "feat-gate"}}); err != nil {
+		t.Fatal(err)
+	}
+	got := waitCard(t, p, card.ID, "the old result", stands(cardwork.ForYou))
+	if r := got.Work.Result; r == nil || r.Verdict != "holds" || r.Proof != "PR #4" || r.Done != "The gate opens." {
+		t.Errorf("the result: %+v", r)
+	}
+	if v, err := NewClient(p).Overview(context.Background(), true); err != nil || len(v.Projects[0].Tasks) != 0 {
+		t.Errorf("the Overview shows the old Task: %+v, %v", v.Projects, err)
+	}
+	var accepted cardwork.Card
+	if code := callAsWindow(t, p, "POST", "/api/cards/"+card.ID+"/close", map[string]string{"how": "accepted"}, &accepted); code != http.StatusOK || accepted.Column != cards.Done || accepted.Closed.Result != "PR #4" {
+		t.Errorf("accept: %d, %+v", code, accepted)
+	}
+}
+
 // TestWhatKalfaReportsIsASign: a close that says its work is done, and a result
 // that comes. The session is in its turn all the while, so that nothing else in
 // the feed says it.
@@ -172,9 +204,10 @@ func TestWhatKalfaReportsIsASign(t *testing.T) {
 }
 
 // TestSendBackFindsTheSession: the Task's own, then the one that started the
-// Task, then the main session of the Agent that owns the Project.
+// Task, then the main session of the Agent that owns the Project. The Task's own
+// gets the words also when the Overview shows the Task no more.
 func TestSendBackFindsTheSession(t *testing.T) {
-	for _, name := range []string{"the Task's", "the starter", "the main session", "no shell"} {
+	for _, name := range []string{"the Task's", "an old Task's", "the starter", "the main session", "no shell"} {
 		t.Run(name, func(t *testing.T) {
 			p, app, gate := workCore(t)
 			c := NewClient(p)
@@ -198,11 +231,11 @@ func TestSendBackFindsTheSession(t *testing.T) {
 					t.Fatal(err)
 				}
 				starter = shell.ID
-			case "the Task's", "the starter":
+			case "the Task's", "an old Task's", "the starter":
 				starter = start(app, "").ID
 				want = starter
 			}
-			if name == "the Task's" {
+			if name == "the Task's" || name == "an old Task's" {
 				want = start(gate, kalfa.RoleWorker).ID
 				// Its work was called done, so it was to close after its turn.
 				if _, err := c.CloseWhenIdle(want, &session.Finish{Task: "feat-gate", Text: "PR #4"}); err != nil {
@@ -210,7 +243,11 @@ func TestSendBackFindsTheSession(t *testing.T) {
 				}
 			}
 			card := addCard(t, p, addCardRequest{Project: "app", Title: "The gate"})
-			theTasks(t, p, kalfa.StatusClosed, starter)
+			closed := time.Now().Add(-time.Hour)
+			if name == "an old Task's" {
+				closed = closed.AddDate(0, 0, -overview.ClosedDays-1)
+			}
+			theTasksOf(t, p, kalfa.StatusClosed, starter, closed)
 			if _, err := c.LinkCard(card.ID, cards.Links{Task: &cards.Task{ID: "feat-gate"}}); err != nil {
 				t.Fatal(err)
 			}
