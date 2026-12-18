@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>booster: supervised work, the helper and its popup beside the code</title>
+<meta name="description" content="The code room while the Operator writes a part themselves: the helper, booster's own icon with a face, follows their line; one key asks, one says finished, and the answer comes out of it.">
+<!-- The page's own fonts and tokens: run npm ci in frontend/ first. -->
+<link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/rethink-sans/index.css">
+<link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/jetbrains-mono/index.css">
+<link rel="stylesheet" href="../../frontend/src/theme/tokens.css">
+<style>
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: grid; grid-template-rows: auto auto 1fr auto; background: var(--color-paper-deep); color: var(--color-ink); font: var(--text-sm)/1.5 var(--font-body); }
+header { padding: var(--space-md) var(--space-lg) var(--space-sm); max-width: 76rem; }
+h1 { margin: 0 0 var(--space-2xs); font-size: var(--text-lg); font-weight: 600; }
+p { margin: 0; color: var(--color-ink-2); text-wrap: pretty; }
+button, input { font: inherit; color: inherit; accent-color: var(--color-accent); }
+button { padding: 3px 10px; border: 1px solid var(--color-rule-strong); border-radius: var(--radius-ctl); background: var(--color-paper-3); cursor: pointer; }
+button:hover { background: var(--color-paper-4); }
+button:disabled { opacity: .45; cursor: default; }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+kbd { font: var(--text-xs) var(--font-code); color: var(--color-muted); }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-sm); padding: 0 var(--space-lg) var(--space-sm); }
+.tools label { display: flex; align-items: center; gap: var(--space-xs); margin-left: auto; color: var(--color-muted); }
+.room { position: relative; min-height: 0; margin: 0 var(--space-lg); border: 1px solid var(--color-rule); border-bottom: 0; border-radius: var(--radius-pop) var(--radius-pop) 0 0; overflow: hidden; background: var(--color-paper); display: grid; grid-template-rows: auto 1fr; }
+.tab { padding: 7px var(--space-md); border-bottom: 1px solid var(--color-rule); color: var(--color-muted); }
+.tab b { color: var(--color-ink); font-weight: 500; }
+.code { overflow: auto; padding: var(--space-xs) 0 12rem; font: var(--text-code)/1.6 var(--font-code); tab-size: 4; }
+.line { display: flex; white-space: pre; cursor: text; min-width: max-content; }
+.line:hover { background: var(--color-paper-2); }
+.line.now { background: var(--color-paper-2); box-shadow: inset 2px 0 var(--color-accent); }
+.line.fresh { background: var(--color-diff-add); }
+.line i { flex: none; width: 4.2rem; padding-right: 1.4rem; text-align: right; font-style: normal; color: var(--color-faint); user-select: none; }
+.line.fold { color: var(--color-faint); }
+.k { color: var(--syn-keyword); } .c { color: var(--syn-comment); } .s { color: var(--syn-string); } .f { color: var(--syn-func); } .t { color: var(--syn-type); } .n { color: var(--syn-number); }
+.code:focus-visible { outline: 0; }
+#arrow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#arrow path { fill: none; stroke: var(--tone); stroke-width: 2; stroke-linecap: round; }
+#arrow.away path { stroke-dasharray: 2 6; }
+[hidden] { display: none !important; }
+
+/* The helper is booster's icon: the prompt's chevron winks, its dot is the other eye, the line is the mouth. */
+.room { --tone: #60a5fa; }
+.room[data-mood=missing] { --tone: #fbbf24; }
+.room[data-mood=done] { --tone: var(--color-ok); }
+#helper { position: absolute; left: 0; top: 0; width: 30px; height: 30px; padding: 0; border: 0; background: none; border-radius: 10px; cursor: pointer; }
+#helper.away { opacity: .55; }
+#helper svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 2px 6px rgb(0 0 0 / .5)); transition: scale var(--dur-micro) var(--ease-out); }
+#helper:hover svg { scale: 1.12; }
+#helper rect { fill: #18181b; stroke: color-mix(in oklab, var(--tone) 60%, #3f3f46); stroke-width: 1.5; }
+#helper .wink { stroke: #60a5fa; } #helper .mouth { stroke: #e4e4e7; } #helper .glad { stroke: var(--color-ok); } #helper .brow { stroke: #fbbf24; }
+#helper path { fill: none; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+#helper circle { fill: #fbbf24; } #helper .o { fill: #e4e4e7; }
+#helper .blink { transform-box: fill-box; transform-origin: center; animation: blink 5.5s infinite; }
+#helper .type { animation: type 900ms steps(1) infinite; }
+#helper .look { animation: look 1.5s var(--ease-out) infinite alternate; }
+@keyframes blink { 0%, 95%, 100% { scale: 1 1; } 97.5% { scale: 1 .12; } }
+@keyframes type { 50% { opacity: 0; } }
+@keyframes look { from { translate: -3.5px 0; } to { translate: 1.5px -1px; } }
+
+/* The popup is what it says: a bubble whose sharp corner is at the helper, in the colour of its mood. */
+.pop { position: absolute; width: 25rem; max-height: 74%; display: flex; flex-direction: column; border: 1px solid color-mix(in oklab, var(--tone) 55%, var(--color-rule-strong)); border-radius: 16px; background: color-mix(in oklab, var(--tone) 7%, var(--color-paper-3)); box-shadow: 0 14px 40px rgb(0 0 0 / .5), 0 0 0 4px color-mix(in oklab, var(--tone) 9%, transparent); opacity: var(--see, 1); transition: opacity var(--dur-micro) var(--ease-out); }
+.pop[data-corner=left] { border-top-left-radius: 4px; transform-origin: 0 12px; }
+.pop[data-corner=top] { border-top-left-radius: 4px; transform-origin: 0 0; }
+.pop.born { animation: born 240ms var(--ease-out); }
+@keyframes born { from { scale: .3; opacity: 0; } }
+.pop:hover, .pop:focus-within, .pop.drag { opacity: 1; }
+.pop header { display: flex; align-items: center; gap: var(--space-xs); padding: 9px 8px 0 16px; cursor: grab; touch-action: none; user-select: none; }
+.pop.drag header { cursor: grabbing; }
+.pop header span { flex: 1; font-weight: 600; color: var(--tone); }
+.pop header::after { order: 1; content: ""; width: 14px; height: 10px; margin-right: 2px; opacity: .5; background: radial-gradient(circle, var(--color-muted) 1.2px, transparent 1.4px) 0 0 / 5px 5px; }
+.pop header button { order: 2; border: 0; background: none; padding: 0 8px; color: var(--color-muted); }
+.pop .body { padding: 6px 16px 14px; overflow: auto; }
+.pop .said { margin-bottom: 8px; font: var(--text-sm)/1.5 var(--font-code); color: var(--color-muted); }
+.pop .said::before, .pop .ask::before { content: "› "; color: var(--tone); font-weight: 700; }
+.pop .lead { font-size: var(--text-md); line-height: 1.45; color: var(--color-ink); }
+.pop .body p + p, .pop .body pre { margin-top: 10px; }
+.pop pre { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--color-paper); font: var(--text-sm)/1.6 var(--font-code); overflow: auto; }
+.pop code { font: .92em var(--font-code); color: var(--color-ink); }
+.pop footer { display: flex; gap: var(--space-xs); padding: 0 16px 14px; }
+.pop footer:empty { display: none; }
+.pop footer button { border-radius: var(--radius-pill); padding: 3px 14px; background: transparent; }
+.pop footer button:first-child { border-color: transparent; background: color-mix(in oklab, var(--tone) 22%, transparent); }
+.pop footer button:hover { background: color-mix(in oklab, var(--tone) 34%, transparent); }
+.pop .ask { display: flex; align-items: baseline; gap: 4px; font: var(--text-code)/1.5 var(--font-code); }
+.pop input { flex: 1; min-width: 0; padding: 4px 0; border: 0; border-bottom: 1px solid var(--color-rule-strong); background: none; outline: 0; }
+.pop input:focus { border-color: var(--tone); }
+.pop .sees { margin-top: 12px; color: var(--color-muted); font-size: var(--text-xs); }
+.pop .sees b { font-weight: 500; color: var(--color-ink-2); }
+.status { display: flex; gap: var(--space-lg); padding: 6px var(--space-md); margin: 0 var(--space-lg) var(--space-md); border: 1px solid var(--color-rule); border-radius: 0 0 var(--radius-pop) var(--radius-pop); background: var(--color-paper-2); color: var(--color-muted); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Supervised work: the helper beside the code</h1>
+  <p>The helper is booster's own icon with a face, and it stays at your line: click a line, or go with the arrow keys. Ask with nothing selected, or press Enter on an empty question to hear what the line does. Drag the popup by its top: the helper stays with the code, also when you scroll or when lines move.</p>
+</header>
+<div class="tools">
+  <button id="ask">Ask <kbd>Ctrl+Shift+Y</kbd></button>
+  <button id="finish">Finished <kbd>Ctrl+Enter</kbd></button>
+  <button id="write">Write the missing line</button>
+  <button id="above">Add a line at the top</button>
+  <label>Popup while you write <input id="see" type="range" min="25" max="100" value="100"><output id="seen">100%</output></label>
+</div>
+<div class="room" id="room" data-mood="idle">
+  <div class="tab"><b>osc.go</b> &nbsp;internal/session/ptyhost</div>
+  <div class="code" id="code" tabindex="0" aria-label="osc.go"></div>
+  <svg id="arrow" hidden aria-hidden="true"><path/></svg>
+  <button id="helper" aria-label="Ask the helper about this line"></button>
+  <section class="pop" id="pop" role="dialog" aria-label="Answer" hidden>
+    <header><span id="about"></span><button id="close" aria-label="Close">Esc</button></header>
+    <div class="body" id="body" aria-live="polite"></div>
+    <footer id="foot"></footer>
+  </section>
+</div>
+<div class="status"><span>Part 1 of 4: hear the message</span><span id="state">You write</span></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const START = 24;
+const code = `type oscFilter struct {
+	state   oscState
+	buf     []byte // the held OSC string, from ESC ] on
+	onTitle func(string)
+	// onProgram, when set, gets the text of each program status.
+	onProgram func(string)
+	onCommand func(string)
+}
+
+~64
+// finish handles one whole OSC string held in buf.
+func (f *oscFilter) finish(out, terminator []byte) []byte {
+	f.state = ground
+	body := f.buf[2:]
+	cmd, text, _ := bytes.Cut(body, []byte{';'})
+	switch n, err := strconv.Atoi(string(cmd)); {
+	case err == nil && (n == 0 || n == 2):
+		if f.onTitle != nil {
+			f.onTitle(string(text))
+		}
+		return out
+	case err == nil && n == 1:
+		return out // the icon name; nothing shows it
+	case err == nil && n == oscProgram:
+		if f.onProgram != nil {
+			f.onProgram(string(text))
+		}
+		return out
+	case err == nil && n == oscCommand:
+		if f.onCommand != nil {
+			f.onCommand(string(text))
+		}
+	case bytes.IndexByte(body, 0x9c) >= 0:
+		return out // the emulator would cut it at the 0x9C
+	}
+	out = append(out, f.buf...)
+	return append(out, terminator...)
+}`.split("\n").map((text) => ({ text }));
+const find = (text, from = 0) => code.find((l, i) => i >= from && l.text.includes(text));
+let now = find("onProgram func"), pop = null, timer = 0, written = false;
+const trail = ["wrote onCommand", "opened agentstate.go"]; // what the Operator did last, the newest first; lines they only passed say nothing
+
+const FACE = {
+  idle: `<path class="wink" d="M9 10.5 14 15.5 9 20.5"/><circle class="blink" cx="22.5" cy="12" r="2.7"/><path class="mouth" d="M17 22h7"/>`,
+  listen: `<circle class="blink" cx="11" cy="13" r="2.7"/><circle class="blink" cx="21.5" cy="13" r="2.7"/><circle class="o" cx="16.2" cy="21.5" r="2"/>`,
+  think: `<path class="wink" d="M9 9.5 14 14.5 9 19.5"/><circle class="look" cx="23" cy="11" r="2.7"/><path class="mouth type" d="M17 22h7"/>`,
+  missing: `<path class="wink" d="M9 12 13.5 16 9 20"/><circle cx="22.5" cy="14.5" r="2.7"/><path class="brow" d="M19.5 8.4q3-2 6 0"/><path class="mouth" d="M17 22.5h5"/>`,
+  done: `<path class="glad" d="M7.5 15 11 11l3.5 4M18 15l3.5-4 3.5 4"/><path class="mouth" d="M12 20.5q4.2 3.8 8.5 0"/>`,
+};
+function mood(name) {
+  $("room").dataset.mood = name;
+  $("helper").innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="8.5"/>${FACE[name]}</svg>`;
+}
+function did(what) {
+  if (trail[0] !== what) trail.unshift(what);
+  trail.length = Math.min(trail.length, 6);
+}
+// inside names the type or the function around a line, as the language server would.
+function inside(line) {
+  for (let i = code.indexOf(line); i >= 0; i--) {
+    const m = /^(?:type (\w+)|func (?:\([^)]*\) )?(\w+))/.exec(code[i].text);
+    if (m) return m[1] ?? m[2];
+  }
+  return "osc.go";
+}
+
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+function paint(text) {
+  const [, before, comment] = /^(.*?)(\/\/.*)?$/.exec(text);
+  return esc(before)
+    .replace(/('[^']*')|\b(type|struct|func|switch|case|return|if|nil)\b|\b(string|byte|oscState|oscFilter)\b|\b(0x9c|\d+)\b|\b(\w+)(?=\()/g,
+      (m, s, k, t, n) => `<span class="${s ? "s" : k ? "k" : t ? "t" : n ? "n" : "f"}">${m}</span>`)
+    + (comment ? `<span class="c">${esc(comment)}</span>` : "");
+}
+function draw() {
+  let n = START;
+  $("code").replaceChildren(...code.map((l) => {
+    const el = document.createElement("div");
+    const fold = /^~(\d+)$/.exec(l.text);
+    el.className = `line${l === now ? " now" : ""}${l.fresh ? " fresh" : ""}${fold ? " fold" : ""}`;
+    el.innerHTML = fold ? `<i>⋯</i><span>${fold[1]} lines</span>` : `<i>${n}</i><span>${paint(l.text) || " "}</span>`;
+    l.n = n;
+    n += fold ? +fold[1] : 1;
+    if (!fold) el.onclick = () => go(l);
+    l.el = el;
+    return el;
+  }));
+  aim();
+}
+
+function go(line) {
+  if (!line || line === now) return;
+  now = line;
+  if (!pop) moving ||= -1; // it glides there below
+  draw();
+  if (!pop) glide();
+}
+// The helper moves to its line with an ease, and the tether is drawn from where it is.
+const at = { x: 0, y: 0, toX: 0, toY: 0 }, still = matchMedia("(prefers-reduced-motion: reduce)");
+let moving = 0;
+function glide() {
+  aim(true);
+  cancelAnimationFrame(moving);
+  const step = () => {
+    at.x += (at.toX - at.x) * 0.24;
+    at.y += (at.toY - at.y) * 0.24;
+    const there = still.matches || Math.hypot(at.toX - at.x, at.toY - at.y) < 0.5;
+    if (there) Object.assign(at, { x: at.toX, y: at.toY });
+    tether();
+    moving = there ? 0 : requestAnimationFrame(step);
+  };
+  step();
+}
+const HELPER = 30;
+const ends = (l) => l.el.lastChild.getBoundingClientRect().right;
+
+// place puts a new popup beside its line where the code leaves room, else below it.
+function place() {
+  const room = $("room").getBoundingClientRect(), el = $("pop"), at = code.indexOf(pop.line), line = pop.line.el.getBoundingClientRect();
+  const right = Math.max(ends(pop.line) + HELPER + 12, ...code.slice(Math.max(0, at - 1), at + 10).map(ends)) + 26;
+  const beside = right + el.offsetWidth < room.right - 12;
+  pop.x = beside ? right - room.left : Math.min(ends(pop.line) - room.left + 24, room.width - el.offsetWidth - 12);
+  pop.y = Math.max(44, Math.min((beside ? line.top - 6 : line.bottom + 18) - room.top, room.height - el.offsetHeight - 12));
+  el.dataset.corner = beside ? "left" : "top";
+  el.classList.remove("born");
+  void el.offsetWidth; // starts the animation again
+  el.classList.add("born");
+}
+// aim puts the helper at the line it talks about, else at the Operator's, wherever that is now.
+function aim(gently = false) {
+  const room = $("room").getBoundingClientRect(), view = $("code").getBoundingClientRect(), line = (pop?.line ?? now).el.lastChild.getBoundingClientRect();
+  const want = line.top + line.height / 2, y = Math.min(Math.max(want, view.top + 18), view.bottom - 18);
+  const x = Math.min(line.right + 12, room.right - HELPER - 24);
+  Object.assign(at, { toX: x - room.left, toY: y - room.top - HELPER / 2 });
+  if (!gently && !moving) Object.assign(at, { x: at.toX, y: at.toY });
+  for (const el of [$("helper"), $("arrow")]) el.classList.toggle("away", y !== want);
+  if (pop) Object.assign($("pop").style, { left: `${pop.x}px`, top: `${pop.y}px` });
+  tether();
+}
+// tether ties the popup to the helper.
+function tether() {
+  const arrow = $("arrow"), p = $("pop");
+  $("helper").style.transform = `translate(${at.x}px, ${at.y}px)`;
+  if (!pop) return arrow.setAttribute("hidden", "");
+  const box = { left: pop.x, top: pop.y, right: pop.x + p.offsetWidth, bottom: pop.y + p.offsetHeight };
+  const cx = at.x + HELPER / 2, cy = at.y + HELPER / 2;
+  const side = at.x + HELPER < box.left ? 1 : at.x > box.right ? -1 : 0;
+  const y = Math.min(Math.max(cy, box.top + 14), box.bottom - 18), x = Math.min(Math.max(cx, box.left + 18), box.right - 18);
+  const below = box.top > cy;
+  const [x1, y1, x2, y2] = side ? [cx + side * 17, cy, side > 0 ? box.left : box.right, y] : [cx, cy + (below ? 17 : -17), x, below ? box.top : box.bottom];
+  const d = side ? `M${x1} ${y1} C${(x1 + x2) / 2} ${y1} ${(x1 + x2) / 2} ${y2} ${x2} ${y2}` : `M${x1} ${y1} C${x1} ${(y1 + y2) / 2} ${x2} ${(y1 + y2) / 2} ${x2} ${y2}`;
+  arrow.firstElementChild.setAttribute("d", d);
+  arrow.toggleAttribute("hidden", !side && cy > box.top && cy < box.bottom);
+}
+function open(line, face, title, body, buttons = []) {
+  const stays = pop?.line === line;
+  pop = stays ? pop : { line };
+  mood(face);
+  $("about").textContent = title;
+  $("body").innerHTML = body;
+  $("foot").replaceChildren(...buttons.map(([name, run]) => Object.assign(document.createElement("button"), { textContent: name, onclick: run })));
+  $("pop").hidden = false;
+  if (!stays) { place(); glide(); }
+  pop.y = Math.max(44, Math.min(pop.y, $("room").clientHeight - $("pop").offsetHeight - 12));
+  aim();
+}
+function shut() {
+  clearTimeout(timer);
+  pop = null;
+  $("pop").hidden = true;
+  $("state").textContent = "You write";
+  mood("idle");
+  glide();
+  $("code").focus({ preventScroll: true });
+}
+const later = (ms, run) => { clearTimeout(timer); timer = setTimeout(run, location.hash ? 0 : ms); };
+
+const ANSWERS = [
+  ["onProgram", "It is not a function. It is a field that can hold one.", "You read it as the line above it: the name first, then the type.", `<pre>buf       []byte        holds bytes
+onProgram func(string)  holds a function</pre><p>The function itself is in <code>agentstate.go</code>, and <code>host.go</code> puts it here. So this file needs to know nothing about agents.</p>`],
+  ["func (f *oscFilter)", "finish belongs to one oscFilter, and f is that one.", "The part before the name says whose action it is. f does the job of this in TypeScript.", "<p>The star means the original and not a copy, so a change of <code>f.state</code> stays after the call.</p>"],
+  ["f.buf[2:]", "It takes everything from the third byte on.", "The first two bytes are ESC and ], which only say that a hidden message begins.", "<p>The text is not copied: <code>body</code> is a view of the same bytes.</p>"],
+  ["switch n, err", "It makes a number of the text, and then looks which one it is.", "Atoi gives two results: the number, and an error when the text is no number.", "<p>The part before the semicolon runs first. Each <code>case</code> is then a full condition, and the first that is true runs.</p>"],
+  ["return out", "It leaves the function, so the hidden message is not passed on.", "Without it, Go goes on below the switch, where the message is added to the output.", ""],
+];
+function sees(line) {
+  const before = trail.slice(0, 3);
+  return `<p class="sees">It sees <b>line ${line.n}</b> in <b>${inside(line)}</b>${before.length ? ` and what you did before: <b>${before.join(", ")}</b>` : ""}</p>`;
+}
+function ask() {
+  const line = now;
+  $("state").textContent = "You ask";
+  open(line, "listen", "Yes?", `<div class="ask"><input id="q" aria-label="Your question" placeholder="what does this do?"></div>${sees(line)}`);
+  $("q").focus({ preventScroll: true });
+  $("q").onkeydown = (ev) => { if (ev.key === "Enter" && !ev.ctrlKey) answer(line, ev.target.value.trim() || "what does this do?"); };
+}
+function answer(line, question) {
+  const said = `<p class="said">${esc(question)}</p>`;
+  $("state").textContent = "The agent reads your question";
+  open(line, "think", "One moment", `${said}<p>Write on, I stay at this line.</p>${sees(line)}`);
+  $("code").focus({ preventScroll: true });
+  later(1400, () => {
+    $("state").textContent = "You write";
+    did(`asked at line ${line.n}`);
+    const [, lead, next, more] = ANSWERS.find(([text]) => line.text.includes(text)) ?? [];
+    if (!lead) return open(line, "idle", "No answer here", `${said}<p>This picture has answers for onProgram, for the lines with func (f *oscFilter), f.buf[2:] and switch, and for each return out.</p>`);
+    const short = `${said}<p class="lead">${lead}</p><p>${next}</p>`, again = ["Ask again", ask];
+    open(line, "idle", "Here it is", short, more ? [["More", () => open(line, "idle", "Here it is", short + more, [again])], again] : [again]);
+  });
+}
+function finish() {
+  const at = code.findIndex((l) => l.text.includes("n == oscCommand"));
+  const line = written ? code[at + 4] : code[at + 3];
+  line.el.scrollIntoView({ block: "center" });
+  $("state").textContent = "The agent checks part 1";
+  open(line, "think", "I check part 1", `<p>I read your change and run the test. Write on.</p>`);
+  later(1800, () => {
+    $("state").textContent = "You write";
+    if (written) return open(line, "done", "Part 1 is done", `<p class="lead">All tests pass.</p><p>The comments and the commit are made.</p><p><b>Next, part 2:</b> count the quiet time of one shell, and end the shell when it is over.</p>`, [["Go to part 2", shut], ["Show me the structure", shut]]);
+    const short = `<p class="lead">Your message is heard, but it is also passed on.</p><p>Compare this case with the one above it.</p>`;
+    open(line, "missing", "One thing is missing", short, [["More", () => open(line, "missing", "One thing is missing", short + `<p>A <code>case</code> ends by itself in Go. After yours, Go goes on below the <code>switch</code>, and there the message is added to the output.</p>`, [["Show me the line", write]])]]);
+  });
+}
+function write() {
+  if (written) return;
+  written = true;
+  $("write").disabled = true;
+  did("wrote return out");
+  code.splice(code.findIndex((l) => l.text.includes("n == oscCommand")) + 4, 0, { text: "\t\treturn out", fresh: true });
+  draw();
+}
+
+$("ask").onclick = $("helper").onclick = ask;
+$("finish").onclick = finish;
+$("write").onclick = write;
+$("above").onclick = () => { code.unshift({ text: "// a new line", fresh: true }); draw(); };
+$("close").onclick = shut;
+$("code").onscroll = () => aim();
+addEventListener("resize", () => aim());
+$("see").oninput = (ev) => { $("seen").textContent = `${ev.target.value}%`; document.body.style.setProperty("--see", ev.target.value / 100); };
+addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape") shut();
+  else if (ev.ctrlKey && ev.key === "Enter") finish();
+  else if (ev.ctrlKey && ev.shiftKey && ev.key.toLowerCase() === "y") ask();
+  else if ((ev.key === "ArrowDown" || ev.key === "ArrowUp") && ev.target.tagName !== "INPUT") {
+    const step = ev.key === "ArrowDown" ? 1 : -1;
+    let i = code.indexOf(now) + step;
+    if (code[i]?.text.startsWith("~")) i += step;
+    go(code[i]);
+    now.el.scrollIntoView({ block: "nearest" });
+  } else return;
+  ev.preventDefault();
+});
+$("pop").firstElementChild.onpointerdown = (ev) => {
+  if (ev.target.closest("button")) return;
+  const bar = ev.currentTarget, el = $("pop"), from = { x: ev.clientX - pop.x, y: ev.clientY - pop.y };
+  bar.setPointerCapture(ev.pointerId);
+  el.classList.add("drag");
+  bar.onpointermove = (move) => {
+    const room = $("room").getBoundingClientRect();
+    pop.x = Math.min(Math.max(move.clientX - from.x, 0), room.width - el.offsetWidth);
+    pop.y = Math.min(Math.max(move.clientY - from.y, 0), room.height - 40);
+    aim();
+  };
+  bar.onpointerup = bar.onpointercancel = () => { bar.onpointermove = null; el.classList.remove("drag"); };
+};
+
+mood("idle");
+draw();
+// A state by its address, for a picture: #ask, #asked, #thinking, #finished, #done, #moved.
+document.fonts.ready.then(() => {
+  const state = location.hash.slice(1);
+  aim();
+  if (state === "ask") ask();
+  if (state === "thinking") { answer(now, "is this a function definition?"); clearTimeout(timer); }
+  if (state === "asked") answer(now, "is this a function definition?");
+  if (state === "done") write();
+  if (state === "finished" || state === "done" || state === "moved") finish();
+  if (state === "moved") setTimeout(() => { pop.x = 620; pop.y = 60; $("code").scrollTop = 0; aim(); }, 100);
+});
+</script>
+</body>
+</html>
