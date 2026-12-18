@@ -224,8 +224,9 @@ builds and tests booster on macOS.
 
 booster is one program with two systems under it. What differs stands in small
 files with build tags behind one function each, so a change for one system does
-not touch the other, and both jobs of CI must pass (see 39 and 40). This part
-goes on beside Part 8.
+not touch the other, and CI tests both (see 39 and 40): Linux on each pull
+request, macOS after the merge to main and each night, where a red result is
+fixed at once. This part goes on beside Part 8.
 
 - [x] The core, the commands and the build: the core's start, its folders and its socket; the commands of a shell from the system's process list; the watch of a large folder within the limit of open files; `make build`, `make install` and `make check` with the tools that macOS has; `booster.app`; the README's steps; and the CI job, which opens the installed app and proves that the core and a shell's command outlive it.
 - [x] The window as a Mac has it: a table of keys per system, with Cmd for booster's own commands and the editor's and Ctrl left to the program, and every label from it (see 41); the notifications through macOS' service, sent by the core (see 42); Cmd+Q, Quit in the Dock and a logout that save as closing the window does (see 43); the icon, a menu bar with only what booster has, a title bar in the page's colour, and a hidden window that keeps up with its programs (see 44). CI proves it on the installed app with real keys.
