@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -154,7 +155,15 @@ func sameAfterRestart(t *testing.T, when string, s *Store) {
 	if got, want := asJSON(t, next.Archive()), asJSON(t, s.Archive()); got != want {
 		t.Errorf("%s: the archive:\n got %s\nwant %s", when, got, want)
 	}
-	if got, want := asJSON(t, next.Topics()), asJSON(t, s.Topics()); got != want {
+	topics := s.Topics()
+	for i, t := range topics {
+		// A core that kalfa did not answer yet lets no shared card in a topic that stayed,
+		// also when it is empty.
+		if t.Local && t.Of == "" && s.known.where.asked && !next.known.where.asked {
+			topics[i].Of = OfLocal
+		}
+	}
+	if got, want := asJSON(t, next.Topics()), asJSON(t, topics); got != want {
 		t.Errorf("%s: the topics:\n got %s\nwant %s", when, got, want)
 	}
 }
@@ -247,7 +256,7 @@ func crossing(t *testing.T, h *homes, s *Store) {
 				t.Fatal(err)
 			}
 			one, two := draft(p, o), draft(p, p)
-			if _, err := s.Merge([]string{one.ID, two.ID}, false); err != nil {
+			if _, err := s.Merge([]string{one.ID, two.ID}, false, ""); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -698,7 +707,7 @@ func TestTheOperatorSaysYesToWhatGoes(t *testing.T) {
 	// shared since.
 	a, b := h.add(s, "ledger", "secret one"), h.add(s, "ledger", "secret two")
 	must(s.Shape(b.ID, Shape{Title: new("The second secret")}))
-	m, err := s.Merge([]string{a.ID, b.ID}, false)
+	m, err := s.Merge([]string{a.ID, b.ID}, false, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -720,7 +729,7 @@ func TestTheOperatorSaysYesToWhatGoes(t *testing.T) {
 	for _, id := range []string{x.ID, y.ID} {
 		must(s.Shape(id, Shape{TopicName: new("secret gates")}))
 	}
-	p, err := s.TopicToReady(must(s.Get(x.ID)).Topic, "")
+	p, err := s.TopicToReady(must(s.Get(x.ID)).Topic, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -751,6 +760,150 @@ func (h *homes) sharedFiles() map[string]string {
 		}
 	}
 	return out
+}
+
+// closedPlan is a closed Plan of two Projects that stayed, the first of which is shared
+// since: put back, it is its cards again, and the one of them would go.
+func (h *homes) closedPlan(s *Store) (plan, goes, stays Card) {
+	h.t.Helper()
+	must := must(h.t)
+	goes, stays = h.add(s, "ledger", "secret x"), h.add(s, "orchard", "secret y")
+	for _, id := range []string{goes.ID, stays.ID} {
+		must(s.Shape(id, Shape{TopicName: new("secret gates")}))
+	}
+	plan = must(s.TopicToReady(must(s.Get(goes.ID)).Topic, "", ""))
+	plan = must(s.Close(plan.ID, Closing{}))
+	h.syncAdd("ledger", nil)
+	look(h.t, s)
+	h.lies("the closed Plan", nameOfCard(plan.ID), h.rest())
+	return plan, goes, stays
+}
+
+// asksFirst makes a change that needs the Operator's yes: with none and with one to
+// another text it changes nothing, and with the yes it is made.
+func (h *homes) asksFirst(s *Store, name string, change func(yes string) error) Share {
+	h.t.Helper()
+	before := h.all()
+	var e *ShareError
+	for _, yes := range []string{"", "another yes"} {
+		if err := change(yes); !errors.As(err, &e) {
+			h.t.Fatalf("%s with the yes %q is not asked for: %v", name, yes, err)
+		}
+		if now := h.all(); !maps.Equal(now, before) {
+			h.t.Fatalf("%s with the yes %q changed the files: %v", name, yes, now)
+		}
+	}
+	if err := change(e.Share.Yes); err != nil {
+		h.t.Fatalf("%s with the yes: %v", name, err)
+	}
+	return e.Share
+}
+
+// TestPutBackAsksFirst: a closed Plan is its cards again in Inbox, from Done and from
+// the archive, and the one that goes to the other machines goes only with the yes.
+func TestPutBackAsksFirst(t *testing.T) {
+	for name, wait := range map[string]time.Duration{"from Done": 0, "from the archive": inDone + time.Hour} {
+		t.Run(name, func(t *testing.T) {
+			h := newHomes(t)
+			s := h.store("state")
+			must := must(t)
+			plan, goes, stays := h.closedPlan(s)
+			later(s, wait)
+			look(t, s)
+			if archived := len(s.Archive()) == 1; archived != (wait > 0) {
+				t.Fatalf("the Plan is in the archive: %t", archived)
+			}
+			share := h.asksFirst(s, "put back", func(yes string) error {
+				_, err := s.PutBack(plan.ID, Back{Share: yes})
+				return err
+			})
+			says := asJSON(t, share)
+			if share.Project != "ledger" || len(share.Cards) != 1 || !strings.Contains(says, "secret x") || strings.Contains(says, "secret y") {
+				t.Errorf("the question: %s", says)
+			}
+			h.lies("the step that goes", nameOfCard(goes.ID), h.of("ledger"))
+			h.lies("the step that stays", nameOfCard(stays.ID), h.of("orchard"))
+			if c := must(s.Get(goes.ID)); c.Column != Inbox || c.Closed != nil || !c.Shared {
+				t.Errorf("the step that goes: %+v", c)
+			}
+			if b := asJSON(t, h.sharedFiles()); strings.Contains(b, "secret y") || strings.Contains(b, "secret gates") {
+				t.Errorf("there is more than the Operator read: %s", b)
+			}
+			sameAfterRestart(t, "the next core", s)
+		})
+	}
+}
+
+// TestACardMadeOfOneThatStayed goes to the other machines with the words of that one,
+// so a merge and a topic's way to Ready ask first too, with all that the new card says.
+func TestACardMadeOfOneThatStayed(t *testing.T) {
+	// stayed is a card of harbor that nobody said yes for, since it came there while
+	// nobody knew that harbor is shared.
+	stayed := func(h *homes, shape Shape) (*Store, Card) {
+		h.err = errors.New("no answer")
+		s := h.store("state")
+		c := h.add(s, "ledger", "secret one")
+		must(h.t)(s.Edit(c.ID, Edit{Project: new("harbor")}))
+		must(h.t)(s.Shape(c.ID, shape))
+		h.err = nil
+		s = again(h.t, s)
+		if c = must(h.t)(s.Get(c.ID)); c.Shared {
+			h.t.Fatal("it went with no yes")
+		}
+		return s, c
+	}
+	t.Run("merge", func(t *testing.T) {
+		h := newHomes(t)
+		s, c := stayed(h, Shape{Title: new("The secret title")})
+		other := h.add(s, "harbor", "of harbor")
+		var made Card
+		share := h.asksFirst(s, "a merge", func(yes string) (err error) {
+			made, err = s.Merge([]string{other.ID, c.ID}, false, yes)
+			return err
+		})
+		says := asJSON(t, share)
+		for _, text := range []string{"secret one", "The secret title"} {
+			if !strings.Contains(says, text) {
+				t.Errorf("the question does not say %q: %s", text, says)
+			}
+		}
+		if len(share.Cards) != 1 {
+			t.Errorf("one card is asked for as %d", len(share.Cards))
+		}
+		h.lies("with the yes", nameOfCard(made.ID), h.of("harbor"))
+	})
+	t.Run("a topic to Ready", func(t *testing.T) {
+		h := newHomes(t)
+		s, c := stayed(h, Shape{TopicName: new("Gates")})
+		var made Card
+		share := h.asksFirst(s, "a topic to Ready", func(yes string) (err error) {
+			made, err = s.TopicToReady(c.Topic, "", yes)
+			return err
+		})
+		if says := asJSON(t, share); !strings.Contains(says, "secret one") || !strings.Contains(says, "Gates") {
+			t.Errorf("the question: %s", says)
+		}
+		h.lies("with the yes", nameOfCard(made.ID), h.of("harbor"))
+	})
+}
+
+// TestALookGoesBeforeAChange: what goes to the other machines since kalfa's answer says
+// so is no matter of the change that comes first after it.
+func TestALookGoesBeforeAChange(t *testing.T) {
+	h := newHomes(t)
+	h.err = errors.New("no answer")
+	s := h.store("state")
+	x, y := h.add(s, "ledger", "x"), h.add(s, "orchard", "y")
+	for _, id := range []string{x.ID, y.ID} {
+		must(t)(s.Shape(id, Shape{TopicName: new("Gates")}))
+	}
+	must(t)(s.TopicToReady(must(t)(s.Get(x.ID)).Topic, "", ""))
+	h.err, s.asked = nil, asked{}
+	h.share("ledger")
+	h.share("orchard")
+	if _, err := s.Add(Draft{Project: "scratch", Text: "a new note"}); err != nil {
+		t.Errorf("a new note: %v", err)
+	}
 }
 
 // TestAMoveWhileNobodyKnows where the cards lie waits for the yes once kalfa says
@@ -804,7 +957,7 @@ func TestWhereATopicLies(t *testing.T) {
 	}
 	h.lies("with one Project again", name, h.rest())
 	// The Plan of it has its name, also when the topic is gone.
-	plan, err := s.TopicToReady(topic.ID, "")
+	plan, err := s.TopicToReady(topic.ID, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -990,7 +1143,7 @@ func TestAStopWhileFilesMove(t *testing.T) {
 		for _, c := range []Card{a, b, h.add(s, "harbor", "three")} {
 			must(t)(s.Shape(c.ID, Shape{TopicName: new("Gates")}))
 		}
-		if _, err := s.Merge([]string{a.ID, h.add(s, "ledger", "four").ID}, false); err != nil {
+		if _, err := s.Merge([]string{a.ID, h.add(s, "ledger", "four").ID}, false, ""); err != nil {
 			t.Fatal(err)
 		}
 		want := snapshot(s)
@@ -1019,7 +1172,15 @@ func TestAStopWhileFilesMove(t *testing.T) {
 // files say what the store says, each card has one file, and none has a word of
 // another Project.
 func TestAnyOrderOfChanges(t *testing.T) {
-	seed := rand.Uint64()
+	t.Run("a random seed", func(t *testing.T) { anyOrderOfChanges(t, rand.Uint64()) })
+	// A closed Plan whose one step would go to the other machines is put back.
+	t.Run("put back", func(t *testing.T) { anyOrderOfChanges(t, 14012290876829436790) })
+	// The next core starts with an empty topic and while kalfa does not answer.
+	t.Run("an empty topic", func(t *testing.T) { anyOrderOfChanges(t, 6274017704572351548) })
+	t.Run("an empty topic of several", func(t *testing.T) { anyOrderOfChanges(t, 10091526815573373928) })
+}
+
+func anyOrderOfChanges(t *testing.T, seed uint64) {
 	r := rand.New(rand.NewPCG(seed, 1))
 	h := newHomes(t)
 	s := h.store("state")
@@ -1030,6 +1191,13 @@ func TestAnyOrderOfChanges(t *testing.T) {
 	word := func(c Card) string { return fmt.Sprintf("words-of-%s %d", c.Project, r.IntN(9)) }
 	name := func() string { return h.projects[r.IntN(len(h.projects))].name }
 	count := map[string]int{}
+	// asks lets a change be refused that needs the Operator's yes.
+	asks := func(err error) error {
+		if e := (*ShareError)(nil); errors.As(err, &e) {
+			return nil
+		}
+		return err
+	}
 	ops := map[string]func() error{
 		"add": func() error {
 			p, o := name(), name()
@@ -1047,14 +1215,10 @@ func TestAnyOrderOfChanges(t *testing.T) {
 			_, err := s.Shape(c.ID, Shape{Mark: &Mark{Kind: Duplicate, Of: o.ID, Reason: word(c) + word(o)}})
 			return err
 		},
-		"merge": func() error { _, err := s.Merge([]string{pick().ID, pick().ID}, r.IntN(2) == 0); return err },
+		"merge": func() error { _, err := s.Merge([]string{pick().ID, pick().ID}, r.IntN(2) == 0, ""); return err },
 		"split": func() error {
 			_, err := s.Split(pick().ID, "")
-			var e *ShareError
-			if errors.As(err, &e) {
-				return nil
-			}
-			return err
+			return asks(err)
 		},
 		"name": func() error { // a topic gets a name with a word of each Project that is in it
 			topics := s.Topics()
@@ -1077,7 +1241,7 @@ func TestAnyOrderOfChanges(t *testing.T) {
 			if len(topics) == 0 {
 				return ErrNoTopic
 			}
-			_, err := s.TopicToReady(topics[r.IntN(len(topics))].ID, "")
+			_, err := s.TopicToReady(topics[r.IntN(len(topics))].ID, "", "")
 			return err
 		},
 		"ready": func() error { _, err := s.Place(pick().ID, Place{Column: new(Ready)}); return err },
@@ -1088,7 +1252,7 @@ func TestAnyOrderOfChanges(t *testing.T) {
 			return err
 		},
 		"close": func() error { _, err := s.Close(pick().ID, Closing{}); return err },
-		"back":  func() error { _, err := s.PutBack(pick().ID, Back{}); return err },
+		"back":  func() error { _, err := s.PutBack(pick().ID, Back{}); return asks(err) },
 		"delete": func() error {
 			if r.IntN(3) > 0 {
 				return ErrInvalid

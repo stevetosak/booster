@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -337,7 +338,7 @@ func everyAction(t *testing.T, h *realHome) {
 
 	// Several cards as one, and the way back.
 	a, b := add("harbor", "Wash the deck"), add("harbor", "Dry the deck")
-	deck := must(s.Merge([]string{a, b}, false))(t)
+	deck := must(s.Merge([]string{a, b}, false, ""))(t)
 	if len(deck.Notes) != 2 || len(deck.Joined.Cards) != 2 {
 		t.Errorf("the merged card: %+v", deck)
 	}
@@ -349,7 +350,7 @@ func everyAction(t *testing.T, h *realHome) {
 	if get(a).Notes[0].Text != "Wash the deck" || get(b).Notes[0].Context != "the harbor" {
 		t.Errorf("the parts: %+v, %+v", get(a), get(b))
 	}
-	plan := must(s.TopicToReady(get(n1).Topic, ""))(t)
+	plan := must(s.TopicToReady(get(n1).Topic, "", ""))(t)
 	if plan.Column != cards.Ready || !plan.IsPlan() {
 		t.Errorf("the topic as a Plan: %+v", plan)
 	}
@@ -685,7 +686,7 @@ func TestNotesThatKalfaWrote(t *testing.T) {
 	if n := h.note("the-boat"); n["layer"] != "project" || n["shared"] != true {
 		t.Errorf("the one that got a Project: %v", n)
 	}
-	must(s.Merge([]string{"fix-the-tap", "the-roof"}, false))(t)
+	must(s.Merge([]string{"fix-the-tap", "the-roof"}, false, ""))(t)
 	if len(s.Problems()) > 0 {
 		t.Errorf("the Operator is told %q", s.Problems())
 	}
@@ -893,9 +894,58 @@ func TestNobodySaysWhereAProjectIs(t *testing.T) {
 	if err := os.Remove(filepath.Join(h.dir, "before")); err != nil {
 		t.Fatal(err)
 	}
-	within(t, 15*time.Second, "the Note goes to its Project", func() bool { return h.note(waits)["key"] == "github.com/desk/ledger" && h.note(moved)["key"] == "github.com/desk/ledger" })
+	within(t, 15*time.Second, "the Note goes to its Project", func() bool {
+		return h.note(waits)["key"] == "github.com/desk/ledger" && h.note(moved)["key"] == "github.com/desk/ledger"
+	})
 	if n := h.note(waits); n["layer"] != "project" || n["shared"] == true || n["goal"] != "It is tied" {
 		t.Errorf("the Note is %v", n)
+	}
+}
+
+// TestPutBackAsksForTheYes: a closed Plan of two Projects, of which one goes to the other
+// machines since, is its cards again only with the Operator's yes to the text that goes.
+func TestPutBackAsksForTheYes(t *testing.T) {
+	for _, k := range []struct {
+		name  string
+		files bool
+	}{{"form 1", true}, {"form 2", false}} {
+		t.Run(k.name, func(t *testing.T) {
+			h := newRealHome(t, newKalfaEnv)
+			h.keepCards(k.files, k.files)
+			s := h.store()
+			goes, stays := must(s.Add(cards.Draft{Project: "ledger", Text: "Count the trees"}))(t).ID, must(s.Add(cards.Draft{Project: "orchard", Text: "Count the rows"}))(t).ID
+			must(s.Shape(goes, cards.Shape{TopicName: new("Counting")}))(t)
+			topic := must(s.Get(goes))(t).Topic
+			must(s.Place(stays, cards.Place{Topic: &topic}))(t)
+			plan := must(s.TopicToReady(topic, "", ""))(t).ID
+			must(s.Close(plan, cards.Closing{}))(t)
+			h.kalfa("ledger", "", "sync", "add", "--yes")
+			s = h.store()
+			before := h.files()
+			var share *cards.ShareError
+			for _, yes := range []string{"", "another yes"} {
+				if _, err := s.PutBack(plan, cards.Back{Share: yes}); !errors.As(err, &share) {
+					t.Fatalf("put back with the yes %q: %v", yes, err)
+				}
+				if c := must(s.Get(plan))(t); c.Closed == nil || !maps.Equal(h.files(), before) {
+					t.Fatalf("with the yes %q the Plan is %+v, in %v", yes, c, h.files())
+				}
+			}
+			if says := fmt.Sprint(share.Share.Cards); share.Share.Project != "ledger" || !strings.Contains(says, "Count the trees") || strings.Contains(says, "Count the rows") {
+				t.Errorf("the question: %+v", share.Share)
+			}
+			must(s.PutBack(plan, cards.Back{Share: share.Share.Yes}))(t)
+			for _, s := range []*cards.Store{s, h.store()} { // also as the next core reads it
+				if a, b := must(s.Get(goes))(t), must(s.Get(stays))(t); a.Column != cards.Inbox || !a.Shared || b.Column != cards.Inbox || b.Shared {
+					t.Errorf("the cards: %+v, %+v", a, b)
+				}
+			}
+			for path := range h.files() {
+				if goesThere := strings.HasPrefix(path, "memory-shared"); strings.Contains(path, goes) != goesThere && (strings.Contains(path, goes) || strings.Contains(path, stays)) {
+					t.Errorf("a card lies at %s", path)
+				}
+			}
+		})
 	}
 }
 

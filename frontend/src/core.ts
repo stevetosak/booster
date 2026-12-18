@@ -1070,9 +1070,9 @@ export class Core {
     return this.call("POST", cardPath(id, "place"), { ...place, share });
   }
 
-  /** Makes one card of several of one Project, in Inbox at the place of the first; with plan its work is one Plan. */
-  mergeCards(cards: readonly string[], plan: boolean): Promise<Card> {
-    return this.call("POST", "/api/cards/merge", { cards, plan });
+  /** Makes one card of several of one Project, in Inbox at the place of the first; with plan its work is one Plan. A ShareError as editCard. */
+  mergeCards(cards: readonly string[], plan: boolean, share?: string): Promise<Card> {
+    return this.call("POST", "/api/cards/merge", { cards, plan, share });
   }
 
   /** Takes a card apart into the ones that it was made of, each as it was; a ShareError as editCard. */
@@ -1080,9 +1080,9 @@ export class Core {
     return this.call("POST", cardPath(id, "split"), { share });
   }
 
-  /** Says yes to a whole topic: its cards become one card of Ready, one Plan, in front of the card before or with "" at the foot. */
-  topicToReady(id: string, before: string): Promise<Card> {
-    return this.call("POST", `/api/topics/${encodeURIComponent(id)}/ready`, { before });
+  /** Says yes to a whole topic: its cards become one card of Ready, one Plan, in front of the card before or with "" at the foot. A ShareError as editCard. */
+  topicToReady(id: string, before: string, share?: string): Promise<Card> {
+    return this.call("POST", `/api/topics/${encodeURIComponent(id)}/ready`, { before, share });
   }
 
   /** Gives a card words that are an agent's, as an Undo brings them back: an agent may change them again. */
@@ -1095,9 +1095,9 @@ export class Core {
     return this.call("POST", cardPath(id, "close"), { how });
   }
 
-  /** Puts a closed card back in Inbox, also one from the archive. With mark, as an Undo does it, what an agent found waits again; without it the mark was wrong. */
-  putCardBack(id: string, mark = false): Promise<Card> {
-    return this.call("POST", cardPath(id, "back"), { mark });
+  /** Puts a closed card back in Inbox, also one from the archive. With mark, as an Undo does it, what an agent found waits again; without it the mark was wrong. A ShareError as editCard. */
+  putCardBack(id: string, mark = false, share?: string): Promise<Card> {
+    return this.call("POST", cardPath(id, "back"), { mark, share });
   }
 
   /** Takes away what an agent marked a card as; no agent marks it again. */

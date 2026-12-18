@@ -923,8 +923,10 @@ have a word of another one, and goes along when the Project becomes Shared.
 Operator has read what goes. The core refuses the change and answers with the whole
 text and with what stays here; the window shows both and asks. The yes is tied to
 that text: when a word changed in between, it asks anew. It stands behind every way
-that leads there, also behind an edit, a split and an Undo, and an agent cannot give
-it. It is given by Ctrl+Enter, since an Enter that was meant for the list before must
+that leads there, also behind an edit, a split, a merge, a topic's way to Ready, a
+closed Plan that is put back as its cards, and an Undo, and an agent cannot give it.
+A card that is made of others is shown whole when one of them had stayed here. What
+goes by kalfa's own move of a Project is no matter of the change that comes next. It is given by Ctrl+Enter, since an Enter that was meant for the list before must
 not send anything.
 
 **Changes from outside.** A sync brings, changes and removes files while booster

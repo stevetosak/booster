@@ -224,7 +224,7 @@ func (s *Store) Add(d Draft) (Card, error) {
 		c.ID, c.Notes[0].Written = st.newID(), s.clock()
 		st.add(c.clone())
 		return c.ID, nil
-	})
+	}, "")
 }
 
 // Edit changes an open card as the Operator asks.
@@ -405,9 +405,10 @@ func (s *Store) eachLinked(project string, fn func(Card)) {
 	}
 }
 
-// PutBack takes a closed card out of Done or the archive, into Inbox.
+// PutBack takes a closed card out of Done or the archive, into Inbox. A whole topic is
+// its cards again there, and each goes where its Project's cards lie.
 func (s *Store) PutBack(id string, b Back) (Card, error) {
-	return s.changeOne(Operator, id, func(st *state) error { return st.putBack(id, b) })
+	return s.changeAsked(id, b.Share, func(st *state) error { return st.putBack(id, b) })
 }
 
 // RefuseMark takes an agent's mark away; no agent marks the card again.
@@ -709,7 +710,11 @@ func (s *Store) settled(c change) (now state, gone map[string]Card, err error) {
 		next.dropWaits()
 		next.archiveDue(s.clock())
 		if c.edit != nil && !c.migrates {
-			if share := next.leaving(base); share != nil && share.Yes != c.yes {
+			share := next.leaving(base)
+			if share != nil { // not for what the next look does in any case
+				share = next.leaving(base.looked(s.clock()))
+			}
+			if share != nil && share.Yes != c.yes {
 				return s.known, nil, &ShareError{*share}
 			}
 		}
