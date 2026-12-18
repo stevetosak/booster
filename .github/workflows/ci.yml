@@ -87,7 +87,7 @@ jobs:
             npm ci --no-audit --no-fund
             node scripts/build.ts
           }
-          (build /tmp/kalfa f3bf32b24177d9226bd57f86b3e2f06b9718516c)
+          (build /tmp/kalfa f875d76f0e062cb5c6ef00ccad50d9078b9926a5)
           (build /tmp/kalfa-old b20b181db39813a7b2b9466886437ea31d88eb38)
       - run: go test -v -count=1 -run "$(sed -n 's/^func \(Test[A-Za-z]*\)(.*/^\1$/p' internal/cardwork/realkalfa_test.go internal/cardwork/wayback_test.go | paste -sd '|')" ./internal/cardwork
 

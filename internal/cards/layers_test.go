@@ -1197,6 +1197,8 @@ func TestAnyOrderOfChanges(t *testing.T) {
 	// The next core starts with an empty topic and while kalfa does not answer.
 	t.Run("an empty topic", func(t *testing.T) { anyOrderOfChanges(t, 6274017704572351548) })
 	t.Run("an empty topic of several", func(t *testing.T) { anyOrderOfChanges(t, 10091526815573373928) })
+	// A Project goes to the other machines, and a card of another one has words of it.
+	t.Run("what a card has beside its file", func(t *testing.T) { anyOrderOfChanges(t, 13713431246935927023) })
 }
 
 func anyOrderOfChanges(t *testing.T, seed uint64) {

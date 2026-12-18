@@ -529,13 +529,14 @@ func indented(v any) ([]byte, error) {
 func (d *disk) entries(base, next *state, how saving) (out []entry, left map[string]aside) {
 	asked := how.asked
 	left = map[string]aside{}
-	add := func(id, name string, folder Folder, doc any, plain bool) {
+	add := func(id, name string, folder Folder, doc any, plain bool) entry {
 		e := entry{folder: folder, name: name, doc: values(doc), plain: plain}
 		if at, ok := base.at[id]; ok {
 			e.from = d.files[filepath.Join(at.Dir, name)]
 		}
 		e.doc, e.same = e.whole(next.where, d.here.Asides)
 		out = append(out, e)
+		return e
 	}
 	for _, t := range next.topics {
 		folder := how.folder(base, t.ID, next.folderOfTopic(t))
@@ -559,7 +560,8 @@ func (d *disk) entries(base, next *state, how saving) (out []entry, left map[str
 				continue
 			}
 			doc := next.where.cardFile(c, folder, left)
-			add(c.ID, nameOfCard(c.ID), folder, doc, old != nil && !strings.EqualFold(old.Project, c.Project))
+			e := add(c.ID, nameOfCard(c.ID), folder, doc, old != nil && !strings.EqualFold(old.Project, c.Project))
+			next.where.keepBeside(c, e, left)
 		}
 	}
 	return slices.DeleteFunc(out, func(e entry) bool { return e.same }), left

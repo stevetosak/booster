@@ -912,7 +912,7 @@ booster could clean one. So:
 - What a card has of another Project stays on the machine, in `cards-here.json`: what
   the window showed when the note was written, the title of a session, a link to a
   Task or a pull request, a result. The card shows it here and is without it
-  elsewhere.
+  elsewhere, also when that Project becomes Shared later: nobody was asked about it.
 - A file names a Project by its kalfa key, since the names are per machine. The name
   stands beside it only where two Projects have one key.
 
