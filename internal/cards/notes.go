@@ -987,7 +987,7 @@ func (d *disk) noteFaults(now *state) []string {
 		out = append(out, fmt.Sprintf("your change of %s is kept here, and kalfa does not take it: %s. Change it again to try it once more", called, p.Fault))
 	}
 	if items > 0 {
-		out = append(out, fmt.Sprintf("%s until kalfa keeps the cards as Notes again, since it is of a deferred item, and nothing is lost", changesWait(items)))
+		out = append(out, fmt.Sprintf("%s until kalfa keeps the cards as Notes again, and nothing is lost: a deferred item has no card file", changesWait(items)))
 	}
 	switch why := cmp.Or(k.failed, k.stuck); {
 	case why != nil && waits > 0:
