@@ -605,9 +605,9 @@ What belongs to the machine is in `$XDG_STATE_HOME/booster`, for the user alone:
 | `notes.json` | The notes of a booster from before the cards (such as 5a748fe), read and never written too |
 | `….before-files`, `notes.json.before-cards` | Each of these, byte for byte, as it was when its cards first came in |
 
-Without kalfa, with one that has no `kalfa notes` or while it fails, the cards lie in
-`cards/` and everything works as ever; they move when kalfa answers. A button at the
-right end of the line above the columns says so, and names a file that cannot be
+Without kalfa, with one that names no folder for the cards or while it fails, the cards
+lie in `cards/` and everything works as ever; they move when kalfa answers. A button at
+the right end of the line above the columns says so, and names a file that cannot be
 read, which stays as it is.
 
 The first start after the update makes these files from the cards or the notes that

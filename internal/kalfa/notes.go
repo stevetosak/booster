@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -44,6 +45,9 @@ type NotePlace struct {
 	Shared bool   `json:"shared"`
 	Dir    string `json:"dir"` // none on a Note
 	Form   int    `json:"form"`
+	// Folders are those that ListNotesOf was asked for and whose project has its Notes
+	// here.
+	Folders []string `json:"folders"`
 }
 
 // NoteList is every Note and topic that this machine has.
@@ -61,6 +65,9 @@ type Change map[string]any
 var (
 	// ErrNoNotes says that this kalfa is from before the Notes.
 	ErrNoNotes = errors.New("this kalfa knows no Notes yet")
+	// ErrNoFolders says that this kalfa does not tell the places of folders with its
+	// Notes: Client.Notes does.
+	ErrNoFolders = errors.New("this kalfa names no places of folders with its Notes")
 	// ErrRefused says that kalfa does not make a change, however often it is asked.
 	ErrRefused = errors.New("kalfa refused it")
 )
@@ -84,7 +91,45 @@ const outside = string(filepath.Separator)
 
 // ListNotes gives every Note and topic, the closed ones too.
 func (c *Client) ListNotes(ctx context.Context) (NoteList, error) {
-	stdout, err := c.exec(ctx, outside, nil, "planner", "note", "list", "--everywhere", "--all", "--json")
+	return c.listNotes(ctx)
+}
+
+// folderOption names a folder to ListNotesOf.
+const folderOption = "--folder"
+
+// ListNotesOf is ListNotes with the place of the project in each folder among the
+// places (see PlaceOf). Every folder has one, also one that is gone or in no
+// repository.
+func (c *Client) ListNotesOf(ctx context.Context, folders ...string) (NoteList, error) {
+	p := programOf(c.command())
+	if isWithout, known := c.folderless.get(p); known && isWithout {
+		return NoteList{}, ErrNoFolders
+	}
+	var args []string
+	for _, f := range folders {
+		args = append(args, folderOption+"="+f)
+	}
+	out, err := c.listNotes(ctx, args...)
+	var ended *exitError
+	if errors.Is(err, ErrNoNotes) || errors.As(err, &ended) && strings.Contains(ended.says, "Unknown option '"+folderOption+"'") {
+		c.folderless.set(p, true)
+		return NoteList{}, ErrNoFolders
+	}
+	return out, err
+}
+
+// PlaceOf is the place of the project in a folder that the list was asked for.
+func (l NoteList) PlaceOf(folder string) (NotePlace, bool) {
+	i := slices.IndexFunc(l.Places, func(p NotePlace) bool { return slices.Contains(p.Folders, filepath.Clean(folder)) })
+	if i < 0 {
+		return NotePlace{}, false
+	}
+	return l.Places[i], true
+}
+
+func (c *Client) listNotes(ctx context.Context, more ...string) (NoteList, error) {
+	args := append([]string{"planner", "note", "list", "--everywhere", "--all"}, more...)
+	stdout, err := c.exec(ctx, outside, nil, append(args, "--json")...)
 	if errors.Is(err, errUnknown) {
 		return NoteList{}, ErrNoNotes
 	}

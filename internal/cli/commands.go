@@ -125,7 +125,7 @@ func runCore(e env, args []string) error {
 	kalfaCLI := &kalfa.Client{Env: gitcli.WithoutRepoEnv(environ)}
 	var places cards.Places // none: the cards stay in the state folder
 	if *cardPlaces {
-		places = cardwork.Places{Projects: projects.List, Notes: kalfaCLI.Notes, All: kalfaCLI.AllNotes}
+		places = cardwork.Places{Projects: projects.List, List: kalfaCLI.ListNotesOf, Notes: kalfaCLI.Notes, All: kalfaCLI.AllNotes}
 	}
 	kept := cards.New(state, places, func() {
 		feeds.Changed()

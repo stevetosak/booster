@@ -37,13 +37,14 @@ func olderName(words []string) []string {
 	return words
 }
 
-// spoken is which names the kalfa on the PATH knows. It is asked anew when that is
-// another program, since the Operator can install one while the core runs.
-type spoken struct {
+// learnt is one thing that booster found out about the kalfa on the PATH. It is asked
+// anew when that is another program, since the Operator can install one while the core
+// runs.
+type learnt struct {
 	mu      sync.Mutex
 	program program
 	known   bool // whether the rest is known
-	isOld   bool
+	is      bool
 }
 
 // program tells one build of kalfa from another.
@@ -68,19 +69,19 @@ func programOf(command string) program {
 	return program{path: path, size: info.Size(), at: info.ModTime()}
 }
 
-func (s *spoken) get(p program) (isOld, known bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.program != p {
+func (l *learnt) get(p program) (is, known bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.program != p {
 		return false, false
 	}
-	return s.isOld, s.known
+	return l.is, l.known
 }
 
-func (s *spoken) set(p program, isOld bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.program, s.isOld, s.known = p, isOld, true
+func (l *learnt) set(p program, is bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.program, l.is, l.known = p, is, true
 }
 
 // errUnknown says that this kalfa has no such command.
