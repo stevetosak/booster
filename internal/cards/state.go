@@ -325,9 +325,14 @@ func (s *state) newID() string {
 	}
 }
 
+// lastClosed is the order of closed cards: the last closed first.
+func lastClosed(a, b Card) int {
+	return cmp.Or(b.closedAt().Compare(a.closedAt()), cmp.Compare(a.ID, b.ID))
+}
+
 // listed gives the Board's cards column by column: Inbox with the newest note
 // first, Ready in the order in which agents start it, and Done with the last
-// closed first.
+// closed first. Equal times go by the id, so each start shows one order.
 func (s state) listed() []Card {
 	order := []Column{Inbox, Ready, Done}
 	out := append([]Card{}, s.board...) // in JSON a list is never null
@@ -340,9 +345,9 @@ func (s state) listed() []Card {
 		}
 		switch a.Column {
 		case Inbox:
-			return b.newest().Written.Compare(a.newest().Written)
+			return cmp.Or(b.newest().Written.Compare(a.newest().Written), cmp.Compare(a.ID, b.ID))
 		case Done:
-			return b.closedAt().Compare(a.closedAt())
+			return lastClosed(a, b)
 		}
 		return 0
 	})

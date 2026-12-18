@@ -177,7 +177,7 @@ func (s *Store) Archive() []Card {
 	for i := range out {
 		out[i] = s.state.derived(out[i])
 	}
-	slices.SortStableFunc(out, func(a, b Card) int { return b.closedAt().Compare(a.closedAt()) })
+	slices.SortFunc(out, lastClosed)
 	return out
 }
 

@@ -572,6 +572,10 @@ kalfa notes ~/Projects/harbor        # the folder of one Project; --json for a p
 kalfa notes --all                    # each folder that holds cards now
 ```
 
+A kalfa that keeps the cards as Notes has no such files: booster lists and changes them
+there with `kalfa planner note`, beside the deferred items and what else is written with
+kalfa. The Board is the same one, also while only one of kalfa's two homes has Notes.
+
 kalfa commits these files and, once its sync runs, brings those of the Shared
 Projects to the Operator's other machines. A card there shows on the Board like any
 other. One that an agent could start, or that a sort could shape, is left to the
@@ -595,6 +599,7 @@ What belongs to the machine is in `$XDG_STATE_HOME/booster`, for the user alone:
 |---|---|
 | `cards/` | Cards and topics in the same form, while kalfa names no folder for them; all of them in an instance that is not main |
 | `cards-here.json` | The name of this machine, when Inbox was sorted last, what came in from an older booster, what the cards' files leave out, and the folders that kalfa named last |
+| `cards-waiting.json` | Your changes that kalfa, where it keeps the cards as Notes, has not answered yet; they go to it when it does |
 | `cards-starts.json` | Which session got which card of Ready, and which card waits for another; no word of a card but the reason of a wait |
 | `cards.json`, `cards-archive.json`, `cards-joined.json` | The cards of a booster that kept them together (such as 7fd4904), which the core reads and never writes |
 | `notes.json` | The notes of a booster from before the cards (such as 5a748fe), read and never written too |

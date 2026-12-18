@@ -114,11 +114,14 @@ func (h *realHome) keepCards(shared, local bool) {
 	}
 }
 
+// state is booster's folder for this machine, where kalfa's move looks for it.
+func (h *realHome) state() string { return filepath.Join(h.dir, "state", "booster") }
+
 // store is a core that starts with the homes.
 func (h *realHome) store() *cards.Store {
 	h.t.Helper()
 	list := func() ([]project.Project, error) { return h.projects, nil }
-	s := cards.New(filepath.Join(h.dir, "booster"), Places{Projects: list, Notes: h.client.Notes, All: h.client.AllNotes}, nil)
+	s := cards.New(h.state(), Places{Projects: list, Notes: h.client.Notes, All: h.client.AllNotes}, nil)
 	s.UseNotes(h.client)
 	if err := s.Load(); err != nil {
 		h.t.Fatal(err)
@@ -479,7 +482,7 @@ func TestAWriteThatFailsLosesNoText(t *testing.T) {
 			if slices.Sort(got); !slices.Equal(got, want) || h.note(kept)["state"] != "ready" {
 				t.Errorf("kalfa has %q, and %v", got, h.note(kept))
 			}
-			if b, err := os.ReadFile(filepath.Join(h.dir, "booster", "cards-waiting.json")); err != nil || strings.TrimSpace(string(b)) != "{}" {
+			if b, err := os.ReadFile(filepath.Join(h.state(), "cards-waiting.json")); err != nil || strings.TrimSpace(string(b)) != "{}" {
 				t.Errorf("what waited is still kept: %s, %v", b, err)
 			}
 		})
@@ -542,34 +545,16 @@ func TestAChangeFromOutsideShows(t *testing.T) {
 	})
 }
 
-// moveScript makes Notes of the cards of both homes with kalfa's own reader of the old
-// form and its own writer of the new one, as the move of the homes does.
-const moveScript = `
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, basename } from 'node:path';
-const [root, data] = process.argv.slice(-2);
-const { readCard, readOldTopic } = await import(join(root, 'src/core/planner/old-forms.ts'));
-const { renderNote, renderTopic } = await import(join(root, 'src/core/planner/note.ts'));
-for (const home of ['memory', 'memory-shared']) {
-	for (const file of readdirSync(join(data, home), { recursive: true, withFileTypes: true })) {
-		if (!file.isFile() || basename(file.parentPath) !== 'notes') continue;
-		const path = join(file.parentPath, file.name), id = basename(file.name, '.json'), old = JSON.parse(readFileSync(path, 'utf8'));
-		writeFileSync(path, id.startsWith('topic-') ? renderTopic(readOldTopic(old, path, id.slice(6))) : renderNote(readCard(old, path, id)));
-	}
-	writeFileSync(join(data, home, 'format.yaml'), 'format: 7\n');
-}
-`
-
+// move has kalfa make Notes of the cards of both homes. The other machine is one that
+// the Shared home knows.
 func (h *realHome) move() {
 	h.t.Helper()
-	root := filepath.Dir(filepath.Dir(os.Getenv(newKalfaEnv)))
-	script := filepath.Join(h.dir, "move.mjs")
-	h.write("move.mjs", moveScript)
-	cmd := exec.Command("node", "--no-warnings", script, root, filepath.Join(h.dir, "data", "kalfa"))
-	cmd.Env = h.client.Env
-	if out, err := cmd.CombinedOutput(); err != nil {
-		h.t.Fatalf("the move: %v\n%s", err, out)
-	}
+	home := filepath.Join(h.dir, "data", "kalfa", "memory-shared")
+	h.git(home, "init", "-q")
+	h.git(home, "add", "format.yaml")
+	h.git(home, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "start", "--", "format.yaml")
+	h.git(home, "update-ref", "refs/remotes/kalfa/machines/desk", "HEAD")
+	h.kalfa("", "", "planner", "note", "migrate", "--yes")
 }
 
 // TestTheMoveOfTheHomes: while booster runs, the homes become ones with Notes. Every
@@ -579,7 +564,7 @@ func TestTheMoveOfTheHomes(t *testing.T) {
 	h := newRealHome(t, newKalfaEnv)
 	h.keepCards(true, true)
 	h.write("data/kalfa/memory-shared/projects/github.com/pier/beacon/notes/dddddddd.json",
-		`{"schema":1,"id":"dddddddd","machine":"desk","column":"ready","approved":"2026-01-06T10:00:00.987654321+01:00","readyOn":"desk","later":false,"notes":[{"text":"Light the lamp","written":"2026-01-05T09:12:44.123456789Z"}],"fromLater":{"a":1}}`)
+		`{"schema":1,"id":"dddddddd","machine":"desk","column":"ready","approved":"2026-01-06T10:00:00.987654321+01:00","readyOn":"desk","notes":[{"text":"Light the lamp","written":"2026-01-05T09:12:44.123456789Z"}],"fromLater":{"a":1}}`)
 	s := h.store()
 	gate := must(s.Add(cards.Draft{Project: "harbor", Text: "Open the gate", Context: "the ledger", Of: "ledger"}))(t).ID
 	must(s.Shape(gate, cards.Shape{Title: new("The gate"), TopicName: new("Gates")}))(t)
@@ -637,6 +622,19 @@ func TestTheMoveOfTheHomes(t *testing.T) {
 	}
 	if block := h.note("dddddddd")["booster"].(map[string]any); fmt.Sprint(block["unknown"]) != "map[fromLater:map[a:1]]" {
 		t.Errorf("what booster does not know did not stay: %v", block)
+	}
+
+	// The way back, with what changed in between.
+	must(s.Edit("aaaaaaaa", cards.Edit{Goal: new("It is seen from afar")}))(t)
+	moved := noAdded(s)
+	h.kalfa("", "", "planner", "note", "migrate", "--back")
+	within(t, 2*time.Second, "the cards are files again", func() bool { c, _ := s.Get(gate); return c.Added.IsZero() })
+	if got := noAdded(s); got != moved {
+		t.Errorf("after the way back the Board is\n%s\nand was\n%s", got, moved)
+	}
+	must(s.Edit("aaaaaaaa", cards.Edit{Title: new("The beacon")}))(t)
+	if got := noAdded(h.store()); got != noAdded(s) || len(s.Problems()) > 0 {
+		t.Errorf("the next core shows\n%s\nand this one\n%s\nwith %q", got, noAdded(s), s.Problems())
 	}
 }
 

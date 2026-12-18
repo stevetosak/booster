@@ -55,6 +55,23 @@ jobs:
           fi
       - run: make check
       - run: make build
+      # The Board with a real kalfa: one that keeps the cards as Notes, and one from
+      # before it had them or its new command names. Apart from the other tests, since
+      # these measure how soon a change shows. A newer kalfa is a change of its commit.
+      - name: The two kalfas
+        run: |
+          build() {
+            git init -q "$RUNNER_TEMP/$1" && cd "$RUNNER_TEMP/$1"
+            git fetch -q --depth 1 https://github.com/stevetosak/kalfa "$2" && git checkout -q FETCH_HEAD
+            npm ci --no-audit --no-fund && node scripts/build.ts
+          }
+          (build kalfa e36400c4fd32e359c67746598098605a655fce47)
+          (build kalfa-old b20b181db39813a7b2b9466886437ea31d88eb38)
+      - name: The Board with a real kalfa
+        env:
+          BOOSTER_TEST_KALFA: ${{ runner.temp }}/kalfa/dist/kalfa.mjs
+          BOOSTER_TEST_KALFA_OLD: ${{ runner.temp }}/kalfa-old/dist/kalfa.mjs
+        run: go test -v -run "$(sed -n 's/^func \(Test[A-Za-z]*\)(.*/^\1$/p' internal/cardwork/realkalfa_test.go | paste -sd '|')" ./internal/cardwork
 
   macos:
     # A standard runner: free for a public repository. The larger ones
