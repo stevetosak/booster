@@ -25,6 +25,6 @@ jobs:
     # A standard runner: free for a public repository. The larger ones
     # (macos-26-xlarge and the like) cost money.
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 1
     steps:
-      - run: echo 'a deliberately failed run' && exit 1
+      - run: sleep 300
