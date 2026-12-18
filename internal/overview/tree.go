@@ -324,11 +324,20 @@ func (p *placer) hasThread(agent int, id string) bool {
 // names the session, else the one of the branch in its checkout, where that says
 // something of its work. The Tasks come open first, the last written first.
 func (k known) taskOf(s session.Info) (int, *kalfa.Task) {
+	return k.taskAmong(s, func(w work) []kalfa.Task { return w.tasks })
+}
+
+// oldTaskOf is taskOf among the Tasks that the Overview shows no more.
+func (k known) oldTaskOf(s session.Info) (int, *kalfa.Task) {
+	return k.taskAmong(s, func(w work) []kalfa.Task { return w.old })
+}
+
+func (k known) taskAmong(s session.Info, among func(work) []kalfa.Task) (int, *kalfa.Task) {
 	i, j := project.Locate(s.Dir, k.projects)
 	if i < 0 {
 		return i, nil
 	}
-	tasks := k.work[i].tasks
+	tasks := among(k.work[i])
 	at := slices.IndexFunc(tasks, func(t kalfa.Task) bool { return is(t.Session, s.ID) })
 	if branch := k.projects[i].Worktrees[j].Branch; at < 0 && branch != "" && worksOnBranch(s.KalfaRole, j) {
 		at = slices.IndexFunc(tasks, func(t kalfa.Task) bool {
