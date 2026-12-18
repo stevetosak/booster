@@ -24,7 +24,8 @@ func TestExpiry(t *testing.T) {
 		name  string
 		steps []step
 	}{
-		{"never used", []step{{"", after - time.Second, false}, {"", time.Second, true}}},
+		{"a shell that says nothing stays", []step{{"", 5 * after, false}}},
+		{"no command after the first prompt", []step{{"D", after - time.Second, false}, {"", time.Second, true}}},
 		{"a long command keeps it", []step{{"C", 5 * after, false}, {"D;0", after - time.Second, false}, {"", time.Second, true}}},
 		{"a failed command counts too", []step{{"C", after, false}, {"D;1", after, true}}},
 		{"each command starts the time again", []step{{"D", after - time.Second, false}, {"C", 0, false}, {"D;0", after - time.Second, false}, {"", time.Second, true}}},

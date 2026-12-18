@@ -15,7 +15,9 @@ type expiry struct {
 
 // newExpiry starts the time; end is called when it is over.
 func newExpiry(after time.Duration, end func()) *expiry {
-	return &expiry{after: after, timer: time.AfterFunc(after, end)}
+	e := &expiry{after: after, timer: time.AfterFunc(after, end)}
+	e.timer.Stop()
+	return e
 }
 
 // heard takes a message of the shell: "C" when a command starts, "D" or
