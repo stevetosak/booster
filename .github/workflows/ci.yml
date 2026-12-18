@@ -1,7 +1,21 @@
-# Formatting, vet, the race tests and the page build on every pull request, on
-# Linux and on macOS. On Linux the window builds on GTK3 (WebKitGTK 4.1), as on
-# the Operator's laptop; on macOS the installed app is also opened and checked.
-# A change of only docs, Markdown or the design mockup builds nothing.
+# Formatting, vet, the race tests, the page's tests and the build on every pull
+# request, on Linux and on macOS. On Linux the window builds on GTK3 (WebKitGTK
+# 4.1), as on the Operator's laptop; on macOS the installed app is also opened
+# and checked.
+#
+# On Linux the parts of `make check` and `make build` are three jobs side by
+# side, so a pull request waits for the longest one and not for their sum. A
+# part that is added to `check` in the Makefile needs a place in one of them.
+#
+# A change of only docs, Markdown or the design mockup starts no run. That is
+# right while main requires no check. If main gets required checks, take the
+# paths-ignore of pull_request away, since a required check that never starts
+# blocks the merge, and let a first job say which files changed and give each
+# job an `if` on its answer: GitHub takes a skipped job for a passed one.
+#
+# The run on main is a full one, also when the same tree passed in its pull
+# request: no merge waits for it, and it writes the caches that the pull
+# requests read.
 name: ci
 on:
   pull_request:
@@ -12,14 +26,51 @@ on:
 permissions:
   contents: read
 jobs:
-  check:
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: make page test-page
+
+  race:
     runs-on: ubuntu-24.04
     # A stuck mirror fails the run instead of holding it for hours.
     timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/linux-go
+        with:
+          job: race
+      # The Go cache also holds test results, and Go does not know all that a
+      # test depends on (git, ripgrep, the D-Bus daemon): -count=1 runs each one.
+      - run: make test-go TESTFLAGS=-count=1
+
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/linux-go
+        with:
+          job: build
+      - run: make fmt vet build
+
+  # The Board with a real kalfa: one that keeps the cards as Notes, and one from
+  # before it had them or its new command names. Elsewhere these tests are
+  # skipped. They measure how soon a change shows, so no other test runs beside
+  # them. A newer kalfa is a change of its commit here.
+  kalfa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     env:
-      # The GTK3 and WebKitGTK 4.1 headers, the D-Bus daemon of the notification
-      # tests and ripgrep, which the core's search runs.
-      APT_PACKAGES: libgtk-3-dev libwebkit2gtk-4.1-dev dbus-daemon ripgrep
+      BOOSTER_TEST_KALFA: /tmp/kalfa/dist/kalfa.mjs
+      BOOSTER_TEST_KALFA_OLD: /tmp/kalfa-old/dist/kalfa.mjs
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -28,50 +79,18 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      # The mirrors are sometimes slow (57 MB at 190 kB/s), so the packages
-      # come from the cache, keyed on their exact versions; a new version
-      # downloads once. The key leaves out the URIs: each runner picks its own
-      # mirror.
-      - name: The versions of the apt packages
-        id: apt
-        run: |
-          sudo apt-get update -qq
-          key=$(apt-get install --print-uris -qq --no-install-recommends $APT_PACKAGES | awk '{print $2, $4}' | sha256sum | cut -c1-16)
-          echo "key=$key" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: debs
-        with:
-          path: ~/apt-debs
-          key: apt-ubuntu-24.04-${{ steps.apt.outputs.key }}
-      - name: The apt packages, from the cache when it has them
-        run: |
-          mkdir -p ~/apt-debs
-          find ~/apt-debs -name '*.deb' -exec sudo cp -t /var/cache/apt/archives {} +
-          sudo apt-get install -y --no-install-recommends -o APT::Keep-Downloaded-Packages=true $APT_PACKAGES
-          if [ "${{ steps.debs.outputs.cache-hit }}" != true ]; then
-            find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/apt-debs {} +
-          fi
-      - run: make check
-      - run: make build
-      # The Board with a real kalfa: one that keeps the cards as Notes, and one from
-      # before it had them or its new command names. Apart from the other tests, since
-      # these measure how soon a change shows. A newer kalfa is a change of its commit.
       - name: The two kalfas
         run: |
           build() {
-            git init -q "$RUNNER_TEMP/$1" && cd "$RUNNER_TEMP/$1"
-            git fetch -q --depth 1 https://github.com/stevetosak/kalfa "$2" && git checkout -q FETCH_HEAD
-            npm ci --no-audit --no-fund && node scripts/build.ts
+            git init -q "$1" && cd "$1"
+            git fetch -q --depth 1 https://github.com/stevetosak/kalfa "$2"
+            git checkout -q FETCH_HEAD
+            npm ci --no-audit --no-fund
+            node scripts/build.ts
           }
-          (build kalfa e36400c4fd32e359c67746598098605a655fce47)
-          (build kalfa-old b20b181db39813a7b2b9466886437ea31d88eb38)
-      - name: The Board with a real kalfa
-        env:
-          BOOSTER_TEST_KALFA: ${{ runner.temp }}/kalfa/dist/kalfa.mjs
-          BOOSTER_TEST_KALFA_OLD: ${{ runner.temp }}/kalfa-old/dist/kalfa.mjs
-        run: go test -v -run "$(sed -n 's/^func \(Test[A-Za-z]*\)(.*/^\1$/p' internal/cardwork/realkalfa_test.go | paste -sd '|')" ./internal/cardwork
+          (build /tmp/kalfa e36400c4fd32e359c67746598098605a655fce47)
+          (build /tmp/kalfa-old b20b181db39813a7b2b9466886437ea31d88eb38)
+      - run: go test -v -count=1 -run "$(sed -n 's/^func \(Test[A-Za-z]*\)(.*/^\1$/p' internal/cardwork/realkalfa_test.go | paste -sd '|')" ./internal/cardwork
 
   macos:
     # A standard runner: free for a public repository. The larger ones

@@ -1,0 +1,65 @@
+# What a Linux job needs to compile and test booster's Go code: the C packages,
+# ripgrep, Go with its caches, and Node for the page that Go embeds.
+name: Go, Node and the C packages on Linux
+description: Installs what make needs for booster's Go code on Ubuntu, from caches
+inputs:
+  job:
+    description: The name of the job. Each has a Go cache of its own, since the race tests and the build compile different objects.
+    required: true
+runs:
+  using: composite
+  steps:
+    # The mirrors are sometimes slow (57 MB at 190 kB/s), so the packages
+    # come from the cache, keyed on their exact versions; a new version
+    # downloads once. The key leaves out the URIs: each runner picks its own
+    # mirror. The packages are the GTK3 and WebKitGTK 4.1 headers, the D-Bus
+    # daemon of the notification tests and ripgrep, which the core's search runs.
+    - name: The versions of the apt packages
+      id: apt
+      shell: bash
+      run: |
+        packages="libgtk-3-dev libwebkit2gtk-4.1-dev dbus-daemon ripgrep"
+        echo "packages=$packages" >> "$GITHUB_OUTPUT"
+        sudo apt-get update -qq
+        key=$(apt-get install --print-uris -qq --no-install-recommends $packages | awk '{print $2, $4}' | sha256sum | cut -c1-16)
+        echo "key=$key" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      id: debs
+      with:
+        path: ~/apt-debs
+        key: apt-ubuntu-24.04-${{ steps.apt.outputs.key }}
+    - name: The apt packages, from the cache when it has them
+      shell: bash
+      env:
+        PACKAGES: ${{ steps.apt.outputs.packages }}
+        CACHED: ${{ steps.debs.outputs.cache-hit }}
+      run: |
+        mkdir -p ~/apt-debs
+        find ~/apt-debs -name '*.deb' -exec sudo cp -t /var/cache/apt/archives {} +
+        sudo apt-get install -y --no-install-recommends -o APT::Keep-Downloaded-Packages=true $PACKAGES
+        if [ "$CACHED" != true ]; then
+          find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/apt-debs {} +
+        fi
+    # Go does not see a change of a C header, so a Go cache is right only for
+    # the headers and the compiler it was made with. Their versions are part of
+    # its key, through this file. A cache that a pull request writes is read by
+    # that pull request only (GitHub keeps it to the pull request's ref); every
+    # other run reads the ones that the runs on main write.
+    - name: What the Go cache depends on besides go.sum
+      shell: bash
+      env:
+        JOB: ${{ inputs.job }}
+      run: |
+        mkdir -p bin
+        { echo "$JOB"; dpkg-query -W '*-dev' 'gcc*' 'g++*' 'binutils*'; } > bin/go-cache-key
+    - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      with:
+        go-version-file: go.mod
+        cache-dependency-path: |
+          go.sum
+          bin/go-cache-key
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: 24
+        cache: npm
+        cache-dependency-path: frontend/package-lock.json
