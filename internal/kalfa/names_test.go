@@ -132,3 +132,42 @@ func TestNotesOfKalfa(t *testing.T) {
 		}
 	}
 }
+
+// TestNotesOfFolders: one run lists the Notes and names the place of each folder. A kalfa
+// that cannot do that is asked once, and one that only failed is asked again.
+func TestNotesOfFolders(t *testing.T) {
+	list := prints(t, "planner note list --everywhere --all --folder=/ --folder=/src/harbor/ --json", `{"schema":2,"notes":[],"topics":[],"places":[{"layer":"machine","dir":"/n","form":2,"folders":["/"]},{"layer":"project","key":"github.com/pier/harbor","shared":true,"dir":"/h","form":2,"folders":["/src/harbor"]}]}`)
+	got, err := list.ListNotesOf(ctx, "/", "/src/harbor/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p, ok := got.PlaceOf("/src/harbor/"); !ok || p.Dir != "/h" || !p.Shared {
+		t.Errorf("the place of harbor: %+v, %t", p, ok)
+	}
+	if p, ok := got.PlaceOf("/src"); ok {
+		t.Errorf("a folder that nobody asked for has the place %+v", p)
+	}
+	const noOption = "kalfa planner note list: Unknown option '--folder'"
+	for _, c := range []struct {
+		says    string
+		want    error
+		runs    int // for two questions
+		message string
+	}{
+		{noOption, ErrNoFolders, 1, ""},
+		{"kalfa: unknown command 'planner'", ErrNoFolders, 1, ""},
+		{"kalfa planner note list: the lock cannot be taken", nil, 2, "kalfa planner note list --everywhere --all: the lock cannot be taken"},
+	} {
+		log := filepath.Join(t.TempDir(), "log")
+		k := fake(t, fmt.Sprintf("echo run >> %s\necho %q >&2\nexit 2\n", log, c.says))
+		for range 2 {
+			_, err := k.ListNotesOf(ctx, "/", "/src/harbor")
+			if c.want != nil && !errors.Is(err, c.want) || c.want == nil && (err == nil || err.Error() != c.message) {
+				t.Errorf("%q gives %v", c.says, err)
+			}
+		}
+		if b, _ := os.ReadFile(log); strings.Count(string(b), "run") != c.runs {
+			t.Errorf("%q: %d runs, want %d", c.says, strings.Count(string(b), "run"), c.runs)
+		}
+	}
+}

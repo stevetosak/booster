@@ -229,29 +229,51 @@ func (k *inKalfa) wroteNotes(names []string, before map[string]string, w where) 
 	k.seen = now
 }
 
-// lookNotes has kalfa list the Notes, when something of them may have changed. It
-// gives the layout with the places that kalfa named.
-func (d *disk) lookNotes(w where, force bool) (where, bool) {
+// listing is one answer of kalfa's to what Notes there are.
+type listing struct {
+	// seen and homes are the signs of the files and of the homes from before the
+	// question: what changes after that is not in the answer.
+	seen, homes map[string]string
+	list        kalfa.NoteList
+	err         error
+}
+
+// before begins a listing, whose question comes next.
+func (d *disk) before(w where) listing { return listing{seen: signs(w), homes: d.homeSigns(w)} }
+
+// mayList says that something of the Notes may have changed, and that kalfa may be asked
+// now.
+func (d *disk) mayList(w where, force bool) bool {
 	k := &d.kalfa
-	if k.from == nil {
-		return w, false
+	if k.from == nil || d.now().Before(k.again) && maps.Equal(d.homeSigns(w), k.tried) {
+		return false
 	}
-	seen := signs(w)
-	homes := d.homeSigns(w)
-	isWaiting := d.now().Before(k.again) && maps.Equal(homes, k.tried)
-	if isWaiting || k.listed && k.failed == nil && !force && maps.Equal(seen, k.seen) {
-		return w.withPlaces(k.places), false
-	}
-	k.tried = homes
+	return !k.listed || k.failed != nil || force || !maps.Equal(signs(w), k.seen)
+}
+
+// listNotes asks for the Notes alone.
+func (d *disk) listNotes(w where) listing {
+	out := d.before(w)
 	ctx, cancel := context.WithTimeout(context.Background(), kalfaWait)
 	defer cancel()
-	list, err := k.from.ListNotes(ctx)
+	out.list, out.err = d.kalfa.from.ListNotes(ctx)
+	return out
+}
+
+// takeNotes takes what kalfa answered. It gives the layout with the places that kalfa
+// named; isNews says that the files are to be looked at with it.
+func (d *disk) takeNotes(w where, l listing) (_ where, isNews bool) {
+	k := &d.kalfa
+	k.tried = l.homes
+	seen, list, err := l.seen, l.list, l.err
 	switch {
 	case errors.Is(err, kalfa.ErrNoNotes) && !w.Forms.any(): // a kalfa from before them
 		k.seen, k.listed, k.failed, k.bad = seen, true, nil, 0
 		return w, false
 	case err != nil:
-		d.fail(err)
+		if k.failed == nil || !d.now().Before(k.again) { // else the wait goes on as it was
+			d.fail(err)
+		}
 		d.showNotes(w)
 		return w, true
 	}

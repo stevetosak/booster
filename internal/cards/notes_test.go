@@ -105,3 +105,61 @@ func TestAFailedListIsAskedForAgain(t *testing.T) {
 		t.Error("the store goes on looking after kalfa answered")
 	}
 }
+
+// homesWithNotes name the places and give the Notes in one answer.
+type homesWithNotes struct {
+	*homes
+	notes kalfa.NoteList
+}
+
+func (h *homesWithNotes) Ask(ctx context.Context) (Answer, error) {
+	out, err := h.homes.Ask(ctx)
+	out.Notes = &h.notes
+	return out, err
+}
+
+// TestOneQuestionForNotesAndPlaces: where kalfa names the places with its Notes, it is
+// asked for nothing else, and once for a look, also when it fails. An answer that is no
+// news is none for the window.
+func TestOneQuestionForNotesAndPlaces(t *testing.T) {
+	h := &homesWithNotes{homes: newHomes(t)}
+	q := &quietKalfa{}
+	news := 0
+	s := New(t.TempDir(), h, func() { news++ })
+	s.UseNotes(q)
+	at := time.Date(2026, 1, 5, 9, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return at }
+	look := func(when string, asks int) {
+		t.Helper()
+		before := h.asks
+		if _, err := s.apply(change{all: true}); err != nil {
+			t.Fatalf("%s: %v", when, err)
+		}
+		if h.asks-before != asks {
+			t.Errorf("%s kalfa is asked %d times, want %d", when, h.asks-before, asks)
+		}
+	}
+	if err := s.Load(); err != nil || h.asks != 1 {
+		t.Fatalf("Load: %v, with %d questions", err, h.asks)
+	}
+	look("at first", 1)
+	before := news
+	look("with no change", 1)
+	if news != before {
+		t.Error("the same answer is news")
+	}
+	h.err = errors.New("the lock cannot be taken")
+	look("with a fault", 1)
+	if p := s.Problems(); len(p) != 1 {
+		t.Errorf("the Operator is told %q", p)
+	}
+	look("in the wait after it", 0)
+	h.err, at = nil, at.Add(kalfaAgain)
+	look("after the wait", 1)
+	if p := s.Problems(); len(p) > 0 {
+		t.Errorf("kalfa answers, and the Operator is told %q", p)
+	}
+	if n := len(q.answers(nil)); n > 0 {
+		t.Errorf("the Notes are asked for alone %d times", n)
+	}
+}

@@ -57,6 +57,9 @@ type asked struct {
 	bad     int // the answers in a row that failed or told of a problem
 	at      time.Time
 	says    []string // kalfa's, for the Operator
+	// apart says that kalfa names the places without the Notes, so that those are a
+	// question of their own, and the two answers can be of different moments.
+	apart bool
 	// places are those of kalfa's list that did not fit the answer before, so that the
 	// same ones are no reason to ask again.
 	places []kalfa.NotePlace
@@ -735,26 +738,42 @@ func (s *Store) settled(c change) (now state, gone map[string]Card, err error) {
 
 // look takes in what changed in the folders. It asks first where the cards lie
 // when the Projects changed, or with ask; and when a file is gone or kalfa lists a
-// Project at another place, since kalfa may have taken it to another home. asked says
-// that the answer is of now.
+// Project at another place, since kalfa may have taken it to another home. Where kalfa
+// tells the places with its Notes, each question is for both. asked says that the answer
+// is of now.
 func (s *Store) look(ask, all bool) (asked bool) {
 	w := s.known.where
+	var notes *listing // of the last question, where that gave them
+	question := func() { w, notes = s.ask(w); asked = true }
 	if s.due(ask) {
-		w, asked = s.ask(w), true
+		question()
 	}
 	changed, gone := s.disk.look(w)
 	for range tries { // a Project can go while the answer for another one is on its way
 		if !gone || s.places == nil || asked && !w.asked {
 			break
 		}
-		w, asked = s.ask(w), true
+		question()
 		_, gone = s.disk.look(w)
 	}
 	// What booster did not write itself can be a sign that a home has another form now.
-	before := w
-	w, isNews := s.disk.lookNotes(w, all || changed || asked)
-	if places := s.disk.kalfa.places; s.places != nil && before.misses(places) && !reflect.DeepEqual(places, s.asked.places) {
-		w, asked, isNews = s.ask(before).withPlaces(places), true, true
+	if notes == nil && s.disk.mayList(w, all || changed || asked) {
+		if s.places != nil && !s.asked.apart {
+			question()
+		}
+		if notes == nil {
+			notes = new(s.disk.listNotes(w))
+		}
+	}
+	before, isNews := w, false
+	if notes != nil {
+		w, isNews = s.disk.takeNotes(w, *notes)
+	} else if s.disk.kalfa.from != nil {
+		w = w.withPlaces(s.disk.kalfa.places)
+	}
+	if places := s.disk.kalfa.places; s.asked.apart && before.misses(places) && !reflect.DeepEqual(places, s.asked.places) {
+		question()
+		w, isNews = w.withPlaces(places), true
 		w.Forms = s.disk.kalfa.forms
 		s.asked.places = places
 		s.disk.showNotes(w)
@@ -805,13 +824,18 @@ func (s *Store) due(ask bool) bool {
 }
 
 // ask asks where the cards lie. With no answer the last one still says where they
-// are, and nothing new goes there.
-func (s *Store) ask(w where) where {
+// are, and nothing new goes there. notes is what the question gave of the Notes, also
+// when it failed; nil where they are a question of their own.
+func (s *Store) ask(w where) (_ where, notes *listing) {
 	if v := s.places.Version(); v != s.asked.version { // it has another answer, also where the last ones failed
 		s.asked.version, s.asked.bad = v, 0
 	}
 	s.asked.at = s.now()
-	ctx, cancel := context.WithTimeout(context.Background(), askWait)
+	wait := askWait
+	if s.disk.kalfa.from != nil && !s.asked.apart {
+		notes, wait = new(s.disk.before(w)), kalfaWait
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), wait)
 	defer cancel()
 	answer, err := s.places.Ask(ctx)
 	if err != nil {
@@ -821,13 +845,26 @@ func (s *Store) ask(w where) where {
 		s.asked.failed, s.asked.says = err, nil
 		s.asked.bad++
 		w.asked = false
-		return w
+		if notes != nil {
+			notes.err = err
+		}
+		return w, notes
 	}
+	s.asked.apart = answer.Notes == nil
 	s.asked.failed, s.asked.says = nil, answer.Problems
 	if s.asked.bad++; len(answer.Problems) == 0 {
 		s.asked.bad = 0
 	}
-	return where{Layout: answer.Layout.remembers(w.Layout), own: w.own, asked: true}
+	next := where{Layout: answer.Layout.remembers(w.Layout), own: w.own, asked: true}
+	if s.asked.apart || s.disk.kalfa.from == nil {
+		return next, nil
+	}
+	if notes == nil { // the kalfa before this one did not give them
+		notes = new(s.disk.before(next))
+		notes.seen = nil // what changed since the question is not known
+	}
+	notes.list = *answer.Notes
+	return next, notes
 }
 
 // problems are what the Operator should know of the files. Of a card they have at
