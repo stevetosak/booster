@@ -223,24 +223,26 @@ func (s *state) splitTopics() {
 }
 
 // Merge makes one card of several of one Project: it has every note, and the
-// topic and the place of the first one. With asPlan its work is a Plan.
-func (s *Store) Merge(ids []string, asPlan bool) (Card, error) {
-	return s.make(func(st *state) (string, error) { return st.merge(ids, asPlan, s.now()) })
+// topic and the place of the first one. With asPlan its work is a Plan. yes is the
+// Operator's to what would go to other machines with it (see Share): the new card
+// lies where its Project's cards do, also when one of the others had stayed behind.
+func (s *Store) Merge(ids []string, asPlan bool, yes string) (Card, error) {
+	return s.make(func(st *state) (string, error) { return st.merge(ids, asPlan, s.now()) }, yes)
 }
 
 // TopicToReady says yes to a whole topic: its cards of Inbox become one card of
-// Ready, in front of the card before, or with "" at the foot.
-func (s *Store) TopicToReady(id, before string) (Card, error) {
-	return s.make(func(st *state) (string, error) { return st.topicToReady(id, before, s.now()) })
+// Ready, in front of the card before, or with "" at the foot. yes is as for Merge.
+func (s *Store) TopicToReady(id, before, yes string) (Card, error) {
+	return s.make(func(st *state) (string, error) { return st.topicToReady(id, before, s.now()) }, yes)
 }
 
 // make applies edit and gives the card that it made.
-func (s *Store) make(edit func(*state) (string, error)) (Card, error) {
+func (s *Store) make(edit func(*state) (string, error), yes string) (Card, error) {
 	var id string
 	now, err := s.changed(func(st *state) (err error) {
 		id, err = edit(st)
 		return err
-	}, "")
+	}, yes)
 	if err != nil {
 		return Card{}, err
 	}

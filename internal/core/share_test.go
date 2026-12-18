@@ -17,7 +17,7 @@ import (
 )
 
 // testPlaces stands in for kalfa: the Projects whose names begin with "shared" go to
-// the other machines.
+// the other machines, and so does the one that the file since names.
 type testPlaces struct {
 	projects func() ([]project.Project, error)
 	dir      string
@@ -25,7 +25,12 @@ type testPlaces struct {
 
 func (p testPlaces) Version() string {
 	list, _ := p.projects()
-	return fmt.Sprint(list)
+	return fmt.Sprint(list, p.since())
+}
+
+func (p testPlaces) since() string {
+	b, _ := os.ReadFile(filepath.Join(p.dir, "since"))
+	return string(b)
 }
 
 func (p testPlaces) Ask(context.Context) (cards.Answer, error) {
@@ -33,7 +38,7 @@ func (p testPlaces) Ask(context.Context) (cards.Answer, error) {
 	out := cards.Layout{Rest: cards.Folder{Dir: filepath.Join(p.dir, "rest")}}
 	for _, project := range list {
 		folder := cards.Folder{Dir: filepath.Join(p.dir, "local", project.Name), Key: "host/" + project.Name}
-		if strings.HasPrefix(project.Name, "shared") {
+		if strings.HasPrefix(project.Name, "shared") || project.Name == p.since() {
 			folder = cards.Folder{Dir: filepath.Join(p.dir, "shared", project.Name), Key: folder.Key, Shared: true}
 		}
 		out.Homes = append(out.Homes, cards.Home{Project: project.Name, Key: folder.Key, Folder: folder})
@@ -67,11 +72,11 @@ func shareCore(t *testing.T) (p Paths, srv *Server, shared func() string, app st
 // whole text, and only the same call with the yes to it makes the change. An agent
 // gets to none of it.
 func TestTheWindowAsksBeforeTextGoes(t *testing.T) {
-	p, _, shared, _ := shareCore(t)
-	ask := func(method, path string, in map[string]any) {
+	p, _, shared, app := shareCore(t)
+	ask := func(project, method, path string, in map[string]any) {
 		t.Helper()
 		var refused shareReply
-		if code := callAsWindow(t, p, method, path, in, &refused); code != http.StatusConflict || refused.Error == "" || refused.Share.Project != "shared" || !strings.Contains(fmt.Sprint(refused.Share.Cards), "quicksilver") || len(refused.Share.LeftOut) == 0 {
+		if code := callAsWindow(t, p, method, path, in, &refused); code != http.StatusConflict || refused.Error == "" || refused.Share.Project != project || !strings.Contains(fmt.Sprint(refused.Share.Cards), "quicksilver") || len(refused.Share.LeftOut) == 0 {
 			t.Fatalf("%s %s: %d, %+v", method, path, code, refused)
 		}
 		if strings.Contains(shared(), "quicksilver") {
@@ -96,7 +101,7 @@ func TestTheWindowAsksBeforeTextGoes(t *testing.T) {
 		return addCard(t, p, addCardRequest{Project: project, Text: "quicksilver", Context: "what stays, of app", Of: "app"})
 	}
 	c := add("app")
-	ask("PUT", "/api/cards/"+c.ID, map[string]any{"project": "shared"})
+	ask("shared", "PUT", "/api/cards/"+c.ID, map[string]any{"project": "shared"})
 	callAsWindow(t, p, "DELETE", "/api/cards/"+c.ID, nil, nil)
 
 	// An undo takes a yes too; this one brings nothing there.
@@ -105,7 +110,7 @@ func TestTheWindowAsksBeforeTextGoes(t *testing.T) {
 	if code := callAsWindow(t, p, "POST", "/api/cards/merge", map[string]any{"cards": []string{a.ID, b.ID}}, &m); code != http.StatusOK {
 		t.Fatalf("merge: %d", code)
 	}
-	ask("PUT", "/api/cards/"+m.ID, map[string]any{"project": "shared"})
+	ask("shared", "PUT", "/api/cards/"+m.ID, map[string]any{"project": "shared"})
 	if code := callAsWindow(t, p, "PUT", "/api/cards/"+m.ID, map[string]any{"project": "app"}, nil); code != http.StatusOK {
 		t.Fatalf("back to a Project that stays: %d", code)
 	}
@@ -113,6 +118,29 @@ func TestTheWindowAsksBeforeTextGoes(t *testing.T) {
 	if code := callAsWindow(t, p, "POST", "/api/cards/"+m.ID+"/split", map[string]any{"share": "a yes"}, &parts); code != http.StatusOK || len(parts) != 2 {
 		t.Errorf("split: %d, %+v", code, parts)
 	}
+
+	// A closed Plan of two Projects that stay, of which the one is shared since: the
+	// way back to Inbox would bring its card there.
+	if _, err := NewClient(p).AddProject(gittest.Repo(t, filepath.Join(filepath.Dir(app), "late")), ""); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range append(parts, add("late")) {
+		callAsWindow(t, p, "POST", "/api/cards/"+c.ID+"/shape", map[string]any{"topicName": "Gates"}, nil)
+	}
+	var topics []cards.Topic
+	if callAsWindow(t, p, "GET", "/api/topics", nil, &topics); len(topics) != 1 {
+		t.Fatalf("the topics: %+v", topics)
+	}
+	if code := callAsWindow(t, p, "POST", "/api/topics/"+topics[0].ID+"/ready", map[string]any{}, &m); code != http.StatusOK {
+		t.Fatalf("the topic to Ready: %d", code)
+	}
+	if code := callAsWindow(t, p, "POST", "/api/cards/"+m.ID+"/close", map[string]any{}, nil); code != http.StatusOK {
+		t.Fatalf("close the Plan: %d", code)
+	}
+	if err := os.WriteFile(filepath.Join(filepath.Dir(p.Socket), "since"), []byte("late"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ask("late", "POST", "/api/cards/"+m.ID+"/back", map[string]any{"mark": true})
 }
 
 // TestWhatASharedCardKeepsOfASession: the title of a session of a Project that

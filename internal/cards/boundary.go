@@ -198,22 +198,42 @@ func (e *ShareError) Error() string {
 	return fmt.Sprintf("the text would go to the Operator's other machines with the Project %s: only they say yes to that, in booster's window", e.Share.Project)
 }
 
+// looked is the state as a look with no edit leaves it: what follows from where kalfa
+// says that the Projects lie.
+func (s *state) looked(now time.Time) *state {
+	out := s.clone()
+	out.settleTopics(s, now)
+	out.settleMarks()
+	return &out
+}
+
 // leaving is what an edit of before would bring to the other machines; nil for
-// nothing. What is new there was written for them.
+// nothing. What is new there was written for them, but a new card that is made of
+// others has their words.
 func (s *state) leaving(before *state) *Share {
 	was := map[string]bool{}
 	before.every(func(c, holder *Card) { was[c.ID] = before.shared(*holder) })
+	stayed := func(c *Card) bool { shared, there := was[c.ID]; return there && !shared }
+	newOfStayed := func(c *Card) (is bool) {
+		if _, there := was[c.ID]; !there {
+			c.each(func(part *Card) { is = is || stayed(part) })
+		}
+		return is
+	}
 	var out Share
 	var files []cardDoc
 	type entry struct{ at, parts int } // in out.Cards, and how many parts it has there
 	entries := map[string]*entry{}
 	s.every(func(c, holder *Card) {
-		if shared, there := was[c.ID]; !there || shared || !s.shared(*holder) {
+		made := c == holder && newOfStayed(c)
+		if !made && !stayed(c) || !s.shared(*holder) {
 			return
 		}
 		left := map[string]aside{}
 		file := s.where.cardFile(*c, s.folderOf(*holder), left)
-		files = append(files, file)
+		if !made { // each call makes the new card anew, with another id: the yes is to its words
+			files = append(files, file)
+		}
 		out.Project = c.Project
 		e := entries[holder.ID]
 		if e == nil {
@@ -228,12 +248,15 @@ func (s *state) leaving(before *state) *Share {
 		}
 		out.Cards[e.at].Says = append(out.Cards[e.at].Says, textsOf(file, part)...)
 		old, _ := before.anywhere(c.ID)
+		if old == nil {
+			old = c
+		}
 		out.LeftOut = append(out.LeftOut, before.leftOut(*old, *c, left[c.ID])...)
 	})
 	if len(files) == 0 {
 		return nil
 	}
-	b, _ := json.Marshal(files) // texts, times and numbers
+	b, _ := json.Marshal([]any{files, out.Cards}) // texts, times and numbers
 	sum := sha256.Sum256(append(b, out.Project...))
 	out.Yes = hex.EncodeToString(sum[:])
 	return &out

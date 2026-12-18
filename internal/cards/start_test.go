@@ -218,7 +218,7 @@ func TestAWaitGoesWithItsCards(t *testing.T) {
 	s, _ := newStore(t)
 	a, b, c := ready(t, s, "one"), ready(t, s, "two"), ready(t, s, "three")
 	must(t)(s.Wait(a.ID, b.ID, "r"))
-	m, err := s.Merge([]string{b.ID, c.ID}, false)
+	m, err := s.Merge([]string{b.ID, c.ID}, false, "")
 	if err != nil {
 		t.Fatal(err)
 	}
