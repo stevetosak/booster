@@ -65,6 +65,8 @@ type inKalfa struct {
 	// were, or that this kalfa has none to list.
 	seen   map[string]string
 	listed bool
+	// tried are the signs of the homes when kalfa was asked last (see homeSigns).
+	tried map[string]string
 	// failed is why kalfa gave no answer, bad how often in a row, and again when it is
 	// asked the next time.
 	failed error
@@ -195,6 +197,22 @@ func signs(w where) map[string]string {
 	return out
 }
 
+// homeSigns are the signs of the Notes, of where they lie, and of the files that have
+// another form than booster's. Only kalfa changes them, so a change of them is a reason to
+// ask at once, whatever the wait after a fault says: a home can have another form now.
+func (d *disk) homeSigns(w where) map[string]string {
+	out := signs(w)
+	for _, f := range w.folders() {
+		out[f.Dir] = fmt.Sprint(w.isNote(f))
+	}
+	for path, f := range d.files {
+		if errors.Is(f.fault, errNewer) && f.info != nil {
+			out[path] = fmt.Sprint(f.info.Size(), f.info.ModTime().UnixNano())
+		}
+	}
+	return out
+}
+
 // wroteNotes takes the files that kalfa wrote for booster as seen, so that the next look
 // does not have them listed again: it gave what is in them. Any other change stays to
 // be seen.
@@ -219,9 +237,12 @@ func (d *disk) lookNotes(w where, force bool) (where, bool) {
 		return w, false
 	}
 	seen := signs(w)
-	if d.now().Before(k.again) || k.listed && k.failed == nil && !force && maps.Equal(seen, k.seen) {
+	homes := d.homeSigns(w)
+	isWaiting := d.now().Before(k.again) && maps.Equal(homes, k.tried)
+	if isWaiting || k.listed && k.failed == nil && !force && maps.Equal(seen, k.seen) {
 		return w.withPlaces(k.places), false
 	}
+	k.tried = homes
 	ctx, cancel := context.WithTimeout(context.Background(), kalfaWait)
 	defer cancel()
 	list, err := k.from.ListNotes(ctx)
@@ -270,6 +291,7 @@ func (d *disk) lookNotes(w where, force bool) (where, bool) {
 		}
 	}
 	if was != w.Forms {
+		k.again, k.bad = time.Time{}, 0 // what waits can go now
 		log.Printf("cards: kalfa keeps the cards as Notes: shared %t, local %t", w.Forms.Shared, w.Forms.Local)
 	}
 	d.showNotes(w)

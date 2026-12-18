@@ -639,6 +639,80 @@ func TestTheMoveOfTheHomes(t *testing.T) {
 	}
 }
 
+// TestTheMoveWhileBoosterWaits: a question to kalfa failed, so booster waits before the
+// next one, longer after each. The homes change their form in that time, and the Board
+// has all its cards at every moment, also while kalfa still gives no answer.
+func TestTheMoveWhileBoosterWaits(t *testing.T) {
+	for _, answers := range []bool{true, false} {
+		t.Run(fmt.Sprintf("kalfa answers again: %t", answers), func(t *testing.T) {
+			t.Parallel()
+			h := newRealHome(t, newKalfaEnv)
+			h.keepCards(true, true)
+			s := h.store()
+			must(s.Add(cards.Draft{Project: "harbor", Text: "Open the gate"}))(t)
+			h.follow(s)
+			fails := `case "$*" in *"note list"*) echo 'the lock cannot be taken' >&2; exit 1 ;; esac`
+			h.write("before", fails)
+			h.write("data/kalfa/memory/notes/cccccccc.json", fmt.Sprintf(oldCard, "cccccccc", "scratch")) // a reason to ask
+			within(t, 2*time.Second, "the question fails", func() bool { return len(s.List()) == 4 && len(s.Problems()) > 0 })
+			time.Sleep(3300 * time.Millisecond) // it failed three times, and the next one is in four seconds
+			isNote := func() bool { c, err := s.Get("cccccccc"); return err == nil && !c.Added.IsZero() }
+			all := func(when string) {
+				t.Helper()
+				if n := len(s.List()); n != 4 {
+					t.Fatalf("%s the Board has %d cards of 4: %q", when, n, s.Problems())
+				}
+			}
+			if answers {
+				if err := os.Remove(filepath.Join(h.dir, "before")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			moved := make(chan struct{})
+			go func() { defer close(moved); h.move() }()
+			for done := false; !done; time.Sleep(5 * time.Millisecond) {
+				select {
+				case <-moved:
+					done = true
+				default:
+				}
+				all("during the move")
+			}
+			if !answers {
+				for range 100 {
+					all("after the move, with no answer,")
+					time.Sleep(5 * time.Millisecond)
+				}
+				if _, err := s.Edit("cccccccc", cards.Edit{Title: new("The lamp")}); err == nil {
+					t.Error("a card file is written over a Note")
+				}
+				if err := os.Remove(filepath.Join(h.dir, "before")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			limit := 2 * time.Second
+			if !answers {
+				limit = 10 * time.Second // the next try
+			}
+			within(t, limit, "the Notes show", func() bool { all("until the Notes show"); return isNote() })
+			if answers { // the way back, in the same wait
+				h.write("before", fails)
+				h.kalfa("", "", "planner", "note", "change", "cccccccc", "--title", "The lamp")
+				within(t, 2*time.Second, "the question fails again", func() bool { return len(s.Problems()) > 0 })
+				time.Sleep(3300 * time.Millisecond)
+				if err := os.Remove(filepath.Join(h.dir, "before")); err != nil {
+					t.Fatal(err)
+				}
+				h.kalfa("", "", "planner", "note", "migrate", "--back")
+				within(t, limit, "the files show", func() bool { all("until the files show"); return !isNote() })
+			}
+			if p := s.Problems(); len(p) > 0 {
+				t.Errorf("the Operator is told %q", p)
+			}
+		})
+	}
+}
+
 // TestNotesThatKalfaWrote: what has no words of the Operator's, an id that is a slug,
 // the Personal layer, and the states that only kalfa gives.
 func TestNotesThatKalfaWrote(t *testing.T) {

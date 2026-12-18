@@ -987,7 +987,9 @@ of the above holds as it is, and with 2 booster runs only `kalfa planner note li
   sort or for an agent that runs `booster card`.
 - A change of a file in the folder is only the sign to ask kalfa for the list again, and
   the list costs one run of kalfa, so nothing polls it. After a list that failed kalfa is
-  asked again in a second, and each time after twice as long, up to a minute.
+  asked again in a second, and each time after twice as long, up to a minute. When a home
+  changes its form in that time, it is asked at once, and until it answers the Board
+  shows the cards as they were last.
 - What only kalfa writes shows too: a Note with no words of the Operator's by its title
   and text, one of no Project, and one that was dropped or done elsewhere in Done.
   **Deferred** is kalfa's state of that name, with the condition that it waits for. A
