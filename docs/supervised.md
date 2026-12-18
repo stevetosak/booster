@@ -121,7 +121,10 @@ Operator's to say; a feeling of knowing it is a weak sign.
 ## The first version
 
 1. **A skill for the agent** with the rules above. It needs nothing from booster
-   and can be used at once.
+   and can be used at once. Built on 2026-12-18:
+   [`.claude/skills/supervised`](../.claude/skills/supervised/SKILL.md), which
+   Claude Code finds in each checkout of this repository. The Operator says that
+   they want to write the code themselves, or types `/supervised`.
 2. **The two keys**, which type a prompt into the session with the file, the line
    and what is around it.
 3. **The helper and its popup**, filled by a command of booster that the agent runs

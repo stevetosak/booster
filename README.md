@@ -4,8 +4,9 @@ booster is an IDE for the agentic workflow: it hosts Claude Code and pi in
 full terminals beside a classic IDE, and it opens projects, not folders. The
 plan is in [docs/plan.md](docs/plan.md), the choice of each layer in
 [docs/stack.md](docs/stack.md), the way to write code with an agent beside you,
-which is designed and not built yet, in [docs/supervised.md](docs/supervised.md)
-and the domain language in [CONTEXT.md](CONTEXT.md).
+of which the agent's skill is there and the rest is not built yet, in
+[docs/supervised.md](docs/supervised.md) and the domain language in
+[CONTEXT.md](CONTEXT.md).
 
 ## Build and run
 
