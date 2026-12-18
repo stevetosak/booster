@@ -80,6 +80,8 @@ type Card struct {
 	// the Operator's other machines. They follow from the others too.
 	Fresh  bool `json:"fresh,omitempty"`
 	Shared bool `json:"shared,omitempty"`
+	// Personal says that the card lies in kalfa's Personal layer.
+	Personal bool `json:"personal,omitempty"`
 	// Added is when the card came to be, for one of kalfa.
 	Added time.Time `json:"added,omitzero"`
 

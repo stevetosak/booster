@@ -330,6 +330,11 @@ func (g *Giver) give(ctx context.Context) {
 			left[c.ID] = t
 			continue
 		}
+		if c.Project == "" { // choosing one makes it another card to try
+			left[c.ID] = trouble{yes: *c.Approved, reason: "it has no Project: choose one on the card"}
+			g.deck.book.tried(c.ID)
+			continue
+		}
 		if !known {
 			var err error
 			if agent, err = g.src.Owner(ctx, c.Project); ctx.Err() != nil {

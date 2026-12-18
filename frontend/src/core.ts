@@ -338,6 +338,8 @@ export interface Card {
   fresh?: boolean;
   /** Its file goes to the Operator's other machines, with its Project. */
   shared?: boolean;
+  /** It lies in kalfa's Personal layer. */
+  personal?: boolean;
   /** booster made it from a Task that no card is tied to; it takes no change. */
   made?: boolean;
   /** The cards that it was made of. */

@@ -391,6 +391,7 @@ type entry struct {
 // saving is how a change is written.
 type saving struct {
 	asked bool // where the cards lie is known as of now
+	tried bool // it was asked for this change, also when no answer came
 	by    By
 	// quiet says that the change is of what this machine keeps alone, so that no Note is
 	// written for it.
@@ -428,6 +429,9 @@ func (d *disk) save(base, next *state, how saving) error {
 		}
 		d.starts = next.starts.clone()
 	}
+	if !asked && !how.tried && d.kalfa.answers() && (d.movesByKey(base, next, notes) || d.movesByKey(base, next, own)) {
+		return errAskFirst
+	}
 	for _, e := range entries { // before the first one is written, since the change begins anew then
 		if err := d.mayWrite(e, asked); err != nil {
 			return err
@@ -443,10 +447,13 @@ func (d *disk) save(base, next *state, how saving) error {
 	} else {
 		d.ownPart(notes)
 	}
-	if err := d.putNotes(notes, next.where, how); err != nil {
+	isUnsure := !asked && d.movesByKey(base, next, notes)
+	if err := d.putNotes(notes, next.where, how, isUnsure); err != nil {
 		return err
 	}
-	d.putOwn(own, next.where)
+	if asked || !d.movesByKey(base, next, own) {
+		d.putOwn(own, next.where)
+	}
 	if err := d.sweep(base, next, all, notes); err != nil {
 		return err
 	}

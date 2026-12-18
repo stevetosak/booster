@@ -50,7 +50,8 @@ test("an Undo says what an agent starts again", () => {
   expect([undoStarts(0, 1), undoStarts(1, 1), undoStarts(2, 2), undoStarts(1, 3)]).toEqual([
     "", " Undo puts it back in Ready, where an agent starts it.", " Undo puts them back in Ready, where an agent starts them.", " Undo puts 1 of them back in Ready, where an agent starts it.",
   ]);
-  expect([startedAgain(1, "“A”"), startedAgain(2, "“A”")]).toEqual(["“A” is Ready again: an agent starts it now.", "2 cards are Ready again: an agent starts them now."]);
+  const was = ["a", "b", "c"].map((id) => card(`${id}@p`, { title: id.toUpperCase(), column: id === "b" ? "inbox" : "ready" }));
+  expect([startedAgain(1, was), startedAgain(2, was)]).toEqual(["“A” is Ready again: an agent starts it now.", "2 cards are Ready again: an agent starts them now."]);
 });
 
 test("the words of a card that is made anew stay the Operator's or an agent's", () => {

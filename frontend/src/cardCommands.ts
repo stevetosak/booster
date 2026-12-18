@@ -127,7 +127,7 @@ export function cardWays(c: Card): (Offer<CardCommand> & { primary?: boolean })[
   }
   if (c.column === "inbox") {
     return [
-      { command: "ready", label: "Move to Ready", tip: `Your yes to it: an agent starts it now (${keyOf("moveRight")})`, primary: true },
+      { command: "ready", label: "Move to Ready", tip: `Your yes to it: an agent starts it ${c.project ? "now" : "once it has a Project"} (${keyOf("moveRight")})`, primary: true },
       { command: "edit", label: "Edit", tip: "Change its words (F2)" },
       c.later ? { command: "outOfLater", label: "Out of Later", tip: "Back to its topic (L)" } : { command: "later", label: "Later", tip: "Not for now: it goes to the foot of Inbox (L)" },
       { command: "hand", label: "Done by hand", tip: "No agent does it: the card goes to Done" },

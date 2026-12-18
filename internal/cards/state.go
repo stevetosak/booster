@@ -95,7 +95,7 @@ func (s *state) shown(id string) (Card, error) {
 
 // derived gives a card what follows from all the cards and from where they lie.
 func (s *state) derived(c Card) Card {
-	c.Fresh, c.Shared = s.fresh(c), s.shared(c)
+	c.Fresh, c.Shared, c.Personal = s.fresh(c), s.shared(c), s.at[c.ID].Personal
 	return c
 }
 

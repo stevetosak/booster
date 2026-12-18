@@ -148,13 +148,13 @@ function Head({ card, source, board, onClose }: Props & { board?: BoardWays; onC
         {board && beforeWork(card) && !isTopic(card) ? (
           <button className="board-project" type="button" title="Change the Project" onClick={(ev) => board.askProject(card, at(ev))}>
             <ProjectMark project={card.project} named />
-            <span>{projectName(card.project)}</span>
+            <span>{projectName(card.project, card.personal)}</span>
             <ChevronDown />
           </button>
         ) : (
           <span className="board-project">
             <ProjectMark project={card.project} named />
-            <span>{projectName(card.project)}</span>
+            <span>{projectName(card.project, card.personal)}</span>
           </span>
         )}
         {board && mayPlace(card) ? (

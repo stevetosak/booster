@@ -1,5 +1,6 @@
 /** The steps that bring cards back to where they stood. No DOM, no React. */
 
+import { readyText } from "./cards";
 import type { Card, CardPlace, CardWords } from "./core";
 import { isTopic } from "./joined";
 
@@ -48,8 +49,8 @@ export function undoStarts(n: number, all: number): string {
   return ` Undo puts ${all === 1 ? "it" : n === all ? "them" : `${n} of them`} back in Ready, where an agent starts ${n === 1 ? "it" : "them"}.`;
 }
 
-/** What an Undo started, by the name of the one card. */
-export const startedAgain = (n: number, name: string) => (n === 1 ? `${name} is Ready again: an agent starts it now.` : `${n} cards are Ready again: an agent starts them now.`);
+/** What an Undo started: n of the cards as they were, of which those of Ready are there again. */
+export const startedAgain = (n: number, was: readonly Card[]) => readyText(was.filter((c) => c.column === "ready").slice(0, n), true);
 
 /** What a card said that its new one does not say: the Operator's words as theirs, and an agent's as an agent's. */
 export function wordsBack(was: Card, now: Card): { yours: CardWords; agents: CardWords } {

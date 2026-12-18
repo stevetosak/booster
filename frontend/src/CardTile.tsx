@@ -1,4 +1,4 @@
-import { Check, Combine, Copy, Inbox, ListChecks, PackageCheck, SendHorizontal, SquareTerminal } from "lucide-react";
+import { Ban, Check, Combine, Copy, Inbox, ListChecks, PackageCheck, SendHorizontal, SquareTerminal } from "lucide-react";
 import { memo, type ReactNode } from "react";
 import { cardAge, closedVerdict, doingOf, endText, isRaw, markText, movedAt, nameOf, newestNote, oneLine, projectName, sessionOf, startStuck, startText, verdictText, type Doing } from "./cards";
 import type { Card, Session } from "./core";
@@ -72,7 +72,7 @@ export const CardTile = memo(function CardTile(p: Props) {
       data-card={card.id}
       role="listitem"
       tabIndex={tab ? 0 : -1}
-      aria-label={[`${projectName(card.project)}: ${nameOf(card)}`, joinedText(card), progressText(card), p.aside, age, picked && "picked"].filter(Boolean).join(", ")}
+      aria-label={[`${projectName(card.project, card.personal)}: ${nameOf(card)}`, joinedText(card), progressText(card), p.aside, age, picked && "picked"].filter(Boolean).join(", ")}
       aria-haspopup="dialog"
     >
       {bodies[card.column](p, raw)}
@@ -99,6 +99,7 @@ export function Marks({ projects }: { projects: readonly string[] }) {
 /** Whose a card is: its Project, and for one made of cards of several also theirs. */
 const Owner = ({ card }: { card: Card }) => {
   const projects = projectsIn(card);
+  if (!card.project && projects.length < 2) return <span className="board-none">{projectName(card.project, card.personal)}</span>;
   return projects.length > 1 ? <Marks projects={projects} /> : <ProjectMark project={card.project} named />;
 };
 
@@ -327,6 +328,8 @@ export function EndMark({ card }: { card: Card }) {
       return <PackageCheck />;
     case "sent":
       return <SendHorizontal />;
+    case "dropped":
+      return <Ban />;
     default:
       return <Check className={closedVerdict(card.closed!)?.met === false ? "board-unmet" : undefined} />;
   }

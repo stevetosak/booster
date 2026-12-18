@@ -975,10 +975,17 @@ of the above holds as it is, and with 2 booster runs only `kalfa planner note li
   the start, so a write that was made and never answered makes no second Note. What
   kalfa refuses goes back to the Operator, and the card is as it was. An agent's change
   does not wait: it fails, and the agent can ask again.
+- A change names a Project by its key, and kalfa puts the Note in the home that the
+  Project has in that moment. So words that are there already go to a Local Project only
+  on an answer of now to where the Projects lie: after a `kalfa sync add` the Operator
+  is asked first, also when booster has not looked since. What waited while the Project
+  went stays on the machine until they choose the Project again. For the rest booster
+  asks anew when the list has a Project at another place than the last answer.
 - booster says `--operator` only for what the Operator did in the window, never for the
   sort or for an agent that runs `booster card`.
 - A change of a file in the folder is only the sign to ask kalfa for the list again, and
-  the list costs one run of kalfa, so nothing polls it.
+  the list costs one run of kalfa, so nothing polls it. After a list that failed kalfa is
+  asked again in a second, and each time after twice as long, up to a minute.
 - What only kalfa writes shows too: a Note with no words of the Operator's by its title
   and text, one of no Project, and one that was dropped or done elsewhere in Done.
   Later is kalfa's state deferred, with the condition that it waits for.

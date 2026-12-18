@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { agentsFor, cardAge, doingOf, endText, firstWords, fixedWhy, isRaw, markText, markWhy, mayGo, mayPlace, movedAt, nameOf, noteFoot, oneLine, projectName, startSays, startStuck, startText, theCards, verdictText } from "./cards";
+import { agentsFor, cardAge, doingOf, endText, firstWords, fixedWhy, isRaw, markText, markWhy, mayGo, mayPlace, movedAt, nameOf, noteFoot, oneLine, projectName, quoted, readyText, startSays, startStuck, startText, theCards, verdictText } from "./cards";
 import type { Card, CardMark, Session } from "./core";
 import { card, closedAt, joined, session, shell } from "./fixtures";
 
@@ -135,6 +135,14 @@ test("cards go to the agents of their Projects, never to a shell", () => {
 test("a card that was written with kalfa can have no Project and no note", () => {
   const c = card("1@p", { project: "", notes: [], title: "The tap", body: "It drips", added: at(13, 10) });
   expect([projectName(c.project), projectName("p"), nameOf(c), movedAt(c)]).toEqual(["No project", "p", "The tap", at(13, 10)]);
+  expect([projectName("", true), projectName("p", true)]).toEqual(["Personal", "p"]);
+  expect([[c], [c, c], [c, card("2@p")], [card("2@p")], [card("2@p"), card("3@q")]].map((list) => readyText(list))).toEqual([
+    "“The tap” is Ready, but it has no Project: an agent starts it once you choose one on the card.",
+    "2 cards are Ready, but they have no Project: an agent starts each one once you choose one on the card.",
+    "2 cards are Ready. One of them has no Project: an agent starts it once you choose one on the card, and the others now.",
+    `${quoted(card("2@p"))} is Ready: an agent starts it now.`,
+    "2 cards are Ready: an agent starts them now.",
+  ]);
   const ended = (how: "dropped" | "kalfa", result?: string) => endText({ ...c, ...closedAt(at(13, 11), { how, result } as never) }, []);
   expect([ended("dropped"), ended("dropped", "it holds"), ended("kalfa"), ended("kalfa", "it shuts")]).toEqual(["Dropped", "Dropped: it holds", "Done, as kalfa says", "it shuts"]);
 });

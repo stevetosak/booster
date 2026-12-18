@@ -657,7 +657,7 @@ func TestNotesThatKalfaWrote(t *testing.T) {
 	if c := get("fix-the-tap"); c.Title != "The tap" || c.Body != "Change the washer." || len(c.Notes) != 0 || c.Added.IsZero() || c.Project != "" || c.Name() != "The tap" {
 		t.Errorf("a Note with no words: %+v", c)
 	}
-	if c := get("the-boat"); !c.Later || c.Condition != "the spring" || c.Column != cards.Inbox {
+	if c := get("the-boat"); !c.Personal || get("fix-the-tap").Personal || !c.Later || c.Condition != "the spring" || c.Column != cards.Inbox {
 		t.Errorf("a deferred one: %+v", c)
 	}
 	if c := get("the-roof"); c.Column != cards.Done || c.Closed.How != cards.Dropped || c.Closed.Result != "it holds" {
@@ -720,6 +720,182 @@ func TestATopicFollowsWithAClick(t *testing.T) {
 	}
 	if must(s.Get(a))(t).Topic != topic || must(s.Get(b))(t).Topic != topic {
 		t.Error("a card lost its topic")
+	}
+}
+
+// sharedText is all that lies in the Shared home.
+func (h *realHome) sharedText() string {
+	h.t.Helper()
+	var out strings.Builder
+	_ = filepath.WalkDir(filepath.Join(h.dir, "data", "kalfa", "memory-shared"), func(path string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			b, _ := os.ReadFile(path)
+			out.Write(b)
+		}
+		return nil
+	})
+	return out.String()
+}
+
+// TestAProjectGoesWhileTheCoreRuns: kalfa sync add takes a Project to the other machines
+// while one core runs on. Right after it, and later, a note of this machine goes to that
+// Project only with the Operator's yes to its text, and a topic whose cards all went
+// can follow them.
+func TestAProjectGoesWhileTheCoreRuns(t *testing.T) {
+	for _, k := range []struct {
+		name          string
+		shared, local bool // the home holds cards as files
+	}{{"form 2", false, false}, {"form 1", true, true}, {"only the Shared home has Notes", false, true}} {
+		for _, has := range []string{"with cards", "with none"} {
+			t.Run(k.name+", a Project "+has, func(t *testing.T) {
+				t.Parallel()
+				h := newRealHome(t, newKalfaEnv)
+				h.keepCards(k.shared, k.local)
+				s := h.store()
+				if has == "with cards" {
+					must(s.Add(cards.Draft{Project: "ledger", Text: "Count the trees"}))(t)
+				}
+				for _, from := range []string{"scratch", "orchard"} {
+					text := "A loose end of " + from
+					loose := must(s.Add(cards.Draft{Project: from, Text: text}))(t).ID
+					if from == "scratch" { // at once: the core has not looked since
+						h.kalfa("ledger", "", "sync", "add", "--yes")
+					}
+					_, err := s.Edit(loose, cards.Edit{Project: new("ledger")})
+					var share *cards.ShareError
+					if !errors.As(err, &share) || share.Share.Project != "ledger" || !strings.Contains(fmt.Sprint(share.Share.Cards), text) {
+						t.Errorf("a note of %s goes without a question that shows it: %v", from, err)
+					}
+					if strings.Contains(h.sharedText(), text) {
+						t.Fatalf("a note of %s is in the Shared home without a yes", from)
+					}
+					yes(t, func(yes string) (cards.Card, error) {
+						return s.Edit(loose, cards.Edit{Project: new("ledger"), Share: yes})
+					})
+					if c := must(s.Get(loose))(t); !c.Shared || !strings.Contains(h.sharedText(), text) {
+						t.Errorf("with the yes the card is %+v", c)
+					}
+				}
+				if p := s.Problems(); len(p) > 0 {
+					t.Errorf("the Operator is told %q", p)
+				}
+			})
+		}
+		t.Run(k.name+", a topic", func(t *testing.T) {
+			t.Parallel()
+			h := newRealHome(t, newKalfaEnv)
+			h.keepCards(k.shared, k.local)
+			s := h.store()
+			a, b := must(s.Add(cards.Draft{Project: "ledger", Text: "Count the trees"}))(t).ID, must(s.Add(cards.Draft{Project: "orchard", Text: "Count the rows"}))(t).ID
+			must(s.Shape(a, cards.Shape{TopicName: new("Counting"), TopicAbout: new("what is counted")}))(t)
+			topic := must(s.Get(a))(t).Topic
+			must(s.Place(b, cards.Place{Topic: &topic}))(t)
+			h.follow(s)
+			h.kalfa("ledger", "", "sync", "add", "--yes")
+			h.kalfa("orchard", "", "sync", "add", "--yes")
+			follows := func() bool { got := s.Topics(); return len(got) == 1 && got[0].MayGo }
+			if k.local { // where the cards are files it goes by itself
+				follows = func() bool { got := s.Topics(); return len(got) == 1 && got[0].Of == cards.OfShared }
+			}
+			within(t, 10*time.Second, "the topic can follow its cards", follows)
+			if !k.local {
+				must(s.LetTopicGo(topic, "Counting", "what is counted"))(t)
+			}
+			if got := s.Topics(); got[0].Of != cards.OfShared || len(s.Problems()) > 0 {
+				t.Errorf("the topic is %+v, and the Operator is told %q", got, s.Problems())
+			}
+			if must(s.Get(a))(t).Topic != topic || must(s.Get(b))(t).Topic != topic {
+				t.Error("a card lost its topic")
+			}
+		})
+	}
+}
+
+// TestWhatWaitsAsksAfterAProjectWent: the Operator moved a note to a Project of this
+// machine while kalfa gave no answer, and then the Project went to the others. What
+// waited stays here until they say yes to its text, also in the next core.
+func TestWhatWaitsAsksAfterAProjectWent(t *testing.T) {
+	h := newRealHome(t, newKalfaEnv)
+	s := h.store()
+	loose := must(s.Add(cards.Draft{Project: "scratch", Text: "A loose end"}))(t).ID
+	there := must(s.Add(cards.Draft{Project: "ledger", Text: "Count the trees"}))(t).ID
+	h.write("before", fmt.Sprintf(onApply, "cat >/dev/null; echo 'the lock cannot be taken' >&2; exit 1"))
+	must(s.Edit(loose, cards.Edit{Project: new("ledger")}))(t)
+	must(s.Edit(there, cards.Edit{Goal: new("All of them have a number")}))(t)
+	fresh := must(s.Add(cards.Draft{Project: "ledger", Text: "A new thought"}))(t).ID
+	if err := os.Remove(filepath.Join(h.dir, "before")); err != nil {
+		t.Fatal(err)
+	}
+	h.kalfa("ledger", "", "sync", "add", "--yes")
+	private := []string{"A loose end", "A new thought", "All of them have a number"}
+	for _, when := range []string{"this core", "the next core"} {
+		if when == "the next core" {
+			s = h.store()
+		}
+		h.follow(s)
+		within(t, 10*time.Second, "nothing is on its way", func() bool { return !strings.Contains(fmt.Sprint(s.Problems()), "for kalfa, and nothing is lost") })
+		for _, text := range private {
+			if strings.Contains(h.sharedText(), text) {
+				t.Fatalf("%s sent %q without a yes", when, text)
+			}
+		}
+		if p := fmt.Sprint(s.Problems()); !strings.Contains(p, "2 cards of ledger") || !strings.Contains(p, "goes to your other machines now") {
+			t.Errorf("%s tells the Operator %s", when, p)
+		}
+	}
+	for _, id := range []string{loose, fresh} {
+		if _, err := s.Edit(id, cards.Edit{Project: new("ledger")}); !errors.As(err, new(*cards.ShareError)) {
+			t.Errorf("no question: %v", err)
+		}
+		yes(t, func(yes string) (cards.Card, error) {
+			return s.Edit(id, cards.Edit{Project: new("ledger"), Share: yes})
+		})
+	}
+	must(s.Edit(there, cards.Edit{Goal: new("All of them have a number"), Title: new("The trees")}))(t)
+	for _, text := range private {
+		if !strings.Contains(h.sharedText(), text) {
+			t.Errorf("%q did not go with the yes", text)
+		}
+	}
+	if p := s.Problems(); len(p) > 0 {
+		t.Errorf("the Operator is told %q", p)
+	}
+}
+
+// TestNobodySaysWhereAProjectIs: kalfa takes changes, and does not say where the
+// Projects lie. What was moved to a Project of this machine is kept and goes nowhere
+// until kalfa says it.
+func TestNobodySaysWhereAProjectIs(t *testing.T) {
+	h := newRealHome(t, newKalfaEnv)
+	s := h.store()
+	add := func(text string) string {
+		return must(s.Add(cards.Draft{Project: "scratch", Text: text}))(t).ID
+	}
+	waits, moved := add("A loose end"), add("Another end")
+	h.write("before", fmt.Sprintf(onApply, "cat >/dev/null; echo 'the lock cannot be taken' >&2; exit 1"))
+	must(s.Edit(waits, cards.Edit{Project: new("ledger")}))(t)
+	h.write("before", `case "$*" in *"note list"*|*"note apply"*) ;; *notes*) echo 'no places' >&2; exit 1 ;; esac`)
+	must(s.Edit(moved, cards.Edit{Project: new("ledger")}))(t)
+	h.follow(s)
+	time.Sleep(3 * time.Second)
+	must(s.Edit(waits, cards.Edit{Goal: new("It is tied")}))(t)
+	for _, id := range []string{waits, moved} {
+		if c := must(s.Get(id))(t); c.Project != "ledger" {
+			t.Errorf("the card is %+v", c)
+		}
+		if n := h.note(id); n["layer"] != "machine" || n["key"] != nil {
+			t.Errorf("a Note went while nobody knew where: %v", n)
+		}
+	}
+	if p := fmt.Sprint(s.Problems()); !strings.Contains(p, "2 changes of yours wait for kalfa") {
+		t.Errorf("the Operator is told %s", p)
+	}
+	if err := os.Remove(filepath.Join(h.dir, "before")); err != nil {
+		t.Fatal(err)
+	}
+	within(t, 15*time.Second, "the Note goes to its Project", func() bool { return h.note(waits)["key"] == "github.com/desk/ledger" && h.note(moved)["key"] == "github.com/desk/ledger" })
+	if n := h.note(waits); n["layer"] != "project" || n["shared"] == true || n["goal"] != "It is tied" {
+		t.Errorf("the Note is %v", n)
 	}
 }
 

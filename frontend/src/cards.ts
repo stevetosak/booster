@@ -46,8 +46,19 @@ export function isRaw(c: Card): boolean {
   return !c.title || (!c.goal && !c.doneWhen && !c.made && !!c.yours?.includes("title"));
 }
 
-/** A card's Project by name; one that was written with kalfa can have none. */
-export const projectName = (project: string) => project || "No project";
+/** A card's Project by name. One that was written with kalfa can have none: it is of this machine alone, or of kalfa's Personal layer. */
+export const projectName = (project: string, personal = false) => project || (personal ? "Personal" : "No project");
+
+/** What the move to Ready says: no agent starts a card that has no Project. */
+export function readyText(cards: readonly Card[], again = false): string {
+  const one = cards.length === 1;
+  const is = `${one ? `${quoted(cards[0])} is` : `${cards.length} cards are`} Ready${again ? " again" : ""}`;
+  const bare = cards.filter((c) => !c.project).length;
+  if (bare === 0) return `${is}: an agent starts ${one ? "it" : "them"} now.`;
+  if (one) return `${is}, but it has no Project: an agent starts it once you choose one on the card.`;
+  if (bare === cards.length) return `${is}, but they have no Project: an agent starts each one once you choose one on the card.`;
+  return `${is}. ${bare === 1 ? "One of them has" : `${bare} of them have`} no Project: an agent starts ${bare === 1 ? "it" : "each of those"} once you choose one on the card, and the others now.`;
+}
 
 /** The moment that the Board counts a card's age from: what it waits since, or when it was written or closed. */
 export function movedAt(c: Card): string {

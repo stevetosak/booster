@@ -59,6 +59,7 @@ type inKalfa struct {
 	notes   map[string]kalfa.Note // as kalfa has them, by name
 	twice   []string              // the ids that several Notes have
 	places  []kalfa.NotePlace
+	forms   Forms
 	says    []string
 	// seen are the signs of the files when they were listed, and listed says that they
 	// were, or that this kalfa has none to list.
@@ -143,6 +144,16 @@ func (w where) withPlaces(places []kalfa.NotePlace) where {
 	return w
 }
 
+// misses says that kalfa has Notes of a Project at a place that the layout does not
+// name for it: the Project may be in another home now.
+func (w where) misses(places []kalfa.NotePlace) bool {
+	return slices.ContainsFunc(places, func(p kalfa.NotePlace) bool {
+		return p.Layer == kalfa.LayerProject &&
+			slices.ContainsFunc(w.Homes, func(h Home) bool { return h.Key == p.Key }) &&
+			!slices.ContainsFunc(w.folders(), func(f Folder) bool { return f.Dir == p.Dir })
+	})
+}
+
 // folderOfNote is where a Note lies.
 func (w where) folderOfNote(n kalfa.Note) Folder {
 	for _, f := range w.folders() {
@@ -206,7 +217,7 @@ func (d *disk) lookNotes(w where, force bool) (where, bool) {
 		return w, false
 	}
 	seen := signs(w)
-	if d.now().Before(k.again) || k.listed && !force && maps.Equal(seen, k.seen) {
+	if d.now().Before(k.again) || k.listed && k.failed == nil && !force && maps.Equal(seen, k.seen) {
 		return w.withPlaces(k.places), false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), kalfaWait)
@@ -214,7 +225,7 @@ func (d *disk) lookNotes(w where, force bool) (where, bool) {
 	list, err := k.from.ListNotes(ctx)
 	switch {
 	case errors.Is(err, kalfa.ErrNoNotes) && !w.Forms.any(): // a kalfa from before them
-		k.seen, k.listed = seen, true
+		k.seen, k.listed, k.failed, k.bad = seen, true, nil, 0
 		return w, false
 	case err != nil:
 		d.fail(err)
@@ -236,6 +247,7 @@ func (d *disk) lookNotes(w where, force bool) (where, bool) {
 			w.Forms.Local = true
 		}
 	}
+	k.forms = w.Forms
 	w = w.withPlaces(list.Places)
 	for _, part := range []struct {
 		list []kalfa.Note
@@ -416,7 +428,10 @@ func (d *disk) pendingOf(e entry) pending {
 
 // putNotes gives kalfa what a change makes of the Notes. What the Operator changed
 // waits for it: nil says that it is there or waits.
-func (d *disk) putNotes(batch map[string]pending, w where, how saving) error {
+//
+// isUnsure says that the batch moves words to a Project whose place is not known as of
+// now: it waits until kalfa says where that is.
+func (d *disk) putNotes(batch map[string]pending, w where, how saving, isUnsure bool) error {
 	if len(batch) == 0 {
 		return nil
 	}
@@ -462,7 +477,10 @@ func (d *disk) putNotes(batch map[string]pending, w where, how saving) error {
 	if how.shown != nil {
 		how.shown()
 	}
-	if k.failed != nil || k.stuck != nil { // it is made when kalfa answers again (see sendWaiting)
+	if isUnsure && k.answers() {
+		d.waitForPlace()
+	}
+	if !k.answers() { // it is made when kalfa answers again (see sendWaiting)
 		return nil
 	}
 	sent, err := d.send(batch, w, true)
@@ -484,6 +502,114 @@ func (d *disk) putNotes(batch map[string]pending, w where, how saving) error {
 	}
 	d.kalfa.stuck = err // some of it is there, and the rest follows, or kalfa gave no answer
 	return nil
+}
+
+// A change names a Project by its key, and kalfa puts the Note in the home that the
+// Project has in that moment. So one that rests on an older answer could bring words to
+// the other machines that the Operator gave to a Project of this one: it goes only on an
+// answer of now.
+
+// errNoPlace says that kalfa has to name the place of a Project first.
+var errNoPlace = errors.New("kalfa did not say where the Projects lie now")
+
+// answers says that nothing holds up what goes to kalfa.
+func (k *inKalfa) answers() bool { return k.failed == nil && k.stuck == nil }
+
+// goesByKey says that a change takes a Note to a Project of this machine, or makes one
+// there.
+func (d *disk) goesByKey(name string, p pending) bool {
+	if p.Doc == nil || p.Folder.Key == "" || p.Folder.Shared {
+		return false
+	}
+	now, there := d.kalfa.notes[name]
+	return !there || now.Shared || now.Layer != kalfa.LayerProject || now.Key != p.Folder.Key
+}
+
+func (d *disk) anyByKey(batch map[string]pending) bool {
+	for name, p := range batch {
+		if d.goesByKey(name, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// movesByKey is anyByKey for words that were there before the change. New ones are
+// written for where the Project is.
+func (d *disk) movesByKey(base, next *state, batch map[string]pending) bool {
+	for name, p := range batch {
+		if d.goesByKey(name, p) && base.hasWordsOf(next, name) {
+			return true
+		}
+	}
+	return false
+}
+
+// hasWordsOf says that a card or a topic of the next state, or a part of it, is in this
+// one.
+func (s *state) hasWordsOf(next *state, name string) (has bool) {
+	if isTopicName(name) {
+		_, err := s.topic(idOf(name))
+		return err == nil
+	}
+	if c, err := next.card(name); err == nil {
+		c.each(func(part *Card) {
+			old, _ := s.anywhere(part.ID)
+			has = has || old != nil
+		})
+	}
+	return has
+}
+
+// waitsForPlace says that it is time to send what waits for the place of a Project.
+func (d *disk) waitsForPlace() bool {
+	if d.kalfa.from == nil || d.now().Before(d.kalfa.again) {
+		return false
+	}
+	for name, p := range d.kalfa.waiting {
+		if p.Fault == "" && d.goesByKey(name, p) {
+			return true
+		}
+	}
+	return false
+}
+
+func (d *disk) waitForPlace() {
+	d.fail(errNoPlace)
+	d.kalfa.stuck = errNoPlace
+}
+
+// keepBack keeps on this machine what waits for a Project that went to the others
+// meanwhile: the Operator was not asked about these words. What kalfa does not have
+// there lies at the place with no Project, until they choose the Project again; a change
+// of a Note that went waits until they make it again.
+func (d *disk) keepBack(w where) (changed bool) {
+	next := maps.Clone(d.kalfa.waiting)
+	for name, p := range next {
+		i := slices.IndexFunc(w.Homes, func(h Home) bool { return h.Key == p.Folder.Key && h.Folder.Shared })
+		if i < 0 || !d.goesByKey(name, p) {
+			continue
+		}
+		if d.kalfa.notes[name].Shared {
+			p.Folder, p.Fault = w.Homes[i].Folder, "its Project goes to your other machines now"
+		} else {
+			p.Doc = maps.Clone(p.Doc)
+			if p.Doc["key"] = p.Folder.Key; p.Doc["project"] == nil {
+				p.Doc["project"] = w.Homes[i].Project
+			}
+			p.Folder = w.Rest
+		}
+		next[name], changed = p, true
+	}
+	if !changed {
+		return false
+	}
+	if err := d.saveWaiting(next); err != nil {
+		log.Printf("cards: what waits for kalfa: %v", err)
+		return false
+	}
+	d.showNotes(w)
+	return true
 }
 
 // leaveFiles takes away the files of what becomes a Note.
@@ -533,7 +659,8 @@ func (d *disk) refuse(names []string, err error) {
 
 // sendWaiting gives kalfa what waits, on the Notes as they are now. changed says that
 // something is another thing than before.
-func (d *disk) sendWaiting(w where) (changed bool) {
+// asked says that the layout is an answer of now.
+func (d *disk) sendWaiting(w where, asked bool) (changed bool) {
 	k := &d.kalfa
 	batch := map[string]pending{}
 	for name, p := range k.waiting {
@@ -546,6 +673,10 @@ func (d *disk) sendWaiting(w where) (changed bool) {
 	}
 	if len(batch) == 0 || k.failed != nil || d.now().Before(k.again) {
 		return false
+	}
+	if !asked && d.anyByKey(batch) {
+		d.waitForPlace()
+		return true
 	}
 	_, err := d.send(batch, w, true)
 	if errors.Is(err, kalfa.ErrRefused) && len(batch) > 1 { // each alone, so that one holds up no other
