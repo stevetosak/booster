@@ -1,6 +1,6 @@
 ---
 title: "booster: supervised work"
-description: "How the Operator writes code themselves with an agent beside them: the scope and its parts in the session, two keys and an answer popup in the editor, what the agent does and what it leaves alone, the smallest first version, how to tell that it is used, and what was rejected."
+description: "How the Operator writes code themselves with an agent beside them: the scope and its parts in the session, two keys and a helper beside the code in the editor, what the agent does and what it leaves alone, the smallest first version, how to tell that it is used, and what was rejected."
 type: design
 status: proposed
 topics: [ide, agents, learning]
@@ -16,7 +16,7 @@ code.
 
 The design comes from a trial on real work (2026-12-18), with nothing built for
 it: the Operator wrote temporary shells for booster in Go, with an agent in a
-session beside the code room. The popup is drawn in
+session beside the code room. The helper is drawn in
 [`design/mockup/supervised.html`](../design/mockup/supervised.html).
 
 ## In the session: the scope and its parts
@@ -46,7 +46,7 @@ about half-written code, and the editor saves on its own.
 | Key | What it says | What the agent does |
 |---|---|---|
 | Ctrl+Enter | this part is finished | reads the change, adds its test, the comments and the format, runs the test and answers |
-| Ctrl+Shift+Y | a question about this line or selection | answers it, and changes nothing |
+| Ctrl+Shift+Y | a question about where the Operator is | answers it, and changes nothing |
 
 Both go to the session in which the parts were agreed, since it knows the scope
 and where the Operator was stuck before. Where the work has no such session, they
@@ -57,18 +57,45 @@ waits: the Operator writes on, and the answer comes when it is ready.
 A part that is right is committed, and the answer names the next part with its
 intent, at the place where it begins.
 
-## The answer popup
+## What a question carries
 
-An answer floats beside the line that it is about, in the space to the right of
-the code, with an arrow to the line. In an editor of 150 columns that space is
-there at 88% of the places in booster's Go code and at 59% in its frontend;
-where it is not, the popup opens below the line.
+A question is always about the line that the Operator is on. Nothing has to be
+selected, and an empty question asks what the line does; a selection, when there
+is one, takes the line's place. The agent looks at the line first, then at the
+function or type around it, then at the rest.
 
-It moves by drag when it hides something. The arrow stays on its line when the
-popup moves, the code scrolls or lines come in above it, and it is dashed while
-the line is out of view. The popup begins with two or three lines; More opens the
-rest. Esc closes it. How far it fades while it is not used is to be tried in the
-mockup first.
+What the Operator did just before can go with it: what they wrote since the last
+question, the definitions and files that they opened, the errors on the line and
+what they asked. It tells the agent why the question comes now. Someone who just
+read the definition of `Tracker.Program` asks another thing about `onProgram` than
+someone who never saw it. Lines that were only passed are left out, since they say
+nothing. All of this is a hint and not the question. The window keeps it in memory,
+sends it only with a key, and the popup shows it before it is sent.
+
+## The helper
+
+The agent has a face in the editor: booster's own icon, whose prompt sign, dot and
+line already look like a winking eye, an open eye and a mouth. It sits at the end
+of the Operator's line and goes with them. It moves when the line changes and not
+while they type, says nothing on its own, and a setting turns it off.
+
+Its face and one colour say what goes on, so that a look is enough: it follows,
+listens, thinks, found that something is missing, or is glad that a part is done.
+Missing is a raised brow and not a sad face, since it is no reproach.
+
+An answer comes out of it as a popup, a bubble with its sharp corner towards the
+helper and a line between the two. It stands in the space to the right of the
+code. In an editor of 150 columns that space is there at 88% of the places in
+booster's Go code and at 59% in its frontend; where it is not, the popup opens
+below the line. While the agent thinks, and until the popup is closed, the helper
+stays at the line that they talk about and the Operator can write elsewhere; then
+it comes back to them.
+
+The popup moves by drag when it hides something. The helper and the line stay with
+the code when the popup moves, the code scrolls or lines come in above; out of
+view, the helper waits at the edge and the line is dashed. The popup begins with
+two or three lines, and More opens the rest. Esc closes it. How far it fades while
+the Operator writes is to be tried in the mockup first.
 
 ## What the agent does, and what it leaves alone
 
@@ -95,16 +122,17 @@ Operator's to say; a feeling of knowing it is a weak sign.
 
 1. **A skill for the agent** with the rules above. It needs nothing from booster
    and can be used at once.
-2. **The two keys**, which type a prompt with the file, the line and the
-   selection into the session.
-3. **The answer popup**, filled by a command of booster that the agent runs with
-   a file, a line and a text.
+2. **The two keys**, which type a prompt into the session with the file, the line
+   and what is around it.
+3. **The helper and its popup**, filled by a command of booster that the agent runs
+   with a file, a line, a mood and a text.
 4. **What a person who writes code needs**: a new file in Files, and Go's format
    on a save of the Operator's. The code room has neither, as it was made for code
    that agents write.
 
-Left for later: a list of the parts in a view of its own, the popup's fade as a
-setting, and every language but Go. Ask about code stays as it is until the popup
+Left for later: what the Operator did before as a part of the question, a list of
+the parts in a view of its own, the popup's fade as a setting, and every language
+but Go. Ask about code stays as it is until the popup
 has taken its place, and then goes with its fresh agent.
 
 ## How to tell that it is used
@@ -134,6 +162,8 @@ that is wanted anyway.
   neither the scope nor what was said before.
 - **Always the main session.** Often the work was not planned there, and its other
   work makes a question wait.
+- **A popup with no helper**, the first drawing: it was plain and did not show who
+  speaks or what goes on.
 - **The answer under the line**, which pushes the code apart, and **in a side
   panel**, which takes the eye off the line.
 - **Polished help as the goal.** In a trial with 275 students a tutor with hints
