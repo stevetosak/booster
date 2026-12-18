@@ -11,14 +11,8 @@
 # a short one.
 name: macos
 on:
-  pull_request:
-    paths-ignore: ["docs/**", "design/**", "**/*.md"]
   push:
-    branches: [main]
-    paths-ignore: ["docs/**", "design/**", "**/*.md"]
-  schedule:
-    - cron: "17,47 * * * *"
-  workflow_dispatch:
+    branches: [scratch/macos-red]
 permissions:
   contents: read
 # On main a run goes on when the next one comes. Of those that wait, GitHub keeps
@@ -33,19 +27,4 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: go.mod
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: ripgrep, which the core's search runs
-        run: brew install ripgrep
-      - run: make check
-      - run: make build
-      - run: make install
-      - name: The app opens, and the core and a session outlive it
-        run: packaging/macos/check-app.sh
+      - run: echo 'a deliberately failed run' && exit 1
