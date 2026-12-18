@@ -412,9 +412,9 @@ signature names the exact build, so after an update macOS may ask again whether
 booster may read a folder such as Documents. `make install` replaces the whole
 app, and the command is a small script, since a program started through a link
 does not know that it is in an app. CI builds, installs and opens it on macOS 26
-on Apple silicon; other versions are not tested. The check
-(`packaging/macos/check-app.sh`) presses real keys, clicks a notification and
-quits with Cmd+Q, and is for a Mac where booster was never used.
+on Apple silicon, after each merge to main and each night; other versions are not
+tested. The check (`packaging/macos/check-app.sh`) presses real keys, clicks a
+notification and quits with Cmd+Q, and is for a Mac where booster was never used.
 
 What differs from Linux:
 
@@ -1013,6 +1013,7 @@ no Agent, `GET /api/past/<id>` one of them with how its Task was closed, and `GE
 | `internal/realpath` | A path as git and the system name it: links resolved, and on macOS the case on the disk |
 | `internal/proctest` | What processes run, for tests |
 | `internal/gittest` | Git repositories for tests, with git cut off from the user's configuration |
+| `internal/ci/macosresult` | How the checks on macOS last ended on main, which the CI asks in each pull request |
 | `internal/instance` | The instance and its runtime, state and config folders |
 | `internal/jsonfile` | Small JSON files, written whole |
 | `internal/oneline` | One printable line of a text from outside |

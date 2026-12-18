@@ -1,9 +1,8 @@
 # Formatting, vet, the race tests, the page's tests and the build on every pull
-# request, on Linux and on macOS. On Linux the window builds on GTK3 (WebKitGTK
-# 4.1), as on the Operator's laptop; on macOS the installed app is also opened
-# and checked.
+# request, on Linux, where the window builds on GTK3 (WebKitGTK 4.1), as on the
+# Operator's laptop. The same on macOS, with the installed app, is macos.yml.
 #
-# On Linux the parts of `make check` and `make build` are three jobs side by
+# The parts of `make check` and `make build` are three jobs side by
 # side, so a pull request waits for the longest one and not for their sum. A
 # part that is added to `check` in the Makefile needs a place in one of them.
 #
@@ -92,25 +91,22 @@ jobs:
           (build /tmp/kalfa-old b20b181db39813a7b2b9466886437ea31d88eb38)
       - run: go test -v -count=1 -run "$(sed -n 's/^func \(Test[A-Za-z]*\)(.*/^\1$/p' internal/cardwork/realkalfa_test.go | paste -sd '|')" ./internal/cardwork
 
-  macos:
-    # A standard runner: free for a public repository. The larger ones
-    # (macos-26-xlarge and the like) cost money.
-    runs-on: macos-26
-    timeout-minutes: 20
+  # macOS runs after the merge and each night (macos.yml). This tells the agent
+  # of a pull request when its last result on main is red or missing. main
+  # requires no check, so it holds no merge up.
+  macos-on-main:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: ripgrep, which the core's search runs
-        run: brew install ripgrep
-      - run: make check
-      - run: make build
-      - run: make install
-      - name: The app opens, and the core and a session outlive it
-        run: packaging/macos/check-app.sh
+          cache: false
+      - run: go run ./internal/ci/macosresult
+        env:
+          GH_TOKEN: ${{ github.token }}
