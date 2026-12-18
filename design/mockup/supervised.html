@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>booster: supervised work, the answer popup beside the code</title>
+<meta name="description" content="The code room while the Operator writes a part themselves: one key asks, one key says finished, and the answer floats beside the line it is about.">
+<!-- The page's own fonts and tokens: run npm ci in frontend/ first. -->
+<link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/rethink-sans/index.css">
+<link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/jetbrains-mono/index.css">
+<link rel="stylesheet" href="../../frontend/src/theme/tokens.css">
+<style>
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: grid; grid-template-rows: auto auto 1fr auto; background: var(--color-paper-deep); color: var(--color-ink); font: var(--text-sm)/1.5 var(--font-body); }
+header { padding: var(--space-md) var(--space-lg) var(--space-sm); max-width: 76rem; }
+h1 { margin: 0 0 var(--space-2xs); font-size: var(--text-lg); font-weight: 600; }
+p { margin: 0; color: var(--color-ink-2); text-wrap: pretty; }
+button, input { font: inherit; color: inherit; accent-color: var(--color-accent); }
+button { padding: 3px 10px; border: 1px solid var(--color-rule-strong); border-radius: var(--radius-ctl); background: var(--color-paper-3); cursor: pointer; }
+button:hover { background: var(--color-paper-4); }
+button:disabled { opacity: .45; cursor: default; }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+kbd { font: var(--text-xs) var(--font-code); color: var(--color-muted); }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-sm); padding: 0 var(--space-lg) var(--space-sm); }
+.tools label { display: flex; align-items: center; gap: var(--space-xs); margin-left: auto; color: var(--color-muted); }
+.room { position: relative; min-height: 0; margin: 0 var(--space-lg); border: 1px solid var(--color-rule); border-bottom: 0; border-radius: var(--radius-pop) var(--radius-pop) 0 0; overflow: hidden; background: var(--color-paper); display: grid; grid-template-rows: auto 1fr; }
+.tab { padding: 7px var(--space-md); border-bottom: 1px solid var(--color-rule); color: var(--color-muted); }
+.tab b { color: var(--color-ink); font-weight: 500; }
+.code { overflow: auto; padding: var(--space-xs) 0 12rem; font: var(--text-code)/1.6 var(--font-code); tab-size: 4; }
+.line { display: flex; white-space: pre; cursor: text; min-width: max-content; }
+.line:hover { background: var(--color-paper-2); }
+.line.now { background: var(--color-paper-2); box-shadow: inset 2px 0 var(--color-accent); }
+.line.fresh { background: var(--color-diff-add); }
+.line i { flex: none; width: 4.2rem; padding-right: 1.4rem; text-align: right; font-style: normal; color: var(--color-faint); user-select: none; }
+.line.fold { color: var(--color-faint); }
+.k { color: var(--syn-keyword); } .c { color: var(--syn-comment); } .s { color: var(--syn-string); } .f { color: var(--syn-func); } .t { color: var(--syn-type); } .n { color: var(--syn-number); }
+svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+svg path { fill: none; stroke: var(--color-accent); stroke-width: 1.5; }
+svg circle { fill: var(--color-accent); }
+svg.away path { stroke-dasharray: 4 4; }
+.pop { position: absolute; width: 23.5rem; max-height: 70%; display: flex; flex-direction: column; border: 1px solid var(--color-rule-strong); border-radius: var(--radius-pop); background: var(--color-paper-3); box-shadow: 0 10px 34px rgb(0 0 0 / .45); opacity: var(--see, 1); transition: opacity var(--dur-micro) var(--ease-out); }
+.pop:hover, .pop:focus-within, .pop.drag { opacity: 1; }
+.pop[hidden], svg[hidden] { display: none; }
+.pop header { display: flex; align-items: center; gap: var(--space-xs); padding: 6px 6px 6px 12px; border-bottom: 1px solid var(--color-rule); cursor: grab; touch-action: none; user-select: none; }
+.pop.drag header { cursor: grabbing; }
+.pop header span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-muted); }
+.pop header button { border: 0; background: none; padding: 0 8px; color: var(--color-muted); }
+.pop .body { padding: 10px 12px; overflow: auto; }
+.pop .body p + p, .pop .body pre { margin-top: var(--space-xs); }
+.pop pre { margin: 0; padding: 8px 10px; border-radius: var(--radius-ctl); background: var(--color-paper); font: var(--text-sm)/1.55 var(--font-code); overflow: auto; }
+.pop footer { display: flex; gap: var(--space-xs); padding: 0 12px 10px; }
+.pop footer:empty { display: none; }
+.pop input { width: 100%; padding: 6px 8px; border: 1px solid var(--color-edge); border-radius: var(--radius-ctl); background: var(--color-paper); }
+.ok { color: var(--color-ok); } .wait { color: var(--color-working); }
+.status { display: flex; gap: var(--space-lg); padding: 6px var(--space-md); margin: 0 var(--space-lg) var(--space-md); border: 1px solid var(--color-rule); border-radius: 0 0 var(--radius-pop) var(--radius-pop); background: var(--color-paper-2); color: var(--color-muted); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Supervised work: the answer beside the code</h1>
+  <p>The scope and its parts were agreed in the session. Now the Operator writes part 1 in the editor. Click a line and ask about it, or say that the part is finished. Drag the popup by its top bar: the arrow stays on its line, also when you scroll or when lines move.</p>
+</header>
+<div class="tools">
+  <button id="ask">Ask about this line <kbd>Ctrl+Shift+Y</kbd></button>
+  <button id="finish">Finished <kbd>Ctrl+Enter</kbd></button>
+  <button id="write">Write the missing line</button>
+  <button id="above">Add a line at the top</button>
+  <label>Popup while you do not use it <input id="see" type="range" min="25" max="100" value="100"><output id="seen">100%</output></label>
+</div>
+<div class="room" id="room">
+  <div class="tab"><b>osc.go</b> &nbsp;internal/session/ptyhost</div>
+  <div class="code" id="code"></div>
+  <svg id="arrow" hidden aria-hidden="true"><path/><circle r="3.5"/></svg>
+  <section class="pop" id="pop" role="dialog" aria-label="Answer" hidden>
+    <header><span id="about"></span><button id="close" aria-label="Close">Esc</button></header>
+    <div class="body" id="body" aria-live="polite"></div>
+    <footer id="foot"></footer>
+  </section>
+</div>
+<div class="status"><span>Part 1 of 4: hear the message</span><span id="state">You write</span></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const START = 24;
+const code = `type oscFilter struct {
+	state   oscState
+	buf     []byte // the held OSC string, from ESC ] on
+	onTitle func(string)
+	// onProgram, when set, gets the text of each program status.
+	onProgram func(string)
+	onCommand func(string)
+}
+
+~64
+// finish handles one whole OSC string held in buf.
+func (f *oscFilter) finish(out, terminator []byte) []byte {
+	f.state = ground
+	body := f.buf[2:]
+	cmd, text, _ := bytes.Cut(body, []byte{';'})
+	switch n, err := strconv.Atoi(string(cmd)); {
+	case err == nil && (n == 0 || n == 2):
+		if f.onTitle != nil {
+			f.onTitle(string(text))
+		}
+		return out
+	case err == nil && n == 1:
+		return out // the icon name; nothing shows it
+	case err == nil && n == oscProgram:
+		if f.onProgram != nil {
+			f.onProgram(string(text))
+		}
+		return out
+	case err == nil && n == oscCommand:
+		if f.onCommand != nil {
+			f.onCommand(string(text))
+		}
+	case bytes.IndexByte(body, 0x9c) >= 0:
+		return out // the emulator would cut it at the 0x9C
+	}
+	out = append(out, f.buf...)
+	return append(out, terminator...)
+}`.split("\n").map((text) => ({ text }));
+const find = (text, from = 0) => code.find((l, i) => i >= from && l.text.includes(text));
+let now = find("onProgram func"), pop = null, timer = 0, written = false;
+
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+function paint(text) {
+  const [, before, comment] = /^(.*?)(\/\/.*)?$/.exec(text);
+  return esc(before)
+    .replace(/('[^']*')|\b(type|struct|func|switch|case|return|if|nil)\b|\b(string|byte|oscState|oscFilter)\b|\b(0x9c|\d+)\b|\b(\w+)(?=\()/g,
+      (m, s, k, t, n) => `<span class="${s ? "s" : k ? "k" : t ? "t" : n ? "n" : "f"}">${m}</span>`)
+    + (comment ? `<span class="c">${esc(comment)}</span>` : "");
+}
+function draw() {
+  let n = START;
+  $("code").replaceChildren(...code.map((l) => {
+    const el = document.createElement("div");
+    const fold = /^~(\d+)$/.exec(l.text);
+    el.className = `line${l === now ? " now" : ""}${l.fresh ? " fresh" : ""}${fold ? " fold" : ""}`;
+    el.innerHTML = fold ? `<i>⋯</i><span>${fold[1]} lines</span>` : `<i>${n}</i><span>${paint(l.text) || " "}</span>`;
+    l.n = n;
+    n += fold ? +fold[1] : 1;
+    if (!fold) el.onclick = () => { now = l; draw(); };
+    l.el = el;
+    return el;
+  }));
+  aim();
+}
+
+// place puts a new popup beside its line where the code leaves room, else below it.
+function place() {
+  const room = $("room").getBoundingClientRect(), box = $("pop").getBoundingClientRect(), gap = 34;
+  const at = code.indexOf(pop.line), line = pop.line.el.getBoundingClientRect();
+  const right = Math.max(...code.slice(Math.max(0, at - 1), at + 9).map((l) => l.el.lastChild.getBoundingClientRect().right));
+  const beside = right + gap + box.width < room.right - 12;
+  const top = beside ? line.top - 8 : line.bottom + 14;
+  pop.x = beside ? right - room.left + gap : line.left - room.left + 110;
+  pop.y = Math.min(top - room.top, room.height - box.height - 12);
+}
+// aim moves the popup to its place and draws the arrow to its line, wherever that is now.
+function aim() {
+  if (!pop) return;
+  const el = $("pop"), room = $("room").getBoundingClientRect();
+  el.style.left = `${pop.x}px`;
+  el.style.top = `${pop.y}px`;
+  const box = el.getBoundingClientRect(), text = pop.line.el.lastChild.getBoundingClientRect(), view = $("code").getBoundingClientRect();
+  const want = text.top + text.height / 2, y = Math.min(Math.max(want, view.top + 5), view.bottom - 5);
+  const x = Math.min(text.right + 8, room.right - 12);
+  const side = x < box.left ? box.left : x > box.right ? box.right : null;
+  const from = side === null ? [Math.min(Math.max(x, box.left + 16), box.right - 16), y < box.top ? box.top : box.bottom] : [side, Math.min(Math.max(y, box.top + 16), box.bottom - 16)];
+  const [x1, y1, x2, y2] = [from[0] - room.left, from[1] - room.top, x - room.left, y - room.top];
+  const bend = side === null ? `${x1} ${(y1 + y2) / 2} ${x2} ${(y1 + y2) / 2}` : `${(x1 + x2) / 2} ${y1} ${(x1 + x2) / 2} ${y2}`;
+  const arrow = $("arrow");
+  arrow.querySelector("path").setAttribute("d", `M${x1} ${y1} C${bend} ${x2} ${y2}`);
+  arrow.querySelector("circle").setAttribute("cx", x2);
+  arrow.querySelector("circle").setAttribute("cy", y2);
+  arrow.classList.toggle("away", y !== want);
+  arrow.toggleAttribute("hidden", y === want && x > box.left && x < box.right && y > box.top && y < box.bottom);
+}
+function open(line, about, body, buttons = []) {
+  const stays = pop?.line === line;
+  pop = stays ? pop : { line };
+  $("about").textContent = about;
+  $("body").innerHTML = body;
+  $("foot").replaceChildren(...buttons.map(([name, run]) => Object.assign(document.createElement("button"), { textContent: name, onclick: run })));
+  $("pop").hidden = false;
+  if (!stays) place();
+  aim();
+}
+function shut() {
+  clearTimeout(timer);
+  pop = null;
+  $("pop").hidden = true;
+  $("arrow").setAttribute("hidden", "");
+  $("state").textContent = "You write";
+}
+const later = (ms, run) => { clearTimeout(timer); timer = setTimeout(run, location.hash ? 0 : ms); };
+
+function ask() {
+  const line = now;
+  open(line, `Ask about line ${line.n}`, `<input id="q" aria-label="Your question" placeholder="What do you want to know?">`);
+  $("q").focus({ preventScroll: true });
+  $("q").onkeydown = (ev) => { if (ev.key === "Enter" && ev.target.value.trim()) answer(line, ev.target.value.trim()); };
+}
+function answer(line, question) {
+  $("state").textContent = "The agent reads your question";
+  open(line, `You: ${question}`, `<p class="wait">The agent reads… you can write on.</p>`);
+  later(1200, () => {
+    $("state").textContent = "You write";
+    if (!line.text.includes("onProgram")) return open(line, `You: ${question}`, `<p>In this mockup only the lines with <code>onProgram</code> have an answer.</p>`);
+    const short = `<p><b>It is not a function.</b> It is a field that can hold one. You read it as the line above it: the name first, then the type.</p>`;
+    open(line, `You: ${question}`, short, [["More", () => open(line, `You: ${question}`, short + `<pre>buf       []byte        holds bytes
+onProgram func(string)  holds a function</pre><p>The function itself is in <code>agentstate.go</code>, and <code>host.go</code> puts it here. So this file needs to know nothing about agents.</p>`, [["Ask again", ask]])], ["Ask again", ask]]);
+  });
+}
+function finish() {
+  const at = code.findIndex((l) => l.text.includes("n == oscCommand"));
+  const line = written ? code[at + 4] : code[at + 3];
+  line.el.scrollIntoView({ block: "center" });
+  $("state").textContent = "The agent checks part 1";
+  open(line, "Part 1: finished", `<p class="wait">The agent reads your change and runs the test… you can write on.</p>`);
+  later(1600, () => {
+    $("state").textContent = "You write";
+    if (written) return open(line, "Part 1 is done", `<p><b class="ok">All tests pass.</b> The comments and the commit are made.</p><p><b>Next, part 2:</b> count the quiet time of one shell, and end the shell when it is over.</p>`, [["Go to part 2", shut], ["Show me the structure", shut]]);
+    const short = `<p><b>Your message is heard, but it is also passed on.</b> Compare this case with the one above it.</p>`;
+    open(line, "Part 1: one thing is missing", short, [["More", () => open(line, "Part 1: one thing is missing", short + `<p>A <code>case</code> ends by itself in Go. After yours, Go goes on below the <code>switch</code>, and there the message is added to the output.</p>`, [["Show me the line", write]])]]);
+  });
+}
+function write() {
+  if (written) return;
+  written = true;
+  $("write").disabled = true;
+  code.splice(code.findIndex((l) => l.text.includes("n == oscCommand")) + 4, 0, { text: "\t\treturn out", fresh: true });
+  draw();
+}
+
+$("ask").onclick = ask;
+$("finish").onclick = finish;
+$("write").onclick = write;
+$("above").onclick = () => { code.unshift({ text: "// a new line", fresh: true }); draw(); };
+$("close").onclick = shut;
+$("code").onscroll = aim;
+addEventListener("resize", aim);
+$("see").oninput = (ev) => { $("seen").textContent = `${ev.target.value}%`; document.body.style.setProperty("--see", ev.target.value / 100); };
+addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape") shut();
+  else if (ev.ctrlKey && ev.key === "Enter") finish();
+  else if (ev.ctrlKey && ev.shiftKey && ev.key.toLowerCase() === "y") ask();
+  else return;
+  ev.preventDefault();
+});
+$("pop").firstElementChild.onpointerdown = (ev) => {
+  if (ev.target.closest("button")) return;
+  const bar = ev.currentTarget, el = $("pop"), from = { x: ev.clientX - pop.x, y: ev.clientY - pop.y };
+  bar.setPointerCapture(ev.pointerId);
+  el.classList.add("drag");
+  bar.onpointermove = (move) => {
+    const room = $("room").getBoundingClientRect();
+    pop.x = Math.min(Math.max(move.clientX - from.x, 0), room.width - el.offsetWidth);
+    pop.y = Math.min(Math.max(move.clientY - from.y, 0), room.height - 40);
+    aim();
+  };
+  bar.onpointerup = bar.onpointercancel = () => { bar.onpointermove = null; el.classList.remove("drag"); };
+};
+
+draw();
+// A state by its address, for a picture: #asked, #finished, #done, #moved.
+document.fonts.ready.then(() => {
+  const state = location.hash.slice(1);
+  if (state === "asked") answer(now, "is this a function definition?");
+  if (state === "done") write();
+  if (state === "finished" || state === "done" || state === "moved") finish();
+  if (state === "moved") setTimeout(() => { pop.x = 620; pop.y = 60; $("code").scrollTop = 0; aim(); }, 100);
+});
+</script>
+</body>
+</html>

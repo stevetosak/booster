@@ -121,3 +121,19 @@ _Avoid_: Overview (it had this name before), Notes (the place before it), kanban
 **Overview**:
 The big picture of the work across every Project, as kalfa holds it: what was done (closed Tasks and finished Plans), what is under way (open Tasks and Plans) and what comes next (next steps, Plans not begun, deferred items). Who works and who waits is in the Agents tree.
 _Avoid_: Board (its old name), dashboard
+
+**Supervised work**:
+Work whose code the Operator writes themselves, with an Agent session that helps, because they do not know its topic yet; a topic that they know goes to the autonomous way, where an agent does the work alone.
+_Avoid_: pair programming, learning mode, tutorial
+
+**Part**:
+One piece of a supervised work, agreed in the session before any code: an intent, a place in the code and who writes it, the Operator or the agent.
+_Avoid_: step (of a Plan), stub, Section (of a kalfa Task)
+
+**Intent**:
+One sentence in plain words on what a piece of code is for, said before the code is written.
+_Avoid_: comment, summary (which describe code that is there)
+
+**Answer popup**:
+The small window beside a line of code with what the agent says about it, tied to the line by an arrow; it comes only after the Operator asked or said that a part is finished.
+_Avoid_: tooltip, hover (the language server's), comment
