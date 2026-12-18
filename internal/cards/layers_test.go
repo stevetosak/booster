@@ -472,7 +472,7 @@ func TestAChangeFromOutside(t *testing.T) {
 
 	// One that changes between the look and the write.
 	once := true
-	err := s.change(func(st *state) error {
+	err := s.change(Operator, func(st *state) error {
 		if once {
 			once = false
 			doc["id"], doc["title"] = c.ID, "Changed in the same moment"

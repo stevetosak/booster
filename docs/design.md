@@ -824,9 +824,10 @@ it shows as the part, and nothing is taken away for it.
 Inbox piles up when nobody tidies it, so the core does: five minutes after the
 last new note it has an agent **sort** what came in since the last time. The
 sort puts each new card in a topic, the ones that exist first, gives it a title,
-a goal and a Done when, sets it to Later where its words or the Project's Plan
-say so, and marks it when it repeats another card or is built already. It starts
-no work and closes nothing; a mark waits for the Operator.
+a goal and a Done when, and marks it when it repeats another card or is built
+already. It starts no work, closes nothing and puts nothing off: a card that its
+words or the Project's Plan set to a later time stays in Inbox, since Later is
+the Operator's word. A mark waits for the Operator.
 
 It is one headless run of Claude Code on the Operator's subscription, with what
 Ask about code has in common with it in `internal/headless`: read-only tools, no
@@ -952,6 +953,44 @@ left them. The next start of the newer one takes from it only what is new: what 
 changed on a card that is here already does not come over, since its state can be the
 older one. Rejected: to write the old files too, which would have two places with the
 last word.
+
+**Cards that kalfa keeps as Notes.** kalfa is the one source of the work data, and
+booster a consumer. A home of kalfa whose form is 2 has no card files of booster's: it
+has Notes, which the deferred items and the words of other tools are too. `kalfa notes
+--json` tells the form of each place, and the form alone decides, per home: with 1 all
+of the above holds as it is, and with 2 booster runs only `kalfa planner note list` and
+`note apply`. The two homes can differ, and one can change while booster runs, by
+`kalfa planner note migrate` and its way back.
+
+- A card and its Note are the same thing under one id (`internal/cards/noteform.go`).
+  What only the Board knows of it stands in the Note's block `booster`, with a number
+  of its own form. The rules on what may lie where hold as before; what they leave out
+  and what an agent got stay on the machine under the card's id, so a card that was
+  given before the move is not given again after it.
+- A change names the version that it was made on and sends only the fields that it
+  touches. When somebody was faster, it is made anew on the Note as it is then.
+- A change of the Operator shows at once and goes to `cards-waiting.json` before kalfa
+  gets it. It stays there until kalfa has answered, over a restart too, so a kalfa that
+  fails or hangs costs no word; the window says what waits. A new card has its id from
+  the start, so a write that was made and never answered makes no second Note. What
+  kalfa refuses goes back to the Operator, and the card is as it was. An agent's change
+  does not wait: it fails, and the agent can ask again.
+- booster says `--operator` only for what the Operator did in the window, never for the
+  sort or for an agent that runs `booster card`.
+- A change of a file in the folder is only the sign to ask kalfa for the list again, and
+  the list costs one run of kalfa, so nothing polls it.
+- What only kalfa writes shows too: a Note with no words of the Operator's by its title
+  and text, one of no Project, and one that was dropped or done elsewhere in Done.
+  Later is kalfa's state deferred, with the condition that it waits for.
+- A topic that would follow its cards to the Shared home waits for a click there, which
+  shows its name and what it is about, since the text goes to the other machines.
+
+kalfa has its commands in modules now (`kalfa agents worker`), and an older one knows
+only the short names (`kalfa worker`). booster says the new name, takes the old one when
+kalfa does not know it, and keeps what it learnt until that program changes. A prompt and
+the window name each command as the kalfa here knows it. Rejected: to read or write the
+files of the Notes, whose form is kalfa's, and to keep a copy of the cards, which would
+be a second place with the last word.
 
 Rejected also: a sync of booster's own (a second remote, key and boundary); the rule
 on words for the Shared folders alone, which comes too late when a Project becomes

@@ -90,8 +90,8 @@ func TestSortFillsWhatIsEmpty(t *testing.T) {
 	refused := sorted(t, s, Sorting{At: s.now(), About: map[string]string{"Mail": "other words", "Nowhere": "x"}, Cards: []Found{
 		{Card: raw.ID, Title: " The date\nin the mail ", Goal: "It is right", DoneWhen: "A guest sees it", Topic: "mail"},
 		{Card: second.ID, Title: "The pier in the mail", Topic: "Mail"},
-		{Card: named.ID, Title: "An agent's title", Goal: "It rings", Later: true},
-		{Card: placed.ID, Title: "Alone", Topic: "Mail", Later: true},
+		{Card: named.ID, Title: "An agent's title", Goal: "It rings"},
+		{Card: placed.ID, Title: "Alone", Topic: "Mail"},
 	}})
 	if len(refused) != 0 || changes != 1 {
 		t.Errorf("refused %v, in %d changes", refused, changes)
@@ -99,7 +99,7 @@ func TestSortFillsWhatIsEmpty(t *testing.T) {
 	if c := must(t)(s.Get(raw.ID)); c.Title != "The date in the mail" || c.Goal != "It is right" || c.DoneWhen != "A guest sees it" || c.Topic != mail.ID || c.Column != Inbox || len(c.Yours) != 0 || c.Notes[0].Text != "mail says the wrong date" {
 		t.Errorf("a raw card: %+v", c)
 	}
-	if c := must(t)(s.Get(named.ID)); c.Title != "My own title" || c.Goal != "It rings" || !c.Later {
+	if c := must(t)(s.Get(named.ID)); c.Title != "My own title" || c.Goal != "It rings" || c.Later {
 		t.Errorf("a card with a title of the Operator's: %+v", c)
 	}
 	if c := must(t)(s.Get(placed.ID)); c.Title != "Alone" || c.Topic != "" || c.Later {
@@ -110,7 +110,7 @@ func TestSortFillsWhatIsEmpty(t *testing.T) {
 	}
 
 	// The same cards again: what they have stays.
-	sorted(t, s, Sorting{At: s.now(), Cards: []Found{{Card: raw.ID, Title: "Other", Goal: "Other", DoneWhen: "Other", Topic: "Other", Later: true}, {Card: second.ID, Topic: "Other"}}})
+	sorted(t, s, Sorting{At: s.now(), Cards: []Found{{Card: raw.ID, Title: "Other", Goal: "Other", DoneWhen: "Other", Topic: "Other"}, {Card: second.ID, Topic: "Other"}}})
 	if c := must(t)(s.Get(raw.ID)); c.Title != "The date in the mail" || c.Goal != "It is right" || c.Topic != mail.ID || c.Later {
 		t.Errorf("after a second sort: %+v", c)
 	}
@@ -130,7 +130,7 @@ func TestSortRefusesOneByOne(t *testing.T) {
 		{Card: "nope", Title: "x"},
 		{Card: gone.ID, Title: "x"},
 		{Card: ready.ID, Title: "x", Mark: &Mark{Kind: Built, Reason: "r", Proof: "p"}},
-		{Card: begun.ID, Title: "x", Topic: "x", Later: true},
+		{Card: begun.ID, Title: "x", Topic: "x"},
 		{Card: a.ID, Title: "A", Mark: &Mark{Kind: Duplicate, Of: "nope", Reason: "r"}},
 		{Card: b.ID, Title: "B", Mark: &Mark{Kind: Built, Reason: "it does", Proof: "PR #4"}},
 	}})
@@ -198,10 +198,10 @@ func TestANewTopicNeedsTwoCards(t *testing.T) {
 		t.Errorf("the topics: %+v", s.Topics())
 	}
 
-	// A card that goes to Later or is marked does not show in its topic.
+	// A card that is marked does not show in its topic.
 	x, y := add(t, s, "x"), add(t, s, "y")
-	sorted(t, s, Sorting{At: s.now(), Cards: []Found{{Card: x.ID, Topic: "Boats"}, {Card: y.ID, Topic: "Boats", Later: true}}})
-	if got := topicNames(s); !slices.Equal(got, []string{"Mail", "Fog"}) || !must(t)(s.Get(y.ID)).Later {
+	sorted(t, s, Sorting{At: s.now(), Cards: []Found{{Card: x.ID, Topic: "Boats"}, {Card: y.ID, Topic: "Boats", Mark: &Mark{Kind: Built, Reason: "it is there", Proof: "a1b2c3"}}}})
+	if got := topicNames(s); !slices.Equal(got, []string{"Mail", "Fog"}) {
 		t.Errorf("the topics: %v", got)
 	}
 }

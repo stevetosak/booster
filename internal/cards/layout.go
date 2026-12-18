@@ -14,6 +14,9 @@ type Folder struct {
 	Key string `json:"key,omitempty"`
 	// Shared says that the other machines of the Operator get the folder too.
 	Shared bool `json:"shared,omitempty"`
+	// Personal says that it is kalfa's place for what is true everywhere. What lies
+	// there is of no Project and stays there until the Operator gives it one.
+	Personal bool `json:"personal,omitempty"`
 }
 
 // Home says where the cards of one Project lie.
@@ -34,6 +37,10 @@ type Layout struct {
 	Rest Folder `json:"rest"`
 	// Behind are the folders that a Project has left and that still hold cards.
 	Behind []Folder `json:"behind,omitempty"`
+	// Personal are kalfa's places for what is true everywhere, and Forms says in which
+	// homes the cards are kalfa's Notes. Both are as kalfa said last.
+	Personal []Folder `json:"personal,omitempty"`
+	Forms    Forms    `json:"forms,omitzero"`
 }
 
 // Answer is what a Places says.
@@ -93,6 +100,7 @@ func (l Layout) remembers(before Layout) Layout {
 			}
 		}
 	}
+	l.Personal, l.Forms = before.Personal, before.Forms
 	// A key that has a name here needs no home of its own.
 	l.Homes = slices.DeleteFunc(l.Homes, func(h Home) bool {
 		return h.Project == h.Key && slices.ContainsFunc(l.Homes, func(o Home) bool { return o.Key == h.Key && o.Project != h.Project })
@@ -143,7 +151,7 @@ func (w where) kin(a, b string) bool {
 
 // folders are those that hold cards, each once.
 func (w where) folders() []Folder {
-	list := append([]Folder{w.own, w.Rest}, w.Behind...)
+	list := slices.Concat([]Folder{w.own, w.Rest}, w.Behind, w.Personal)
 	for _, h := range w.Homes {
 		list = append(list, h.Folder)
 	}

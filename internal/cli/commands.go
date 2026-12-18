@@ -132,6 +132,9 @@ func runCore(e env, args []string) error {
 		sorts.Changed()
 		gives.Wake()
 	})
+	if *cardPlaces {
+		kept.UseNotes(kalfaCLI)
+	}
 	recents, err := recent.Open(filepath.Join(state, "recent.json"))
 	if err != nil {
 		return err
@@ -208,7 +211,7 @@ func runCore(e env, args []string) error {
 		Activity: did,
 		Past:     ended,
 	})
-	deck := cardwork.New(kept, cardwork.Sources{Sessions: live, Projects: projects.Overview, Tasks: tasks.Tasks})
+	deck := cardwork.New(kept, cardwork.Sources{Sessions: live, Projects: projects.Overview, Tasks: tasks.Tasks, Spell: kalfaCLI.Spell})
 	feeds = feed.New(feed.Sources{Sessions: live, Finished: did.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }})
 	names = naming.New(naming.Options{
 		Sessions:  live,

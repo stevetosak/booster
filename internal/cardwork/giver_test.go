@@ -639,7 +639,7 @@ func TestThePromptOfEachForm(t *testing.T) {
 		return d.startPrompt(c)
 	}
 	raw := d.ready("harbor", "two lines\nof words")
-	has("raw", textOf(raw), []string{"    two lines\n    of words", "no goal and no Done when", "kalfa worker"}, []string{"Title:", "Plan page"})
+	has("raw", textOf(raw), []string{"    two lines\n    of words", "no goal and no Done when", "kalfa agents worker"}, []string{"Title:", "Plan page"})
 	if _, err := d.Shape(raw, cards.Shape{Title: new("The gate"), Goal: new("It opens")}); err != nil {
 		t.Fatal(err)
 	}
@@ -655,9 +655,9 @@ func TestThePromptOfEachForm(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		wants, nots := []string{"The Operator made it of 2 cards", "of words", "more words", "kalfa worker"}, []string{"Plan page"}
+		wants, nots := []string{"The Operator made it of 2 cards", "of words", "more words", "kalfa agents worker"}, []string{"Plan page"}
 		if plan {
-			wants, nots = []string{"Its work is one Plan. The Operator made it of 2 cards", "more words", "kalfa orchestrator --plan", "what the words above ask for as its steps"}, nil
+			wants, nots = []string{"Its work is one Plan. The Operator made it of 2 cards", "more words", "kalfa agents orchestrator --plan", "what the words above ask for as its steps"}, nil
 		}
 		has(fmt.Sprintf("merged, a Plan %v", plan), textOf(m.ID), wants, nots)
 		if _, err := d.Split(m.ID, ""); err != nil {

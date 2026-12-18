@@ -98,7 +98,7 @@ func waitingLines(v overview.View, now time.Time) []string {
 	add("folders", v.Folders)
 	for _, t := range v.Agents.Threads {
 		if t.Waits == kalfa.WaitsOperator {
-			lines = append(lines, fmt.Sprintf("thread  %s %s → %s (hop %d): %s", t.ID, t.From.Agent, t.To, t.Hops, releaseCommand(t)))
+			lines = append(lines, fmt.Sprintf("thread  %s %s → %s (hop %d): %s", t.ID, t.From.Agent, t.To, t.Hops, t.Release))
 		}
 	}
 	return lines
@@ -129,17 +129,13 @@ func agentLines(a overview.Agents, now time.Time) []string {
 	for _, t := range threads {
 		head := fmt.Sprintf("thread    %s %s → %s ", t.ID, t.From.Agent, t.To)
 		if t.Waits == kalfa.WaitsOperator {
-			lines = append(lines, head+fmt.Sprintf("waits for you (hop %d, %s): %s", t.Hops, releaseCommand(t), clip(t.Summary)))
+			lines = append(lines, head+fmt.Sprintf("waits for you (hop %d, %s): %s", t.Hops, t.Release, clip(t.Summary)))
 			continue
 		}
 		lines = append(lines, head+fmt.Sprintf("%s, %s %s %s ago: %s", t.Status, t.Last.By, t.Last.Verb, age(now.Sub(t.Last.At)), clip(t.Summary)))
 	}
 	return append(lines, faultLines(a.Reading)...)
 }
-
-// releaseCommand is how the Operator lets a thread that waits past its
-// chain's hops go on.
-func releaseCommand(t kalfa.Request) string { return "kalfa request release " + t.ID }
 
 func btoi(b bool) int {
 	if b {

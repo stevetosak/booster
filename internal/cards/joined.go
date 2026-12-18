@@ -91,6 +91,21 @@ func notesOf(list []Card) []Note {
 	return out
 }
 
+// bodiesOf are the texts that no note has: of each card its body, and of one without
+// a note its title too.
+func bodiesOf(list []Card) string {
+	var out []string
+	for _, c := range list {
+		if len(c.Notes) == 0 && c.Title != "" {
+			out = append(out, c.Title)
+		}
+		if c.Body != "" {
+			out = append(out, c.Body)
+		}
+	}
+	return strings.Join(out, "\n\n")
+}
+
 // takeOff takes cards off the Board, in that order, to become part of another.
 func (s *state) takeOff(ids []string) []Card {
 	out := make([]Card, 0, len(ids))
@@ -130,6 +145,9 @@ func (s *state) merge(ids []string, asPlan bool, now time.Time) (string, error) 
 		ID: s.newID(), Project: first.Project, Column: Inbox, Topic: first.Topic, Later: first.Later, Notes: notesOf(parts),
 		Joined: &Joined{How: ByMerge, Plan: asPlan, At: now, Cards: parts},
 	}
+	if c.Body = bodiesOf(parts); len(c.Notes) == 0 { // no words of the Operator's: it has the first one's title
+		c.Title = first.Title
+	}
 	give(&c.Yours, PartPlace, slices.Contains(first.Yours, PartPlace))
 	s.add(c)
 	s.moveWaits(ids, c.ID)
@@ -155,7 +173,7 @@ func (s *state) topicToReady(id, before string, now time.Time) (string, error) {
 	}
 	parts := s.takeOff(ids)
 	c := Card{
-		ID: s.newID(), Project: mostIn(parts), Column: Ready, Approved: &now, ReadyOn: s.machine, Title: t.Name, Topic: id, Notes: notesOf(parts),
+		ID: s.newID(), Project: mostIn(parts), Column: Ready, Approved: &now, ReadyOn: s.machine, Title: t.Name, Topic: id, Notes: notesOf(parts), Body: bodiesOf(parts),
 		Joined: &Joined{How: ByTopic, Plan: true, At: now, Cards: parts},
 	}
 	give(&c.Yours, PartTitle, slices.Contains(t.Yours, PartName))

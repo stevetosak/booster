@@ -2,7 +2,7 @@ import { Archive, ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { aboutColumn, archiveGroup, archiveShelves, doneGroups, inboxGroups, inColumn, isFiltered, isOpen, projectsOf, rowKey, shelfGroup, topicGroup, type BoardState, type CardGroup } from "./board";
 import { fitting } from "./boardNav";
-import { cardAge, columns, sessionOf } from "./cards";
+import { cardAge, columns, projectName, sessionOf } from "./cards";
 import { CardTile, Marks, tileProps, type TileOf } from "./CardTile";
 import type { Card, Column } from "./core";
 import { keyOf } from "./keys";
@@ -267,7 +267,7 @@ function ArchiveList({ of }: { of: BoardOf }) {
   return (
     <div className="board-shelves">
       {shelves.map((s) => (
-        <Fold key={s.project} id={shelfGroup(s.project)} kind="shelf" name={s.project} mark={<ProjectMark project={s.project} named />} count={String(s.count)} of={of} open={narrowed || state.shelf === s.project}>
+        <Fold key={s.project} id={shelfGroup(s.project)} kind="shelf" name={projectName(s.project)} mark={<ProjectMark project={s.project} named />} count={String(s.count)} of={of} open={narrowed || state.shelf === s.project}>
           {s.topics.map((t) => (
             <div key={t.name} className="board-in" role="list" aria-label={t.name}>
               <h4 role="presentation">{t.name}</h4>

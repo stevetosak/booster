@@ -183,6 +183,7 @@ func fakeKalfa(t *testing.T, dir string) string {
 	path := filepath.Join(dir, "kalfa")
 	script := `#!/bin/sh
 here=$(dirname "$0")
+case "$1" in planner | agents) echo "kalfa: unknown command '$1'" >&2; exit 2 ;; esac
 printf . >> "$here/kalfa-runs"
 said="$here/kalfa-$1-$2.json"
 [ -f "$said" ] && exec cat "$said"

@@ -309,7 +309,7 @@ test("a Task with its last Section", () => {
 test("a thread's status and whose move it is", () => {
   expect(threadText(thread("r"), now)).toEqual({ status: "taken", last: "infra took it 40 min ago; infra's move" });
   expect(threadText(thread("r", { status: "question", hops: 2, last: { verb: "ask", by: "infra", at: "2026-12-12T10:59:50Z" } }), now)).toEqual({ status: "question, hop 2", last: "infra asked back; work's move" });
-  expect(threadText(thread("r", { waits: "operator", hops: 4 }), now)).toEqual({ status: "waits for you, hop 4", last: "kalfa request release r" });
+  expect(threadText(thread("r", { waits: "operator", release: "kalfa request release r", hops: 4 }), now)).toEqual({ status: "waits for you, hop 4", last: "kalfa request release r" });
 });
 
 test("the foot names three repositories and counts the rest, but never only one", () => {

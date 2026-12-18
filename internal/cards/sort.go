@@ -46,7 +46,6 @@ type Found struct {
 	Goal     string
 	DoneWhen string
 	Topic    string // its name
-	Later    bool
 	Mark     *Mark
 }
 
@@ -172,7 +171,7 @@ func (c Card) since() time.Time {
 // it read the cards. What is refused of it leaves its card as it was and does
 // not stop the rest.
 func (s *Store) Sort(so Sorting) (refused []error, err error) {
-	err = s.change(func(st *state) error {
+	err = s.change(Agent, func(st *state) error {
 		refused = nil
 		before := st.clone()
 		each := func(edit func(*state) error) {
@@ -249,9 +248,6 @@ func (s *state) sortCard(f Found) error {
 	sh := Shape{Title: ifEmpty(c.Title, f.Title), Goal: ifEmpty(c.Goal, f.Goal), DoneWhen: ifEmpty(c.DoneWhen, f.DoneWhen)}
 	if c.Alone() {
 		sh.TopicName = ifEmpty("", f.Topic)
-		if f.Later {
-			sh.Later = &f.Later
-		}
 	}
 	return s.shape(c, sh)
 }

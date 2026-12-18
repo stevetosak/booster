@@ -313,7 +313,7 @@ func (g *Giver) give(ctx context.Context) {
 	broken := map[string]trouble{} // by the Agent, so that each is tried once in a look
 	sessions := g.src.Sessions()
 	for _, c := range list {
-		if c.Column != cards.Ready || c.Closed != nil || c.Task != nil || c.Approved == nil || !starts.Here(c) {
+		if c.Column != cards.Ready || c.Closed != nil || c.Task != nil || c.Approved == nil || !starts.Here(c) || starts.Waiting[c.ID] {
 			continue
 		}
 		if _, waits := starts.WaitsOn(c.ID); waits {

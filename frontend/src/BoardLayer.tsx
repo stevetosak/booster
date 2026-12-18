@@ -181,6 +181,17 @@ function BoardDialog({ board, projects, dialog, onDismiss }: { board: BoardWays;
             ))}
             {source.problems.length === 0 && <li>Nothing is wrong now.</li>}
           </ul>
+          {source.topics.filter((t) => t.mayGo).map((t) => (
+            <div key={t.id} className="board-go">
+              <p>
+                <b>{t.name}</b>
+                {t.about && `: ${t.about}`}
+              </p>
+              <button className="btn" type="button" onClick={() => board.letTopicGo(t)}>
+                Let these words go to your other machines
+              </button>
+            </div>
+          ))}
         </Anchored>
       );
     default:

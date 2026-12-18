@@ -109,7 +109,7 @@ const (
 	LayerPersonal Layer = "personal"
 )
 
-// Agent is one kalfa Agent of the registry (kalfa agent list).
+// Agent is one kalfa Agent of the registry (kalfa agents list).
 type Agent struct {
 	Name string `json:"name"`
 	// Store is the project key of the Agent's own repository, where its main
@@ -127,7 +127,7 @@ type HostSession struct {
 	ID   string `json:"id"`
 }
 
-// Request is one request thread between two Agents (kalfa request list).
+// Request is one request thread between two Agents (kalfa agents request list).
 type Request struct {
 	ID      string `json:"id"`
 	Summary string `json:"summary"`
@@ -138,9 +138,12 @@ type Request struct {
 	To     string `json:"to"`
 	Status string `json:"status"` // open, taken, question or answered while it lives, then done or dropped
 	// Hops is its place in its chain of requests, 1 for the first.
-	Hops  int          `json:"hops"`
-	Waits string       `json:"waits,omitempty"` // WaitsOperator while the Operator must release it
-	Taker *HostSession `json:"taker,omitempty"` // the session that took it
+	Hops  int    `json:"hops"`
+	Waits string `json:"waits,omitempty"` // WaitsOperator while the Operator must release it
+	// Release is the command by which they do, on a thread that waits for it. booster
+	// fills it in, by the name that this kalfa has for it.
+	Release string       `json:"release,omitempty"`
+	Taker   *HostSession `json:"taker,omitempty"` // the session that took it
 	// Sessions are the request sessions kalfa started for the thread, the
 	// last one of each side.
 	Sessions *struct {

@@ -38,6 +38,8 @@ type (
 		Title       string       `json:"title,omitempty"`
 		Goal        string       `json:"goal,omitempty"`
 		DoneWhen    string       `json:"doneWhen,omitempty"`
+		Body        string       `json:"body,omitempty"`
+		Condition   string       `json:"condition,omitempty"`
 		Topic       string       `json:"topic,omitempty"` // its id
 		Later       bool         `json:"later,omitempty"`
 		Mark        *markDoc     `json:"mark,omitempty"`
@@ -48,6 +50,7 @@ type (
 		Closed      *closedDoc   `json:"closed,omitempty"`
 		Joined      *joinedDoc   `json:"joined,omitempty"`
 		Local       bool         `json:"local,omitempty"`
+		Made        time.Time    `json:"made,omitzero"`
 	}
 	noteDoc struct {
 		Text    string    `json:"text"`
@@ -165,7 +168,7 @@ func (w where) cardForm(c Card, p Folder, left map[string]aside) cardDoc {
 	doc := cardDoc{
 		ID: c.ID, Machine: c.Machine, Column: c.Column, Rank: c.Rank, Approved: c.Approved, ReadyOn: c.ReadyOn,
 		Notes: make([]noteDoc, len(c.Notes)), Title: c.Title, Goal: c.Goal, DoneWhen: c.DoneWhen,
-		Topic: c.Topic, Later: c.Later, Yours: c.Yours, Local: c.Local,
+		Topic: c.Topic, Later: c.Later, Yours: c.Yours, Local: c.Local, Body: c.Body, Condition: c.Condition, Made: c.Added,
 	}
 	for i, n := range c.Notes {
 		doc.Notes[i] = noteDoc{Text: n.Text, Written: n.Written, Context: n.Context}
@@ -291,6 +294,7 @@ func (w where) cardOf(doc cardDoc, project string, left map[string]aside) Card {
 		ID: doc.ID, Project: project, Machine: doc.Machine, Column: doc.Column, Rank: doc.Rank, Approved: doc.Approved, ReadyOn: doc.ReadyOn,
 		Notes: make([]Note, len(doc.Notes)), Title: doc.Title, Goal: doc.Goal, DoneWhen: doc.DoneWhen,
 		Topic: doc.Topic, Later: doc.Later, Yours: slices.Clone(doc.Yours), PullRequest: doc.PullRequest, Unasked: own.Unasked, Local: doc.Local,
+		Body: doc.Body, Condition: doc.Condition, Added: doc.Made,
 	}
 	for i, n := range doc.Notes {
 		c.Notes[i] = Note{Text: n.Text, Written: n.Written, Context: n.Context}

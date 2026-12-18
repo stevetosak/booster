@@ -1,6 +1,6 @@
 import { Check, Combine, Copy, Inbox, ListChecks, PackageCheck, SendHorizontal, SquareTerminal } from "lucide-react";
 import { memo, type ReactNode } from "react";
-import { cardAge, closedVerdict, doingOf, endText, isRaw, markText, movedAt, nameOf, newestNote, oneLine, sessionOf, startStuck, startText, verdictText, type Doing } from "./cards";
+import { cardAge, closedVerdict, doingOf, endText, isRaw, markText, movedAt, nameOf, newestNote, oneLine, projectName, sessionOf, startStuck, startText, verdictText, type Doing } from "./cards";
 import type { Card, Session } from "./core";
 import { isPlan, isTopic, joinedText, partsOf, progressText, projectsIn } from "./joined";
 import { Meter } from "./Meter";
@@ -72,7 +72,7 @@ export const CardTile = memo(function CardTile(p: Props) {
       data-card={card.id}
       role="listitem"
       tabIndex={tab ? 0 : -1}
-      aria-label={[`${card.project}: ${nameOf(card)}`, joinedText(card), progressText(card), p.aside, age, picked && "picked"].filter(Boolean).join(", ")}
+      aria-label={[`${projectName(card.project)}: ${nameOf(card)}`, joinedText(card), progressText(card), p.aside, age, picked && "picked"].filter(Boolean).join(", ")}
       aria-haspopup="dialog"
     >
       {bodies[card.column](p, raw)}

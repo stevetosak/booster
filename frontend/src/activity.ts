@@ -59,7 +59,7 @@ export function activityOf(tree: AgentsTree | null, agent: string | undefined, m
       const on = t.session && byId.has(t.session) ? t.session : own?.main;
       return {
         key: `held ${t.id}`, kind: "waiting", time: clockOf(t.last.at, now), who: t.from.agent, words: `waits for your release to ask ${t.to}:`, what: t.summary,
-        more: `kalfa request release ${t.id}`, session: on,
+        more: t.release, session: on,
       };
     });
   const events = (agent === undefined ? tree?.activity : own?.activity) ?? [];

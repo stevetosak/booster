@@ -25,7 +25,7 @@ func (s *Store) Send(ids []string, deliver func([]Card) (Session, error)) ([]Car
 	for i := range list {
 		list[i].close(sent)
 	}
-	return list, s.change(func(st *state) error {
+	return list, s.change(Operator, func(st *state) error {
 		for _, id := range ids {
 			// One that was deleted while it went out stays so; the agent has it.
 			if i := indexOf(st.board, id); i >= 0 {
@@ -66,6 +66,9 @@ func (s *Store) toSend(ids []string) ([]Card, error) {
 // so that no agent reads a first prompt as an option, a file or one of its
 // commands.
 func Prompt(list ...Card) string {
+	if len(list) == 1 && len(list[0].Notes) == 0 {
+		return "A card of booster's Board, written with kalfa:\n\n" + list[0].words()
+	}
 	if len(list) == 1 {
 		return "The Operator's note, written in booster" + list[0].whileShowing(" ") + ":\n\n" + list[0].words()
 	}
@@ -89,8 +92,11 @@ func (c Card) whileShowing(joint string) string {
 // card where it has them.
 func (c Card) words() string {
 	text := c.text()
+	if len(c.Notes) == 0 {
+		text = c.Title
+	}
 	var says []string
-	for _, f := range []struct{ name, value string }{{"Title", c.Title}, {"Goal", c.Goal}, {"Done when", c.DoneWhen}} {
+	for _, f := range []struct{ name, value string }{{"Title", c.Title}, {"Goal", c.Goal}, {"Done when", c.DoneWhen}, {"Text", c.Body}, {"Not before", c.Condition}} {
 		if f.value != "" && f.value != text { // a card can be a title alone
 			says = append(says, f.name+": "+f.value)
 		}
