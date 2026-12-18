@@ -8,6 +8,8 @@ import (
 // oscProgram is the Program Status Protocol's OSC.
 const oscProgram = 7501
 
+// oscCommand is the OSC of the marks that a shell sets around a command, as
+// iTerm2 and VS Code read them: "C" when it starts, "D" when it finished.
 const oscCommand = 133
 
 // maxOSC bounds a held OSC string; a longer one passes through unread.
@@ -28,6 +30,7 @@ type oscFilter struct {
 	onTitle func(string)
 	// onProgram, when set, gets the text of each program status.
 	onProgram func(string)
+	// onCommand, when set, gets the text of each command mark.
 	onCommand func(string)
 }
 
