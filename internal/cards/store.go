@@ -66,6 +66,7 @@ func New(dir string, places Places, onChange func()) *Store {
 		onChange = func() {}
 	}
 	s := &Store{places: places, onChange: onChange, now: time.Now, wake: make(chan struct{}, 1), disk: newDisk(dir)}
+	s.disk.now = func() time.Time { return s.now() }
 	s.known.where = where{own: s.disk.own()}
 	s.state = s.known
 	return s
@@ -154,7 +155,7 @@ func (s *Store) Run(ctx context.Context) {
 func (s *Store) again() <-chan time.Time {
 	s.writing.Lock()
 	defer s.writing.Unlock()
-	if s.disk.kalfa.failed == nil {
+	if s.disk.kalfa.failed == nil && !s.disk.kalfa.unsent() {
 		return nil
 	}
 	return time.After(max(s.disk.kalfa.again.Sub(s.clock()), 0))
@@ -685,9 +686,8 @@ func (s *Store) settled(c change) (now state, gone map[string]Card, err error) {
 	ask := false
 	how := saving{by: c.by, quiet: c.quiet || c.edit == nil}
 	for range tries {
-		how.now = s.clock()
 		asked := s.look(ask, c.all)
-		if c.edit == nil && s.disk.sendWaiting(s.known.where, how.now) {
+		if c.edit == nil && s.disk.sendWaiting(s.known.where) {
 			s.read(s.known.where)
 		}
 		base, next := &s.known, s.known.clone()
@@ -738,7 +738,7 @@ func (s *Store) look(ask, all bool) (asked bool) {
 		s.disk.look(w)
 	}
 	// What booster did not write itself can be a sign that a home has another form now.
-	w, isNews := s.disk.lookNotes(w, all || changed || asked, s.clock())
+	w, isNews := s.disk.lookNotes(w, all || changed || asked)
 	if isNews {
 		s.disk.look(w)
 		changed = true

@@ -42,6 +42,7 @@ type disk struct {
 	kept   []byte // here, as its file has it
 	starts Starts
 	kalfa  inKalfa
+	now    func() time.Time
 }
 
 type (
@@ -89,7 +90,7 @@ var (
 )
 
 func newDisk(dir string) disk {
-	return disk{dir: dir, put: jsonfile.PutBytesDurable, files: map[string]*file{}, closed: map[string]error{}}
+	return disk{dir: dir, put: jsonfile.PutBytesDurable, files: map[string]*file{}, closed: map[string]error{}, now: time.Now}
 }
 
 func (d *disk) path(name string) string { return filepath.Join(d.dir, name) }
@@ -394,7 +395,6 @@ type saving struct {
 	// quiet says that the change is of what this machine keeps alone, so that no Note is
 	// written for it.
 	quiet bool
-	now   time.Time
 	// shown runs when what the Operator changed is safe in the state folder, before
 	// kalfa has it.
 	shown func()
@@ -446,7 +446,7 @@ func (d *disk) save(base, next *state, how saving) error {
 	if err := d.putNotes(notes, next.where, how); err != nil {
 		return err
 	}
-	d.putOwn(own, next.where, how.now)
+	d.putOwn(own, next.where)
 	if err := d.sweep(base, next, all, notes); err != nil {
 		return err
 	}

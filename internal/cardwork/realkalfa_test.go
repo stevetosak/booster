@@ -46,7 +46,7 @@ func newRealHome(t *testing.T, env string) *realHome {
 	if err := os.Chmod(filepath.Join(h.dir, "kalfa"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	h.write("config/kalfa/config.yaml", "schema: 1\nmachine: laptop\nsync-list: [github.com/pier/harbor, github.com/pier/beacon]\n")
+	h.write("config/kalfa/config.yaml", "schema: 1\nmodules: [plans, requests]\nmachine: laptop\nsync-list: [github.com/pier/harbor, github.com/pier/beacon]\n")
 	h.client = &kalfa.Client{Command: filepath.Join(h.dir, "kalfa"), Env: []string{
 		"PATH=" + os.Getenv("PATH"), "HOME=" + h.dir, "XDG_CONFIG_HOME=" + h.dir + "/config", "XDG_DATA_HOME=" + h.dir + "/data",
 		"XDG_STATE_HOME=" + h.dir + "/state", "XDG_CACHE_HOME=" + h.dir + "/cache", "GIT_CONFIG_NOSYSTEM=1",
@@ -86,29 +86,32 @@ func (h *realHome) write(name, text string) {
 	}
 }
 
-// kalfa runs a command as a person does it outside booster.
-func (h *realHome) kalfa(stdin string, args ...string) string {
+// kalfa runs a command as a person does it, in a Project or with "" outside all.
+func (h *realHome) kalfa(dir, stdin string, args ...string) {
 	h.t.Helper()
 	cmd := exec.Command(h.client.Command, args...)
-	cmd.Dir, cmd.Env, cmd.Stdin = "/", h.client.Env, strings.NewReader(stdin)
-	out, err := cmd.Output()
-	if err != nil {
-		var ended *exec.ExitError
-		errors.As(err, &ended)
-		h.t.Fatalf("kalfa %v: %v\n%s", args, err, ended.Stderr)
+	if dir = filepath.Join(h.dir, "src", dir); dir == filepath.Join(h.dir, "src") {
+		dir = "/"
 	}
-	return string(out)
+	cmd.Dir, cmd.Env, cmd.Stdin = dir, h.client.Env, strings.NewReader(stdin)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		h.t.Fatalf("kalfa %v: %v\n%s", args, err, out)
+	}
 }
 
 const oldCard = `{"schema":1,"id":%q,"project":%q,"machine":"desk","column":"inbox","notes":[{"text":"Sweep the pier","written":"2026-01-05T09:12:44.123456789Z"}]}`
 
-// keepCards has both homes hold cards as files, as those from before the Note do.
-func (h *realHome) keepCards() {
+// keepCards has homes hold cards as files, as those from before the Note do.
+func (h *realHome) keepCards(shared, local bool) {
 	h.t.Helper()
-	h.write("data/kalfa/memory-shared/format.yaml", "format: 6\n")
-	h.write("data/kalfa/memory/format.yaml", "format: 6\n")
-	h.write("data/kalfa/memory-shared/projects/github.com/pier/beacon/notes/aaaaaaaa.json", fmt.Sprintf(oldCard, "aaaaaaaa", "beacon"))
-	h.write("data/kalfa/memory/notes/bbbbbbbb.json", fmt.Sprintf(oldCard, "bbbbbbbb", "scratch"))
+	if shared {
+		h.write("data/kalfa/memory-shared/format.yaml", "format: 6\n")
+		h.write("data/kalfa/memory-shared/projects/github.com/pier/beacon/notes/aaaaaaaa.json", fmt.Sprintf(oldCard, "aaaaaaaa", "beacon"))
+	}
+	if local {
+		h.write("data/kalfa/memory/format.yaml", "format: 6\n")
+		h.write("data/kalfa/memory/notes/bbbbbbbb.json", fmt.Sprintf(oldCard, "bbbbbbbb", "scratch"))
+	}
 }
 
 // store is a core that starts with the homes.
@@ -190,22 +193,26 @@ func yes[T any](t *testing.T, change func(yes string) (T, error)) T {
 // said.
 func TestTheBoardWithARealKalfa(t *testing.T) {
 	for _, k := range []struct {
-		name, env string
-		cards     bool // the homes hold cards as files
+		name, env     string
+		shared, local bool // the home holds cards as files
 	}{
-		{"form 2", newKalfaEnv, false},
-		{"form 1", newKalfaEnv, true},
-		{"form 1 of an old kalfa", oldKalfaEnv, true},
+		{"form 2", newKalfaEnv, false, false},
+		{"form 1", newKalfaEnv, true, true},
+		{"form 1 of an old kalfa", oldKalfaEnv, true, true},
+		{"only the Shared home has Notes", newKalfaEnv, false, true},
+		{"only the Local home has Notes", newKalfaEnv, true, false},
 	} {
 		t.Run(k.name, func(t *testing.T) {
 			t.Parallel()
 			h := newRealHome(t, k.env)
-			if k.cards {
-				h.keepCards()
-			}
+			h.keepCards(k.shared, k.local)
 			everyAction(t, h)
 			for path, form := range h.files() {
-				if (form == 1) != k.cards {
+				inFiles := k.local
+				if strings.HasPrefix(path, "memory-shared") {
+					inFiles = k.shared
+				}
+				if (form == 1) != inFiles {
 					t.Errorf("%s has the form %d", path, form)
 				}
 			}
@@ -374,4 +381,373 @@ func everyAction(t *testing.T, h *realHome) {
 		t.Error("a card is in a topic that is gone")
 	}
 	same("at the end")
+}
+
+// follow runs the store as the core does, until the test ends.
+func (h *realHome) follow(s *cards.Store) {
+	ctx, cancel := context.WithCancel(context.Background())
+	ended := make(chan struct{})
+	go func() {
+		defer close(ended)
+		s.Run(ctx)
+	}()
+	h.t.Cleanup(func() { cancel(); <-ended })
+	time.Sleep(300 * time.Millisecond) // the folders are watched
+}
+
+// within waits until something is so, and fails after the limit.
+func within(t *testing.T, limit time.Duration, what string, is func() bool) {
+	t.Helper()
+	start := time.Now()
+	for !is() {
+		if time.Since(start) > limit {
+			t.Fatalf("not within %s: %s", limit, what)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func texts(s *cards.Store) []string {
+	var out []string
+	for _, c := range s.List() {
+		for _, n := range c.Notes {
+			out = append(out, n.Text)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// onApply is a piece of shell for a run that writes.
+const onApply = `case "$*" in *"note apply"*) %s ;; esac`
+
+// TestAWriteThatFailsLosesNoText: kalfa fails before it writes, or writes and never
+// answers. The Board shows the change at once, also in the next core, and kalfa has one
+// Note with the last words of the Operator in the end.
+func TestAWriteThatFailsLosesNoText(t *testing.T) {
+	for _, f := range []struct{ name, hook, does string }{
+		{"it fails", "before", "cat >/dev/null; echo 'Memory home: this change was not written, because the lock cannot be taken' >&2; exit 1"},
+		{"it does not answer", "before", "exec sleep 60"},
+		{"it writes and does not answer", "after", "exec sleep 60"},
+	} {
+		t.Run(f.name, func(t *testing.T) {
+			t.Parallel()
+			h := newRealHome(t, newKalfaEnv)
+			h.client.Timeout = 2 * time.Second
+			s := h.store()
+			kept := must(s.Add(cards.Draft{Project: "harbor", Text: "It was there"}))(t).ID
+			h.write(f.hook, fmt.Sprintf(onApply, f.does))
+			c, err := s.Add(cards.Draft{Project: "harbor", Text: "Open the gate"})
+			if err != nil {
+				t.Fatalf("a note is refused while kalfa is away: %v", err)
+			}
+			must(s.Edit(c.ID, cards.Edit{Text: new("Open the gate at noon")}))(t)
+			must(s.Edit(kept, cards.Edit{Text: new("It is still there")}))(t)
+			must(s.Place(kept, cards.Place{Column: new(cards.Ready)}))(t)
+			want := []string{"It is still there", "Open the gate at noon"}
+			if got := texts(s); !slices.Equal(got, want) {
+				t.Errorf("the Board shows %q", got)
+			}
+			if _, starts := s.Board(); !starts.Waiting[kept] {
+				t.Error("a yes that kalfa does not have counts")
+			}
+			if _, err := s.Shape(kept, cards.Shape{Title: new("A title")}); !errors.Is(err, cards.ErrWaits) {
+				t.Errorf("an agent changes what waits: %v", err)
+			}
+			if p := s.Problems(); len(p) != 1 || !strings.Contains(p[0], "2 changes of yours wait for kalfa") {
+				t.Errorf("the Operator is told %q", p)
+			}
+			s = h.store() // the next core
+			if got := texts(s); !slices.Equal(got, want) {
+				t.Errorf("the next core shows %q", got)
+			}
+			if err := os.Remove(filepath.Join(h.dir, f.hook)); err != nil {
+				t.Fatal(err)
+			}
+			h.follow(s)
+			within(t, 20*time.Second, "kalfa has what waited", func() bool { _, starts := s.Board(); return len(s.Problems()) == 0 && !starts.Waiting[kept] })
+			list, err := h.client.ListNotes(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, n := range list.Notes {
+				for _, w := range n.Fields["words"].([]any) {
+					got = append(got, w.(map[string]any)["text"].(string))
+				}
+			}
+			if slices.Sort(got); !slices.Equal(got, want) || h.note(kept)["state"] != "ready" {
+				t.Errorf("kalfa has %q, and %v", got, h.note(kept))
+			}
+			if b, err := os.ReadFile(filepath.Join(h.dir, "booster", "cards-waiting.json")); err != nil || strings.TrimSpace(string(b)) != "{}" {
+				t.Errorf("what waited is still kept: %s, %v", b, err)
+			}
+		})
+	}
+}
+
+// TestWhatKalfaRefuses goes back to the caller, and the card is as it was.
+func TestWhatKalfaRefuses(t *testing.T) {
+	h := newRealHome(t, newKalfaEnv)
+	s := h.store()
+	c := must(s.Add(cards.Draft{Project: "harbor", Text: "Open the gate"}))(t)
+	h.write("before", fmt.Sprintf(onApply, `cat >/dev/null; echo "changes.0: title: it is one line" >&2; exit 1`))
+	if _, err := s.Edit(c.ID, cards.Edit{Title: new("The gate")}); !errors.Is(err, kalfa.ErrRefused) {
+		t.Errorf("a refused edit: %v", err)
+	}
+	if now := must(s.Get(c.ID))(t); now.Title != "" || len(s.Problems()) > 0 {
+		t.Errorf("the card is %+v, and the Operator is told %q", now, s.Problems())
+	}
+}
+
+// TestTwoWritesAtOnce: somebody changes the Note after booster read it. booster's
+// change is made on the Note as it is then, and both stay.
+func TestTwoWritesAtOnce(t *testing.T) {
+	h := newRealHome(t, newKalfaEnv)
+	s := h.store()
+	c := must(s.Add(cards.Draft{Project: "harbor", Text: "Open the gate"}))(t)
+	marker := filepath.Join(h.dir, "once")
+	h.write("before", fmt.Sprintf(onApply, "if [ ! -f '"+marker+"' ]; then : > '"+marker+"'; ( cd '"+h.dir+"/src/harbor'; '"+h.client.Command+"' planner note change "+c.ID+" --goal 'It opens' </dev/null ) >/dev/null 2>&1; fi"))
+	must(s.Edit(c.ID, cards.Edit{Title: new("The gate")}))(t)
+	if now := must(s.Get(c.ID))(t); now.Title != "The gate" || now.Goal != "It opens" {
+		t.Errorf("the card is %+v", now)
+	}
+	if _, err := os.Stat(marker); err != nil {
+		t.Error("nobody changed the Note in between")
+	}
+}
+
+// TestAChangeFromOutsideShows within two seconds, in both forms.
+func TestAChangeFromOutsideShows(t *testing.T) {
+	const limit = 2 * time.Second
+	t.Run("form 2", func(t *testing.T) {
+		t.Parallel()
+		h := newRealHome(t, newKalfaEnv)
+		s := h.store()
+		c := must(s.Add(cards.Draft{Project: "harbor", Text: "Open the gate"}))(t)
+		h.follow(s)
+		h.kalfa("harbor", "", "planner", "note", "change", c.ID, "--title", "The gate")
+		within(t, limit, "the title from outside", func() bool { c, _ := s.Get(c.ID); return c.Title == "The gate" })
+		h.kalfa("", "It drips", "planner", "note", "add", "--layer", "machine", "--title", "The tap")
+		within(t, limit, "a Note from outside", func() bool { return len(s.List()) == 2 })
+	})
+	t.Run("form 1", func(t *testing.T) {
+		t.Parallel()
+		h := newRealHome(t, newKalfaEnv)
+		h.keepCards(true, true)
+		s := h.store()
+		h.follow(s)
+		h.write("data/kalfa/memory-shared/projects/github.com/pier/beacon/notes/cccccccc.json", fmt.Sprintf(oldCard, "cccccccc", "beacon"))
+		within(t, limit, "a card from outside", func() bool { _, err := s.Get("cccccccc"); return err == nil })
+	})
+}
+
+// moveScript makes Notes of the cards of both homes with kalfa's own reader of the old
+// form and its own writer of the new one, as the move of the homes does.
+const moveScript = `
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, basename } from 'node:path';
+const [root, data] = process.argv.slice(-2);
+const { readCard, readOldTopic } = await import(join(root, 'src/core/planner/old-forms.ts'));
+const { renderNote, renderTopic } = await import(join(root, 'src/core/planner/note.ts'));
+for (const home of ['memory', 'memory-shared']) {
+	for (const file of readdirSync(join(data, home), { recursive: true, withFileTypes: true })) {
+		if (!file.isFile() || basename(file.parentPath) !== 'notes') continue;
+		const path = join(file.parentPath, file.name), id = basename(file.name, '.json'), old = JSON.parse(readFileSync(path, 'utf8'));
+		writeFileSync(path, id.startsWith('topic-') ? renderTopic(readOldTopic(old, path, id.slice(6))) : renderNote(readCard(old, path, id)));
+	}
+	writeFileSync(join(data, home, 'format.yaml'), 'format: 7\n');
+}
+`
+
+func (h *realHome) move() {
+	h.t.Helper()
+	root := filepath.Dir(filepath.Dir(os.Getenv(newKalfaEnv)))
+	script := filepath.Join(h.dir, "move.mjs")
+	h.write("move.mjs", moveScript)
+	cmd := exec.Command("node", "--no-warnings", script, root, filepath.Join(h.dir, "data", "kalfa"))
+	cmd.Env = h.client.Env
+	if out, err := cmd.CombinedOutput(); err != nil {
+		h.t.Fatalf("the move: %v\n%s", err, out)
+	}
+}
+
+// TestTheMoveOfTheHomes: while booster runs, the homes become ones with Notes. Every
+// card shows as before, and one that an agent got is not given again, also by the next
+// core. One that another machine starts can start here.
+func TestTheMoveOfTheHomes(t *testing.T) {
+	h := newRealHome(t, newKalfaEnv)
+	h.keepCards(true, true)
+	h.write("data/kalfa/memory-shared/projects/github.com/pier/beacon/notes/dddddddd.json",
+		`{"schema":1,"id":"dddddddd","machine":"desk","column":"ready","approved":"2026-01-06T10:00:00.987654321+01:00","readyOn":"desk","later":false,"notes":[{"text":"Light the lamp","written":"2026-01-05T09:12:44.123456789Z"}],"fromLater":{"a":1}}`)
+	s := h.store()
+	gate := must(s.Add(cards.Draft{Project: "harbor", Text: "Open the gate", Context: "the ledger", Of: "ledger"}))(t).ID
+	must(s.Shape(gate, cards.Shape{Title: new("The gate"), TopicName: new("Gates")}))(t)
+	must(s.Place(gate, cards.Place{Column: new(cards.Ready)}))(t)
+	must(s.Link(gate, cards.Links{PullRequest: new("https://github.com/desk/ledger/pull/7")}))(t)
+	given := must(s.Give(gate, *must(s.Get(gate))(t).Approved, cards.Session{ID: "m1", Title: "the desk"}))(t)
+	if err := s.Came(gate, given, cards.Taken); err != nil {
+		t.Fatal(err)
+	}
+	h.follow(s)
+	before, err := json.Marshal([]any{s.List(), s.Topics()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	noAdded := func(s *cards.Store) string { // only a Note says when it was made
+		list := s.List()
+		for i := range list {
+			list[i].Added = time.Time{}
+		}
+		b, _ := json.Marshal([]any{list, s.Topics()})
+		return string(b)
+	}
+	h.move()
+	within(t, 2*time.Second, "the Notes show", func() bool { c, _ := s.Get(gate); return !c.Added.IsZero() })
+	stays := func(when string, s *cards.Store) {
+		t.Helper()
+		if got := noAdded(s); got != string(before) {
+			t.Errorf("%s the Board is\n%s\nand was\n%s", when, got, before)
+		}
+		list, starts := s.Board()
+		c := list[slices.IndexFunc(list, func(c cards.Card) bool { return c.ID == gate })]
+		if g, ok := starts.Given[gate]; !ok || g.State != cards.Taken || !g.For(c) || !starts.Here(c) {
+			t.Errorf("%s the card would be given again: %+v, %+v", when, starts, c)
+		}
+		if _, err := s.Give(gate, *c.Approved, cards.Session{ID: "m2"}); !errors.Is(err, cards.ErrOnItsWay) {
+			t.Errorf("%s the card is given again: %v", when, err)
+		}
+		if p := s.Problems(); len(p) > 0 {
+			t.Errorf("%s the Operator is told %q", when, p)
+		}
+	}
+	stays("after the move", s)
+	stays("in the next core", h.store())
+
+	lamp := must(s.Get("dddddddd"))(t)
+	if _, starts := s.Board(); !starts.Elsewhere(lamp) {
+		t.Errorf("the lamp starts here already: %+v", lamp)
+	}
+	again, _, err := s.GiveAgain("dddddddd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, starts := s.Board(); !starts.Here(again) || again.Approved.Equal(*lamp.Approved) {
+		t.Errorf("the lamp does not start here: %+v", again)
+	}
+	if block := h.note("dddddddd")["booster"].(map[string]any); fmt.Sprint(block["unknown"]) != "map[fromLater:map[a:1]]" {
+		t.Errorf("what booster does not know did not stay: %v", block)
+	}
+}
+
+// TestNotesThatKalfaWrote: what has no words of the Operator's, an id that is a slug,
+// the Personal layer, and the states that only kalfa gives.
+func TestNotesThatKalfaWrote(t *testing.T) {
+	h := newRealHome(t, newKalfaEnv)
+	add := func(args ...string) {
+		h.t.Helper()
+		h.kalfa("", "Change the washer.", append([]string{"planner", "note", "add"}, args...)...)
+	}
+	add("--layer", "machine", "--title", "The tap", "--id", "fix-the-tap")
+	add("--layer", "personal", "--title", "The boat", "--id", "the-boat", "--state", "deferred", "--when", "the spring")
+	add("--layer", "machine", "--title", "The roof", "--id", "the-roof")
+	add("--layer", "machine", "--title", "The door", "--id", "the-door")
+	h.kalfa("", "", "planner", "note", "change", "the-roof", "--state", "dropped", "--result", "it holds")
+	h.kalfa("", "", "planner", "note", "change", "the-door", "--state", "done", "--result", "it shuts")
+	s := h.store()
+	get := func(id string) cards.Card { t.Helper(); return must(s.Get(id))(t) }
+	if c := get("fix-the-tap"); c.Title != "The tap" || c.Body != "Change the washer." || len(c.Notes) != 0 || c.Added.IsZero() || c.Project != "" || c.Name() != "The tap" {
+		t.Errorf("a Note with no words: %+v", c)
+	}
+	if c := get("the-boat"); !c.Later || c.Condition != "the spring" || c.Column != cards.Inbox {
+		t.Errorf("a deferred one: %+v", c)
+	}
+	if c := get("the-roof"); c.Column != cards.Done || c.Closed.How != cards.Dropped || c.Closed.Result != "it holds" {
+		t.Errorf("a dropped one: %+v", c)
+	}
+	if c := get("the-door"); c.Closed.How != cards.InKalfa || c.Closed.Result != "it shuts" {
+		t.Errorf("one that is done: %+v", c)
+	}
+	// They are cards like the others.
+	must(s.Place("the-boat", cards.Place{Later: new(false)}))(t)
+	if n := h.note("the-boat"); n["state"] != "inbox" || n["condition"] != nil || n["layer"] != "personal" {
+		t.Errorf("the one that is for now: %v", n)
+	}
+	must(s.Edit("fix-the-tap", cards.Edit{Text: new("It drips"), Goal: new("It is dry")}))(t)
+	if n := h.note("fix-the-tap"); fmt.Sprint(n["yours"]) != "[goal]" || n["body"] != "Change the washer." || len(n["words"].([]any)) != 1 {
+		t.Errorf("the edited one: %v", n)
+	}
+	must(s.PutBack("the-roof", cards.Back{}))(t)
+	if n := h.note("the-roof"); n["state"] != "inbox" || n["closed"] != nil {
+		t.Errorf("the one that came back: %v", n)
+	}
+	yes(t, func(yes string) (cards.Card, error) {
+		return s.Edit("the-boat", cards.Edit{Project: new("harbor"), Share: yes})
+	})
+	if n := h.note("the-boat"); n["layer"] != "project" || n["shared"] != true {
+		t.Errorf("the one that got a Project: %v", n)
+	}
+	must(s.Merge([]string{"fix-the-tap", "the-roof"}, false))(t)
+	if len(s.Problems()) > 0 {
+		t.Errorf("the Operator is told %q", s.Problems())
+	}
+}
+
+// TestATopicFollowsWithAClick: the Projects of a topic's cards go to the other machines
+// one after the other. The cards keep their topic, whose own words go only after the
+// Operator read them.
+func TestATopicFollowsWithAClick(t *testing.T) {
+	h := newRealHome(t, newKalfaEnv)
+	s := h.store()
+	a, b := must(s.Add(cards.Draft{Project: "ledger", Text: "Count the trees"}))(t).ID, must(s.Add(cards.Draft{Project: "orchard", Text: "Count the rows"}))(t).ID
+	must(s.Shape(a, cards.Shape{TopicName: new("Counting"), TopicAbout: new("what is counted")}))(t)
+	topic := must(s.Get(a))(t).Topic
+	must(s.Place(b, cards.Place{Topic: &topic}))(t)
+	for _, name := range []string{"ledger", "orchard"} {
+		h.kalfa(name, "", "sync", "add", "--yes")
+		s = h.store()
+		if must(s.Get(a))(t).Topic != topic || must(s.Get(b))(t).Topic != topic {
+			t.Fatalf("after %s went a card lost its topic", name)
+		}
+	}
+	if got := s.Topics(); len(got) != 1 || !got[0].MayGo || got[0].Of != cards.OfLocal || len(s.Problems()) != 1 {
+		t.Fatalf("the topic is %+v, and the Operator is told %q", got, s.Problems())
+	}
+	must(s.Shape(a, cards.Shape{Goal: new("It is counted")}))(t) // the cards change as before
+	if _, err := s.LetTopicGo(topic, "Counting", "other words"); !errors.Is(err, cards.ErrInvalid) {
+		t.Errorf("words go that the Operator did not read: %v", err)
+	}
+	if got := must(s.LetTopicGo(topic, "Counting", "what is counted"))(t); got.Of != cards.OfShared || got.MayGo || len(s.Problems()) > 0 {
+		t.Errorf("the topic is %+v, and the Operator is told %q", got, s.Problems())
+	}
+	if must(s.Get(a))(t).Topic != topic || must(s.Get(b))(t).Topic != topic {
+		t.Error("a card lost its topic")
+	}
+}
+
+// TestTheNamesOfBothKalfas: what booster asks and what it writes into a prompt, with a
+// kalfa from before the new names and with one that has them.
+func TestTheNamesOfBothKalfas(t *testing.T) {
+	for env, want := range map[string]string{newKalfaEnv: "kalfa agents worker", oldKalfaEnv: "kalfa worker"} {
+		t.Run(env, func(t *testing.T) {
+			t.Parallel()
+			h := newRealHome(t, env)
+			ctx, dir := context.Background(), filepath.Join(h.dir, "src", "harbor")
+			if got := h.client.Spell("agents worker"); got != want {
+				t.Errorf("a worker is %q, want %q", got, want)
+			}
+			_, tasks := h.client.Tasks(ctx, dir)
+			_, _, plans := h.client.Plans(ctx, dir)
+			_, _, agents := h.client.Agents(ctx, dir)
+			_, _, requests := h.client.Requests(ctx, dir)
+			_, _, deferred := h.client.Deferred(ctx, dir, kalfa.LayerProject)
+			_, _, places := h.client.AllNotes(ctx)
+			if err := errors.Join(tasks, plans, agents, requests, deferred, places); err != nil {
+				t.Error(err)
+			}
+			if _, err := h.client.Closing(ctx, dir, "no-such-task"); err == nil || strings.Contains(err.Error(), "unknown") || strings.Contains(err.Error(), "no command") {
+				t.Errorf("a Task that is not there: %v", err)
+			}
+		})
+	}
 }

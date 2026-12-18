@@ -69,6 +69,8 @@ type inKalfa struct {
 	failed error
 	bad    int
 	again  time.Time
+	// stuck is why what waits is not there yet, though kalfa may list the Notes.
+	stuck error
 
 	// own is why what lies in booster's own folder did not go to kalfa.
 	own error
@@ -198,13 +200,13 @@ func (k *inKalfa) wroteNotes(names []string, before map[string]string, w where) 
 
 // lookNotes has kalfa list the Notes, when something of them may have changed. It
 // gives the layout with the places that kalfa named.
-func (d *disk) lookNotes(w where, force bool, now time.Time) (where, bool) {
+func (d *disk) lookNotes(w where, force bool) (where, bool) {
 	k := &d.kalfa
 	if k.from == nil {
 		return w, false
 	}
 	seen := signs(w)
-	if now.Before(k.again) || k.listed && !force && maps.Equal(seen, k.seen) {
+	if d.now().Before(k.again) || k.listed && !force && maps.Equal(seen, k.seen) {
 		return w.withPlaces(k.places), false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), kalfaWait)
@@ -215,12 +217,15 @@ func (d *disk) lookNotes(w where, force bool, now time.Time) (where, bool) {
 		k.seen, k.listed = seen, true
 		return w, false
 	case err != nil:
-		k.fail(err, now)
+		d.fail(err)
 		d.showNotes(w)
 		return w, true
 	}
 	k.machine, k.places, k.says = list.Machine, list.Places, list.Problems
-	k.seen, k.listed, k.failed, k.bad = seen, true, nil, 0
+	k.seen, k.listed, k.failed = seen, true, nil
+	if k.stuck == nil {
+		k.bad = 0
+	}
 	k.notes, k.twice = map[string]kalfa.Note{}, nil
 	was := w.Forms
 	w.Forms = Forms{}
@@ -257,12 +262,14 @@ func (d *disk) lookNotes(w where, force bool, now time.Time) (where, bool) {
 	return w, true
 }
 
-func (k *inKalfa) fail(err error, now time.Time) {
+// fail has kalfa asked again in a while.
+func (d *disk) fail(err error) {
+	k := &d.kalfa
 	if k.failed == nil || k.failed.Error() != err.Error() {
 		log.Printf("cards: kalfa: %v", withoutWords(err))
 	}
 	k.failed = err
-	k.again = now.Add(min(kalfaAgain<<min(k.bad, 10), kalfaAtMost))
+	k.again = d.now().Add(min(kalfaAgain<<min(k.bad, 10), kalfaAtMost))
 	k.bad++
 }
 
@@ -384,13 +391,13 @@ func (d *disk) goneNotes(base, next *state, batch map[string]pending) {
 
 // putOwn brings to kalfa what waits in booster's own folder. It stays there until
 // kalfa has it.
-func (d *disk) putOwn(batch map[string]pending, w where, now time.Time) {
+func (d *disk) putOwn(batch map[string]pending, w where) {
 	d.kalfa.own = nil
 	if len(batch) == 0 || d.kalfa.failed != nil {
 		return
 	}
-	if _, err := d.send(batch, w, true, now); err != nil {
-		d.kalfa.own = d.answered(err, now)
+	if _, err := d.send(batch, w, true); err != nil {
+		d.kalfa.own = d.answered(err)
 		log.Printf("cards: what waits in booster's own folder does not go to kalfa: %v", withoutWords(err))
 	}
 }
@@ -420,11 +427,11 @@ func (d *disk) putNotes(batch map[string]pending, w where, how saving) error {
 				return ErrWaits
 			}
 		}
-		if k.failed != nil {
-			return k.failed
+		if err := cmp.Or(k.failed, k.stuck); err != nil {
+			return err
 		}
-		_, err := d.send(batch, w, false, how.now)
-		return d.answered(err, how.now)
+		_, err := d.send(batch, w, false)
+		return d.answered(err)
 	}
 	before := k.waiting
 	next := maps.Clone(before)
@@ -435,36 +442,67 @@ func (d *disk) putNotes(batch map[string]pending, w where, how saving) error {
 	if err := d.saveWaiting(next); err != nil {
 		return err
 	}
+	// kalfa finds a card by its id in both homes, so what has a file in the one goes
+	// from there before it comes to the other. What it says is safe by now.
+	left, err := d.leaveFiles(batch, w)
+	undo := func() error {
+		for _, f := range left {
+			if err := d.write(f.folder, f.name, f.raw); err != nil {
+				return err // what waits still has it
+			}
+		}
+		err := d.saveWaiting(before)
+		d.showNotes(w)
+		return err
+	}
+	if err != nil {
+		return errors.Join(undo(), err)
+	}
 	d.showNotes(w)
 	if how.shown != nil {
 		how.shown()
 	}
-	if k.failed != nil { // it is made when kalfa answers again
+	if k.failed != nil || k.stuck != nil { // it is made when kalfa answers again (see sendWaiting)
 		return nil
 	}
-	sent, err := d.send(batch, w, true, how.now)
+	sent, err := d.send(batch, w, true)
 	if err == nil {
 		return nil
 	}
-	err = d.answered(err, how.now)
+	err = d.answered(err)
 	isFinal := errors.Is(err, errOutside) || errors.Is(err, kalfa.ErrRefused)
 	switch {
 	case isFinal && sent == 0:
-		if undo := d.saveWaiting(before); undo != nil {
-			return undo
+		if fault := undo(); fault != nil {
+			return fault
 		}
-		d.showNotes(w)
 		return err
 	case errors.Is(err, kalfa.ErrRefused):
 		d.refuse(slices.Collect(maps.Keys(batch)), err)
 		d.showNotes(w)
 		return err
 	}
-	return nil // some of it is there, and the rest follows, or kalfa gave no answer
+	d.kalfa.stuck = err // some of it is there, and the rest follows, or kalfa gave no answer
+	return nil
+}
+
+// leaveFiles takes away the files of what becomes a Note.
+func (d *disk) leaveFiles(batch map[string]pending, w where) (left []*file, err error) {
+	for _, path := range slices.Sorted(maps.Keys(d.files)) {
+		f := d.files[path]
+		if p, moves := batch[noteName(f.name)]; !moves || p.Doc == nil || f.isNote || f.folder.Dir == w.own.Dir {
+			continue
+		}
+		if err := d.remove(f); err != nil {
+			return left, err
+		}
+		left = append(left, f)
+	}
+	return left, nil
 }
 
 // answered reads what came of an apply.
-func (d *disk) answered(err error, now time.Time) error {
+func (d *disk) answered(err error) error {
 	var conflict *kalfa.NoteConflict
 	switch {
 	case err == nil, errors.Is(err, kalfa.ErrRefused):
@@ -474,7 +512,7 @@ func (d *disk) answered(err error, now time.Time) error {
 		return errOutside
 	}
 	d.kalfa.listed = false // it may be there all the same
-	d.kalfa.fail(err, now)
+	d.fail(err)
 	return err
 }
 
@@ -495,7 +533,7 @@ func (d *disk) refuse(names []string, err error) {
 
 // sendWaiting gives kalfa what waits, on the Notes as they are now. changed says that
 // something is another thing than before.
-func (d *disk) sendWaiting(w where, now time.Time) (changed bool) {
+func (d *disk) sendWaiting(w where) (changed bool) {
 	k := &d.kalfa
 	batch := map[string]pending{}
 	for name, p := range k.waiting {
@@ -503,17 +541,20 @@ func (d *disk) sendWaiting(w where, now time.Time) (changed bool) {
 			batch[name] = p
 		}
 	}
-	if len(batch) == 0 || k.failed != nil || now.Before(k.again) {
+	if len(batch) == 0 {
+		k.stuck = nil
+	}
+	if len(batch) == 0 || k.failed != nil || d.now().Before(k.again) {
 		return false
 	}
-	_, err := d.send(batch, w, true, now)
+	_, err := d.send(batch, w, true)
 	if errors.Is(err, kalfa.ErrRefused) && len(batch) > 1 { // each alone, so that one holds up no other
 		for _, name := range batchOrder(batch) {
 			p, waits := k.waiting[name]
 			if !waits || slices.ContainsFunc(p.After, func(o string) bool { _, waits := k.waiting[o]; return waits }) {
 				continue
 			}
-			if _, err = d.send(map[string]pending{name: p}, w, true, now); errors.Is(err, kalfa.ErrRefused) {
+			if _, err = d.send(map[string]pending{name: p}, w, true); errors.Is(err, kalfa.ErrRefused) {
 				d.refuse([]string{name}, err)
 			} else if err != nil {
 				break
@@ -522,8 +563,12 @@ func (d *disk) sendWaiting(w where, now time.Time) (changed bool) {
 	} else if errors.Is(err, kalfa.ErrRefused) {
 		d.refuse(slices.Collect(maps.Keys(batch)), err)
 	}
-	if err = d.answered(err, now); errors.Is(err, errOutside) {
-		k.fail(err, now) // in a moment, on a new list
+	k.stuck = nil
+	if err = d.answered(err); errors.Is(err, errOutside) {
+		d.fail(err) // in a moment, on a new list
+	}
+	if err != nil && !errors.Is(err, kalfa.ErrRefused) {
+		k.stuck = err
 	}
 	d.showNotes(w)
 	return true
@@ -547,7 +592,7 @@ func batchOrder(batch map[string]pending) []string {
 
 // send makes a batch in kalfa, with as few documents as it takes, and gives how many
 // of them it made.
-func (d *disk) send(batch map[string]pending, w where, operator bool, now time.Time) (sent int, err error) {
+func (d *disk) send(batch map[string]pending, w where, operator bool) (sent int, err error) {
 	docs, done := d.documents(batch, w, operator)
 	if operator {
 		if err := d.took(done); err != nil {
@@ -644,6 +689,16 @@ func (d *disk) documents(batch map[string]pending, w where, operator bool) (docs
 		}
 	}
 	return docs, done
+}
+
+// unsent says that something waits that can go to kalfa.
+func (k *inKalfa) unsent() bool {
+	for _, p := range k.waiting {
+		if p.Fault == "" {
+			return true
+		}
+	}
+	return false
 }
 
 // changeOf is the change that makes a Note what it is to be; nil when it is so.
@@ -756,12 +811,11 @@ func (d *disk) noteFaults(now *state) []string {
 		}
 		out = append(out, fmt.Sprintf("your change of %s is kept here, and kalfa does not take it: %s. Change it again to try it once more", called, p.Fault))
 	}
-	if k.failed != nil {
-		text := fmt.Sprintf("the cards show as kalfa had them last: %v", k.failed)
-		if waits > 0 {
-			text = fmt.Sprintf("%s for kalfa, and nothing of them is lost: %v", changesWait(waits), k.failed)
-		}
-		out = append(out, text)
+	switch why := cmp.Or(k.failed, k.stuck); {
+	case why != nil && waits > 0:
+		out = append(out, fmt.Sprintf("%s for kalfa, and nothing is lost: %v", changesWait(waits), why))
+	case why != nil:
+		out = append(out, fmt.Sprintf("the cards show as kalfa had them last: %v", why))
 	}
 	return out
 }
