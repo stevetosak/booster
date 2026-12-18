@@ -680,7 +680,9 @@ whether its Done when holds, with the proof.
 The Operator accepts a result, which closes the card with it, or sends it back.
 Their words then go through the queue as the next turn of the session that knows
 the work best: the Task's own, else the one that started the Task, else the main
-session of the Agent that owns the Project, which starts when none lives. A
+session of the Agent that owns the Project, which starts when none lives. This
+holds however long ago the Task was closed: the Overview and the Agents tree drop
+a closed Task after 14 days, but its card keeps its result and its session. A
 worker whose Task is closed is about to end with its turn, so the words take that
 close back. kalfa closes a Task once, so the prompt asks for a new Task and for
 the card to be tied to it; the card is In work with the words on it until that
