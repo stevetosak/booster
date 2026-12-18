@@ -5,6 +5,8 @@ import (
 	"time"
 )
 
+var quietTime = 10 * time.Minute
+
 // expiry ends a temporary shell that was quiet for too long.
 type expiry struct {
 	after time.Duration // how long the shell may be quiet

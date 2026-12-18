@@ -47,7 +47,8 @@ type record struct {
 	// Prompts wait for the agent's next turn; the resumed agent gets them.
 	Prompts []savedPrompt `json:"prompts,omitempty"`
 	// Question is what the agent's last text asks, which stays open.
-	Question agentstate.Question `json:"question,omitzero"`
+	Question  agentstate.Question `json:"question,omitzero"`
+	Temporary bool                `json:"temporary,omitempty"`
 }
 
 type savedPrompt struct {

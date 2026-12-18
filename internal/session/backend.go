@@ -43,6 +43,7 @@ type Spec struct {
 	// StartedBy is the id of the session whose program asks for this one;
 	// none when the Operator does, from the window or outside booster.
 	StartedBy string `json:"startedBy,omitempty"`
+	Temporary bool   `json:"temporary,omitempty"`
 }
 
 // Size is a terminal size in cells.

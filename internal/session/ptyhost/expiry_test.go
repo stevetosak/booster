@@ -1,10 +1,14 @@
 package ptyhost
 
 import (
+	"os"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/stevetosak/booster/internal/session"
 )
 
 // TestExpiry plays a shell's messages against a clock that jumps, and checks
@@ -44,5 +48,46 @@ func TestExpiry(t *testing.T) {
 				}
 			})
 		})
+	}
+}
+
+// TestTemporaryShell plays a shell with a command that runs longer than the
+// quiet time: a temporary one stays until the command finished and ends after
+// that, and a normal one stays.
+func TestTemporaryShell(t *testing.T) {
+	quiet := quietTime
+	quietTime = 400 * time.Millisecond
+	t.Cleanup(func() { quietTime = quiet })
+
+	const command = 1200 * time.Millisecond
+	script := `printf '\033]133;C\007'; sleep 1.2; printf '\033]133;D;0\007'; sleep 60`
+	h := New(Options{
+		Programs: map[session.Kind]Program{session.KindShell: {Argv: []string{"sh", "-c", script}}},
+		Env:      os.Environ(),
+	})
+	t.Cleanup(h.Shutdown)
+	start := time.Now()
+	create := func(temporary bool) string {
+		info, err := h.Create(session.Spec{Kind: session.KindShell, Dir: t.TempDir(), Temporary: temporary})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return info.ID
+	}
+	normal, temporary := create(false), create(true)
+	lives := func(id string) bool {
+		return slices.ContainsFunc(h.List(), func(i session.Info) bool { return i.ID == id })
+	}
+	for lives(temporary) {
+		if time.Since(start) > 8*time.Second {
+			t.Fatal("the temporary shell did not end")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if took := time.Since(start); took < command+quietTime {
+		t.Errorf("the temporary shell ended after %v, before its command finished and was quiet for %v", took, quietTime)
+	}
+	if !lives(normal) {
+		t.Error("the normal shell ended too")
 	}
 }

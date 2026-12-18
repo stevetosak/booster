@@ -148,7 +148,17 @@ func (h *Host) Create(spec session.Spec) (session.Info, error) {
 			return session.Info{}, fmt.Errorf("%w: %v", session.ErrBadAgent, err)
 		}
 	}
-	r := record{ID: newID(), Kind: spec.Kind, Dir: spec.Dir, Size: spec.Size, Started: time.Now(), KalfaAgent: spec.KalfaAgent, KalfaRole: spec.KalfaRole, StartedBy: spec.StartedBy}
+	r := record{
+		ID:         newID(),
+		Kind:       spec.Kind,
+		Dir:        spec.Dir,
+		Size:       spec.Size,
+		Started:    time.Now(),
+		KalfaAgent: spec.KalfaAgent,
+		KalfaRole:  spec.KalfaRole,
+		StartedBy:  spec.StartedBy,
+		Temporary:  spec.Temporary,
+	}
 	if prog.hasSession() {
 		r.Agent = newAgentID()
 	}
@@ -236,6 +246,10 @@ func (h *Host) start(r record, resume bool, prompt string) (session.Info, error)
 		s.delivery.told = func(key string) { h.opts.OnTyped(info.ID, key) }
 	}
 	s.delivery.restore(r.Prompts)
+	if r.Temporary {
+		e := newExpiry(quietTime, func() { _ = s.close() })
+		s.scr.osc.onCommand = e.heard
+	}
 	if resume && !prog.hasSession() {
 		s.scr.write(restartNotice(time.Now()))
 	}
