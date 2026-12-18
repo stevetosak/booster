@@ -94,9 +94,10 @@ func (s *state) takes(t Topic, c Card) bool {
 	return of == "" || (of == OfShared) == s.shared(c)
 }
 
-// settleTopics takes the cards out of the topics that may not have them, and says
-// of each topic whose words it has. A sort may put such a card in another one.
-func (s *state) settleTopics(now time.Time) {
+// settleTopics says of each topic whose words it has, and lets those go that nothing
+// holds here. It takes the cards out of the topics that a change since before brought
+// them apart from; a sort may put such a card in another one.
+func (s *state) settleTopics(before *state, now time.Time) {
 	topics := map[string]*Topic{}
 	for i := range s.topics {
 		t := &s.topics[i]
@@ -104,12 +105,16 @@ func (s *state) settleTopics(now time.Time) {
 			t.Made = now.Add(time.Duration(i)) // in their order
 		}
 		topics[t.ID] = t
+		s.release(t)
 	}
 	s.every(func(c, holder *Card) {
 		t := topics[c.Topic]
 		switch {
 		case t == nil:
 		case !s.takes(*t, *holder):
+			if s.keptLink(before, c, holder) {
+				return
+			}
 			c.Topic = ""
 			give(&c.Yours, PartPlace, c.Later && slices.Contains(c.Yours, PartPlace))
 		case t.Local:

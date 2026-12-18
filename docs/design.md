@@ -891,7 +891,17 @@ booster could clean one. So:
   its cards are of one, and with what belongs to no Project when they are of several
   Local ones, and so does the Plan card of such a topic, which has its name.
 - A topic or a mark joins only cards that all travel or cards that all stay. When a
-  Project becomes Shared, what would join both kinds is taken off.
+  Project becomes Shared, a mark that would join both kinds is taken off.
+- A topic of several Local Projects follows its cards. kalfa does not take it, since
+  it is of no one Project, and takes the Projects one after another, so for a while
+  the topic has cards of both kinds. They all keep it: the link is an id and no word
+  of the topic. Once every card of it is Shared, also the closed ones, booster moves
+  the topic to the folder of one of them, with the same id. It stays when its name or
+  what it is about names a Project that is Local, until it is renamed. While the two
+  are apart, the window names the topic, the reason and the cards that the other
+  machines show without it. Only a change by hand takes a card out. An empty topic
+  whose words may go takes cards of either kind again. What the check cannot see is a
+  word of a Local Project that is not its name.
 - A mark between two Local Projects keeps its kind and the other card's id without
   the reason; the window names the other card from its id.
 - What a card has of another Project stays on the machine, in `cards-here.json`: what

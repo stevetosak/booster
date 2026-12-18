@@ -100,8 +100,12 @@ func (s *state) reach(t Topic) Reach {
 		return ""
 	case s.folderOfTopic(t).Shared:
 		return OfShared
+	case !t.Local || !s.where.asked || !s.holdOf(t).isNone():
+		return OfLocal
+	case len(s.holders(t.ID)) == 0:
+		return ""
 	}
-	return OfLocal
+	return OfShared // it goes with this change (see release)
 }
 
 // shownTopic is a topic as the store gives it.
@@ -212,15 +216,23 @@ func (s *state) topic(id string) (*Topic, error) {
 	return &s.topics[i], nil
 }
 
-// topicFor finds the topic of that name, in any case, that a card may be in; nil
-// when there is none. The cards that go to the other machines have their own
-// topics, so a name can be there twice.
+// topicFor finds the topic of that name, in any case, that a card is or may be in;
+// nil when there is none. The cards that go to the other machines have their own
+// topics, so a name can be there twice: the one that the card is in comes first, and
+// an empty one that any card may be in comes last.
 func (s *state) topicFor(c Card, name string) *Topic {
-	i := slices.IndexFunc(s.topics, func(t Topic) bool { return strings.EqualFold(t.Name, oneLine(name)) && s.takes(t, c) })
-	if i < 0 {
-		return nil
+	var found *Topic
+	for i := range s.topics {
+		t := &s.topics[i]
+		switch {
+		case !strings.EqualFold(t.Name, oneLine(name)):
+		case t.ID == c.Topic:
+			return t
+		case s.takes(*t, c) && (found == nil || s.reach(*found) == ""):
+			found = t
+		}
 	}
-	return &s.topics[i]
+	return found
 }
 
 // addTopic makes a topic for a card, with a name that no other has where the card

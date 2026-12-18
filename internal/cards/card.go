@@ -196,12 +196,14 @@ type Topic struct {
 	// Project is the one that the topic's words are of; none before its first card.
 	Project string `json:"-"`
 	// Local says that its words are of several Projects of this machine, or of none
-	// with a place of its own: it never leaves the machine again.
+	// with a place of its own: it stays here until all its cards go to the others and
+	// it names no Project that stays (see release).
 	Local bool `json:"-"`
 }
 
 // Reach says which cards a topic may have: those that go to the Operator's other
-// machines have topics of their own. One with no card yet takes any.
+// machines have topics of their own. One with no card takes any, unless its words are
+// of a Project.
 type Reach string
 
 const (

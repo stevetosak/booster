@@ -174,7 +174,7 @@ func (c Card) since() time.Time {
 func (s *Store) Sort(so Sorting) (refused []error, err error) {
 	err = s.change(func(st *state) error {
 		refused = nil
-		before := slices.Clone(st.topics)
+		before := st.clone()
 		each := func(edit func(*state) error) {
 			next := st.clone()
 			if err := edit(&next); err != nil {
@@ -193,8 +193,8 @@ func (s *Store) Sort(so Sorting) (refused []error, err error) {
 				each(func(next *state) error { return next.sortMark(f.Card, *f.Mark) })
 			}
 		}
-		st.dropSmall(before)
-		st.settleTopics(so.At) // so that each topic is of one kind
+		st.dropSmall(before.topics)
+		st.settleTopics(&before, so.At) // so that each topic is of one kind
 		for _, t := range st.topics {
 			about := strings.TrimSpace(so.About[t.Name])
 			if about == "" || slices.Contains(t.Yours, PartAbout) || st.folderOfTopic(t).Shared != so.Shared {
