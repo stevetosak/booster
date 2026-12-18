@@ -41,7 +41,7 @@ func TestATopicGoesWithItsCards(t *testing.T) {
 			h := newHomes(t)
 			s := h.store("state")
 			topic, list := gates(t, h, s, "Gates", "ledger", "orchard", "ledger")
-			m, err := s.Merge([]string{list[2].ID, must(t)(s.Shape(h.add(s, "ledger", "a part").ID, Shape{TopicName: new("Gates")})).ID}, false)
+			m, err := s.Merge([]string{list[2].ID, must(t)(s.Shape(h.add(s, "ledger", "a part").ID, Shape{TopicName: new("Gates")})).ID}, false, "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -163,7 +163,7 @@ func TestAPlanOfATopicHoldsItHere(t *testing.T) {
 	h := newHomes(t)
 	s := h.store("state")
 	topic, _ := gates(t, h, s, "Gates", "ledger", "ledger", "orchard")
-	p, err := s.TopicToReady(topic, "")
+	p, err := s.TopicToReady(topic, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -339,7 +339,8 @@ func (c *Card) close(how Closed) {
 type Back struct {
 	// Mark says that the close was a slip, as an Undo takes it back: what an
 	// agent found waits for the Operator again. Without it the mark was wrong.
-	Mark bool `json:"mark"`
+	Mark  bool   `json:"mark"`
+	Share string `json:"share"` // see Edit
 }
 
 // putBack makes a closed card an open one of Inbox: what the Operator puts back

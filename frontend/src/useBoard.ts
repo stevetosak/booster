@@ -145,6 +145,9 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
   const put = useCallback((card: string, place: CardPlace) => asked((yes) => core.placeCard(card, place, yes)), [core, asked]);
 
   const apart = useCallback((card: string) => asked((yes) => core.splitCard(card, yes)), [core, asked]);
+  const join = useCallback((cards: readonly string[], plan: boolean) => asked((yes) => core.mergeCards(cards, plan, yes)), [core, asked]);
+  const planOf = useCallback((topic: string, before: string) => asked((yes) => core.topicToReady(topic, before, yes)), [core, asked]);
+  const putBack = useCallback((card: string, mark = false) => asked((yes) => core.putCardBack(card, mark, yes)), [core, asked]);
 
   const readArchive = useCallback(() => void core.archivedCards().then(setArchive, () => setArchive((a) => a ?? [])), [core]);
   // The archive is read while something shows it: its own group, or a duplicate of one of its cards.
@@ -213,12 +216,12 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
     async (steps: readonly BackStep[]) => {
       for (const s of steps) {
         const id = idNow(s.card);
-        if ("putBack" in s) await core.putCardBack(id, true);
-        else if ("topic" in s) await renew({ ...s.topic, id }, await core.topicToReady(s.topic.topic!, idNow(s.before)));
+        if ("putBack" in s) await putBack(id, true);
+        else if ("topic" in s) await renew({ ...s.topic, id }, await planOf(s.topic.topic!, idNow(s.before)));
         else await put(id, s.place.before ? { ...s.place, before: idNow(s.place.before) } : s.place);
       }
     },
-    [core, put, idNow, renew],
+    [planOf, put, putBack, idNow, renew],
   );
 
   const undo = useCallback(() => {
@@ -320,7 +323,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
       if (mergeWhy(list)) return;
       const starts = readyIn(list);
       const ready = inColumn(now.current.source, "ready").map((c) => c.id);
-      core.mergeCards(ids, plan).then(
+      join(ids, plan).then(
         (made) => {
           change({ do: "unpick" });
           change({ do: "reveal", card: made });
@@ -338,7 +341,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
         (e: unknown) => say(`The ${list.length} cards stay as they were: ${why(e)}`),
       );
     },
-    [core, apart, cardsOf, change, goBack, goTo, idNow, land, keepUndo, say, byKeys],
+    [join, apart, cardsOf, change, goBack, goTo, idNow, land, keepUndo, say, byKeys],
   );
 
   /** The one place that makes a Plan of a topic: the Operator's yes to all of it. */
@@ -347,7 +350,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
       const { source } = now.current;
       const { later, marked } = topicCards(topic, source.cards);
       const name = `“${source.topics.find((t) => t.id === topic)?.name ?? "The topic"}”`;
-      core.topicToReady(topic, before).then(
+      planOf(topic, before).then(
         (made) => {
           goTo(made.id, byKeys.current);
           land([made.id]);
@@ -361,7 +364,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
         (e: unknown) => say(`${name} stays in Inbox: ${why(e)}`),
       );
     },
-    [core, put, goTo, idNow, land, keepUndo, say, byKeys],
+    [planOf, put, goTo, idNow, land, keepUndo, say, byKeys],
   );
 
   /** Takes a card apart into the ones that it was made of; a part that was in Ready is there again. */
@@ -376,7 +379,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
           goTo(parts[0].id, byKeys.current);
           land(parts.map((c) => c.id));
           keepUndo(async () => {
-            const made = await core.mergeCards(parts.map((c) => idNow(c.id)), isPlan(card));
+            const made = await join(parts.map((c) => idNow(c.id)), isPlan(card));
             await renew(card, made);
             await goBack(stepsBack([card], [{ ...made, id: card.id }], ready));
             goTo(made.id, byKeys.current);
@@ -390,7 +393,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
         (e: unknown) => say(`${quoted(card)} stays one card: ${why(e)}`),
       );
     },
-    [core, apart, change, goBack, goTo, idNow, land, keepUndo, renew, say, byKeys],
+    [join, apart, change, goBack, goTo, idNow, land, keepUndo, renew, say, byKeys],
   );
 
   const place = useCallback(
@@ -504,7 +507,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
         case "refuse":
           return void changeCards([card], (c) => core.refuseMark(c.id), () => `${quoted(card)} stays in Inbox as your note, and no agent marks it again.`, { reveals: true });
         case "putBack":
-          return void changeCards([card], (c) => core.putCardBack(c.id), () => (isTopic(card) ? `${topicAgain(card)}.` : `${quoted(card)} is back in Inbox.`), { reveals: !isTopic(card), keyOf: keyInInbox });
+          return void changeCards([card], (c) => putBack(c.id), () => (isTopic(card) ? `${topicAgain(card)}.` : `${quoted(card)} is back in Inbox.`), { reveals: !isTopic(card), keyOf: keyInInbox });
         case "delete":
           return dialog({ kind: "deleteCard", card: card.id });
         case "send":
@@ -518,7 +521,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
         }
       }
     },
-    [core, change, dialog, dispatch, move, shift, place, outOfLater, split, confirm, changeCards, cardsOf, goTo, say, byKeys],
+    [core, change, dialog, dispatch, move, shift, place, outOfLater, split, confirm, changeCards, cardsOf, putBack, goTo, say, byKeys],
   );
 
   const runGroup = useCallback(

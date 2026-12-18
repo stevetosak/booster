@@ -54,6 +54,22 @@ describe("the core's refusal", () => {
     expect(e).toBeInstanceOf(ShareError);
     expect(e).toMatchObject({ message: "no", status: 409, share: { yes: "y1" } });
   });
+  test("is answered by the same call with the yes", async () => {
+    const sent: unknown[] = [];
+    vi.stubGlobal("fetch", async (_: string, init: RequestInit) => {
+      sent.push(JSON.parse(init.body as string));
+      return sent.length % 2 ? new Response(JSON.stringify({ error: "no", share: share("y1") }), { status: 409, headers: { "Content-Type": "application/json" } }) : new Response("{}");
+    });
+    for (const call of [
+      (yes?: string) => core.putCardBack("1", true, yes),
+      (yes?: string) => core.mergeCards(["1", "2"], false, yes),
+      (yes?: string) => core.topicToReady("t", "", yes),
+      (yes?: string) => core.splitCard("1", yes),
+    ])
+      await askedFirst<unknown>(call, async () => true);
+    const yes = { share: "y1" };
+    expect(sent).toEqual([{ mark: true }, { mark: true, ...yes }, { cards: ["1", "2"], plan: false }, { cards: ["1", "2"], plan: false, ...yes }, { before: "" }, { before: "", ...yes }, {}, yes]);
+  });
   test("of any other kind stays a plain fault", async () => {
     answers("the card is closed\n", "text/plain; charset=utf-8");
     const e = await core.editCard("1", { project: "quay" }).catch((e: unknown) => e);

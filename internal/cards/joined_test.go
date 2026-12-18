@@ -61,7 +61,7 @@ func TestMergeAndItsUndo(t *testing.T) {
 	before := snapshot(s)
 	topic := s.Topics()[0].ID
 
-	m, err := s.Merge([]string{list[0], list[2], list[1]}, false)
+	m, err := s.Merge([]string{list[0], list[2], list[1]}, false, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,12 +101,12 @@ func TestMergeAndItsUndo(t *testing.T) {
 func TestAMergeOfMerges(t *testing.T) {
 	s, list := threeCards(t)
 	before := snapshot(s)
-	one, err := s.Merge(list[:2], false)
+	one, err := s.Merge(list[:2], false, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	between := snapshot(s)
-	all, err := s.Merge([]string{list[2], one.ID}, true)
+	all, err := s.Merge([]string{list[2], one.ID}, true, "")
 	if err != nil || !all.IsPlan() || len(all.Notes) != 3 {
 		t.Fatalf("%+v, %v", all, err)
 	}
@@ -146,7 +146,7 @@ func TestWhatAMergeRefuses(t *testing.T) {
 		"one in work":  {[]string{list[0], tied.ID}, ErrInvalid},
 		"one unknown":  {[]string{list[0], "gone"}, ErrNotFound},
 	} {
-		if _, err := s.Merge(c.ids, false); !errors.Is(err, c.want) {
+		if _, err := s.Merge(c.ids, false, ""); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v, want %v", name, err, c.want)
 		}
 	}
@@ -185,7 +185,7 @@ func TestATopicIsOnePlan(t *testing.T) {
 	must(t)(s.Place(first.ID, Place{Column: new(Ready)}))
 	before := snapshot(s)
 
-	p, err := s.TopicToReady(topic, first.ID)
+	p, err := s.TopicToReady(topic, first.ID, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,10 +203,10 @@ func TestATopicIsOnePlan(t *testing.T) {
 	if got := ids(ready); !slices.Equal(got, []string{p.ID, first.ID}) {
 		t.Errorf("Ready has %v", got)
 	}
-	if _, err := s.TopicToReady(topic, ""); !errors.Is(err, ErrInvalid) {
+	if _, err := s.TopicToReady(topic, "", ""); !errors.Is(err, ErrInvalid) {
 		t.Errorf("a topic with no card in Inbox: %v", err)
 	}
-	if _, err := s.TopicToReady("gone", ""); !errors.Is(err, ErrNoTopic) {
+	if _, err := s.TopicToReady("gone", "", ""); !errors.Is(err, ErrNoTopic) {
 		t.Errorf("no such topic: %v", err)
 	}
 	for name, place := range map[string]Place{"a topic": {Topic: new("")}, "later": {Later: new(true)}} {
@@ -214,7 +214,7 @@ func TestATopicIsOnePlan(t *testing.T) {
 			t.Errorf("a place in %s: %v", name, err)
 		}
 	}
-	if _, err := s.Merge([]string{p.ID, first.ID}, false); !errors.Is(err, ErrInvalid) {
+	if _, err := s.Merge([]string{p.ID, first.ID}, false, ""); !errors.Is(err, ErrInvalid) {
 		t.Errorf("a merge with a whole topic: %v", err)
 	}
 
@@ -230,7 +230,7 @@ func TestTheNameOfATopicThatIsTheOperators(t *testing.T) {
 	if _, err := s.EditTopic(Operator, topic, new("The gates"), nil); err != nil {
 		t.Fatal(err)
 	}
-	p, err := s.TopicToReady(topic, "")
+	p, err := s.TopicToReady(topic, "", "")
 	if err != nil || p.Title != "The gates" || !slices.Equal(p.Yours, []Part{PartTitle}) {
 		t.Errorf("%+v, %v", p, err)
 	}
@@ -241,7 +241,7 @@ func TestTheNameOfATopicThatIsTheOperators(t *testing.T) {
 func TestATopicsCardToTheArchiveAndBack(t *testing.T) {
 	for _, tied := range []bool{false, true} {
 		s, topic, inIt := aTopic(t)
-		p, err := s.TopicToReady(topic, "")
+		p, err := s.TopicToReady(topic, "", "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -291,7 +291,7 @@ func TestADeletedCardTakesItsPartsAlong(t *testing.T) {
 	s, list := threeCards(t)
 	twin := add(t, s, "second words again")
 	must(t)(s.Shape(twin.ID, Shape{Mark: &Mark{Kind: Duplicate, Of: list[1], Reason: "the same"}}))
-	m, err := s.Merge(list, false)
+	m, err := s.Merge(list, false, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -310,7 +310,7 @@ func TestADeletedCardTakesItsPartsAlong(t *testing.T) {
 // start has each note once, and the merge or its undo is whole or not there.
 func TestAStopBetweenTheWritesOfAMerge(t *testing.T) {
 	for name, do := range map[string]func(s *Store, ids []string) error{
-		"merge": func(s *Store, ids []string) error { _, err := s.Merge(ids, false); return err },
+		"merge": func(s *Store, ids []string) error { _, err := s.Merge(ids, false, ""); return err },
 		"undo": func(s *Store, _ []string) error {
 			_, err := s.Split(s.List()[0].ID, "")
 			return err
@@ -320,7 +320,7 @@ func TestAStopBetweenTheWritesOfAMerge(t *testing.T) {
 		for writes := range 4 {
 			s, list := threeCards(t)
 			if name != "merge" {
-				if _, err := s.Merge(list, false); err != nil {
+				if _, err := s.Merge(list, false, ""); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -352,7 +352,7 @@ func TestAMergedCardIsNewToTheSort(t *testing.T) {
 	if n := s.News(); n.Own != 0 || n.All != 0 {
 		t.Fatalf("%+v after a sort", n)
 	}
-	m, err := s.Merge(list[:2], false)
+	m, err := s.Merge(list[:2], false, "")
 	if err != nil {
 		t.Fatal(err)
 	}

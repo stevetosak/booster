@@ -331,7 +331,7 @@ func TestWhyAYesIsGone(t *testing.T) {
 		"merged": {func(d *desk, id string) error {
 			other, err := d.Add(cards.Draft{Project: "harbor", Text: "another"})
 			if err == nil {
-				_, err = d.Merge([]string{id, other.ID}, false)
+				_, err = d.Merge([]string{id, other.ID}, false, "")
 			}
 			return err
 		}, "a part of the card"},
@@ -651,7 +651,7 @@ func TestThePromptOfEachForm(t *testing.T) {
 
 	second := d.ready("harbor", "more words")
 	for _, plan := range []bool{false, true} {
-		m, err := d.Merge([]string{raw, second}, plan)
+		m, err := d.Merge([]string{raw, second}, plan, "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -674,7 +674,7 @@ func TestThePromptOfEachForm(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	p, err := d.TopicToReady(d.Topics()[0].ID, "")
+	p, err := d.TopicToReady(d.Topics()[0].ID, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -686,7 +686,7 @@ func TestThePromptOfEachForm(t *testing.T) {
 func TestAPartIsReadAndNotChanged(t *testing.T) {
 	d := newDesk(t)
 	a, b := d.ready("harbor", "one"), d.ready("harbor", "two")
-	m, err := d.Merge([]string{a, b}, false)
+	m, err := d.Merge([]string{a, b}, false, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -705,7 +705,7 @@ func TestAPartIsReadAndNotChanged(t *testing.T) {
 	if _, err := d.Split(m.ID, ""); !errors.Is(err, ErrBegun) {
 		t.Errorf("undone in work: %v", err)
 	}
-	if _, err := d.Merge([]string{m.ID, d.ready("harbor", "three")}, false); !errors.Is(err, ErrBegun) {
+	if _, err := d.Merge([]string{m.ID, d.ready("harbor", "three")}, false, ""); !errors.Is(err, ErrBegun) {
 		t.Errorf("merged in work: %v", err)
 	}
 }

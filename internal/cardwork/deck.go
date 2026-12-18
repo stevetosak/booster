@@ -182,14 +182,14 @@ func (d *Deck) Place(id string, p cards.Place) (Card, error) {
 }
 
 // Merge makes one card of several that nobody works on. With asPlan its work is
-// a Plan.
-func (d *Deck) Merge(ids []string, asPlan bool) (Card, error) {
+// a Plan. yes is as for Split.
+func (d *Deck) Merge(ids []string, asPlan bool, yes string) (Card, error) {
 	for _, id := range ids {
 		if err := d.free(id); err != nil {
 			return Card{}, fmt.Errorf("%s: %w", id, err)
 		}
 	}
-	return d.shown(d.Store.Merge(ids, asPlan))
+	return d.shown(d.Store.Merge(ids, asPlan, yes))
 }
 
 // Split gives the cards back that one was made of, before its work begins. yes is
@@ -210,9 +210,10 @@ func (d *Deck) Split(id, yes string) ([]Card, error) {
 	return out, nil
 }
 
-// TopicToReady says the Operator's yes to a whole topic, as one Plan.
-func (d *Deck) TopicToReady(id, before string) (Card, error) {
-	return d.shown(d.Store.TopicToReady(id, before))
+// TopicToReady says the Operator's yes to a whole topic, as one Plan; yes is the one
+// to what goes to their other machines by it, as for Split.
+func (d *Deck) TopicToReady(id, before, yes string) (Card, error) {
+	return d.shown(d.Store.TopicToReady(id, before, yes))
 }
 
 // Edit changes the words of a card as the Operator asks.

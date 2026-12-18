@@ -50,7 +50,8 @@ type (
 	// the topic that it gets.
 	mergeRequest struct {
 		Cards []string `json:"cards"`
-		Plan  bool     `json:"plan"` // its work is one Plan
+		Plan  bool     `json:"plan"`  // its work is one Plan
+		Share string   `json:"share"` // as in splitRequest
 	}
 	// waitRequest names the card that another one waits for; "" for none.
 	waitRequest struct {
@@ -59,6 +60,7 @@ type (
 	}
 	topicReadyRequest struct {
 		Before string `json:"before"` // the card of Ready that it goes in front of; "" for the foot
+		Share  string `json:"share"`  // as in splitRequest
 	}
 	sendBackRequest struct {
 		Words string `json:"words"`
@@ -111,7 +113,7 @@ func (s *Server) cardRoutes(mux *http.ServeMux) {
 		if !decode(w, r, &req) {
 			return
 		}
-		c, err := s.cards.Merge(req.Cards, req.Plan)
+		c, err := s.cards.Merge(req.Cards, req.Plan, req.Share)
 		s.reply(w, err, c)
 	})
 	operators("POST /api/cards/{id}/split", func(w http.ResponseWriter, r *http.Request) {
@@ -169,7 +171,7 @@ func (s *Server) cardRoutes(mux *http.ServeMux) {
 		if !decode(w, r, &req) {
 			return
 		}
-		c, err := s.cards.TopicToReady(r.PathValue("id"), req.Before)
+		c, err := s.cards.TopicToReady(r.PathValue("id"), req.Before, req.Share)
 		s.reply(w, err, c)
 	})
 	// The Operator lets the words of a topic go to their other machines, as they read
