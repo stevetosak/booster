@@ -743,9 +743,12 @@ func (s *Store) look(ask, all bool) (asked bool) {
 		w, asked = s.ask(w), true
 	}
 	changed, gone := s.disk.look(w)
-	if gone && !asked && s.places != nil {
+	for range tries { // a Project can go while the answer for another one is on its way
+		if !gone || s.places == nil || asked && !w.asked {
+			break
+		}
 		w, asked = s.ask(w), true
-		s.disk.look(w)
+		_, gone = s.disk.look(w)
 	}
 	// What booster did not write itself can be a sign that a home has another form now.
 	before := w

@@ -145,12 +145,14 @@ func (w where) withPlaces(places []kalfa.NotePlace) where {
 }
 
 // misses says that kalfa has Notes of a Project at a place that the layout does not
-// name for it: the Project may be in another home now.
+// name for it, or names as none of its own: the Project may be in another home now.
 func (w where) misses(places []kalfa.NotePlace) bool {
 	return slices.ContainsFunc(places, func(p kalfa.NotePlace) bool {
-		return p.Layer == kalfa.LayerProject &&
-			slices.ContainsFunc(w.Homes, func(h Home) bool { return h.Key == p.Key }) &&
-			!slices.ContainsFunc(w.folders(), func(f Folder) bool { return f.Dir == p.Dir })
+		i := slices.IndexFunc(w.Homes, func(h Home) bool { return h.Key == p.Key })
+		if p.Layer != kalfa.LayerProject || i < 0 {
+			return false
+		}
+		return p.Shared && !w.Homes[i].Folder.Shared || !slices.ContainsFunc(w.folders(), func(f Folder) bool { return f.Dir == p.Dir })
 	})
 }
 
