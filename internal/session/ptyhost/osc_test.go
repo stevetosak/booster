@@ -1,6 +1,7 @@
 package ptyhost
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -53,5 +54,22 @@ func TestTitleDoesNotReachScreen(t *testing.T) {
 	}
 	if !strings.Contains(string(scr.snapshot()), "\x1b]2;✳ Claude Code\x07") {
 		t.Errorf("the snapshot lost the title: %q", scr.snapshot())
+	}
+}
+
+// TestCommandMarks checks that the marks of a shell's command reach who
+// listens, whole also when they arrive in pieces, and leave the stream.
+func TestCommandMarks(t *testing.T) {
+	const in = "a\x1b]133;C\x07b\x1b]133;D;0\x1b\\c"
+	for cut := 0; cut <= len(in); cut++ {
+		var got []string
+		f := oscFilter{onCommand: func(s string) { got = append(got, s) }}
+		out := string(f.filter([]byte(in[:cut]))) + string(f.filter([]byte(in[cut:])))
+		if want := []string{"C", "D;0"}; !slices.Equal(got, want) {
+			t.Fatalf("cut at %d: heard %q, want %q", cut, got, want)
+		}
+		if out != "abc" {
+			t.Fatalf("cut at %d: passed on %q, want %q", cut, out, "abc")
+		}
 	}
 }

@@ -8,6 +8,8 @@ import (
 // oscProgram is the Program Status Protocol's OSC.
 const oscProgram = 7501
 
+const oscCommand = 133
+
 // maxOSC bounds a held OSC string; a longer one passes through unread.
 const maxOSC = 64 * 1024
 
@@ -26,6 +28,7 @@ type oscFilter struct {
 	onTitle func(string)
 	// onProgram, when set, gets the text of each program status.
 	onProgram func(string)
+	onCommand func(string)
 }
 
 type oscState int
@@ -113,6 +116,11 @@ func (f *oscFilter) finish(out, terminator []byte) []byte {
 	case err == nil && n == oscProgram:
 		if f.onProgram != nil {
 			f.onProgram(string(text))
+		}
+		return out
+	case err == nil && n == oscCommand:
+		if f.onCommand != nil {
+			f.onCommand(string(text))
 		}
 		return out
 	case bytes.IndexByte(body, 0x9c) >= 0:
