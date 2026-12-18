@@ -72,3 +72,26 @@ func TestWhatACardHasBesideItsFile(t *testing.T) {
 		})
 	}
 }
+
+// TestAStateFolderThatStillHasIt: ledger went while no core ran, or while nobody said the
+// places, so the state folder has the context still. The next core shows it and keeps it.
+func TestAStateFolderThatStillHasIt(t *testing.T) {
+	h := newHomes(t)
+	s := h.store("state")
+	h.add(s, "beacon", "The folder is there")
+	c, err := s.Add(Draft{Project: "beacon", Text: "Coil the rope", Context: "Words of the ledger", Of: "ledger"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.syncAdd("ledger", nil)
+	for _, when := range []string{"the next core", "the one after it"} {
+		s = again(t, s)
+		look(t, s)
+		if n := s.List()[indexOf(s.List(), c.ID)].Notes[0]; n.Context != "Words of the ledger" || n.Of != "ledger" {
+			t.Errorf("%s: the window showed %q of %q", when, n.Context, n.Of)
+		}
+		if a := s.disk.here.Asides[c.ID]; len(a.Contexts) != 1 {
+			t.Errorf("%s: the state folder has %+v", when, a)
+		}
+	}
+}
