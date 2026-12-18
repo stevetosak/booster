@@ -77,7 +77,7 @@ func wordsIn(text string) string {
 // release lets a Local topic go to the other machines with its cards, when nothing
 // holds it here any more. An empty one waits for its first card.
 func (s *state) release(t *Topic) {
-	if !t.Local || !s.where.asked {
+	if !t.Local || !s.where.asked || s.where.Forms.any() && s.follows != t.ID {
 		return
 	}
 	cards := s.holders(t.ID)
@@ -92,6 +92,38 @@ func (s *state) release(t *Topic) {
 	for _, c := range cards {
 		c.Local = c.Local && !(c.isTopic() && c.Topic == t.ID)
 	}
+}
+
+// mayGo says that nothing holds a Local topic here but the Operator's yes: where kalfa
+// keeps the cards, no word goes to the other machines that they were not shown.
+func (s *state) mayGo(t Topic) bool {
+	return t.Local && s.where.asked && s.where.Forms.any() && len(s.holders(t.ID)) > 0 && s.holdOf(t).isNone()
+}
+
+// LetTopicGo takes a topic to the other machines, where its cards are. name and about
+// are what the Operator was shown: with other words now it is refused.
+func (s *Store) LetTopicGo(id, name, about string) (Topic, error) {
+	now, err := s.changed(func(st *state) error {
+		t, err := st.topic(id)
+		switch {
+		case err != nil:
+			return err
+		case !st.mayGo(*t):
+			return fmt.Errorf("%w: the topic stays here, since not all of its cards go to your other machines", ErrInvalid)
+		case t.Name != name || t.About != about:
+			return fmt.Errorf("%w: the topic has other words now: read them first", ErrInvalid)
+		}
+		st.follows = id
+		return nil
+	}, "")
+	if err != nil {
+		return Topic{}, err
+	}
+	t, err := now.topic(id)
+	if err != nil {
+		return Topic{}, err
+	}
+	return now.shownTopic(*t), nil
 }
 
 // keptLink says that a card was in its topic already, and that no change of booster's
@@ -126,6 +158,10 @@ func (s *state) apart() []string {
 		list := strings.Join(names, ", ")
 		if s.folderOfTopic(t).Shared {
 			out = append(out, fmt.Sprintf("the topic “%s” goes to your other machines, and these cards of it stay here: %s", t.Name, list))
+			continue
+		}
+		if s.mayGo(t) {
+			out = append(out, fmt.Sprintf("the topic “%s” stays on this machine until you let its name go to the others, which show these cards without it: %s", t.Name, list))
 			continue
 		}
 		why := "some of its cards stay here"

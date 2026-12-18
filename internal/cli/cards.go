@@ -394,7 +394,7 @@ func runCardShape(e env, args []string) error {
 	textFlag(flags, &sh.DoneWhen, "done-when", "how the Operator sees that it is finished")
 	textFlag(flags, &sh.TopicName, "topic", "the name of its topic; one that no topic has makes a new one, so look at booster card topics first; \"\" for none")
 	textFlag(flags, &sh.TopicAbout, "topic-about", "with -topic: what that topic is about, in a few words")
-	flags.BoolFunc("later", "an idea, not for now; -later=false takes it back", func(s string) error {
+	flags.BoolFunc("later", "an idea, not for now: only when the Operator says so; -later=false takes it back", func(s string) error {
 		later := s != "false"
 		sh.Later = &later
 		return nil

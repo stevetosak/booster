@@ -55,7 +55,7 @@ func (o *Overview) readAgents() registry {
 			var out string
 			out, nudgeErr = o.src.Kalfa.Nudge(context.Background(), o.src.Home)
 			for line := range strings.Lines(out) {
-				log.Printf("overview: kalfa request nudge: %s", strings.TrimSpace(line))
+				log.Printf("overview: the nudge of the threads: %s", strings.TrimSpace(line))
 			}
 		})
 	}

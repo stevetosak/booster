@@ -41,6 +41,7 @@ type disk struct {
 	here   hereFile
 	kept   []byte // here, as its file has it
 	starts Starts
+	kalfa  inKalfa
 }
 
 type (
@@ -56,6 +57,9 @@ type (
 		// written says that this core wrote it: the card that it has is at least as
 		// new as a copy that somebody made of the file.
 		written bool
+		// isNote says that it is a Note of kalfa, whose file only that reads, and waits
+		// that kalfa has not answered yet to what the Operator made of it.
+		isNote, waits bool
 	}
 	hereFile struct {
 		// Machine is the name of this machine, as it was when a card was first kept.
@@ -98,7 +102,7 @@ func (f *file) path() string { return filepath.Join(f.folder.Dir, f.name) }
 // beside it, and what it has starts anew.
 func (d *disk) load() error {
 	var starts startsFile
-	err := errors.Join(d.read(hereName, &d.here), d.read(startsName, &starts))
+	err := errors.Join(d.read(hereName, &d.here), d.read(startsName, &starts), d.loadWaiting())
 	d.starts = Starts{Given: starts.Given, Waits: starts.Waits}
 	d.kept, _ = indented(d.here)
 	if d.here.Machine == "" {
@@ -153,9 +157,13 @@ func fault(err error) string {
 }
 
 // look reads the folders again, and the files in them that are not as they were.
-// gone says that one is there no more.
-func (d *disk) look(folders []Folder) (changed, gone bool) {
+// gone says that one is there no more. What lies where kalfa keeps Notes is kalfa's.
+func (d *disk) look(w where) (changed, gone bool) {
 	there := map[string]bool{}
+	for path, f := range d.files {
+		there[path] = f.isNote
+	}
+	folders := slices.DeleteFunc(w.folders(), w.isNote)
 	was := d.closed
 	d.closed = map[string]error{}
 	for _, folder := range folders {
@@ -261,6 +269,13 @@ func (w where) latest(same []*file) *file {
 	return slices.MaxFunc(same, func(a, b *file) int {
 		right := w.weight(a.folder) - w.weight(b.folder)
 		switch {
+		case a.isNote != b.isNote: // the file was there first
+			if a.isNote {
+				return 1
+			}
+			return -1
+		case a.isNote:
+			return right
 		case reflect.DeepEqual(a.says(), b.says()):
 			return right
 		case w.leaves(a, b):
@@ -301,7 +316,7 @@ func (d *disk) mend(w where) (changed bool) {
 		f := w.latest(same)
 		for _, o := range same {
 			switch {
-			case o == f, o.folder.Shared && f.folder.Shared:
+			case o == f, o.isNote, f.waits, o.folder.Shared && f.folder.Shared:
 				continue
 			case w.leaves(f, o):
 				if d.write(o.folder, o.name, f.raw) != nil || d.remove(f) != nil {
@@ -320,7 +335,7 @@ func (d *disk) mend(w where) (changed bool) {
 func (d *disk) state(w where, now time.Time) state {
 	s := state{
 		where: w, at: map[string]Folder{}, machine: d.here.Machine, sorted: d.here.Sorted,
-		missed: setOf(d.here.Missed), taken: setOf(d.here.Taken), starts: d.starts.clone(),
+		missed: setOf(d.here.Missed), taken: setOf(d.here.Taken), starts: d.starts.clone(), waits: map[string]bool{},
 	}
 	var list []Card
 	parts := map[string]bool{}
@@ -332,6 +347,7 @@ func (d *disk) state(w where, now time.Time) state {
 			continue
 		}
 		c := w.card(*f.card, f.folder, d.here.Asides)
+		s.waits[c.ID] = f.waits
 		list = append(list, c)
 		c.each(func(p *Card) { parts[p.ID] = parts[p.ID] || p.ID != c.ID })
 	}
@@ -371,13 +387,28 @@ type entry struct {
 	same   bool  // the file is so already
 }
 
+// saving is how a change is written.
+type saving struct {
+	asked bool // where the cards lie is known as of now
+	by    By
+	// quiet says that the change is of what this machine keeps alone, so that no Note is
+	// written for it.
+	quiet bool
+	now   time.Time
+	// shown runs when what the Operator changed is safe in the state folder, before
+	// kalfa has it.
+	shown func()
+}
+
 // save writes what differs between the state that the files have and the next one.
 // A topic is written before its cards. A card gets its new file before it loses the
 // old one, and one that is made of others is written before those lose theirs; state
 // shows what is there twice then as one. What stays on this machine of a card is written before the card, and
 // what says that the change is done after it.
-func (d *disk) save(base, next *state, asked bool) error {
-	entries, left := d.entries(base, next, asked)
+func (d *disk) save(base, next *state, how saving) error {
+	asked := how.asked
+	all, left := d.entries(base, next, how)
+	entries, notes, own := d.parted(all, next.where, how)
 	before := d.here
 	before.Asides = maps.Clone(d.here.Asides)
 	if before.Asides == nil {
@@ -407,7 +438,16 @@ func (d *disk) save(base, next *state, asked bool) error {
 			return err
 		}
 	}
-	if err := d.sweep(base, next, entries); err != nil {
+	if how.by == Operator {
+		d.goneNotes(base, next, notes)
+	} else {
+		d.ownPart(notes)
+	}
+	if err := d.putNotes(notes, next.where, how); err != nil {
+		return err
+	}
+	d.putOwn(own, next.where, how.now)
+	if err := d.sweep(base, next, all, notes); err != nil {
 		return err
 	}
 	was := map[string]bool{}
@@ -451,7 +491,8 @@ func indented(v any) ([]byte, error) {
 // entries are the files that the next state needs and that are not there so, with
 // all that stays on this machine of its cards. After a new answer each file is
 // compared: what was of no Project when it was written may be of another one now.
-func (d *disk) entries(base, next *state, asked bool) (out []entry, left map[string]aside) {
+func (d *disk) entries(base, next *state, how saving) (out []entry, left map[string]aside) {
+	asked := how.asked
 	left = map[string]aside{}
 	add := func(id, name string, folder Folder, doc any, plain bool) {
 		e := entry{folder: folder, name: name, doc: values(doc), plain: plain}
@@ -462,7 +503,7 @@ func (d *disk) entries(base, next *state, asked bool) (out []entry, left map[str
 		out = append(out, e)
 	}
 	for _, t := range next.topics {
-		folder := next.folderOfTopic(t)
+		folder := how.folder(base, t.ID, next.folderOfTopic(t))
 		old, _ := base.topic(t.ID)
 		if old != nil && base.at[t.ID] == folder && reflect.DeepEqual(*old, t) {
 			continue
@@ -471,9 +512,10 @@ func (d *disk) entries(base, next *state, asked bool) (out []entry, left map[str
 	}
 	for _, list := range [][]Card{next.board, next.archive} {
 		for _, c := range list {
-			folder := next.folderOf(c)
+			folder := how.folder(base, c.ID, next.folderOf(c))
 			old, _ := base.card(c.ID)
-			if !asked && old != nil && base.at[c.ID] == folder && reflect.DeepEqual(*old, c) {
+			same := old != nil && base.at[c.ID] == folder && reflect.DeepEqual(*old, c)
+			if same && (!asked || next.where.isNote(folder)) {
 				c.each(func(p *Card) {
 					if a, ok := d.here.Asides[p.ID]; ok {
 						left[p.ID] = a
@@ -577,7 +619,12 @@ func (d *disk) remove(f *file) error {
 
 // sweep takes the files away that the next state does not have: of cards that are
 // deleted, that became part of another one, or that lie in another folder now.
-func (d *disk) sweep(base, next *state, entries []entry) error {
+func (d *disk) sweep(base, next *state, entries []entry, notes map[string]pending) error {
+	waits := false // kalfa has not all of the change yet
+	for name := range notes {
+		_, there := d.kalfa.waiting[name]
+		waits = waits || there
+	}
 	written := map[string]bool{}
 	for _, e := range entries {
 		written[e.name] = true
@@ -586,6 +633,8 @@ func (d *disk) sweep(base, next *state, entries []entry) error {
 		f := d.files[path]
 		folder, stays := next.lies(f)
 		switch {
+		case f.isNote, stays && folder.Dir != f.folder.Dir && !d.isElsewhere(f), !stays && waits && base.joins(next, f.id()):
+			continue // its words are nowhere else yet
 		case f.fault != nil, stays && folder.Dir == f.folder.Dir, stays && !written[f.name], !stays && !base.had(next, f.id()):
 			continue
 		}
@@ -598,6 +647,25 @@ func (d *disk) sweep(base, next *state, entries []entry) error {
 		}
 	}
 	return nil
+}
+
+// isElsewhere says that another file or a Note has the card, and no change of it waits.
+func (d *disk) isElsewhere(f *file) bool {
+	for _, o := range d.files {
+		if o != f && o.name == f.name && o.fault == nil && !o.waits {
+			return true
+		}
+	}
+	return false
+}
+
+// joins says that a card became a part of another one, or that its parts became cards.
+func (s *state) joins(next *state, id string) bool {
+	if _, holder := next.part(id); holder != nil {
+		return true
+	}
+	c, err := s.card(id)
+	return err == nil && c.Joined != nil
 }
 
 // lies is the folder for the file of a card or a topic of the state.
@@ -631,7 +699,9 @@ func (s *state) had(next *state, id string) bool {
 }
 
 // hasFaults says that a file or a folder cannot be read.
-func (d *disk) hasFaults() bool { return len(d.faults()) > 0 }
+func (d *disk) hasFaults() bool {
+	return len(d.faults()) > 0 || d.kalfa.from != nil && (!d.kalfa.listed || d.kalfa.failed != nil || len(d.kalfa.says) > 0)
+}
 
 // faults names the files and the folders that cannot be read.
 func (d *disk) faults() []string {

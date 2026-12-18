@@ -71,6 +71,9 @@ type Starts struct {
 	// Machine is the name of this one: what became of a card that got its yes on
 	// another one is known there alone.
 	Machine string
+	// Waiting are the cards with a change of the Operator's that kalfa has not yet:
+	// the yes counts from when it has.
+	Waiting map[string]bool
 	// Unsure says that not every card can be read now, so that one that is not
 	// there may come again.
 	Unsure bool
@@ -127,7 +130,7 @@ func (s *Store) Board() ([]Card, Starts) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	starts := s.state.starts.clone()
-	starts.Machine, starts.Unsure = s.state.machine, s.state.unsure
+	starts.Machine, starts.Unsure, starts.Waiting = s.state.machine, s.state.unsure, s.state.waits
 	return s.state.listed(), starts
 }
 
@@ -135,7 +138,7 @@ func (s *Store) Board() ([]Card, Starts) {
 // once the card has another yes than the caller read, or none.
 func (s *Store) Give(id string, yes time.Time, to Session) (Given, error) {
 	var g Given
-	err := s.change(func(st *state) error {
+	err := s.changeHere(func(st *state) error {
 		c, err := st.startable(id)
 		if err != nil {
 			return err
@@ -143,7 +146,7 @@ func (s *Store) Give(id string, yes time.Time, to Session) (Given, error) {
 		if _, given := st.starts.Given[id]; given {
 			return ErrOnItsWay
 		}
-		if _, waits := st.starts.WaitsOn(id); waits || c.ReadyOn != st.machine || c.Approved == nil || !c.Approved.Equal(yes) {
+		if _, waits := st.starts.WaitsOn(id); waits || st.waits[id] || c.ReadyOn != st.machine || c.Approved == nil || !c.Approved.Equal(yes) {
 			return ErrNotReady
 		}
 		g = Given{Session: to, Project: c.Project, Yes: yes, At: s.clock(), State: Sending}
@@ -159,7 +162,7 @@ func (s *Store) Give(id string, yes time.Time, to Session) (Given, error) {
 // Came says how far the prompt g of a card came. With the agent's having it, the
 // wait that it ended is over for good.
 func (s *Store) Came(id string, g Given, far GiveState) error {
-	return s.change(func(st *state) error {
+	return s.changeHere(func(st *state) error {
 		now, ok := st.starts.Given[id]
 		if !ok || !now.same(g) {
 			return nil
@@ -175,7 +178,7 @@ func (s *Store) Came(id string, g Given, far GiveState) error {
 
 // Ungive forgets the prompt g of a card: no session has it.
 func (s *Store) Ungive(id string, g Given) error {
-	return s.change(func(st *state) error {
+	return s.changeHere(func(st *state) error {
 		if now, ok := st.starts.Given[id]; ok && now.same(g) {
 			delete(st.starts.Given, id)
 		}
@@ -187,10 +190,13 @@ func (s *Store) Ungive(id string, g Given) error {
 // another one. One that got its yes on another machine starts here from then on. It
 // gives the wait that this ends, if there was one.
 func (s *Store) GiveAgain(id string) (c Card, ended *Wait, err error) {
-	c, err = s.changeOne(id, func(st *state) error {
+	c, err = s.changeOne(Operator, id, func(st *state) error {
 		c, err := st.startable(id)
 		if err != nil {
 			return err
+		}
+		if c.ReadyOn == "" && st.where.isNote(st.folderOf(*c)) {
+			return fmt.Errorf("%w: kalfa does not say on which machine it got its yes: put it in Inbox, and in Ready again", ErrInvalid)
 		}
 		c.ReadyOn = st.machine
 		if g, ok := st.starts.Given[id]; ok && g.State != Taken {
@@ -211,7 +217,7 @@ func (s *Store) Wait(id, other, reason string) (Card, error) {
 	if reason = strings.TrimSpace(reason); reason == "" {
 		return Card{}, fmt.Errorf("%w: it does not say why the card waits", ErrInvalid)
 	}
-	return s.changeOne(id, func(st *state) error {
+	return s.waitOne(id, func(st *state) error {
 		c, err := st.startable(id)
 		if err != nil {
 			return err
@@ -241,7 +247,7 @@ func (s *Store) Wait(id, other, reason string) (Card, error) {
 
 // Unwait takes back that a card waits; the session that has it goes on with it.
 func (s *Store) Unwait(id string) (Card, error) {
-	return s.changeOne(id, func(st *state) error {
+	return s.waitOne(id, func(st *state) error {
 		if _, err := st.startable(id); err != nil {
 			return err
 		}
@@ -253,7 +259,7 @@ func (s *Store) Unwait(id string) (Card, error) {
 // WaitIsOver says that what a card waited for is there, so that it is given
 // again.
 func (s *Store) WaitIsOver(id string, w Wait) error {
-	return s.change(func(st *state) error {
+	return s.changeHere(func(st *state) error {
 		now, ok := st.starts.WaitsOn(id)
 		if !ok || now != w {
 			return nil
@@ -263,6 +269,20 @@ func (s *Store) WaitIsOver(id string, w Wait) error {
 		delete(st.starts.Given, id)
 		return nil
 	})
+}
+
+// changeHere changes what this machine keeps alone of the cards.
+func (s *Store) changeHere(edit func(*state) error) error {
+	_, err := s.apply(change{edit: edit, quiet: true})
+	return err
+}
+
+func (s *Store) waitOne(id string, edit func(*state) error) (Card, error) {
+	now, err := s.apply(change{edit: edit, quiet: true})
+	if err != nil {
+		return Card{}, err
+	}
+	return now.shown(id)
 }
 
 // Plans are the Tasks of a Project whose card is a Plan, by their ids, with the

@@ -172,6 +172,16 @@ func (s *Server) cardRoutes(mux *http.ServeMux) {
 		c, err := s.cards.TopicToReady(r.PathValue("id"), req.Before)
 		s.reply(w, err, c)
 	})
+	// The Operator lets the words of a topic go to their other machines, as they read
+	// them in the window.
+	operators("POST /api/topics/{id}/go", func(w http.ResponseWriter, r *http.Request) {
+		var req topicRequest
+		if !decode(w, r, &req) {
+			return
+		}
+		t, err := s.cards.LetTopicGo(r.PathValue("id"), orEmpty(req.Name), orEmpty(req.About))
+		s.reply(w, err, t)
+	})
 	operators("DELETE /api/topics/{id}", func(w http.ResponseWriter, r *http.Request) {
 		s.reply(w, s.cards.DeleteTopic(r.PathValue("id")), nil)
 	})

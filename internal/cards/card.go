@@ -23,6 +23,9 @@ var (
 	ErrInvalid  = errors.New("invalid card")
 	ErrClosed   = errors.New("the card is closed")
 	ErrYours    = errors.New("the Operator gave it, so no agent changes it")
+	// ErrWaits refuses an agent's change of a card that has one of the Operator's on
+	// its way to kalfa.
+	ErrWaits = errors.New("a change of the Operator's waits for kalfa: try again in a moment")
 )
 
 // Column is where a card stands on the Board.
@@ -41,12 +44,16 @@ type Card struct {
 	ID      string `json:"id"`
 	Project string `json:"project"`
 	Column  Column `json:"column"`
-	// Notes are the Operator's own words, the newest first; there is at least
-	// one.
+	// Notes are the Operator's own words, the newest first. One that was written with
+	// kalfa can have none, and then has a title.
 	Notes    []Note `json:"notes"`
 	Title    string `json:"title,omitempty"` // none on a raw note
 	Goal     string `json:"goal,omitempty"`
 	DoneWhen string `json:"doneWhen,omitempty"`
+	// Body is what somebody wrote under the title with kalfa, and Condition when an
+	// idea for later is due. The Board shows them and changes neither.
+	Body      string `json:"body,omitempty"`
+	Condition string `json:"condition,omitempty"`
 	// Topic is the id of the topic that the card belongs to.
 	Topic string `json:"topic,omitempty"`
 	// Later says that the card is an idea, not for now.
@@ -73,6 +80,8 @@ type Card struct {
 	// the Operator's other machines. They follow from the others too.
 	Fresh  bool `json:"fresh,omitempty"`
 	Shared bool `json:"shared,omitempty"`
+	// Added is when the card came to be, for one of kalfa.
+	Added time.Time `json:"added,omitzero"`
 
 	// Machine is the machine that the card was written on, and ReadyOn the one on
 	// which the Operator moved it to Ready: only there it is sorted and given by
@@ -131,6 +140,8 @@ const (
 	Duplicate How = "duplicate" // the Operator confirmed the mark
 	Built     How = "built"     // the Operator confirmed the mark
 	Accepted  How = "accepted"  // the Operator accepted the result
+	Dropped   How = "dropped"   // with kalfa: it is not to be done
+	InKalfa   How = "kalfa"     // with kalfa: it is done
 )
 
 // Closed is how and when a card was closed.
@@ -191,6 +202,9 @@ type Topic struct {
 	Yours []Part `json:"yours,omitempty"`
 	// Of says which cards it may have; it follows from what it has.
 	Of Reach `json:"of,omitempty"`
+	// MayGo says that its cards go to the other machines, and that it stays here until
+	// the Operator lets its name and what it is about go too (see LetTopicGo).
+	MayGo bool `json:"mayGo,omitempty"`
 
 	Made time.Time `json:"-"`
 	// Project is the one that the topic's words are of; none before its first card.
@@ -293,10 +307,11 @@ func copied[T any](p *T) *T {
 	return new(*p)
 }
 
-// newest is the last note that the Operator wrote on the card.
+// newest is the last note that the Operator wrote on the card; on one with none,
+// the moment that it was made.
 func (c Card) newest() Note {
-	if len(c.Notes) == 0 { // a file changed by hand
-		return Note{}
+	if len(c.Notes) == 0 {
+		return Note{Written: c.Added}
 	}
 	return c.Notes[0]
 }
@@ -342,9 +357,9 @@ func (c *Card) refuseMark() {
 }
 
 // edit changes the words of the card as the Operator asks.
-func (c *Card) edit(e Edit) error {
+func (c *Card) edit(e Edit, now time.Time) error {
 	if e.Text != nil {
-		if err := c.setText(*e.Text); err != nil {
+		if err := c.setText(*e.Text, now); err != nil {
 			return err
 		}
 	}
@@ -375,12 +390,15 @@ func (c *Card) setWords(by By, title, goal, doneWhen *string) error {
 
 // setText changes the words of a card with one note. Those of a card with
 // several stay as they were written.
-func (c *Card) setText(text string) error {
+func (c *Card) setText(text string, now time.Time) error {
 	switch text = strings.TrimSpace(text); {
 	case text == c.text():
 		return nil
 	case text == "":
 		return fmt.Errorf("%w: it has no text", ErrInvalid)
+	case len(c.Notes) == 0: // the first words of the Operator on it
+		c.Notes = []Note{{Text: text, Written: now}}
+		return nil
 	case len(c.Notes) != 1:
 		return fmt.Errorf("%w: it holds %d notes, whose words stay as they are", ErrInvalid, len(c.Notes))
 	}

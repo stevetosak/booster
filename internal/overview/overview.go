@@ -62,7 +62,7 @@ type Sources struct {
 	// Home is the folder the personal deferred items, the Agents and their
 	// threads are read in.
 	Home string
-	// Nudge has each read of the Agents first run kalfa request nudge, which
+	// Nudge has each read of the Agents first run kalfa agents request nudge, which
 	// starts a request session for a thread that has none: on in one core only,
 	// so that a dev core never starts a second one.
 	Nudge bool

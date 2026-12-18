@@ -26,6 +26,15 @@ type Client struct {
 	Command string        // the program; "kalfa" when empty
 	Env     []string      // its environment; nil is the process's own
 	Timeout time.Duration // bounds one run; 10 s when zero
+
+	names spoken
+}
+
+func (c *Client) command() string {
+	if c.Command == "" {
+		return "kalfa"
+	}
+	return c.Command
 }
 
 const defaultTimeout = 10 * time.Second
@@ -35,7 +44,7 @@ func (c *Client) Tasks(ctx context.Context, dir string) ([]Task, error) {
 	var doc struct {
 		Tasks []Task `json:"tasks"`
 	}
-	err := c.run(ctx, dir, &doc, "task", "list")
+	err := c.run(ctx, dir, &doc, "planner", "task", "list")
 	return doc.Tasks, err
 }
 
@@ -47,7 +56,7 @@ func (c *Client) Closing(ctx context.Context, dir, id string) ([]Part, error) {
 			Close []Part `json:"close"`
 		} `json:"task"`
 	}
-	err := c.run(ctx, dir, &doc, "task", "show", "--task", id)
+	err := c.run(ctx, dir, &doc, "planner", "task", "show", "--task", id)
 	return doc.Task.Close, err
 }
 
@@ -58,7 +67,7 @@ func (c *Client) Plans(ctx context.Context, dir string) (plans []Plan, problems 
 		Plans    []Plan   `json:"plans"`
 		Problems []string `json:"problems"`
 	}
-	err = c.run(ctx, dir, &doc, "plan", "list", "--all")
+	err = c.run(ctx, dir, &doc, "planner", "plan", "list", "--all")
 	return doc.Plans, doc.Problems, err
 }
 
@@ -80,7 +89,7 @@ func (c *Client) Agents(ctx context.Context, dir string) (agents []Agent, proble
 		Agents   []Agent  `json:"agents"`
 		Problems []string `json:"problems"`
 	}
-	err = c.run(ctx, dir, &doc, "agent", "list")
+	err = c.run(ctx, dir, &doc, "agents", "list")
 	for i, a := range doc.Agents {
 		// nil is a document without the key; an Agent that owns none has an
 		// empty list.
@@ -108,7 +117,12 @@ func (c *Client) Requests(ctx context.Context, dir string) (requests []Request, 
 		Requests []Request `json:"requests"`
 		Problems []string  `json:"problems"`
 	}
-	err = c.run(ctx, dir, &doc, "request", "list", "--all")
+	err = c.run(ctx, dir, &doc, "agents", "request", "list", "--all")
+	for i, r := range doc.Requests {
+		if r.Waits == WaitsOperator {
+			doc.Requests[i].Release = c.Spell("agents request release " + r.ID)
+		}
+	}
 	return doc.Requests, doc.Problems, err
 }
 
@@ -116,7 +130,7 @@ func (c *Client) Requests(ctx context.Context, dir string) (requests []Request, 
 // a while, through the session host (booster on the PATH); out is what kalfa
 // says it reached.
 func (c *Client) Nudge(ctx context.Context, dir string) (out string, err error) {
-	stdout, err := c.exec(ctx, dir, "request", "nudge")
+	stdout, err := c.exec(ctx, dir, nil, "agents", "request", "nudge")
 	return strings.TrimSpace(string(stdout)), err
 }
 
@@ -157,11 +171,15 @@ func (c *Client) notes(ctx context.Context, args ...string) ([]NotesPlace, []str
 
 // run runs `kalfa <args> --json` in dir and reads its document into doc.
 func (c *Client) run(ctx context.Context, dir string, doc any, args ...string) error {
-	stdout, err := c.exec(ctx, dir, append(args, "--json")...)
+	stdout, err := c.exec(ctx, dir, nil, append(args, "--json")...)
 	if err != nil {
 		return err
 	}
-	what := strings.Join(args, " ")
+	return read(stdout, doc, strings.Join(args, " "))
+}
+
+// read reads the document that `kalfa <what>` printed into doc.
+func read(stdout []byte, doc any, what string) error {
 	var head struct {
 		Schema int `json:"schema"`
 	}
@@ -177,12 +195,19 @@ func (c *Client) run(ctx context.Context, dir string, doc any, args ...string) e
 	return nil
 }
 
-// exec runs `kalfa <args>` in dir and returns what it printed.
-func (c *Client) exec(ctx context.Context, dir string, args ...string) ([]byte, error) {
-	command, timeout := c.Command, c.Timeout
-	if command == "" {
-		command = "kalfa"
-	}
+// exitError is a run that ended with another code than 0.
+type exitError struct {
+	code   int
+	stdout []byte
+	says   string // why, in one line
+	what   string // the command
+}
+
+func (e *exitError) Error() string { return fmt.Sprintf("kalfa %s: %s", e.what, e.says) }
+
+// runAs runs `kalfa <args>` in dir and returns what it printed.
+func (c *Client) runAs(ctx context.Context, dir string, stdin []byte, args ...string) ([]byte, error) {
+	command, timeout := c.command(), c.Timeout
 	if timeout == 0 {
 		timeout = defaultTimeout
 	}
@@ -198,6 +223,9 @@ func (c *Client) exec(ctx context.Context, dir string, args ...string) ([]byte, 
 	defer cancel()
 	cmd := exec.CommandContext(ctx, command, args...)
 	cmd.Dir, cmd.Env = dir, c.Env
+	if stdin != nil {
+		cmd.Stdin = bytes.NewReader(stdin)
+	}
 	// kalfa runs git; on a timeout the whole group ends.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
@@ -212,8 +240,10 @@ func (c *Client) exec(ctx context.Context, dir string, args ...string) ([]byte, 
 		return nil, ErrNotInstalled
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
 		return nil, fmt.Errorf("kalfa %s did not answer within %s", what, within)
+	case err != nil && isUnknown(stderr.String()):
+		return nil, fmt.Errorf("kalfa %s: %w", what, errUnknown)
 	case err != nil:
-		return nil, fmt.Errorf("kalfa %s: %s", what, reason(err, stderr.String(), args[0]))
+		return nil, &exitError{code: cmd.ProcessState.ExitCode(), stdout: stdout.Bytes(), says: reason(err, stderr.String()), what: what}
 	}
 	return stdout.Bytes(), nil
 }
@@ -221,10 +251,13 @@ func (c *Client) exec(ctx context.Context, dir string, args ...string) ([]byte, 
 // nodeError is the line in which Node names the error that ended a program.
 var nodeError = regexp.MustCompile(`(?m)^([A-Z]\w*)?Error: .*$`)
 
+// itsName is how a line of kalfa begins: with the command that says it.
+var itsName = regexp.MustCompile(`^kalfa( [a-z-]+)*: `)
+
 // reason is why a run of `kalfa <command> …` failed, in one line: the first
 // line kalfa wrote to stderr (its usage may follow), or Node's error line,
 // which comes after a piece of source code.
-func reason(err error, stderr, command string) string {
+func reason(err error, stderr string) string {
 	if line := nodeError.FindString(stderr); line != "" {
 		if strings.HasPrefix(line, "SyntaxError") {
 			line += " (the Node on the PATH may be too old for kalfa)"
@@ -235,7 +268,7 @@ func reason(err error, stderr, command string) string {
 	if first == "" {
 		return err.Error()
 	}
-	return clip(strings.TrimPrefix(first, "kalfa "+command+": "), 300)
+	return clip(itsName.ReplaceAllString(first, ""), 300)
 }
 
 func clip(s string, max int) string {

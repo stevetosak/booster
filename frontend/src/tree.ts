@@ -318,7 +318,7 @@ export function taskText(t: TreeTask): { goal: string; note: string } {
 /** A thread in its card: its status, and what happened last with whose move it is. */
 export function threadText(t: TreeThread, now: Date): { status: string; last: string } {
   const hop = t.hops > 1 ? `, hop ${t.hops}` : "";
-  if (isHeld(t)) return { status: `waits for you${hop}`, last: `kalfa request release ${t.id}` };
+  if (isHeld(t)) return { status: `waits for you${hop}`, last: t.release ?? "" };
   const mover = t.status === "question" || t.status === "answered" ? t.from.agent : t.to;
   const age = ageOf(t.last.at, now);
   return { status: `${t.status}${hop}`, last: `${lastMove(t)}${age && age !== "now" ? ` ${age} ago` : ""}; ${mover}'s move` };

@@ -35,6 +35,12 @@ type state struct {
 	taken map[string]bool
 	// starts is what became of the cards of Ready.
 	starts Starts
+	// by says whose change this is the state of.
+	by By
+	// waits has the cards with a change of the Operator's that kalfa has not yet.
+	waits map[string]bool
+	// follows is the topic that the Operator lets go to the other machines.
+	follows string
 	// unsure and problems say what is wrong with the files now.
 	unsure   bool
 	problems []string
@@ -96,11 +102,15 @@ func (s *state) derived(c Card) Card {
 // reach says which cards a topic may have.
 func (s *state) reach(t Topic) Reach {
 	switch {
+	case s.at[t.ID].Personal && s.at[t.ID].Shared:
+		return OfShared
+	case s.at[t.ID].Personal:
+		return OfLocal
 	case t.Project == "" && !t.Local:
 		return ""
 	case s.folderOfTopic(t).Shared:
 		return OfShared
-	case !t.Local || !s.where.asked || !s.holdOf(t).isNone():
+	case !t.Local || !s.where.asked || s.where.Forms.any() || !s.holdOf(t).isNone():
 		return OfLocal
 	case len(s.holders(t.ID)) == 0:
 		return ""
@@ -110,7 +120,7 @@ func (s *state) reach(t Topic) Reach {
 
 // shownTopic is a topic as the store gives it.
 func (s *state) shownTopic(t Topic) Topic {
-	t.Of = s.reach(t)
+	t.Of, t.MayGo = s.reach(t), s.mayGo(t)
 	return t
 }
 
@@ -228,6 +238,8 @@ func (s *state) topicFor(c Card, name string) *Topic {
 		case !strings.EqualFold(t.Name, oneLine(name)):
 		case t.ID == c.Topic:
 			return t
+		case s.by == Agent && s.reach(*t) == "" && s.where.Forms.any() && s.folderOfTopic(*t).Shared != s.shared(c) && s.at[t.ID] != (Folder{}):
+			// An empty one of the other home, which only the Operator takes to this one.
 		case s.takes(*t, c) && (found == nil || s.reach(*found) == ""):
 			found = t
 		}

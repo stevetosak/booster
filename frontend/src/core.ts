@@ -670,6 +670,8 @@ export interface TreeThread {
   hops: number;
   /** "operator" while it waits for the Operator's release. */
   waits?: string;
+  /** The command that releases it, while it waits for that. */
+  release?: string;
   /** What happened last: request, take, ask, reply, note, answer or release; by an Agent or "operator". */
   last: { verb: string; by: string; at: string };
   session?: string;

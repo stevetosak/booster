@@ -66,12 +66,12 @@ func TestSorting(t *testing.T) {
 	head := strings.TrimSpace(gittest.Run(t, dir, "rev-parse", "HEAD"))
 	var a answer
 	doc := `{"cards":[
-		{"id":"new","title":"T","goal":"G","doneWhen":"D","topic":"Mail","later":true,"duplicate":{"of":"old","reason":"same"}},
+		{"id":"new","title":"T","goal":"G","doneWhen":"D","topic":"Mail","duplicate":{"of":"old","reason":"same"}},
 		{"id":"built","title":"B","built":{"project":"APP","commit":"` + head + `","reason":"it does"}},
 		{"id":"guess","title":"C","built":{"project":"app","commit":"0123456789ab","reason":"surely"}},
 		{"id":"elsewhere","built":{"project":"other","commit":"` + head + `","reason":"surely"}},
 		{"id":"foreign","built":{"project":"app","commit":"` + head + `","reason":"it does"}},
-		{"id":"old","title":"no","later":true,"topic":"Mail","duplicate":{"of":"new","reason":"same"}}],
+		{"id":"old","title":"no","topic":"Mail","duplicate":{"of":"new","reason":"same"}}],
 		"topics":[{"name":"Mail","about":"what guests get"}]}`
 	if err := answerChecker.Check([]byte(doc)); err != nil {
 		t.Fatal(err)
@@ -88,7 +88,7 @@ func TestSorting(t *testing.T) {
 	}
 	got.Cards[1].Mark.Proof = ""
 	want := cards.Sorting{At: at, About: map[string]string{"Mail": "what guests get"}, Cards: []cards.Found{
-		{Card: "new", Title: "T", Goal: "G", DoneWhen: "D", Topic: "Mail", Later: true, Mark: &cards.Mark{Kind: cards.Duplicate, Of: "old", Reason: "same"}},
+		{Card: "new", Title: "T", Goal: "G", DoneWhen: "D", Topic: "Mail", Mark: &cards.Mark{Kind: cards.Duplicate, Of: "old", Reason: "same"}},
 		{Card: "built", Title: "B", Mark: &cards.Mark{Kind: cards.Built, Reason: "it does"}},
 		{Card: "guess", Title: "C"},
 		{Card: "elsewhere"},

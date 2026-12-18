@@ -101,7 +101,6 @@ type answer struct {
 		Goal      string `json:"goal"`
 		DoneWhen  string `json:"doneWhen"`
 		Topic     string `json:"topic"`
-		Later     bool   `json:"later"`
 		Duplicate *struct {
 			Of     string `json:"of"`
 			Reason string `json:"reason"`
@@ -144,7 +143,7 @@ func (a answer) sorting(r cards.Reading, places []place) (out cards.Sorting, unp
 			out.Cards = append(out.Cards, f)
 			continue
 		}
-		f.Title, f.Goal, f.DoneWhen, f.Later = c.Title, c.Goal, c.DoneWhen, c.Later
+		f.Title, f.Goal, f.DoneWhen = c.Title, c.Goal, c.DoneWhen
 		switch {
 		case c.Built != nil:
 			// What stays here has its proof from its own Project alone: one day that

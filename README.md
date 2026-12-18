@@ -351,9 +351,9 @@ kalfa again only when a client asks and the answer is older than 60 seconds, or
 with `-refresh`. What kalfa cannot read is named on the Overview and hides
 nothing else. `GET /api/overview` gives it; `GET /api/board` gives the same,
 for the page of an older booster that is still open after an update. The Agents
-and their threads (`kalfa agent list` and `kalfa request list --all`) are read
+and their threads (`kalfa agents list` and `kalfa agents request list --all`) are read
 the same way, and in the main instance, or with `booster core -nudge`, each of
-those reads first runs `kalfa request nudge`, which nudges again each Agent
+those reads first runs `kalfa agents request nudge`, which nudges again each Agent
 that has not taken its request for five minutes. Such a nudge needs no main
 session: it goes to the thread's own session, and kalfa starts a request
 session where none lives. That start is why no other instance nudges, since two
@@ -649,7 +649,7 @@ host/owner/name is never offered.
 ### Main sessions
 
 The main session of a kalfa Agent is a Claude Code session with the Agent and
-the role `main`, in the main checkout of the Agent's store (`kalfa agent list`)
+the role `main`, in the main checkout of the Agent's store (`kalfa agents list`)
 from the Project list. It lives from when the Operator opens the Agent until
 they close it, and an Agent that nobody opened has none, so an Agent new in the
 registry starts nothing. The Operator opens an Agent with a click on its header

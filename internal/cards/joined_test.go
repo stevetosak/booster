@@ -252,7 +252,7 @@ func TestATopicsCardToTheArchiveAndBack(t *testing.T) {
 			must(t)(s.Close(p.ID, Closing{}))
 		}
 		later(s, inDone+time.Hour)
-		if err := s.change(func(*state) error { return nil }); err != nil {
+		if err := s.change(Operator, func(*state) error { return nil }); err != nil {
 			t.Fatal(err)
 		}
 		s = again(t, s)

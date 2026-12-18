@@ -17,7 +17,7 @@ var now = time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 func thread(id, status, waits, by, verb string) kalfa.Request {
 	t := kalfa.Request{ID: id, Summary: "Summary of " + id, To: "infra", Status: status, Hops: 1, Waits: waits}
 	if waits != "" {
-		t.Hops = 4
+		t.Hops, t.Release = 4, "kalfa request release "+id
 	}
 	t.From.Agent = "work"
 	t.Last.By, t.Last.Verb, t.Last.At = by, verb, now.Add(-5*time.Minute)

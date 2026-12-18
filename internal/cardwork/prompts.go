@@ -47,13 +47,21 @@ func (d *Deck) startPrompt(c cards.Card) string {
 		next("It has no Done when yet. Look at the code, then write it on the card: booster card shape -done-when \"…\" %s", c.ID)
 	}
 	if c.IsPlan() {
-		next("Start the work as one piece, as you start any work that the Operator asks for: an orchestrator (kalfa orchestrator --plan <the Plan page>) where it has several parts, else a worker. Its first work is to write the Plan in the Plan page of the repository: a part whose heading is the card's title, with %s as its steps, in the order in which they are to be done. The card shows how many steps of that part are done.", planSteps(c))
+		next("Start the work as one piece, as you start any work that the Operator asks for: an orchestrator (%s) where it has several parts, else a worker. Its first work is to write the Plan in the Plan page of the repository: a part whose heading is the card's title, with %s as its steps, in the order in which they are to be done. The card shows how many steps of that part are done.", d.command("agents orchestrator --plan <the Plan page>"), planSteps(c))
 	} else {
-		next("Start the work as you start any work that the Operator asks for: a worker (kalfa worker), or an orchestrator (kalfa orchestrator) where it has several parts. Its goal has the card's id and the Operator's words that count.")
+		next("Start the work as you start any work that the Operator asks for: a worker (%s), or an orchestrator (%s) where it has several parts. Its goal has the card's id and the Operator's words that count.", d.command("agents worker"), d.command("agents orchestrator"))
 	}
 	next("Tie the card to the Task at once: booster card link -task <Task> %s. From then on the card shows where the work stands.", c.ID)
 	line("\nAsk the Operator first only where you cannot understand the card. Where the work needs the result of another card, or changes the same files as work that runs now, it may wait: booster card wait -for <the other card> -reason \"<why>\" %s. You get the card again when the other one has its result or is closed, so keep no note of it.", c.ID)
 	return strings.TrimSpace(b.String())
+}
+
+// command is a command of kalfa, such as "agents worker", by the name that it has here.
+func (d *Deck) command(name string) string {
+	if d.src.Spell == nil {
+		return "kalfa " + name
+	}
+	return d.src.Spell(name)
 }
 
 func (b *book) askedFor(id string) (ended *cards.Wait, asked bool) {
@@ -110,7 +118,7 @@ func (d *Deck) cardText(c cards.Card) string {
 
 func shapeText(c cards.Card) string {
 	var b strings.Builder
-	for _, part := range [][2]string{{"Title", c.Title}, {"Goal", c.Goal}, {"Done when", c.DoneWhen}} {
+	for _, part := range [][2]string{{"Title", c.Title}, {"Goal", c.Goal}, {"Done when", c.DoneWhen}, {"Text", c.Body}} {
 		if part[1] != "" {
 			fmt.Fprintf(&b, "%s: %s\n", part[0], part[1])
 		}

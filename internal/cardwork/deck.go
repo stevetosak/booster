@@ -30,6 +30,9 @@ type Sources struct {
 	// Tasks joins what was read of kalfa's Tasks with the sessions and the
 	// Projects (see overview.Board.Tasks).
 	Tasks func([]session.Info, []project.Detail) overview.Tasks
+	// Spell gives a command of kalfa as the kalfa of this machine knows it (see
+	// kalfa.Client.Spell).
+	Spell func(command string) string
 }
 
 // Deck is the store of the cards, with the work of each. What of the store
@@ -260,7 +263,7 @@ func (d *Deck) SendBack(id, words string, deliver func(c Card, prompt string) (c
 	if err != nil {
 		return Card{}, err
 	}
-	to, err := deliver(c, backPrompt(c, words))
+	to, err := deliver(c, d.backPrompt(c, words))
 	if err != nil {
 		return Card{}, err
 	}
@@ -269,7 +272,7 @@ func (d *Deck) SendBack(id, words string, deliver func(c Card, prompt string) (c
 
 // backPrompt is what the agent gets when a card is sent back. A closed Task
 // takes no more work, so it is told how the card gets its next one.
-func backPrompt(c Card, words string) string {
+func (d *Deck) backPrompt(c Card, words string) string {
 	name, elsewhere := c.ID, ""
 	if c.Title != "" {
 		name += " “" + c.Title + "”"
@@ -281,10 +284,10 @@ func backPrompt(c Card, words string) string {
 
 %[1]s
 
-The card is %[2]s, of the Project %[3]s (booster card show %[4]s). Its work was the Task %[5]s of the Project %[6]s, whose close says of its Done when: %[7]s — %[8]s (kalfa task show --handoff --task %[5]s, in that repository).
+The card is %[2]s, of the Project %[3]s (booster card show %[4]s). Its work was the Task %[5]s of the Project %[6]s, whose close says of its Done when: %[7]s — %[8]s (%[10]s, in that repository).
 
 That Task is closed, so start a new one for what is missing and tie the card to it: booster card link -task <the new Task>%[9]s %[4]s. The card is in work, with these words on it, until its Task gives a newer result.`,
-		words, name, c.Project, c.ID, c.Task.ID, c.Task.Project, c.Work.Result.Verdict, c.Work.Result.Proof, elsewhere)
+		words, name, c.Project, c.ID, c.Task.ID, c.Task.Project, c.Work.Result.Verdict, c.Work.Result.Proof, elsewhere, d.command("planner task show --handoff --task "+c.Task.ID))
 }
 
 // Shape changes a card as an agent asks. A card whose work has begun takes no

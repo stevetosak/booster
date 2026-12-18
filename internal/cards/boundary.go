@@ -35,6 +35,9 @@ func (c *Card) each(fn func(*Card)) {
 
 // folderOf is where the file of a card belongs.
 func (s *state) folderOf(c Card) Folder {
+	if at := s.at[c.ID]; at.Personal {
+		return at
+	}
 	joins := c.Local
 	c.each(func(part *Card) { joins = joins || !s.where.kin(c.Project, part.Project) })
 	if joins {
@@ -45,6 +48,9 @@ func (s *state) folderOf(c Card) Folder {
 
 // folderOfTopic is where the file of a topic belongs.
 func (s *state) folderOfTopic(t Topic) Folder {
+	if at := s.at[t.ID]; at.Personal {
+		return at
+	}
 	if t.Local || t.Project == "" {
 		return s.restFor(t.ID)
 	}
@@ -117,7 +123,7 @@ func (s *state) settleTopics(before *state, now time.Time) {
 			}
 			c.Topic = ""
 			give(&c.Yours, PartPlace, c.Later && slices.Contains(c.Yours, PartPlace))
-		case t.Local:
+		case t.Local, s.at[t.ID].Personal:
 		case t.Project == "":
 			t.Project = c.Project
 			delete(s.at, t.ID) // it goes where its first card is
@@ -248,6 +254,8 @@ func textsOf(f cardDoc, part int) []ShareText {
 	say("Title", f.Title)
 	say("Goal", f.Goal)
 	say("Done when", f.DoneWhen)
+	say("Text", f.Body)
+	say("Not before", f.Condition)
 	for _, n := range f.Notes {
 		if part == 0 {
 			say("Note of "+n.Written.Format("2 Jan 2006 15:04"), n.Text)
