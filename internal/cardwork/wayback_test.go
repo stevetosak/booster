@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -25,6 +26,16 @@ func (h *realHome) intoTheWayBack(isHeld bool) {
 		held = "; cat >/dev/null; echo 'Memory home: this change was not written, because the lock cannot be taken' >&2; exit 1"
 	}
 	h.write("before", fmt.Sprintf(onApply, "if [ ! -f '"+marker+"' ]; then : > '"+marker+"'; ( cd /; '"+h.client.Command+"' planner note migrate --back </dev/null ) >/dev/null 2>&1"+held+"; fi"))
+}
+
+// goBack is the way back as the Operator runs it.
+func (h *realHome) goBack() error {
+	cmd := exec.Command(h.client.Command, "planner", "note", "migrate", "--back")
+	cmd.Dir, cmd.Env = "/", h.client.Env
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("the way back: %w: %s", err, out)
+	}
+	return nil
 }
 
 func (h *realHome) waits() map[string]any {
@@ -289,21 +300,28 @@ func notesAroundTheWayBack(t *testing.T, rounds int, after func(round int) time.
 	isNotes := func(is bool) func() bool {
 		return func() bool { c, _ := s.Get("aaaaaaaa"); return c.Added.IsZero() != is && len(s.Problems()) == 0 }
 	}
-	met := 0
+	met, again := 0, 0
 	for i := range rounds {
 		within(t, 10*time.Second, "the Notes show", isNotes(true))
-		ended := make(chan struct{})
-		go func() {
-			defer close(ended)
-			h.kalfa("", "", "planner", "note", "migrate", "--back")
-		}()
+		ended := make(chan error, 1)
+		go func() { ended <- h.goBack() }()
 		time.Sleep(after(i))
 		add(fmt.Sprintf("the note %d", i))
 		if len(h.waits()) > 0 {
 			met++
 		}
 		add(fmt.Sprintf("the change after %d", i))
-		<-ended
+		// kalfa checks what it wrote, and takes a card that booster wrote in that moment for a
+		// fault of its own: the Operator runs it again.
+		if err := <-ended; err != nil {
+			if !strings.Contains(err.Error(), "does not hold the same work as before") {
+				t.Fatal(err)
+			}
+			again++
+			if err := h.goBack(); err != nil {
+				t.Fatalf("the second run: %v", err)
+			}
+		}
 		within(t, 10*time.Second, "the cards are files", isNotes(false))
 		for text, at := range written {
 			if n, was := timesOf(s, text); n != 1 || !was.Equal(at) {
@@ -324,5 +342,5 @@ func notesAroundTheWayBack(t *testing.T, rounds int, after func(round int) time.
 			t.Errorf("at the end %q is there %d times, and %d in the next core", text, a, b)
 		}
 	}
-	t.Logf("%d notes in %d ways back, %d of them waited for kalfa, %d are there once", len(written), rounds, met, once)
+	t.Logf("%d notes in %d ways back, %d of them waited for kalfa, %d are there once; kalfa ran %d times more", len(written), rounds, met, once, again)
 }
