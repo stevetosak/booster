@@ -155,7 +155,15 @@ func sameAfterRestart(t *testing.T, when string, s *Store) {
 	if got, want := asJSON(t, next.Archive()), asJSON(t, s.Archive()); got != want {
 		t.Errorf("%s: the archive:\n got %s\nwant %s", when, got, want)
 	}
-	if got, want := asJSON(t, next.Topics()), asJSON(t, s.Topics()); got != want {
+	topics := s.Topics()
+	for i, t := range topics {
+		// A core that kalfa did not answer yet lets no shared card in a topic that stayed,
+		// also when it is empty.
+		if t.Local && t.Of == "" && s.known.where.asked && !next.known.where.asked {
+			topics[i].Of = OfLocal
+		}
+	}
+	if got, want := asJSON(t, next.Topics()), asJSON(t, topics); got != want {
 		t.Errorf("%s: the topics:\n got %s\nwant %s", when, got, want)
 	}
 }
@@ -1167,6 +1175,9 @@ func TestAnyOrderOfChanges(t *testing.T) {
 	t.Run("a random seed", func(t *testing.T) { anyOrderOfChanges(t, rand.Uint64()) })
 	// A closed Plan whose one step would go to the other machines is put back.
 	t.Run("put back", func(t *testing.T) { anyOrderOfChanges(t, 14012290876829436790) })
+	// The next core starts with an empty topic and while kalfa does not answer.
+	t.Run("an empty topic", func(t *testing.T) { anyOrderOfChanges(t, 6274017704572351548) })
+	t.Run("an empty topic of several", func(t *testing.T) { anyOrderOfChanges(t, 10091526815573373928) })
 }
 
 func anyOrderOfChanges(t *testing.T, seed uint64) {
