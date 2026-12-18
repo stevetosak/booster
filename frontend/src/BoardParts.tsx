@@ -170,7 +170,7 @@ function Group({ g, of }: { g: CardGroup; of: BoardOf }) {
     ) : g.kind === "topic" ? (
       <span className="board-side">
         {!state.project && <Marks projects={projectsOf(g.cards)} />}
-        <span className="board-age">{cardAge(new Date(g.newest).toISOString(), of.now)}</span>
+        <span className="board-age">{cardAge(new Date(g.newest).toISOString(), of.now, g.newestDay)}</span>
       </span>
     ) : null;
   return (

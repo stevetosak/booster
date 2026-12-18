@@ -429,7 +429,7 @@ func (d *disk) save(base, next *state, how saving) error {
 		}
 		d.starts = next.starts.clone()
 	}
-	if !asked && !how.tried && d.kalfa.answers() && (d.movesByKey(base, next, notes) || d.movesByKey(base, next, own)) {
+	if !asked && !how.tried && (movesFiles(base, next, entries) || d.kalfa.answers() && (d.movesByKey(base, next, notes) || d.movesByKey(base, next, own))) {
 		return errAskFirst
 	}
 	for _, e := range entries { // before the first one is written, since the change begins anew then
@@ -487,6 +487,16 @@ func (d *disk) writeOwn(name string, b []byte) error {
 		return err
 	}
 	return d.put(d.path(name), b)
+}
+
+// movesFiles says that words which were there before the change come to the folder of a
+// Project of this machine. It can have gone to the others since the last answer, also
+// where its old folder is still there (see goesByKey for the Notes).
+func movesFiles(base, next *state, entries []entry) bool {
+	return slices.ContainsFunc(entries, func(e entry) bool {
+		isNew := e.from == nil || e.from.folder.Dir != e.folder.Dir
+		return isNew && e.folder.Key != "" && !e.folder.Shared && base.hasWordsOf(next, noteName(e.name))
+	})
 }
 
 // indented is a document as a person can read it.

@@ -65,11 +65,17 @@ export function movedAt(c: Card): string {
   return c.closed?.at ?? c.work?.question?.since ?? c.work?.result?.at ?? newestNote(c)?.written ?? c.work?.started ?? c.added ?? "";
 }
 
-/** A card's age, as short as it can be said: "now", "12 min", "3 h", "yesterday", "12 Dec". */
-export function cardAge(iso: string, now: Date): string {
+/** Of that moment only the day is known, as of what kalfa made of an old deferred item. */
+export const movedOnADay = (c: Card) => (c.closed ? !!c.closed.day : !!c.addedDay && movedAt(c) === c.added);
+
+/** When a card was closed, with the time where it is known. */
+export const closedText = (c: CardClosed, now: Date) => (c.day ? dayOf(new Date(c.at), now) : dayAndTime(c.at, now));
+
+/** A card's age, as short as it can be said: "now", "12 min", "3 h", "yesterday", "12 Dec"; with onlyDay never in minutes or hours. */
+export function cardAge(iso: string, now: Date, onlyDay = false): string {
   const at = new Date(iso);
   const day = dayOf(at, now);
-  if (day !== "today") return day;
+  if (day !== "today" || onlyDay) return day;
   const minutes = Math.max(0, Math.floor((now.getTime() - at.getTime()) / 60_000));
   return minutes < 1 ? "now" : minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h`;
 }

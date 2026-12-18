@@ -274,7 +274,7 @@ function PickBar({ board }: { board: BoardWays }) {
           {places && (
             <button className="btn" type="button" title="Not for now: they go to the foot of Inbox (L)" onClick={() => board.run("later", first)}>
               <Hourglass />
-              Later
+              Defer
             </button>
           )}
           <button className="btn board-short" type="button" aria-label="Send to a session…" title="Send to a session: an agent that runs gets them as one prompt" onClick={() => board.run("send", first)}>

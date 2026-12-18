@@ -24,7 +24,7 @@ const ids = (list: readonly Card[]) => list.map((c) => c.id).join(" ");
 
 describe("Inbox", () => {
   const look = (filter = noFilter) => inboxGroups(src, filter, now).map((g) => `${g.id}: ${ids(g.cards)}`);
-  test("is New, the topics and what stands alone by their newest note, To close, and Later at the foot", () => {
+  test("is New, the topics and what stands alone by their newest note, To close, and Deferred at the foot", () => {
     expect(look()).toEqual(["new: new", "topic:t: b a", "alone: alone", "close: built", "later: later"]);
   });
   test("a filter keeps the groups with a hit, and each says how many it has", () => {
@@ -150,9 +150,9 @@ describe("the keys after a card left", () => {
 
 describe("where cards of Inbox can go", () => {
   const names = (of: string[], query = "") => destinations(of, query, src).map((d) => `${d.to || "+"} ${d.name}${d.count === undefined ? "" : ` ${d.count}`}`);
-  test("the topics, on its own and Later, without where they stand", () => {
-    expect(names(["new"])).toEqual(["t Parsing 2", "empty Empty 0", "alone On its own", "later Later"]);
-    expect(names(["a", "b"])).toEqual(["empty Empty 0", "alone On its own", "later Later"]);
+  test("the topics, on its own and Deferred, without where they stand", () => {
+    expect(names(["new"])).toEqual(["t Parsing 2", "empty Empty 0", "alone On its own", "later Deferred"]);
+    expect(names(["a", "b"])).toEqual(["empty Empty 0", "alone On its own", "later Deferred"]);
     expect(names(["a", "new"])).toContain("t Parsing 2");
   });
   test("a name that is not there makes a new topic", () => {

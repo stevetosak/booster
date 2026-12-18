@@ -27,7 +27,7 @@ export const stepsText = (n: number) => plural(n, "step", "steps");
 export function staysText(later: number, marked: number): string {
   if (later + marked === 0) return "";
   const cards = (n: number, first: boolean) => (first ? plural(n, "card", "cards") : String(n));
-  const what = [later > 0 && `${cards(later, true)} for later`, marked > 0 && `${cards(marked, later === 0)} with a mark`].filter(Boolean).join(" and ");
+  const what = [later > 0 && plural(later, "deferred card", "deferred cards"), marked > 0 && `${cards(marked, later === 0)} with a mark`].filter(Boolean).join(" and ");
   return ` ${what} ${later + marked === 1 ? "stays" : "stay"} in Inbox.`;
 }
 

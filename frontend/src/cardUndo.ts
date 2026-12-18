@@ -32,7 +32,7 @@ export function stepsBack(was: readonly Card[], now: readonly Card[], ready: rea
     if (before.column === "ready") Object.assign(place, { ...(column === "ready" ? {} : { column: "ready" }), before: next });
     else if (before.column === "inbox" && column !== "inbox") place.column = "inbox";
     if ((before.topic ?? "") !== (after.topic ?? "")) place.topic = before.topic ?? "";
-    // A topic takes a card out of Later, so Later goes with it.
+    // A topic takes a card out of Deferred, so that goes with it.
     if (before.later && (!after.later || place.topic !== undefined)) place.later = true;
     if (!before.later && after.later && place.topic === undefined) place.later = false;
     if (Object.keys(place).length > 0) steps.push({ card: before.id, place });

@@ -7,9 +7,9 @@
 
 import type { WindowAction } from "./actions";
 import { passes } from "./board";
-import { columnTitle, movedAt, nameOf } from "./cards";
+import { columnTitle, movedAt, movedOnADay, nameOf } from "./cards";
 import { allParts } from "./joined";
-import { dayTime } from "./overview";
+import { dayOf, dayTime } from "./overview";
 import type { FoundSymbol } from "./codeRoom";
 import type { Card, OutputFound, OutputHit, Session } from "./core";
 import type { Command } from "./keys";
@@ -160,7 +160,7 @@ export function sectionsOf(src: Sources, query: string, scope: Scope, now = new 
     /** A card, or a part of one by its own name: the row leads to the card that holds it, and stands only where this one is not found by name. */
     const row = ({ card: c, part }: { card: Card; part?: Card }): Row => ({
       ...base, kind: "card", id: `card:${(part ?? c).id}`, card: c, project: (part ?? c).project, label: nameOf(part ?? c),
-      where: [(part ?? c).project, part && `in “${nameOf(c)}”`, c.archived ? "archive" : columnTitle(c.column), dayTime(movedAt(c), now)].filter(Boolean).join(", "),
+      where: [(part ?? c).project, part && `in “${nameOf(c)}”`, c.archived ? "archive" : columnTitle(c.column), movedOnADay(c) ? dayOf(new Date(movedAt(c)), now) : dayTime(movedAt(c), now)].filter(Boolean).join(", "),
     });
     const lately = [...src.cards].sort((a, b) => Date.parse(movedAt(b)) - Date.parse(movedAt(a)));
     const each = lately.flatMap((card) => [{ card }, ...(query.trim() ? allParts(card).map((part) => ({ card, part })) : [])]);

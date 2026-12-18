@@ -194,7 +194,7 @@ export function useCardDrag(board: BoardWays) {
         if (to && "column" in to) topicToReady(p.of.topic, to.before);
       } else if (to && "group" in to) {
         const topic = source.topics.find((t) => to.group === `topic:${t.id}`);
-        place(ids, topic ? { to: topic.id, name: topic.name } : { to: "later", name: "Later" });
+        place(ids, topic ? { to: topic.id, name: topic.name } : { to: "later", name: "Deferred" });
       } else if (to) move(ids, to.column, to.column === "ready" ? to.before : undefined);
     }
     press.current = null;

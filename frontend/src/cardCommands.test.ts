@@ -57,7 +57,7 @@ describe("the menu of a card", () => {
 
 test("an open card has one first way out of it", () => {
   const ways = (more: Partial<Card>) => cardWays(card("1@p", more)).map((w) => (w.primary ? `${w.label}!` : w.label));
-  expect(ways({})).toEqual(["Move to Ready!", "Edit", "Later", "Done by hand"]);
+  expect(ways({})).toEqual(["Move to Ready!", "Edit", "Defer", "Done by hand"]);
   expect(ways(marked)).toEqual(["Close it as a duplicate!", "Keep it"]);
   expect(ways(ready)).toEqual(["Back to Inbox!", "Edit"]);
   expect(ways(given)).toEqual(["Back to Inbox!", "Edit", "Go to its session"]);
@@ -70,7 +70,7 @@ test("an open card has one first way out of it", () => {
   expect(ways(asks)).toEqual(["Answer in its session!"]);
   expect(ways(result)).toEqual(["Accept!", "Send back"]);
   expect(ways(done)).toEqual(["Put it back in Inbox"]);
-  expect(ways(joined("merge"))).toEqual(["Move to Ready!", "Edit", "Later", "Done by hand", "Split into its 2 cards"]);
+  expect(ways(joined("merge"))).toEqual(["Move to Ready!", "Edit", "Defer", "Done by hand", "Split into its 2 cards"]);
   expect(ways({ ...joined("merge"), ...given })).toEqual(["Back to Inbox!", "Edit", "Split into its 2 cards", "Go to its session"]);
   expect(ways({ ...joined("topic"), ...ready })).toEqual(["Back to Inbox as a topic!"]);
 });

@@ -84,6 +84,9 @@ type Card struct {
 	Personal bool `json:"personal,omitempty"`
 	// Added is when the card came to be, for one of kalfa.
 	Added time.Time `json:"added,omitzero"`
+	// AddedDay says that only the day of Added is known: it is the begin of that day on
+	// this machine.
+	AddedDay bool `json:"addedDay,omitempty"`
 
 	// Machine is the machine that the card was written on, and ReadyOn the one on
 	// which the Operator moved it to Ready: only there it is sorted and given by
@@ -150,6 +153,7 @@ const (
 type Closed struct {
 	How How       `json:"how"`
 	At  time.Time `json:"at"`
+	Day bool      `json:"day,omitempty"` // only the day of At is known, as in Card.AddedDay
 	// Session is the one that a sent card went to.
 	Session *Session `json:"session,omitempty"`
 	// Result is what came of it: for an accepted card, how the Task's Done when

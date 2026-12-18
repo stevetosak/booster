@@ -85,7 +85,7 @@ export function cardMenu(c: Card): Offer<CardCommand>[] {
   group(
     c.column === "inbox" && mayGo(c).includes("ready") && { command: "ready", label: "Move to Ready", keys: keyOf("moveRight") },
     mayPlace(c) && { command: "topic", label: "Move to a topic", keys: "T" },
-    mayPlace(c) && (c.later ? { command: "outOfLater", label: "Out of Later", keys: "L" } : { command: "later", label: "Later", keys: "L" }),
+    mayPlace(c) && (c.later ? { command: "outOfLater", label: "Out of Deferred", keys: "L" } : { command: "later", label: "Defer", keys: "L" }),
     c.column === "ready" && { command: "up", label: "Move up", keys: keyOf("moveUp") },
     c.column === "ready" && { command: "down", label: "Move down", keys: keyOf("moveDown") },
     c.column === "ready" && { command: "inbox", label: backLabel(c), keys: keyOf("moveLeft") },
@@ -129,7 +129,7 @@ export function cardWays(c: Card): (Offer<CardCommand> & { primary?: boolean })[
     return [
       { command: "ready", label: "Move to Ready", tip: `Your yes to it: an agent starts it ${c.project ? "now" : "once it has a Project"} (${keyOf("moveRight")})`, primary: true },
       { command: "edit", label: "Edit", tip: "Change its words (F2)" },
-      c.later ? { command: "outOfLater", label: "Out of Later", tip: "Back to its topic (L)" } : { command: "later", label: "Later", tip: "Not for now: it goes to the foot of Inbox (L)" },
+      c.later ? { command: "outOfLater", label: "Out of Deferred", tip: "Back to its topic (L)" } : { command: "later", label: "Defer", tip: "Not for now: it goes to the foot of Inbox (L)" },
       { command: "hand", label: "Done by hand", tip: "No agent does it: the card goes to Done" },
       ...(maySplit(c) ? [splitWay(c)] : []),
     ];
@@ -159,7 +159,7 @@ export function groupMenu(g: CardGroup, open: boolean): Offer<GroupCommand>[] {
   const flip: Offer<GroupCommand> = { command: "flip", label: open ? "Close the group" : "Open it", keys: "Enter" };
   switch (g.kind) {
     case "topic":
-      return [flip, { command: "ready", label: g.cards.length < g.all ? `Move all ${g.all} to Ready as one Plan` : "Move to Ready as one Plan", keys: keyOf("moveRight"), ruleAbove: true }, { command: "rename", label: "Rename", keys: "F2" }, { command: "topic", label: "Move its cards to another topic", keys: "T" }, { command: "later", label: "Later, all of it", keys: "L" }];
+      return [flip, { command: "ready", label: g.cards.length < g.all ? `Move all ${g.all} to Ready as one Plan` : "Move to Ready as one Plan", keys: keyOf("moveRight"), ruleAbove: true }, { command: "rename", label: "Rename", keys: "F2" }, { command: "topic", label: "Move its cards to another topic", keys: "T" }, { command: "later", label: "Defer all of it", keys: "L" }];
     case "new":
       return [flip, { command: "sort", label: "Sort them now", ruleAbove: true }];
     case "close":

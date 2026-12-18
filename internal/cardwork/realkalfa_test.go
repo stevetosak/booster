@@ -724,6 +724,53 @@ func TestATopicFollowsWithAClick(t *testing.T) {
 	}
 }
 
+// TestADayStaysADay: kalfa keeps the day alone of an old deferred item. The card has
+// the begin of it on this machine and says so, and a change leaves it in the Note.
+func TestADayStaysADay(t *testing.T) {
+	h := newRealHome(t, newKalfaEnv)
+	for _, id := range []string{"the-boat", "the-roof", "the-door"} {
+		h.kalfa("", "", "planner", "note", "add", "--layer", "machine", "--title", id, "--id", id)
+	}
+	h.kalfa("", "", "planner", "note", "change", "the-roof", "--state", "dropped", "--result", "it holds")
+	day := func(id, field, at string) {
+		t.Helper()
+		path := "data/kalfa/memory/notes/" + id + ".json"
+		b, err := os.ReadFile(filepath.Join(h.dir, path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var note map[string]any
+		if err := json.Unmarshal(b, &note); err != nil {
+			t.Fatal(err)
+		}
+		note[field].(map[string]any)["at"] = at
+		b, _ = json.Marshal(note)
+		h.write(path, string(b))
+	}
+	day("the-boat", "made", "2026-11-12")
+	day("the-door", "made", "2026-11-12T00:00:01Z")
+	day("the-roof", "made", "2026-11-01")
+	day("the-roof", "closed", time.Now().Format(time.DateOnly))
+	s := h.store()
+	boat, door, roof := must(s.Get("the-boat"))(t), must(s.Get("the-door"))(t), must(s.Get("the-roof"))(t)
+	if want := time.Date(2026, 11, 12, 0, 0, 0, 0, time.Local); !boat.Added.Equal(want) || !boat.AddedDay || door.AddedDay {
+		t.Errorf("the cards: %+v, %+v", boat, door)
+	}
+	if y, m, d := time.Now().Date(); !roof.Closed.At.Equal(time.Date(y, m, d, 0, 0, 0, 0, time.Local)) || !roof.Closed.Day || !roof.AddedDay {
+		t.Errorf("the dropped card: %+v, %+v", roof, roof.Closed)
+	}
+	must(s.Edit("the-boat", cards.Edit{Goal: new("It floats"), Text: new("In the spring")}))(t)
+	yes(t, func(yes string) (cards.Card, error) {
+		return s.Edit("the-boat", cards.Edit{Project: new("harbor"), Share: yes})
+	})
+	if made := h.note("the-boat")["made"].(map[string]any); made["at"] != "2026-11-12" || h.note("the-boat")["goal"] != "It floats" {
+		t.Errorf("the Note is %v", h.note("the-boat"))
+	}
+	if c := must(s.Get("the-boat"))(t); !c.AddedDay {
+		t.Errorf("the changed card: %+v", c)
+	}
+}
+
 // sharedText is all that lies in the Shared home.
 func (h *realHome) sharedText() string {
 	h.t.Helper()
@@ -747,7 +794,7 @@ func TestAProjectGoesWhileTheCoreRuns(t *testing.T) {
 		name          string
 		shared, local bool // the home holds cards as files
 	}{{"form 2", false, false}, {"form 1", true, true}, {"only the Shared home has Notes", false, true}} {
-		for _, has := range []string{"with cards", "with none"} {
+		for _, has := range []string{"with cards", "with none", "with none whose folder stays"} {
 			t.Run(k.name+", a Project "+has, func(t *testing.T) {
 				t.Parallel()
 				h := newRealHome(t, newKalfaEnv)
@@ -761,6 +808,11 @@ func TestAProjectGoesWhileTheCoreRuns(t *testing.T) {
 					loose := must(s.Add(cards.Draft{Project: from, Text: text}))(t).ID
 					if from == "scratch" { // at once: the core has not looked since
 						h.kalfa("ledger", "", "sync", "add", "--yes")
+						if has == "with none whose folder stays" {
+							if err := os.MkdirAll(filepath.Join(h.dir, "data/kalfa/memory/projects/github.com/desk/ledger/notes"), 0o755); err != nil {
+								t.Fatal(err)
+							}
+						}
 					}
 					_, err := s.Edit(loose, cards.Edit{Project: new("ledger")})
 					var share *cards.ShareError

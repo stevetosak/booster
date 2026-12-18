@@ -221,6 +221,8 @@ export interface CardClosed {
   /** The last two were said with kalfa, and not on the Board. */
   how: "sent" | "hand" | "duplicate" | "built" | "accepted" | "dropped" | "kalfa";
   at: string;
+  /** Only the day of it is known. */
+  day?: boolean;
   /** The session that it was sent to, with its title then. */
   session?: { id: string; title: string };
   /** What came of it; for an accepted card, how its Done when was answered. */
@@ -323,6 +325,8 @@ export interface Card {
   condition?: string;
   /** When it came to be, for a card that kalfa keeps. */
   added?: string;
+  /** Only the day of it is known. */
+  addedDay?: boolean;
   /** The id of its topic. */
   topic?: string;
   later?: boolean;

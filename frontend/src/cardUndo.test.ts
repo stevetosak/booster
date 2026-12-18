@@ -13,7 +13,7 @@ describe("the way back", () => {
     expect(back({ column: "ready" }, {})).toEqual([{ place: { column: "ready", before: "c" } }]);
     expect(stepsBack([card("d@p", { column: "ready" })], [card("d@p", { column: "ready" })], order)).toEqual([{ card: "d", place: { before: "" } }]);
   });
-  test("to its topic, out of one, and to Later", () => {
+  test("to its topic, out of one, and to Deferred", () => {
     expect(back({ topic: "t" }, { topic: "u" })).toEqual([{ place: { topic: "t" } }]);
     expect(back({}, { topic: "u" })).toEqual([{ place: { topic: "" } }]);
     expect(back({ topic: "t" }, { topic: "t", later: true })).toEqual([{ place: { later: false } }]);

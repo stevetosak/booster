@@ -772,7 +772,7 @@ has every note, the newest first, stands in Inbox with the place and the topic o
 the first one, and gets its title from an agent like any other, since the titles
 of the parts name only parts. A whole topic can go to Ready as **one Plan**: one
 card with the topic's name and its cards as the steps, in the Project that most
-of them are of. What stands in the topic for later or with a mark stays behind.
+of them are of. What stands in the topic deferred or with a mark stays behind.
 
 Both are undone until their work begins, and then each card is as it was, also
 with its column. For a topic that needs no control of its own: in Inbox its card
@@ -826,7 +826,7 @@ last new note it has an agent **sort** what came in since the last time. The
 sort puts each new card in a topic, the ones that exist first, gives it a title,
 a goal and a Done when, and marks it when it repeats another card or is built
 already. It starts no work, closes nothing and puts nothing off: a card that its
-words or the Project's Plan set to a later time stays in Inbox, since Later is
+words or the Project's Plan set to a later time stays in Inbox, since to defer is
 the Operator's word. A mark waits for the Operator.
 
 It is one headless run of Claude Code on the Operator's subscription, with what
@@ -978,7 +978,7 @@ of the above holds as it is, and with 2 booster runs only `kalfa planner note li
   kalfa refuses goes back to the Operator, and the card is as it was. An agent's change
   does not wait: it fails, and the agent can ask again.
 - A change names a Project by its key, and kalfa puts the Note in the home that the
-  Project has in that moment. So words that are there already go to a Local Project only
+  Project has in that moment. So words that are there already go to a Local Project, as a Note or a file, only
   on an answer of now to where the Projects lie: after a `kalfa sync add` the Operator
   is asked first, also when booster has not looked since. What waited while the Project
   went stays on the machine until they choose the Project again. For the rest booster
@@ -990,7 +990,8 @@ of the above holds as it is, and with 2 booster runs only `kalfa planner note li
   asked again in a second, and each time after twice as long, up to a minute.
 - What only kalfa writes shows too: a Note with no words of the Operator's by its title
   and text, one of no Project, and one that was dropped or done elsewhere in Done.
-  Later is kalfa's state deferred, with the condition that it waits for.
+  **Deferred** is kalfa's state of that name, with the condition that it waits for. A
+  time that kalfa knows only by its day shows as the day, and stays so in the Note.
 - A topic that would follow its cards to the Shared home waits for a click there, which
   shows its name and what it is about, since the text goes to the other machines.
 
@@ -1019,7 +1020,7 @@ up before. It is in **groups**, each one row that opens in place, one at a time:
 one failed; a row per **topic**, with the marks of its Projects, how many cards it
 has and what it is about; the cards that belong to none, each by itself; **To
 close**, with the duplicates and what is built already, to confirm one by one or
-all at once; and **Later** at the foot. With about thirty cards the rows fit in a
+all at once; and **Deferred** at the foot. With about thirty cards the rows fit in a
 window of 900 px, also with one group open, and in a wide window the cards of an
 open group stand in two columns. The topics and the cards beside them stand by
 their newest note. Done has its groups too, **Today**, **This week** (the last seven
@@ -1377,7 +1378,7 @@ Cmd where Linux has Ctrl (decision 41 in [plan.md](plan.md)); the
 | Enter, Space | a row: open or close it; a card: keep it open, pick it with others |
 | Alt+Shift+Right, Alt+Shift+Left | a card of Inbox, or a whole topic as one Plan, to Ready, a result accepted; a card of Ready back to Inbox |
 | Alt+Shift+Up, Alt+Shift+Down | a card of Ready up, down |
-| T, L | move to a topic, to Later and out of it; on a topic's row all its cards |
+| T, L | move to a topic, to Deferred and out of it; on a topic's row all its cards |
 | F2 | edit the card, rename the topic |
 | Ctrl+Enter | the card's session, or a new one where none lives |
 | Ctrl+Z | undo the last change |
