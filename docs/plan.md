@@ -259,7 +259,8 @@ nothing in kalfa waits for this part. What the steps build on:
   Project, which is never shared. What a card cannot say in its file, such as what
   the window showed of another Project, stays on the machine.
 - **A topic is a file of its own**, and a card names it by its id alone. A topic
-  or a mark joins only cards that all travel or all stay.
+  or a mark joins only cards that all travel or all stay. When kalfa takes their
+  Projects to the Shared home, the cards keep the topic and it follows the last one.
 - **Nothing is written by the passing of time.** The archive follows from the time
   of the close, so two machines that see the same day write nothing. Else both
   change one file and the sync stops.

@@ -549,7 +549,8 @@ The core refuses an agent each of these, and also a change of what the Operator
 gave a card or a topic themselves (a title, a goal, a place, a topic's name). It
 tells the two apart by the way in: the window has the core's token, and what comes
 over the Unix socket is an agent's. A card whose work has begun takes no move, no edit
-and no mark from anybody: its result is accepted or sent back.
+and no mark from anybody: its result is accepted or sent back. A closed card only
+gets a topic, with `booster card shape -topic`, when it has none.
 
 Five minutes after the last new note the core has Claude Code sort what is new
 in Inbox: each card gets a topic, a title, a goal and a Done when, and a mark
@@ -582,6 +583,11 @@ What a card cannot say there, such as what the window showed of another Project,
 stays on the machine. A card that would go from a Local Project to a Shared one is
 shown whole first, with what stays here, and goes only after the Operator's
 Ctrl+Enter ([docs/design.md](docs/design.md#the-cards-on-more-than-one-machine)).
+
+A topic of several Local Projects goes to the other machines when the last of its
+cards does, unless its name or what it is about names a Project that stays. Until
+then the cards keep it here, and the button at the right end of the line above the
+columns names those that the other machines show without it.
 
 What belongs to the machine is in `$XDG_STATE_HOME/booster`, for the user alone:
 

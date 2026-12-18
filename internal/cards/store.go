@@ -282,7 +282,7 @@ func (s *state) group(c *Card, p Place) error {
 			if err != nil {
 				return err
 			}
-			if !s.takes(*t, *c) {
+			if t.ID != c.Topic && !s.takes(*t, *c) {
 				return fmt.Errorf("%w: a topic has cards that go to your other machines, or cards that stay here, not both", ErrInvalid)
 			}
 		}
@@ -405,12 +405,18 @@ func (s *Store) Delete(id string) error {
 }
 
 // Shape changes an open card as an agent asks: all of it, or nothing when
-// something of it is the Operator's.
+// something of it is the Operator's. A closed card only gets a topic, when it has
+// none.
 func (s *Store) Shape(id string, sh Shape) (Card, error) {
 	return s.changeOne(id, func(st *state) error {
-		c, err := st.open(id)
+		c, err := st.card(id)
 		if err != nil {
 			return err
+		}
+		if c.Topic != "" || !reflect.DeepEqual(sh, Shape{TopicName: sh.TopicName}) {
+			if err := c.checkOpen(); err != nil {
+				return err
+			}
 		}
 		return st.shape(c, sh)
 	})
@@ -454,7 +460,7 @@ func (s *state) shapePlace(c *Card, sh Shape) error {
 	if sh.Later != nil {
 		later = *sh.Later
 	}
-	if later && c.Column != Inbox {
+	if later && !c.Later && c.Column != Inbox {
 		return fmt.Errorf("%w: the Operator moved it to Ready, so it is not for later", ErrInvalid)
 	}
 	if (topic != c.Topic || later != c.Later) && slices.Contains(c.Yours, PartPlace) {
@@ -654,7 +660,7 @@ func (s *Store) settled(c change) (now state, gone map[string]Card, err error) {
 			next.splitTopics()
 			rankReady(next.board)
 		}
-		next.settleTopics(s.clock())
+		next.settleTopics(base, s.clock())
 		next.settleMarks()
 		next.dropWaits()
 		next.archiveDue(s.clock())
@@ -744,7 +750,8 @@ func (s *Store) ask(w where) where {
 	return where{Layout: answer.Layout.remembers(w.Layout), own: w.own, asked: true}
 }
 
-// problems are what the Operator should know of the files, with no word of a card.
+// problems are what the Operator should know of the files. Of a card they have at
+// most its name, so they are for the window and not for the log.
 func (s *Store) problems(now state) []string {
 	out := slices.Clone(s.asked.says)
 	own, held := 0, map[string]int{}
@@ -766,7 +773,7 @@ func (s *Store) problems(now state) []string {
 	for _, project := range slices.Sorted(maps.Keys(held)) {
 		out = append(out, fmt.Sprintf("%s of %s on this machine alone: choose the Project on the card to send it to the others", stayText(held[project]), project))
 	}
-	return append(out, s.disk.faults()...)
+	return append(append(out, now.apart()...), s.disk.faults()...)
 }
 
 func waitText(n int) string {
@@ -783,8 +790,8 @@ func stayText(n int) string {
 	return fmt.Sprintf("%d cards", n)
 }
 
-// Problems are what the Operator should know of where the cards lie, in words
-// that have nothing of a card.
+// Problems are what the Operator should know of where the cards lie. They can have
+// the names of cards and topics.
 func (s *Store) Problems() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()

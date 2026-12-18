@@ -570,7 +570,8 @@ func TestWithNoAnswer(t *testing.T) {
 	if found := foreign(h); len(found) > 0 {
 		t.Fatalf("%d files have foreign words, such as %s", len(found), found[0])
 	}
-	if p := s.Problems(); len(p) != 0 {
+	// The topic got cards of both kinds while nobody knew which are which.
+	if p := s.Problems(); len(p) != 1 || !strings.Contains(p[0], "“the same name” stays on this machine") {
 		t.Errorf("problems: %v", p)
 	}
 	for id, c := range before {
@@ -1000,7 +1001,7 @@ func TestAStopWhileFilesMove(t *testing.T) {
 		s = again(t, s)
 		got := snapshot(s)
 		for id, c := range got {
-			c.Topic, c.Shared = want[id].Topic, false // harbor is shared, so its card lost it
+			c.Shared = false // harbor is shared, and nobody knew
 			got[id] = c
 		}
 		when := fmt.Sprintf("stopped after %d writes", writes)
