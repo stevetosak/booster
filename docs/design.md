@@ -244,6 +244,8 @@ it has no tab and no mark, and the sessions that work in the checkout are not
 touched. An answer is kept as a note, which lands in Inbox as any other, or sent
 to an agent of the checkout as a draft in its prompt, without Enter, and the
 window then shows that session.
+Once the [helper](supervised.md#the-helper) stands in the editor, it takes the
+place of Ask about code, and questions go to a session that knows the work.
 
 Rejected on the way: a Projects home of live blocks with terminal previews
 (too much per Project, "unintuitive and cluttered"), Project tabs on top like

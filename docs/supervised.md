@@ -2,7 +2,7 @@
 title: "booster: supervised work"
 description: "How the Operator writes code themselves with an agent beside them: the scope and its parts in the session, two keys and a helper beside the code in the editor, what the agent does and what it leaves alone, the smallest first version, how to tell that it is used, and what was rejected."
 type: design
-status: proposed
+status: active
 topics: [ide, agents, learning]
 ---
 
