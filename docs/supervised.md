@@ -143,9 +143,9 @@ has taken its place, and then goes with its fresh agent.
 ## How to tell that it is used
 
 Since the skill went to every repository, supervised work is not only booster's
-cards. At the close of each one the agent notes what the work was (the
-repository, the language, the topic), which step of help each part needed, and
-what helped or got in the way, as a finding of kalfa's memory about the method.
+cards. At the end of each one the agent notes what the work was, which step of
+help each part needed, whether it was merged, and what helped or got in the way
+in the Operator's words, as a finding of kalfa's memory about the method.
 Two weeks after 2026-12-20 these notes say whether it is used: when the Operator
 chose it on their own for at least two pieces of work that were merged, in any
 repository. They also say on which work it helps and on which it gets in the way,
