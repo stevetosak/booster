@@ -121,10 +121,12 @@ Operator's to say; a feeling of knowing it is a weak sign.
 ## The first version
 
 1. **A skill for the agent** with the rules above. It needs nothing from booster
-   and can be used at once. Built on 2026-12-18:
-   [`.claude/skills/supervised`](../.claude/skills/supervised/SKILL.md), which
-   Claude Code finds in each checkout of this repository. The Operator says that
-   they want to write the code themselves, or types `/supervised`.
+   and can be used at once. Built on 2026-12-18 in this repository, and moved on
+   2026-12-20 to the Operator's Personal layer of kalfa as the skill rule
+   `supervised`, so that Claude Code finds it in every repository and on every
+   machine, with booster's code room or another editor. The Operator says that
+   they want to write the code themselves, or types `/supervised`. Where the
+   skill and this page differ, the page is right.
 2. **The two keys**, which type a prompt into the session with the file, the line
    and what is around it.
 3. **The helper and its popup**, filled by a command of booster that the agent runs
@@ -140,12 +142,20 @@ has taken its place, and then goes with its fresh agent.
 
 ## How to tell that it is used
 
-Two weeks after the first version, the core's log says how often each key was
-pressed and on which work. The workflow is used when the Operator chose it on
-their own for at least two cards that were merged, and asked more questions from
-the editor than in the terminal. It teaches when a later part of a kind that they
-wrote before needed less help. If fewer than two cards came through it, nothing
-more is built, and the question is why.
+Since the skill went to every repository, supervised work is not only booster's
+cards. At the close of each one the agent notes what the work was (the
+repository, the language, the topic), which step of help each part needed, and
+what helped or got in the way, as a finding of kalfa's memory about the method.
+Two weeks after 2026-12-20 these notes say whether it is used: when the Operator
+chose it on their own for at least two pieces of work that were merged, in any
+repository. They also say on which work it helps and on which it gets in the way,
+which shapes the steps after the skill. It teaches when a later part of a kind
+that they wrote before needed less help. If fewer than two pieces of work came
+through it, nothing more is built, and the question is why.
+
+Once the keys are built, the core's log says how often each was pressed and on
+which work, and the keys are used when the Operator asked more questions from the
+editor than in the terminal.
 
 An earlier tool with the same aim was built to the end and then not used on real
 work. So the first version is small, and each of its steps is tried on a card
