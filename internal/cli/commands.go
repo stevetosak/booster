@@ -23,6 +23,7 @@ import (
 	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/ask"
 	"github.com/stevetosak/booster/internal/attention"
+	"github.com/stevetosak/booster/internal/bringback"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
 	"github.com/stevetosak/booster/internal/core"
@@ -252,7 +253,8 @@ func runCore(e env, args []string) error {
 			feeds.Changed()
 			gives.Wake()
 		},
-		OnTyped: func(id, key string) { gives.Typed(id, key) },
+		OnTyped:    func(id, key string) { gives.Typed(id, key) },
+		TaskClosed: func(info session.Info) bool { return tasks.TaskClosed(info) },
 		OnEnd: func(info session.Info, closed bool) {
 			tasks.Ended(info, did.Ended(info).Ended)
 			keep.Ended(info, closed)
@@ -321,6 +323,7 @@ func runCore(e env, args []string) error {
 		Results:    waiting,
 		Activity:   did,
 		Past:       ended,
+		Returns:    bringback.New(bringback.Sources{Past: ended.Find, Sessions: live, Projects: projects.Overview, HasConversation: transcripts.Has, Start: host.BringBack}),
 		Recent:     recents,
 		Settings:   prefs,
 		Themes:     themes,

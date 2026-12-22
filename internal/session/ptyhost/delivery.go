@@ -35,9 +35,12 @@ type deliveryTiming struct {
 	// follows anyway, so an agent that reports no turn holds no prompt for
 	// ever.
 	grace time.Duration
+	// mainBack is how long a main session must have run to come back by itself
+	// when its program ends; one that ends sooner waits for the Operator.
+	mainBack time.Duration
 }
 
-var defaultTiming = deliveryTiming{poll: 200 * time.Millisecond, quiet: time.Second, grace: 15 * time.Second}
+var defaultTiming = deliveryTiming{poll: 200 * time.Millisecond, quiet: time.Second, grace: 15 * time.Second, mainBack: time.Minute}
 
 // maxWaiting is how many prompts may wait in one session.
 const maxWaiting = 32

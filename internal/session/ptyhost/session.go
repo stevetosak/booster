@@ -74,6 +74,7 @@ func (s *ptySession) snapshotInfo() session.Info {
 		}
 		info.Waiting = s.delivery.info()
 		info.Restart = s.restartHeld()
+		info.Stopped = s.stopped.Load()
 	}
 	return info
 }

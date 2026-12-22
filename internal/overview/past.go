@@ -178,6 +178,15 @@ func (o *Overview) placeOf(s session.Info) past.Place {
 	return at
 }
 
+func (o *Overview) TaskClosed(s session.Info) bool {
+	overview, err := o.src.Projects()
+	if err != nil {
+		return false
+	}
+	_, task := o.Tasks(nil, overview.Projects).taskOf(s)
+	return task != nil && task.Status == kalfa.StatusClosed
+}
+
 // Past is the list of the past sessions that a query asks for.
 func (o *Overview) Past(ctx context.Context, q PastQuery) (PastList, error) {
 	k, err := o.read(ctx, false)

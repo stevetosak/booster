@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"github.com/stevetosak/booster/internal/overview"
+	"github.com/stevetosak/booster/internal/session"
 )
 
 // The past sessions: the list that the view of all of them shows, and one of
@@ -22,6 +23,20 @@ func (s *Server) pastRoutes(mux *http.ServeMux) {
 			limit = pastLimit
 		}
 		v, err := s.overview.Past(r.Context(), overview.PastQuery{Text: q.Get("text"), Agent: q.Get("agent"), Limit: limit})
+		s.reply(w, err, v)
+	})
+	mux.HandleFunc("GET /api/past/{id}/back", func(w http.ResponseWriter, r *http.Request) {
+		v, err := s.returns.Way(r.PathValue("id"))
+		s.reply(w, err, v)
+	})
+	mux.HandleFunc("POST /api/sessions/{id}/back", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Size session.Size `json:"size"`
+		}
+		if !decode(w, r, &req) {
+			return
+		}
+		v, err := s.returns.Bring(r.PathValue("id"), req.Size)
 		s.reply(w, err, v)
 	})
 	mux.HandleFunc("GET /api/past/{id}", func(w http.ResponseWriter, r *http.Request) {

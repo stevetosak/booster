@@ -151,6 +151,11 @@ func (s *Store) Read(ctx context.Context, kind session.Kind, id string) ([]Turn,
 	return c.turns, err
 }
 
+func (s *Store) Has(kind session.Kind, id string) bool {
+	f, ok := s.formats[kind]
+	return ok && isID(id) && newest(f.files(id)) != ""
+}
+
 // isID says whether an agent's session id can name a file: the id comes from
 // the agent's report, so one with a slash or a dot could lead elsewhere.
 func isID(id string) bool {

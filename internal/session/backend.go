@@ -102,6 +102,17 @@ type Info struct {
 	// Backend.CloseWhenIdle); nil while a session lives, and for one that ended
 	// for another reason.
 	Finished *Finish `json:"finished,omitempty"`
+	// Stopped says that the agent's program ended and the session keeps its
+	// place, for the Operator to bring it back or to close it; nil while the
+	// program runs.
+	Stopped *Stop `json:"stopped,omitempty"`
+}
+
+// Stop is the end of an agent's program in a session that keeps its place.
+type Stop struct {
+	At time.Time `json:"at"`
+	// Why is why it did not start again; none where it only ended.
+	Why string `json:"why,omitempty"`
 }
 
 // Called is the name of a session: the Operator's, else that of its work, else
@@ -238,6 +249,11 @@ type Backend interface {
 	Rename(id, name string) error
 	// Close ends the session's program.
 	Close(id string) error
+	// BringBack starts the agent of a session again in its conversation, with
+	// the session's id, Agent, role and starter: one that keeps its place, or one
+	// that left the list, by what is known of it. A session that runs stays as it
+	// is.
+	BringBack(was Info) (Info, error)
 	// CloseWhenIdle ends the session's program once its agent's turn has
 	// ended, no background task runs and no unsent text stands in its input,
 	// after the prompts that wait in it (see Prompt's WhenIdle); at once for a
