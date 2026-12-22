@@ -25,7 +25,7 @@ func TestCoreFileTellsWhereTheCoreListens(t *testing.T) {
 	first := core.Info{Addr: "127.0.0.1:1", Token: "old", PID: 1}
 	next := core.Info{Addr: "127.0.0.1:2", Token: "new", PID: 2}
 	page := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("page")) })
-	h := assets(Options{Core: first, Locate: func() (core.Info, error) { return next, nil }}, page)
+	h := assets(Options{Core: first, Locate: func() (core.Info, error) { return next, nil }}, newFrame(func(frameState) {}), page)
 
 	w := get(t, h, http.MethodGet, "/core.json")
 	if w.Code != http.StatusOK || w.Header().Get("Cache-Control") != "no-store" {

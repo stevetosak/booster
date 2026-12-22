@@ -1,0 +1,256 @@
+package window
+
+import (
+	"encoding/json"
+	"encoding/xml"
+	"errors"
+	"fmt"
+	"image/color"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+// frameEvent tells the page that something of the frame changed; its data is a
+// frameState. The page asks for the first one at /frame.json.
+const frameEvent = "booster:frame"
+
+// framePace is the least time between two frameEvents: a window that moves
+// changes with each refresh of the screen, and the page draws no faster.
+const framePace = 8 * time.Millisecond
+
+// frameState is what the page draws of the window's frame where booster draws
+// it itself (Own), and what its glass is made from.
+type frameState struct {
+	// N counts the changes: of two states, the page keeps the newer one.
+	N int `json:"n"`
+	// Own is false where the system draws the frame. Nothing else counts then.
+	Own bool `json:"own"`
+	// Round says that the page rounds its corners: the window has room round it,
+	// and what lies behind shows through them.
+	Round     bool `json:"round"`
+	Maximized bool `json:"maximized"`
+	// At is where the page begins on the desktop, in px; nil where the system tells no window.
+	At       *point `json:"at,omitempty"`
+	Monitors []box  `json:"monitors,omitempty"`
+	// Picture is the glass; nil where booster can read no desktop picture.
+	Picture *picture `json:"picture,omitempty"`
+	// Plain is the desktop's own colour, for what no picture covers.
+	Plain *plain `json:"plain,omitempty"`
+	// Left and Right are the window's buttons at each end: "minimize", "maximize" and "close".
+	Left  []string `json:"left,omitempty"`
+	Right []string `json:"right,omitempty"`
+	// DoubleClick is what a double click on the frame does: "maximize", "minimize" or "none".
+	DoubleClick string `json:"doubleClick,omitempty"`
+}
+
+type point struct {
+	X int `json:"x"`
+	Y int `json:"y"`
+}
+
+type box struct {
+	X      int `json:"x"`
+	Y      int `json:"y"`
+	Width  int `json:"width"`
+	Height int `json:"height"`
+}
+
+// picture is the desktop's picture as glass, for each ground a theme can have.
+type picture struct {
+	Dark  string `json:"dark"`
+	Light string `json:"light"`
+	// Width and Height are the size of the picture itself, which the desktop
+	// needs where it shows it unscaled.
+	Width  int `json:"width"`
+	Height int `json:"height"`
+	// Fit is how the desktop lays it: "cover", "contain", "stretch", "center", "tile" or "span".
+	Fit string `json:"fit"`
+}
+
+type plain struct {
+	Dark  string `json:"dark"`
+	Light string `json:"light"`
+}
+
+// frame holds the state of the window's frame for the page, and the glass that
+// the page draws on it.
+type frame struct {
+	emit func(frameState)
+
+	mu      sync.Mutex
+	state   frameState
+	glass   map[string][]byte // the JPEGs of state.Picture, by their path
+	changed chan struct{}
+}
+
+// newFrame makes the frame of a window. emit gives a state to the page.
+func newFrame(emit func(frameState)) *frame {
+	f := &frame{emit: emit, changed: make(chan struct{}, 1)}
+	go f.send()
+	return f
+}
+
+// change edits the state and has the page told.
+func (f *frame) change(edit func(*frameState)) {
+	f.mu.Lock()
+	edit(&f.state)
+	f.state.N++
+	f.mu.Unlock()
+	select {
+	case f.changed <- struct{}{}:
+	default: // the one that waits takes this change too
+	}
+}
+
+// show takes a new picture, whose JPEGs it serves from now on, or none.
+func (f *frame) show(p *picture, jpegs map[string][]byte) {
+	f.mu.Lock()
+	f.glass = jpegs
+	f.mu.Unlock()
+	f.change(func(s *frameState) { s.Picture = p })
+}
+
+// send gives each change to the page, the newest state at each time.
+func (f *frame) send() {
+	for range f.changed {
+		f.mu.Lock()
+		s := f.state
+		f.mu.Unlock()
+		f.emit(s)
+		time.Sleep(framePace)
+	}
+}
+
+// serveState is /frame.json: the state as it is now.
+func (f *frame) serveState(w http.ResponseWriter, _ *http.Request) {
+	f.mu.Lock()
+	s := f.state
+	f.mu.Unlock()
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(s)
+}
+
+// serveGlass serves the JPEGs of the picture that shows. Each picture has
+// paths of its own, so the page may keep what it got.
+func (f *frame) serveGlass(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	b, ok := f.glass[r.URL.Path]
+	f.mu.Unlock()
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Cache-Control", "max-age=31536000, immutable")
+	w.Header().Set("Content-Type", "image/jpeg")
+	_, _ = w.Write(b)
+}
+
+// buttonsOf reads GNOME's button-layout: "close,minimize:maximize" has two
+// buttons at the left end and one at the right. booster has no button for the
+// other names, such as the app's icon and menu.
+func buttonsOf(layout string) (left, right []string) {
+	known := func(side string) (out []string) {
+		for name := range strings.SplitSeq(side, ",") {
+			if name = strings.TrimSpace(name); slices.Contains([]string{"minimize", "maximize", "close"}, name) {
+				out = append(out, name)
+			}
+		}
+		return out
+	}
+	l, r, _ := strings.Cut(layout, ":")
+	return known(l), known(r)
+}
+
+// doubleClickOf reads GNOME's action-double-click-titlebar. Its other actions
+// are the window manager's own, and there the window stays as it is.
+func doubleClickOf(action string) string {
+	switch action {
+	case "toggle-maximize", "":
+		return "maximize"
+	case "minimize":
+		return "minimize"
+	default:
+		return "none"
+	}
+}
+
+// fitOf reads GNOME's picture-options; "" is no picture.
+func fitOf(options string) string {
+	return map[string]string{"zoom": "cover", "scaled": "contain", "stretched": "stretch", "centered": "center", "wallpaper": "tile", "spanned": "span"}[options]
+}
+
+// pictureFile is the file of a desktop's picture-uri. A slideshow, which is an
+// XML file, stands for its first picture.
+func pictureFile(uri string) (string, error) {
+	u, err := url.Parse(uri)
+	if err != nil {
+		return "", err
+	}
+	if u.Scheme != "file" && u.Scheme != "" || u.Path == "" {
+		return "", fmt.Errorf("%q is no file", uri)
+	}
+	if !strings.HasSuffix(u.Path, ".xml") {
+		return u.Path, nil
+	}
+	f, err := os.Open(u.Path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	return firstSlide(f)
+}
+
+// firstSlide is the first picture that a slideshow names, in a <file> or in a
+// <size> of one.
+func firstSlide(r io.Reader) (string, error) {
+	d := xml.NewDecoder(r)
+	inFile := false
+	for {
+		token, err := d.Token()
+		if errors.Is(err, io.EOF) {
+			return "", errors.New("the slideshow names no picture")
+		}
+		if err != nil {
+			return "", err
+		}
+		switch t := token.(type) {
+		case xml.StartElement:
+			inFile = inFile || t.Name.Local == "file"
+		case xml.EndElement:
+			inFile = inFile && t.Name.Local != "file"
+		case xml.CharData:
+			if path := strings.TrimSpace(string(t)); inFile && path != "" {
+				return path, nil
+			}
+		}
+	}
+}
+
+// colourOf reads GNOME's primary-color: "#rrggbb", or "#rrrrggggbbbb" from
+// older versions. What it cannot read is black.
+func colourOf(s string) color.Color {
+	digits, ok := strings.CutPrefix(s, "#")
+	if !ok || len(digits) != 6 && len(digits) != 12 {
+		return color.Black
+	}
+	long := len(digits) / 3
+	var part [3]uint8
+	for i := range part {
+		v, err := strconv.ParseUint(digits[i*long:i*long+2], 16, 8) // the first two digits of a part
+		if err != nil {
+			return color.Black
+		}
+		part[i] = uint8(v)
+	}
+	return color.RGBA{part[0], part[1], part[2], 255}
+}
+
+func hex(c color.RGBA) string { return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B) }

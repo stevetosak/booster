@@ -43,10 +43,13 @@ func coreFile(locate func() (core.Info, error), first core.Info) http.Handler {
 	})
 }
 
-// assets serves the page, and core.json beside it.
-func assets(opts Options, page http.Handler) http.Handler {
+// assets serves the page, and beside it core.json and what the page needs to
+// draw the window's frame.
+func assets(opts Options, f *frame, page http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /core.json", coreFile(opts.Locate, opts.Core))
+	mux.HandleFunc("GET /frame.json", f.serveState)
+	mux.HandleFunc("GET /glass/", f.serveGlass)
 	mux.Handle("/", page)
 	return mux
 }
