@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="dusk" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#1d4a69"/>
+      <stop offset="0.55" stop-color="#4f8796"/>
+      <stop offset="1" stop-color="#efb98d"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.78"/>
+    </linearGradient>
+    <linearGradient id="bowl" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.62"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.34"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.7"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.3"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="112" height="112" rx="27" fill="url(#dusk)"/>
+  <rect x="9" y="9" width="110" height="110" rx="26" fill="none" stroke="url(#rim)" stroke-width="2"/>
+  <circle cx="71" cy="74" r="26" fill="url(#bowl)" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2"/>
+  <rect x="36" y="25" width="20" height="78" rx="10" fill="url(#glass)"/>
+</svg>
