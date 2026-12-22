@@ -422,7 +422,8 @@ restart`, brings every session back in its conversation on the version that is
 installed now. Shells run no harness and stay as they are, and booster installs no
 update itself.
 
-The dialog first names the versions and the sessions that something holds. A
+The dialog first names the versions and gives each session a row: first those that
+something holds, with what they wait for, then those that restart at once. A
 session restarts once nothing in it would be lost: its turn has ended, it asks
 nothing, no text stands unsent in its input, no menu is open, no background task
 runs and it planned no wakeup of its own. The others wait, and the status bar
