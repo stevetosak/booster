@@ -4,9 +4,9 @@
 # and a window that loses its core starts one again. macOS asks for the
 # notifications and shows them, and a click on one opens its session, also with
 # no window open. A hidden window keeps up with its program. Cmd+Q saves a
-# changed file, and the core and a shell's command live on. CI runs it
-# (.github/workflows/macos.yml). It uses the folders of booster's main instance and
-# presses real keys, so it refuses a Mac that has those folders.
+# changed file, and the core and a shell's command live on. It is run
+# by hand. It uses the folders of booster's main instance and presses real keys, so
+# it refuses a Mac that has those folders.
 set -euo pipefail
 
 id=io.github.stevetosak.booster
