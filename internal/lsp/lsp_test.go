@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -120,6 +121,11 @@ func TestGoToolInGOBIN(t *testing.T) {
 			script := fmt.Sprintf("#!/bin/sh\n[ \"$1 $2 $3\" = 'env GOBIN GOPATH' ] && printf '%%s\\n%%s\\n' '%s' '%s'\n", fill(c.gobin), fill(c.gopath))
 			if err := os.WriteFile(filepath.Join(bin, "go"), []byte(script), 0o755); err != nil {
 				t.Fatal(err)
+			}
+			// macOS examines a new program at its first start, which under load can
+			// take longer than goBin waits, so it has run once already.
+			if out, err := exec.Command(filepath.Join(bin, "go"), "env", "GOBIN", "GOPATH").CombinedOutput(); err != nil {
+				t.Fatalf("the stand-in go: %v: %s", err, out)
 			}
 			want := filepath.Join(fill(c.want), "fake-gopls")
 			if err := os.MkdirAll(filepath.Dir(want), 0o755); err != nil {
