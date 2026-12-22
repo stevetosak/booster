@@ -1,15 +1,12 @@
 package offers
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"log"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"syscall"
 	"time"
@@ -133,9 +130,20 @@ func (o *Offers) leave(parent string) {
 	}
 }
 
-// bring clones the repository, puts the checkout at its place and adds the
-// Project.
+// bring clones the repository and adds the Project.
 func (o *Offers) bring(ctx context.Context, c *cloning, p Plan) error {
+	if err := o.Clone(ctx, p, func(line string) { o.progress(c, line) }); err != nil {
+		return err
+	}
+	if _, err := o.opts.Projects.Add(p.Dir, p.Name); err != nil {
+		return fmt.Errorf("the clone is whole at %s, but it is no Project: %w", p.Dir, err)
+	}
+	return nil
+}
+
+// Clone clones the repository that p says and puts the checkout at its place. It
+// adds no Project. progress gets each line of git's own.
+func (o *Offers) Clone(ctx context.Context, p Plan, progress func(string)) error {
 	parent := filepath.Dir(p.Dir)
 	defer o.leave(parent)
 	temp, lock, err := o.enter(parent)
@@ -146,7 +154,7 @@ func (o *Offers) bring(ctx context.Context, c *cloning, p Plan) error {
 	defer os.RemoveAll(temp)
 
 	checkout := filepath.Join(temp, filepath.Base(p.Dir)) // git makes it, with the modes of any other clone
-	if err := o.git(ctx, c, temp, p.Address, checkout); err != nil {
+	if err := o.git(ctx, temp, p.Address, checkout, p.Dir, progress); err != nil {
 		return err
 	}
 	if key := project.Key(checkout); key != p.Key {
@@ -169,42 +177,35 @@ func (o *Offers) bring(ctx context.Context, c *cloning, p Plan) error {
 		_ = os.Remove(p.Dir)
 		return fmt.Errorf("the checkout cannot move to %s: %w", p.Dir, err)
 	}
-	if _, err := o.opts.Projects.Add(p.Dir, p.Name); err != nil {
-		return fmt.Errorf("the clone is whole at %s, but it is no Project: %w", p.Dir, err)
-	}
 	return nil
 }
 
-// git runs git clone. It has no terminal, so git and ssh cannot ask in one that
-// nobody sees: what would be asked is then an error with a reason.
-func (o *Offers) git(ctx context.Context, c *cloning, dir, address, checkout string) error {
-	// A key is of the remote that is named origin, whatever the Operator's git
-	// names the one of a clone.
-	cmd := exec.CommandContext(ctx, "git", "clone", "--progress", "--origin", "origin", "--", address, checkout)
+// git runs git clone.
+func (o *Offers) git(ctx context.Context, dir, address, checkout, place string, progress func(string)) error {
 	environ := shellenv.Current(o.opts.Env)
 	if environ == nil {
 		environ = os.Environ()
 	}
-	cmd.Dir = dir
-	cmd.Env = append(gitcli.WithoutRepoEnv(environ), "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=", "SSH_ASKPASS_REQUIRE=never")
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	// The whole group ends, git's own ssh too; what they wrote is ours to remove.
-	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
-	cmd.WaitDelay = time.Second
-	says := &saying{line: func(s string) { o.progress(c, s) }}
-	cmd.Stderr = says
-	err := cmd.Run()
-	// An ssh that stays for the next connection (ControlPersist) can hold the pipe.
-	if errors.Is(err, exec.ErrWaitDelay) && cmd.ProcessState.Success() {
-		err = nil
-	}
+	// A key is of the remote that is named origin, whatever the Operator's git
+	// names the one of a clone.
+	said, err := gitcli.Talk(ctx, dir, environ, progress, "clone", "--progress", "--origin", "origin", "--", address, checkout)
 	if err == nil {
 		return nil
 	}
-	if reason := says.reason(checkout, c.state.Dir); reason != "" {
+	if reason := reasonOf(said, checkout, place); reason != "" {
 		return errors.New(reason)
 	}
 	return fmt.Errorf("git clone: %w", err)
+}
+
+// reasonOf is what git said beside its progress. Its first line only names the
+// folder that it clones to; from and to put the place that the Operator knows in
+// the others.
+func reasonOf(said []string, from, to string) string {
+	if len(said) > 0 && strings.Contains(said[0], from) && !strings.Contains(said[0], "fatal: ") {
+		said = said[1:]
+	}
+	return strings.ReplaceAll(strings.Join(said, "\n"), from, to)
 }
 
 // progressEvery is the least time between two changes that only tell how far a
@@ -326,84 +327,4 @@ func makeFolder(dir string) (made []string, err error) {
 		made = append(made, at)
 	}
 	return made, os.MkdirAll(dir, 0o755)
-}
-
-// saying reads what git says on stderr: its progress, whose lines git writes
-// over one another, and its messages.
-type saying struct {
-	line     func(string) // gets each line of the progress
-	part     []byte       // a line that did not end yet
-	over     bool         // the last line was written over, so the next one is of the progress too
-	messages []string
-}
-
-// maxLine and maxMessages bound what a host can have the core keep.
-const (
-	maxLine     = 300
-	maxMessages = 8
-)
-
-func (s *saying) Write(b []byte) (int, error) {
-	for rest := b; len(rest) > 0; {
-		i := bytes.IndexAny(rest, "\r\n")
-		if i < 0 {
-			s.keep(rest)
-			break
-		}
-		s.keep(rest[:i])
-		s.end(rest[i] == '\r')
-		rest = rest[i+1:]
-	}
-	return len(b), nil
-}
-
-func (s *saying) keep(b []byte) {
-	if room := maxLine - len(s.part); room > 0 {
-		s.part = append(s.part, b[:min(room, len(b))]...)
-	}
-}
-
-// percent is in each line of git's progress that counts to an end.
-var percent = regexp.MustCompile(`\b\d{1,3}% \(\d+/\d+\)`)
-
-// end takes the line that stands in part; over says that the next one is
-// written over it.
-func (s *saying) end(over bool) {
-	text := clean(string(s.part))
-	s.part = s.part[:0]
-	progress := over || s.over || percent.MatchString(text)
-	s.over = over
-	switch {
-	case text == "":
-	case progress:
-		s.line(text)
-	default:
-		if s.messages = append(s.messages, text); len(s.messages) > maxMessages {
-			s.messages = s.messages[1:]
-		}
-	}
-}
-
-// reason is what git said beside its progress. Its first line only names the
-// folder that it clones to; from and to put the place that the Operator knows in
-// the others.
-func (s *saying) reason(from, to string) string {
-	_, _ = s.Write([]byte("\n"))
-	if len(s.messages) > 0 && strings.Contains(s.messages[0], from) && !strings.Contains(s.messages[0], "fatal: ") {
-		s.messages = s.messages[1:]
-	}
-	return strings.ReplaceAll(strings.Join(s.messages, "\n"), from, to)
-}
-
-// escapes are a terminal's, which a host can send.
-var escapes = regexp.MustCompile(`\x1b\[[0-9;]*[A-Za-z]`)
-
-// clean is a line with nothing in it that only a terminal reads.
-func clean(line string) string {
-	return strings.TrimSpace(strings.Map(func(r rune) rune {
-		if r < ' ' || r == 0x7f {
-			return -1
-		}
-		return r
-	}, escapes.ReplaceAllString(strings.ToValidUTF8(line, ""), "")))
 }

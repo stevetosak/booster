@@ -12,24 +12,28 @@ import (
 )
 
 type step struct {
-	id   StepID
-	plan func(*site) *Step
-	do   func(context.Context, *site, *Outcome) error
+	id    StepID
+	plan  func(*site) *Step
+	do    func(context.Context, *site, *Outcome) error
+	stops bool
 }
 
 var steps = []step{
-	{Folder, planFolder, makeFolder},
-	{Repository, planRepository, makeRepository},
-	{Setup, planSetup, setUp},
-	{Commit, planCommit, commit},
-	{Project, planProject, addProject},
-	{Agent, planAgent, makeAgent},
-	{Session, planSession, openSession},
+	{id: Clone, plan: planClone, do: makeClone, stops: true},
+	{id: Folder, plan: planFolder, do: makeFolder},
+	{id: Repository, plan: planRepository, do: makeRepository},
+	{id: Setup, plan: planSetup, do: setUp},
+	{id: Commit, plan: planCommit, do: commit},
+	{id: Project, plan: planProject, do: addProject},
+	{id: Remote, plan: planRemote, do: makeRemote},
+	{id: Push, plan: planPush, do: push, stops: true},
+	{id: Agent, plan: planAgent, do: makeAgent},
+	{id: Session, plan: planSession, do: openSession},
 }
 
 func (s *site) plan() Plan {
-	p := Plan{Dir: s.dir, Name: s.name, Owned: s.owned, Lives: s.lives, Steps: []Step{}, Refused: s.refused}
-	if s.refused != nil && s.refused.Field == FieldFolder {
+	p := Plan{Dir: s.dir, Name: s.name, Owned: s.owned, Lives: s.lives, Steps: []Step{}, GitHub: s.hub.shown(), Refused: s.refused}
+	if s.isRefused(FieldFolder) || s.wish.From != "" && s.isRefused(FieldRepository) {
 		return p
 	}
 	for _, step := range steps {
@@ -42,6 +46,9 @@ func (s *site) plan() Plan {
 }
 
 func planFolder(s *site) *Step {
+	if s.clone != nil {
+		return nil
+	}
 	if s.way == project.WayMake {
 		return &Step{Says: "Makes the folder " + s.dir}
 	}
@@ -51,6 +58,9 @@ func planFolder(s *site) *Step {
 func makeFolder(_ context.Context, s *site, _ *Outcome) error { return os.MkdirAll(s.dir, 0o755) }
 
 func planRepository(s *site) *Step {
+	if s.clone != nil {
+		return nil
+	}
 	if s.isRepository() {
 		return &Step{Says: "It has a git repository", Done: true}
 	}
@@ -91,12 +101,15 @@ func planCommit(s *site) *Step {
 	switch {
 	case s.isCommitted:
 		return &Step{Says: "kalfa's setup is committed", Done: true}
-	case s.owned && !s.isSetUp:
+	case !s.needsCommit():
 		return nil
 	}
 	shown := &Step{Says: "Makes the first commit, with " + listed(s.files) + " and nothing else"}
-	if s.branch != "" {
-		shown.Says = fmt.Sprintf("Commits %s on the branch %s, and nothing else", listed(s.files), s.branch)
+	if s.head.isBorn {
+		shown.Says = fmt.Sprintf("Commits %s on the branch %s, and nothing else", listed(s.files), s.head.branch)
+	}
+	if s.isRemote() && !s.pushes() {
+		shown.Notes = append(shown.Notes, "The commit stays on this machine: you or the Agent push it")
 	}
 	if len(s.left) > 0 {
 		shown.Notes = append(shown.Notes, listed(s.left)+" had changes of yours before, so the commit leaves it to you")
@@ -136,6 +149,8 @@ func planAgent(s *site) *Step {
 	shown := &Step{Says: fmt.Sprintf("Adds the Agent %s to kalfa's list, for %s", s.name, s.change.Agent.Store)}
 	local := strings.HasPrefix(s.change.Agent.Store, "local/")
 	switch {
+	case local && s.hasOrigin:
+		shown.Notes = append(shown.Notes, "The address of its remote names no host, so the Agent is on this machine only")
 	case local:
 		shown.Notes = append(shown.Notes, "The repository has no remote, so the Agent is on this machine only. With a remote later, or another folder name, the Agent does not fit the repository any more: remove it then, and make it again")
 	case s.change.Shared:

@@ -101,6 +101,7 @@ const toolWords: Record<string, ToolWords> = {
     needs: "Needs git and Node 22.13 or later. It changes nothing in your coding agents until you say yes below.",
     page: "kalfa on GitHub",
   },
+  gh: { name: "gh", gives: "The program of GitHub. New Agent makes a repository there with it, or clones one. It needs a login: gh auth login." },
   rg: { name: "ripgrep", gives: "Finds files by name and text in your code. Without it, booster cannot search in files." },
   pi: { name: "pi", gives: "Another coding agent, which you can use beside Claude Code or in its place.", needs: "Needs Node 22.19 or later." },
 };

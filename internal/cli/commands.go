@@ -29,6 +29,7 @@ import (
 	"github.com/stevetosak/booster/internal/desktop"
 	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/gitcli"
+	"github.com/stevetosak/booster/internal/github"
 	"github.com/stevetosak/booster/internal/headless"
 	"github.com/stevetosak/booster/internal/instance"
 	"github.com/stevetosak/booster/internal/kalfa"
@@ -312,7 +313,7 @@ func runCore(e env, args []string) error {
 		Offers:     missing,
 		Setup:      steps,
 		Kalfa:      kalfas,
-		NewAgent:   newagent.New(newagent.Options{Projects: projects, Kalfa: kalfaCLI, MakeAgent: kalfas.MakeAgent, Open: keep.OpenNew, Lives: keep.Lives, Env: environ}),
+		NewAgent:   newagent.New(newagent.Options{Projects: projects, Kalfa: kalfaCLI, GitHub: &github.Client{Env: environ}, Offers: missing, MakeAgent: kalfas.MakeAgent, Open: keep.OpenNew, Lives: keep.Lives, Env: environ}),
 		Overview:   tasks,
 		Keeper:     keep,
 		Feed:       feeds,
