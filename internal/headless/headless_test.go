@@ -60,7 +60,7 @@ func TestCommandWithWhatItStarted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := proctest.Nice(t, child), min(proctest.Nice(t, os.Getpid())+priority.Step, 19); got != want {
+	if got, want := proctest.Nice(t, child), proctest.Lowered(proctest.Nice(t, os.Getpid()), priority.Step); got != want {
 		t.Errorf("the command that the run started has nice %d, want %d", got, want)
 	}
 	cancel()

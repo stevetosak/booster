@@ -2,6 +2,7 @@ package shellenv
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -12,12 +13,17 @@ import (
 	"github.com/stevetosak/booster/internal/proctest"
 )
 
-// shell writes a stand-in for a login shell. It gets `-l -i -c <command>`.
+// shell writes a stand-in for a login shell. It gets `-l -i -c <command>`. macOS
+// examines a new program at its first start, which can take longer than a test's
+// time limit, so it has run once already.
 func shell(t *testing.T, script string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "shell")
-	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+script), 0o755); err != nil {
+	if err := os.WriteFile(path, []byte("#!/bin/sh\n[ \"$1\" = examined ] && exit 0\n"+script), 0o755); err != nil {
 		t.Fatal(err)
+	}
+	if out, err := exec.Command(path, "examined").CombinedOutput(); err != nil {
+		t.Fatalf("the stand-in shell: %v: %s", err, out)
 	}
 	return path
 }
@@ -44,7 +50,7 @@ func TestGetTakesTheLast(t *testing.T) {
 func TestResolveEndsAHungShellWithItsChildren(t *testing.T) {
 	pid := filepath.Join(t.TempDir(), "pid")
 	sh := shell(t, "sleep 60 >/dev/null & echo $! > "+pid+"; wait\n")
-	if _, err := Resolve(base(sh), 200*time.Millisecond); err == nil {
+	if _, err := Resolve(base(sh), 2*time.Second); err == nil {
 		t.Fatal("Resolve: no error")
 	}
 	b, err := os.ReadFile(pid)

@@ -4,6 +4,7 @@ package proctest
 
 import (
 	"os/exec"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -34,6 +35,15 @@ func Gone(t testing.TB, pid int, within time.Duration) bool {
 		}
 	}
 	return true
+}
+
+// Lowered is the priority of what a process of priority nice starts step lower:
+// Linux ends at 19, macOS at 20.
+func Lowered(nice, step int) int {
+	if runtime.GOOS == "darwin" {
+		return min(nice+step, 20)
+	}
+	return min(nice+step, 19)
 }
 
 // Nice is the priority of the process pid, as nice(1) counts it: 0 is the

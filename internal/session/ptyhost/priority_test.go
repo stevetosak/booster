@@ -24,7 +24,7 @@ func TestPriority(t *testing.T) {
 		StateFile: t.TempDir() + "/sessions.json",
 	}
 	normal := proctest.Nice(t, os.Getpid())
-	lower := min(normal+priority.Step, 19)
+	lower := proctest.Lowered(normal, priority.Step)
 	check := func(h *Host, id string, want int) {
 		t.Helper()
 		a := waitSnapshot(t, h, id, ".")
