@@ -1,5 +1,5 @@
 import { RefreshCw, SlidersHorizontal } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { Harness, KalfaModule, KalfaState, ModuleChange } from "./core";
 import { changesOf, harnessName, inOrder, isCore, isOn, moduleGives, moduleSays, waitingInstall } from "./kalfa";
 import { plural } from "./overview";
@@ -42,25 +42,31 @@ export function KalfaModules({ of, now, looking, ...ways }: { of: KalfaState; no
 
 function Module({ of: m, planModule, switchModule, onCopy }: { of: KalfaModule } & Ways) {
   const title = useId();
-  const [plan, setPlan] = useState<ModuleChange | null>(null);
+  const [plan, setPlan] = useState<{ change: ModuleChange; turnsOn: boolean } | null>(null);
   const [fault, setFault] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const turn = useRef(0);
   const on = isOn(m);
+  const answered = plan?.turnsOn === on;
+  const question = answered ? null : plan?.change;
+  const busy = asking && !answered;
   const needsSetup = on && !!m.setup && !m.setup.done;
   const run = (ask: Promise<ModuleChange>, then: (change: ModuleChange) => void) => {
-    setBusy(true);
+    const mine = ++turn.current;
+    const ifLast = (does: () => void) => mine === turn.current && does();
+    setAsking(true);
     setFault("");
     ask
       .then(
-        (change) => (change.refused ? setFault(change.refused.message) : then(change)),
-        (e: unknown) => setFault(messageOf(e)),
+        (change) => ifLast(() => (change.refused ? setFault(change.refused.message) : then(change))),
+        (e: unknown) => ifLast(() => setFault(messageOf(e))),
       )
-      .finally(() => setBusy(false));
+      .finally(() => ifLast(() => setAsking(false)));
   };
   const word = on ? "off" : "on";
   return (
     <li>
-      {isCore(m) ? <span /> : <button type="button" className="setup-switch" role="switch" aria-checked={on} aria-labelledby={title} disabled={busy || (!!m.problem && !on)} onClick={() => (plan ? setPlan(null) : run(planModule(m.name, !on), setPlan))} />}
+      {isCore(m) ? <span /> : <button type="button" className="setup-switch" role="switch" aria-checked={on} aria-labelledby={title} disabled={busy || (!!m.problem && !on)} onClick={() => (question ? setPlan(null) : run(planModule(m.name, !on), (change) => setPlan({ change, turnsOn: !on })))} />}
       <p className="setup-tool">
         <strong id={title}>{m.name}</strong>
         <span>{moduleSays(m)}</span>
@@ -77,12 +83,12 @@ function Module({ of: m, planModule, switchModule, onCopy }: { of: KalfaModule }
         )}
       </div>
       {needsSetup && <CommandLine label={`Copy the command that sets up ${m.name}`} command={m.setup!.command} onCopy={onCopy} />}
-      {plan && (
+      {question && (
         <div className="setup-ask" role="group" aria-label={`Turn ${m.name} ${word}`}>
           <p>
-            This turns {m.name} {word} for this machine, in {plan.settings}.
+            This turns {m.name} {word} for this machine, in {question.settings}.
           </p>
-          {plan.notes.map((n) => (
+          {question.notes.map((n) => (
             <p key={n}>{n}</p>
           ))}
           <div className="setup-acts">

@@ -5,7 +5,6 @@ import type { Harness, KalfaState, ModuleChange, Offer, SetupState, SetupTool } 
 import { KalfaModules } from "./KalfaModules";
 import { keyOf } from "./keys";
 import { offersLine } from "./offers";
-import { SetupCompare, useSetupLook } from "./SetupCompare";
 import { CommandLine, primary } from "./SetupParts";
 import { agentsThere, canStart, missingTools, modulesThere, progressText, projectsShown, projectsThere, shownSteps, toolsStayOpen, stepNow, toolSays, toolsThere, wordsOf, type ShownStep, type StepId, type StepStand } from "./setup";
 
@@ -87,7 +86,6 @@ const isSeen = (e: HTMLElement) => e.isConnected && !e.closest("[hidden]");
 
 export function SetupPage(p: Props) {
   const { state, error, focus } = p;
-  const [look, setLook] = useSetupLook();
   const [opened, setOpened] = useState<ReadonlySet<StepId>>(new Set());
   const [before, setBefore] = useState(state);
   const page = useRef<HTMLElement>(null);
@@ -114,7 +112,6 @@ export function SetupPage(p: Props) {
   return (
     <section
       className="setup"
-      data-look={look}
       ref={page}
       tabIndex={-1}
       aria-label="Set up booster"
@@ -130,7 +127,7 @@ export function SetupPage(p: Props) {
           </p>
           <p>From here to your first agent session. Skip what you do not want now: booster changes nothing before you say so.</p>
         </header>
-        {look === "index" && state && <Index steps={steps} now={now} onGo={goTo} />}
+        {state && <Index steps={steps} now={now} onGo={goTo} />}
         <div className="setup-main">
           {error && (
             <p className="setup-fault" role="alert">
@@ -168,7 +165,6 @@ export function SetupPage(p: Props) {
           )}
         </div>
       </div>
-      <SetupCompare look={look} onLook={setLook} />
     </section>
   );
 }
