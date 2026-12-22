@@ -117,7 +117,7 @@ function Install({ harnesses, now, installKalfa }: { harnesses: Harness[]; now: 
     <>
       {count > 0 && (
         <div className="setup-ask" role="group" aria-label="Put kalfa into the settings of your coding agents">
-          <p>kalfa is not up to date in the settings of your coding agents. These changes put it there, and the sessions that start after them have it:</p>
+          <p>kalfa works in a session once it is in the settings of your coding agents. These changes put it there, for the sessions that start after them:</p>
           {harnesses.map((h) => (
             <Changes key={h.name} of={h} />
           ))}
@@ -139,31 +139,29 @@ function Install({ harnesses, now, installKalfa }: { harnesses: Harness[]; now: 
 }
 
 function Changes({ of: h }: { of: Harness }) {
-  const { plain, approvals, text } = changesOf(h);
+  const { says, groups } = changesOf(h);
   return (
     <>
       <p>
         <strong>{harnessName(h.name)}</strong>, {h.settings}
       </p>
-      {plain.length > 0 && (
-        <ul>
-          {plain.map((c) => (
-            <li key={c}>{c}</li>
-          ))}
-        </ul>
-      )}
-      {approvals.length > 0 && (
-        <details>
+      {says.length > 0 && <Lines of={says} />}
+      {groups.map(({ text, lines }) => (
+        <details key={text}>
           <summary>{text}</summary>
-          <ul>
-            {approvals.map((c) => (
-              <li key={c}>{c}</li>
-            ))}
-          </ul>
+          <Lines of={lines} />
         </details>
-      )}
+      ))}
     </>
   );
 }
+
+const Lines = ({ of }: { of: readonly string[] }) => (
+  <ul>
+    {of.map((line) => (
+      <li key={line}>{line}</li>
+    ))}
+  </ul>
+);
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));

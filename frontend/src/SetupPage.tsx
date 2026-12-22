@@ -14,6 +14,8 @@ export interface SetupActions {
   onOffers(): void;
   /** Opens New session in a Project, or with none in a folder. */
   onStart(project?: string): void;
+  /** Shows the main session of an Agent, which starts when none runs. */
+  onOpenAgent(agent: string): void;
   onShell(): void;
   onCopy(text: string): Promise<void>;
   onLink(url: string): void;
@@ -175,7 +177,7 @@ function ToolsBody({ state, looking, onCopy, onLink, onShell, onLook }: BodyProp
 }
 
 function Tool({ tool, onCopy, onLink }: { tool: SetupTool } & Pick<Props, "onCopy" | "onLink">) {
-  const { name, gives, needs } = wordsOf(tool.id);
+  const { name, gives, needs, page } = wordsOf(tool.id);
   const { found, fault, offPath, get } = tool;
   return (
     <li className={found ? "found" : tool.needed ? "missing needed" : "missing"}>
@@ -194,7 +196,7 @@ function Tool({ tool, onCopy, onLink }: { tool: SetupTool } & Pick<Props, "onCop
             {get.command && <CommandLine label={offPath ? `Copy the command that lets your shell find ${name}` : `Copy the command that installs ${name}`} command={get.command} onCopy={onCopy} />}
             <button type="button" className="setup-link" onClick={() => onLink(get.url)}>
               <ArrowUpRight />
-              {get.command && !offPath ? `Other ways to install ${name}` : `How to install ${name}`}
+              {page ?? (get.command && !offPath ? `Other ways to install ${name}` : `How to install ${name}`)}
             </button>
           </div>
         )}
@@ -301,8 +303,9 @@ function OldKalfa({ of, looking, onCopy, onLink, onLook }: { of: KalfaState } & 
   );
 }
 
-function SessionBody({ state, projects, now, onStart }: BodyProps) {
+function SessionBody({ state, projects, now, onStart, onOpenAgent }: BodyProps) {
   if (!canStart(state)) return <p className="setup-names">Install Claude Code or pi first, under Tools.</p>;
+  const agentOf = (project: string) => state.agents?.find((a) => a.project === project)?.agent;
   return (
     <>
       <div className="setup-acts">
@@ -312,13 +315,17 @@ function SessionBody({ state, projects, now, onStart }: BodyProps) {
             Start in a folder
           </button>
         )}
-        {projects.slice(0, projectsShown).map((name, i) => (
-          <button key={name} type="button" className={primary(now && i === 0)} onClick={() => onStart(name)}>
-            <Bot />
-            Start in {name}
-          </button>
-        ))}
+        {projects.slice(0, projectsShown).map((name, i) => {
+          const agent = agentOf(name);
+          return (
+            <button key={name} type="button" className={primary(now && i === 0)} onClick={() => (agent ? onOpenAgent(agent) : onStart(name))}>
+              {agent ? <BotMessageSquare /> : <Bot />}
+              {agent ? `Start the Agent ${agent}` : `Start in ${name}`}
+            </button>
+          );
+        })}
       </div>
+      {projects.some(agentOf) && <p className="setup-hint">An Agent starts with its main session, the one that you talk to.</p>}
       {projects.length > projectsShown && <p className="setup-hint">{keyOf("switch")} opens any other Project.</p>}
     </>
   );

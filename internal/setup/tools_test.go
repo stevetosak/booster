@@ -130,7 +130,7 @@ func TestAToolThatThePathDoesNotReach(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	tools := NewTools([]string{"HOME=" + home, "SHELL=/bin/zsh"}, nil)
 	claude := byID(t, tools.Look(context.Background(), false), toolClaude)
-	if claude.Found || !claude.OffPath || !claude.Needed || !strings.HasSuffix(claude.Get.Command, ">> ~/.zshrc") {
+	if claude.Found || !claude.OffPath || !claude.Needed || !strings.Contains(claude.Get.Command, ">> ~/.zshrc && ") {
 		t.Fatalf("in a folder that is not on the PATH: %+v", claude)
 	}
 	t.Setenv("PATH", local)
@@ -147,8 +147,8 @@ func TestTheStartUpFileFollowsTheShell(t *testing.T) {
 		{"linux", "/usr/bin/fish", "~/.local/bin"},
 		{"linux", "/usr/bin/nu", ""},
 	} {
-		if got := addsLocalBin(c.system, c.shell); !strings.HasSuffix(got, c.want) || c.want == "" && got != "" {
-			t.Errorf("%s on %s: %q, want it to end with %q", c.shell, c.system, got, c.want)
+		if got := addsLocalBin(c.system, c.shell); !strings.Contains(got, c.want) || c.want == "" && got != "" {
+			t.Errorf("%s on %s: %q, want %q in it", c.shell, c.system, got, c.want)
 		}
 	}
 }

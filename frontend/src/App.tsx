@@ -1440,6 +1440,7 @@ export function App() {
                   onAdd={() => openAdd()}
                   onOffers={() => openOffers()}
                   onStart={(name) => openNew(name ?? folders)}
+                  onOpenAgent={openAgent}
                   onShell={() => run({ do: "shell" })}
                   onCopy={wails.copy}
                   onLink={(url) => attempt(wails.openURL(url))}

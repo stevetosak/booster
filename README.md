@@ -648,15 +648,18 @@ at any time. Esc leaves it as it is.
 
 The core reads each step's state from the machine whenever the page asks: when it
 opens, when a Project, an offer or a session comes, and when the window gets the
-focus back. While a tool is missing the page looks every four seconds. A tick is
-stored nowhere, so a step whose Project is removed is open again. Only what the user
+focus back. While a tool is missing the page looks every four seconds, and asks the
+login shell for its `PATH` too: at each look for a tool in `~/.local/bin` that is
+outside the `PATH`, else at each fifth. A tick is stored nowhere, so a step whose Project is removed is open again. Only what the user
 said is kept, in `setup.json` in the state folder: the steps that they skipped, and
 that the setup is finished or put away.
 
 The tools are git, Claude Code, kalfa, ripgrep and pi, looked up on the `PATH` that
 the sessions get. git and one of the two agents are needed. booster installs none: for
 a missing one the page has a command for this system to copy, and for one that lies in
-`~/.local/bin` outside the `PATH` the command that adds the folder.
+`~/.local/bin` outside the `PATH` the command that adds the folder, for later shells
+and for the one that runs it. The first session of a Project that has an Agent is the
+main session of that Agent.
 
 `GET /api/setup` gives the steps and the tools, with `?renew=1` after a look at the
 login shell's `PATH`, and `GET /api/setup/first` says whether the window begins with
@@ -697,9 +700,9 @@ threads.
 
 The setup's step for the Modules has a switch for each, which shows what `kalfa setup
 enable` or `disable` would write before it runs. When `kalfa setup doctor` names
-changes for the settings of the coding agents, the page lists them, and a yes of its
-own runs `kalfa setup install`. The request carries the changes that were shown, and
-the core answers 409 when kalfa would now make others. A Module that needs a setup of
+changes for the settings of the coding agents, the page says in plain words what they
+do, has kalfa's own lines folded below, and a yes of its own runs `kalfa setup
+install`. The request carries the changes that were shown, and the core answers 409 when kalfa would now make others. A Module that needs a setup of
 its own, such as sync, shows kalfa's command to copy.
 
 | Route | What it does |

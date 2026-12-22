@@ -58,9 +58,38 @@ export const harnessName = (name: string): string => harnessNames[name] ?? name;
 
 export const waitingInstall = (harnesses: readonly Harness[]): Harness[] => harnesses.filter((h) => h.changes.length > 0);
 
-const approval = /^approvals: add allow /;
+const allowed = /^approvals: add allow /;
+const asked = /^approvals: add ask /;
 
-export function changesOf(h: Harness): { plain: string[]; approvals: string[]; text: string } {
-  const approvals = h.changes.filter((c) => approval.test(c)).map((c) => c.replace(approval, ""));
-  return { plain: h.changes.filter((c) => !approval.test(c)), approvals, text: plural(approvals.length, "kalfa command that your agents may then run unasked", "kalfa commands that your agents may then run unasked") };
+/** What a change does for the person, by the start of kalfa's own line for it. */
+const changeWords: [starts: string, says: (agent: string) => string][] = [
+  ["hooks: write ", (agent) => `${agent} calls kalfa at set moments of a session, such as its start, each prompt and each command.`],
+  ["status line: /", (agent) => `kalfa reads your usage limits from the status line of ${agent}. A status line of your own stays.`],
+  ["native-memory: autoMemoryEnabled = false", (agent) => `The memory of ${agent} itself goes off, since kalfa keeps the memory.`],
+  ["idle-compact: ", () => "A long session that is idle gets a summary in place of its whole conversation, so that going on with it costs less."],
+  ["agent-env:GIT_CONFIG_", (agent) => `git runs kalfa's checks in the commands of ${agent}, such as the one before a push.`],
+];
+
+const changeSays = (change: string, harness: string): string => changeWords.find(([starts]) => change.startsWith(starts))?.[1](harnessName(harness)) ?? change;
+
+export interface ChangeGroup {
+  text: string;
+  lines: string[];
+}
+
+export function changesOf(h: Harness): { says: string[]; groups: ChangeGroup[] } {
+  const without = (form: RegExp) => h.changes.filter((c) => form.test(c)).map((c) => c.replace(form, ""));
+  const plain = h.changes.filter((c) => !allowed.test(c) && !asked.test(c));
+  const says = [...new Set(plain.map((c) => changeSays(c, h.name)))];
+  const group = (lines: string[], text: string): ChangeGroup[] => (lines.length > 0 ? [{ text, lines }] : []);
+  const allow = without(allowed);
+  const ask = without(asked);
+  return {
+    says,
+    groups: [
+      ...group(plain.some((c) => !says.includes(c)) ? plain : [], "The changes above, as kalfa names them"),
+      ...group(ask, plural(ask.length, "command that your agents then ask you about first", "commands that your agents then ask you about first")),
+      ...group(allow, plural(allow.length, "kalfa command that your agents may then run unasked", "kalfa commands that your agents may then run unasked")),
+    ],
+  };
 }
