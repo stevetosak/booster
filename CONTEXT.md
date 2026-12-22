@@ -51,11 +51,15 @@ One request from a kalfa Agent to another, with the messages that follow it (a q
 _Avoid_: brief, ticket, message (one entry of a thread is meant)
 
 **Finished session**:
-An Agent session that ended because its work, a kalfa Task, is done, as the close that ended it said. Its row stays in the Agents tree, with one line on what came of the work, until the Operator has seen the result in the session that got it or takes the row away. One that the Operator closed or that crashed is none.
+An Agent session that ended because its work, a kalfa Task, is done, as the close that ended it said. Its row stays in the Agents tree, with one line on what came of the work, until the Operator has seen the result in the session that got it or takes the row away. One that the Operator closed is none, nor is an ended session.
 _Avoid_: closed session, done (a session that closed its Task and still lives)
 
+**Ended session**:
+An Agent session whose program ended before its work did, by Ctrl+C twice or a crash for example. It keeps its place in the Agents tree and waits for the Operator, who brings it back in its conversation or closes it.
+_Avoid_: dead session, crashed session (one reason of several), finished session, past session (both have left their place)
+
 **Past session**:
-An Agent session that ended, however it ended, as booster keeps it: with its kalfa Task, what came of that, and the way to its transcript. A finished session is one too, and shows as one once its row is gone from the Agents tree.
+An Agent session that ended and left its place, however it ended, as booster keeps it: with its kalfa Task, what came of that, and the way to its transcript. A finished session is one too, and shows as one once its row is gone from the Agents tree.
 _Avoid_: history, old session, closed session
 
 **Waiting result**:
