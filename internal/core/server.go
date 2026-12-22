@@ -227,6 +227,7 @@ func (s *Server) Stop() {
 		if s.beforeStop != nil {
 			s.beforeStop()
 		}
+		s.newAgent.Close()
 		s.offers.Close() // a clone that runs leaves nothing behind
 		s.backend.Shutdown()
 		s.servers.Close()

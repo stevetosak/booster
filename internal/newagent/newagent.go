@@ -12,7 +12,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/stevetosak/booster/internal/github"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/offers"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 )
@@ -20,6 +22,8 @@ import (
 type Options struct {
 	Projects  *project.Registry
 	Kalfa     *kalfa.Client
+	GitHub    *github.Client
+	Offers    *offers.Offers
 	MakeAgent func(ctx context.Context, project, name string) (kalfa.AgentChange, error)
 	Open      func(ctx context.Context, agent string, size session.Size, prompt string) (session.Info, error)
 	Lives     func(agent string) bool
@@ -29,6 +33,7 @@ type Options struct {
 type Maker struct {
 	opts   Options
 	making sync.Mutex
+	running
 }
 
 func New(opts Options) *Maker { return &Maker{opts: opts} }
@@ -36,31 +41,36 @@ func New(opts Options) *Maker { return &Maker{opts: opts} }
 type StepID string
 
 const (
+	Clone      StepID = "clone"
 	Folder     StepID = "folder"
 	Repository StepID = "repository"
 	Setup      StepID = "setup"
 	Commit     StepID = "commit"
 	Project    StepID = "project"
+	Remote     StepID = "github"
+	Push       StepID = "push"
 	Agent      StepID = "agent"
 	Session    StepID = "session"
 )
 
 type Step struct {
-	ID    StepID   `json:"id"`
-	Says  string   `json:"says"`
-	Notes []string `json:"notes"`
-	Done  bool     `json:"done"`
+	ID      StepID   `json:"id"`
+	Says    string   `json:"says"`
+	Notes   []string `json:"notes"`
+	Warning string   `json:"warning,omitempty"`
+	Done    bool     `json:"done"`
 }
 
 func (s Step) equal(o Step) bool {
-	return s.ID == o.ID && s.Says == o.Says && s.Done == o.Done && slices.Equal(s.Notes, o.Notes)
+	return s.ID == o.ID && s.Says == o.Says && s.Warning == o.Warning && s.Done == o.Done && slices.Equal(s.Notes, o.Notes)
 }
 
 type Field string
 
 const (
-	FieldFolder Field = "folder"
-	FieldName   Field = "name"
+	FieldFolder     Field = "folder"
+	FieldName       Field = "name"
+	FieldRepository Field = "repository"
 )
 
 type Refusal struct {
@@ -69,21 +79,42 @@ type Refusal struct {
 	Says   string `json:"says"`
 }
 
+type GitHub struct {
+	On    bool   `json:"on"`
+	Can   bool   `json:"can"`
+	Fixed bool   `json:"fixed"`
+	Owner string `json:"owner,omitempty"`
+	Name  string `json:"name"`
+	Says  string `json:"says,omitempty"`
+}
+
 type Plan struct {
 	Dir     string   `json:"dir"`
 	Name    string   `json:"name"`
 	Owned   bool     `json:"owned"`
 	Lives   bool     `json:"lives"`
 	Steps   []Step   `json:"steps"`
+	GitHub  *GitHub  `json:"github,omitempty"`
 	Refused *Refusal `json:"refused,omitempty"`
 }
 
+type Switch string
+
+const (
+	SwitchDefault Switch = ""
+	SwitchOn      Switch = "on"
+	SwitchOff     Switch = "off"
+)
+
 type Wish struct {
-	Dir   string       `json:"dir"`
-	Name  string       `json:"name"`
-	About string       `json:"about"`
-	Size  session.Size `json:"size"`
-	Shown []Step       `json:"shown"`
+	Dir        string       `json:"dir"`
+	From       string       `json:"from"`
+	Name       string       `json:"name"`
+	GitHub     Switch       `json:"github"`
+	Repository string       `json:"repository"`
+	About      string       `json:"about"`
+	Size       session.Size `json:"size"`
+	Shown      []Step       `json:"shown"`
 }
 
 type Outcome struct {
@@ -94,12 +125,22 @@ type Outcome struct {
 	Session *session.Info      `json:"session,omitempty"`
 }
 
-const maxAbout = 20_000
+const (
+	maxAbout = 20_000
+	maxFrom  = 500
+)
 
 func (w Wish) check() error {
 	switch {
+	case w.Dir == "" && w.From != "":
 	case !filepath.IsAbs(w.Dir) || !utf8.ValidString(w.Dir) || strings.ContainsFunc(w.Dir, unicode.IsControl):
 		return fmt.Errorf("%w: %q is not the whole path of a folder", project.ErrInvalid, w.Dir)
+	}
+	switch {
+	case len(w.From) > maxFrom || !utf8.ValidString(w.From) || strings.ContainsFunc(w.From, unicode.IsControl):
+		return fmt.Errorf("%w: %.60q names no repository", project.ErrInvalid, w.From)
+	case !slices.Contains([]Switch{SwitchDefault, SwitchOn, SwitchOff}, w.GitHub):
+		return fmt.Errorf("%w: GitHub is %q or %q, not %q", project.ErrInvalid, SwitchOn, SwitchOff, w.GitHub)
 	case kalfa.CheckAgent(w.Name, "") != nil:
 		return fmt.Errorf("%w: %w", project.ErrInvalid, kalfa.CheckAgent(w.Name, ""))
 	case len(w.About) > maxAbout:
@@ -112,12 +153,11 @@ func (w Wish) check() error {
 
 func isUnseen(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\t' }
 
-func (m *Maker) Plan(ctx context.Context, dir, name string) (Plan, error) {
-	w := Wish{Dir: dir, Name: name}
+func (m *Maker) Plan(ctx context.Context, w Wish) (Plan, error) {
 	if err := w.check(); err != nil {
 		return Plan{}, err
 	}
-	s, err := m.look(ctx, w)
+	s, err := m.look(ctx, w, false)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -132,7 +172,7 @@ func (m *Maker) Make(ctx context.Context, w Wish) (Outcome, error) {
 	ctx = context.WithoutCancel(ctx)
 	m.making.Lock()
 	defer m.making.Unlock()
-	s, err := m.look(ctx, w)
+	s, err := m.look(ctx, w, true)
 	if err != nil {
 		return Outcome{}, err
 	}
@@ -148,8 +188,8 @@ func (m *Maker) Make(ctx context.Context, w Wish) (Outcome, error) {
 		if shown := step.plan(s); shown == nil || shown.Done {
 			continue
 		}
-		if err := step.do(ctx, s, &out); err != nil {
-			log.Printf("newagent: %s: the step %s: %v", s.dir, step.id, err)
+		if err := m.run(ctx, step, s, &out); err != nil {
+			log.Printf("newagent: %s: the step %s: %s", s.dir, step.id, strings.ReplaceAll(err.Error(), "\n", " | "))
 			return m.stopped(ctx, w, out, step.id, err), nil
 		}
 	}
@@ -160,7 +200,7 @@ func (m *Maker) Make(ctx context.Context, w Wish) (Outcome, error) {
 
 func (m *Maker) stopped(ctx context.Context, w Wish, out Outcome, at StepID, why error) Outcome {
 	out.Failed, out.Why = at, reason(why)
-	if s, err := m.look(ctx, w); err == nil {
+	if s, err := m.look(ctx, w, true); err == nil {
 		out.Plan = s.plan()
 	} else {
 		out.Why += "\n" + reason(err)

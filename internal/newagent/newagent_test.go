@@ -10,9 +10,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stevetosak/booster/internal/github"
 	"github.com/stevetosak/booster/internal/gittest"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/kalfasetup"
+	"github.com/stevetosak/booster/internal/offers"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 )
@@ -40,11 +42,13 @@ case "$1 $2" in
   list=$(while read -r n k; do printf '{"name":"%s","store":"%s","systems":[]},' "$n" "$k"; done < "$here/registry")
   echo "{\"schema\":2,\"agents\":[${list%,}],\"problems\":[]}" ;;
 "agents add")
-  key=local/$(basename "$3"); name=${name:-$(basename "$3")}
+  key=$(git -C "$3" remote get-url origin 2>/dev/null | sed -n 's#^git@\([^:]*\):\(.*\)\.git$#\1/\2#p')
+  shared=true; [ -n "$key" ] || { shared=false; key=local/$(basename "$3"); }
+  name=${name:-$(basename "$3")}
   grep -q " $key$" "$here/registry" && refuse owned "$key has an owner already"
   grep -q "^$name " "$here/registry" && refuse name-taken "another Agent has the name $name"
   written=false; [ -n "$dry" ] || { written=true; echo "$name $key" >> "$here/registry"; }
-  echo "{\"schema\":2,\"written\":$written,\"agent\":{\"name\":\"$name\",\"store\":\"$key\",\"systems\":[]},\"shared\":false,\"notes\":[\"$key no longer fits once it gets a remote\"]}" ;;
+  echo "{\"schema\":2,\"written\":$written,\"agent\":{\"name\":\"$name\",\"store\":\"$key\",\"systems\":[]},\"shared\":$shared,\"notes\":[\"$key no longer fits once it gets a remote\"]}" ;;
 *) echo "kalfa $1: there is no command '$2'" >&2; exit 2 ;;
 esac
 `
@@ -56,6 +60,7 @@ type harbour struct {
 	t        *testing.T
 	root     string
 	registry string
+	bin      string
 	projects *project.Registry
 	opened   []opened
 	lives    bool
@@ -69,7 +74,7 @@ func newHarbour(t *testing.T, registry string) *harbour {
 	write(t, filepath.Join(bin, "kalfa"), standInKalfa)
 	write(t, filepath.Join(bin, "registry"), registry)
 	h := harbourWith(t, &kalfa.Client{Command: filepath.Join(bin, "kalfa")})
-	h.registry = filepath.Join(bin, "registry")
+	h.registry, h.bin = filepath.Join(bin, "registry"), bin
 	return h
 }
 
@@ -77,7 +82,12 @@ func harbourWith(t *testing.T, client *kalfa.Client) *harbour {
 	t.Helper()
 	h := &harbour{t: t, root: gittest.Dir(t), projects: project.NewRegistry(filepath.Join(t.TempDir(), "projects.json"))}
 	kalfas := kalfasetup.New(kalfasetup.Options{Kalfa: client, Projects: h.projects, Changed: func(kalfa.Agent, bool) {}})
+	brought, err := offers.Open(offers.Options{File: filepath.Join(t.TempDir(), "offers.json"), Agents: func() []kalfa.Agent { return nil }, Projects: h.projects, Home: h.root, Env: client.Env})
+	if err != nil {
+		t.Fatal(err)
+	}
 	h.Maker = New(Options{
+		GitHub: &github.Client{Command: filepath.Join(filepath.Dir(client.Command), "gh"), Env: client.Env}, Offers: brought,
 		Projects: h.projects, Kalfa: client, MakeAgent: kalfas.MakeAgent, Env: client.Env,
 		Lives: func(string) bool { return h.lives },
 		Open: func(_ context.Context, agent string, _ session.Size, prompt string) (session.Info, error) {
@@ -103,7 +113,7 @@ func write(t *testing.T, path, text string) {
 
 func (h *harbour) planOf(dir, name string) Plan {
 	h.t.Helper()
-	p, err := h.Plan(context.Background(), dir, name)
+	p, err := h.Plan(context.Background(), Wish{Dir: dir, Name: name})
 	if err != nil {
 		h.t.Fatal(err)
 	}
@@ -336,7 +346,10 @@ func TestWhatIsRefusedAndWhy(t *testing.T) {
 	for _, w := range []Wish{
 		{Dir: "pier"},
 		{Dir: h.root + "/a\nb/pier"},
+		{},
 		{Dir: h.root + "/new", Name: "--dry-run"},
+		{Dir: h.root + "/new", GitHub: "public"},
+		{Dir: h.root + "/new", From: "sailor/pier\n--upload-pack=x"},
 		{Dir: h.root + "/new", About: "a\x1b[31m"},
 		{Dir: h.root + "/new", About: "a\x00b"},
 		{Dir: h.root + "/new", About: strings.Repeat("a", maxAbout+1)},

@@ -74,6 +74,12 @@ func Key(dir string) string {
 	return localHost + "/" + notKeyRuns.ReplaceAllString(strings.ToLower(filepath.Base(dir)), "-")
 }
 
+// HasOrigin tells whether the checkout at dir has a remote that is named origin.
+func HasOrigin(dir string) bool {
+	_, err := originOf(dir)
+	return err == nil
+}
+
 // originOf is the address of the origin of the checkout at dir, as git rewrites
 // it (url.<base>.insteadOf).
 func originOf(dir string) (string, error) {

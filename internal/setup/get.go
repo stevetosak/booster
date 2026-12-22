@@ -1,6 +1,7 @@
 package setup
 
 import (
+	"cmp"
 	"os/exec"
 	"path/filepath"
 	"runtime"
@@ -11,6 +12,7 @@ var pages = map[string]string{
 	toolClaude: "https://code.claude.com/docs/en/setup",
 	toolKalfa:  "https://github.com/stevetosak/kalfa",
 	toolRg:     "https://github.com/BurntSushi/ripgrep#installation",
+	toolGh:     "https://github.com/cli/cli#installation",
 	toolPi:     "https://www.npmjs.com/package/@earendil-works/pi-coding-agent",
 }
 
@@ -31,7 +33,9 @@ var linuxPackagers = []packager{
 
 var macPackagers = []packager{{"brew", "brew install "}}
 
-var packages = map[string]string{toolGit: "git", toolRg: "ripgrep"}
+var packages = map[string]string{toolGit: "git", toolRg: "ripgrep", toolGh: "gh"}
+
+var packagesOf = map[string]map[string]string{"pacman": {toolGh: "github-cli"}}
 
 func getHere(id string) *Get {
 	return getOn(runtime.GOOS, id, func(program string) bool {
@@ -53,7 +57,7 @@ func getOn(system, id string, has func(program string) bool) *Get {
 	if name, ok := packages[id]; ok {
 		for _, p := range packagers {
 			if has(p.program) {
-				get.Command = p.install + name
+				get.Command = p.install + cmp.Or(packagesOf[p.program][id], name)
 				break
 			}
 		}
