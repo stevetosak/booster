@@ -159,6 +159,7 @@ await run(async () => {
   await shot("6-checkout-gone");
   await click("Bring it back", { within: ".past-session" });
   await comes("it comes back in a new checkout", goesOn(cart));
+  await until("it is on the screen, in its Project", `${says("cart", ".session-bar")} && ${says("harbour · feat/cart", ".session-bar")}`);
   isTrue("in the same folder, on the same branch", (await same(cart)) && execFileSync("git", ["branch", "--show-current"], { cwd: cartDir, env, encoding: "utf8" }).trim() === "feat/cart");
 
   await api("DELETE", `/api/sessions/${cart.id}`);
@@ -167,7 +168,10 @@ await run(async () => {
   await openPast(cart);
   await until("why it cannot come back", says("It cannot come back: its checkout and its branch feat/cart are gone", ".past-session"));
   isTrue("and there is no button", !(await evaluate(says("Bring it back", ".past-session"))));
-  isTrue("its start is once in Activity", (await evaluate(`document.body.innerText.split("started a worker in harbour.cart").length`)) === 2);
+  const starts = `(document.body.innerText.match(/started a worker in .*/g) ?? []).length`;
+  await until("its start in Activity", `${starts} > 0`);
+  await wait(500);
+  isTrue("its start is once in Activity", (await evaluate(starts)) === 1);
   await shot("7-cannot");
   git("worktree", "add", "-q", "-b", "feat/cart", cartDir);
   for (const dir of readdirSync(at("home/.claude/projects"))) rmSync(at("home/.claude/projects", dir, `${cart.agent}.jsonl`), { force: true });

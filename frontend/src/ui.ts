@@ -388,9 +388,11 @@ function takeFeed(ui: UI, all: Feed): UI {
   let next: UI = { ...ui, feed, shells, chosen, group, at, dialog: keepDialog(ui.dialog, feed, shells, ui.feed) };
   // The room is the main session's, which comes back when the session on the screen ends.
   const was = shownSession(ui)?.id;
-  const ended = was !== undefined && !feed.sessions.some((s) => s.id === was);
-  const main = ended && feed.sessions.find((s) => s.id === ui.main);
+  const still = feed.sessions.find((s) => s.id === was);
+  const main = was !== undefined && !still && feed.sessions.find((s) => s.id === ui.main);
   if (main) next = { ...next, ...chosenIn(next, main) };
+  // One in a new checkout gets its Project only with the next read of the Projects.
+  if (still?.project && ui.group === folders) next = { ...next, ...chosenIn(next, still) };
   if (shownSession(next)?.id !== shownSession(ui)?.id) next.search = false;
   next.board = followBoard(ui.board, sourceOf(next));
   return next.wanted && all.sessions.some((s) => s.id === next.wanted) ? show(next, next.wanted) : next;

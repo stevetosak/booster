@@ -64,6 +64,13 @@ test("the Agent's main session comes back when the session on the screen ends", 
   expect(run(ui, { type: "view", view: "overview" }, feed("x@p", "m@q")).group).toBe("p");
 });
 
+test("the session on the screen stays there when its Project becomes known", () => {
+  const shown = run(start("a@p"), { type: "session", id: "x" }, feed("a@p", "x"));
+  expect(at(shown)).toBe("folders/x");
+  expect(at(run(shown, feed("a@p", "x@q")))).toBe("q/x");
+  expect(at(run(start("a@p", "x"), feed("a@p", "x@q")))).toBe("p/a");
+});
+
 test("a group that leaves the registry gives way", () => {
   const ui = run(start("a@p", "b@q"), { type: "group", key: "q" });
   expect(at(run(ui, { type: "feed", feed: { projects: [project("p")], sessions: [session("a@p"), session("b")] } }))).toBe("p/a");
