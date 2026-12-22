@@ -1,6 +1,7 @@
 # Formatting, vet, the race tests, the page's tests and the build on every pull
 # request, on Linux, where the window builds on GTK3 (WebKitGTK 4.1), as on the
-# Operator's laptop. The same on macOS, with the installed app, is macos.yml.
+# Operator's laptop. macOS has no job here: `make check build` runs on a Mac before
+# the merge.
 #
 # The parts of `make check` and `make build` are three jobs side by
 # side, so a pull request waits for the longest one and not for their sum. A
@@ -90,23 +91,3 @@ jobs:
           (build /tmp/kalfa f875d76f0e062cb5c6ef00ccad50d9078b9926a5)
           (build /tmp/kalfa-old b20b181db39813a7b2b9466886437ea31d88eb38)
       - run: go test -v -count=1 -run "$(sed -n 's/^func \(Test[A-Za-z]*\)(.*/^\1$/p' internal/cardwork/realkalfa_test.go internal/cardwork/wayback_test.go | paste -sd '|')" ./internal/cardwork
-
-  # macOS runs after the merge and each night (macos.yml). This tells the agent
-  # of a pull request when its last result on main is red or missing. main
-  # requires no check, so it holds no merge up.
-  macos-on-main:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: go.mod
-          cache: false
-      - run: go run ./internal/ci/macosresult
-        env:
-          GH_TOKEN: ${{ github.token }}

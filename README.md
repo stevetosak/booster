@@ -425,10 +425,12 @@ the Mac that built it: macOS stops such an app when it was downloaded. The
 signature names the exact build, so after an update macOS may ask again whether
 booster may read a folder such as Documents. `make install` replaces the whole
 app, and the command is a small script, since a program started through a link
-does not know that it is in an app. CI builds, installs and opens it on macOS 26
-on Apple silicon, after each merge to main and each night; other versions are not
-tested. The check (`packaging/macos/check-app.sh`) presses real keys, clicks a
-notification and quits with Cmd+Q, and is for a Mac where booster was never used.
+does not know that it is in an app. CI has no Mac:
+`make check build` runs on a developer's Mac before a merge, on Apple silicon;
+other Macs are not tested. The check of the installed app
+(`packaging/macos/check-app.sh`) is run by hand, on a Mac where booster and Claude
+Code were never used: it presses real keys, clicks a notification and quits with
+Cmd+Q.
 
 What differs from Linux:
 
@@ -1078,7 +1080,6 @@ no Agent, `GET /api/past/<id>` one of them with how its Task was closed, and `GE
 | `internal/realpath` | A path as git and the system name it: links resolved, and on macOS the case on the disk |
 | `internal/proctest` | What processes run, for tests |
 | `internal/gittest` | Git repositories for tests, with git cut off from the user's configuration |
-| `internal/ci/macosresult` | How the checks on macOS last ended on main, which the CI asks in each pull request |
 | `internal/instance` | The instance and its runtime, state and config folders |
 | `internal/jsonfile` | Small JSON files, written whole |
 | `internal/oneline` | One printable line of a text from outside |
@@ -1089,7 +1090,7 @@ no Agent, `GET /api/past/<id>` one of them with how its Task was closed, and `GE
 | `internal/window` | The Wails window, one per instance; its page talks to the core directly |
 | `internal/webviewgpu` | Draws the webview on the integrated GPU of a hybrid laptop |
 | `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `model.ts`, `ui.ts`, `keys.ts`, `railOrder.ts`, `cards.ts`, `board.ts`, `joined.ts`, `share.ts`, `cardCommands.ts`, `overview.ts`, `tree.ts`, `shells.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
-| `packaging` | What the Makefile does on each system (`Linux.mk`, `Darwin.mk`), the desktop entry and the icon, and the macOS app with the check that CI runs on it |
+| `packaging` | What the Makefile does on each system (`Linux.mk`, `Darwin.mk`), the desktop entry and the icon, and the macOS app with its check |
 | `spikes` | The platform and session spikes, kept as the record of Parts 1 and 2 |
 
 ## Known gaps

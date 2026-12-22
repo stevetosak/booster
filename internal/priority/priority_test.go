@@ -29,7 +29,7 @@ func TestLower(t *testing.T) {
 	if pid != cmd.Process.Pid || args != 2 || first != "two" || second != "words" {
 		t.Errorf("output %q of the process %d", out, cmd.Process.Pid)
 	}
-	if want := min(proctest.Nice(t, os.Getpid())+priority.Step, 19); program != want || child != want {
+	if want := proctest.Lowered(proctest.Nice(t, os.Getpid()), priority.Step); program != want || child != want {
 		t.Errorf("nice %d, its child's %d, want %d", program, child, want)
 	}
 }
