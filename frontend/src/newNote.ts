@@ -12,6 +12,7 @@ export function contextOf(view: View, shown: Session | null, home: string, file?
   if (view === "board") return "the Board";
   if (view === "overview") return "the Overview";
   if (view === "settings") return "Settings";
+  if (view === "setup") return "the setup";
   if (file) return `the file "${file.path}" (in ${shortDir(file.dir, home)})`;
   if (!shown) return "";
   return `the session "${tabTitle(shown)}" (${kindNames[shown.kind]} in ${shortDir(shown.worktree ?? shown.dir, home)})`;

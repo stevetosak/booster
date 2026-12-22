@@ -35,7 +35,7 @@ import { Kept, keptElement } from "./Kept";
 import { commandFor, DoubleShift, leaves, windowKey, type Command } from "./keys";
 import { isOpen, layoutSetting, move as moveView, readLayout, resize, serves, slotOf, toggle, type Layout, type Sizes } from "./layout";
 import { marksOf } from "./marks";
-import { checkoutName, neighbor, questionIn, reachOf, shortDir, stateCounts, tabTitle } from "./model";
+import { checkoutName, folders, neighbor, questionIn, reachOf, shortDir, stateCounts, tabTitle } from "./model";
 import { NewSession } from "./NewSession";
 import { Menu, Overlay, type MenuItem, type Point } from "./popup";
 import { contextOf, isWritten, noDraft, projectFor, readDraft, type Draft } from "./newNote";
@@ -63,6 +63,7 @@ import { SettingsPlace } from "./SettingsPlace";
 import { applyTheme, chosenTheme } from "./theme/apply";
 import { themeEditor } from "./editor/theme";
 import { BottomPanel, PanelButtons, Side, Stripe, useSlotDrag, type FrameOf, type SlotPlace, type ViewCommands } from "./Slots";
+import { SetupPage } from "./SetupPage";
 import { StatusBar } from "./StatusBar";
 import { SwitchProject } from "./SwitchProject";
 import { AddProject } from "./AddProject";
@@ -82,6 +83,7 @@ import { agentsGroup, agentsSession, codePlace, boardSource, currentGroup, curre
 import { useAgentsTree } from "./useAgentsTree";
 import { useBoard, type NewNote } from "./useBoard";
 import { useConfigRoom } from "./useConfigRoom";
+import { useSetup } from "./useSetup";
 import { UsagesPopup } from "./UsagesPopup";
 import { slotNames, slots, viewOf, type Slot, type ViewId } from "./views";
 import { heldOf } from "./waiting";
@@ -217,6 +219,7 @@ export function App() {
     if (searches) readArchive(); // Search Everywhere finds its cards too
   }, [searches, readArchive]);
   const onSettings = ui.view === "settings" && !past;
+  const onSetup = ui.view === "setup" && !past;
   /** The files that Settings edits, and the one on the screen. */
   const config = useConfigRoom(core, onSettings, themes);
   const editingConfig = config.file !== null;
@@ -238,10 +241,23 @@ export function App() {
   const [recentPast, setRecentPast] = useState(() => stored(recentPastKey) === "1");
   useEffect(() => store(recentPastKey, recentPast ? "1" : ""), [recentPast]);
   /** The core's Agents tree, which the Agents and Activity views, the agents' room, the Overview and Switch Project share. */
-  const agents = useAgentsTree(core, prefs.ready && (room === "agents" || onOverview || shows("agents") || shows("activity") || ui.dialog?.kind === "switch"), connected, ui.feed, recentPast);
+  const agents = useAgentsTree(core, prefs.ready && (room === "agents" || onOverview || onSetup || shows("agents") || shows("activity") || ui.dialog?.kind === "switch"), connected, ui.feed, recentPast);
   const tree = useMemo(() => agents.tree && treeView(agents.tree, sessions, finished), [agents.tree, sessions, finished]);
   /** The Overview read kalfa again, so the core has the tree's part of it too. */
   const readTree = useCallback(() => agents.read(false), [agents.read]);
+  const setup = useSetup(core, onSetup, ui.feed, () => agents.read(true));
+  const setupFocus = useRef<() => void>(null);
+  const isNew = ui.feed?.projects.length === 0;
+  const setupAsked = useRef(false);
+  useEffect(() => {
+    if (!ui.feed || setupAsked.current) return;
+    setupAsked.current = true;
+    if (!isNew) return;
+    core.setupOpens().then(
+      (opens) => opens && dispatch({ type: "setup", open: true, first: true }),
+      (e: unknown) => console.warn("setup:", e),
+    );
+  }, [ui.feed, isNew]);
   /** What is unfolded on the Overview, while the window runs. */
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set());
   /** The sessions of the Agent whose room it is, which stays the same on the Overview and in the code room. */
@@ -469,10 +485,11 @@ export function App() {
     if (pastShown) pastFocus.current?.();
     else if (inCode) code.focus();
     else if (onBoard) board.focus();
+    else if (onSetup) setupFocus.current?.();
     else if (editingConfig) config.room.focus();
     else if (transcript) transcriptList.current?.focus();
     else pool.current?.shown()?.focus();
-  }, [pastShown, inCode, code, onBoard, board.focus, editingConfig, config.room, transcript]);
+  }, [pastShown, inCode, code, onBoard, board.focus, onSetup, editingConfig, config.room, transcript]);
   /** Gives the keys back to what had them: the open card, the shell, or the room. */
   const keysBack = useCallback(() => {
     if (board.sheet.current) board.focus();
@@ -848,7 +865,7 @@ export function App() {
         case "addProject":
           return openAdd();
         case "importProjects":
-          return openImport(c.onDone);
+          return openImport(onSetup ? (c.onDone ?? staysHere) : c.onDone);
         case "offers":
           return openOffers(undefined, c.onDone);
         case "switch":
@@ -898,6 +915,8 @@ export function App() {
           return resetLayout();
         case "settings":
           return dispatch({ type: "settings" });
+        case "setup":
+          return dispatch({ type: "setup", open: true });
         case "settingsFile":
           return openConfig(settingsFile);
         case "past":
@@ -941,7 +960,7 @@ export function App() {
           return shown && questionIn(shown) && dropQuestion(shown.id);
       }
     },
-    [ui, shown, crew, members, close, deliver, dropQuestion, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, followShells, transcript, pastShown, switchOrder, onBoard, board.root, sendCards, startCards, openArchive, attempt],
+    [ui, shown, crew, members, close, deliver, dropQuestion, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, followShells, transcript, pastShown, switchOrder, onBoard, onSetup, openAdd, openImport, openOffers, board.root, sendCards, startCards, openArchive, attempt],
   );
 
   useEffect(() => {
@@ -1379,6 +1398,26 @@ export function App() {
                 />
               )}
               {onBoard && ui.feed && <BoardPage board={board} sessions={sessions} home={params.home} covered={dialog !== null} onNew={openNote} onProjects={(projects, at) => dispatch({ type: "dialog", dialog: { kind: "boardProjects", projects, ...at } })} onProblems={(at) => dispatch({ type: "dialog", dialog: { kind: "cardProblems", ...at } })} />}
+              {onSetup && (
+                <SetupPage
+                  state={setup.state}
+                  error={setup.error}
+                  looking={setup.looking}
+                  projects={projectNames}
+                  offers={offers}
+                  focus={setupFocus}
+                  onImport={() => openImport(staysHere)}
+                  onAdd={() => openAdd()}
+                  onOffers={() => openOffers()}
+                  onStart={(name) => openNew(name ?? folders)}
+                  onShell={() => run({ do: "shell" })}
+                  onCopy={wails.copy}
+                  onLink={(url) => attempt(wails.openURL(url))}
+                  onLook={setup.look}
+                  onSkip={(step, skipped) => attempt(setup.skip(step, skipped))}
+                  onEnd={(how) => attempt(core.endSetup(how).then(() => dispatch({ type: "setup", open: false })))}
+                />
+              )}
               {onSettings && config.file && (
                 <SettingsFile
                   file={config.file}
@@ -1467,7 +1506,7 @@ export function App() {
         <Region name="The status bar" line frame={(view) => <footer className="statusbar">{view}</footer>}>
           <StatusBar
             place={
-              onOverview || onBoard || past
+              onOverview || onBoard || onSetup || past
                 ? { counts: ui.feed ? `${plural(ui.feed.projects.length, "Project", "Projects")}, ${plural(sessions.length, "session", "sessions")}` : "" }
                 : { branch: place.branch, dir: onSettings ? configPath(config.file?.path ?? settingsFile) : shortHome(place.dir) }
             }
@@ -1523,7 +1562,7 @@ export function App() {
             onOpen={(key) => dispatch({ type: "group", key })}
             onAdded={(name) => {
               dismiss();
-              setAdded(name);
+              if (!onSetup) setAdded(name);
             }}
             onDismiss={dismiss}
           />
@@ -1761,6 +1800,9 @@ export function App() {
     </ProjectMarks.Provider>
   );
 }
+
+/** The setup stays on the screen when a popup that it opened brought Projects in. */
+const staysHere: BringingDone = () => {};
 
 /** How long the window waits for the saves before it reloads. */
 const saveLimit = 2000;

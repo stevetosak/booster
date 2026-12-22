@@ -445,6 +445,32 @@ export interface Feed {
   error?: string;
 }
 
+export interface SetupTool {
+  id: string;
+  found: boolean;
+  version?: string;
+  /** Why a program that is there does not run. */
+  fault?: string;
+  /** It is in ~/.local/bin, and the PATH does not have that folder; get adds it. */
+  offPath?: boolean;
+  /** No agent session can start without it. */
+  needed: boolean;
+  /** How it comes to this system; none for one that is found. */
+  get?: { command?: string; url: string };
+}
+
+export interface SetupStep {
+  id: string;
+  done: boolean;
+  skipped: boolean;
+}
+
+/** How far the first setup is, as the core reads it from the machine. */
+export interface SetupState {
+  steps: SetupStep[];
+  tools: SetupTool[];
+}
+
 /** Why the Operator gets no desktop notifications, and the address of the system's settings that change it. */
 export interface NoticeFault {
   why: string;
@@ -1364,6 +1390,24 @@ export class Core {
   /** Puts an offer away on this machine, or takes it back. */
   putOfferAway(key: string, away: boolean): Promise<void> {
     return this.call("POST", "/api/offers/away", { key, away });
+  }
+
+  /** Whether the window begins with the setup. */
+  setupOpens(): Promise<boolean> {
+    return this.call<{ opens: boolean }>("GET", "/api/setup/first").then((r) => r.opens);
+  }
+
+  /** The state of now; with renew the core asks the login shell for its PATH again when a tool is missing. */
+  setup(renew: boolean): Promise<SetupState> {
+    return this.call("GET", `/api/setup${renew ? "?renew=1" : ""}`);
+  }
+
+  skipSetupStep(step: string, skipped: boolean): Promise<void> {
+    return this.call("POST", "/api/setup/skip", { step, skipped });
+  }
+
+  endSetup(how: "finished" | "away"): Promise<void> {
+    return this.call("POST", "/api/setup/end", { how });
   }
 
   private filePath(route: string, project: string, dir: string, path: string): string {

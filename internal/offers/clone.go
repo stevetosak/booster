@@ -16,6 +16,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/gitcli"
 	"github.com/stevetosak/booster/internal/project"
+	"github.com/stevetosak/booster/internal/shellenv"
 )
 
 // A clone goes into a folder of its own beside the place where the checkout is
@@ -180,7 +181,7 @@ func (o *Offers) git(ctx context.Context, c *cloning, dir, address, checkout str
 	// A key is of the remote that is named origin, whatever the Operator's git
 	// names the one of a clone.
 	cmd := exec.CommandContext(ctx, "git", "clone", "--progress", "--origin", "origin", "--", address, checkout)
-	environ := o.opts.Env
+	environ := shellenv.Current(o.opts.Env)
 	if environ == nil {
 		environ = os.Environ()
 	}

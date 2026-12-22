@@ -97,7 +97,8 @@ bin/booster overview                # every Project's Tasks, Plans and deferred 
 ```
 
 The window opens on the Board (Ctrl+Shift+B), the Operator's notes as cards from
-Inbox to Done ([below](#the-board)).
+Inbox to Done ([below](#the-board)). On a machine with no Projects it opens on
+[the setup](#the-setup) instead.
 
 The Overview (Ctrl+Shift+O) has every Project: a row for each, with what was
 done in the last 14 days, what is under way now and what comes next. Done has a
@@ -369,6 +370,10 @@ since the desktop session's `PATH` may hold a Node that is too old for kalfa
 and its hooks in the agents.
 The shell has five seconds and sees `BOOSTER_RESOLVING_ENV=1`; when it fails,
 `core.log` says so and the children get the core's own environment.
+While a tool is missing, the setup has the core ask the login shell for its `PATH`
+again, and each program that starts after that gets the new one. A core from a
+terminal keeps that terminal's `PATH` and adds the folders that only the login
+shell has.
 
 The agents end with the core, so the core keeps the session list in
 `$XDG_STATE_HOME/booster/sessions.json` and the next core starts each session
@@ -623,6 +628,35 @@ one changed on a card that had come in before stays in the older one's file.
 Another instance can have a trial with kalfa's folders by
 `booster core -kalfa-places`, which needs an `XDG_DATA_HOME` of its own, so that it
 cannot reach the Operator's.
+
+### The setup
+
+The setup leads a new user to a first agent session: the tools, the Projects, the
+repositories of kalfa's Agents that are not here, when there are some, and a
+session. It opens by itself while the instance has no Projects and the setup was
+neither finished nor put away, and "Set up booster" in Search Everywhere opens it
+at any time. Esc leaves it as it is.
+
+The core reads each step's state from the machine whenever the page asks: when it
+opens, when a Project, an offer or a session comes, and when the window gets the
+focus back. While a tool is missing the page looks every four seconds. A tick is
+stored nowhere, so a step whose Project is removed is open again. Only what the user
+said is kept, in `setup.json` in the state folder: the steps that they skipped, and
+that the setup is finished or put away.
+
+The tools are git, Claude Code, kalfa, ripgrep and pi, looked up on the `PATH` that
+the sessions get. git and one of the two agents are needed. booster installs none: for
+a missing one the page has a command for this system to copy, and for one that lies in
+`~/.local/bin` outside the `PATH` the command that adds the folder.
+
+`GET /api/setup` gives the steps and the tools, with `?renew=1` after a look at the
+login shell's `PATH`, and `GET /api/setup/first` says whether the window begins with
+the setup. `POST /api/setup/skip` and `/api/setup/end` are only for the window.
+
+A new step needs an entry in `steps` (`internal/setup/setup.go`) that says when it
+applies and when it is done, its words in `stepWords` (`frontend/src/setup.ts`) and
+its controls in `stepBodies` (`frontend/src/SetupPage.tsx`). A page that does not know
+a step leaves it out.
 
 ### Import Projects
 
@@ -1034,7 +1068,8 @@ no Agent, `GET /api/past/<id>` one of them with how its Task was closed, and `GE
 | `internal/transcript` | What the agents said and were told, read and searched in the transcripts that Claude Code and pi keep; which one is that of an old session |
 | `internal/agents` | What makes the agents report: Claude Code's hooks and the tap in front of its status line, pi's extension |
 | `internal/priority` | The lower priority of what booster starts for an agent |
-| `internal/shellenv` | The login shell's environment, for a core the desktop started |
+| `internal/setup` | The first setup: the state of each step, the tools and how a missing one comes to this system, and what was skipped |
+| `internal/shellenv` | The login shell's environment, for a core the desktop started, and its `PATH` read again while a tool is missing |
 | `internal/realpath` | A path as git and the system name it: links resolved, and on macOS the case on the disk |
 | `internal/proctest` | What processes run, for tests |
 | `internal/gittest` | Git repositories for tests, with git cut off from the user's configuration |

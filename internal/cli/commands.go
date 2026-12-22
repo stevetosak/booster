@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -44,6 +45,7 @@ import (
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/session/ptyhost"
 	"github.com/stevetosak/booster/internal/settings"
+	"github.com/stevetosak/booster/internal/setup"
 	"github.com/stevetosak/booster/internal/shellenv"
 	"github.com/stevetosak/booster/internal/sorter"
 	"github.com/stevetosak/booster/internal/theme"
@@ -287,11 +289,22 @@ func runCore(e env, args []string) error {
 			log.Printf("results: those seen in session %s: %v", id, err)
 		}
 	})
+	steps, err := setup.Open(setup.Options{
+		File:     filepath.Join(state, "setup.json"),
+		Projects: projects,
+		Offers:   missing.List,
+		Worked:   func() bool { return anyAgent(host.List(), ended.All()) },
+		Tools:    setup.NewTools(environ, renewPath),
+	})
+	if err != nil {
+		return err
+	}
 	srv, err = core.Listen(core.Config{
 		Paths:      e.paths(),
 		Backend:    host,
 		Projects:   projects,
 		Offers:     missing,
+		Setup:      steps,
 		Overview:   tasks,
 		Keeper:     keep,
 		Feed:       feeds,
@@ -477,6 +490,17 @@ func operatorEnviron(environ []string) []string {
 	log.Printf("not started through a terminal: the core's children get the login shell's environment")
 	_ = os.Setenv("PATH", shellenv.Get(resolved, "PATH"))
 	return resolved
+}
+
+func renewPath() {
+	if err := shellenv.Renew(webviewgpu.OriginalEnviron(), shellenv.Timeout); err != nil {
+		log.Printf("the login shell's PATH, read again: %v", err)
+	}
+}
+
+func anyAgent(live []session.Info, ended []past.Session) bool {
+	return slices.ContainsFunc(live, func(s session.Info) bool { return s.Kind != session.KindShell }) ||
+		slices.ContainsFunc(ended, func(s past.Session) bool { return s.Kind != session.KindShell })
 }
 
 // programs are the session kinds. Claude Code takes a new session id with

@@ -82,7 +82,7 @@ const pipeGrace = time.Second
 func Command(ctx context.Context, program, dir string, env, args []string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, program, args...)
 	priority.Lower(cmd)
-	cmd.Dir, cmd.Env = dir, env
+	cmd.Dir, cmd.Env = dir, shellenv.Current(env)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return Kill(cmd) }
 	cmd.WaitDelay = pipeGrace

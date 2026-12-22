@@ -1,4 +1,4 @@
-import { Bot, ChartGantt, ChevronDown, CodeXml, GitBranch, Hand, History, NotebookPen, Plus, Search, Settings, SquareKanban } from "lucide-react";
+import { Bot, ChartGantt, ChevronDown, CodeXml, GitBranch, Hand, History, ListChecks, NotebookPen, Plus, Search, Settings, SquareKanban } from "lucide-react";
 import { keepFocus } from "./input";
 import { keyOf } from "./keys";
 import type { Group } from "./model";
@@ -55,10 +55,10 @@ export function TopBar({ place, branch, only, waiting, rooms, onSwitch, onNew, o
               </span>
             )}
           </>
-        ) : place === "settings" || place === "past" ? (
+        ) : place === "settings" || place === "past" || place === "setup" ? (
           <span className="place-title">
-            {place === "past" ? <History /> : <Settings />}
-            <strong>{place === "past" ? "Past sessions" : "Settings"}</strong>
+            {place === "past" ? <History /> : place === "setup" ? <ListChecks /> : <Settings />}
+            <strong>{place === "past" ? "Past sessions" : place === "setup" ? "Setup" : "Settings"}</strong>
           </span>
         ) : (
           <span className="place-title">

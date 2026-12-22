@@ -16,6 +16,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/stevetosak/booster/internal/shellenv"
 )
 
 // ErrNotInstalled means the PATH has no kalfa.
@@ -223,7 +225,7 @@ func (c *Client) runAs(ctx context.Context, dir string, stdin []byte, args ...st
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, command, args...)
-	cmd.Dir, cmd.Env = dir, c.Env
+	cmd.Dir, cmd.Env = dir, shellenv.Current(c.Env)
 	if stdin != nil {
 		cmd.Stdin = bytes.NewReader(stdin)
 	}

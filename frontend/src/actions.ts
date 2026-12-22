@@ -53,6 +53,7 @@ const entries: Entry[] = [
   { name: "Add a Project", keys: "", command: { do: "addProject" } },
   { name: "Import Projects", keys: "", command: { do: "importProjects" } },
   { name: "Clone or add repositories of your Agents that are not here", keys: "", command: { do: "offers" }, when: (p) => p.offers },
+  { name: "Set up booster", keys: "", command: { do: "setup" } },
   { name: "The Board of cards", keys: keyOf("board"), command: { do: "board" } },
   { name: "The Overview of every Project", keys: keyOf("overview"), command: { do: "overview" } },
   { name: "Recent sessions and files", keys: keyOf("recent"), command: { do: "recent" } },
