@@ -229,7 +229,7 @@ func TestAFolderWithFilesAndNoRepository(t *testing.T) {
 	write(t, filepath.Join(dir, "CLAUDE.md"), "more rules\n")
 	write(t, filepath.Join(dir, "docs", "log.md"), "one\n")
 	plan := h.planOf(dir, "keeper")
-	if !slices.Equal(due(plan), everyStep[1:]) || plan.Name != "keeper" || !slices.Contains(plan.Steps[2].Notes, "kalfa: import AGENTS.md at the top of CLAUDE.md") {
+	if !slices.Equal(due(plan), everyStep[1:]) || plan.Name != "keeper" || !strings.HasSuffix(plan.Steps[2].Notes[0], "; import AGENTS.md at the top of CLAUDE.md") {
 		t.Fatalf("the plan: %+v", plan)
 	}
 	if text, _ := os.ReadFile(filepath.Join(dir, "CLAUDE.md")); isThere(filepath.Join(dir, ".git")) || string(text) != "more rules\n" {
@@ -250,6 +250,8 @@ func TestAFolderWithFilesAndNoRepository(t *testing.T) {
 func TestACommitThatIsStoppedKeepsWhatIsDoneAndGoesOn(t *testing.T) {
 	h := newHarbour(t, "")
 	dir := gittest.Repo(t, filepath.Join(h.root, "pier"))
+	write(t, filepath.Join(dir, "AGENTS.md"), "rules\n")
+	write(t, filepath.Join(dir, "CLAUDE.md"), "more rules\n")
 	hook := filepath.Join(dir, ".git", "hooks", "pre-commit")
 	write(t, hook, "#!/bin/sh\necho 'no identity here'\nexit 1\n")
 	out := h.make(dir, "The log", h.planOf(dir, "").Steps)
@@ -258,6 +260,9 @@ func TestACommitThatIsStoppedKeepsWhatIsDoneAndGoesOn(t *testing.T) {
 	}
 	if want := []StepID{Commit, Project, Agent, Session}; !slices.Equal(due(out.Plan), want) {
 		t.Errorf("the steps that are left: %v", due(out.Plan))
+	}
+	if says := out.Plan.Steps[3]; !strings.Contains(says.Says, "kalfa.yaml and .gitignore on") || len(says.Notes) != 1 || !strings.HasPrefix(says.Notes[0], "CLAUDE.md had changes of yours") {
+		t.Errorf("the commit of the second try says %+v", says)
 	}
 	if projects, agents := h.names(); len(projects) != 0 || agents != "" || len(h.opened) != 0 {
 		t.Errorf("the steps after it ran: %v, %q, %v", projects, agents, h.opened)
@@ -357,7 +362,7 @@ func TestWithTheRealKalfa(t *testing.T) {
 	write(t, filepath.Join(dir, "AGENTS.md"), "rules\n")
 	write(t, filepath.Join(dir, "CLAUDE.md"), "more rules\n")
 	plan := h.planOf(dir, "")
-	if !slices.Equal(due(plan), everyStep[1:]) || len(plan.Steps[2].Notes) != 3 {
+	if !slices.Equal(due(plan), everyStep[1:]) || strings.Count(plan.Steps[2].Notes[0], ";") != 2 {
 		t.Fatalf("the plan: %+v", plan)
 	}
 	if out := h.make(dir, "The log", plan.Steps); out.Failed != "" || out.Why != "" || out.Agent.Agent.Store != "local/pier" {

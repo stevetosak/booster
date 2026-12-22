@@ -36,6 +36,7 @@ import { commandFor, DoubleShift, leaves, windowKey, type Command } from "./keys
 import { isOpen, layoutSetting, move as moveView, readLayout, resize, serves, slotOf, toggle, type Layout, type Sizes } from "./layout";
 import { marksOf } from "./marks";
 import { checkoutName, folders, neighbor, questionIn, reachOf, shortDir, stateCounts, tabTitle } from "./model";
+import { NewAgent } from "./NewAgent";
 import { NewSession } from "./NewSession";
 import { Menu, Overlay, type MenuItem, type Point } from "./popup";
 import { contextOf, isWritten, noDraft, projectFor, readDraft, type Draft } from "./newNote";
@@ -584,6 +585,10 @@ export function App() {
     (typed = "") => dispatch({ type: "dialog", dialog: { kind: "addProject", first: addProjectText(typed, ui.feed?.projects.map((p) => p.dir) ?? [], params.home) } }),
     [ui.feed, params.home],
   );
+  const openNewAgent = useCallback(
+    () => dispatch({ type: "dialog", dialog: { kind: "newAgent", first: addProjectText("", ui.feed?.projects.map((p) => p.dir) ?? [], params.home) } }),
+    [ui.feed, params.home],
+  );
   const offers = ui.feed?.offers ?? noOffers;
   const bringing = useRef(new Bringing());
   const namesNow = useRef<string[]>([]);
@@ -622,6 +627,14 @@ export function App() {
     setAdded("");
     openNew(added);
   }, [added, ui, openNew]);
+
+  const [made, setMade] = useState("");
+  const hasMade = !!made && !!ui.feed?.sessions.some((s) => s.id === made && s.project);
+  useEffect(() => {
+    if (!hasMade) return;
+    setMade("");
+    dispatch({ type: "session", id: made });
+  }, [made, hasMade]);
 
   /** Ends a session; when its agent works or waits, or a command runs in the shell, after a yes. */
   const close = useCallback(
@@ -884,6 +897,8 @@ export function App() {
       switch (c.do) {
         case "addProject":
           return openAdd();
+        case "newAgent":
+          return openNewAgent();
         case "importProjects":
           return openImport(onSetup ? (c.onDone ?? staysHere) : c.onDone);
         case "offers":
@@ -984,7 +999,7 @@ export function App() {
           return shown && questionIn(shown) && dropQuestion(shown.id);
       }
     },
-    [ui, shown, crew, members, close, deliver, dropQuestion, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, followShells, transcript, pastShown, switchOrder, onBoard, onSetup, openAdd, openImport, openOffers, board.root, sendCards, startCards, openArchive, attempt],
+    [ui, shown, crew, members, close, deliver, dropQuestion, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, followShells, transcript, pastShown, switchOrder, onBoard, onSetup, openAdd, openNewAgent, openImport, openOffers, board.root, sendCards, startCards, openArchive, attempt],
   );
 
   useEffect(() => {
@@ -1197,6 +1212,7 @@ export function App() {
                 code.focus();
               }}
               onAgentMenu={(agent, at) => dispatch({ type: "dialog", dialog: { kind: "agentMenu", agent, x: at.x, y: at.y } })}
+              onNewAgent={openNewAgent}
               onMakeAgent={(project) => dispatch({ type: "dialog", dialog: { kind: "makeAgent", project } })}
               onProject={showProject}
               onNewIn={(project) => openNew(project)}
@@ -1613,6 +1629,25 @@ export function App() {
             onMade={(change) => {
               dismiss();
               agentCame(change);
+            }}
+            onSetup={() => {
+              dismiss();
+              dispatch({ type: "setup", open: true });
+            }}
+            onDismiss={dismiss}
+          />
+        )}
+        {dialog?.kind === "newAgent" && (
+          <NewAgent
+            core={core}
+            home={params.home}
+            first={dialog.first}
+            now={now}
+            size={() => pool.current!.measure()}
+            onAgent={agentCame}
+            onMade={(session) => {
+              dismiss();
+              setMade(session.id);
             }}
             onSetup={() => {
               dismiss();

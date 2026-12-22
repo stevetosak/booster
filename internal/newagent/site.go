@@ -150,11 +150,15 @@ func (s *site) lookAtCommit() error {
 	if s.isSetUp {
 		s.files = []string{setupFile}
 		for file, line := range setupLines {
-			if s.hasOnly(file, line) {
+			switch {
+			case s.hasOnly(file, line):
 				s.files = append(s.files, file)
+			case s.hasLine(file, line) && s.hasChanges(file):
+				s.left = append(s.left, file)
 			}
 		}
 		slices.Sort(s.files[1:])
+		slices.Sort(s.left)
 		return nil
 	}
 	for _, c := range s.changes {
@@ -183,6 +187,11 @@ func (s *site) hasOnly(file, line string) bool {
 		added, ok = bytes.CutSuffix(now, before)
 	}
 	return ok && string(bytes.TrimSpace(added)) == line
+}
+
+func (s *site) hasLine(file, line string) bool {
+	text, _ := os.ReadFile(filepath.Join(s.dir, file))
+	return slices.Contains(strings.Split(string(text), "\n"), line)
 }
 
 func (s *site) hasChanges(file string) bool {

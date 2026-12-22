@@ -1,13 +1,14 @@
 import { Folder, FolderGit2, FolderPlus, LayoutGrid, Square, SquareCheck, TriangleAlert, type LucideIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { AgentChange, Core, ProjectPlan } from "./core";
-import { FolderLine, typingPause, useFolders } from "./FolderField";
+import { FolderLine, useFolders } from "./FolderField";
 import { parentOf, startDir } from "./folders";
 import { noResult, withAgent } from "./importRepositories";
 import { keepFocus } from "./input";
 import { shortDir } from "./model";
 import { Overlay, useSelectedInView } from "./popup";
 import { useKalfa } from "./useKalfa";
+import { messageOf, usePlan } from "./usePlan";
 
 interface Props {
   core: Pick<Core, "folders" | "recent" | "addProject" | "createProject" | "projectPlan" | "kalfa" | "makeAgent">;
@@ -64,7 +65,7 @@ export function AddProject({ core, home, first, now, onOpen, onAdded, onAgent, o
   useSelectedInView(list, folders.at);
   const typed = folders.text.trim();
   const target = /^[~/]/.test(typed) ? startDir(typed, home) : "";
-  const plan = usePlan(core, target);
+  const plan = usePlan(target || null, (signal) => core.projectPlan(target, signal));
   const [failed, setFailed] = useState<{ dir: string; error: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const error = failed?.dir === target ? failed.error : plan.current ? plan.error : undefined;
@@ -182,25 +183,3 @@ export function AddProject({ core, home, first, now, onOpen, onAdded, onAgent, o
     </Overlay>
   );
 }
-
-/** The core's plan for a folder, read after a pause in the typing; current while it is the plan of that folder. */
-function usePlan(core: Props["core"], dir: string): { plan?: ProjectPlan; error?: string; current: boolean } {
-  const [got, setGot] = useState<{ dir: string; plan?: ProjectPlan; error?: string } | null>(null);
-  useEffect(() => {
-    if (!dir) return;
-    const stop = new AbortController();
-    const timer = setTimeout(() => {
-      core.projectPlan(dir, stop.signal).then(
-        (plan) => setGot({ dir, plan }),
-        (e: unknown) => !stop.signal.aborted && setGot({ dir, error: messageOf(e) }),
-      );
-    }, typingPause);
-    return () => {
-      clearTimeout(timer);
-      stop.abort();
-    };
-  }, [core, dir]);
-  return { plan: got?.plan, error: got?.error, current: !!dir && got?.dir === dir };
-}
-
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));

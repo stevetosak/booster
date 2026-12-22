@@ -14,6 +14,7 @@ export type Dialog =
   | { kind: "switch" }
   /** Adds a Project from a folder; first is what its field holds first. */
   | { kind: "addProject"; first: string }
+  | { kind: "newAgent"; first: string }
   /** Adds several repositories of a folder; first is what its field holds first. */
   | { kind: "importProjects"; first: string }
   /** The repositories of kalfa's Agents that are no Project here; with a key, that one is chosen. */

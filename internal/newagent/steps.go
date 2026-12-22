@@ -68,11 +68,11 @@ func planSetup(s *site) *Step {
 	case s.owned:
 		return nil
 	}
-	shown := &Step{Says: "Sets up kalfa in it"}
-	for _, c := range s.changes {
-		shown.Notes = append(shown.Notes, "kalfa: "+c.Says)
+	says := make([]string, len(s.changes))
+	for i, c := range s.changes {
+		says[i] = c.Says
 	}
-	return shown
+	return &Step{Says: "Sets up kalfa in it", Notes: []string{"kalfa's words: " + strings.Join(says, "; ")}}
 }
 
 func setUp(ctx context.Context, s *site, _ *Outcome) error {

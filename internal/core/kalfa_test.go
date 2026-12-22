@@ -184,6 +184,7 @@ func TestAgentsSetUpNothingInKalfa(t *testing.T) {
 		in           any
 	}{
 		{http.MethodPost, "/api/projects/boats/agent", makeAgentRequest{"boats"}},
+		{http.MethodPost, "/api/agents", newagent.Wish{Dir: filepath.Join(p.Dir, "pier")}},
 		{http.MethodDelete, "/api/agents/harbour", nil},
 		{http.MethodPost, "/api/kalfa/modules/meter/switch", switchRequest{true}},
 		{http.MethodPost, "/api/kalfa/install", installRequest{[]kalfasetup.Shown{{Name: "claude", Changes: []string{"hooks: write kalfa-hook"}}}}},
