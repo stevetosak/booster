@@ -37,6 +37,9 @@ func (s *Server) pastRoutes(mux *http.ServeMux) {
 			return
 		}
 		v, err := s.returns.Bring(r.PathValue("id"), req.Size)
+		if err == nil {
+			s.activity.TakeAway(v.ID)
+		}
 		s.reply(w, err, v)
 	})
 	mux.HandleFunc("GET /api/past/{id}", func(w http.ResponseWriter, r *http.Request) {

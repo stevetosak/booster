@@ -379,7 +379,8 @@ func (h *Host) setDue(r record) {
 
 // DueMains are the main sessions that are to start again, one for each kalfa
 // Agent, the first started first: the Operator did not close them, and their
-// program ended by itself or did not start with this core. List has the
+// program ended by itself with no conversation to go on with, or did not start
+// with this core. List has the
 // running ones only, but the saved list has these too, so a core that stops
 // meanwhile loses none. One goes when a main session of its Agent starts, or
 // with DropMain.

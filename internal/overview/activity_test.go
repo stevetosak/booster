@@ -1,6 +1,7 @@
 package overview
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -84,6 +85,15 @@ func TestStartsNameTheirStarterAlsoOfAnEndedSession(t *testing.T) {
 // work is what kalfa says of booster's Tasks; the sessions are there from noon.
 func (w *world) work(tasks ...kalfa.Task) {
 	w.kalfa.tasks = map[string][]kalfa.Task{"/src/booster": tasks}
+}
+
+func TestASessionThatCameBackStartedOnce(t *testing.T) {
+	w := treeWorld(of("m", kalfa.RoleMain, ""), in(of("w", kalfa.RoleWorker, "m"), "/src/booster-feat"))
+	w.now = noon.Add(time.Hour)
+	before := w.activity(t, "booster")
+	w.src.Activity.Ended(w.sessions[1])
+	w.src.Activity.Ended(w.sessions[1])
+	expect(t, w.activity(t, "booster"), before...)
 }
 
 func TestSectionsAndTheCloseOfATask(t *testing.T) {
@@ -261,8 +271,8 @@ func TestTheActivityIsCutAndDropsTheOld(t *testing.T) {
 	w.now = noon.Add(activity.Kept + time.Hour)
 	expect(t, w.activity(t, "kalfa"))
 	w = treeWorld()
-	for range maxEvents + 1 {
-		w.src.Activity.Ended(session.Info{ID: "s", Kind: session.KindPi, Dir: "/src/kalfa", Started: noon})
+	for i := range maxEvents + 1 {
+		w.src.Activity.Ended(session.Info{ID: fmt.Sprint("s", i), Kind: session.KindPi, Dir: "/src/kalfa", Started: noon})
 	}
 	if n := len(w.activity(t, "kalfa")); n != maxEvents {
 		t.Errorf("%d events, want %d", n, maxEvents)
@@ -273,8 +283,8 @@ func TestTheActivityOfNoAgentIsCutForEachProjectAndNamesIt(t *testing.T) {
 	w := newWorld(detail("app", project.Worktree{Dir: "/src/app"}), detail("lib", project.Worktree{Dir: "/src/lib"}))
 	w.src.Activity.Ended(session.Info{ID: "a", Kind: session.KindPi, Dir: "/src/app", Started: noon.Add(-time.Hour)})
 	w.src.Activity.Ended(session.Info{ID: "f", Kind: session.KindPi, Dir: "/tmp/draft", Started: noon.Add(-time.Hour)})
-	for range maxEvents + 1 {
-		w.src.Activity.Ended(session.Info{ID: "l", Kind: session.KindPi, Dir: "/src/lib", Started: noon})
+	for i := range maxEvents + 1 {
+		w.src.Activity.Ended(session.Info{ID: fmt.Sprint("l", i), Kind: session.KindPi, Dir: "/src/lib", Started: noon})
 	}
 	got := map[string]int{}
 	for _, e := range w.tree(t).Activity {

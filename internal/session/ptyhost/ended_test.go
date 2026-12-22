@@ -123,6 +123,24 @@ func TestEnterBringsASessionBackInItsConversation(t *testing.T) {
 	}
 }
 
+func TestTheNextCoreBringsAnEndedSessionBack(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	was := r.talksAs(kalfa.RoleWorker)
+	r.types(was.ID, ctrlC)
+	r.stops(was.ID)
+	r.h.Shutdown()
+	r.h = New(r.opts)
+	t.Cleanup(r.h.Shutdown)
+	if _, errs := r.h.Restore(); len(errs) > 0 {
+		t.Fatal(errs)
+	}
+	r.resumedOn(was, "1.0")
+	if got := infoOf(t, r.h, was.ID); got.Stopped != nil {
+		t.Errorf("after the restart: %+v", got.Stopped)
+	}
+}
+
 func TestAnEndedSessionIsClosed(t *testing.T) {
 	t.Parallel()
 	work := &session.Finish{Task: "cart", Text: "cart merged"}

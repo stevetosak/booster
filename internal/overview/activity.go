@@ -87,15 +87,19 @@ type workTime struct {
 
 func newHistorian(p *placer, all []session.Info, past *activity.Log) *historian {
 	h := &historian{placer: p, actors: map[string]Actor{}, times: map[string]workTime{}, worked: map[worktreeID][]workTime{}, moves: map[string][]activity.Move{}}
-	for _, s := range past.Sessions() {
+	for _, s := range all {
+		h.actors[s.ID] = actorOf(s)
+	}
+	for _, s := range slices.Backward(past.Sessions()) {
+		if _, cameBack := h.actors[s.ID]; cameBack {
+			continue
+		}
 		h.actors[s.ID] = actorOf(s.Info())
 		if s.Kind != session.KindShell {
 			h.ended = append(h.ended, s)
 		}
 	}
-	for _, s := range all {
-		h.actors[s.ID] = actorOf(s)
-	}
+	slices.Reverse(h.ended)
 	work := make([]workTime, 0, len(h.ended)+len(p.sessions))
 	for _, s := range h.ended {
 		work = append(work, workTime{s.Info(), s.Ended})

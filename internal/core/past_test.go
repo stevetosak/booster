@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stevetosak/booster/internal/bringback"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/session"
@@ -88,5 +89,66 @@ func TestAPastSessionOpens(t *testing.T) {
 		if code, b := get(path, &struct{}{}); code != http.StatusNotFound {
 			t.Errorf("GET %s: %d %s, want 404", path, code, b)
 		}
+	}
+}
+
+func TestAPastSessionComesBackOverTheAPI(t *testing.T) {
+	home, work := t.TempDir(), t.TempDir()
+	p, _, info := startCoreAt(t, coreDir(t), func(any, string) {}, func(c *Config) {
+		c.Transcripts = transcript.New([]string{"HOME=" + home})
+		c.Returns = bringback.New(bringback.Sources{Past: c.Past.Find, Sessions: c.Backend.List, Projects: c.Projects.Overview, HasConversation: c.Transcripts.Has, Start: c.Backend.BringBack})
+	})
+	c := NewClient(p)
+	was, err := c.Create(session.Spec{Kind: session.KindClaude, Dir: work, KalfaAgent: "kalfa", KalfaRole: kalfa.RoleWorker, StartedBy: "m"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Close(was.ID); err != nil {
+		t.Fatal(err)
+	}
+	way := func(want string) (got bringback.Way) {
+		t.Helper()
+		for until := time.Now().Add(5 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+			code, b := pageCall(t, info, http.MethodGet, "/api/past/"+was.ID+"/back", nil)
+			if code == http.StatusOK {
+				if err := json.Unmarshal(b, &got); err != nil {
+					t.Fatal(err)
+				}
+				if got.Open == (want == "") && strings.Contains(got.Why, want) {
+					return got
+				}
+			}
+			if time.Now().After(until) {
+				t.Fatalf("the way back: %d %s, want %q", code, b, want)
+			}
+		}
+	}
+	size := map[string]any{"size": session.Size{Cols: 90, Rows: 30}}
+	back := func(id string) (int, []byte) {
+		return pageCall(t, info, http.MethodPost, "/api/sessions/"+id+"/back", size)
+	}
+
+	way("its conversation is gone")
+	if code, b := back(was.ID); code != http.StatusConflict || !strings.Contains(string(b), "its conversation is gone") {
+		t.Errorf("one with no conversation: %d %s", code, b)
+	}
+	projects := filepath.Join(home, ".claude", "projects", "-src")
+	if err := os.MkdirAll(projects, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, projects, was.Agent+".jsonl", `{"type":"user","message":{"content":"Paint the cart"},"timestamp":"2026-12-12T09:00:00Z"}`)
+	way("")
+	var got session.Info
+	if code, b := back(was.ID); code != http.StatusOK || json.Unmarshal(b, &got) != nil {
+		t.Fatalf("it does not come back: %d %s", code, b)
+	}
+	if got.ID != was.ID || got.Agent != was.Agent || got.KalfaRole != was.KalfaRole || got.StartedBy != "m" || got.Size.Cols != 90 {
+		t.Errorf("it came back as %+v, was %+v", got, was)
+	}
+	if got := way("it runs already"); got.Session != was.ID {
+		t.Errorf("the session in its way: %+v", got)
+	}
+	if code, b := back("none"); code != http.StatusNotFound {
+		t.Errorf("an unknown one: %d %s, want 404", code, b)
 	}
 }
