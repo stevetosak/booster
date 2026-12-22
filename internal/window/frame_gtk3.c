@@ -38,7 +38,7 @@ static void placed(GtkWidget *window) {
 	int known = GDK_IS_X11_WINDOW(surface); // Wayland tells no window its place
 	if (known) gdk_window_get_position(surface, &x, &y);
 	int filled = (state & (GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN | GDK_WINDOW_STATE_TILED)) != 0;
-	boosterPlaced(x + page.x, y + page.y, known, shows_behind && !filled, (state & GDK_WINDOW_STATE_MAXIMIZED) != 0);
+	boosterPlaced(x + page.x, y + page.y, page.width, page.height, known, filled, shows_behind && !filled, (state & GDK_WINDOW_STATE_MAXIMIZED) != 0);
 }
 
 static gboolean on_event(GtkWidget *window, GdkEvent *event, gpointer data) {
@@ -84,6 +84,11 @@ void frame_place(void *window, int x, int y) {
 		y = room.y + MAX(0, room.height - page.height) / 2;
 	}
 	gtk_window_move(GTK_WINDOW(window), x, y); // of a window that shows, GTK moves what is seen, without the shadow
+}
+
+unsigned long frame_id(void *window) {
+	GdkWindow *surface = gtk_widget_get_window(GTK_WIDGET(window));
+	return surface != NULL && GDK_IS_X11_WINDOW(surface) ? gdk_x11_window_get_xid(surface) : 0;
 }
 
 void frame_menu(void *window) {
@@ -134,9 +139,12 @@ void frame_watch(const char **schemas, int count) {
 	g_signal_connect(gdk_screen_get_default(), "monitors-changed", G_CALLBACK(on_monitors), NULL);
 }
 
-int frame_monitors(int *out, int most) {
+int frame_monitors(int *out, int most, int *density) {
 	GdkDisplay *display = gdk_display_get_default();
 	int count = gdk_display_get_n_monitors(display);
+	int places = GDK_IS_X11_DISPLAY(display);
+	*density = places && count > 0 ? gdk_monitor_get_scale_factor(gdk_display_get_monitor(display, 0)) : 1; // X11 has one for all
+	if (!places) count = MIN(count, 1);
 	for (int i = 0; i < count && i < most; i++) {
 		GdkRectangle r;
 		gdk_monitor_get_geometry(gdk_display_get_monitor(display, i), &r);

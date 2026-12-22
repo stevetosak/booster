@@ -8,8 +8,8 @@
     "paper-4": "oklch(0.335 0.01 250)",
     "ink": "oklch(0.97 0.006 250)",
     "ink-2": "oklch(0.87 0.01 250)",
-    "muted": "oklch(0.75 0.006 250)",
-    "faint": "oklch(0.66 0.006 250)",
+    "muted": "oklch(0.77 0.006 250)",
+    "faint": "oklch(0.71 0.006 250)",
     "rule": "oklch(0.32 0.008 250)",
     "rule-strong": "oklch(0.42 0.009 250)",
     "edge": "oklch(0.54 0.009 250)",
@@ -19,13 +19,13 @@
     "idle": "oklch(0.62 0.008 250)"
   },
   "glass": {
-    "tint": "oklch(0.225 0.006 250 / 0.4)",
+    "tint": "oklch(0.225 0.006 250 / 0.36)",
     "light-a": "oklch(1 0 0 / 0.08)",
     "light-b": "oklch(1 0 0 / 0.04)",
     "accent": "oklch(0.97 0 0)",
     "accent-ink": "oklch(0.16 0.006 250)"
   },
   "syntax": {
-    "comment": "oklch(0.66 0.01 250)"
+    "comment": "oklch(0.7 0.01 250)"
   }
 }

@@ -9,9 +9,12 @@
 /* The well: what is read for long lies in it, on a ground of its own. */
 .well {
   grid-area: 2 / 2; display: flex; flex-direction: column; min-width: 0; min-height: 0; margin-bottom: var(--gap-well); border-radius: var(--radius-well); overflow: clip;
-  background: var(--color-paper-deep); box-shadow: 0 1px 0 rgb(255 255 255 / 0.13), 0 0 0 0.5px rgb(0 0 0 / 0.35);
+  background: var(--glass-well); box-shadow: 0 1px 0 rgb(255 255 255 / 0.13), 0 0 0 0.5px rgb(0 0 0 / 0.35);
 }
 .window:not(:has(> .glass-side.right)) > .well { margin-right: var(--gap-well); }
+
+/* What stays while a list scrolls under it is a strip of glass, in which the rows melt away. A live blur costs by its area, so only strips have one. */
+.overview-heads, .past-list h3, .board-group.open > .board-row { background: var(--color-over); backdrop-filter: blur(14px); }
 
 /* A side of the glass: the open views of its two slots, split by a line that drags; its inner edge drags to its width. */
 .glass-side { grid-row: 2; position: relative; display: flex; flex-direction: column; min-width: 0; max-width: 42vw; min-height: 0; color: var(--color-ink); scrollbar-color: var(--color-rule) transparent; }

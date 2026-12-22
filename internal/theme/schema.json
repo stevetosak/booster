@@ -32,11 +32,11 @@
       "properties": {
         "paper-deep": {
           "$ref": "#/$defs/color",
-          "description": "The well: the terminals and the pages."
+          "description": "The deepest: the well has it, thinned to glass, and so has a field in a popup."
         },
         "paper": {
           "$ref": "#/$defs/color",
-          "description": "The code and the editor's ground."
+          "description": "What stays while the code scrolls under it, such as the name of the function."
         },
         "paper-2": {
           "$ref": "#/$defs/color",
@@ -188,6 +188,10 @@
         "sink": {
           "$ref": "#/$defs/color",
           "description": "A field, and a quote."
+        },
+        "well": {
+          "$ref": "#/$defs/color",
+          "description": "The well, where the terminals, the code and the pages lie: a darker pane of the glass. A theme without it has paper-deep there, at 40 % of its strength; a colour with no alpha makes the well solid."
         },
         "accent": {
           "$ref": "#/$defs/color",

@@ -69,6 +69,10 @@ var presets = func() map[string]file {
 	return out
 }()
 
+// wellStrength is how much of paper-deep the well has, in %, when a theme does
+// not name its well.
+const wellStrength = 40
+
 // terminalRoles are the roles that the terminal's colours follow when a
 // theme does not name them.
 var terminalRoles = map[string]string{
@@ -373,6 +377,9 @@ func resolve(id string, own map[string]file) (Theme, error) {
 		maps.Copy(t.Agent, f.Agent)
 		maps.Copy(t.Terminal, f.Terminal)
 		maps.Copy(t.Syntax, f.Syntax)
+	}
+	if t.Glass["well"] == "" {
+		t.Glass["well"] = fmt.Sprintf("color-mix(in oklab, %s %d%%, transparent)", t.Colors["paper-deep"], wellStrength)
 	}
 	for name, role := range terminalRoles {
 		if _, ok := t.Terminal[name]; !ok {

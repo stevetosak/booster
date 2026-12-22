@@ -10,6 +10,7 @@ require (
 	github.com/creack/pty v1.1.25-0.20260601142114-9246436fffe8
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/godbus/dbus/v5 v5.2.2
+	github.com/jezek/xgb v1.3.1
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	github.com/wailsapp/wails/v3 v3.1.0
 	golang.org/x/sys v0.48.0

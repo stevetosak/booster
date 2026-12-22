@@ -13,7 +13,6 @@ import "C"
 import (
 	"cmp"
 	"errors"
-	"fmt"
 	"image"
 	"image/color"
 	"log"
@@ -28,7 +27,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
-	"github.com/stevetosak/booster/internal/glass"
+	"github.com/stevetosak/booster/internal/behind"
 )
 
 const (
@@ -63,7 +62,7 @@ func ownFrame(app *application.App, f *frame, options *application.WebviewWindow
 			application.InvokeSync(func() { C.frame_menu(win.NativeWindow()) })
 		})
 		app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
-			d := &desk{frame: f, changed: make(chan struct{}, 1)}
+			d := newDesk(f, askDesktop, readPicture)
 			theDesk.Store(d)
 			own := false
 			application.InvokeSync(func() {
@@ -71,10 +70,11 @@ func ownFrame(app *application.App, f *frame, options *application.WebviewWindow
 				C.frame_reveal(win.NativeWindow(), 0)
 			})
 			f.change(func(s *frameState) { s.Own = own })
-			if own {
-				go d.follow()
-			}
 			win.Show()
+			if own {
+				watchDesktop()
+				go d.follow(app.Context(), othersOf(win))
+			}
 			to := cmp.Or(at, &point{X: -1})
 			application.InvokeSync(func() { C.frame_place(win.NativeWindow(), C.int(to.X), C.int(to.Y)) })
 			time.AfterFunc(drawLimit, reveal)
@@ -92,46 +92,42 @@ func seeThrough() int {
 	return 1
 }
 
-// desk follows the desktop for the frame: its picture, its monitors and how it
-// wants its windows.
-type desk struct {
-	frame   *frame
-	changed chan struct{}
-	shown   wallpaper // what the glass is made from now
-	count   int       // the pictures so far: each has paths of its own
-}
-
-// wallpaper is what GNOME draws on the desktop.
-type wallpaper struct{ uri, options string }
-
 // theDesk is the desk of the app's one window, for the calls that come from GTK.
 var theDesk atomic.Pointer[desk]
 
 //export boosterPlaced
-func boosterPlaced(x, y, known, round, maximized C.int) {
-	theDesk.Load().frame.change(func(s *frameState) {
+func boosterPlaced(x, y, width, height, known, filled, round, maximized C.int) {
+	d := theDesk.Load()
+	d.frame.change(func(s *frameState) {
 		s.At = nil
 		if known != 0 {
 			s.At = &point{X: int(x), Y: int(y)}
 		}
 		s.Round, s.Maximized = round != 0, maximized != 0
 	})
+	d.stands(place{page: box{X: int(x), Y: int(y), Width: int(width), Height: int(height)}, filled: filled != 0})
 }
 
 //export boosterDeskChanged
-func boosterDeskChanged() {
-	select {
-	case theDesk.Load().changed <- struct{}{}:
-	default:
+func boosterDeskChanged() { theDesk.Load().restyle() }
+
+// othersOf sees the windows behind on an X11 desktop. In a Wayland session an
+// X11 window could see only the other X11 windows, so it sees none.
+func othersOf(win *application.WebviewWindow) others {
+	id := application.InvokeSyncWithResult(func() C.ulong { return C.frame_id(win.NativeWindow()) })
+	if id == 0 || os.Getenv("WAYLAND_DISPLAY") != "" {
+		return unseen{}
 	}
+	v, err := behind.Of(uint32(id))
+	if err != nil {
+		log.Printf("the glass shows the desktop without its windows: %v", err)
+		return unseen{}
+	}
+	return v
 }
 
-// settle is how long the desk waits after a change: GNOME writes a new picture
-// as several settings.
-const settle = 150 * time.Millisecond
-
-// follow reads the desktop, and again after each change.
-func (d *desk) follow() {
+// watchDesktop has GTK tell of each change of the desktop.
+func watchDesktop() {
 	application.InvokeSync(func() {
 		schemas := []*C.char{C.CString(backgroundSchema), C.CString(interfaceSchema), C.CString(titleBarSchema)}
 		C.frame_watch(&schemas[0], C.int(len(schemas)))
@@ -139,81 +135,27 @@ func (d *desk) follow() {
 			C.free(unsafe.Pointer(s))
 		}
 	})
-	for {
-		d.read()
-		<-d.changed
-		time.Sleep(settle)
-		select {
-		case <-d.changed:
-		default:
-		}
-	}
 }
 
-func (d *desk) read() {
-	var monitors []box
-	var paper wallpaper
-	var ground color.Color = color.Black
-	buttons, action := ":minimize,maximize,close", ""
+// askDesktop reads the monitors and GNOME's settings.
+func askDesktop() desktop {
+	out := desktop{colour: color.Black, buttons: ":minimize,maximize,close"}
 	application.InvokeSync(func() {
-		monitors = readMonitors()
+		out.monitors, out.density = readMonitors()
 		if !slices.Contains(strings.Split(os.Getenv("XDG_CURRENT_DESKTOP"), ":"), "GNOME") {
 			return // another desktop has settings of its own, and GNOME's say nothing about it
 		}
-		paper = wallpaper{uri: setting(backgroundSchema, "picture-uri"), options: setting(backgroundSchema, "picture-options")}
+		out.paper = wallpaper{uri: setting(backgroundSchema, "picture-uri"), options: setting(backgroundSchema, "picture-options")}
 		if dark := setting(backgroundSchema, "picture-uri-dark"); dark != "" && setting(interfaceSchema, "color-scheme") == "prefer-dark" {
-			paper.uri = dark
+			out.paper.uri = dark
 		}
-		ground = colourOf(setting(backgroundSchema, "primary-color"))
+		out.colour = colourOf(setting(backgroundSchema, "primary-color"))
 		if layout, ok := settingOf(titleBarSchema, "button-layout"); ok {
-			buttons = layout
+			out.buttons = layout
 		}
-		action = setting(titleBarSchema, "action-double-click-titlebar")
+		out.doubleClick = setting(titleBarSchema, "action-double-click-titlebar")
 	})
-	d.frame.change(func(s *frameState) {
-		s.Monitors = monitors
-		s.Plain = &plain{Dark: hex(glass.Dark.Plain(ground)), Light: hex(glass.Light.Plain(ground))}
-		s.Left, s.Right = buttonsOf(buttons)
-		s.DoubleClick = doubleClickOf(action)
-	})
-	if paper == d.shown {
-		return
-	}
-	d.shown = paper
-	p, jpegs, err := d.glassOf(paper)
-	if err != nil {
-		log.Printf("the glass has no picture of the desktop: %v", err)
-	}
-	d.frame.show(p, jpegs)
-}
-
-// glassOf makes the glass of a wallpaper; nil for a desktop with no picture.
-func (d *desk) glassOf(paper wallpaper) (*picture, map[string][]byte, error) {
-	fit := fitOf(paper.options)
-	if fit == "" || paper.uri == "" {
-		return nil, nil, nil
-	}
-	path, err := pictureFile(paper.uri)
-	if err != nil {
-		return nil, nil, err
-	}
-	img, width, height, err := readPicture(path)
-	if err != nil {
-		return nil, nil, fmt.Errorf("%s: %w", path, err)
-	}
-	made := glass.Of(img)
-	dark, err := made.JPEG(glass.Dark)
-	if err != nil {
-		return nil, nil, err
-	}
-	light, err := made.JPEG(glass.Light)
-	if err != nil {
-		return nil, nil, err
-	}
-	d.count++
-	at := fmt.Sprintf("/glass/%d/", d.count)
-	p := &picture{Dark: at + "dark.jpg", Light: at + "light.jpg", Width: width, Height: height, Fit: fit}
-	return p, map[string][]byte{p.Dark: dark, p.Light: light}, nil
+	return out
 }
 
 // setting reads a setting of the desktop; "" where there is none.
@@ -234,31 +176,39 @@ func settingOf(schema, key string) (string, bool) {
 	return C.GoString(v), true
 }
 
-func readMonitors() []box {
+// readMonitors gives the monitors and how many px of the screen a px of the
+// page has. A window that knows no place of its own gets one monitor only: its
+// page takes the middle of it.
+func readMonitors() ([]box, int) {
 	const most = 16
 	var at [4 * most]C.int
-	out := make([]box, C.frame_monitors(&at[0], most))
+	var density C.int
+	out := make([]box, min(most, C.frame_monitors(&at[0], most, &density)))
 	for i := range out {
 		m := at[4*i:]
 		out[i] = box{X: int(m[0]), Y: int(m[1]), Width: int(m[2]), Height: int(m[3])}
 	}
-	return out
+	return out, int(density)
 }
 
+// pictureWidth is how many px of a desktop's picture are read across: twice
+// what the glass has of a monitor.
+const pictureWidth = 640
+
 // readPicture reads a picture, small enough for the glass, and its own size.
-func readPicture(path string) (img image.Image, width, height int, err error) {
+func readPicture(path string) (image.Image, image.Point, error) {
 	name := C.CString(path)
 	defer C.free(unsafe.Pointer(name))
-	p := C.frame_read(name, 2*glass.Width)
+	p := C.frame_read(name, pictureWidth)
 	defer C.frame_free(&p)
 	if p.pixbuf == nil {
-		return nil, 0, 0, errors.New(C.GoString(p.fault))
+		return nil, image.Point{}, errors.New(C.GoString(p.fault))
 	}
 	size := p.stride*(p.height-1) + p.width*p.channels // the last line can end with its last px
 	return pixels{
 		at:    C.GoBytes(unsafe.Pointer(p.pixels), size),
 		width: int(p.width), height: int(p.height), stride: int(p.stride), channels: int(p.channels),
-	}, int(p.full_width), int(p.full_height), nil
+	}, image.Pt(int(p.full_width), int(p.full_height)), nil
 }
 
 // pixels is a picture as GTK gives it: 8 bits each of red, green, blue and at

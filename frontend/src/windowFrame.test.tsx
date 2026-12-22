@@ -102,13 +102,9 @@ describe("the views' buttons and the sides", () => {
   });
 });
 
-test("the glass has the picture for the theme's ground on each monitor", () => {
-  const f = frame({
-    monitors: [{ x: 0, y: 0, width: 1920, height: 1080 }, { x: 1920, y: 0, width: 1920, height: 1080 }],
-    picture: { dark: "/glass/2/dark.jpg", light: "/glass/2/light.jpg", width: 3840, height: 2160, fit: "cover" },
-    plain: { dark: "#101820", light: "#e8eef4" },
-  });
-  expect(html(<Glass frame={f} light={false} />).match(/\/glass\/2\/dark\.jpg/g)).toHaveLength(2);
-  expect(html(<Glass frame={f} light />)).toMatch(/background-color:#e8eef4.*\/glass\/2\/light\.jpg/);
-  expect(html(<Glass frame={new WindowFrame()} light={false} />)).not.toContain("desk");
+test("the glass has the desktop's own colour for the theme's ground until its picture comes", () => {
+  const f = frame({ plain: { dark: "#101820", light: "#e8eef4" } });
+  expect(html(<Glass frame={f} light={false} />)).toMatch(/background-color:#101820.*<canvas/);
+  expect(html(<Glass frame={f} light />)).toMatch(/background-color:#e8eef4.*<canvas/);
+  expect(html(<Glass frame={new WindowFrame()} light={false} />)).not.toContain("background-color");
 });

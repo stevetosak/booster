@@ -23,7 +23,7 @@ export interface TerminalLook {
  */
 export function terminalTheme(colors: Readonly<Record<string, string>>): ITheme {
   const theme: ITheme = {
-    background: tokenColor("--color-paper-deep", "#060f19"),
+    background: tokenColor("--color-paper-deep", "#060f19", 0), // the well's ground shows through
     foreground: tokenColor("--color-ink", "#f2f6f9"),
     cursor: tokenColor("--color-accent", "#7defda"),
     cursorAccent: tokenColor("--color-paper-deep", "#060f19"),
@@ -103,6 +103,7 @@ export class AttachedTerminal {
       fontSize: l.fontSize,
       scrollback: l.scrollback,
       theme: l.theme,
+      allowTransparency: true,
       // On macOS the mouse selects text in a program that takes the mouse only with Option; elsewhere Shift does it.
       macOptionClickForcesSelection: true,
       linkHandler: { activate: open }, // OSC 8; xterm's own handler asks with confirm()

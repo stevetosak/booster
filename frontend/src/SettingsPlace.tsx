@@ -334,7 +334,7 @@ function ThemeCard({ theme, chosen, onChoose, onEdit }: { theme: Theme; chosen: 
             <b style={{ background: glass.accent }} />
             <b style={{ background: glass.muted }} />
           </i>
-          <i className="page" style={{ background: colors["paper-deep"] }}>
+          <i className="page" style={{ background: glass.well }}>
             <b style={{ background: colors["ink-2"] }} />
             <b style={{ background: colors.working }} />
             <b style={{ background: colors.waiting }} />

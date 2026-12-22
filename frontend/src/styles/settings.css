@@ -1,5 +1,5 @@
 /* Settings: the groups on the left, the settings with their controls, and a file of the config folder in their place. */
-.settings { flex: 1; min-height: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr); background: var(--color-paper); }
+.settings { flex: 1; min-height: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr); }
 .set-nav { display: flex; flex-direction: column; gap: var(--space-3xs); padding: var(--space-sm) var(--space-xs); background: var(--color-paper-2); border-right: var(--rule-hair) solid var(--color-rule); overflow-y: auto; }
 .set-nav .row { flex: none; }
 .set-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -13,7 +13,8 @@
 
 /* A setting: its name, what it does and its key on the left, its control on the right, more of it under both. */
 .setting { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-xs) var(--space-lg); padding: var(--space-sm) 0; border-bottom: var(--rule-hair) solid var(--color-rule); }
-.setting.found { box-shadow: -12px 0 0 var(--color-paper), -14px 0 0 var(--color-accent); }
+.setting.found { position: relative; }
+.setting.found::before { content: ""; position: absolute; inset: 0 auto 0 -14px; width: 2px; background: var(--color-accent); }
 .setting .what { display: flex; flex-direction: column; gap: var(--space-3xs); min-width: 0; }
 .setting .nm { color: var(--color-ink); font-weight: 600; }
 .setting .ds { max-width: 64ch; color: var(--color-muted); font-size: var(--text-xs); text-wrap: pretty; }
@@ -77,7 +78,7 @@
 .slot-menu svg { width: 13px; height: 13px; color: var(--color-muted); }
 
 /* A file of the config folder, with the way back. */
-.settings-file { display: flex; flex-direction: column; flex: 1; min-height: 0; background: var(--color-paper); }
+.settings-file { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .set-file-head { display: flex; align-items: center; gap: var(--space-xs); flex: none; height: var(--h-tabs); padding-inline: var(--space-xs); border-bottom: var(--rule-hair) solid var(--color-rule); color: var(--color-muted); font-size: var(--text-xs); white-space: nowrap; }
 .set-file-head > svg { flex: none; width: 15px; height: 15px; margin-left: var(--space-xs); }
 .set-file-head .path { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--color-ink-2); }

@@ -2,8 +2,7 @@
 .glass, .glass > * { position: absolute; inset: 0; }
 .glass { z-index: -1; border-radius: inherit; overflow: clip; background-color: oklch(0.24 0.03 246); pointer-events: none; }
 :root[data-ground="light"] .glass { background-color: oklch(0.92 0.012 245); }
-.glass > .desk { inset: 0 auto auto 0; will-change: transform; } /* a layer of its own: a window that moves costs a quarter of what it does without */
-.glass > .desk > i { position: absolute; }
+.glass > .behind { inset: 0 auto auto 0; transform-origin: 0 0; will-change: transform; } /* a layer of its own (Glass.tsx) */
 .glass > .tone {
   background:
     radial-gradient(64% 58% at 8% -6%, var(--glass-light-a), transparent),

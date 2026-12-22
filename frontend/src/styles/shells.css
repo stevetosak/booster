@@ -16,7 +16,7 @@
 .shell-tab .which { flex: 0 1 auto; color: var(--color-muted); font-variant-numeric: tabular-nums; }
 .shell-tab .name-field { flex: none; width: 140px; height: 20px; }
 .shell-tab .x { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; color: var(--color-muted); visibility: hidden; }
-.shell-tab .x:hover { background: var(--color-paper); color: var(--color-ink); }
+.shell-tab .x:hover { background: var(--color-paper-4); color: var(--color-ink); }
 /* The cross keeps its place in every tab: no click that picks a shell lands on one, and a pick moves no tab. */
 .shell-tab:has(.x) { padding-right: var(--space-3xs); }
 .shell-tab:hover .x, .shell-tab[aria-selected="true"] .x { visibility: visible; }

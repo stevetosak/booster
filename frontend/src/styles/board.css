@@ -1,7 +1,7 @@
 /* The Board of cards: five columns with time from left to right, each with a scroll of its own. A raw note is an
    outline and a shaped card is solid, so the eye finds what is ready for a yes with no badge. Amber is only the
    question that waits; the accent is only the focus, the drop and the one primary action. */
-.board-place { container: board-place / inline-size; display: flex; flex-direction: column; flex: 1; min-height: 0; background: var(--color-paper-deep); outline: none; }
+.board-place { container: board-place / inline-size; display: flex; flex-direction: column; flex: 1; min-height: 0; outline: none; }
 
 /* The filter, and one chip per Project on one line. */
 .board-bar { display: flex; align-items: center; gap: var(--space-sm); flex: none; padding: var(--space-xs) var(--space-sm); }
@@ -103,7 +103,7 @@ span.board-none { padding: 0; color: var(--color-muted); white-space: nowrap; }
 .board-group { flex: none; min-width: 0; border-radius: var(--radius-ctl); }
 .board-group.open { padding-bottom: var(--space-2xs); background: var(--color-paper); }
 .board-row { position: relative; display: flex; align-items: flex-start; gap: var(--space-2xs); padding: 5px var(--space-xs) 5px 4px; border-radius: var(--radius-ctl); cursor: default; touch-action: none; transition: background-color var(--dur-micro) var(--ease-out); }
-.board-group.open > .board-row { position: sticky; top: -2px; z-index: 1; background: var(--color-paper); }
+.board-group.open > .board-row { position: sticky; top: -2px; z-index: 1; }
 .board-row:hover, .board-group.open > .board-row:hover { background: var(--color-paper-2); }
 .board-row:focus { outline: 2px solid var(--color-focus); outline-offset: -2px; }
 .board-row:focus:not(:focus-visible) { outline: 0; }

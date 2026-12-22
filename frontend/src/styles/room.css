@@ -53,8 +53,10 @@
 .held-prompt button:active { background: var(--color-paper-4); }
 
 /* The terminals live here; each one fills it with a margin of the room's ground. */
-.stage { flex: 1; min-height: 0; position: relative; background: var(--color-paper-deep); }
+.stage { flex: 1; min-height: 0; position: relative; }
 .stage .term { position: absolute; inset: 0 var(--space-xs) var(--space-xs) var(--at-text); }
+
+.stage .xterm .xterm-viewport { background: none; } /* xterm.js paints it black */
 
 .stage.ended .term { opacity: 0.45; }
 /* The terminals' scroll bar is thin; xterm.js draws it as wide as the room it keeps. */
@@ -71,7 +73,7 @@
 .ended-strip .btn { flex: none; }
 
 /* A session's transcript, read-only, in the place of its terminal. */
-.transcript { display: flex; flex-direction: column; flex: 1; min-height: 0; background: var(--color-paper-deep); }
+.transcript { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .transcript .bar { display: flex; align-items: center; gap: var(--space-sm); flex: none; height: 36px; padding-inline: var(--space-md); border-bottom: var(--rule-hair) solid var(--color-rule); background: var(--color-paper); color: var(--color-muted); white-space: nowrap; }
 .transcript .bar > svg { flex: none; width: 15px; height: 15px; }
 .transcript .bar strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--color-ink); font-weight: 600; }

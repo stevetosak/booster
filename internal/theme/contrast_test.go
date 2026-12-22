@@ -6,6 +6,7 @@ import (
 	"math"
 	"regexp"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/stevetosak/booster/internal/glass"
@@ -79,7 +80,7 @@ func grounds(t *testing.T, th Theme, turn float64) [][3]float64 {
 		}
 		return read(t, th.Glass[role], 0)
 	}
-	held := map[string]glass.Ground{"dark": glass.Dark, "light": glass.Light}[th.Ground]
+	held := map[string]*glass.Ground{"dark": glass.Dark, "light": glass.Light}[th.Ground]
 	grain := paint{rgb: [3]float64{0.5, 0.5, 0.5}, alpha: 0.016}
 	var out [][3]float64
 	for i := range 27 {
@@ -154,12 +155,70 @@ func TestTheGlassIsReadableOverAnyDesktop(t *testing.T) {
 	}
 }
 
-// The same in the well and on what rises from it.
-func TestTheWellIsReadable(t *testing.T) {
+// wellRoles are what the page writes and marks in the well.
+var wellRoles = []string{"ink", "ink-2", "muted", "faint", "accent", "working", "waiting", "ok", "stop", "unsaved", "git-modified", "git-untracked"}
+
+// well is the colour of a preset's well before the glass shows through it.
+func well(t *testing.T, th Theme) paint {
+	t.Helper()
+	if css := presets[th.ID].Glass["well"]; css != "" {
+		return read(t, css, 0)
+	}
+	p := read(t, th.Colors["paper-deep"], 0)
+	p.alpha = wellStrength / 100.0
+	return p
+}
+
+// The well is smoked glass, and what rises in it is a plate of the ink's light
+// (tokens.css). Words stay readable on it over any desktop too: 4.5:1, and 4:1
+// on a plate for what is read there, such as a card, a row under the pointer
+// and the chosen one.
+func TestTheWellIsReadableOverAnyDesktop(t *testing.T) {
+	plates := map[string]float64{"": 0, " on a card": 0.06, " under the pointer": 0.09, " chosen": 0.13}
+	s, _ := open(t)
+	for _, th := range s.State().Themes {
+		ink := read(t, th.Colors["ink"], 0)
+		least := map[string]float64{}
+		for _, glass := range grounds(t, th, 0) {
+			bare := well(t, th).over(glass)
+			for plate, part := range plates {
+				ground := paint{rgb: ink.rgb, alpha: part}.over(bare)
+				for _, role := range wellRoles {
+					if got := contrast(read(t, th.Colors[role], 0).rgb, ground); least[role+plate] == 0 || got < least[role+plate] {
+						least[role+plate] = got
+					}
+				}
+				for name, css := range th.Syntax {
+					if got := contrast(read(t, css, 0).rgb, ground); plate == "" && (least[name] == 0 || got < least[name]) {
+						least[name] = got
+					}
+				}
+			}
+		}
+		for what, got := range least {
+			want := 4.5
+			if strings.Contains(what, " ") {
+				want = 4
+			}
+			if strings.HasPrefix(what, "faint ") && !strings.HasSuffix(what, "card") {
+				continue // a hint on a lit row takes the quiet ink
+			}
+			if got < want {
+				t.Errorf("%s: %s in the well has %.2f:1, want %.1f:1", th.ID, what, got, want)
+			}
+		}
+		if testing.Verbose() {
+			t.Log(th.ID, summary(least, wellRoles))
+		}
+	}
+}
+
+// The same on what is solid: a popup, a dialog and the island.
+func TestThePopupsAreReadable(t *testing.T) {
 	s, _ := open(t)
 	for _, th := range s.State().Themes {
 		solid := func(role string) [3]float64 { return read(t, th.Colors[role], 0).rgb }
-		for _, role := range []string{"ink", "ink-2", "muted", "faint", "accent", "working", "waiting", "ok", "stop", "unsaved", "git-modified", "git-untracked"} {
+		for _, role := range wellRoles {
 			for ground, want := range map[string]float64{"paper-deep": 4.5, "paper": 4.5, "paper-2": 4.5, "paper-3": 3.8} {
 				if got := contrast(solid(role), solid(ground)); got < want {
 					t.Errorf("%s: %s on %s has %.2f:1, want %.1f:1", th.ID, role, ground, got, want)

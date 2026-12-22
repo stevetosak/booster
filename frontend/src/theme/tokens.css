@@ -20,8 +20,8 @@
 
   --color-ink: oklch(0.97 0.006 240);
   --color-ink-2: oklch(0.87 0.01 240);
-  --color-muted: oklch(0.75 0.02 240);
-  --color-faint: oklch(0.66 0.022 240);
+  --color-muted: oklch(0.765 0.02 240);
+  --color-faint: oklch(0.705 0.022 240);
   --color-rule: oklch(0.33 0.034 250);
   --color-rule-strong: oklch(0.43 0.039 250);
   --color-edge: oklch(0.55 0.039 250);
@@ -36,20 +36,20 @@
   --color-waiting-ink: oklch(0.2 0.04 70);
   --color-idle: oklch(0.62 0.02 250);
   --color-ok: oklch(0.8 0.13 157);
-  --color-stop: oklch(0.74 0.15 25);
+  --color-stop: oklch(0.785 0.135 25);
   --color-stop-ground: oklch(0.27 0.07 22);
 
   /* An open file's edits that are not saved yet: a hue that no other mark uses. */
-  --color-unsaved: oklch(0.76 0.14 300);
+  --color-unsaved: oklch(0.775 0.135 300);
 
   /* Git, in the file tree, the changes and the diff. */
   --color-git-modified: oklch(0.8 0.1 245);
   --color-git-untracked: oklch(0.78 0.11 48);
 
   /* What lies on the glass round the well. */
-  --glass-tint: oklch(0.255 0.078 246 / 0.66);
-  --glass-light-a: oklch(0.66 0.14 212 / 0.28);
-  --glass-light-b: oklch(0.48 0.18 280 / 0.32);
+  --glass-tint: oklch(0.255 0.078 246 / 0.5);
+  --glass-light-a: oklch(0.66 0.14 212 / 0.2);
+  --glass-light-b: oklch(0.5 0.18 280 / 0.24);
 
   --glass-ink: rgb(255 255 255 / 0.96);
   --glass-ink-2: rgb(255 255 255 / 0.86);
@@ -61,25 +61,26 @@
   --glass-edge: rgb(255 255 255 / 0.5);
   --glass-card: rgb(255 255 255 / 0.075);
   --glass-sink: rgb(0 0 0 / 0.3);
+  --glass-well: color-mix(in oklab, var(--color-paper-deep) 40%, transparent);
 
   --glass-accent: oklch(0.88 0.11 180);
   --glass-accent-ink: oklch(0.18 0.03 220);
   --glass-working: oklch(0.82 0.11 225);
   --glass-waiting: oklch(0.83 0.15 78);
-  --glass-waiting-text: oklch(0.86 0.13 80);
+  --glass-waiting-text: oklch(0.875 0.13 80);
   --glass-waiting-ink: oklch(0.2 0.04 70);
   --glass-idle: rgb(255 255 255 / 0.5);
-  --glass-ok: oklch(0.85 0.13 157);
-  --glass-stop: oklch(0.87 0.077 22);
-  --glass-git-modified: oklch(0.86 0.08 245);
-  --glass-git-untracked: oklch(0.87 0.08 55);
+  --glass-ok: oklch(0.86 0.13 157);
+  --glass-stop: oklch(0.885 0.07 22);
+  --glass-git-modified: oklch(0.87 0.075 245);
+  --glass-git-untracked: oklch(0.88 0.075 55);
 
   /* Code. */
   --syn-keyword: oklch(0.8 0.13 305);
   --syn-string: oklch(0.84 0.09 152);
   --syn-func: oklch(0.83 0.09 242);
   --syn-type: oklch(0.86 0.08 195);
-  --syn-comment: oklch(0.66 0.025 245);
+  --syn-comment: oklch(0.695 0.025 245);
   --syn-number: oklch(0.84 0.11 75);
 
   /* Faces: the interface's, and the terminal's for code. */
@@ -121,6 +122,14 @@
   --dur-micro: 120ms;
   --dur-short: 220ms;
 
+  /* The solid surfaces under names that the well does not change. */
+  --solid-deep: var(--color-paper-deep);
+  --solid-2: var(--color-paper-2);
+  --solid-3: var(--color-paper-3);
+  --solid-4: var(--color-paper-4);
+  --solid-rule: var(--color-rule);
+  --solid-rule-strong: var(--color-rule-strong);
+
   --z-raised: 10; --z-dropdown: 100; --z-modal: 400; --z-toast: 500;
 }
 
@@ -129,6 +138,28 @@
 
 /* macOS has its own face for windows. */
 :root[data-system="macos"] { --font-body: system-ui, -apple-system, sans-serif; }
+
+/* In the well, which is smoked glass, what rises is a plate of light and what
+   sinks a shade: they are brighter and darker than what lies behind, whatever
+   that is (internal/theme/contrast_test.go). */
+.well {
+  --color-paper-deep: color-mix(in oklab, var(--solid-deep) 45%, transparent);
+  --color-paper: color-mix(in oklab, var(--color-ink) 3%, transparent);
+  --color-paper-2: color-mix(in oklab, var(--color-ink) 6%, transparent);
+  --color-paper-3: color-mix(in oklab, var(--color-ink) 9%, transparent);
+  --color-paper-4: color-mix(in oklab, var(--color-ink) 13%, transparent);
+  --color-rule: color-mix(in oklab, var(--color-ink) 13%, transparent);
+  --color-rule-strong: color-mix(in oklab, var(--color-ink) 22%, transparent);
+}
+/* What floats over the well is solid, or its words would mix with those below. */
+.well :is(.anchored, .board-sheet, .board-ghost, .board-word) {
+  --color-paper-deep: var(--solid-deep);
+  --color-paper-2: var(--solid-2);
+  --color-paper-3: var(--solid-3);
+  --color-paper-4: var(--solid-4);
+  --color-rule: var(--solid-rule);
+  --color-rule-strong: var(--solid-rule-strong);
+}
 
 /* On the glass the roles have the glass' values, so a view looks right at a side and in the well alike. */
 .on-glass {
@@ -164,6 +195,7 @@
   --color-accent-soft: color-mix(in oklab, var(--color-accent) 16%, transparent);
   --color-waiting-soft: color-mix(in oklab, var(--color-waiting) 17%, transparent);
   --color-git-added: var(--color-ok);
+  --color-over: color-mix(in oklab, var(--color-paper-deep) 30%, transparent);
   /* A changed line's band stays light, so its syntax colours stay readable; its
      changed words and the bar beside it carry the colour. */
   --color-diff-add: color-mix(in oklab, var(--color-ok) 8%, transparent);

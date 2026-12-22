@@ -1,10 +1,8 @@
 import { describe, expect, test, vi } from "vitest";
-import { placeOf, sheetsOf, WindowFrame, type FrameState, type Picture } from "./frame";
+import { placeIn, WindowFrame, type FrameState, type Picture } from "./frame";
 
 const state = (n: number, more: Partial<FrameState> = {}): FrameState => ({ n, own: true, round: true, maximized: false, ...more });
-const left = { x: 0, y: 0, width: 1920, height: 1080 };
-const right = { x: 1920, y: -120, width: 2560, height: 1440 };
-const picture = (fit: Picture["fit"]): Picture => ({ dark: "/glass/1/dark.jpg", light: "/glass/1/light.jpg", width: 800, height: 600, fit });
+const picture = (n: number): Picture => ({ dark: `/glass/${n}/dark`, light: `/glass/${n}/light`, columns: 240, x: 0, y: 0, width: 1920, height: 1080 });
 
 describe("the frame's newest state", () => {
   test("a move tells only those who ask for moves, and the rest only the others", () => {
@@ -23,6 +21,23 @@ describe("the frame's newest state", () => {
     expect(f.look.round).toBe(false);
   });
 
+  test("a new picture tells only the glass", () => {
+    const f = new WindowFrame();
+    const [look, move, behind] = [vi.fn(), vi.fn(), vi.fn()];
+    f.onLook(look);
+    f.onMove(move);
+    const stop = f.onBehind(behind);
+    f.take(state(1, { picture: picture(1) }));
+    f.take(state(2, { picture: picture(1) }));
+    f.take(state(3, { picture: picture(2) }));
+    expect(behind.mock.calls.length).toBe(2);
+    expect(f.behind?.dark).toBe("/glass/2/dark");
+    expect([look.mock.calls.length, move.mock.calls.length]).toEqual([1, 0]); // the first look: the frame is the page's own
+    stop();
+    f.take(state(4, { picture: picture(3) }));
+    expect(behind.mock.calls.length).toBe(2);
+  });
+
   test("the answer to the first question changes nothing when a newer state came before it", () => {
     const f = new WindowFrame();
     f.take(state(5, { at: { x: 50, y: 50 } }));
@@ -39,21 +54,16 @@ describe("the frame's newest state", () => {
   });
 });
 
-describe("the sheets of the glass", () => {
-  test("each monitor has the picture for itself, and one that spans has it once", () => {
-    expect(sheetsOf([left, right], picture("cover")).map((s) => [s.x, s.width, s.size])).toEqual([[0, 1920, "cover"], [1920, 2560, "cover"]]);
-    expect(sheetsOf([left, right], picture("span"))).toEqual([{ x: 0, y: -120, width: 4480, height: 1440, size: "cover", position: "center", repeat: "no-repeat" }]);
-    expect(sheetsOf([], picture("span"))).toEqual([]);
+describe("where the glass lies", () => {
+  const desktop = { x: -1280, y: 0, width: 3200, height: 1080 };
+  const page = { width: 1400, height: 900 };
+
+  test("the page is a part of the desktop that the glass shows", () => {
+    expect(placeIn(desktop, { x: 100, y: 40 }, page)).toEqual({ x: 1380, y: 40 });
+    expect(placeIn(desktop, { x: -1300, y: -5 }, page)).toEqual({ x: -20, y: -5 });
   });
 
-  test("a desktop that does not scale its picture gives its own size", () => {
-    expect(sheetsOf([left], picture("center"))[0]).toMatchObject({ size: "800px 600px", position: "center", repeat: "no-repeat" });
-    expect(sheetsOf([left], picture("tile"))[0]).toMatchObject({ size: "800px 600px", position: "0 0", repeat: "repeat" });
-  });
-
-  test("a window that does not know its place lies in the middle of the first monitor", () => {
-    expect(placeOf(null, [right, left], { width: 1400, height: 900 })).toEqual({ x: 2500, y: 150 });
-    expect(placeOf({ x: 3, y: 4 }, [left], { width: 1400, height: 900 })).toEqual({ x: 3, y: 4 });
-    expect(placeOf(null, [], { width: 1400, height: 900 })).toEqual({ x: 0, y: 0 });
+  test("a window that does not know its place takes the middle", () => {
+    expect(placeIn({ x: 0, y: 0, width: 1920, height: 1080 }, null, page)).toEqual({ x: 260, y: 90 });
   });
 });

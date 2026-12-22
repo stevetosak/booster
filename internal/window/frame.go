@@ -10,11 +10,14 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/stevetosak/booster/internal/glass"
 )
 
 // frameEvent tells the page that something of the frame changed; its data is a
@@ -37,9 +40,8 @@ type frameState struct {
 	Round     bool `json:"round"`
 	Maximized bool `json:"maximized"`
 	// At is where the page begins on the desktop, in px; nil where the system tells no window.
-	At       *point `json:"at,omitempty"`
-	Monitors []box  `json:"monitors,omitempty"`
-	// Picture is the glass; nil where booster can read no desktop picture.
+	At *point `json:"at,omitempty"`
+	// Picture is the glass; nil until there is one.
 	Picture *picture `json:"picture,omitempty"`
 	// Plain is the desktop's own colour, for what no picture covers.
 	Plain *plain `json:"plain,omitempty"`
@@ -62,16 +64,14 @@ type box struct {
 	Height int `json:"height"`
 }
 
-// picture is the desktop's picture as glass, for each ground a theme can have.
+// picture is what lies behind the window as glass: the paths of its px for each
+// ground a theme can have, how many px a row has, and the part of the desktop
+// that they show.
 type picture struct {
-	Dark  string `json:"dark"`
-	Light string `json:"light"`
-	// Width and Height are the size of the picture itself, which the desktop
-	// needs where it shows it unscaled.
-	Width  int `json:"width"`
-	Height int `json:"height"`
-	// Fit is how the desktop lays it: "cover", "contain", "stretch", "center", "tile" or "span".
-	Fit string `json:"fit"`
+	Dark    string `json:"dark"`
+	Light   string `json:"light"`
+	Columns int    `json:"columns"`
+	box
 }
 
 type plain struct {
@@ -86,7 +86,8 @@ type frame struct {
 
 	mu      sync.Mutex
 	state   frameState
-	glass   map[string][]byte // the JPEGs of state.Picture, by their path
+	glass   *glass.Glass // of state.Picture
+	count   int          // the pictures so far: each has paths of its own
 	changed chan struct{}
 }
 
@@ -109,12 +110,14 @@ func (f *frame) change(edit func(*frameState)) {
 	}
 }
 
-// show takes a new picture, whose JPEGs it serves from now on, or none.
-func (f *frame) show(p *picture, jpegs map[string][]byte) {
-	f.mu.Lock()
-	f.glass = jpegs
-	f.mu.Unlock()
-	f.change(func(s *frameState) { s.Picture = p })
+// show takes a new piece of glass, which shows a part of the desktop.
+func (f *frame) show(g *glass.Glass, of box) {
+	f.change(func(s *frameState) {
+		f.glass = g
+		f.count++
+		at := fmt.Sprintf("/glass/%d/", f.count)
+		s.Picture = &picture{Dark: at + "dark", Light: at + "light", Columns: g.Columns(), box: of}
+	})
 }
 
 // send gives each change to the page, the newest state at each time.
@@ -138,19 +141,21 @@ func (f *frame) serveState(w http.ResponseWriter, _ *http.Request) {
 	_ = json.NewEncoder(w).Encode(s)
 }
 
-// serveGlass serves the JPEGs of the picture that shows. Each picture has
-// paths of its own, so the page may keep what it got.
+// serveGlass serves the px of the picture that shows, on the ground that the
+// path ends with. An older path gives the newest one too: the page asks for
+// that one next. Only here a ground is made, so none is for a page that nobody sees.
 func (f *frame) serveGlass(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
-	b, ok := f.glass[r.URL.Path]
+	made := f.glass
 	f.mu.Unlock()
-	if !ok {
+	on := map[string]*glass.Ground{"dark": glass.Dark, "light": glass.Light}[path.Base(r.URL.Path)]
+	if made == nil || on == nil {
 		http.NotFound(w, r)
 		return
 	}
-	w.Header().Set("Cache-Control", "max-age=31536000, immutable")
-	w.Header().Set("Content-Type", "image/jpeg")
-	_, _ = w.Write(b)
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/octet-stream")
+	_, _ = w.Write(made.On(on))
 }
 
 // buttonsOf reads GNOME's button-layout: "close,minimize:maximize" has two
@@ -182,9 +187,9 @@ func doubleClickOf(action string) string {
 	}
 }
 
-// fitOf reads GNOME's picture-options; "" is no picture.
-func fitOf(options string) string {
-	return map[string]string{"zoom": "cover", "scaled": "contain", "stretched": "stretch", "centered": "center", "wallpaper": "tile", "spanned": "span"}[options]
+// fitOf reads GNOME's picture-options.
+func fitOf(options string) glass.Fit {
+	return map[string]glass.Fit{"zoom": glass.Cover, "scaled": glass.Contain, "stretched": glass.Stretch, "centered": glass.Center, "wallpaper": glass.Tile, "spanned": glass.Span}[options]
 }
 
 // pictureFile is the file of a desktop's picture-uri. A slideshow, which is an

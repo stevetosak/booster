@@ -104,8 +104,11 @@ func TestTheBaseHasTheValuesOfTokensCSS(t *testing.T) {
 			t.Errorf("--%s-%s: tokens.css %q, %s %q", m[1], name, value, Base, want)
 		}
 	}
-	if want := len(th.Colors) + len(th.Glass) + len(th.Syntax); seen != want {
+	if want := len(th.Colors) + len(th.Glass) - 1 + len(th.Syntax); seen != want { // the well follows from paper-deep
 		t.Errorf("tokens.css has %d colours, %s %d", seen, Base, want)
+	}
+	if well := strings.ReplaceAll(th.Glass["well"], th.Colors["paper-deep"], "var(--color-paper-deep)"); !strings.Contains(string(css), "--glass-well: "+well+";") {
+		t.Errorf("tokens.css has another well than %s", well)
 	}
 }
 
@@ -130,6 +133,9 @@ func TestAnOwnThemeChangesItsFromAndTheTerminalFollowsTheRoles(t *testing.T) {
 	}
 	if th.Glass["ink"] != "#eeeeee" || th.Glass["tint"] != plum.Glass["tint"] || th.Ground != "dark" {
 		t.Errorf("glass: ink %s, tint %s (plum %s), ground %s", th.Glass["ink"], th.Glass["tint"], plum.Glass["tint"], th.Ground)
+	}
+	if want := "color-mix(in oklab, " + plum.Colors["paper-deep"] + " 40%, transparent)"; th.Glass["well"] != want {
+		t.Errorf("the well is %s, want %s", th.Glass["well"], want)
 	}
 	if th.Terminal["red"] != "#ff0000" || th.Terminal["blue"] != "#0000ff" {
 		t.Errorf("terminal: red %s (follows stop), blue %s (named)", th.Terminal["red"], th.Terminal["blue"])

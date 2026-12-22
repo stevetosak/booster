@@ -16,6 +16,9 @@ void frame_reveal(void *window, int visible);
 // page in the middle of its screen when x is negative.
 void frame_place(void *window, int x, int y);
 
+// frame_id is the window's number on an X11 desktop, 0 on another one.
+unsigned long frame_id(void *window);
+
 // frame_menu opens the window manager's menu for the window at the pointer.
 void frame_menu(void *window);
 
@@ -28,8 +31,10 @@ char *frame_setting(const char *schema, const char *key);
 void frame_watch(const char **schemas, int count);
 
 // frame_monitors writes x, y, width and height of each monitor to out, which
-// has room for most of them, and answers how many there are.
-int frame_monitors(int *out, int most);
+// has room for most of them, and answers how many there are. A window on Wayland
+// knows no place of its own, so it gets the first one only. density is how many
+// px of the screen one of these has, each way.
+int frame_monitors(int *out, int most, int *density);
 
 typedef struct {
 	void *pixbuf; // NULL when the file is no picture that can be read
