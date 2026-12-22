@@ -8,10 +8,10 @@
   const root = document.documentElement;
   const asked = new URLSearchParams(location.search);
 
-  const SCHEMES = [["smoke", "Smoke", "linear-gradient(135deg, #8b9096, #2b2e33)"], ["agent", "Agent light", "conic-gradient(from 210deg, #6ea8ff, #b794ff, #f08bd0, #ff9d76, #b2d65e, #4fd1b5, #6ea8ff)"], ["deep", "Deep water", "linear-gradient(135deg, #37b9d6, #1b2b66)"], ["plum", "Plum", "linear-gradient(135deg, #d56bc4, #43247d)"], ["ember", "Ember", "linear-gradient(135deg, #f39a6b, #5c2233)"], ["frost", "Frost", "linear-gradient(135deg, #ffffff, #bcd2ea)"]];
+  const SCHEMES = [["deep", "Deep water", "linear-gradient(135deg, #37b9d6, #1b2b66)"], ["agent", "Agent light", "conic-gradient(from 210deg, #6ea8ff, #b794ff, #f08bd0, #ff9d76, #b2d65e, #4fd1b5, #6ea8ff)"], ["smoke", "Smoke", "linear-gradient(135deg, #8b9096, #2b2e33)"], ["plum", "Plum", "linear-gradient(135deg, #d56bc4, #43247d)"], ["ember", "Ember", "linear-gradient(135deg, #f39a6b, #5c2233)"], ["frost", "Frost", "linear-gradient(135deg, #ffffff, #bcd2ea)"]];
   const DESKS = ["hills", "sand", "night", "silk"];
   const HUES = [257, 45, 178, 300, 124, 345];
-  const look = { scheme: "agent", desk: "hills", system: /Mac/.test(navigator.platform) ? "mac" : "linux", x: 0, y: 0 };
+  const look = { scheme: "deep", desk: "hills", system: /Mac/.test(navigator.platform) ? "mac" : "linux", x: 0, y: 0 };
   const back = h("i", { class: "back" });
   const glass = h("div", { class: "glass" }, back, h("i", { class: "tone" }), h("i", { class: "grain" }));
   const layBack = () => {
