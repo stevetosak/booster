@@ -97,8 +97,8 @@ bin/booster card list               # the Operator's notes as cards, for agents:
 bin/booster overview                # every Project's Tasks, Plans and deferred items, and the kalfa Agents; -refresh, -json; `booster board`, its name from before, does the same
 ```
 
-The window is a pane of glass with a dark sheet, the well, in it: what leads
-somewhere lies on the glass, and what is read lies in the well. The island, the
+The window is a pane of glass with a sheet of smoked glass, the well, in it: what
+leads somewhere lies on the glass, and what is read lies in the well. The island, the
 black pill at the top, names the place and the session on the screen, with its
 state; its tip has the branch, the folder and how many agents work, and a click
 on it changes the Project. The amber bead beside it counts the agents that wait,
@@ -110,9 +110,11 @@ button moves the view to another slot, and a right click has the slots in a menu
 On Linux the page draws the frame of the window. A drag of the strip at the top
 moves it, a double click and a right click there do what the desktop has for a
 title bar, and the buttons at its end are those that GNOME's settings name. The
-glass is made from GNOME's desktop picture and shows what lies behind the window
-as it moves; on Wayland, which tells no window its place, the picture stands
-still. On another desktop, and until its own glass is built on macOS, it has a
+glass shows GNOME's desktop picture and, on X11, the windows behind booster's,
+blurred until no word of them can be read; the picture of them stays in memory. A
+window that fills its screen shows the desktop picture alone. So does one on
+Wayland, which tells no window its place, and there it stands still. On another
+desktop, and until its own glass is built on macOS, it has a
 plain ground. A screen that draws no window with see-through parts keeps the
 system's frame.
 
@@ -1233,7 +1235,8 @@ no Agent, `GET /api/past/<id>` one of them with how its Task was closed, and `GE
 | `internal/oneline` | One printable line of a text from outside |
 | `internal/settings` | The settings file: its schema, which Settings draws, a change of one key, and the hand edits |
 | `internal/theme` | The themes: the six that ship and the files of the themes folder, each colour resolved |
-| `internal/glass` | The desktop picture as glass: blurred, its lightness held in a band on which a theme's words can be read |
+| `internal/behind` | The windows below booster's on an X11 desktop, as one small picture; it speaks X's own protocol through `jezek/xgb` |
+| `internal/glass` | The desktop's picture and the windows on it as glass: blurred, its lightness held in a band on which a theme's words can be read |
 | `internal/oklab` | Colours in OKLab, for the glass and the check of the themes' contrast |
 | `internal/session` | `session.Backend`, what the core needs from a session host |
 | `internal/session/ptyhost` | The PTY session host: each program on its own PTY, its output fed to an emulator (`charmbracelet/x/vt`) so a window that attaches later gets the screen; the saved session list, the resume after a core restart, the restart of every agent's session on a new harness and the main sessions that are to start again; the prompts that wait for an agent's next turn |

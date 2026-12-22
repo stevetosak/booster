@@ -1474,16 +1474,18 @@ read, and a black pill at the top that says where the window is and becomes
 what it has to ask. The Operator chose it from three directions and then saw it
 in six colour schemes (2026-12-22). The mockup
 [`design/mockup/whole-ui.html`](../design/mockup/whole-ui.html) is the reference
-for its measures, its colours and its motion, and
-[plan.md](plan.md#11-the-island) says how far the build is. The look is
+for its measures, its colours and its motion, though not for the well, which is
+solid there, and [plan.md](plan.md#11-the-island) says how far the build is. The look is
 booster's own and takes nothing from the Operator's home page, so the tosak
 theme of decision 29, with its magenta and its one dark ground, ends with it.
 
 What leads somewhere lies on the **glass**: the Agents tree and the other views
 at the left, Activity and its neighbours at the right, and the buttons of them
-all. What is read for long lies in the **well**, the sheet in the middle, which
-is solid, so no desktop picture ever stands behind a line of code. There is no
-title bar, no top bar and no status bar. What these said went to where it is
+all. What is read for long lies in the **well**, the sheet in the middle. It is
+smoked glass, darker and calmer than the rest: the first well was solid, and with
+so large a part of it closed, the window did not look like glass to the Operator.
+What floats over the well, such as a menu, a card or the search, is solid. There
+is no title bar, no top bar and no status bar. What these said went to where it is
 looked for: the place to the island, the cursor and the language server to the
 foot of the code, and the account's limits to two rings at the foot of the left
 side, whose tip has the numbers. A fault that lasts, such as notifications that
@@ -1508,7 +1510,8 @@ is known before a word is read; the Board, the Overview and the map belong to no
 Agent, and there it has no hue. **Smoke** has no colour of its own, **Plum** is
 violet and **Ember** warm. **Frost** is light glass for a bright room, in which
 the pages of the well are light too, while the terminal, the code and the island
-stay dark in every theme. The six took the place of tosak Dark, Dusk and
+stay dark in every theme; its well is nearly solid, since bright glass under it
+would make it grey. The six took the place of tosak Dark, Dusk and
 Contrast; a settings file or a theme that names one of those gets Deep water.
 
 A theme is a file with the colours of two grounds, since a word needs another
@@ -1516,8 +1519,8 @@ ink on light glass than in a dark well:
 
 | Part | Meaning |
 |---|---|
-| `colors` | the well, the popups and the island: `paper-deep` is the well, `paper` to `paper-4` rise from the code's ground over a popup and a hover to the selected row; then `ink` to `faint`, the rules, `edge` as the 3:1 edge of a field, the states, and git's and the review's marks |
-| `glass` | what lies on the glass: `tint` and the two lights `light-a` and `light-b` give it its colour; then its own inks, hover, chosen row, lines, accent and states |
+| `colors` | the well, the popups and the island: `paper-deep` is the ground, `paper` to `paper-4` rise from it over a popup and a hover to the selected row, and in the well they are plates of light on the glass; then `ink` to `faint`, the rules, `edge` as the 3:1 edge of a field, the states, and git's and the review's marks |
+| `glass` | what lies on the glass: `tint` and the two lights `light-a` and `light-b` give it its colour, and `well` is the smoke of the well, `paper-deep` at 40 % unless named; then its own inks, hover, chosen row, lines, accent and states |
 | `agent` | what of `glass` changes while an Agent is on the screen, each colour turned by the Agent's hue; only Agent light has it |
 | `ground` | `dark` or `light`: how bright the desktop behind the glass is held |
 | `terminal`, `syntax` | the terminal's 16 colours, which follow the roles unless named, and the editor's |
@@ -1545,27 +1548,41 @@ On macOS the window lies on the system's own material, so other windows shine
 through as well. A page that can be seen through needs a switch that WebKit does
 not document, which is no loss to an app outside Apple's store (decision 44).
 
-GNOME gives no program what lies behind it, so on Linux booster makes the glass
-from the desktop picture. It reads the picture that the desktop's settings name,
-blurs it once, and holds its lightness within a band. The band is what keeps the
-quietest text of every theme at 4.5:1 or more over any picture, black or white,
-and a test holds the themes to that. The page draws the result where the desktop
-has the picture, on each monitor, and moves it as the window moves. Only the
-picture shows, never another window. Under Wayland no program is told where its
-window is, so there the glass stands still. Where booster can read no picture,
-the tint lies on a plain ground.
+GNOME blurs nothing behind a window, so on Linux booster makes the glass itself.
+On X11 the desktop keeps each window whole, also where another one covers it, so
+booster asks the X server for the windows below its own, as one picture at an
+eighth of the size. It lays them on the desktop's picture, which it reads from
+the file that the desktop's settings name, and blurs the whole. The picture's
+light also comes through the windows on it, at 45 %, because booster lies mostly
+over another dark window, and glass that shows only darkness does not look like
+glass. A window that fills its screen or a half of it shows the desktop's picture
+alone: nobody sees what lies behind it, and so it stays calm. Under Wayland a
+program sees neither the windows of others nor its own place, so there the glass
+is the desktop's picture and stands still. Where booster can read no picture, the
+tint lies on a plain ground.
 
-On the laptop that this was built for (AMD graphics, 144 Hz, GNOME on X11) the
-glass costs nothing at rest, since nothing is drawn without a change. The
-picture costs nothing that can be measured either; the see-through window does:
-in a small trial window with ten changes a second, all programs that take part
-needed 10 % of one core, and 6 % with a solid one. In booster's own window that
-is lost in the rest: ten lines a second in the terminal take 18 to 20 % of a
-core, and took 13 to 23 % before the glass. The picture has to be a layer of its
-own for the graphics card: a window in motion then takes a quarter of a core,
-and a whole one without. A live blur (`backdrop-filter`) was measured with
-a renderer on the CPU and rejected, since it cost more than the picture and drew
-less often.
+What booster takes of another window is that small picture, blurred until no word
+of it can be read. It stays in memory, for booster's own page, and goes to no
+file and no agent.
+
+The lightness of the glass is held within a band, which keeps the quietest text
+of every theme readable over any desktop, black or white: 4.5:1 or more on the
+glass and in the well, and 4:1 on a card or a lit row. A test holds the themes to
+that. The terminal and the code lie on the same glass, with no ground of their
+own.
+
+On the laptop that this was built for (AMD graphics, 144 Hz, GNOME on X11) all
+programs that take part need 0.7 % of one core at rest, since nothing is drawn
+without a change. The glass follows what lies behind it at once after a rest, and
+more slowly the longer the change goes on, down to twice a second: a terminal
+behind that writes ten lines a second costs booster a tenth of a core, and a
+window that fills its screen nothing. Ten lines a second in booster's own
+terminal take 20 %, and took 13 to 23 % before the glass. The page draws the
+picture on a small canvas that the graphics card makes large, a layer of its own,
+so a window in motion shifts that layer and nothing is drawn again. A live blur
+(`backdrop-filter`) under the whole window cost more than the picture and drew
+less often. Only strips have one: the heads that stay while a list scrolls under
+them.
 
 The window on Linux has no frame of the system, and is still a window like any
 other. It is given an empty title bar, so GTK goes on drawing its shadow and
@@ -1596,6 +1613,12 @@ things change place with no movement.
 - **The working model**, sessions as blocks on their Agent's slab. It drew on
   the Operator's home page.
 - **Solid colour in the place of glass on Linux.**
+- **Glass from the desktop's picture alone.** Over another window it showed what
+  was not there, and the Operator saw neither glass nor a see-through window.
+- **A see-through window with no blur**, in which another window's words stand
+  behind one's own.
+- **An extension of GNOME that blurs behind windows**: one more thing to install,
+  which breaks when GNOME gets a new version.
 
 ## Settings and plugins
 
