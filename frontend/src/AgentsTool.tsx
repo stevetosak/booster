@@ -567,7 +567,7 @@ interface RepositoryWays extends OfferLineProps {
 /** A repository as a way into the code room, or to its offer when it is no Project here: by its name, or in a header by a mark. */
 function RepositoryWay({ to, inHeader = false, offers, onOpen, onOffer }: RepositoryWays & { to: TreeRepository; inHeader?: boolean }) {
   const offered = !to.project && offers.some((o) => o.key === to.key);
-  const says = to.project ? `Open ${to.project} in the code room` : offered ? `${to.key} is not here: add or clone it` : `${to.key} is not a Project in booster`;
+  const says = to.project ? `Open ${to.project} in the code room` : offered ? `${to.key} is not here: clone or add it` : `${to.key} is not a Project in booster`;
   const Mark = offered ? CloudDownload : FolderGit2;
   return (
     <button

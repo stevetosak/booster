@@ -1,6 +1,6 @@
 /** The repositories of kalfa's Agents that are no Project on this machine, as the window tells of them. No DOM, no React. */
 
-import type { Offer, OfferPlan, Reach } from "./core";
+import type { Core, Offer, OfferPlan, Reach } from "./core";
 import { shortDir } from "./model";
 import { plural } from "./overview";
 
@@ -27,8 +27,8 @@ export function offersLine(offers: readonly Offer[]): OffersLine | null {
   if (running.length > 0) return line(running[0], running.length === 1 ? `Cloning ${offerName(running[0].key)}` : `Cloning ${running.length} repositories`);
   const open = offers.filter((o) => !o.away);
   const failed = open.find((o) => o.clone?.failed);
-  if (failed) return line(failed, `${offerName(failed.key)} is not cloned`);
-  return open.length > 0 ? line(open[0], `${plural(open.length, "repository is", "repositories are")} not here`) : null;
+  if (failed) return line(failed, `${offerName(failed.key)} is not cloned: see why`);
+  return open.length > 0 ? line(open[0], `Clone or add ${plural(open.length, "missing repository", "missing repositories")}`) : null;
 }
 
 /** The offer that Switch Project names for what was typed: the first one with it in its name; with nothing typed the one of the line. */
@@ -36,7 +36,7 @@ export function offerFor(query: string, offers: readonly Offer[]): OffersLine | 
   const typed = query.trim().toLowerCase();
   if (!typed) return offersLine(offers);
   const o = offers.find((o) => offerName(o.key).includes(typed));
-  return o ? { text: `${offerName(o.key)} is not here`, key: o.key, cloning: isCloning(o) } : null;
+  return o ? { text: `Clone or add ${offerName(o.key)}`, key: o.key, cloning: isCloning(o) } : null;
 }
 
 /** What stands at the end of an offer's row: how its clone stands, else the Agents that own it, where the repository's name does not say it. */
@@ -76,3 +76,44 @@ export interface OfferEdits {
 }
 
 export const noEdits: OfferEdits = { dirs: {}, reach: {} };
+
+/** The offers that one yes can be for. */
+export const canBring = (o: Offer): boolean => !o.away && !isCloning(o);
+
+export function bringLabel(plans: readonly OfferPlan[]): string {
+  const clones = plans.filter((p) => p.way === "clone").length;
+  const adds = plans.length - clones;
+  if (adds === 0) return `Clone ${plural(clones, "repository", "repositories")}`;
+  return clones === 0 ? `Add ${plural(adds, "repository", "repositories")}` : `Clone ${clones} and add ${adds}`;
+}
+
+/** Takes each offer as its plan says, and gives why the core refused some, by key; one that is refused stops no other. */
+export async function bringAll(core: Pick<Core, "takeOffer">, plans: readonly OfferPlan[]): Promise<Record<string, string>> {
+  const refused: Record<string, string> = {};
+  for (const { key, way, dir, reach } of plans) {
+    try {
+      await core.takeOffer({ key, way, dir, reach });
+    } catch (e) {
+      refused[key] = e instanceof Error ? e.message : String(e);
+    }
+  }
+  return refused;
+}
+
+export interface OfferMore {
+  text: string;
+  failed: boolean;
+}
+
+/** The line under an offer's row: how its clone goes, why it failed, or what the yes does with one that is ticked. */
+export function offerMore(o: Offer, ticked: boolean, plan: OfferPlan | undefined, error: string | undefined, home: string): OfferMore | null {
+  if (isCloning(o)) return { text: o.clone!.progress || "Waits for the host", failed: false };
+  if (error) return { text: error, failed: true };
+  if (ticked) {
+    if (plan?.refused) return { text: plan.refused, failed: true };
+    if (!plan) return { text: "", failed: false };
+    const says = offerSays(plan, home);
+    return { text: says.into ? `${says.text} ${says.what} into ${says.into}` : `${says.text} ${says.what}`, failed: false };
+  }
+  return o.clone?.failed ? { text: o.clone.failed, failed: true } : null;
+}

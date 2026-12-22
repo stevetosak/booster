@@ -77,7 +77,7 @@ describe("the Agents tree", () => {
     const card = (agent: AgentsTree["agents"][number], of: Parameters<typeof noMain>[1]) =>
       says(renderToStaticMarkup(<TreeCard id="c" of={{ agent, none: noMain(agent, of) }} at={{} as HTMLElement} core={core} tree={tree} live={none} results={[]} home="/home/me" />)).join(" ");
     expect(card(tree.agents[0], { offered: false, starts: false })).toBe("infra Agent Main no main session runs ; a click starts one Owns infra, charts ; live systems: kluster");
-    expect(card(tree.agents[0], { offered: true, starts: false })).toContain("its repository is not here ; a click adds or clones it");
+    expect(card(tree.agents[0], { offered: true, starts: false })).toContain("its repository is not here ; a click clones or adds it");
     expect(card(tree.agents[0], { offered: false, starts: true })).toContain("Main its main session starts Owns");
     expect(card(tree.agents[1], { offered: false, starts: false })).toContain("Main no store, so no main session Owns no repository");
   });
@@ -152,12 +152,12 @@ describe("the Agents tree", () => {
     const away = agent("harbour", { repositories: [{ key: "h/o/harbour" }] });
     const offers: Offer[] = [{ key: "h/o/harbour", agents: ["harbour"] }];
     const offered = html(shown([away]), [], null, "", { offers });
-    expect(says(offered)).toContain("not here");
+    expect(says(offered)).toContain("clone or add");
     expect(offered).toMatch(/class="visually-hidden">its repository is not here</);
-    expect(offered).toMatch(/class="grepo offered"[^>]*title="h\/o\/harbour is not here: add or clone it"/);
+    expect(offered).toMatch(/class="grepo offered"[^>]*title="h\/o\/harbour is not here: clone or add it"/);
     const several = html(shown([{ ...away, repositories: [...away.repositories, { key: "h/o/pier" }] }]), [], null, "", { offers });
-    expect(several).toMatch(/class="rp offered"[^>]*title="h\/o\/harbour is not here: add or clone it"/);
-    expect(says(offered)).toContain("1 repository is not here");
+    expect(several).toMatch(/class="rp offered"[^>]*title="h\/o\/harbour is not here: clone or add it"/);
+    expect(says(offered)).toContain("Clone or add 1 missing repository");
     const none = html(shown([away]));
     expect(none).toContain("no main session runs");
     expect(none).toMatch(/class="grepo"[^>]*disabled="" title="h\/o\/harbour is not a Project in booster"/);

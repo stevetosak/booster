@@ -1,4 +1,4 @@
-import { FolderPlus, GripVertical, SquareKanban } from "lucide-react";
+import { FolderInput, FolderPlus, GripVertical, SquareKanban } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { keepFocus } from "./input";
 import { isKey, keyOf } from "./keys";
@@ -25,6 +25,7 @@ interface Props extends PlaceRowsProps, OfferLineProps {
   onMove(name: string, to: number): void;
   /** Opens Add Project. */
   onAdd(): void;
+  onImport(): void;
 }
 
 /** A press on a row that may become a drag. */
@@ -40,7 +41,7 @@ interface Press {
  * rule. A row moves by drag, or by Alt+Shift+Up and Down when it has the focus.
  * A click leaves the keys where they are.
  */
-export function Rail({ frame, groups, current, cards, place, forYou, onPlace, offers, onOffer, onSelect, onMove, onAdd }: Props) {
+export function Rail({ frame, groups, current, cards, place, forYou, onPlace, offers, onOffer, onSelect, onMove, onAdd, onImport }: Props) {
   const list = useRef<HTMLUListElement>(null);
   const press = useRef<Press | null>(null);
   /** A drag just ended: the click that follows it opens nothing. */
@@ -124,13 +125,15 @@ export function Rail({ frame, groups, current, cards, place, forYou, onPlace, of
         {groups !== null && projects.length === 0 && (
           <div className="empty-state">
             <strong>No Projects yet.</strong>
+            <span>Import adds the repositories of a folder that you tick.</span>
+            <button className="btn primary" type="button" onClick={onImport}>
+              <FolderInput />
+              Import Projects
+            </button>
             <button className="btn" type="button" onClick={onAdd}>
               <FolderPlus />
-              Add a Project
+              Add one Project
             </button>
-            <span>
-              <code>booster project import ~/Projects/Active</code> adds each repository of a folder.
-            </span>
           </div>
         )}
         {projects.length > 0 && (

@@ -4,11 +4,14 @@
  * from the same table (keyOf), so it names the key that works.
  */
 
+import type { BringingDone } from "./bringing";
 import { system, type System } from "./system";
 import type { ViewId } from "./views";
 
 export type Command =
-  | { do: "switch" | "new" | "close" | "overview" | "search" | "nextWaiting" | "copy" | "paste" | "rename" | "deliver" | "noAnswer" | "note" | "board" | "room" | "save" | "recent" | "everywhere" | "addProject" | "offers" | "resetLayout" | "settings" | "settingsFile" | "past" | "recentPast" }
+  | { do: "switch" | "new" | "close" | "overview" | "search" | "nextWaiting" | "copy" | "paste" | "rename" | "deliver" | "noAnswer" | "note" | "board" | "room" | "save" | "recent" | "everywhere" | "addProject" | "resetLayout" | "settings" | "settingsFile" | "past" | "recentPast" }
+  /** Opens a popup that brings repositories in; onDone runs once when it closes, with the Projects that came. */
+  | { do: "importProjects" | "offers"; onDone?: BringingDone }
   /** In the Shells view: opens the shell of the checkout on the screen, or sets the view to follow the session again. */
   | { do: "shell" | "followSession" }
   /** In the code room: the list of checkouts. */
@@ -81,7 +84,7 @@ const commands = {
 export type WindowKey = keyof typeof commands;
 
 /** A key that works in one place only, which takes it there (isKey), or the editor's. */
-export type PlaceKey = "submit" | "matchCase" | "words" | "regex" | "addRepository" | "moveUp" | "moveDown" | "moveLeft" | "moveRight" | "cardSession" | "undo" | "definition" | "usages" | "documentation";
+export type PlaceKey = "submit" | "matchCase" | "words" | "regex" | "addRepository" | "tick" | "moveUp" | "moveDown" | "moveLeft" | "moveRight" | "cardSession" | "undo" | "definition" | "usages" | "documentation";
 
 export type KeyName = WindowKey | PlaceKey;
 
@@ -126,6 +129,7 @@ const linux: Record<KeyName, Chords> = {
   words: ["Alt+W"],
   regex: ["Alt+X"],
   addRepository: ["Alt+A"],
+  tick: ["Alt+T"],
   moveUp: ["Alt+Shift+Up"],
   moveDown: ["Alt+Shift+Down"],
   moveLeft: ["Alt+Shift+Left"],
@@ -187,6 +191,7 @@ const macos: Record<KeyName, Chords> = {
   words: ["Cmd+Option+W"],
   regex: ["Cmd+Option+X"],
   addRepository: ["Cmd+Option+A"],
+  tick: ["Cmd+Option+T"],
   moveUp: ["Option+Shift+Up"],
   moveDown: ["Option+Shift+Down"],
   moveLeft: ["Option+Shift+Left"],
