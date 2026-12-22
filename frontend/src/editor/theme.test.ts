@@ -3,9 +3,10 @@ import css from "../theme/tokens.css?raw";
 import { cssToHex } from "./color";
 import { themeOf } from "./theme";
 
-/** The tokens as tokens.css declares them, with var() taken as the page's computed style takes it. */
+/** The tokens as tokens.css declares them on the page, with var() taken as its computed style takes it; the glass has others. */
 function tokens(): (name: string) => string {
-  const all = new Map([...css.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+  const page = css.replace(/^\.on-glass \{[^}]*\}/m, "");
+  const all = new Map([...page.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
   const read = (name: string): string => {
     return (all.get(name) ?? "").replace(/var\(--([\w-]+)\)/g, (_, ref: string) => read(ref));
   };

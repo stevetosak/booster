@@ -1,23 +1,27 @@
 /**
  * A theme on the page: its colours as the tokens of tokens.css, which every
  * style reads, so the window changes with no other code. tokens.css holds
- * tosak Dark, which the page shows before the core sends the themes.
+ * Deep water, which the page shows before the core sends the themes.
  */
 
 import type { Theme } from "../core";
+import { turned } from "./oklch";
 
 /** The theme every chain ends at, and the one in use when the settings name an unknown theme. */
-export const baseTheme = "tosak-dark";
+export const baseTheme = "deep-water";
 
-/** A theme's tokens: --color-<role> for the window's colours, --syn-<name> for the code's. */
-export function themeTokens(theme: Theme): [string, string][] {
-  return [
-    ...Object.entries(theme.colors).map(([role, value]): [string, string] => [`--color-${role}`, value]),
-    ...Object.entries(theme.syntax).map(([name, value]): [string, string] => [`--syn-${name}`, value]),
-  ];
+/**
+ * A theme's tokens: --color-<role> for the well, --glass-<role> for what lies
+ * on the glass and --syn-<name> for the code. hue is the colour of the Agent
+ * on the screen, which some themes give to the glass; null for none.
+ */
+export function themeTokens(theme: Theme, hue: number | null = null): [string, string][] {
+  const named = (prefix: string, colours: Record<string, string>) => Object.entries(colours).map(([name, value]): [string, string] => [`--${prefix}-${name}`, value]);
+  const agent = hue === null ? {} : Object.fromEntries(Object.entries(theme.agent ?? {}).map(([role, value]) => [role, turned(value, hue)]));
+  return [...named("color", theme.colors), ...named("glass", { ...theme.glass, ...agent }), ...named("syn", theme.syntax)];
 }
 
-/** The theme the settings name; tosak Dark when it is no theme or one with a fault; null before the core sent any. */
+/** The theme the settings name; Deep water when it is no theme or one with a fault; null before the core sent any. */
 export function chosenTheme(themes: readonly Theme[], id: string): Theme | null {
   return themes.find((t) => t.id === id) ?? themes.find((t) => t.id === baseTheme) ?? null;
 }
@@ -25,9 +29,11 @@ export function chosenTheme(themes: readonly Theme[], id: string): Theme | null 
 const applied = new WeakMap<HTMLElement, string[]>();
 
 /** Puts a theme's tokens on root in place of the last theme's; null leaves tokens.css's. */
-export function applyTheme(root: HTMLElement, theme: Theme | null): void {
-  for (const name of applied.get(root) ?? []) root.style.removeProperty(name);
-  const tokens = theme ? themeTokens(theme) : [];
+export function applyTheme(root: HTMLElement, theme: Theme | null, hue: number | null = null): void {
+  const tokens = theme ? themeTokens(theme, hue) : [];
+  const names = new Set(tokens.map(([name]) => name));
+  for (const name of applied.get(root) ?? []) if (!names.has(name)) root.style.removeProperty(name);
   for (const [name, value] of tokens) root.style.setProperty(name, value);
-  applied.set(root, tokens.map(([name]) => name));
+  root.dataset.ground = theme?.ground ?? "dark";
+  applied.set(root, [...names]);
 }

@@ -2,7 +2,6 @@
 .settings { flex: 1; min-height: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr); background: var(--color-paper); }
 .set-nav { display: flex; flex-direction: column; gap: var(--space-3xs); padding: var(--space-sm) var(--space-xs); background: var(--color-paper-2); border-right: var(--rule-hair) solid var(--color-rule); overflow-y: auto; }
 .set-nav .row { flex: none; }
-.set-nav .row[aria-current="true"] { box-shadow: inset 2px 0 0 var(--color-accent); }
 .set-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .set-head { display: flex; align-items: center; gap: var(--space-sm); flex: none; padding: var(--space-sm) var(--space-xl) var(--space-xs); max-width: calc(820px + 2 * var(--space-xl)); }
 .set-head .field { flex: 1; min-width: 120px; margin: 0; }
@@ -48,20 +47,24 @@
 .val-field .unit { flex: none; color: var(--color-muted); font-size: var(--text-xs); }
 .make-theme { display: flex; align-items: center; gap: var(--space-xs); }
 
-/* A theme's card is a small window in its own colours. */
+/* A theme's card is a small window: its glass over a desktop, its well, and the island over both. */
 .theme-cards { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
 .theme-card { position: relative; }
-.theme-card > button:first-child { display: flex; flex-direction: column; gap: var(--space-3xs); width: 188px; padding: var(--space-xs); border-radius: var(--radius-pop); box-shadow: inset 0 0 0 1px var(--color-rule-strong); color: var(--color-ink-2); }
+.theme-card > button:first-child { display: flex; flex-direction: column; gap: var(--space-3xs); width: 188px; padding: var(--space-xs) var(--space-xs) var(--space-sm); border-radius: var(--radius-pop); color: var(--color-ink-2); transition: background-color var(--dur-micro) var(--ease-out); }
 .theme-card > button:first-child:hover { background: var(--color-paper-2); }
 .theme-card > button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--color-accent); color: var(--color-ink); }
-.theme-card .sw { display: grid; grid-template-columns: 14px 44px 1fr; grid-template-rows: 10px 1fr; height: 76px; margin-bottom: var(--space-2xs); border-radius: 6px; overflow: hidden; }
-.theme-card .sw > i { display: block; }
-.theme-card .sw .bar { grid-column: 1 / -1; }
-.theme-card .sw .page { display: flex; flex-direction: column; gap: 8px; padding: 10px 8px; }
-.theme-card .sw b { display: block; width: 60%; height: 4px; border-radius: 2px; }
-.theme-card .sw b:first-child { width: 40%; }
-.theme-card .sw b:last-child { width: 30%; }
-.theme-card .ds { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.theme-card .sw { position: relative; isolation: isolate; display: grid; grid-template-columns: 52px 1fr; height: 104px; margin-bottom: var(--space-xs); padding: 18px 6px 6px 0; border-radius: 10px; overflow: hidden; }
+.theme-card .sw.dark { background: linear-gradient(200deg, oklch(0.4 0.03 230), oklch(0.17 0.03 270)); }
+.theme-card .sw.light { background: linear-gradient(200deg, oklch(0.97 0.01 230), oklch(0.85 0.02 260)); }
+.theme-card .sw i, .theme-card .sw b { display: block; }
+.theme-card .sw .tone { position: absolute; z-index: -1; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16); }
+.theme-card .sw .pill { position: absolute; top: 5px; left: 50%; width: 46px; height: 9px; margin-left: -23px; border: solid #050608; border-width: 3px 34px 3px 6px; border-radius: 5px; }
+.theme-card .sw :is(.rows, .page) { display: flex; flex-direction: column; gap: 7px; padding: 9px 8px; }
+.theme-card .sw .page { border-radius: 7px; }
+.theme-card .sw b { width: 78%; height: 3px; border-radius: 2px; }
+.theme-card .sw b:nth-child(2) { width: 56%; }
+.theme-card .sw b:last-child { width: 34%; }
+.theme-card .ds { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-muted); font-size: var(--text-xs); }
 .theme-card .edit { position: absolute; right: var(--space-2xs); bottom: var(--space-2xs); }
 
 /* Each view, with the slot it is in. */

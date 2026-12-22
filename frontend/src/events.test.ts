@@ -174,7 +174,7 @@ test("the themes reach the window with the faults of the files", () => {
   new Events(new Core({ base: "http://127.0.0.1:1", token: "t" }, async () => ({ base: "", token: "" })), { ...h, themes: (s) => got.push(s) });
   last().open();
   const state: ThemesState = {
-    themes: [{ id: "tosak-dark", name: "tosak Dark", own: false, colors: { accent: "#f0f" }, terminal: { red: "#f00" }, syntax: { string: "#0f0" } }],
+    themes: [{ id: "deep-water", name: "Deep water", own: false, ground: "dark", colors: { accent: "#f0f" }, glass: { ink: "#fff" }, terminal: { red: "#f00" }, syntax: { string: "#0f0" } }],
     faults: [{ file: "mine.json", fault: "line 1, column 2" }],
   };
   last().onmessage?.({ data: JSON.stringify({ type: "themes", ...state }) });

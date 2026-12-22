@@ -1,0 +1,31 @@
+{
+  "name": "Plum",
+  "colors": {
+    "paper-deep": "oklch(0.165 0.03 310)",
+    "paper": "oklch(0.18 0.03 310)",
+    "paper-2": "oklch(0.235 0.039 310)",
+    "paper-3": "oklch(0.29 0.045 310)",
+    "paper-4": "oklch(0.345 0.051 310)",
+    "ink": "oklch(0.97 0.006 310)",
+    "ink-2": "oklch(0.87 0.01 310)",
+    "muted": "oklch(0.75 0.02 310)",
+    "faint": "oklch(0.66 0.022 310)",
+    "rule": "oklch(0.33 0.039 310)",
+    "rule-strong": "oklch(0.43 0.045 310)",
+    "edge": "oklch(0.55 0.045 310)",
+    "accent": "oklch(0.85 0.1 308)",
+    "accent-ink": "oklch(0.19 0.05 308)",
+    "focus": "oklch(0.85 0.1 308)",
+    "idle": "oklch(0.62 0.025 310)"
+  },
+  "glass": {
+    "tint": "oklch(0.255 0.105 312 / 0.66)",
+    "light-a": "oklch(0.62 0.19 335 / 0.28)",
+    "light-b": "oklch(0.52 0.2 285 / 0.32)",
+    "accent": "oklch(0.85 0.1 308)",
+    "accent-ink": "oklch(0.19 0.05 308)"
+  },
+  "syntax": {
+    "comment": "oklch(0.66 0.025 310)"
+  }
+}

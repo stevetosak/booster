@@ -5,7 +5,7 @@ import { colourOf, markColours, marksOf } from "./marks";
 import { project } from "./fixtures";
 
 /** The themes that ship, as their files name their colours. */
-const presets = Object.entries(import.meta.glob<{ colors: Record<string, string> }>("../../internal/theme/presets/*.json", { import: "default", eager: true }));
+const presets = Object.entries(import.meta.glob<{ colors?: Record<string, string> }>("../../internal/theme/presets/*.json", { import: "default", eager: true }));
 
 /** WCAG's contrast of two colours. */
 function contrast(a: string, b: string): number {
@@ -25,10 +25,10 @@ describe("the colours of the marks", () => {
 
   test("no two grounds are the same", () => expect(new Set(markColours.map((c) => cssToHex(c.ground))).size).toBe(markColours.length));
 
-  test("each ground is darker than the colours of the states, the current place and the focus, with another hue, in every preset", () => {
-    expect(presets).toHaveLength(3);
-    for (const [file, { colors }] of presets) {
-      for (const role of ["working", "waiting", "accent", "focus"].filter((r) => r in colors)) {
+  test("each ground is darker than the colours of the states, with another hue, in every preset", () => {
+    expect(presets).toHaveLength(6);
+    for (const [file, { colors = {} }] of presets) {
+      for (const role of ["working", "waiting"].filter((r) => r in colors)) {
         const [light, , hue] = partsOf(colors[role]);
         for (const { ground } of markColours) {
           const [l, , h] = partsOf(ground);

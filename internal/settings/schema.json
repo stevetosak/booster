@@ -10,10 +10,10 @@
     },
     "theme": {
       "title": "Theme",
-      "description": "The colours of the window, the terminals and the editor: a preset (tosak-dark, tosak-dusk, tosak-contrast) or a theme of your own, a file in the themes folder beside this file, named without .json.",
+      "description": "The colours of the window, the terminals and the editor: one that ships (deep-water, agent-light, smoke, plum, ember, frost) or a theme of your own, a file in the themes folder beside this file, named without .json.",
       "type": "string",
       "minLength": 1,
-      "default": "tosak-dark",
+      "default": "deep-water",
       "x-group": "Appearance",
       "x-control": "theme"
     },

@@ -3,7 +3,7 @@ import { pageSettings } from "./pageSettings";
 
 test("the page's settings are the schema's defaults until the settings name them", () => {
   expect(pageSettings({})).toEqual({
-    theme: "tosak-dark",
+    theme: "deep-water",
     sessionKind: "claude",
     writtenOrder: false,
     autosave: true,

@@ -1,0 +1,75 @@
+/* The strip along the top of the window. Its free parts drag the window. */
+.window-strip {
+  grid-column: 1 / -1; display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; min-width: 0;
+  --wails-draggable: drag;
+}
+.window-strip button { --wails-draggable: no-drag; }
+.window-strip > .start { display: flex; align-items: center; gap: var(--space-sm); padding-left: 19px; color: var(--color-ink); }
+.window-strip > .end { display: flex; align-items: center; justify-content: flex-end; gap: 2px; padding: 0 var(--space-sm) 0 56px; color: var(--color-ink); } /* the bead has its place before the buttons */
+.window-strip .gap { width: 1px; height: 18px; margin-inline: 6px; background: var(--color-rule); }
+
+/* booster's mark: the island and its bead, which is lit while an agent waits. */
+.window-strip .home { display: flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 650; letter-spacing: -0.015em; }
+.window-strip .home svg { width: 20px; height: 22px; }
+.window-strip .home rect { fill: var(--color-ink); }
+.window-strip .home circle { fill: var(--color-faint); transition: fill 420ms; }
+.window-strip .home.asks circle { fill: var(--color-waiting); }
+
+/* A button on the glass: of a view, or of the window's places. */
+.glass-key {
+  position: relative; display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 10px; color: var(--color-muted);
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+.glass-key:hover { background: var(--color-paper-3); color: var(--color-ink); }
+.glass-key:active, .glass-key[aria-pressed="true"] { background: var(--color-paper-4); color: var(--color-ink); }
+.glass-key .badge {
+  position: absolute; right: -2px; top: -1px; min-width: 15px; height: 15px; padding-inline: 3px; border-radius: var(--radius-pill); background: var(--color-ink-2);
+  color: oklch(0.2 0.02 250); font-size: 0.625rem; font-weight: 650; line-height: 15px; text-align: center; font-variant-numeric: tabular-nums;
+}
+:root[data-ground="light"] .on-glass .glass-key .badge { color: white; }
+
+/* The window's own buttons, where the page draws the frame. */
+.window-keys { display: flex; gap: 3px; }
+.window-strip > .end > .window-keys { margin-left: 10px; }
+.window-strip > .start > .window-keys { margin-left: -6px; }
+.window-keys button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--color-muted); transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+.window-keys button:hover { background: var(--color-paper-3); color: var(--color-ink); }
+.window-keys button:active { background: var(--color-paper-4); }
+.window-keys svg.lucide { width: 14px; height: 14px; }
+.window-keys .maximize svg.lucide { width: 12px; height: 12px; }
+
+/* The island is black in every theme, so it is no part of the glass. In a narrow window its title gives way before its name. */
+.island-place { position: relative; display: flex; justify-content: center; min-width: 0; }
+.island {
+  display: flex; align-items: center; gap: var(--space-sm); min-width: 0; height: 36px; padding: 0 16px 0 15px; border-radius: 18px; background: #050608; color: var(--color-ink); white-space: nowrap;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.09), 0 10px 34px rgb(0 0 0 / 0.38);
+}
+.island:has(.room-switch) { padding-right: 4px; }
+.island .who { display: flex; align-items: center; gap: 9px; min-width: 0; height: 36px; border-radius: 12px; overflow: hidden; }
+.island .who > * { flex: none; }
+.island .who strong { max-width: 200px; overflow: hidden; text-overflow: ellipsis; font-weight: 640; }
+.island .who .what { flex: 0 1 auto; min-width: 0; max-width: 230px; overflow: hidden; text-overflow: ellipsis; color: var(--color-muted); transition: color var(--dur-micro) var(--ease-out); }
+.island button.who:hover .what { color: var(--color-ink-2); }
+.island .who .lost { color: var(--color-stop); }
+.island .who .lost + strong { color: var(--color-stop); }
+
+/* The agent and its code: the plate lies under the one on the screen. */
+.room-switch { position: relative; display: flex; flex: none; height: 28px; border-radius: 14px; background: rgb(255 255 255 / 0.1); }
+.room-switch::before { content: ""; position: absolute; left: 0; top: 0; width: 36px; height: 28px; border-radius: 14px; background: rgb(255 255 255 / 0.22); transition: transform 420ms var(--ease-spring); }
+.room-switch[data-room="code"]::before { transform: translateX(36px); }
+.room-switch button { position: relative; display: grid; place-items: center; width: 36px; height: 28px; border-radius: 14px; color: var(--color-muted); transition: color 160ms; }
+.room-switch button:is(:hover, [aria-pressed="true"]) { color: var(--color-ink); }
+.room-switch svg.lucide { width: 15px; height: 15px; }
+
+/* How many agents wait. */
+.bead {
+  position: absolute; left: calc(100% + 8px); top: 0; min-width: 36px; height: 36px; padding-inline: 8px; border-radius: 18px; background: var(--color-waiting); color: var(--color-waiting-ink);
+  font-size: 14px; font-weight: 700; line-height: 36px; text-align: center; font-variant-numeric: tabular-nums; box-shadow: 0 6px 20px rgb(0 0 0 / 0.3); animation: bead-comes 520ms var(--ease-spring);
+}
+.bead:hover { filter: brightness(1.08); }
+@keyframes bead-comes { from { transform: translateX(-26px) scale(0.2); } }
+
+/* A desktop window that is narrow keeps every button and drops words. */
+@media (max-width: 68rem) {
+  .window-strip .home > span { display: none; }
+}

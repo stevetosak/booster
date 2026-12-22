@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "booster theme",
-  "description": "A theme names only what it changes; the rest comes from the theme that \"from\" names. Each colour keeps its meaning in every theme: amber is waiting, the cool hue is working.",
+  "description": "A theme names only what it changes; the rest comes from the theme that \"from\" names. It has the colours of two grounds: the dark well for what is read, and the glass round it. Each colour keeps its meaning in every theme: amber is waiting, the cool blue is working.",
   "type": "object",
   "properties": {
     "$schema": {
@@ -14,25 +14,33 @@
       "minLength": 1
     },
     "from": {
-      "description": "The theme this one changes: a preset (tosak-dark, tosak-dusk, tosak-contrast) or another of your themes, by its file's name without .json. tosak-dark when not named.",
+      "description": "The theme this one changes: one that ships (deep-water, agent-light, smoke, plum, ember, frost) or another of your themes, by its file's name without .json. deep-water when not named.",
       "type": "string",
       "minLength": 1
     },
+    "ground": {
+      "description": "How bright booster holds the desktop behind the glass on Linux: dark for light words on it, light for dark ones.",
+      "type": "string",
+      "enum": [
+        "dark",
+        "light"
+      ]
+    },
     "colors": {
-      "description": "The window's colours, by their role.",
+      "description": "The well, the popups and the island, by the role of each colour.",
       "type": "object",
       "properties": {
         "paper-deep": {
           "$ref": "#/$defs/color",
-          "description": "The agents' room and the Overview, one step darker than the code room."
+          "description": "The well: the terminals and the pages."
         },
         "paper": {
           "$ref": "#/$defs/color",
-          "description": "The code room and the editor's ground."
+          "description": "The code and the editor's ground."
         },
         "paper-2": {
           "$ref": "#/$defs/color",
-          "description": "Raised surfaces: the side panels, the bars, a popup."
+          "description": "Raised surfaces: a popup, a dialog, a bar."
         },
         "paper-3": {
           "$ref": "#/$defs/color",
@@ -125,8 +133,130 @@
       },
       "additionalProperties": false
     },
+    "glass": {
+      "description": "What lies on the glass round the well: the views at the sides, their buttons and the window's.",
+      "type": "object",
+      "properties": {
+        "tint": {
+          "$ref": "#/$defs/color",
+          "description": "The colour over the desktop; its alpha says how little of the desktop shows."
+        },
+        "light-a": {
+          "$ref": "#/$defs/color",
+          "description": "The light from the top left."
+        },
+        "light-b": {
+          "$ref": "#/$defs/color",
+          "description": "The light from the bottom right."
+        },
+        "ink": {
+          "$ref": "#/$defs/color",
+          "description": "The main text."
+        },
+        "ink-2": {
+          "$ref": "#/$defs/color",
+          "description": "Second text."
+        },
+        "muted": {
+          "$ref": "#/$defs/color",
+          "description": "Quiet text."
+        },
+        "faint": {
+          "$ref": "#/$defs/color",
+          "description": "Hints."
+        },
+        "hover": {
+          "$ref": "#/$defs/color",
+          "description": "A row under the pointer."
+        },
+        "on": {
+          "$ref": "#/$defs/color",
+          "description": "The chosen row, and a button that is pressed."
+        },
+        "line": {
+          "$ref": "#/$defs/color",
+          "description": "Dividers, and the line of the Agents tree."
+        },
+        "edge": {
+          "$ref": "#/$defs/color",
+          "description": "The edge of a field: 3:1 against the glass."
+        },
+        "card": {
+          "$ref": "#/$defs/color",
+          "description": "A card."
+        },
+        "sink": {
+          "$ref": "#/$defs/color",
+          "description": "A field, and a quote."
+        },
+        "accent": {
+          "$ref": "#/$defs/color",
+          "description": "The current place, the focus and a primary action."
+        },
+        "accent-ink": {
+          "$ref": "#/$defs/color",
+          "description": "Text on the accent."
+        },
+        "working": {
+          "$ref": "#/$defs/color",
+          "description": "The mark of an agent that works."
+        },
+        "waiting": {
+          "$ref": "#/$defs/color",
+          "description": "The mark of an agent that waits for you."
+        },
+        "waiting-text": {
+          "$ref": "#/$defs/color",
+          "description": "Words about what waits for you, which need more contrast than the mark on a light glass."
+        },
+        "waiting-ink": {
+          "$ref": "#/$defs/color",
+          "description": "Text on the waiting colour."
+        },
+        "idle": {
+          "$ref": "#/$defs/color",
+          "description": "The mark of an idle agent."
+        },
+        "ok": {
+          "$ref": "#/$defs/color",
+          "description": "Done, and added lines."
+        },
+        "stop": {
+          "$ref": "#/$defs/color",
+          "description": "A fault, and removed lines."
+        },
+        "git-modified": {
+          "$ref": "#/$defs/color",
+          "description": "A changed file."
+        },
+        "git-untracked": {
+          "$ref": "#/$defs/color",
+          "description": "A new file that git does not track."
+        }
+      },
+      "additionalProperties": false
+    },
+    "agent": {
+      "description": "What of the glass changes while an Agent is on the screen: each hue is turned by the hue of the Agent's mark. A theme without this part looks the same for every Agent.",
+      "type": "object",
+      "properties": {
+        "tint": {
+          "$ref": "#/$defs/turned"
+        },
+        "light-a": {
+          "$ref": "#/$defs/turned"
+        },
+        "light-b": {
+          "$ref": "#/$defs/turned"
+        },
+        "accent": {
+          "$ref": "#/$defs/turned"
+        }
+      },
+      "additionalProperties": false
+    },
     "terminal": {
-      "description": "The terminal's 16 colours. A colour not named follows the roles: red is stop, green ok, yellow waiting, blue git-modified, magenta accent, cyan working.",
+      "description": "The terminal's 16 colours. A colour not named follows the roles: red is stop, green ok, yellow waiting, blue git-modified, magenta unsaved, cyan working.",
       "type": "object",
       "properties": {
         "black": {
@@ -221,6 +351,11 @@
       "type": "string",
       "pattern": "^(#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch)\\([^()]*\\))$",
       "description": "A CSS colour: #rgb, #rrggbb, rgb(), hsl(), oklch() and the like."
+    },
+    "turned": {
+      "type": "string",
+      "pattern": "^oklch\\(\\s*[0-9.]+\\s+[0-9.]+\\s+[0-9.]+(\\s*/\\s*[0-9.]+)?\\s*\\)$",
+      "description": "An oklch() colour whose hue is added to the Agent's."
     }
   }
 }

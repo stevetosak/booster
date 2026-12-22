@@ -7,6 +7,7 @@ import type { Point } from "./popup";
 import { groupOnScreen, groupsOf, isSet, matches, parseNumber, parseText, stepNumber, valueOf, valueText, type SettingDef } from "./settingDefs";
 import { viewIcons } from "./Slots";
 import { slotNames, views, type ViewId } from "./views";
+import { turned } from "./theme/oklch";
 
 interface Props {
   defs: readonly SettingDef[];
@@ -250,7 +251,7 @@ function ThemeControl({ id, place, onSet }: { id: string; place: Props; onSet(id
     <>
       <div className="ctl">
         {theme && name === null && (
-          <button className="btn sm" type="button" onClick={() => setName(`My ${theme.name.replace(/^tosak /, "")}`)}>
+          <button className="btn sm" type="button" onClick={() => setName(`My ${theme.name}`)}>
             <Palette />
             Make a theme from {theme.name}
           </button>
@@ -315,20 +316,28 @@ function ThemeControl({ id, place, onSet }: { id: string; place: Props; onSet(id
   );
 }
 
-/** A theme, drawn as a small window in its own colours; one of the Operator's has a button that opens its file. */
+/** The hues that the card of a theme shows whose glass takes the Agent's colour. */
+const cardHues = [255, 320, 48, 116, 180];
+
+/** A theme, drawn as a small window with its own glass and well; one of the Operator's has a button that opens its file. */
 function ThemeCard({ theme, chosen, onChoose, onEdit }: { theme: Theme; chosen: boolean; onChoose(): void; onEdit(): void }) {
-  const ground = (role: string) => ({ background: theme.colors[role] });
+  const { colors, glass, agent, ground } = theme;
+  const lights = agent?.["light-a"] ? `linear-gradient(90deg, ${cardHues.map((h) => turned(agent["light-a"], h)).join(", ")})` : `radial-gradient(70% 80% at 8% -6%, ${glass["light-a"]}, transparent), radial-gradient(70% 80% at 102% 104%, ${glass["light-b"]}, transparent)`;
   return (
     <div className="theme-card">
       <button type="button" aria-pressed={chosen} onClick={onChoose}>
-        <span className="sw" aria-hidden="true">
-          <i className="bar" style={ground("paper-2")} />
-          <i style={ground("paper-2")} />
-          <i style={ground("paper-deep")} />
-          <i className="page" style={ground("paper")}>
-            <b style={ground("accent")} />
-            <b style={ground("working")} />
-            <b style={ground("waiting")} />
+        <span className={`sw ${ground}`} aria-hidden="true">
+          <i className="tone" style={{ background: `${lights}, ${glass.tint}` }} />
+          <i className="pill" style={{ background: colors.accent }} />
+          <i className="rows">
+            <b style={{ background: glass["ink-2"] }} />
+            <b style={{ background: glass.accent }} />
+            <b style={{ background: glass.muted }} />
+          </i>
+          <i className="page" style={{ background: colors["paper-deep"] }}>
+            <b style={{ background: colors["ink-2"] }} />
+            <b style={{ background: colors.working }} />
+            <b style={{ background: colors.waiting }} />
           </i>
         </span>
         <span className="nm">{theme.name}</span>

@@ -1,4 +1,4 @@
-import { CircleExclamationPoint } from "lucide-react";
+import { CircleExclamationPoint, NotebookPen, Plus, Search, Settings as SettingsIcon } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { actionsAt } from "./actions";
 import { ActivityTool } from "./ActivityTool";
@@ -12,6 +12,7 @@ import { agentsIn, changesAt, firstToReview, totals } from "./changes";
 import { ChangesTool } from "./ChangesTool";
 import { useNow } from "./clock";
 import { checkoutOf, emptyCheckout, isOutside, watchedFolders, type OpenFile } from "./code";
+import { CodeFoot } from "./CodeFoot";
 import { CodeRoom, monacoEditors, type Spot } from "./codeRoom";
 import { CodeView } from "./CodeView";
 import { configPlace, settingsFile } from "./configFiles";
@@ -25,6 +26,7 @@ import { closeQuestion } from "./closing";
 import { agentToOpen, checkoutsOf, crewOf, membersOf, seatOf, startPlaces } from "./crew";
 import { Core, CoreError, readParams, type AgentChange, type AgentKind, type AskQuote, type FinishedSession, type Offer, type Project, type Session, type ThemesState, type WaitingResult } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog, SendDialog } from "./dialogs";
+import { Dock } from "./Dock";
 import { hasOpenTask, isEnded } from "./ended";
 import { EndedStrip } from "./EndedStrip";
 import { Events } from "./events";
@@ -32,17 +34,21 @@ import type { Row, SettingHit } from "./everywhere";
 import { FilesTool } from "./FilesTool";
 import { noFind, type FindState } from "./find";
 import { FindInFiles } from "./FindInFiles";
+import { WindowFrame } from "./frame";
+import { Glass } from "./Glass";
 import { keepFocus, takeKey, textHasKeys } from "./input";
+import { Island } from "./Island";
 import { Kept, keptElement } from "./Kept";
-import { commandFor, DoubleShift, leaves, windowKey, type Command } from "./keys";
+import { commandFor, DoubleShift, keyOf, leaves, windowKey, type Command } from "./keys";
 import { isOpen, layoutSetting, move as moveView, readLayout, resize, serves, slotOf, toggle, type Layout, type Sizes } from "./layout";
-import { marksOf } from "./marks";
-import { checkoutName, folders, neighbor, questionIn, reachOf, shortDir, stateCounts, tabTitle } from "./model";
+import { colourOf, marksOf } from "./marks";
+import { checkoutName, folders, neighbor, questionIn, reachOf, shortDir, stateCounts, tabTitle, workingText } from "./model";
 import { NewAgent } from "./NewAgent";
 import { NewSession } from "./NewSession";
 import { Menu, Overlay, type MenuItem, type Point } from "./popup";
 import { contextOf, isWritten, noDraft, projectFor, readDraft, type Draft } from "./newNote";
 import type { PlaceRowsProps } from "./PlaceRows";
+import { placeText } from "./placeText";
 import { wails } from "./platform";
 import { TerminalPool } from "./pool";
 import { ProjectMarks } from "./ProjectMark";
@@ -64,10 +70,11 @@ import { valueOf, valueText } from "./settingDefs";
 import { SettingsFile } from "./SettingsFile";
 import { SettingsPlace } from "./SettingsPlace";
 import { applyTheme, chosenTheme } from "./theme/apply";
+import { hueOf } from "./theme/oklch";
 import { themeEditor } from "./editor/theme";
-import { BottomPanel, PanelButtons, Side, Stripe, useSlotDrag, type FrameOf, type SlotPlace, type ViewCommands } from "./Slots";
+import { BottomPanel, Side, useSlotDrag, ViewKeys, type FrameOf, type SlotPlace, type ViewCommands } from "./Slots";
 import { SetupPage } from "./SetupPage";
-import { StatusBar } from "./StatusBar";
+import { Strip } from "./Strip";
 import { SwitchProject } from "./SwitchProject";
 import { AddProject } from "./AddProject";
 import { MakeAgent, RemoveAgent } from "./AgentDialogs";
@@ -80,22 +87,24 @@ import { RestartDialog } from "./RestartDialog";
 import { RoomBar } from "./RoomBar";
 import { agentMenu, beside, finishedMenu, sessionMenu, type SessionCommand } from "./sessionMenu";
 import { setCurrentLook, terminalTheme, type AttachedTerminal, type AttachState, type TerminalLook } from "./terminal";
-import { TopBar } from "./TopBar";
 import { PastPage, type FocusPast } from "./PastPage";
 import { PastSessionPage } from "./PastSessionPage";
 import { Transcript } from "./Transcript";
-import { liveIn, ownerOf, treeView } from "./tree";
+import { liveIn, ownerOf, projectOfAgent, treeView } from "./tree";
 import { agentsGroup, agentsSession, codePlace, boardSource, currentGroup, currentSession, escapeOf, followedPlace, groups, initial, placeIn, projectPlace, reduce, roomOf, shownSession, viewPlace, type ProjectPlace } from "./ui";
 import { useAgentsTree } from "./useAgentsTree";
 import { useBoard, type NewNote } from "./useBoard";
 import { useConfigRoom } from "./useConfigRoom";
+import { useLook } from "./useLook";
 import { useSetup } from "./useSetup";
 import { UsagesPopup } from "./UsagesPopup";
-import { slotNames, slots, viewOf, type Slot, type ViewId } from "./views";
+import { slotNames, slots, titled, viewOf, type Slot, type ViewId } from "./views";
 import { heldOf } from "./waiting";
 
 const params = readParams();
 const core = new Core(params.address, wails.locateCore);
+/** The window's frame, which a move of the window changes many times a second. */
+const frame = new WindowFrame();
 
 /** Where the page keeps the selected group, for the next window. */
 const groupKey = "booster.group";
@@ -153,11 +162,11 @@ function keysInShells(): boolean {
 }
 
 /**
- * The window: the top bar, the views in their slots on both sides and in the
- * bottom panel, and the Board, the Overview of every Project, Settings, or one of two rooms:
- * the terminal of the Agent's main session, or of the session in its place, or
- * the code of that session's checkout; the status bar below. Closing the window
- * leaves the sessions running in the core.
+ * The window: the strip with the island, the views in their slots on both sides
+ * and in the bottom panel, and in the well the Board, the Overview of every
+ * Project, Settings, or one of two rooms: the terminal of the Agent's main
+ * session, or of the session in its place, or the code of that session's
+ * checkout. Closing the window leaves the sessions running in the core.
  */
 export function App() {
   const [ui, dispatch] = useReducer(reduce, undefined, () => initial(stored(groupKey), params.session));
@@ -355,9 +364,18 @@ export function App() {
     return () => e.close();
   }, []);
 
-  // The theme on the page, then in the editor and the terminals, which read it from the page.
+  // The window's frame, and the corners of the page with it.
+  const { round } = useLook(frame);
+  useEffect(() => wails.onFrame((state) => frame.take(state)), []);
   useLayoutEffect(() => {
-    applyTheme(document.documentElement, theme);
+    document.documentElement.dataset.frame = round ? "round" : "square";
+  }, [round]);
+
+  // The theme on the page, then in the editor and the terminals, which read it from the page. The glass alone takes the colour of the Agent.
+  const mark = room && !past ? projectMarks.get((crew.agent ? projectOfAgent(crew.agent) : ownProject) ?? "") : undefined;
+  const hue = mark ? hueOf(colourOf(mark).ground) : null;
+  useLayoutEffect(() => applyTheme(document.documentElement, theme, hue), [theme, hue]);
+  useLayoutEffect(() => {
     themeEditor().catch((e: unknown) => setError(`The editor cannot take the theme ${theme?.name ?? ""}: ${e instanceof Error ? e.message : String(e)}`));
   }, [theme]);
 
@@ -367,6 +385,19 @@ export function App() {
     else setCurrentLook(look);
     shellTerminals.setLook(look);
   }, [theme, page.terminalFontSize, page.scrollback, shellTerminals]);
+
+  // The window shows once it has its theme and its sessions; from then on a new theme comes slowly (tokens.css).
+  const complete = themes !== null && prefs.ready && ui.feed !== null;
+  useEffect(() => {
+    if (!complete) return;
+    let next = requestAnimationFrame(() => {
+      next = requestAnimationFrame(() => {
+        document.documentElement.dataset.shown = "";
+        wails.drawn();
+      });
+    });
+    return () => cancelAnimationFrame(next);
+  }, [complete]);
 
   useEffect(() => {
     for (const r of [code, config.room]) r.setPrefs({ autosave: page.autosave, serverIdle: page.serverIdle });
@@ -1376,35 +1407,67 @@ export function App() {
 
   /** What the main area shows: another place draws it again after a fault. */
   const mainPlace = [past ? `past ${past.session}` : "", room ? ui.group : ui.view, ui.room, shown?.id ?? "", transcript ? "transcript" : "", inCode ? (checkout.active ?? "") : (config.file?.path ?? "")].join("\n");
+  /** What the island says of the place, and what more its tip has. */
+  const said = placeText(past ? "past" : ui.view === "sessions" ? (group ?? "board") : ui.view, { agent: crew.agent?.name, session: agentsSession(ui), code: inCode ? place.branch || undefined : undefined, only: ui.board.project });
+  const placeTip = [
+    said.switches ? [place.branch, shortHome(place.dir)].filter(Boolean).join(", ") : ui.feed ? `${plural(ui.feed.projects.length, "Project", "Projects")}, ${plural(sessions.length, "session", "sessions")}` : "",
+    counts.working > 0 ? workingText(counts) : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
   /** Reloads the page once the files with edits are saved, or after a short wait. */
   const reload = () => void savedOrLate(saveBoth(code, config.room)).finally(() => location.reload());
 
   return (
     <ProjectMarks.Provider value={projectMarks}>
       <div className={onBoard ? "window on-board" : "window"} {...slotDrag.handlers}>
-        <Region name="The top bar" line frame={(view) => <header className="topbar">{view}</header>}>
-          <TopBar
-            place={past ? "past" : ui.view === "sessions" ? (group ?? "board") : ui.view}
-            branch={place.branch}
-            only={onBoard ? ui.board.project : ""}
-            waiting={counts.waiting}
-            rooms={
-              room && group?.project && !past
-                ? { room: ui.room, waiting: stateCounts(members).waiting, changed: changeTotals?.files ?? 0, onRoom: (room) => dispatch({ type: "room", room }) }
-                : null
+        <Glass frame={frame} light={theme?.ground === "light"} />
+        <Region name="The strip" line frame={(view) => <header className="window-strip">{view}</header>}>
+          <Strip
+            frame={frame}
+            actions={wails}
+            asks={counts.waiting > 0}
+            island={
+              <Island
+                {...said}
+                tip={placeTip}
+                onSwitch={said.switches ? () => dispatch({ type: "dialog", dialog: { kind: "switch" } }) : undefined}
+                rooms={
+                  room && group?.project && !past
+                    ? { room: ui.room, waiting: stateCounts(members).waiting, changed: changeTotals?.files ?? 0, onRoom: (room) => dispatch({ type: "room", room }) }
+                    : null
+                }
+                waiting={counts.waiting}
+                onNextWaiting={nextWaiting}
+                lost={!connected}
+              />
             }
-            onSwitch={() => dispatch({ type: "dialog", dialog: { kind: "switch" } })}
-            onNew={() => run({ do: "new" })}
-            onSearch={() => dispatch({ type: "dialog", dialog: { kind: "everywhere" } })}
-            onNote={openNote}
-            onNextWaiting={nextWaiting}
-            onSettings={() => dispatch({ type: "settings" })}
-          />
+          >
+            <ViewKeys of={["rightTop", "rightBottom"]} at={slotsAt} badges={badges} commands={viewCommands} drag={slotDrag} />
+            <i className="gap" />
+            <GlassKey title="Search Everywhere" keys="Shift Shift" icon={<Search />} onClick={() => dispatch({ type: "dialog", dialog: { kind: "everywhere" } })} />
+            <GlassKey title="Write a note" keys={keyOf("note")} icon={<NotebookPen />} onClick={openNote} />
+            {room && group && !past && <GlassKey title="New session" keys={keyOf("new")} icon={<Plus />} onClick={() => run({ do: "new" })} />}
+            <GlassKey title="Settings" keys={keyOf("settings")} icon={<SettingsIcon />} pressed={onSettings} onClick={() => dispatch({ type: "settings" })} />
+          </Strip>
         </Region>
-        <div className="middle">
-          <Stripe side="left" at={slotsAt} badges={badges} commands={viewCommands} drag={slotDrag} />
-          <Side side="left" at={slotsAt} view={slotView} />
-          <div className="main-column">
+        <Side
+          side="left"
+          at={slotsAt}
+          view={slotView}
+          foot={
+            <Dock
+              limits={ui.feed?.limits}
+              notices={ui.feed?.notices}
+              onNoticeSettings={(url) => attempt(wails.openSettings(url))}
+              restarts={restartsDue(sessions).length}
+              onRestarts={() => dispatch({ type: "dialog", dialog: { kind: "restart" } })}
+            >
+              <ViewKeys of={["leftTop", "leftBottom", "bottom"]} at={slotsAt} badges={badges} commands={viewCommands} drag={slotDrag} />
+            </Dock>
+          }
+        />
+        <div className="well">
           <main className="main-area">
             <Region name="The main area" place={mainPlace} onAgain={keysBack} onReload={reload}>
               {!connected && <CoreLost retryAt={retryAt} why={unreachable} onTryNow={() => events.current?.retryNow()} />}
@@ -1489,6 +1552,7 @@ export function App() {
                   onTakeDisk={() => void config.room.takeDisk(config.file!.path)}
                   onKeepMine={() => void config.room.keepMine(config.file!.path)}
                   onDiscard={() => config.room.discard(config.file!.path)}
+                  foot={<CodeFoot code={config.room} onCopy={(text) => void wails.copy(text)} />}
                 />
               )}
               {onSettings && !config.file && prefs.ready && (
@@ -1554,39 +1618,16 @@ export function App() {
                   }}
                   onKeep={(path) => code.keep(path)}
                 />
+                {inCode && <CodeFoot code={code} onCopy={(text) => void wails.copy(text)} />}
               </section>
               {ui.search && shown && pool.current?.shown() && (
                 <SearchBar key={shown.id} terminal={pool.current.shown()!} onClose={() => dispatch({ type: "search", open: false })} />
               )}
             </Region>
           </main>
-            <BottomPanel at={slotsAt} view={slotView} />
-          </div>
-          <Side side="right" at={slotsAt} view={slotView} />
-          <Stripe side="right" at={slotsAt} badges={badges} commands={viewCommands} drag={slotDrag} />
+          <BottomPanel at={slotsAt} view={slotView} />
         </div>
-        <Region name="The status bar" line frame={(view) => <footer className="statusbar">{view}</footer>}>
-          <StatusBar
-            place={
-              onOverview || onBoard || onSetup || past
-                ? { counts: ui.feed ? `${plural(ui.feed.projects.length, "Project", "Projects")}, ${plural(sessions.length, "session", "sessions")}` : "" }
-                : { branch: place.branch, dir: onSettings ? configPath(config.file?.path ?? settingsFile) : shortHome(place.dir) }
-            }
-            limits={ui.feed?.limits}
-            notices={ui.feed?.notices}
-            onNoticeSettings={(url) => attempt(wails.openSettings(url))}
-            working={counts}
-            waiting={counts.waiting}
-            restarts={restartsDue(sessions).length}
-            onRestarts={() => dispatch({ type: "dialog", dialog: { kind: "restart" } })}
-            lost={!connected}
-            code={inCode ? code : editingConfig ? config.room : null}
-            onCopy={(text) => void wails.copy(text)}
-            onBoard={toBoard}
-            onNextWaiting={nextWaiting}
-            panel={<PanelButtons at={slotsAt} commands={viewCommands} drag={slotDrag} />}
-          />
-        </Region>
+        <Side side="right" at={slotsAt} view={slotView} />
       </div>
       <Region
         name="The card"
@@ -1979,5 +2020,15 @@ function CoreLost({ retryAt, why, onTryNow }: { retryAt: number | null; why: str
         Try now
       </button>
     </div>
+  );
+}
+
+/** A button of the strip that leads to a place of the window. */
+function GlassKey({ title, keys, icon, pressed, onClick }: { title: string; keys: string; icon: ReactNode; pressed?: boolean; onClick(): void }) {
+  return (
+    <button className="glass-key" type="button" title={titled(title, keys)} aria-pressed={pressed} onClick={onClick}>
+      {icon}
+      <span className="visually-hidden">{title}</span>
+    </button>
   );
 }

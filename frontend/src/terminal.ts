@@ -23,11 +23,11 @@ export interface TerminalLook {
  */
 export function terminalTheme(colors: Readonly<Record<string, string>>): ITheme {
   const theme: ITheme = {
-    background: tokenColor("--color-paper-deep", "#16181c"),
-    foreground: tokenColor("--color-ink", "#e6e8eb"),
-    cursor: tokenColor("--color-accent", "#f06bb0"),
-    cursorAccent: tokenColor("--color-paper-deep", "#16181c"),
-    selectionBackground: tokenColor("--color-accent", "#f06bb0", 0.3),
+    background: tokenColor("--color-paper-deep", "#060f19"),
+    foreground: tokenColor("--color-ink", "#f2f6f9"),
+    cursor: tokenColor("--color-accent", "#7defda"),
+    cursorAccent: tokenColor("--color-paper-deep", "#060f19"),
+    selectionBackground: tokenColor("--color-accent", "#7defda", 0.3),
   };
   const named = theme as Record<string, string | undefined>;
   for (const [name, value] of Object.entries(colors)) {

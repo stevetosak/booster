@@ -11,22 +11,23 @@ import (
 )
 
 func TestThemesReachTheWindowAndMakeWritesOne(t *testing.T) {
+	const ships = 6 // the themes that ship with booster
 	dir := coreDir(t)
 	p, _, info := startCoreAt(t, dir, func(any, string) {})
 	l := listen(t, info)
-	l.until("the presets at once", func(e event) bool { return e.Type == "themes" && len(e.Themes) == 3 })
+	l.until("the presets at once", func(e event) bool { return e.Type == "themes" && len(e.Themes) == ships })
 
 	var made struct{ ID, Path string }
-	if code := call(t, p, http.MethodPost, "/api/themes", makeThemeRequest{From: "tosak-dusk", Name: "Night"}, &made); code != http.StatusOK || made.ID != "night" || made.Path != "themes/night.json" {
+	if code := call(t, p, http.MethodPost, "/api/themes", makeThemeRequest{From: "plum", Name: "Night"}, &made); code != http.StatusOK || made.ID != "night" || made.Path != "themes/night.json" {
 		t.Fatalf("POST a theme: %d %+v", code, made)
 	}
-	l.until("the new theme", func(e event) bool { return e.Type == "themes" && len(e.Themes) == 4 })
+	l.until("the new theme", func(e event) bool { return e.Type == "themes" && len(e.Themes) == ships+1 })
 	if code := call(t, p, http.MethodPost, "/api/themes", makeThemeRequest{From: "nowhere", Name: "X"}, nil); code != http.StatusNotFound {
 		t.Errorf("POST a theme from no theme: %d, want 404", code)
 	}
 
 	var st theme.State
-	if code := call(t, p, http.MethodGet, "/api/themes", nil, &st); code != http.StatusOK || st.Themes[3].ID != "night" {
+	if code := call(t, p, http.MethodGet, "/api/themes", nil, &st); code != http.StatusOK || st.Themes[ships].ID != "night" {
 		t.Fatalf("GET the themes: %d %+v", code, st.Themes)
 	}
 }
