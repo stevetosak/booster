@@ -56,7 +56,7 @@ const toolWords: Record<string, ToolWords> = {
   claude: { name: "Claude Code", gives: "The coding agent from Anthropic that works in your sessions. It asks you to log in at its first start." },
   kalfa: {
     name: "kalfa",
-    gives: "Remembers what your agents did and decided, and plans their work. booster works without it; the Overview and the Agents view are then empty.",
+    gives: "Remembers what your agents did and decided, and plans their work. booster works without it; the Overview is then empty, and the Agents view shows your Projects.",
     needs: "Needs git and Node 22.13 or later. Its last step changes the settings of your coding agents: kalfa's memory takes the place of their own.",
   },
   rg: { name: "ripgrep", gives: "Finds files by name and text in your code. Without it, booster cannot search in files." },

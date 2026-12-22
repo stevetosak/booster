@@ -20,15 +20,24 @@ export interface Crew {
  */
 export function crewOf(view: TreeView | null, group: Group | null, session: Session | null): Crew {
   const owner = ownerOf(view, group, session);
-  if (!owner) return { others: group?.sessions ?? [] };
+  if (!owner) return { others: ofNoAgent(view, group) };
   const main = owner.main?.session;
   return { agent: owner.agent, main, others: sessionsOf(owner).filter((s) => s.id !== main?.id) };
+}
+
+function ofNoAgent(view: TreeView | null, group: Group | null): Session[] {
+  const inGroup = group?.sessions ?? [];
+  const own = view?.projects.find((p) => p.project.name === group?.project?.name);
+  if (!view || !own) return inGroup;
+  const rows = liveIn(own.rows);
+  const placed = new Set([...rows, ...view.groups.flatMap(sessionsOf)].map((s) => s.id));
+  return [...rows, ...inGroup.filter((s) => !placed.has(s.id))];
 }
 
 function ownerOf(view: TreeView | null, group: Group | null, session: Session | null): TreeGroup | undefined {
   if (!view) return undefined;
   if (session) {
-    if (view.folders.rows.some((r) => r.session.id === session.id)) return undefined;
+    if ([...view.projects, view.folders].some((g) => g.rows.some((r) => r.session.id === session.id))) return undefined;
     const placed = view.groups.find((g) => sessionsOf(g).some((s) => s.id === session.id));
     const named = session.kalfaAgent && view.groups.find((g) => g.agent.name === session.kalfaAgent);
     if (placed || named) return placed || named || undefined;

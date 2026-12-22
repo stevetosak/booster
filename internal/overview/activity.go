@@ -13,7 +13,8 @@ import (
 	"github.com/stevetosak/booster/internal/session"
 )
 
-// maxEvents is how many events an Agent's activity holds.
+// maxEvents is how many events the activity of an Agent holds, or of a Project
+// that no Agent owns.
 const maxEvents = 100
 
 // EventKind says what an Event tells.
@@ -40,7 +41,9 @@ type Event struct {
 	// By started Session; none when no session did.
 	By *Actor `json:"by,omitempty"`
 	// Place is where Session started: its Project, or its folder's name.
-	Place   string       `json:"place,omitempty"`
+	Place string `json:"place,omitempty"`
+	// Project is the one that Session started in, or that the Task is of.
+	Project string       `json:"project,omitempty"`
 	Task    string       `json:"task,omitempty"` // the Task's goal, in short
 	Section string       `json:"section,omitempty"`
 	Thread  *ThreadEvent `json:"thread,omitempty"`
@@ -154,9 +157,21 @@ func (h *historian) events(now time.Time) map[int][]Event {
 	}
 	for agent, events := range out {
 		slices.SortStableFunc(events, func(x, y Event) int { return y.from().Compare(x.from()) })
+		if agent == noAgent {
+			out[agent] = lastOfEachProject(events)
+			continue
+		}
 		out[agent] = events[:min(len(events), maxEvents)]
 	}
 	return out
+}
+
+func lastOfEachProject(events []Event) []Event {
+	kept := map[string]int{}
+	return slices.DeleteFunc(events, func(e Event) bool {
+		kept[e.Project]++
+		return kept[e.Project] > maxEvents
+	})
 }
 
 func (h *historian) agentOf(s session.Info) int {
@@ -171,7 +186,7 @@ func (h *historian) started(s session.Info) Event {
 	_, task := h.taskOf(s)
 	e := Event{Kind: EventStart, At: &at, Session: h.actor(s.ID), By: h.actor(starterOf(s, task)), Place: filepath.Base(s.Dir)}
 	if i, _ := project.Locate(s.Dir, h.projects); i >= 0 {
-		e.Place = h.projects[i].Name
+		e.Place, e.Project = h.projects[i].Name, h.projects[i].Name
 	}
 	return e
 }
@@ -180,7 +195,7 @@ func (h *historian) started(s session.Info) Event {
 func (h *historian) taskEvents(project int, t kalfa.Task, add func(int, Event)) {
 	sections, closed := momentsOf(t)
 	event := func(kind EventKind, m moment, section string) {
-		e := Event{Kind: kind, At: m.at, Day: m.day, Task: clip(t.Goal), Section: section}
+		e := Event{Kind: kind, At: m.at, Day: m.day, Project: h.projects[project].Name, Task: clip(t.Goal), Section: section}
 		if m.at != nil {
 			e.Day = ""
 		}

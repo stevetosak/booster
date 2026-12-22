@@ -1,7 +1,7 @@
 /** The Agents tree, worked out from the core's answer and the feed: what each group, row and card says. No DOM, no React. */
 
 import { lastSection, plural } from "./overview";
-import type { AgentsTree, Changes, FinishedSession, PastSession, Session, Subagent, ToolNow, TreeAgent, TreeNode, TreeRepository, TreeTask, TreeThread } from "./core";
+import type { AgentsTree, Changes, FinishedSession, PastSession, Project, Session, Subagent, ToolNow, TreeAgent, TreeNode, TreeRepository, TreeTask, TreeThread } from "./core";
 import { baseName, questionIn, sessionState, shortDir, shownOf, stateCounts, tabTitle } from "./model";
 
 /** One session, as a station on its Agent's line. */
@@ -62,8 +62,16 @@ export interface TreeGroup {
   count: Count | null;
 }
 
+/** A Project that no Agent owns, with its sessions. */
+export interface ProjectGroup {
+  project: Project;
+  rows: TreeRow[];
+  count: Count | null;
+}
+
 export interface TreeView {
   groups: TreeGroup[];
+  projects: ProjectGroup[];
   folders: { rows: TreeRow[]; count: Count | null };
   /** Reads of kalfa that failed, and the registry and thread files it left out. */
   faults: string[];
@@ -90,7 +98,7 @@ export function readDue(live: readonly Session[], { readAt, movedAt }: { readAt:
  * the core's answer is left out, and what it started stays; one that finished
  * its work keeps its row, and is in no count.
  */
-export function treeView(tree: AgentsTree, live: readonly Session[], finished: readonly FinishedSession[] = []): TreeView {
+export function treeView(tree: AgentsTree, live: readonly Session[], finished: readonly FinishedSession[] = [], projects: readonly Project[] = []): TreeView {
   const byId = new Map(live.map((s) => [s.id, s]));
   const ended = new Map(finished.map((s) => [s.id, s]));
   const hasOwnRow = (node: TreeNode) => byId.has(node.id) || ended.has(node.id);
@@ -139,8 +147,29 @@ export function treeView(tree: AgentsTree, live: readonly Session[], finished: r
     const alone = past.filter((s) => !branches.some((b) => b.past.includes(s)));
     return { agent, main, line, branches, past: agent.past ? { rows: alone, all: agent.past.all } : null, count: countOf(main?.session, [...others.values()]) };
   });
-  const folders = tree.folders.flatMap((n) => rowOf(n, undefined));
-  return { groups, folders: { rows: folders, count: countOf(undefined, liveIn(folders)) }, faults: [...tree.errors, ...tree.problems] };
+  const unowned = tree.folders.flatMap((n) => rowOf(n, undefined));
+  const lone = projects.filter((p) => !isOwned(tree, p));
+  const ofProjects = lone.map((project): ProjectGroup => {
+    const rows = unowned.filter((r) => r.session.project === project.name).map((r) => ({ ...r, end: "" }));
+    return { project, rows, count: countOf(undefined, liveIn(rows)) };
+  });
+  const folders = unowned.filter((r) => !lone.some((p) => p.name === r.session.project));
+  return { groups, projects: ofProjects, folders: { rows: folders, count: countOf(undefined, liveIn(folders)) }, faults: [...tree.errors, ...tree.problems] };
+}
+
+function isOwned(tree: AgentsTree, project: Project): boolean {
+  const key = project.worktrees?.[0]?.key;
+  return tree.agents.some((a) => a.repositories.some((r) => r.project === project.name || (key !== undefined && r.key === key)));
+}
+
+const quietShown = 5;
+
+/** The Projects that the tree lists: beside Agents only the first ones with no session, the one on the screen, and never all but one. */
+export function listedProjects({ groups, projects }: TreeView, onScreen: string | null, all: boolean): { shown: ProjectGroup[]; more: number } {
+  const quiet = projects.filter((p) => p.rows.length === 0 && p.project.name !== onScreen);
+  if (all || groups.length === 0 || quiet.length <= quietShown + 1) return { shown: projects, more: 0 };
+  const left = new Set(quiet.slice(quietShown));
+  return { shown: projects.filter((p) => !left.has(p)), more: left.size };
 }
 
 /** The Project of an Agent: its store, when booster has it. */

@@ -96,7 +96,7 @@ Board and the Overview as its first rows. It is described [below](#the-agents-tr
 
 The **Project rail** (the Projects view) stays as a view for the work that
 starts from a code base: every Project in the Operator's own order, and the
-way in where kalfa has no Agents. A row moves by drag, or by
+way to put them in that order. A row moves by drag, or by
 Alt+Shift+Up and Down when it has the focus, and a new Project goes to the
 end. Rows never move by themselves. Each row carries the strongest agent state
 of the Project, its [mark](#project-marks) and a count of its open cards. Switch
@@ -153,12 +153,11 @@ that can wait; and the offers among the Projects in the rail, where they would
 look like ones that can be opened.
 
 The last group of the tree, and the last row of the rail, is **Folders**: the
-sessions that no Agent owns, most of them in a folder of no Project, for work
-that belongs to no code base (an upgrade of the laptop, a look into a folder).
-A session in a folder of no Project has the agents' room only, since it has no
-worktree to read. Its New
-session asks for the folder, completed as it is typed and with the folders
-used before; a folder that holds a repository offers to become a Project.
+sessions in a folder of no Project, for work that belongs to no code base (an
+upgrade of the laptop, a look into a folder). Such a session has the agents' room
+only, since it has no worktree to read. Its New session asks for the folder,
+completed as it is typed and with the folders used before; a folder that holds a
+repository offers to become a Project.
 
 The selected Agent fills the window with one of two rooms, one key apart:
 
@@ -373,6 +372,28 @@ Project, in the space of the arrow that folds the group, so no row is higher for
 it; the arrow takes the place on hover and under the keys, where there is
 something to fold. An Agent whose store is no Project here has only the arrow.
 Folders starts folded, since its count says enough until a session there waits.
+
+A **Project that no Agent owns** has a group of its own, between the Agents and
+Folders, by its name and mark. It is there from the moment the Project is added,
+also with no session, because a person who adds a repository looks for it by its
+name; at first its sessions stood in Folders, where nobody looked. The page makes
+these groups from the feed, so they do not wait for a read of kalfa, and without
+kalfa the tree is the list of the Projects. A small heading over them, "Projects
+with no Agent", says once what they have in common, and the card on hover says
+what an Agent is and that a Project works without one: some have none on purpose,
+so nothing here looks like a fault. A click on the name shows the Project, and
+opens New session where it has none, as a click on a quiet Agent starts its main
+session. The header ends with New session and the way into the code room, and
+Right goes from one to the next. An action on the Project gets its place there.
+The group has no spine, since no main session holds it together.
+
+Many such Projects must not hide the rest. They come after the Agents, and one
+with no session is one line. Beside Agents only the first five of those are
+listed, and "4 more Projects" opens the others. A Project with a session and the
+one on the screen are always listed. With no Agents there is nothing to make room
+for, and all are listed. Rejected: one fold over all of them, which hides a
+session at work or a Project just added; and all of them folded at first, for the
+same reason.
 
 The tree is dense, so that ten Agents need little scrolling. A header with a
 main session is 46 px high, one line for the name and one for what the session

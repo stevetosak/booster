@@ -242,7 +242,7 @@ export function App() {
   useEffect(() => store(recentPastKey, recentPast ? "1" : ""), [recentPast]);
   /** The core's Agents tree, which the Agents and Activity views, the agents' room, the Overview and Switch Project share. */
   const agents = useAgentsTree(core, prefs.ready && (room === "agents" || onOverview || onSetup || shows("agents") || shows("activity") || ui.dialog?.kind === "switch"), connected, ui.feed, recentPast);
-  const tree = useMemo(() => agents.tree && treeView(agents.tree, sessions, finished), [agents.tree, sessions, finished]);
+  const tree = useMemo(() => agents.tree && treeView(agents.tree, sessions, finished, ui.feed?.projects), [agents.tree, sessions, finished, ui.feed?.projects]);
   /** The Overview read kalfa again, so the core has the tree's part of it too. */
   const readTree = useCallback(() => agents.read(false), [agents.read]);
   const setup = useSetup(core, onSetup, ui.feed, () => agents.read(true));
@@ -263,8 +263,10 @@ export function App() {
   /** The sessions of the Agent whose room it is, which stays the same on the Overview and in the code room. */
   const crew = useMemo(() => crewOf(tree, agentsGroup(ui), agentsSession(ui)), [tree, ui]);
   const members = useMemo(() => membersOf(crew), [crew]);
-  /** Whose questions stand on top of the Activity feed: the Agent's sessions, or all that no Agent owns. */
-  const followed = useMemo(() => (crew.agent || !tree ? members : liveIn(tree.folders.rows)), [crew, tree, members]);
+  /** The Project whose room it is, when no Agent owns it. */
+  const ownProject = crew.agent ? undefined : agentsGroup(ui)?.project?.name;
+  /** Whose questions stand on top of the Activity feed: the sessions of the Agent or the Project, or those of Folders. */
+  const followed = useMemo(() => (crew.agent || ownProject !== undefined || !tree ? members : liveIn(tree.folders.rows)), [crew, ownProject, tree, members]);
   const mainId = crew.main?.id ?? "";
   useEffect(() => dispatch({ type: "main", id: mainId }), [mainId]);
   const [folded, setFolded] = useState(storedFolded);
@@ -742,6 +744,11 @@ export function App() {
     dispatch({ type: "session", id });
     if (id === shown?.id) keysToRoom(); // another session takes the keys when it shows
   };
+  const showProject = (name: string) => {
+    dispatch({ type: "group", key: name });
+    dispatch({ type: "room", room: "agents" });
+    if (!sessions.some((s) => s.project === name)) openNew(name);
+  };
   /** Takes the row of a finished session out of the tree. */
   const takeAway = (id: string) => attempt(core.takeAway(id));
   /**
@@ -1146,6 +1153,7 @@ export function App() {
               home={params.home}
               {...placeRows}
               current={shown?.id ?? null}
+              onScreen={room && !past ? ui.group : null}
               folded={folded}
               onFolded={setFolded}
               wantsKeys={treeKeys}
@@ -1171,6 +1179,8 @@ export function App() {
                 dispatch({ type: "code", group: project, dir: ui.feed?.projects.find((p) => p.name === project)?.dir });
                 code.focus();
               }}
+              onProject={showProject}
+              onNewIn={(project) => openNew(project)}
               onProjects={() => toggleView("projects", true)}
               onRefresh={() => agents.read(true)}
             />
@@ -1241,6 +1251,7 @@ export function App() {
               tree={agents.tree}
               error={agents.error}
               agent={crew.agent?.name}
+              project={ownProject}
               members={followed}
               live={sessions}
               home={params.home}

@@ -10,9 +10,10 @@ import (
 )
 
 // Tree is the Agents tree: kalfa's Agents, each with its sessions by who
-// started what, and last the sessions that no Agent owns. It names a session
-// by its id; the feed has what each one does. A session that finished its work
-// keeps its place after it ended, while its row stays (see package activity).
+// started what, and last the sessions that no Agent owns, in a Project or in
+// none. It names a session by its id; the feed has what each one does. A session
+// that finished its work keeps its place after it ended, while its row stays (see
+// package activity).
 // Shells are not in it: they are the Operator's own and do no Agent's work.
 type Tree struct {
 	Agents  []Group `json:"agents"`  // in the registry's order

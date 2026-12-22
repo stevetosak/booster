@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { AgentsTool, foldersGroup, hasRow } from "./AgentsTool";
-import type { AgentsTree, Core, FinishedSession, Offer, Session, WaitingResult } from "./core";
-import { agent, finished, past, result, session, shell, tree as shown } from "./fixtures";
+import type { AgentsTree, Core, FinishedSession, Offer, Project, Session, WaitingResult } from "./core";
+import { agent, finished, past, project, result, session, shell, tree as shown } from "./fixtures";
 import type { FrameOf } from "./Slots";
 import { ProjectMarks } from "./ProjectMark";
 import { noMain, treeView } from "./tree";
@@ -30,13 +30,13 @@ const tree: AgentsTree = {
   folders: [{ id: "f", started: [] }], activity: [], readAt: "", problems: ["a thread file is bad"], errors: [],
 };
 
-type More = { live?: Session[]; finished?: FinishedSession[]; results?: WaitingResult[]; renaming?: string; opening?: string[]; offers?: Offer[]; past?: boolean; pastSession?: string };
+type More = { live?: Session[]; finished?: FinishedSession[]; results?: WaitingResult[]; renaming?: string; opening?: string[]; offers?: Offer[]; past?: boolean; pastSession?: string; projects?: Project[]; onScreen?: string };
 const html = (...of: Parameters<typeof tool>) => renderToStaticMarkup(tool(...of));
 const tool = (t: AgentsTree | null, folded: string[] = [], current: string | null = null, error = "", more: More = {}) => (
   <AgentsTool
-    frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live, more.finished)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} forYou={2} onPlace={nothing} current={current} folded={new Set(folded)} onFolded={nothing}
+    frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live, more.finished, more.projects)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} forYou={2} onPlace={nothing} current={current} folded={new Set(folded)} onFolded={nothing}
     wantsKeys={false} onKeysTaken={nothing} onLeave={nothing} onSession={nothing} onFinished={nothing} onTakeAway={nothing} onOpenAgent={nothing} opening={new Set(more.opening)}
-    renaming={more.renaming ?? null} onRenamed={nothing} onMenu={nothing} onFinishedMenu={nothing} past={more.past ?? false} onPast={nothing} pastSession={more.pastSession ?? null} onPastSession={nothing} onAllPast={nothing} onRepository={nothing} offers={more.offers ?? []} onOffer={nothing} onProjects={nothing} onRefresh={nothing}
+    renaming={more.renaming ?? null} onRenamed={nothing} onMenu={nothing} onFinishedMenu={nothing} past={more.past ?? false} onPast={nothing} pastSession={more.pastSession ?? null} onPastSession={nothing} onAllPast={nothing} onRepository={nothing} offers={more.offers ?? []} onOffer={nothing} onProjects={nothing} onProject={nothing} onNewIn={nothing} onScreen={more.onScreen ?? null} onRefresh={nothing}
   />
   );
 /** The texts on the screen, in their order. */
@@ -292,9 +292,68 @@ describe("the Agents tree", () => {
     expect(html(tree)).toMatch(/disabled=""[^>]*title="h\/o\/charts is not a Project in booster"/);
   });
 
-  test("with no Agents in kalfa it opens the Projects view instead", () => {
+  describe("a Project that no Agent owns", () => {
+    const lone = [project("infra"), project("pier"), project("crane")];
+    const start = { ...session("p@pier:idle"), title: "Paint the pier" };
+    const withPier = (more: More = {}, folded: string[] = [], t = tree) => html({ ...t, folders: [...t.folders, { id: "p", started: [] }] }, folded, null, "", { live: [...live, start], projects: lone, ...more });
+    const section = (h: string, name: string) => new RegExp(`<section[^>]*aria-label="The Project ${name},[^]*?</section>`).exec(h)?.[0] ?? "";
+
+    test("has a group of its own after the Agents and before Folders, also with no session", () => {
+      const text = says(html(tree, [], null, "", { projects: lone }));
+      expect(text.slice(text.indexOf("Projects with no Agent"))).toEqual(["Projects with no Agent", "pier", "crane", "Folders", "1 idle", "Draft", "x", "a thread file is bad", "Read again"]);
+      expect(text.indexOf("Projects with no Agent")).toBeGreaterThan(text.indexOf("finki"));
+    });
+
+    test("holds its sessions, and Folders only those in no Project", () => {
+      const text = says(withPier());
+      expect(text.slice(text.indexOf("pier"), text.indexOf("x"))).toEqual(["pier", "1 idle", "Paint the pier", "crane", "Folders", "1 idle", "Draft"]);
+    });
+
+    test("shows with no Agent in kalfa, and with no kalfa", () => {
+      const text = says(withPier({}, [], { ...tree, agents: [], problems: [], errors: ["kalfa is not installed"] }));
+      expect(text.filter((t) => ["infra", "pier", "crane"].includes(t))).toEqual(["infra", "pier", "crane"]);
+      expect(text).toContain("Paint the pier");
+      expect(text).not.toContain("No Agents and no Projects yet.");
+    });
+
+    test("folds when it has sessions, and has nothing to fold with none", () => {
+      const folded = withPier({}, ["project pier"]);
+      expect(says(folded)).not.toContain("Paint the pier");
+      expect(section(folded, "pier")).toMatch(/aria-expanded="false"/);
+      expect(section(folded, "crane")).not.toMatch(/aria-expanded|gfold/);
+      const rows = (keys: string[]) => hasRow(treeView({ ...tree, folders: [{ id: "p", started: [] }] }, [start], [], lone), new Set(keys), "p");
+      expect([rows([]), rows(["project pier"])]).toEqual([true, false]);
+    });
+
+    test("starts a session and opens its code from the header, which is marked while the Project is on the screen", () => {
+      const h = section(withPier({ onScreen: "crane" }), "crane");
+      expect(h).toContain('aria-label="New session in crane"');
+      expect(h).toContain('aria-label="Open crane in the code room"');
+      expect(h).toMatch(/class="to-main"[^>]*aria-current="true"/);
+      expect(h).toContain('class="visually-hidden">no Agent<');
+    });
+
+    test("leads to a click for the rest, when many have no session", () => {
+      const many = ["a", "b", "c", "d", "e", "f", "g", "pier", "h"].map((n) => project(n));
+      const names = (h: string) => [...h.matchAll(/aria-label="The Project (\w+),/g)].map((m) => m[1]).join(" ");
+      const h = withPier({ projects: many, onScreen: "h" });
+      expect(names(h)).toBe("a b c d e pier h");
+      expect(says(h)).toContain("2 more Projects");
+      expect(names(withPier({ projects: many.slice(1) }))).toBe("b c d e f pier");
+      expect(names(withPier({ projects: many.slice(2) }))).toBe("c d e f g pier h");
+      expect(names(withPier({ projects: many }, [], { ...tree, agents: [] }))).toBe("a b c d e f g pier h");
+    });
+
+    test("has a card that says what an Agent is, and no action", () => {
+      const card = (starts: boolean) => says(renderToStaticMarkup(<TreeCard id="c" of={{ project: lone[1], starts }} at={{} as HTMLElement} core={core} tree={tree} live={[]} results={[]} home="/p" />)).join(" ");
+      expect(card(true)).toMatch(/^pier Project Checkout ~\/pier , main Sessions none runs ; a click starts one Agent none, and it works without one An Agent is the keeper of a repository/);
+      expect(card(false)).not.toContain("Sessions");
+    });
+  });
+
+  test("with no Agents and no Projects it says so, and leads to the Projects view", () => {
     const text = says(html({ ...tree, agents: [], problems: [] }));
-    expect(text).toContain("kalfa has no Agents.");
+    expect(text).toContain("No Agents and no Projects yet.");
     expect(text).toContain("Open Projects");
     expect(text).toContain("Folders");
   });

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { OverviewTask, Session, TreeAgent, TreeNode } from "./core";
-import { agent, overviewTask, finished, node, orchestrator, past, session, shell, thread, tree } from "./fixtures";
+import { agent, finished, node, orchestrator, overviewTask, past, project, session, shell, thread, tree } from "./fixtures";
 import { ageOf, agentMoves, changesText, footOf, lastMove, nowOf, readDue, receiverOf, repositoryName, rowsOf, starterOf, subagentLines, taskText, threadText, tokensText, toolText, treeView, type TreeRow } from "./tree";
 
 const now = new Date("2026-12-12T11:00:00Z");
@@ -185,6 +185,23 @@ describe("a session that finished its work", () => {
     expect(got("a")).toEqual({ who: "infra's request session", what: "summary r1" });
     expect(got("c")).toEqual({ who: "the session", what: "title c" });
     expect([got(), got("gone")]).toEqual([null, null]);
+  });
+});
+
+describe("a Project that no Agent owns", () => {
+  const live = ["a@pier:idle", "b@quay:working", "f:idle", "g@gone:idle"].map(session);
+  const split = (agents = [agent("quay")], projects = [project("quay"), project("pier")]) => treeView(tree(agents, [node("a", { started: [node("b"), node("f")] }), node("g")]), live, [], projects);
+  const ids = (v: ReturnType<typeof split>) => [v.projects.map((g) => `${g.project.name}: ${g.rows.map((r) => r.session.id + r.end)}`), v.folders.rows.map((r) => r.session.id)];
+
+  test("takes each session in it, whoever started it", () => {
+    expect(ids(split([]))).toEqual([["quay: b", "pier: a"], ["f", "g"]]);
+    expect(split([]).projects.map((g) => g.count?.text)).toEqual(["1 working", "1 idle"]);
+  });
+
+  test("is known by its repository's key before the core reads kalfa again", () => {
+    const fresh = { ...project("harbour"), worktrees: [{ dir: "/p/harbour", key: "h/o/harbour" }] };
+    const away = agent("harbour", { repositories: [{ key: "h/o/harbour" }] });
+    expect(split([away], [fresh, project("pier")]).projects.map((g) => g.project.name)).toEqual(["pier"]);
   });
 });
 
