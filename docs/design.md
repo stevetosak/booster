@@ -1568,9 +1568,11 @@ less often.
 The window on Linux has no frame of the system, and is still a window like any
 other. It is given an empty title bar, so GTK goes on drawing its shadow and
 holding its edges for the resize, and half-screen tiles, the maximised window
-and the menu of the title bar work as before. The page draws the round corners,
-which become square where the window fills the screen or a half of it, and the
-window's buttons, those that the desktop's settings name.
+and the menu of the title bar work as before. The page draws the round corners
+and the window's buttons, those that the desktop's settings name. The corners
+are square where the window fills the screen or a half of it, and where WebKit
+has no way to draw what can be seen through, as on a computer whose only
+graphics card is NVIDIA's.
 
 ### The motion
 
