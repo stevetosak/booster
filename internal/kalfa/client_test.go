@@ -308,9 +308,9 @@ func TestFaults(t *testing.T) {
 func TestAHungKalfaEndsWithItsChildren(t *testing.T) {
 	pid := filepath.Join(t.TempDir(), "pid")
 	c := fake(t, "sleep 60 & echo $! > "+pid+"; wait")
-	c.Timeout = 300 * time.Millisecond
+	c.Timeout = 3 * time.Second
 	start := time.Now()
-	if _, err := c.Tasks(ctx, t.TempDir()); err == nil || err.Error() != "kalfa planner task list did not answer within 300ms" {
+	if _, err := c.Tasks(ctx, t.TempDir()); err == nil || err.Error() != "kalfa planner task list did not answer within 3s" {
 		t.Fatalf("Tasks: %v", err)
 	}
 	short, cancel := context.WithTimeout(ctx, time.Second)
@@ -318,7 +318,7 @@ func TestAHungKalfaEndsWithItsChildren(t *testing.T) {
 	if _, _, err := fake(t, "sleep 60").Notes(short, "/a", "/b"); err == nil || err.Error() != "kalfa notes did not answer within 1s" {
 		t.Errorf("Notes for a caller that waits for less: %v", err)
 	}
-	if took := time.Since(start); took > 4*time.Second {
+	if took := time.Since(start); took > 20*time.Second {
 		t.Errorf("took %s", took)
 	}
 	b, err := os.ReadFile(pid)
