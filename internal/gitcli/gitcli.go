@@ -1,7 +1,8 @@
 // Package gitcli runs the git command line in a checkout for the core, which
-// only reads, but for a worktree that it makes again (project.AddWorktree): git is cut off from the variables of the core's own environment
-// that point it at another repository, and it takes no optional lock, so an
-// agent's own git command in the same checkout never finds the index locked.
+// only reads, but for a worktree that it makes again (project.AddWorktree): git
+// is cut off from the variables of the core's own environment that point it at
+// another repository, and it takes no optional lock, so an agent's own git
+// command in the same checkout never finds the index locked.
 package gitcli
 
 import (
