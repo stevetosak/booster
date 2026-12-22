@@ -4,6 +4,7 @@ import { plural } from "./overview";
 import { Overlay } from "./popup";
 import { agentsOnly, harnessFault, harnessText, heldNow, rowsOf, type RestartRow } from "./restart";
 import { StateMark } from "./StateMark";
+import { messageOf } from "./usePlan";
 
 const lookEvery = 2000;
 
@@ -25,7 +26,7 @@ export function RestartDialog({ core, sessions, onDismiss }: Props) {
 }
 
 function Question({ core, sessions, onDismiss }: Props) {
-  const { plan, fault } = usePlan(core);
+  const { plan, fault } = useRestartPlan(core);
   const { failed, busy, run } = useRun();
   const count = agentsOnly(sessions).length;
   const { held, ready: free } = plan ? rowsOf(plan, sessions) : { held: [], ready: [] };
@@ -126,7 +127,7 @@ function Group({ title, rows }: { title: string; rows: RestartRow[] }) {
   );
 }
 
-function usePlan(core: Props["core"]) {
+function useRestartPlan(core: Props["core"]) {
   const [plan, setPlan] = useState<RestartPlan | null>(null);
   const [fault, setFault] = useState("");
   useEffect(() => {
@@ -161,5 +162,3 @@ function useRun() {
   };
   return { failed, busy, run };
 }
-
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
