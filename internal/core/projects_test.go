@@ -92,3 +92,47 @@ func TestCreateProjectOverSocket(t *testing.T) {
 		t.Fatalf("the plan of the new Project's folder: %+v, %v", plan, err)
 	}
 }
+
+// TestImportPickedOverSocket: the window reads what a folder holds and adds
+// three of its five repositories in one request.
+func TestImportPickedOverSocket(t *testing.T) {
+	gittest.Isolate(t)
+	home := gittest.Dir(t)
+	t.Setenv("HOME", home)
+	code := filepath.Join(home, "code")
+	for _, name := range []string{"buoy", "crane", "dock", "pier", "quay"} {
+		gittest.Repo(t, filepath.Join(code, name))
+	}
+	p, _, _ := startCore(t)
+	c := NewClient(p)
+
+	var plan project.ImportPlan
+	if err := c.do(http.MethodGet, "/api/folders/repositories?"+url.Values{"dir": {code}}.Encode(), nil, &plan); err != nil || len(plan.Repositories) != 5 {
+		t.Fatalf("the plan: %+v, %v", plan, err)
+	}
+	picked := []string{plan.Repositories[0].Dir, plan.Repositories[2].Dir, plan.Repositories[4].Dir}
+	var rep project.ImportReport
+	if err := c.do(http.MethodPost, "/api/projects/import", importRequest{Dir: code, Picked: picked}, &rep); err != nil || len(rep.Added) != 3 || len(rep.Skipped) != 0 {
+		t.Fatalf("the import: %+v, %v", rep, err)
+	}
+	names := func() (out []string) {
+		o, err := c.Projects()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range o.Projects {
+			out = append(out, p.Name)
+		}
+		return out
+	}
+	if got := strings.Join(names(), " "); got != "buoy dock quay" {
+		t.Fatalf("the Projects: %s", got)
+	}
+	if err := c.do(http.MethodPost, "/api/projects/import", importRequest{Dir: code, Picked: []string{}}, &rep); err != nil || len(names()) != 3 {
+		t.Fatalf("an import of none: %+v, %v", rep, err)
+	}
+	// With no folder it is the one where the Projects lie.
+	if rep, err := c.ImportProjects(""); err != nil || rep.Dir != code || len(rep.Added) != 2 {
+		t.Fatalf("the import with no folder: %+v, %v", rep, err)
+	}
+}

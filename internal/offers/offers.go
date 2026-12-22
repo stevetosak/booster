@@ -70,7 +70,13 @@ type Offers struct {
 	away    map[string]bool
 	clones  map[string]*cloning // by key
 	stopped bool
+
+	slots   chan struct{}
+	folders sync.Mutex
+	made    map[string]bool // folders that clones made, by path; folders guards it
 }
+
+const clonesAtOnce = 3
 
 // file is how Options.File is written.
 type file struct {
@@ -90,7 +96,7 @@ func Open(opts Options) (*Offers, error) {
 	if f.Version != fileVersion {
 		return nil, fmt.Errorf("%s: version %d, this booster reads version %d", opts.File, f.Version, fileVersion)
 	}
-	o := &Offers{opts: opts, away: map[string]bool{}, clones: map[string]*cloning{}}
+	o := &Offers{opts: opts, away: map[string]bool{}, clones: map[string]*cloning{}, slots: make(chan struct{}, clonesAtOnce), made: map[string]bool{}}
 	for _, key := range f.Away {
 		o.away[key] = true
 	}
@@ -275,5 +281,9 @@ func parents(projects []project.Detail) []string {
 // homeOf is the folder where a new checkout goes: the one that has most of the
 // Projects.
 func (o *Offers) homeOf(projects []project.Detail) string {
-	return most(parents(projects), cmp.Or(o.opts.Home, "/"))
+	var dirs []string
+	for _, p := range projects {
+		dirs = append(dirs, p.Dir)
+	}
+	return project.MostHome(dirs, cmp.Or(o.opts.Home, "/"))
 }

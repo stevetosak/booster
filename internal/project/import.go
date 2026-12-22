@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/stevetosak/booster/internal/realpath"
@@ -28,6 +29,105 @@ type Folded struct {
 type Skipped struct {
 	Dir    string `json:"dir"`
 	Reason string `json:"reason"`
+}
+
+type ImportPlan struct {
+	Dir          string       `json:"dir"`
+	Repositories []Importable `json:"repositories"`
+}
+
+type Importable struct {
+	Name    string `json:"name"`
+	Dir     string `json:"dir"`
+	Project string `json:"project,omitempty"`
+	Refused string `json:"refused,omitempty"`
+}
+
+func (r *Registry) PlanImport(dir string) (ImportPlan, error) {
+	if !filepath.IsAbs(dir) {
+		return ImportPlan{}, fmt.Errorf("%w: %q is not an absolute path", ErrInvalid, dir)
+	}
+	dir = filepath.Clean(dir)
+	plan := ImportPlan{Dir: dir, Repositories: []Importable{}}
+	rep := ImportReport{}
+	mains, _, err := scan(dir, &rep)
+	if err != nil {
+		return ImportPlan{}, err
+	}
+	f, err := r.load()
+	if err != nil {
+		return ImportPlan{}, err
+	}
+	for _, c := range mains {
+		p := Project{Name: filepath.Base(c.main), Dir: c.main}
+		if slices.ContainsFunc(plan.Repositories, func(x Importable) bool { return x.Dir == p.Dir }) {
+			continue
+		}
+		row := Importable{Name: p.Name, Dir: p.Dir}
+		if i := f.indexDir(p.Dir); i >= 0 {
+			row.Project = f.Projects[i].Name
+		} else if err := f.admits(p); err != nil {
+			row.Refused = reason(err)
+		}
+		plan.Repositories = append(plan.Repositories, row)
+	}
+	for _, s := range rep.Skipped {
+		if s.Reason != ErrNotRepo.Error() {
+			plan.Repositories = append(plan.Repositories, Importable{Name: filepath.Base(s.Dir), Dir: s.Dir, Refused: s.Reason})
+		}
+	}
+	return plan, nil
+}
+
+func (r *Registry) ImportPicked(dir string, picked []string) (ImportReport, error) {
+	plan, err := r.PlanImport(dir)
+	if err != nil {
+		return ImportReport{}, err
+	}
+	rep := ImportReport{Dir: plan.Dir, Added: []Project{}, Folded: []Folded{}, Skipped: []Skipped{}}
+	err = r.change(func(f *registryFile) error {
+		for _, at := range picked {
+			i := slices.IndexFunc(plan.Repositories, func(x Importable) bool { return x.Dir == at })
+			switch {
+			case i < 0:
+				rep.Skipped = append(rep.Skipped, Skipped{at, "no repository of " + plan.Dir + " is there"})
+			case plan.Repositories[i].Refused != "":
+				rep.Skipped = append(rep.Skipped, Skipped{at, plan.Repositories[i].Refused})
+			default:
+				rep.register(f, at)
+			}
+		}
+		rep.At = r.now().UTC().Truncate(time.Second)
+		f.Import = &Import{Dir: plan.Dir, At: rep.At}
+		return nil
+	})
+	return rep, err
+}
+
+func MostHome(dirs []string, fallback string) string {
+	count := map[string]int{}
+	best := fallback
+	for _, dir := range dirs {
+		count[filepath.Dir(dir)]++
+	}
+	for _, dir := range dirs {
+		if parent := filepath.Dir(dir); count[parent] > count[best] {
+			best = parent
+		}
+	}
+	return best
+}
+
+func (r *Registry) Home(fallback string) (string, error) {
+	list, err := r.List()
+	if err != nil {
+		return "", err
+	}
+	var dirs []string
+	for _, p := range list {
+		dirs = append(dirs, p.Dir)
+	}
+	return MostHome(dirs, fallback), nil
 }
 
 // Import registers each repository in dir, an absolute path, once, by its
@@ -112,8 +212,8 @@ func scan(dir string, rep *ImportReport) (mains, worktrees []checkout, err error
 // why it cannot.
 func (rep *ImportReport) register(f *registryFile, dir string) bool {
 	p := Project{Name: filepath.Base(dir), Dir: dir}
-	if reason := f.conflict(p); reason != "" {
-		rep.Skipped = append(rep.Skipped, Skipped{dir, reason})
+	if err := f.admits(p); err != nil {
+		rep.Skipped = append(rep.Skipped, Skipped{dir, reason(err)})
 		return false
 	}
 	f.Projects = append(f.Projects, p)

@@ -197,7 +197,8 @@ func (c *Client) WaitCard(id, other, reason string) (cardwork.Card, error) {
 	return out, c.do(http.MethodPost, "/api/cards/"+url.PathEscape(id)+"/wait", waitRequest{For: other, Reason: reason}, &out)
 }
 
-// ImportProjects registers each repository in dir, an absolute path, once.
+// ImportProjects registers each repository in dir, an absolute path, once; an
+// empty dir is the folder where the Projects of this machine lie.
 func (c *Client) ImportProjects(dir string) (project.ImportReport, error) {
 	var out project.ImportReport
 	return out, c.do(http.MethodPost, "/api/projects/import", importRequest{Dir: dir}, &out)
