@@ -1,6 +1,7 @@
 #!/bin/sh
 here=$(cd "$(dirname "$0")" && pwd)
 hub=$here/hub
+[ "$GH_HOST" = github.com ] || { echo "gh goes to the host $GH_HOST" >&2; exit 1; }
 login=$(cat "$here/gh-login" 2>/dev/null || echo sailor)
 query= name= owner=
 for a in "$@"; do
