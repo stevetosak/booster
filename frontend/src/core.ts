@@ -61,6 +61,17 @@ export interface SessionInfo {
   lastWrite?: string;
   /** The prompts that wait for its next turn; none when none does. */
   waiting?: WaitingPrompts;
+  /** Why the restart that was asked for has not come yet; none when none is due. */
+  restart?: RestartHold;
+}
+
+/** What a restart of a session waits for. */
+export type RestartHold = WaitingPrompts["reason"] | "queue" | "background" | "wakeup" | "trial" | "program";
+
+/** The harnesses that are installed now, for the kinds that have a session, and what holds the restart of each agent's session; none when nothing does. */
+export interface RestartPlan {
+  harnesses: SetupTool[];
+  sessions: { session: string; kind: AgentKind; holds?: RestartHold }[];
 }
 
 export interface WaitingPrompts {
@@ -1156,6 +1167,21 @@ export class Core {
 
   close(id: string): Promise<void> {
     return this.call("DELETE", `/api/sessions/${id}`);
+  }
+
+  /** What a restart of every agent's session finds now; renew has the core read the login shell's PATH again. */
+  restartPlan(renew: boolean): Promise<RestartPlan> {
+    return this.call("GET", `/api/restart${renew ? "?renew=1" : ""}`);
+  }
+
+  /** Starts the program of every agent's session again, or only of those that wait for it already: each once nothing would be lost, or now. */
+  restartAgents(now: boolean): Promise<RestartPlan> {
+    return this.call("POST", "/api/restart", { now });
+  }
+
+  /** Leaves the sessions that wait for their restart as they are. */
+  keepAgents(): Promise<void> {
+    return this.call("DELETE", "/api/restart");
   }
 
   /** Takes the row of a finished session out of the Agents tree. */

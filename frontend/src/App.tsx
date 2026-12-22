@@ -72,6 +72,8 @@ import { Bringing, type BringingDone } from "./bringing";
 import { EmptyRoom } from "./EmptyRoom";
 import { ImportProjects } from "./ImportProjects";
 import { addProjectText } from "./folders";
+import { agentsOnly, restartsDue } from "./restart";
+import { RestartDialog } from "./RestartDialog";
 import { RoomBar } from "./RoomBar";
 import { agentMenu, beside, finishedMenu, sessionMenu, type SessionCommand } from "./sessionMenu";
 import { setCurrentLook, terminalTheme, type AttachedTerminal, type AttachState, type TerminalLook } from "./terminal";
@@ -941,6 +943,8 @@ export function App() {
           return groupProject && dispatch({ type: "dialog", dialog: { kind: "makeAgent", project: groupProject.name } });
         case "removeAgent":
           return groupOwner && dispatch({ type: "dialog", dialog: { kind: "removeAgent", agent: groupOwner.name } });
+        case "restart":
+          return dispatch({ type: "dialog", dialog: { kind: "restart" } });
         case "settingsFile":
           return openConfig(settingsFile);
         case "past":
@@ -1551,6 +1555,8 @@ export function App() {
             onNoticeSettings={(url) => attempt(wails.openSettings(url))}
             working={counts}
             waiting={counts.waiting}
+            restarts={restartsDue(sessions).length}
+            onRestarts={() => dispatch({ type: "dialog", dialog: { kind: "restart" } })}
             lost={!connected}
             code={inCode ? code : editingConfig ? config.room : null}
             onCopy={(text) => void wails.copy(text)}
@@ -1632,6 +1638,7 @@ export function App() {
             onDismiss={dismiss}
           />
         )}
+        {dialog?.kind === "restart" && <RestartDialog core={core} sessions={sessions} onDismiss={dismiss} />}
         {dialog?.kind === "agentMenu" && (
           <Menu
             label={`The Agent ${dialog.agent}`}
@@ -1665,7 +1672,7 @@ export function App() {
               sessions: everySession,
               cards: [...cardSource.cards, ...(board.archive ?? [])],
               settings: settingHits,
-              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode, session: !!shown, prompt: !!shown && !!heldOf(shown)?.deliverable, question: !!shown && !!questionIn(shown), transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept, offers: offers.length > 0, owner: !groupProject || !agents.tree ? undefined : groupOwner ? "agent" : "none" }),
+              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode, session: !!shown, prompt: !!shown && !!heldOf(shown)?.deliverable, question: !!shown && !!questionIn(shown), transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept, offers: offers.length > 0, owner: !groupProject || !agents.tree ? undefined : groupOwner ? "agent" : "none", agents: agentsOnly(sessions).length > 0 }),
             }}
             files={projectAt ? { project: projectAt.project, load: () => core.paths(projectAt.project, projectAt.dir) } : null}
             symbols={

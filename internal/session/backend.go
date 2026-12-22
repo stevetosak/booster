@@ -95,6 +95,9 @@ type Info struct {
 	// none does. In the Info of a session that ended they are the ones it
 	// never got.
 	Waiting *Waiting `json:"waiting,omitempty"`
+	// Restart is why the restart that was asked for has not come yet (see
+	// Backend.RestartAgents); "" when none is due.
+	Restart WaitReason `json:"restart,omitempty"`
 	// Finished is the work of a session that ended because it was done (see
 	// Backend.CloseWhenIdle); nil while a session lives, and for one that ended
 	// for another reason.
@@ -157,7 +160,21 @@ const (
 	// WaitQueue is only why a Prompt that is IfReady was refused: other prompts,
 	// or a close, wait before it.
 	WaitQueue WaitReason = "queue"
+
+	// These hold only a restart, which would end what they name.
+	WaitBackground WaitReason = "background" // background tasks run on after the turn
+	WaitWakeup     WaitReason = "wakeup"     // the agent planned to wake itself
+	WaitTrial      WaitReason = "trial"      // the first session on this harness has to come back before the others follow
+	WaitProgram    WaitReason = "program"    // the harness is not found now
 )
+
+// RestartStep is what a restart of one agent's session waits for now; Holds is
+// "" when nothing would be lost.
+type RestartStep struct {
+	Session string     `json:"session"`
+	Kind    Kind       `json:"kind"`
+	Holds   WaitReason `json:"holds,omitempty"`
+}
 
 // Attachment is one client's view of a session: the screen as it is now, then
 // every byte the program writes after it, with no gap and no overlap.
@@ -232,6 +249,18 @@ type Backend interface {
 	// that ends before it, by Close or by itself, is none, and neither is one
 	// that the next core starts again, since a close that waits is not kept.
 	CloseWhenIdle(id string, finished *Finish) (Delivery, error)
+	// RestartSteps are the agents' sessions, the first started first, with what
+	// holds a restart of each now.
+	RestartSteps() []RestartStep
+	// RestartAgents starts the program of each agent's session again, in its
+	// conversation: each once nothing holds it, or with now at once, whatever
+	// ends with it. For each kind one session goes first, and when that one does
+	// not come back the others are left as they are. A session that does not come
+	// back stays in the list and waits for the Operator, whose Enter in it tries
+	// again. Shells are left alone.
+	RestartAgents(now bool)
+	// KeepAgents takes back the restarts that have not come yet.
+	KeepAgents()
 	// Shutdown ends every session.
 	Shutdown()
 }

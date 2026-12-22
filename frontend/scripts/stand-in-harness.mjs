@@ -1,0 +1,78 @@
+import { spawnSync } from "node:child_process";
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { request } from "node:http";
+import { basename } from "node:path";
+
+const home = process.env.HOME;
+const version = readFileSync(`${home}/harness-version`, "utf8").trim();
+const args = process.argv.slice(2);
+const isPi = basename(process.argv[1]) === "pi";
+if (args[0] === "--version") {
+  console.log(version);
+  process.exit();
+}
+const after = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
+const resumed = after("--resume");
+const id = resumed ?? after("--session-id");
+const file = `${home}/conversations/${id}`;
+mkdirSync(`${home}/conversations`, { recursive: true });
+const refuse = (why) => {
+  console.error(why);
+  process.exit(1);
+};
+if (version.includes("broken")) refuse(`stand-in ${version} cannot start`);
+if (resumed && !existsSync(file)) refuse(`No conversation found with session ID: ${id}`);
+if (!isPi && !resumed && existsSync(file)) refuse(`Session ID ${id} is already in use.`);
+
+const hooks = isPi ? {} : JSON.parse(readFileSync(after("--settings"), "utf8")).hooks;
+const piEvents = { SessionStart: "started", UserPromptSubmit: "prompted", Stop: "finished" };
+const tell = (path, body) =>
+  request({ socketPath: process.env.BOOSTER_SOCKET, path: `/api/sessions/${process.env.BOOSTER_SESSION_ID}/${path}`, method: "POST" })
+    .on("error", () => {})
+    .end(JSON.stringify(body));
+const hook = (event, more = {}) => {
+  if (isPi) return tell("agent", { event: piEvents[event], agent: id });
+  const command = hooks[event]?.[0].hooks[0].command;
+  if (command) spawnSync("/bin/sh", ["-c", command], { input: JSON.stringify({ hook_event_name: event, session_id: id, ...more }) });
+};
+const state = (works) => process.stdout.write(isPi ? `\x1b]7501;state=${works ? "working" : "idle"}\x07` : `\x1b]0;${works ? "⠂" : "✳"} stand-in\x07`);
+
+let text = "";
+let paste = false;
+const draw = () => {
+  const said = existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean) : [];
+  const rule = "─".repeat(process.stdout.columns ?? 80);
+  process.stdout.write(`\x1b[?2026h\x1b[H\x1b[2J${[`stand-in ${version}${resumed ? ", resumed" : ""}`, ...said.slice(-8)].join("\r\n")}\r\n${rule}\r\n❯ ${text}\x1b7\r\n${rule}\x1b8\x1b[?2026l`);
+};
+const finish = (more) => {
+  hook("Stop", { last_assistant_message: "Done.", background_tasks: [], session_crons: [], ...more });
+  state(false);
+};
+const turn = (prompt) => {
+  appendFileSync(file, `you: ${prompt}\n`);
+  state(true);
+  hook("UserPromptSubmit", { prompt });
+  draw();
+  if (prompt === "work") {
+    const look = setInterval(() => existsSync(`${home}/turn-ends`) && (clearInterval(look), finish()), 50);
+  } else finish(prompt === "task" ? { background_tasks: [{ id: "b", type: "monitor", status: "running" }] } : prompt === "wake" ? { session_crons: [{ id: "w", schedule: "5 9 22 12 *", recurring: false }] } : {});
+};
+
+process.stdin.setRawMode(true);
+process.stdout.write("\x1b[?2004h");
+state(false);
+draw();
+hook("SessionStart", { source: resumed ? "resume" : "startup" });
+process.stdout.on("resize", draw);
+process.stdin.on("data", (data) => {
+  for (const part of data.toString().split(/(\x1b\[[0-?]*[ -/]*[@-~]|\r)/)) {
+    if (part === "\x1b[200~" || part === "\x1b[201~") paste = part === "\x1b[200~";
+    else if (part === "\r" && !paste) {
+      const prompt = text;
+      text = "";
+      if (prompt) turn(prompt);
+    } else if (!part.startsWith("\x1b")) text += part;
+  }
+  if (isPi) tell("draft", { draft: text !== "" });
+  draw();
+});

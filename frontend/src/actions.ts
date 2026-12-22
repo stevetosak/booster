@@ -37,6 +37,8 @@ export interface ActionPlace {
   /** A repository of kalfa's Agents is no Project here, put away or not. */
   offers: boolean;
   owner?: "agent" | "none";
+  /** An agent's session lives, in whatever Project. */
+  agents?: boolean;
 }
 
 export interface WindowAction {
@@ -95,6 +97,7 @@ const entries: Entry[] = [
   { name: "Rename the session", keys: keyOf("rename"), command: { do: "rename" }, when: (p) => p.session },
   { name: "Deliver the waiting prompt now", keys: keyOf("deliver"), command: { do: "deliver" }, when: (p) => p.prompt },
   { name: "The agent's question needs no answer", keys: "", command: { do: "noAnswer" }, when: (p) => p.question },
+  { name: "Restart all Agent sessions", keys: "", command: { do: "restart" }, when: (p) => !!p.agents },
   { name: "End the session", keys: keyOf("close"), command: { do: "close" }, when: (p) => p.session },
   { name: "Close the file", keys: keyOf("close"), command: { do: "close" }, when: (p) => p.code && p.file },
 ];
