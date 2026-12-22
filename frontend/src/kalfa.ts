@@ -45,7 +45,7 @@ export const isOn = (m: KalfaModule): boolean => m.on.length > 0;
 
 export function moduleSays(m: KalfaModule): string {
   if (isCore(m)) return "always on";
-  if (m.default) return isOn(m) ? "on by default" : "off, on by default";
+  if (m.default) return isOn(m) ? "on by default" : "turned off here";
   return `${isOn(m) ? "on" : "off"}${m.advice?.recommended ? ", recommended" : ""}`;
 }
 

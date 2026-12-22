@@ -33,7 +33,7 @@ test("an Agent's name has the form that kalfa takes", () => {
 
 test("a Module says how it stands, and one that booster does not know gives its first sentence", () => {
   expect(moduleSays({ name: "sync", on: ["default"], default: true })).toBe("on by default");
-  expect(moduleSays({ name: "sync", on: [], default: true })).toBe("off, on by default");
+  expect(moduleSays({ name: "sync", on: [], default: true })).toBe("turned off here");
   expect(moduleSays({ name: "meter", on: ["machine"], default: false, advice: { recommended: true, why: "" } })).toBe("on, recommended");
   expect(moduleSays({ name: "planner", on: ["core"], default: false })).toBe("always on");
   expect(moduleGives({ name: "compass", on: [], default: false, description: "Shows the way (v1.2). And more." })).toBe("Shows the way (v1.2).");
