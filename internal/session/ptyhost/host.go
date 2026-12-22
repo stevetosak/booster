@@ -9,6 +9,7 @@ package ptyhost
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"log"
 	"maps"
@@ -213,6 +214,9 @@ func (h *Host) start(r record, resume bool, prompt string) (session.Info, error)
 	extra := append(slices.Clone(prog.Env), agents.EnvSession+"="+r.ID, agents.EnvSocket+"="+h.opts.Socket)
 	cmd.Env = childEnv(shellenv.Current(h.opts.Env), append(extra, kalfa.AgentEnv(r.KalfaAgent, r.KalfaRole)...)...)
 	f, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: r.Size.Cols, Rows: r.Size.Rows})
+	if errors.Is(err, exec.ErrNotFound) {
+		return session.Info{}, fmt.Errorf("%s is not installed, or your shell does not find it; “Set up booster” says how to get it", argv[0])
+	}
 	if err != nil {
 		return session.Info{}, fmt.Errorf("start %s: %w", argv[0], err)
 	}

@@ -27,6 +27,15 @@ func newTestHost(t *testing.T, script string) (*Host, session.Info) {
 	return h, info
 }
 
+func TestAProgramThatIsNotThereSaysHowToGetIt(t *testing.T) {
+	h := New(Options{Programs: map[session.Kind]Program{"test": {Argv: []string{"no-such-agent"}}}, Env: os.Environ()})
+	t.Cleanup(h.Shutdown)
+	_, err := h.Create(session.Spec{Kind: "test", Dir: t.TempDir(), Size: session.Size{Cols: 40, Rows: 10}})
+	if err == nil || !strings.HasPrefix(err.Error(), "no-such-agent is not installed") || !strings.Contains(err.Error(), "Set up booster") {
+		t.Errorf("the start says %v", err)
+	}
+}
+
 // waitSnapshot attaches until the snapshot contains want.
 func waitSnapshot(t *testing.T, h *Host, id, want string) session.Attachment {
 	t.Helper()

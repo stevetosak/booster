@@ -61,18 +61,20 @@ func getOn(system, id string, has func(program string) bool) *Get {
 	return get
 }
 
-// addsLocalBin is the command that puts ~/.local/bin on the PATH of a login shell;
-// "" for a shell whose start-up file booster does not know.
+// addsLocalBin is the command that puts ~/.local/bin on the PATH of a login shell
+// and of the shell that runs it; "" for a shell whose start-up file booster does
+// not know.
 func addsLocalBin(system, shell string) string {
-	const line = `echo 'export PATH="$HOME/.local/bin:$PATH"' >> `
+	const export = `export PATH="$HOME/.local/bin:$PATH"`
+	adds := func(file string) string { return "echo '" + export + "' >> " + file + " && " + export }
 	switch filepath.Base(shell) {
 	case "zsh":
-		return line + "~/.zshrc"
+		return adds("~/.zshrc")
 	case "bash":
 		if system == "darwin" {
-			return line + "~/.bash_profile"
+			return adds("~/.bash_profile")
 		}
-		return line + "~/.bashrc"
+		return adds("~/.bashrc")
 	case "fish":
 		return "fish_add_path ~/.local/bin"
 	}

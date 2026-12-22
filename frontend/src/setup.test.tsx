@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { actionsAt, type ActionPlace } from "./actions";
 import type { KalfaModule, KalfaState, SetupState, SetupStep, SetupTool } from "./core";
-import { progressText, shownSteps, stepNow } from "./setup";
+import { asksShell, progressText, shownSteps, stepNow } from "./setup";
 import { SetupPage } from "./SetupPage";
 import { setupMoves } from "./useSetup";
 
@@ -25,6 +25,7 @@ const page = (state: SetupState | null, more: { projects?: string[]; missing?: s
       onAdd={nothing}
       onOffers={nothing}
       onStart={nothing}
+      onOpenAgent={nothing}
       onShell={nothing}
       onCopy={() => Promise.resolve()}
       onLink={nothing}
@@ -56,6 +57,12 @@ describe("the steps", () => {
   });
 });
 
+test("a look by itself asks the shell each time for a tool that is off its PATH, else now and then", () => {
+  const looks = (tools: SetupTool[]) => [1, 2, 3, 4, 5, 6].filter((n) => asksShell({ steps: [], tools }, n));
+  expect(looks([found("git"), missing("kalfa")])).toEqual([5]);
+  expect(looks([missing("pi"), { ...missing("kalfa"), offPath: true }])).toEqual([1, 2, 3, 4, 5, 6]);
+});
+
 describe("the page", () => {
   test("a missing tool says what it gives and how to get it, and a found one its version", () => {
     const html = page({ steps: [step("tools"), step("projects"), step("session")], tools: [found("git", "2.50.1"), missing("claude", true, "install-claude --now"), missing("rg")] });
@@ -79,6 +86,8 @@ describe("the page", () => {
     const html = page({ steps: [step("tools", "done")], tools: [...ready, { ...missing("kalfa"), fault: "/bin/kalfa does not run: no node" }] });
     expect(html).toContain("/bin/kalfa does not run: no node");
     expect(html).toContain("booster works without it");
+    expect(html).toContain("kalfa on GitHub");
+    expect(html).not.toContain("install kalfa</button>");
   });
 
   test("the step to do now has the one button that stands out", () => {
@@ -124,6 +133,13 @@ describe("the steps of kalfa", () => {
     expect(primaries(html)).toEqual(["Make it an Agent"]);
   });
 
+  test("the first session of a Project with an Agent is the Agent's main one", () => {
+    const html = page({ steps, tools: ready, agents: [{ project: "pier" }, { project: "buoy", agent: "harbour" }], kalfa: kalfa() }, { projects: ["pier", "buoy"] });
+    expect(html).toContain("Start in pier");
+    expect(html).toContain("Start the Agent harbour");
+    expect(html).not.toContain("Start in buoy");
+  });
+
   test("an older kalfa says that it needs an update and how, and the other steps work", () => {
     const html = page({ steps, tools: ready, agents: [{ project: "pier" }], kalfa: kalfa({ stand: "old", update: { command: "update-kalfa --now", url: "https://kalfa.example" } }) }, { projects: ["pier"] });
     expect(html.match(/kalfa needs an update/g)).toHaveLength(2);
@@ -150,9 +166,15 @@ describe("the steps of kalfa", () => {
   });
 
   test("what kalfa would change in the settings stands above its yes", () => {
-    const html = page({ steps, tools: ready, kalfa: kalfa({ harnesses: [{ name: "claude", settings: "/home/op/.claude/settings.json", installed: false, changes: ["hooks: write them", "approvals: add allow Bash(kalfa sync)"] }] }) });
+    const html = page({ steps, tools: ready, kalfa: kalfa({ harnesses: [{ name: "claude", settings: "/home/op/.claude/settings.json", installed: false, changes: ["hooks: write kalfa-hook for every Core event", "compass: turn north", "agent-env:GIT_CONFIG_COUNT: one", "agent-env:GIT_CONFIG_KEY_0: two", "approvals: add ask Bash(git clean *)", "approvals: add allow Bash(kalfa sync)"] }] }) });
     expect(html).toContain("/home/op/.claude/settings.json");
-    expect(html).toContain("<li>hooks: write them</li>");
+    expect(html).toContain("<li>Claude Code calls kalfa at set moments of a session");
+    expect(html).toContain("The changes above, as kalfa names them");
+    expect(html.match(/<li>git runs kalfa&#x27;s checks/g)).toHaveLength(1);
+    expect(html).toContain("1 command that your agents then ask you about first");
+    expect(html).toContain("<li>Bash(git clean *)</li>");
+    expect(html).toContain("<li>hooks: write kalfa-hook for every Core event</li>");
+    expect(html.match(/<li>compass: turn north<\/li>/g)).toHaveLength(2);
     expect(html).toContain("1 kalfa command that your agents may then run unasked");
     expect(html).toContain("<li>Bash(kalfa sync)</li>");
     expect(html).toContain("Make these changes");

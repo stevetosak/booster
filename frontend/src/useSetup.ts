@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Core, Feed, SetupState } from "./core";
-import { hasTool, missingTools } from "./setup";
+import { asksShell, hasTool, missingTools } from "./setup";
 
 /** How often a missing tool is looked for while the window has the focus, for an install in booster's own shell. */
 const lookEvery = 4_000;
@@ -70,7 +70,13 @@ export function useSetup(core: SetupCore, on: boolean, feed: Feed | null, onKalf
   const missing = on && missingTools(state).length > 0;
   useEffect(() => {
     if (!missing) return;
-    const timer = setInterval(() => document.hasFocus() && void read(false), lookEvery);
+    let turn = 0;
+    let reads = false;
+    const timer = setInterval(() => {
+      if (reads || !document.hasFocus()) return;
+      reads = true;
+      void read(asksShell(before.current, ++turn)).finally(() => (reads = false));
+    }, lookEvery);
     return () => clearInterval(timer);
   }, [missing, read]);
 

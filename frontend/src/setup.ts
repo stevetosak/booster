@@ -51,6 +51,8 @@ export interface ToolWords {
   gives: string;
   /** What must be there before its command works. */
   needs?: string;
+  /** What its page on the web is, where that does not tell how to install it. */
+  page?: string;
 }
 
 const toolWords: Record<string, ToolWords> = {
@@ -60,6 +62,7 @@ const toolWords: Record<string, ToolWords> = {
     name: "kalfa",
     gives: "Remembers what your agents did and decided, and plans their work. booster works without it; the Overview is then empty, and the Agents view shows your Projects.",
     needs: "Needs git and Node 22.13 or later. It changes nothing in your coding agents yet: a step below shows what it changes there, and asks first.",
+    page: "kalfa on GitHub",
   },
   rg: { name: "ripgrep", gives: "Finds files by name and text in your code. Without it, booster cannot search in files." },
   pi: { name: "pi", gives: "Another coding agent, which you can use beside Claude Code or in its place.", needs: "Needs Node 22.19 or later." },
@@ -77,6 +80,11 @@ export function toolSays(t: SetupTool): string {
 export const missingTools = (state: SetupState | null): SetupTool[] => state?.tools.filter((t) => !t.found) ?? [];
 
 export const hasTool = (state: SetupState | null, id: string): boolean => !!state?.tools.some((t) => t.id === id && t.found);
+
+const shellEvery = 5;
+
+/** Whether a look by itself asks the login shell too, which takes a moment: each one for a tool that is there and off its PATH, else each fifth. */
+export const asksShell = (state: SetupState | null, look: number): boolean => missingTools(state).some((t) => t.offPath) || look % shellEvery === 0;
 
 /** An agent can start: Claude Code or pi is there. */
 export const canStart = (state: SetupState): boolean => hasTool(state, "claude") || hasTool(state, "pi");
