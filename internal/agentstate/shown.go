@@ -138,6 +138,9 @@ func (t *Tracker) submits() {
 	}
 }
 
+// Submits reports whether the input ends with an Enter.
+func Submits(input []byte) bool { return enterKey.Match(input) }
+
 // enterKey is an Enter at the end of what was typed, as a terminal sends it and
 // as it does with the kitty keyboard protocol on.
 var enterKey = regexp.MustCompile(`(\r|\x1b\[13(;1(:1)?)?u)$`)

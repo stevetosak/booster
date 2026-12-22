@@ -105,6 +105,7 @@ func TestClaudeState(t *testing.T) {
 		{`{"hook_event_name":"ElicitationResult","agent_id":"a67"}`, &report{Event: agentstate.Answered}},
 		{`{"hook_event_name":"Stop","background_tasks":[]}`, &report{Event: agentstate.Finished}},
 		{`{"hook_event_name":"Stop","background_tasks":[{"id":"b","type":"shell","status":"running"},{"id":"c","type":"monitor"}]}`, &report{Event: agentstate.Finished, Background: 2}},
+		{`{"hook_event_name":"Stop","session_crons":[{"id":"w","schedule":"5 9 22 12 *","recurring":false},{"id":"c","schedule":"0 9 * * *","recurring":true}]}`, &report{Event: agentstate.Finished, Wakeups: 1}},
 		{`{"hook_event_name":"Stop","background_tasks":[{"id":"b","type":"shell"},{"id":"a","type":"subagent"}]}`, &report{Event: agentstate.Finished, Background: 2, Subagents: true}},
 		{`{"hook_event_name":"Stop","last_assistant_message":"Merge it?","background_tasks":[{"id":"b","type":"shell","command":"make"},{"id":"c","type":"monitor","command":"tail -f log"},{"id":"a","type":"subagent"}]}`,
 			&report{Event: agentstate.Finished, Text: "Merge it?", Background: 3, Programs: 2, Subagents: true}},

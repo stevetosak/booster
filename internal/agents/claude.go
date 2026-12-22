@@ -97,6 +97,11 @@ type ClaudeHook struct {
 		AgentType   string `json:"agent_type"`
 		Command     string `json:"command"` // of a program: a shell or a monitor
 	} `json:"background_tasks"`
+	// Crons are the wakeups that are planned when a turn ends. A resume brings
+	// the recurring ones back, but not the next one of a loop that paces itself.
+	Crons []struct {
+		Recurring bool `json:"recurring"`
+	} `json:"session_crons"`
 	// Input and Response are a tool's; their shape is the tool's own.
 	Input    json.RawMessage `json:"tool_input"`
 	Response json.RawMessage `json:"tool_response"`
@@ -174,6 +179,11 @@ func (h ClaudeHook) State() (r agentstate.Report, ok bool) {
 			}
 			if task.Command != "" {
 				r.Programs++
+			}
+		}
+		for _, cron := range h.Crons {
+			if !cron.Recurring {
+				r.Wakeups++
 			}
 		}
 	default:

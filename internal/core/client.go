@@ -97,6 +97,16 @@ func (c *Client) CloseWhenIdle(id string, finished *session.Finish) (session.Del
 	return out, c.do(http.MethodDelete, "/api/sessions/"+id+"?whenIdle", body, &out)
 }
 
+// RestartAgents starts the program of each agent's session again (see
+// session.Backend).
+func (c *Client) RestartAgents(now bool) (RestartPlan, error) {
+	var out RestartPlan
+	return out, c.do(http.MethodPost, "/api/restart", restartRequest{Now: now}, &out)
+}
+
+// KeepAgents takes back the restarts that have not come yet.
+func (c *Client) KeepAgents() error { return c.do(http.MethodDelete, "/api/restart", nil, nil) }
+
 func (c *Client) Projects() (project.Overview, error) {
 	var out project.Overview
 	return out, c.do(http.MethodGet, "/api/projects", nil, &out)

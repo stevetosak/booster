@@ -32,6 +32,7 @@ type ptySession struct {
 	resumed  bool        // started with its agent resumed, after a core restart
 	launched time.Time   // when this program started; Started keeps the session's first start
 	closed   atomic.Bool // Close ended it, not the program itself
+	restarts             // what a restart needs to know
 	// finished is the work that is done, from the moment the close that says so
 	// ends the program.
 	finished atomic.Pointer[session.Finish]
@@ -72,6 +73,7 @@ func (s *ptySession) snapshotInfo() session.Info {
 			info.Tool = s.work.Tool()
 		}
 		info.Waiting = s.delivery.info()
+		info.Restart = s.restartHeld()
 	}
 	return info
 }
@@ -159,12 +161,8 @@ func (s *ptySession) readOutput(onEnd func(error)) {
 	exitErr := s.cmd.Wait()
 	s.mu.Lock()
 	s.ended = true
-	for a := range s.clients {
-		a.end(session.ErrEnded)
-	}
-	clear(s.clients)
-	s.attached.Store(0)
 	s.mu.Unlock()
+	s.release()
 	// End answerQueries. Emulator.Close would race with its Read (x/vt
 	// v0.1.0 keeps its closed flag in a plain bool), so close the reply pipe.
 	if pw, ok := s.scr.emu.InputPipe().(*io.PipeWriter); ok {
@@ -174,6 +172,17 @@ func (s *ptySession) readOutput(onEnd func(error)) {
 	close(s.done)
 	onEnd(exitErr)
 	close(s.left)
+}
+
+// release ends the output of every client.
+func (s *ptySession) release() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for a := range s.clients {
+		a.end(session.ErrEnded)
+	}
+	clear(s.clients)
+	s.attached.Store(0)
 }
 
 // answerQueries forwards the emulator's replies to terminal queries (cursor
@@ -197,7 +206,7 @@ func (s *ptySession) answerQueries() {
 func (s *ptySession) attach() (*attachment, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.ended {
+	if s.ended && !s.down.Load() {
 		return nil, session.ErrEnded
 	}
 	a := &attachment{
@@ -227,8 +236,10 @@ func (s *ptySession) write(p []byte) error {
 func (s *ptySession) resize(size session.Size) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := pty.Setsize(s.pty, &pty.Winsize{Cols: size.Cols, Rows: size.Rows}); err != nil {
-		return err
+	if !s.down.Load() {
+		if err := pty.Setsize(s.pty, &pty.Winsize{Cols: size.Cols, Rows: size.Rows}); err != nil {
+			return err
+		}
 	}
 	s.scr.emu.Resize(int(size.Cols), int(size.Rows))
 	s.info.Size = size
@@ -293,6 +304,10 @@ func (s *ptySession) closeFinished(work *session.Finish) error {
 // so that whoever reads the list next does not see it.
 func (s *ptySession) close() error {
 	s.closed.Store(true)
+	return s.end()
+}
+
+func (s *ptySession) end() error {
 	if s.cmd.Process == nil {
 		return nil
 	}
