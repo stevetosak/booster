@@ -50,6 +50,8 @@ await run(async () => {
   await send("Input.insertText", { text: "Keeps the log of my sailing trips, for me and my crew.\nA small web page is enough." });
   await planned("on this machine only");
   await shot("2-new-folder");
+  const beside = () => evaluate(`(() => { const [fields, plan] = [...document.querySelector("${dialog}-body").children].map((e) => e.getBoundingClientRect()); return plan.left >= fields.right ? "beside" : plan.top >= fields.bottom ? "below" : "over"; })()`);
+  isTrue("the steps stand beside the fields", (await beside()) === "beside");
   isTrue("nothing is written before the yes", !existsSync(at("home/code/pier")) && agentsNow().length === 0);
   for (const theme of ["tosak-dusk", "tosak-contrast"]) {
     await fetch(`${base}/api/settings/theme`, { method: "PUT", body: JSON.stringify(theme) });
@@ -60,6 +62,7 @@ await run(async () => {
   await send("Emulation.setDeviceMetricsOverride", { width: 640, height: 700, deviceScaleFactor: 1, mobile: false });
   await wait(300);
   await shot("2-new-folder-narrow");
+  isTrue("in a narrow window the steps stand below the fields", (await beside()) === "below");
   await send("Emulation.clearDeviceMetricsOverride");
   for (const [name, answer] of [["Not Good", "A name starts with a letter"], ["pier", "Adds the Agent pier"]]) {
     await type("input[name=name]", name);

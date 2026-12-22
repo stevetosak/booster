@@ -147,7 +147,8 @@ thinks of what it is for and not of the Project, the repository and kalfa's setu
 it needs, so one dialog holds them all. It asks for the folder, the name and what the
 Agent is for, and lists each step before the yes: the folder, the git repository,
 kalfa's setup, a commit of it, the Project, the Agent in kalfa's list and its main
-session. What is in place already has a tick and is not done again. A repository that
+session. The steps stand beside the fields, so that what is typed and what it leads to
+are seen together, and below them in a narrow window. What is in place already has a tick and is not done again. A repository that
 has an Agent leads to that Agent.
 
 What the Agent is for goes to its main session as the first prompt, with a request to
@@ -172,7 +173,7 @@ its files, so that the dialog shows kalfa's own answer and the folder stays unto
 The commit takes only what kalfa's setup wrote. A file that held uncommitted changes of
 the person before, such as .gitignore, is left for them to commit, and the step says so.
 git's own checks and the identity of the folder hold: a hook that refuses stops the
-dialog at that step. Rejected: a commit of all that lies in the folder; and a dialog that
+dialog at that step. Rejected: one column, which grew taller with each step; a commit of all that lies in the folder; and a dialog that
 closes at the yes and reports later, since the next thing a person does is talk to the
 new Agent.
 

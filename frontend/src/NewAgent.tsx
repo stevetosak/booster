@@ -87,7 +87,7 @@ export function NewAgent({ core, home, first, now, size, onAgent, onMade, onSetu
         <Fault>{kalfaLacks(kalfa)}</Fault>
       ) : (
         <div className="new-agent-body">
-          <div className="where-and-name">
+          <div className="new-agent-fields">
             <div className="folder-field">
               <label>
                 <span>Its folder: a new one, or one that is there</span>
@@ -105,26 +105,29 @@ export function NewAgent({ core, home, first, now, size, onAgent, onMade, onSetu
               <span>Its name</span>
               <input name="name" value={name} spellCheck={false} autoComplete="off" readOnly={busy || plan?.owned} aria-invalid={wrong || refused?.field === "name"} placeholder="As its folder" onChange={(ev) => setTypedName(ev.target.value.trim())} />
             </label>
-          </div>
-          {!plan?.lives && (
-            <label>
-              <span>What is it for? It gets this as its first prompt</span>
-              <textarea ref={words} value={about} rows={3} maxLength={5000} spellCheck readOnly={busy} placeholder="In your words: what it makes or keeps, and for whom. Empty, it starts with no prompt." onChange={(ev) => setAbout(ev.target.value)} />
-            </label>
-          )}
-          <div className={current || !dir ? "agent-plan" : "agent-plan stale"} role="status" aria-busy={busy || (!!dir && !current && !wrong)}>
-            {!dir && <p className="hint">Type the name of a new folder after {short(first)}, or pick a folder with Up and Down. What will be done stands here before you say yes.</p>}
-            {wrong && <Fault>{agentNameForm}</Fault>}
-            {refused && <Fault>{short(refused.field === "name" ? refusalText({ reason: refused.reason ?? "", message: refused.says }, name) : refused.says)}</Fault>}
-            {!wrong && asked.current && asked.error && !last && <Fault>{short(asked.error)}</Fault>}
-            {dir && plan && plan.steps.length > 0 && (
-              <ol className={busy ? "new-steps busy" : "new-steps"}>
-                {plan.steps.map((s) => (
-                  <StepLine key={s.id} step={s} why={last?.failed === s.id ? short(last.why ?? "") : ""} short={short} />
-                ))}
-              </ol>
+            {!plan?.lives && (
+              <label>
+                <span>What is it for? It gets this as its first prompt</span>
+                <textarea ref={words} value={about} rows={5} maxLength={5000} spellCheck readOnly={busy} placeholder="In your words: what it makes or keeps, and for whom. Empty, it starts with no prompt." onChange={(ev) => setAbout(ev.target.value)} />
+              </label>
             )}
-            {last?.why && !last.failed && !refused && <Fault>{short(last.why)}</Fault>}
+          </div>
+          <div className="new-agent-plan">
+            <h4>What your yes does</h4>
+            <div className={current || !dir ? "agent-plan" : "agent-plan stale"} role="status" aria-busy={busy || (!!dir && !current && !wrong)}>
+              {!dir && <p className="hint">Type the name of a new folder after {short(first)}, or pick a folder with Up and Down. What will be done stands here before you say yes.</p>}
+              {wrong && <Fault>{agentNameForm}</Fault>}
+              {refused && <Fault>{short(refused.field === "name" ? refusalText({ reason: refused.reason ?? "", message: refused.says }, name) : refused.says)}</Fault>}
+              {!wrong && asked.current && asked.error && !last && <Fault>{short(asked.error)}</Fault>}
+              {dir && plan && plan.steps.length > 0 && (
+                <ol className={busy ? "new-steps busy" : "new-steps"}>
+                  {plan.steps.map((s) => (
+                    <StepLine key={s.id} step={s} why={last?.failed === s.id ? short(last.why ?? "") : ""} short={short} />
+                  ))}
+                </ol>
+              )}
+              {last?.why && !last.failed && !refused && <Fault>{short(last.why)}</Fault>}
+            </div>
           </div>
         </div>
       )}
