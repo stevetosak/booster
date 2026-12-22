@@ -86,6 +86,7 @@ interface Props extends PlaceRowsProps, OfferLineProps {
   onFinishedMenu(id: string, at: Point): void;
   onAgentMenu(name: string, at: Point): void;
   onMakeAgent(project: string): void;
+  onNewAgent(): void;
   /** Opens a repository's main checkout in the code room. */
   onRepository(project: string): void;
   /** Shows a Project that no Agent owns. */
@@ -546,18 +547,24 @@ export function AgentsTool(p: Props) {
       frame={frame}
       className="agents-tool"
       acts={
-        keys.length > 0 && (
-          <>
-            <button className="icon-btn" type="button" aria-pressed={p.past} title={`${p.past ? "Hide" : "Show"} the recent past sessions (P)`} onClick={() => p.onPast(!p.past)}>
-              <History />
-              <span className="visually-hidden">Show the recent past sessions</span>
-            </button>
-            <button className="icon-btn" type="button" title={allFolded ? "Open every group" : "Fold every group"} onClick={() => p.onFolded(new Set(allFolded ? [] : keys))}>
-              {allFolded ? <ChevronsUpDown /> : <ChevronsDownUp />}
-              <span className="visually-hidden">{allFolded ? "Open every group" : "Fold every group"}</span>
-            </button>
-          </>
-        )
+        <>
+          <button className="icon-btn" type="button" title="New Agent" onClick={p.onNewAgent}>
+            <Plus />
+            <span className="visually-hidden">New Agent</span>
+          </button>
+          {keys.length > 0 && (
+            <>
+              <button className="icon-btn" type="button" aria-pressed={p.past} title={`${p.past ? "Hide" : "Show"} the recent past sessions (P)`} onClick={() => p.onPast(!p.past)}>
+                <History />
+                <span className="visually-hidden">Show the recent past sessions</span>
+              </button>
+              <button className="icon-btn" type="button" title={allFolded ? "Open every group" : "Fold every group"} onClick={() => p.onFolded(new Set(allFolded ? [] : keys))}>
+                {allFolded ? <ChevronsUpDown /> : <ChevronsDownUp />}
+                <span className="visually-hidden">{allFolded ? "Open every group" : "Fold every group"}</span>
+              </button>
+            </>
+          )}
+        </>
       }
     >
       <div className="scroll atree" ref={root} onMouseDown={keepFocus} onKeyDown={onKeyDown} {...card.handlers}>
@@ -567,7 +574,10 @@ export function AgentsTool(p: Props) {
         {view && view.groups.length + view.projects.length === 0 && (
           <div className="empty-state">
             <strong>No Agents and no Projects yet.</strong>
-            <span>A Project that you add stands here with its sessions.</span>
+            <span>An Agent that you make stands here with its sessions, and so does a Project that you add.</span>
+            <button className="btn primary" type="button" onClick={p.onNewAgent}>
+              New Agent
+            </button>
             <button className="btn" type="button" onClick={p.onProjects}>
               Open Projects
             </button>

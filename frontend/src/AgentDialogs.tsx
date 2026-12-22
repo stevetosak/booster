@@ -1,11 +1,11 @@
 import { TriangleAlert } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { shortPaths } from "./AddProject";
-import type { AgentChange, Core } from "./core";
-import { typingPause } from "./FolderField";
+import type { AgentChange, Core, KalfaState } from "./core";
 import { agentGives, agentName, agentNameForm, reachText, refusalText } from "./kalfa";
 import { Overlay } from "./popup";
 import { useKalfa } from "./useKalfa";
+import { messageOf, usePlan } from "./usePlan";
 
 interface MakeProps {
   core: Pick<Core, "agentPlan" | "makeAgent" | "kalfa">;
@@ -22,7 +22,7 @@ export function MakeAgent({ core, project, home, onMade, onSetup, onDismiss }: M
   const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState(false);
   const wrong = typed !== null && !agentName.test(typed);
-  const { plan, error, current } = usePlan(!wrong, typed ?? "", (signal) => core.agentPlan(project, typed ?? "", signal));
+  const { plan, error, current } = usePlan(wrong ? null : (typed ?? ""), (signal) => core.agentPlan(project, typed ?? "", signal));
   const name = typed ?? plan?.agent.name ?? "";
   const refused = plan?.refused && refusalText(plan.refused, typed ?? "");
   const cannot = kalfa !== null && kalfa.stand !== "ready";
@@ -47,7 +47,7 @@ export function MakeAgent({ core, project, home, onMade, onSetup, onDismiss }: M
       <h3>Make {project} an Agent?</h3>
       <p>{agentGives}</p>
       {cannot ? (
-        <Fault>{kalfa.stand === "old" ? "kalfa needs an update before booster can do this." : "kalfa is not installed, and it keeps the list of the Agents."} Set up booster says how.</Fault>
+        <Fault>{kalfaLacks(kalfa)}</Fault>
       ) : (
         <>
           <label>
@@ -95,7 +95,7 @@ interface RemoveProps {
 export function RemoveAgent({ core, agent, onRemoved, onDismiss }: RemoveProps) {
   const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState(false);
-  const { plan, error } = usePlan(true, agent, (signal) => core.removalPlan(agent, signal));
+  const { plan, error } = usePlan(agent, (signal) => core.removalPlan(agent, signal));
   const refused = plan?.refused && refusalText(plan.refused, agent);
   const ready = !!plan && !refused && !busy;
   const remove = () => {
@@ -135,9 +135,12 @@ export function RemoveAgent({ core, agent, onRemoved, onDismiss }: RemoveProps) 
   );
 }
 
+export const kalfaLacks = ({ stand }: KalfaState): string =>
+  `${stand === "old" ? "kalfa needs an update before booster can do this." : "kalfa is not installed, and it keeps the list of the Agents."} Set up booster says how.`;
+
 const Notes = ({ of }: { of: AgentChange }) => of.notes.map((n) => <p key={n}>{n}</p>);
 
-function Fault({ children }: { children: ReactNode }) {
+export function Fault({ children }: { children: ReactNode }) {
   return (
     <p className="agent-fault">
       <TriangleAlert />
@@ -146,36 +149,8 @@ function Fault({ children }: { children: ReactNode }) {
   );
 }
 
-function usePlan(on: boolean, of: string, read: (signal: AbortSignal) => Promise<AgentChange>): { plan?: AgentChange; error?: string; current: boolean } {
-  const [got, setGot] = useState<{ of: string; plan?: AgentChange; error?: string } | null>(null);
-  const ask = useRef(read);
-  ask.current = read;
-  const first = useRef(true);
-  useEffect(() => {
-    if (!on) return;
-    const stop = new AbortController();
-    const timer = setTimeout(
-      () => {
-        first.current = false;
-        ask.current(stop.signal).then(
-          (plan) => !stop.signal.aborted && setGot({ of, plan }),
-          (e: unknown) => !stop.signal.aborted && setGot({ of, error: messageOf(e) }),
-        );
-      },
-      first.current ? 0 : typingPause,
-    );
-    return () => {
-      clearTimeout(timer);
-      stop.abort();
-    };
-  }, [on, of]);
-  return { plan: got?.plan, error: got?.error, current: got?.of === of };
-}
-
 function onEnter(ev: KeyboardEvent, act: () => void) {
   if (ev.key !== "Enter" || ev.repeat) return;
   if (ev.target instanceof HTMLButtonElement) ev.target.click();
   else act();
 }
-
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));

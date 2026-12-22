@@ -141,6 +141,42 @@ at first. With no Projects the empty room leads there, to Add a Project and to t
 missing repositories, and names no command to type. Rejected: ticking all at
 first, since a home folder also holds repositories that nobody works on.
 
+**New Agent** is the way to an Agent from a folder, new or already there: the + in the
+header of the Agents view, and a command of Search Everywhere. Whoever wants an Agent
+thinks of what it is for and not of the Project, the repository and kalfa's setup that
+it needs, so one dialog holds them all. It asks for the folder, the name and what the
+Agent is for, and lists each step before the yes: the folder, the git repository,
+kalfa's setup, a commit of it, the Project, the Agent in kalfa's list and its main
+session. The steps stand beside the fields, so that what is typed and what it leads to
+are seen together, and below them in a narrow window. What is in place already has a tick and is not done again. A repository that
+has an Agent leads to that Agent.
+
+What the Agent is for goes to its main session as the first prompt, with a request to
+read the repository first or, in a new one, to propose the stack and the first docs
+and settle them with the Operator. booster has no templates: the Agent that has to
+live with a stack chooses it together with the person who wants it.
+
+The steps are a list in the core ([`internal/newagent`](../internal/newagent/steps.go)),
+each with what it says and what it does, and the window draws any step that it gets, so
+another tool can add one there. A GitHub repository has its place before the Agent goes
+into kalfa's list: kalfa names a repository by its remote, and one without a remote by
+its folder. An Agent made without a remote is on this machine only and does not fit the
+repository once it gets one, which the dialog says.
+
+The plan is read from the disk each time and is kept nowhere. A step that fails names its
+reason in the words of the program that stopped it, what was done stays, and a second
+try is a new plan with fewer steps. The core compares the steps that the window showed
+with those of now, and does nothing when they differ. For a folder that has no repository
+yet, kalfa's dry runs work in a throwaway repository with the folder's name and links to
+its files, so that the dialog shows kalfa's own answer and the folder stays untouched.
+
+The commit takes only what kalfa's setup wrote. A file that held uncommitted changes of
+the person before, such as .gitignore, is left for them to commit, and the step says so.
+git's own checks and the identity of the folder hold: a hook that refuses stops the
+dialog at that step. Rejected: one column, which grew taller with each step; a commit of all that lies in the folder; and a dialog that
+closes at the yes and reports later, since the next thing a person does is talk to the
+new Agent.
+
 **Make it an Agent** stands where a person sees that a Project has none: in its
 header in the tree, in the setup, and as an option under each ticked repository of an
 import. It is never ticked for them, because many repositories need no Agent, such as

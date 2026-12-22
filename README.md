@@ -153,6 +153,15 @@ Delete takes a finished row away, P shows or hides the recent
 [past sessions](#past-sessions), Esc goes back) and, pressed there, folds it. The status bar shows how much of the Claude account's 5-hour and 7-day
 limits is used, and each one's reset in its tip.
 
+New Agent (the + in the view's header, or Search Everywhere) makes an Agent from a new
+folder or from one that is there. It asks for the folder, the name and what the Agent is
+for, and lists what it will do before you say yes: make the folder and the git
+repository where they are missing, set up kalfa in it, commit that setup and nothing
+else, add the Project, add the Agent to kalfa's list, and open its main session with
+what you wrote as its first prompt. A step that fails says why; what was done stays, and
+Try again goes on from there. A repository with no remote gives an Agent on this machine
+only.
+
 The Projects view, the next button on the stripe, is the rail of Projects, and
 the place to put them in order. It lists the Board and the Overview, as the
 tree does, then the Projects in the Operator's own order, each with the
@@ -747,6 +756,7 @@ its own, such as sync, shows kalfa's command to copy.
 |---|---|
 | `GET /api/kalfa` | How kalfa is set up here; `?renew=1` reads it again |
 | `GET`, `POST /api/projects/{name}/agent` | Plan, then make the Agent |
+| `GET /api/folders/agent?dir=&name=`, `POST /api/agents` | The steps from a folder to an Agent, then take them |
 | `GET /api/agents/{name}/removal`, `DELETE /api/agents/{name}` | Plan, then remove it |
 | `GET`, `POST /api/kalfa/modules/{name}/switch` | Plan, then turn a Module on or off |
 | `POST /api/kalfa/install` | Make the changes that were shown |
@@ -761,7 +771,10 @@ the command for it, and the rest works as before.
 `node frontend/scripts/setup-run.mjs <empty folder> <kalfa.mjs> [<older kalfa.mjs>]`
 runs the whole way in headless Chrome after `make build`, in a home of its own in that
 folder, and leaves pictures there. The folder needs a short path, since the core's
-socket lies in it.
+socket lies in it. `node frontend/scripts/new-agent-run.mjs <empty folder> <kalfa.mjs>`
+does the same for New Agent. The two share `scratch-kalfa.mjs`.
+`BOOSTER_TEST_KALFA=<kalfa.mjs> go test ./internal/newagent` checks the words of kalfa
+that booster reads there.
 
 ### Repositories that are not here
 
