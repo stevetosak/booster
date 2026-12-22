@@ -47,7 +47,7 @@
   --color-git-untracked: oklch(0.78 0.11 48);
 
   /* What lies on the glass round the well. */
-  --glass-tint: oklch(0.255 0.078 246 / 0.5);
+  --glass-tint: oklch(0.255 0.078 246 / 0.36);
   --glass-light-a: oklch(0.66 0.14 212 / 0.2);
   --glass-light-b: oklch(0.5 0.18 280 / 0.24);
 

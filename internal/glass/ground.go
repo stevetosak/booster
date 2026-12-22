@@ -23,9 +23,9 @@ type Ground struct {
 
 var (
 	// Dark is the ground of a dark theme.
-	Dark = &Ground{From: 0.06, To: 0.43, Chroma: 0.13}
+	Dark = &Ground{From: 0.06, To: 0.39, Chroma: 0.17}
 	// Light is the ground of a light theme.
-	Light = &Ground{From: 0.76, To: 0.97, Chroma: 0.10, bright: true}
+	Light = &Ground{From: 0.8, To: 0.97, Chroma: 0.12, bright: true}
 )
 
 // Plain gives one colour on g: what stands where the desktop has no picture.

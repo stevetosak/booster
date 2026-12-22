@@ -10,7 +10,7 @@ import "image"
 
 const (
 	// radius of the box in px, and how many times it runs each way: three boxes are close to a Gauss curve.
-	radius = 3
+	radius = 2
 	passes = 3
 )
 
