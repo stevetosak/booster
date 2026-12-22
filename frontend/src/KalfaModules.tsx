@@ -24,7 +24,7 @@ export function KalfaModules({ of, now, looking, ...ways }: { of: KalfaState; no
     );
   return (
     <>
-      <ul className="setup-modules">
+      <ul className="setup-rows setup-modules">
         {inOrder(modules).map((m) => (
           <Module key={m.name} of={m} {...ways} />
         ))}
@@ -46,6 +46,7 @@ function Module({ of: m, planModule, switchModule, onCopy }: { of: KalfaModule }
   const [fault, setFault] = useState("");
   const [busy, setBusy] = useState(false);
   const on = isOn(m);
+  const needsSetup = on && !!m.setup && !m.setup.done;
   const run = (ask: Promise<ModuleChange>, then: (change: ModuleChange) => void) => {
     setBusy(true);
     setFault("");
@@ -60,44 +61,40 @@ function Module({ of: m, planModule, switchModule, onCopy }: { of: KalfaModule }
   return (
     <li>
       {isCore(m) ? <span /> : <button type="button" className="setup-switch" role="switch" aria-checked={on} aria-labelledby={title} disabled={busy || (!!m.problem && !on)} onClick={() => (plan ? setPlan(null) : run(planModule(m.name, !on), setPlan))} />}
-      <div>
-        <p className="setup-tool">
-          <strong id={title}>{m.name}</strong>
-          <span>{moduleSays(m)}</span>
-        </p>
-        <p className="setup-gives">{m.advice?.recommended && !m.default ? `kalfa recommends it. ${m.advice.why}` : moduleGives(m)}</p>
-        {m.advice && !m.advice.recommended && !m.default && <p className="setup-hint">{m.advice.why}</p>}
+      <p className="setup-tool">
+        <strong id={title}>{m.name}</strong>
+        <span>{moduleSays(m)}</span>
+      </p>
+      <div className="setup-what">
+        <p>{m.advice?.recommended && !m.default ? `kalfa recommends it. ${m.advice.why}` : moduleGives(m)}</p>
+        {m.advice && !m.advice.recommended && !m.default && <p>{m.advice.why}</p>}
         {m.problem && <p className="setup-why">{m.problem}</p>}
-        {on && m.setup && !m.setup.done && (
-          <>
-            <p className="setup-gives">It is on and does nothing yet: it needs a setup of its own first. Run this in a shell; it asks what it needs.</p>
-            <CommandLine label={`Copy the command that sets up ${m.name}`} command={m.setup.command} onCopy={onCopy} />
-          </>
-        )}
-        {plan && (
-          <div className="setup-ask" role="group" aria-label={`Turn ${m.name} ${word}`}>
-            <p>
-              This turns {m.name} {word} for this machine, in {plan.settings}.
-            </p>
-            {plan.notes.map((n) => (
-              <p key={n}>{n}</p>
-            ))}
-            <div className="setup-acts">
-              <button type="button" className="btn primary sm" autoFocus disabled={busy} onClick={() => run(switchModule(m.name, !on), () => setPlan(null))}>
-                Turn it {word}
-              </button>
-              <button type="button" className="btn sm" onClick={() => setPlan(null)}>
-                Leave it {on ? "on" : "off"}
-              </button>
-            </div>
-          </div>
-        )}
+        {needsSetup && <p>It is on and does nothing yet: it needs a setup of its own first. Run this in a shell; it asks what it needs.</p>}
         {fault && (
           <p className="setup-why" role="alert">
             {fault}
           </p>
         )}
       </div>
+      {needsSetup && <CommandLine label={`Copy the command that sets up ${m.name}`} command={m.setup!.command} onCopy={onCopy} />}
+      {plan && (
+        <div className="setup-ask" role="group" aria-label={`Turn ${m.name} ${word}`}>
+          <p>
+            This turns {m.name} {word} for this machine, in {plan.settings}.
+          </p>
+          {plan.notes.map((n) => (
+            <p key={n}>{n}</p>
+          ))}
+          <div className="setup-acts">
+            <button type="button" className="btn sm setup-yes" autoFocus disabled={busy} onClick={() => run(switchModule(m.name, !on), () => setPlan(null))}>
+              Turn it {word}
+            </button>
+            <button type="button" className="btn sm" onClick={() => setPlan(null)}>
+              Leave it {on ? "on" : "off"}
+            </button>
+          </div>
+        </div>
+      )}
     </li>
   );
 }
@@ -122,7 +119,7 @@ function Install({ harnesses, now, installKalfa }: { harnesses: Harness[]; now: 
             <Changes key={h.name} of={h} />
           ))}
           <div className="setup-acts">
-            <button type="button" className={`${primary(now)} sm`} disabled={busy} aria-busy={busy} onClick={install}>
+            <button type="button" className={`${primary(now)} sm setup-yes`} disabled={busy} aria-busy={busy} onClick={install}>
               <SlidersHorizontal />
               {busy ? "kalfa writes them…" : `Make ${plural(count, "this change", "these changes").replace(/^\d+ /, "")}`}
             </button>

@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { actionsAt, type ActionPlace } from "./actions";
 import type { KalfaModule, KalfaState, SetupState, SetupStep, SetupTool } from "./core";
-import { asksShell, progressText, shownSteps, stepNow } from "./setup";
+import { agentsThere, asksShell, modulesThere, progressText, projectsThere, shownSteps, toolsStayOpen, stepNow, toolsThere } from "./setup";
 import { SetupPage } from "./SetupPage";
 import { setupMoves } from "./useSetup";
 
@@ -114,6 +114,43 @@ describe("the page", () => {
     expect(page(null, { error: "no route" })).toContain("cannot be read: no route");
     expect(page(null)).toContain("Looking at this machine");
   });
+});
+
+describe("a done step", () => {
+  const module = (name: string, on: string[]): KalfaModule => ({ name, on, default: false });
+
+  test("says on one line what is there", () => {
+    expect(toolsThere([found("git"), found("claude"), missing("pi")])).toBe("git and Claude Code; pi is not installed");
+    expect(toolsThere([found("git"), { ...missing("kalfa"), fault: "no node" }, { ...missing("claude"), offPath: true }, missing("rg"), missing("pi")])).toBe("git; kalfa does not run; your shell does not find Claude Code; ripgrep and pi are not installed");
+    expect(projectsThere(["buoy", "crane", "pier"])).toBe("3 Projects: buoy, crane and pier");
+    expect(projectsThere(["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"])).toBe("10 Projects: a, b, c, d, e, f, g, h and 2 more");
+    expect(agentsThere([{ project: "pier" }, { project: "buoy", agent: "harbour" }])).toBe("1 of 2 Projects: the Agent harbour");
+    expect(modulesThere({ stand: "ready", modules: [module("sync", ["default"]), module("docs", [])], unknown: [], harnesses: [] })).toBe("1 of 2 are on: sync");
+  });
+
+  test("folds, with its main action on the line and its controls one press away", () => {
+    const html = page({ steps: [step("projects", "done"), step("session")], tools: ready }, { projects: ["buoy"] });
+    const [folded] = html.split('id="setup-projects-body"');
+    expect(folded).toContain('aria-expanded="false" aria-controls="setup-projects-body"');
+    expect(folded).toContain("1 Project: buoy");
+    expect(folded).toContain("Import more");
+    expect(folded).not.toContain("Add one Project");
+    expect(html).toMatch(/id="setup-projects-body" hidden=""/);
+    expect(html).not.toMatch(/id="setup-session-body" hidden/);
+  });
+
+  test("the tools stay open when the last needed one comes and another is missing", () => {
+    const at = (done: boolean, tools: SetupTool[]): SetupState => ({ steps: [step("tools", done ? "done" : "open")], tools });
+    const before = at(false, [found("git"), missing("claude", true), missing("pi")]);
+    expect(toolsStayOpen(before, at(true, [...ready, missing("pi")]))).toBe(true);
+    expect(toolsStayOpen(before, at(true, ready))).toBe(false);
+    expect(toolsStayOpen(null, at(true, [...ready, missing("pi")]))).toBe(false);
+  });
+});
+
+test("the first missing tool has the one button that stands out, and the needed one goes first", () => {
+  const html = page({ steps: [step("tools"), step("projects")], tools: [found("git"), missing("kalfa", false, "get-kalfa"), missing("claude", true, "get-claude")] });
+  expect([...html.matchAll(/<code>([^<]*)<\/code><button type="button" class="btn primary sm"/g)].map((m) => m[1])).toEqual(["get-claude"]);
 });
 
 test("Search Everywhere opens the setup from any place", () => {
