@@ -13,6 +13,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/stevetosak/booster/internal/shellenv"
 )
 
 // grace is how long a server has to end by itself once its input closes,
@@ -73,12 +75,13 @@ func (p *Pool) Start(lang Language, dir string) (*Process, error) {
 	if p.closed {
 		return nil, ErrClosed
 	}
-	program, err := lang.find(p.env)
+	env := shellenv.Current(p.env)
+	program, err := lang.find(env)
 	if err != nil {
 		return nil, err
 	}
 	cmd := exec.Command(program, lang.Args...)
-	cmd.Dir, cmd.Env = dir, p.env
+	cmd.Dir, cmd.Env = dir, env
 	// gopls runs go list, the TypeScript server runs tsserver: they end
 	// with the group.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}

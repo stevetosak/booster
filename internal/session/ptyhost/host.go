@@ -29,6 +29,7 @@ import (
 	"github.com/stevetosak/booster/internal/priority"
 	"github.com/stevetosak/booster/internal/realpath"
 	"github.com/stevetosak/booster/internal/session"
+	"github.com/stevetosak/booster/internal/shellenv"
 )
 
 const hangup = syscall.SIGHUP
@@ -210,7 +211,7 @@ func (h *Host) start(r record, resume bool, prompt string) (session.Info, error)
 	}
 	cmd.Dir = r.Dir
 	extra := append(slices.Clone(prog.Env), agents.EnvSession+"="+r.ID, agents.EnvSocket+"="+h.opts.Socket)
-	cmd.Env = childEnv(h.opts.Env, append(extra, kalfa.AgentEnv(r.KalfaAgent, r.KalfaRole)...)...)
+	cmd.Env = childEnv(shellenv.Current(h.opts.Env), append(extra, kalfa.AgentEnv(r.KalfaAgent, r.KalfaRole)...)...)
 	f, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: r.Size.Cols, Rows: r.Size.Rows})
 	if err != nil {
 		return session.Info{}, fmt.Errorf("start %s: %w", argv[0], err)
