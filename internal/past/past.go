@@ -64,6 +64,14 @@ type Place struct {
 	Task    string `json:"task,omitempty"` // the id of its kalfa Task
 }
 
+func (p Place) Or(known Place) Place {
+	if p.Project == "" || p.Project == known.Project {
+		p.Project, p.Branch = known.Project, cmp.Or(p.Branch, known.Branch)
+	}
+	p.Task = cmp.Or(p.Task, known.Task)
+	return p
+}
+
 // Of is a session that ended at that time.
 func Of(s session.Info, ended time.Time) Session {
 	out := Session{

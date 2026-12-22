@@ -150,9 +150,12 @@ type RecentSession struct {
 // kalfa may have to say what came of it, so both come a moment later: it does
 // not block.
 func (o *Overview) Ended(s session.Info, at time.Time) {
-	o.src.Past.Add(past.Of(s, at))
+	before, _ := o.src.Past.Find(s.ID)
+	one := past.Of(s, at)
+	one.Project, one.Branch = before.Project, before.Branch
+	o.src.Past.Add(one)
 	go func() {
-		o.src.Past.Placed(s.ID, o.placeOf(s))
+		o.src.Past.Placed(s.ID, o.placeOf(s).Or(before.Place))
 		if s.Finished == nil {
 			o.SettlePast(context.Background())
 		}
