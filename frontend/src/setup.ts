@@ -1,6 +1,7 @@
 /** The first setup as the page tells of it: its steps, and what each tool gives. No DOM, no React. */
 
-import type { SetupState, SetupStep, SetupTool } from "./core";
+import type { KalfaState, SetupState, SetupStep, SetupTool } from "./core";
+import { isOn } from "./kalfa";
 import { plural } from "./overview";
 
 export type StepId = "tools" | "projects" | "repositories" | "agents" | "modules" | "session";
@@ -37,6 +38,42 @@ export function shownSteps(state: SetupState): ShownStep[] {
   return state.steps.filter(isKnown).map((s) => ({ id: s.id, stand: standOf(s), ...stepWords[s.id] }));
 }
 
+const listed = (names: readonly string[]): string => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
+
+const cut = (names: readonly string[]): string => (names.length > projectsShown ? `${names.slice(0, projectsShown).join(", ")} and ${names.length - projectsShown} more` : listed(names));
+
+export function toolsThere(tools: readonly SetupTool[]): string {
+  const named = (which: (t: SetupTool) => boolean) => tools.filter(which).map((t) => wordsOf(t.id).name);
+  const broken = named((t) => !t.found && !!t.fault);
+  const hidden = named((t) => !t.found && !t.fault && !!t.offPath);
+  const absent = named((t) => !t.found && !t.fault && !t.offPath);
+  return [
+    listed(named((t) => t.found)),
+    broken.length > 0 && `${listed(broken)} ${broken.length === 1 ? "does" : "do"} not run`,
+    hidden.length > 0 && `your shell does not find ${listed(hidden)}`,
+    absent.length > 0 && `${listed(absent)} ${absent.length === 1 ? "is" : "are"} not installed`,
+  ]
+    .filter(Boolean)
+    .join("; ");
+}
+
+export const projectsThere = (projects: readonly string[]): string => `${plural(projects.length, "Project", "Projects")}: ${cut(projects)}`;
+
+export function agentsThere(agents: SetupState["agents"] = []): string {
+  const names = agents.flatMap((a) => a.agent ?? []);
+  return `${names.length} of ${plural(agents.length, "Project", "Projects")}: the ${names.length === 1 ? "Agent" : "Agents"} ${cut(names)}`;
+}
+
+export function modulesThere({ modules }: KalfaState): string {
+  const on = modules.filter(isOn).map((m) => m.name);
+  return `${on.length} of ${modules.length} are on: ${cut(on)}`;
+}
+
+export function toolsStayOpen(was: SetupState | null, is: SetupState | null): boolean {
+  const done = (s: SetupState | null) => s?.steps.find((x) => x.id === "tools")?.done;
+  return done(was) === false && done(is) === true && missingTools(is).length > 0;
+}
+
 /** The step to do now, whose first button stands out; none when nothing is open. */
 export const stepNow = (steps: readonly ShownStep[]): StepId | null => steps.find((s) => s.stand === "open")?.id ?? null;
 
@@ -60,8 +97,8 @@ const toolWords: Record<string, ToolWords> = {
   claude: { name: "Claude Code", gives: "The coding agent from Anthropic that works in your sessions. It asks you to log in at its first start." },
   kalfa: {
     name: "kalfa",
-    gives: "Remembers what your agents did and decided, and plans their work. booster works without it; the Overview is then empty, and the Agents view shows your Projects.",
-    needs: "Needs git and Node 22.13 or later. It changes nothing in your coding agents yet: a step below shows what it changes there, and asks first.",
+    gives: "Remembers what your agents did and decided, and plans their work. booster works without it, with an empty Overview.",
+    needs: "Needs git and Node 22.13 or later. It changes nothing in your coding agents until you say yes below.",
     page: "kalfa on GitHub",
   },
   rg: { name: "ripgrep", gives: "Finds files by name and text in your code. Without it, booster cannot search in files." },

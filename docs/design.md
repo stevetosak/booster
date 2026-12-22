@@ -110,16 +110,30 @@ The new Project opens with New session.
 
 **The setup** is the first place on a machine with no Projects, where the Board
 would lead nowhere: one page with the steps to a first session, each with what it
-gives, its real state and its controls. The step to do now has the one button that
-stands out; a done one keeps its controls, a skipped one folds, and one that does not
-apply is not there. The other places, Search Everywhere and the popups work as
-ever over it, and a popup that it opened leads back to it. It has the open views of
-Settings, since an older booster refuses a settings file that names a place it does
-not know. A tool that is missing has a command to copy and a shell one button away,
-and turns to found while the page is open. Rejected: a wizard, which hides what comes
-and holds the user at one step; hints in each empty place, which show no way through;
-ticks that are stored, which stay after the thing is gone; and an install by booster,
-which would run a script of others in the user's name.
+gives, its real state and its controls. An index at the left names every step with
+its state and stays in view, and a click there goes to the step; it is a list and no
+wizard, since every section is on the page. Each step is a raised section with a
+head that holds its state, its name and its Skip. The step to do now has a head and
+an edge in the accent and the one button that stands out, which for a missing tool is
+the Copy of its command. A done step folds to one line that says what is there, such
+as "3 Projects: harbour, pier and reef", with its main action where it has one, and
+opens in place; what is open is not stored. The tools stay open when the last needed
+one comes while another is missing, since a person is then in the middle of the list.
+A skipped step is its name and the way to take it up again, and one that does not
+apply is not there. Tools, Agents and Modules are rows in columns, and what is to copy
+or to confirm is a deep band from edge to edge of its section, so that nothing is a
+box in a box. The page is at most 1360 px wide, which the longest command needs to
+stay on one line; below 860 px the index is a row of marks at the top.
+
+The other places, Search Everywhere and the popups work as ever over the setup, and a
+popup that it opened leads back to it. It has the open views of Settings, since an
+older booster refuses a settings file that names a place it does not know. A tool that
+is missing has a command to copy and a shell one button away, and turns to found while
+the page is open. Rejected: a wizard, which hides what comes and holds the user at one
+step; sections split into a title at the left and the controls at the right, where a
+step of one button leaves most of its width empty; hints in each empty place, which
+show no way through; ticks that are stored, which stay after the thing is gone; and an
+install by booster, which would run a script of others in the user's name.
 
 **Import Projects** is the way for several at once: a folder, the repositories
 that lie in it, a tick for each one that is wanted, and one yes. Nothing is ticked

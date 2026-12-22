@@ -5,7 +5,7 @@ export const primary = (is: boolean) => (is ? "btn primary" : "btn");
 
 const copiedFor = 2_000;
 
-export function CommandLine({ label, command, onCopy }: { label: string; command: string; onCopy(text: string): Promise<void> }) {
+export function CommandLine({ label, command, first = false, onCopy }: { label: string; command: string; first?: boolean; onCopy(text: string): Promise<void> }) {
   const [says, setSays] = useState("");
   useEffect(() => {
     if (!says) return;
@@ -17,7 +17,7 @@ export function CommandLine({ label, command, onCopy }: { label: string; command
       <code>{command}</code>
       <button
         type="button"
-        className="btn sm"
+        className={`${primary(first)} sm`}
         aria-label={label}
         onClick={() =>
           onCopy(command).then(
