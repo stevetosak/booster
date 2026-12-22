@@ -27,3 +27,11 @@
 /* The ways to an offer from where its repository has a name already: the foot of an Agent in the tree, and Switch Project. */
 .atree .rp.offered { color: var(--color-faint); text-decoration: underline dotted; text-underline-offset: 3px; }
 .results .row.add.after { margin-top: 0; box-shadow: none; }
+.offers .offer-all { margin-left: auto; }
+.offers .offer-tick { display: grid; place-items: center; flex: none; width: 22px; height: 22px; margin: -4px 0 -4px -4px; }
+.offers .offer-tick svg { width: 15px; height: 15px; }
+.offers [aria-checked="true"] svg, .import-projects [aria-checked="true"] svg { color: var(--color-accent); }
+.offers .offer-batch { border-top: var(--rule-hair) solid var(--color-rule); }
+.offers .offer-batch > span { margin-right: auto; color: var(--color-muted); font-size: var(--text-xs); }
+.results .row-more { padding: 0 var(--space-xs) var(--space-2xs) calc(var(--space-xs) * 2 + 15px); color: var(--color-muted); font-size: var(--text-xs); line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.results .row-more.failed { color: var(--color-stop); }

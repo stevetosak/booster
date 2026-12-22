@@ -108,11 +108,17 @@ anything changes (add the repository, make a repository, make the folder and a
 repository, or open the Project the folder is in, or why it cannot be one).
 The new Project opens with New session.
 
+**Import Projects** is the way for several at once: a folder, the repositories
+that lie in it, a tick for each one that is wanted, and one yes. Nothing is ticked
+at first. With no Projects the empty room leads there, to Add a Project and to the
+missing repositories, and names no command to type. Rejected: ticking all at
+first, since a home folder also holds repositories that nobody works on.
+
 A repository that a kalfa Agent owns and that no Project has is an **offer**.
 On a second machine these are the first thing that is missing: the Agent registry
 comes with kalfa's memory, and the Project list stays behind, since its paths are
-per machine. The tree and the rail then end with one faint line, "2 repositories
-are not here", and with nothing missing there is no line. It opens a list of the
+per machine. The tree and the rail then end with one faint line, "Clone or add 2
+missing repositories", and with nothing missing there is no line. It opens a list of the
 offers. For the chosen one the core's plan says what a yes does before anything
 changes: a checkout that already lies beside the other Projects, found by its
 kalfa key whatever its folder is called, is added; else the repository is cloned,
@@ -121,7 +127,9 @@ proposed is the one that holds most of the Projects, and the address follows the
 way the other Projects of that host are reached, with a switch between SSH and
 HTTPS for a machine where that is not known yet. A clone goes on when the list
 closes, the line tells of it, and it can be stopped. One that fails says so in
-git's own words. An offer that was put away counts in the line no more, on this
+git's own words. Several offers can be ticked and
+come in one yes, each with its plan, its progress and its failure in its own row.
+An offer that was put away counts in the line no more, on this
 machine only, and stays in the list to be taken back. The list is also reached
 from the Agent whose repository is missing, from Switch Project, which names the
 offer where no Project has the typed name, and from Search Everywhere. Once the

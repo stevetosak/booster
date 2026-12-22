@@ -18,7 +18,7 @@ func projectCommands() []command {
 		{"add", "[-name N] [-init] [folder]", "add the repository around a folder (the current one) by its main checkout; -init makes the folder and a repository when there is none", runProjectAdd},
 		{"remove", "<name>", "take a Project off the list; its files stay", runProjectRemove},
 		{"move", "<name> <place>", "put a Project at a place in the list, 1 the first", runProjectMove},
-		{"import", "[-dir D]", "add each repository in D (~/Projects/Active) once", runProjectImport},
+		{"import", "[-dir D]", "add each repository in D once; without -dir, in the folder that holds most of the Projects, else the home folder", runProjectImport},
 	}
 }
 
@@ -62,7 +62,7 @@ func runProjectList(e env, args []string) error {
 		return err
 	}
 	if o.Import == nil {
-		fmt.Println("\nNo import has run: booster project import adds each repository in ~/Projects/Active.")
+		fmt.Println("\nNo import has run: booster project import -dir <folder> adds each repository in a folder.")
 	}
 	return nil
 }
@@ -131,16 +131,19 @@ func runProjectMove(e env, args []string) error {
 
 func runProjectImport(e env, args []string) error {
 	flags := flag.NewFlagSet("project import", flag.ContinueOnError)
-	dir := flags.String("dir", filepath.Join(homeDir(), "Projects", "Active"), "the folder of checkouts")
+	dir := flags.String("dir", "", "the folder of checkouts (the one that holds most of the Projects, else the home folder)")
 	if err := parse(flags, args); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 {
 		return usageError("usage: booster project import [-dir D]")
 	}
-	abs, err := filepath.Abs(*dir)
-	if err != nil {
-		return err
+	abs := *dir
+	if abs != "" {
+		var err error
+		if abs, err = filepath.Abs(abs); err != nil {
+			return err
+		}
 	}
 	rep, err := e.client().ImportProjects(abs)
 	if err != nil {

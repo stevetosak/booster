@@ -92,6 +92,64 @@ func failed(list []Offer) bool {
 	return len(list) == 1 && list[0].Clone != nil && list[0].Clone.Failed != ""
 }
 
+// TestSeveralAtOnce: one yes for more clones than run side by side, into folders
+// that are not there; the ones that fail keep no other back and leave nothing.
+func TestSeveralAtOnce(t *testing.T) {
+	b := newBench(t)
+	good := []string{"buoy", "crane", "dock", "pier", "quay"}
+	b.project("app", "git@github.com:acme/app.git")
+	for _, name := range append([]string{"denied", "nowhere"}, good...) {
+		b.agents = append(b.agents, kalfa.Agent{Name: name, Store: "github.com/acme/" + name})
+	}
+	for _, name := range good {
+		b.serve("acme/" + name)
+	}
+	fresh, lost := filepath.Join(b.base, "new", "deep"), filepath.Join(b.base, "lost", "deep")
+	for _, a := range b.agents {
+		parent := fresh
+		if !slices.Contains(good, a.Name) {
+			parent = lost
+		}
+		b.take(a.Store, filepath.Join(parent, a.Name), project.ReachSSH)
+	}
+	list := b.until("end of each clone", func(l []Offer) bool {
+		return len(l) == 2 && l[0].Clone.Failed != "" && l[1].Clone.Failed != ""
+	})
+	for i, want := range []string{"Permission denied (publickey)", "does not appear to be a git repository"} {
+		if got := list[i].Clone.Failed; !strings.Contains(got, want) {
+			t.Errorf("%s: the reason is %q, want %q", list[i].Key, got, want)
+		}
+	}
+	b.Close()
+	if names := entries(t, fresh); !slices.Equal(names, good) {
+		t.Errorf("the checkouts: %v, want %v", names, good)
+	}
+	if _, err := os.Stat(filepath.Join(b.base, "lost")); !os.IsNotExist(err) {
+		t.Errorf("the folders made for the failed ones are there: %v", err)
+	}
+}
+
+func TestAClonePastTheBoundWaitsAndCanBeStopped(t *testing.T) {
+	b := newBench(t)
+	b.project("app", "git@github.com:acme/app.git")
+	const key = "github.com/acme/last"
+	b.agents = []kalfa.Agent{{Name: "last", Store: key}}
+	for range clonesAtOnce {
+		b.slots <- struct{}{}
+	}
+	b.take(key, filepath.Join(b.active, "last"), project.ReachSSH)
+	b.until("wait", func(l []Offer) bool { return l[0].Clone.Progress == waits })
+	if err := b.Stop(key); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.list()[0].Clone.Failed; got != errStopped.Error() {
+		t.Errorf("the reason is %q", got)
+	}
+	if len(b.slots) != clonesAtOnce {
+		t.Errorf("%d slots are held, want the %d of the others", len(b.slots), clonesAtOnce)
+	}
+}
+
 func (b *bench) waitFile(name string) {
 	b.t.Helper()
 	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(10 * time.Millisecond) {

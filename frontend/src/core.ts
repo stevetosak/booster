@@ -817,6 +817,27 @@ export interface ProjectPlan {
   refused?: string;
 }
 
+/** The repositories that lie in a folder, as the core tells them before an import. */
+export interface ImportPlan {
+  dir: string;
+  repositories: Importable[];
+}
+
+export interface Importable {
+  name: string;
+  /** The main checkout. */
+  dir: string;
+  /** The Project that it is already. */
+  project?: string;
+  /** Why it cannot be a Project. */
+  refused?: string;
+}
+
+export interface ImportReport {
+  added: { name: string; dir: string }[];
+  skipped: { dir: string; reason: string }[];
+}
+
 /** How git reaches a host. */
 export type Reach = "ssh" | "https";
 
@@ -1316,6 +1337,14 @@ export class Core {
   /** What adding a folder, an absolute path, as a Project would do. */
   projectPlan(dir: string, signal?: AbortSignal): Promise<ProjectPlan> {
     return this.call("GET", `/api/folders/project?${new URLSearchParams({ dir })}`, undefined, signal);
+  }
+
+  importPlan(dir: string, signal?: AbortSignal): Promise<ImportPlan> {
+    return this.call("GET", `/api/folders/repositories?${new URLSearchParams({ dir })}`, undefined, signal);
+  }
+
+  importProjects(dir: string, picked: readonly string[]): Promise<ImportReport> {
+    return this.call("POST", "/api/projects/import", { dir, picked });
   }
 
   /** What a yes to an offer does with a folder; with none, and with no way to reach the host, the core proposes them. */

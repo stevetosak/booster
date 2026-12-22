@@ -1,4 +1,4 @@
-import { CircleExclamationPoint, Plus } from "lucide-react";
+import { CircleExclamationPoint } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { actionsAt } from "./actions";
 import { ActivityTool } from "./ActivityTool";
@@ -32,10 +32,10 @@ import { noFind, type FindState } from "./find";
 import { FindInFiles } from "./FindInFiles";
 import { keepFocus, takeKey, textHasKeys } from "./input";
 import { Kept, keptElement } from "./Kept";
-import { commandFor, DoubleShift, keyOf, leaves, windowKey, type Command } from "./keys";
+import { commandFor, DoubleShift, leaves, windowKey, type Command } from "./keys";
 import { isOpen, layoutSetting, move as moveView, readLayout, resize, serves, slotOf, toggle, type Layout, type Sizes } from "./layout";
 import { marksOf } from "./marks";
-import { checkoutName, neighbor, questionIn, reachOf, shortDir, stateCounts, tabTitle, type Group } from "./model";
+import { checkoutName, neighbor, questionIn, reachOf, shortDir, stateCounts, tabTitle } from "./model";
 import { NewSession } from "./NewSession";
 import { Menu, Overlay, type MenuItem, type Point } from "./popup";
 import { contextOf, isWritten, noDraft, projectFor, readDraft, type Draft } from "./newNote";
@@ -66,6 +66,9 @@ import { BottomPanel, PanelButtons, Side, Stripe, useSlotDrag, type FrameOf, typ
 import { StatusBar } from "./StatusBar";
 import { SwitchProject } from "./SwitchProject";
 import { AddProject } from "./AddProject";
+import { Bringing, type BringingDone } from "./bringing";
+import { EmptyRoom } from "./EmptyRoom";
+import { ImportProjects } from "./ImportProjects";
 import { addProjectText } from "./folders";
 import { RoomBar } from "./RoomBar";
 import { beside, finishedMenu, sessionMenu, type SessionCommand } from "./sessionMenu";
@@ -552,8 +555,31 @@ export function App() {
     [ui.feed, params.home],
   );
   const offers = ui.feed?.offers ?? noOffers;
+  const bringing = useRef(new Bringing());
+  const namesNow = useRef<string[]>([]);
+  namesNow.current = ui.feed?.projects.map((p) => p.name) ?? [];
   /** Opens the repositories of kalfa's Agents that are no Project here. */
-  const openOffers = useCallback((key?: string) => dispatch({ type: "dialog", dialog: { kind: "offers", key } }), []);
+  const openOffers = useCallback((key?: string, onDone?: BringingDone) => {
+    bringing.current.begin(namesNow.current, onDone);
+    dispatch({ type: "dialog", dialog: { kind: "offers", key } });
+  }, []);
+  const [imported, setImported] = useState("");
+  const openImport = useCallback(
+    (onDone: BringingDone = (names) => setImported(names[0] ?? "")) => {
+      bringing.current.begin(namesNow.current, onDone);
+      dispatch({ type: "dialog", dialog: { kind: "importProjects", first: addProjectText("", ui.feed?.projects.map((p) => p.dir) ?? [], params.home) } });
+    },
+    [ui.feed, params.home],
+  );
+  const bringsIn = ui.dialog?.kind === "offers" || ui.dialog?.kind === "importProjects";
+  useEffect(() => {
+    if (!bringsIn) bringing.current.end(namesNow.current);
+  }, [bringsIn]);
+  useEffect(() => {
+    if (!imported || !ui.feed?.projects.some((p) => p.name === imported)) return;
+    setImported("");
+    dispatch({ type: "group", key: imported });
+  }, [imported, ui.feed]);
   /** A Project just added: the window shows it and opens New session as soon as the feed has it. */
   const [added, setAdded] = useState("");
   useEffect(() => {
@@ -821,8 +847,10 @@ export function App() {
       switch (c.do) {
         case "addProject":
           return openAdd();
+        case "importProjects":
+          return openImport(c.onDone);
         case "offers":
-          return openOffers();
+          return openOffers(undefined, c.onDone);
         case "switch":
           return dispatch({ type: "dialog", dialog: { kind: "switch" } });
         case "new":
@@ -1141,6 +1169,7 @@ export function App() {
               onSelect={(key) => dispatch({ type: "group", key })}
               onMove={move}
               onAdd={() => openAdd()}
+              onImport={() => openImport()}
               offers={offers}
               onOffer={openOffers}
             />
@@ -1396,7 +1425,7 @@ export function App() {
               )}
               {shown && transcript && <Transcript core={core} session={shown} at={transcript} list={transcriptList} onBack={() => dispatch({ type: "transcript", at: null })} />}
               <Kept className="stage" element={terminals} style={{ display: room === "agents" && !transcript && !past ? undefined : "none" }}>
-                {ui.feed && room === "agents" && !past && !shown && group && <Empty group={group} hasProjects={ui.feed.projects.length > 0} onNew={() => openNew(group.key)} />}
+                {ui.feed && room === "agents" && !past && !shown && group && <EmptyRoom group={group} hasProjects={ui.feed.projects.length > 0} offers={offers} onNew={() => openNew(group.key)} onImport={() => openImport()} onAdd={() => openAdd()} onOffer={openOffers} />}
                 {shown && attach[shown.id] === "lost" && <p className="lost-note">The connection to this session is lost; attaching again…</p>}
               </Kept>
               <section className="code-room" aria-label="The code room" style={{ display: inCode ? undefined : "none" }}>
@@ -1499,6 +1528,7 @@ export function App() {
             onDismiss={dismiss}
           />
         )}
+        {dialog?.kind === "importProjects" && <ImportProjects core={core} home={params.home} first={dialog.first} onAdded={(names) => bringing.current.added(names)} onDismiss={dismiss} />}
         {dialog?.kind === "offers" && <OffersPopup core={core} home={params.home} offers={offers} first={dialog.key} onDismiss={dismiss} />}
         {dialog?.kind === "switch" && (
           <SwitchProject
@@ -1778,25 +1808,6 @@ function CoreLost({ retryAt, why, onTryNow }: { retryAt: number | null; why: str
       </span>
       <button className="btn" type="button" disabled={retryAt === null} onMouseDown={keepFocus} onClick={onTryNow}>
         Try now
-      </button>
-    </div>
-  );
-}
-
-/** A group with no sessions says how to start one. */
-function Empty({ group, hasProjects, onNew }: { group: Group; hasProjects: boolean; onNew(): void }) {
-  return (
-    <div className="empty-state whole">
-      <strong>No sessions in {group.name}.</strong>
-      <span>{group.project ? `${keyOf("new")} starts an agent in one of its checkouts.` : `${keyOf("new")} starts an agent in a folder outside every Project.`}</span>
-      {!hasProjects && (
-        <span>
-          No Projects yet. <code>booster project import ~/Projects/Active</code> adds each repository of a folder.
-        </span>
-      )}
-      <button className="btn primary" type="button" onMouseDown={keepFocus} onClick={onNew}>
-        <Plus />
-        New session
       </button>
     </div>
   );

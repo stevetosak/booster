@@ -16,13 +16,13 @@ describe("the quiet line", () => {
   });
 
   test("counts the offers that are not put away, and leads to the first", () => {
-    expect(offersLine([offer("pier", { away: true }), offer("quay")])).toEqual({ text: "1 repository is not here", key: "git.example/harbour/quay", cloning: false });
-    expect(offersLine([offer("pier"), offer("quay")])?.text).toBe("2 repositories are not here");
+    expect(offersLine([offer("pier", { away: true }), offer("quay")])).toEqual({ text: "Clone or add 1 missing repository", key: "git.example/harbour/quay", cloning: false });
+    expect(offersLine([offer("pier"), offer("quay")])?.text).toBe("Clone or add 2 missing repositories");
   });
 
   test("a clone that runs comes first, also of an offer that is put away, then one that failed", () => {
     const failed = offer("pier", { clone: clone({ failed: "no access" }) });
-    expect(offersLine([offer("dock"), failed])).toMatchObject({ text: "pier is not cloned", key: failed.key, cloning: false });
+    expect(offersLine([offer("dock"), failed])).toMatchObject({ text: "pier is not cloned: see why", key: failed.key, cloning: false });
     expect(offersLine([failed, offer("quay", { away: true, clone: clone() })])).toMatchObject({ text: "Cloning quay", cloning: true });
     expect(offersLine([offer("pier", { clone: clone() }), offer("quay", { clone: clone() })])?.text).toBe("Cloning 2 repositories");
     expect(offersLine([{ ...failed, away: true }])).toBeNull();
@@ -31,8 +31,8 @@ describe("the quiet line", () => {
 
 test("Switch Project names the offer that has what was typed, also one put away", () => {
   const all = [offer("pier"), offer("quay", { away: true })];
-  expect(offerFor("", all)?.text).toBe("1 repository is not here");
-  expect(offerFor(" QUA ", all)).toEqual({ text: "quay is not here", key: "git.example/harbour/quay", cloning: false });
+  expect(offerFor("", all)?.text).toBe("Clone or add 1 missing repository");
+  expect(offerFor(" QUA ", all)).toEqual({ text: "Clone or add quay", key: "git.example/harbour/quay", cloning: false });
   expect(offerFor("dock", all)).toBeNull();
 });
 

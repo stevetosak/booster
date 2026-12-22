@@ -177,7 +177,7 @@ export interface NoMain {
 /** offered: its repository is not on this machine; starts: the session is on its way. */
 export function noMain(agent: TreeAgent, { offered, starts }: { offered: boolean; starts: boolean }): NoMain {
   if (!agent.store) return { says: "no store, so no main session", word: "no store" };
-  if (offered) return { says: "its repository is not here", word: "not here", click: "a click adds or clones it" };
+  if (offered) return { says: "its repository is not here", word: "clone or add", click: "a click clones or adds it" };
   if (starts) return { says: "its main session starts", word: "starts" };
   return { says: "no main session runs", word: "", click: "a click starts one" };
 }

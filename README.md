@@ -80,14 +80,14 @@ data folder its updater would point `~/.local/bin/claude` into that folder, and
 bin/booster                         # the window; -session <id> shows that session
 bin/booster core                    # the core in the foreground; -nudge nudges the kalfa Agents that have not taken a request (on in the main instance); -sort-after sets the wait before a sort of Inbox (5m in the main instance, 0 for never in any other); -kalfa-places keeps the cards in the folders that kalfa names (on in the main instance; see The files of the cards); -name-sessions names the main sessions by the Operator's prompts (on in the main instance, since each run takes a little of the Claude plan)
 bin/booster list                    # the core's sessions
-bin/booster new -kind claude -dir ~/Projects/Active/booster
+bin/booster new -kind claude -dir ~/code/booster
 bin/booster new -kind claude -dir <store> -agent kalfa -role main -prompt 'text'   # a session of a kalfa Agent (KALFA_AGENT, KALFA_AGENT_ROLE: main, orchestrator, request or worker), with its first prompt
 bin/booster prompt <id> 'text'      # an Action prompt as the agent's next turn, never into text the Operator has not sent; -now types it at once, -if-ready at once or not at all, -submit=false types it only
 bin/booster result -agent <name> 'text'   # the result of a kalfa Agent's work waits for the session that started it (-session <id>), else for the Agent's main session (see Results that wait)
 bin/booster rename <id> <name>      # an empty name takes it away
 bin/booster close <id>              # -idle ends it once its agent's turn has ended, so a session can close itself; -finished <task> with it keeps its row in the Agents tree (see Finished sessions)
 bin/booster stop                    # ends the core and every session; an open window starts a core again
-bin/booster project import          # each repository in ~/Projects/Active once; -dir sets another folder
+bin/booster project import          # each repository of a folder once: of the one that holds most of the Projects, else the home folder; -dir sets another
 bin/booster project list            # each Project's worktrees, branches and kalfa project keys; -json
 bin/booster project add [folder]    # the repository around a folder, by its main checkout; -name sets the name, -init makes the folder and a repository when there is none
 bin/booster project remove <name>   # off the list; the files stay
@@ -310,6 +310,7 @@ this document names the keys of Linux.
 | Alt+2 to 9, Ctrl+Tab, Ctrl+Shift+Tab | Cmd+2 to 9, Ctrl+Tab, Ctrl+Shift+Tab | The Agent's other sessions in the tree's order; in the code room these and the key of the main session pick the files |
 | Alt+Shift+Up, Alt+Shift+Down | Option+Shift+Up, Option+Shift+Down | Move the focused rail row |
 | Alt+A | Cmd+Option+A | Add the repository as a Project, in the folder field of New session |
+| Alt+T | Cmd+Option+T | Tick the chosen repository, in Import Projects and in the missing repositories |
 
 | Linux | macOS | In the editor |
 |---|---|---|
@@ -623,6 +624,23 @@ Another instance can have a trial with kalfa's folders by
 `booster core -kalfa-places`, which needs an `XDG_DATA_HOME` of its own, so that it
 cannot reach the Operator's.
 
+### Import Projects
+
+Import Projects adds several repositories of one folder. It is on the empty room
+and in the Projects view while there are no Projects, and in Search Everywhere at
+any time. The field starts at the folder that holds most of the Projects, else at
+the home folder, and the list has the git repositories that lie directly in it:
+main checkouts, not worktrees. One that is a Project already says so, and one that
+cannot be a Project says why. Nothing is ticked at first, and nothing is added
+before the button or Enter. One that cannot be added any more stops no other. `GET
+/api/folders/repositories?dir=` gives the list and changes nothing, and `POST
+/api/projects/import` with `picked` adds the ones named there.
+
+A command opens both popups, `{ do: "importProjects" }` and `{ do: "offers" }`.
+Its `onDone` runs once, when the popup closes, with the names of the Projects that
+came while it was open, and with none when it was only closed. A clone that still
+runs then goes on, and the feed tells of its end.
+
 ### Repositories that are not here
 
 kalfa's Agent registry travels with its memory to the Operator's other machines,
@@ -630,10 +648,10 @@ and the Project list does not. So on a second machine the Agents are there and
 their repositories are not, and a request to such an Agent waits. booster
 compares the registry as the core read it last with the kalfa keys of the
 Projects. While a repository of an Agent has no Project, the Agents tree and the
-Projects view end with a line, "2 repositories are not here". It opens the list,
+Projects view end with a line, "Clone or add 2 missing repositories". It opens the list,
 as does the Agent whose repository is missing, Switch Project for a name that only
-an offer has, and "Repositories of your Agents that are not here" in Search
-Everywhere. Without kalfa, with an older one that names no Agents or with an
+an offer has, the empty room while there are no Projects, and "Clone or add
+repositories of your Agents that are not here" in Search Everywhere. Without kalfa, with an older one that names no Agents or with an
 empty registry there is nothing to see.
 
 Up and Down pick a repository, and a line says what Enter does before anything
@@ -646,6 +664,10 @@ anything: a host that is not known yet, or a key with a passphrase that no agent
 holds, ends it, and the window shows git's reason. Stop ends it too. Either way
 nothing of it is left. A repository that was brought is a Project like any other,
 so kalfa finds it at its next nudge and a request that waited goes on.
+
+Several come in one yes: tick them, or Tick all, and each row says what the yes
+does with its repository. Three clones run at one time and the others wait. A row
+shows how far its clone is, or why it failed, and one that fails stops no other.
 
 Put away takes an offer out of the line on this machine, and Take back returns
 it; the ones put away are in `offers.json` in the state folder. Only the window

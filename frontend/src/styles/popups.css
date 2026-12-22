@@ -147,3 +147,12 @@
 .add-project .plan strong { color: var(--color-ink); font-weight: 600; }
 .add-project .plan.refused, .add-project .plan.refused svg { color: var(--color-stop); }
 .add-project .plan.stale { opacity: 0.55; }
+
+.import-projects .head svg { width: 15px; height: 15px; }
+.import-projects .import-says { margin: 0 var(--space-xs) var(--space-2xs); padding-inline: var(--space-sm); color: var(--color-ink-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.import-projects .import-why { display: flex; gap: var(--space-xs); margin: 0 var(--space-xs) var(--space-2xs); padding-inline: var(--space-sm); color: var(--color-stop); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.import-projects .import-why svg { flex: none; width: 15px; height: 15px; margin-top: 2px; }
+.import-projects .results.stale { opacity: 0.6; }
+.import-projects .import-title { display: flex; align-items: center; justify-content: space-between; }
+.import-projects .row[aria-disabled="true"] .name { color: var(--color-muted); }
+.import-projects .import-acts { display: flex; justify-content: flex-end; flex: none; padding: var(--space-xs) var(--space-sm) var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); }

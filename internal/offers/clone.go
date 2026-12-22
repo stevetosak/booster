@@ -64,7 +64,11 @@ func (o *Offers) begin(p Plan) error {
 func (o *Offers) run(ctx context.Context, c *cloning, p Plan) {
 	defer close(c.done)
 	defer c.cancel()
-	err := o.bring(ctx, c, p)
+	err := o.slot(ctx, c)
+	if err == nil {
+		err = o.bring(ctx, c, p)
+		<-o.slots
+	}
 	if err != nil && ctx.Err() != nil {
 		err = errStopped
 	}
@@ -83,21 +87,57 @@ func (o *Offers) run(ctx context.Context, c *cloning, p Plan) {
 	o.added()
 }
 
+const waits = "Waits for another clone to end"
+
+func (o *Offers) slot(ctx context.Context, c *cloning) error {
+	select {
+	case o.slots <- struct{}{}:
+		return nil
+	default:
+	}
+	o.progress(c, waits)
+	select {
+	case o.slots <- struct{}{}:
+		o.progress(c, "")
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// enter is one step for all clones: the sweep of one must not come between the
+// new folder and the lock of another.
+func (o *Offers) enter(parent string) (string, *os.File, error) {
+	o.folders.Lock()
+	defer o.folders.Unlock()
+	made, err := makeFolder(parent)
+	for _, dir := range made {
+		o.made[dir] = true
+	}
+	if err != nil {
+		return "", nil, err
+	}
+	sweep(parent)
+	return lockedTemp(parent)
+}
+
+func (o *Offers) leave(parent string) {
+	o.folders.Lock()
+	defer o.folders.Unlock()
+	for dir := parent; o.made[dir]; dir = filepath.Dir(dir) {
+		if err := os.Remove(dir); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return
+		}
+		delete(o.made, dir)
+	}
+}
+
 // bring clones the repository, puts the checkout at its place and adds the
 // Project.
 func (o *Offers) bring(ctx context.Context, c *cloning, p Plan) error {
 	parent := filepath.Dir(p.Dir)
-	made, err := makeFolder(parent)
-	if err != nil {
-		return err
-	}
-	defer func() { // only the empty ones go
-		for _, dir := range made {
-			_ = os.Remove(dir)
-		}
-	}()
-	sweep(parent)
-	temp, lock, err := lockedTemp(parent)
+	defer o.leave(parent)
+	temp, lock, err := o.enter(parent)
 	if err != nil {
 		return err
 	}
@@ -220,6 +260,8 @@ func (o *Offers) Sweep() {
 	if err != nil {
 		return
 	}
+	o.folders.Lock()
+	defer o.folders.Unlock()
 	for _, parent := range parents(overview.Projects) {
 		sweep(parent)
 	}

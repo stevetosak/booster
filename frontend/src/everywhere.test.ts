@@ -167,8 +167,8 @@ describe("actionsAt", () => {
   });
   test("the repositories that are not here have an action while there are some", () => {
     const here = { group: false, project: false, code: false, session: false, prompt: false, question: false, transcript: false, ordered: false, agent: false, file: false, shellKept: false, offers: false, picked: 0, unsorted: false };
-    expect(names(here)).not.toContain("Repositories of your Agents that are not here");
-    expect(names({ ...here, offers: true })).toContain("Repositories of your Agents that are not here");
+    expect(names(here)).not.toContain("Clone or add repositories of your Agents that are not here");
+    expect(names({ ...here, offers: true })).toContain("Clone or add repositories of your Agents that are not here");
   });
   test("a pinned shell can follow again", () => {
     expect(names({ group: false, project: false, code: false, session: false, prompt: false, question: false, transcript: false, ordered: false, agent: false, file: false, shellKept: true, offers: false, picked: 0, unsorted: false })).toContain("Let Shells follow the session");

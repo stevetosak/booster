@@ -11,7 +11,7 @@ export interface OfferLineProps {
 
 /**
  * The quiet line at the foot of the Agents and the Projects views: how many
- * repositories of kalfa's Agents are not on this machine, or how a clone of one
+ * repositories of kalfa's Agents can be cloned or added to this machine, or how a clone of one
  * goes. A click opens the offers; with none there is no line.
  */
 export function OfferLine({ offers, onOffer }: OfferLineProps) {
