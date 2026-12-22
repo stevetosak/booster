@@ -1,10 +1,11 @@
 /** The menus of a session in the Agents tree, live or finished. No DOM, no React. */
 
 import type { FinishedSession, Session } from "./core";
+import { isEnded } from "./ended";
 import { keyOf } from "./keys";
 import { folders } from "./model";
 
-export type SessionCommand = "rename" | "close" | "new" | "removeAgent";
+export type SessionCommand = "bringBack" | "rename" | "close" | "new" | "removeAgent";
 
 export type AgentCommand = "open" | "removeAgent";
 
@@ -19,6 +20,7 @@ export interface SessionMenuEntry<C extends string = SessionCommand> {
 
 export function sessionMenu(session: Session): SessionMenuEntry[] {
   return [
+    ...(isEnded(session) ? [{ command: "bringBack" as const, label: "Bring it back" }] : []),
     { command: "rename", label: "Rename", keys: keyOf("rename") },
     { command: "close", label: "Close", keys: keyOf("close"), ruleAbove: true },
     { command: "new", label: session.project ? "New session in this checkout" : "New session in this folder", ruleAbove: true },

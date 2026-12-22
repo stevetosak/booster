@@ -41,6 +41,7 @@
 .past-facts dd:not(:has(p)) { display: block; }
 .past-facts .long { line-height: 1.55; white-space: pre-line; }
 .past-facts .dim { color: var(--color-muted); }
-.past-facts .rest { color: var(--color-accent); }
+.past-facts .waits { color: var(--color-waiting); }
+.past-facts .rest { align-self: flex-start; color: var(--color-accent); }
 .past-session h3 { flex: none; color: var(--color-muted); font-size: var(--text-xs); font-weight: 600; }
 .past-session .note { padding-inline: 0; }

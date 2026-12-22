@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent
 import { clockOf } from "./activity";
 import { useToday } from "./clock";
 import type { AgentsTree, Core, FinishedSession, PastSession, Session, TreeAgent, TreeRepository, WaitingResult } from "./core";
+import { isEnded } from "./ended";
 import { FinishedMark } from "./FinishedMark";
 import { keepFocus, takeKey } from "./input";
 import { sessionState, shownOf, tabTitle } from "./model";
@@ -261,7 +262,7 @@ export function AgentsTool(p: Props) {
         <StateMark state={state} bare />
         <span className="name">{tabTitle(r.session)}</span>
         <ResultMark of={newIn(results, r.session.id)} />
-        {isStuck(r.session) ? stuck : (inBackground(r.session) ?? (r.end && <span className="end">{r.end}</span>))}
+        {isEnded(r.session) ? ended : isStuck(r.session) ? stuck : (inBackground(r.session) ?? (r.end && <span className="end">{r.end}</span>))}
       </button>
     );
   };
@@ -348,7 +349,7 @@ export function AgentsTool(p: Props) {
           <b>{thread.from.agent}</b> {thread.summary}
         </span>
         {thread.session && <ResultMark of={newIn(results, thread.session)} />}
-        {isHeld(thread) ? held : session && (sessionState(session) === "waiting" ? asks : isStuck(session) ? stuck : inBackground(session))}
+        {isHeld(thread) ? held : session && isEnded(session) ? ended : session && (sessionState(session) === "waiting" ? asks : isStuck(session) ? stuck : inBackground(session))}
       </>,
     );
   };
@@ -460,7 +461,7 @@ export function AgentsTool(p: Props) {
                   title: (
                     <span className={main ? "gtopic" : "gtopic off"}>
                       <span className="name">{main ? tabTitle(main.session) : none(agent).says}</span>
-                      {main && (isStuck(main.session) ? stuck : inBackground(main.session))}
+                      {main && (isEnded(main.session) ? ended : isStuck(main.session) ? stuck : inBackground(main.session))}
                     </span>
                   ),
                 },
@@ -608,6 +609,7 @@ export function AgentsTool(p: Props) {
 
 /** A prompt waits in the session until the Operator sends or clears their text, or closes a menu. */
 const isStuck = (s: Session) => !!heldOf(s)?.yours;
+const ended = <span className="end held">ended</span>;
 const stuck = <span className="end held">prompt waits</span>;
 /** A thread waits for the Operator's release. */
 const held = <span className="end held">waits</span>;
