@@ -157,10 +157,15 @@ New Agent (the + in the view's header, or Search Everywhere) makes an Agent from
 folder or from one that is there. It asks for the folder, the name and what the Agent is
 for, and lists what it will do before you say yes: make the folder and the git
 repository where they are missing, set up kalfa in it, commit that setup and nothing
-else, add the Project, add the Agent to kalfa's list, and open its main session with
-what you wrote as its first prompt. A step that fails says why; what was done stays, and
-Try again goes on from there. A repository with no remote gives an Agent on this machine
-only.
+else, add the Project, make a private repository on GitHub and push to it, add the Agent
+to kalfa's list, and open its main session with what you wrote as its first prompt. A
+step that fails says why; what was done stays, and Try again goes on from there.
+
+The repository on GitHub needs `gh` with a login (`gh auth login`), and belongs to the
+login that gh has for that folder. A switch turns it off, and it is off at first where the
+history holds a file that can be a secret by its name. Without it, the Agent is on this
+machine only. From GitHub, in the same dialog, clones a repository that is there and
+makes its Agent; its commit of kalfa's setup is not pushed.
 
 The Projects view, the next button on the stripe, is the rail of Projects, and
 the place to put them in order. It lists the Board and the Overview, as the
@@ -719,7 +724,7 @@ outside the `PATH`, else at each fifth. A tick is stored nowhere, so a step whos
 said is kept, in `setup.json` in the state folder: the steps that they skipped, and
 that the setup is finished or put away.
 
-The tools are git, Claude Code, kalfa, ripgrep and pi, looked up on the `PATH` that
+The tools are git, Claude Code, kalfa, ripgrep, gh and pi, looked up on the `PATH` that
 the sessions get. git and one of the two agents are needed. booster installs none: for
 a missing one the page has a command for this system to copy, and for one that lies in
 `~/.local/bin` outside the `PATH` the command that adds the folder, for later shells
@@ -790,7 +795,9 @@ the command for it, and the rest works as before.
 runs the whole way in headless Chrome after `make build`, in a home of its own in that
 folder, and leaves pictures there. The folder needs a short path, since the core's
 socket lies in it. `node frontend/scripts/new-agent-run.mjs <empty folder> <kalfa.mjs>`
-does the same for New Agent. The two share `scratch-kalfa.mjs`.
+does the same for New Agent, and `new-agent-github-run.mjs` for its part on GitHub, with a
+stand-in for gh and for the host (`internal/github/testdata`). They share
+`scratch-kalfa.mjs`.
 `BOOSTER_TEST_KALFA=<kalfa.mjs> go test ./internal/newagent` checks the words of kalfa
 that booster reads there.
 

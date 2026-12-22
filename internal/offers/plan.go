@@ -82,6 +82,23 @@ func (o *Offers) plan(key, dir string, reach project.Reach, projects []project.D
 	return Plan{Key: key, Way: WayClone, Dir: dir, Name: add.Name, Refused: dir + " is there already and is no checkout of " + key + "; a clone goes to a new folder"}, nil
 }
 
+// Home is the folder where a new checkout goes.
+func (o *Offers) Home() (string, error) {
+	overview, err := o.opts.Projects.Overview()
+	return o.homeOf(overview.Projects), err
+}
+
+// RemoteOf is how most Projects of a host reach it; ok is false when there are
+// none.
+func (o *Offers) RemoteOf(host string) (_ project.Remote, ok bool, err error) {
+	overview, err := o.opts.Projects.Overview()
+	if err != nil {
+		return project.Remote{}, false, err
+	}
+	same, _ := remotesOf(host, overview.Projects)
+	return most(same, project.Remote{}), len(same) > 0, nil
+}
+
 // taken says why a clone that runs is in the way of p; "" for none.
 func (o *Offers) taken(p Plan) string {
 	o.mu.Lock()
@@ -98,8 +115,15 @@ func (o *Offers) taken(p Plan) string {
 // that host, the others say whether it is by SSH or HTTPS; and where there are
 // none at all it is HTTPS, which a public repository needs no key for.
 func remoteFor(host string, reach project.Reach, projects []project.Detail) project.Remote {
-	var same []project.Remote
-	var others []project.Reach
+	same, others := remotesOf(host, projects)
+	if reach == "" {
+		reach = most(same, project.DefaultRemote(most(others, project.ReachHTTPS))).Reach
+	}
+	same = slices.DeleteFunc(same, func(r project.Remote) bool { return r.Reach != reach })
+	return most(same, project.DefaultRemote(reach))
+}
+
+func remotesOf(host string, projects []project.Detail) (same []project.Remote, others []project.Reach) {
 	for _, p := range projects {
 		if len(p.Worktrees) == 0 {
 			continue
@@ -113,11 +137,7 @@ func remoteFor(host string, reach project.Reach, projects []project.Detail) proj
 			others = append(others, r.Reach)
 		}
 	}
-	if reach == "" {
-		reach = most(same, project.DefaultRemote(most(others, project.ReachHTTPS))).Reach
-	}
-	same = slices.DeleteFunc(same, func(r project.Remote) bool { return r.Reach != reach })
-	return most(same, project.DefaultRemote(reach))
+	return same, others
 }
 
 // beside finds a checkout of the repository in the folders where the Projects

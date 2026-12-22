@@ -146,10 +146,18 @@ header of the Agents view, and a command of Search Everywhere. Whoever wants an 
 thinks of what it is for and not of the Project, the repository and kalfa's setup that
 it needs, so one dialog holds them all. It asks for the folder, the name and what the
 Agent is for, and lists each step before the yes: the folder, the git repository,
-kalfa's setup, a commit of it, the Project, the Agent in kalfa's list and its main
-session. The steps stand beside the fields, so that what is typed and what it leads to
-are seen together, and below them in a narrow window. What is in place already has a tick and is not done again. A repository that
+kalfa's setup, a commit of it, the Project, the private repository on GitHub with the
+push to it, the Agent in kalfa's list and its main session. The steps stand beside the
+fields, so that what is typed and what it leads to are seen together, and below them in a
+narrow window. What is in place already has a tick and is not done again. A repository that
 has an Agent leads to that Agent.
+
+A choice above the fields says where the Agent comes from: a folder, or a repository that
+is on GitHub. The second lists the repositories of the login, takes the address of any
+other, and puts the clone beside the other Projects unless another folder is typed. One
+that has a checkout here leads to that checkout. Rejected: one field for both, where
+nothing says that a folder's field also takes a repository; and the switch for GitHub
+inside the list of steps, which leaves no place for the repository's name.
 
 What the Agent is for goes to its main session as the first prompt, with a request to
 read the repository first or, in a new one, to propose the stack and the first docs
@@ -158,15 +166,40 @@ live with a stack chooses it together with the person who wants it.
 
 The steps are a list in the core ([`internal/newagent`](../internal/newagent/steps.go)),
 each with what it says and what it does, and the window draws any step that it gets, so
-another tool can add one there. A GitHub repository has its place before the Agent goes
-into kalfa's list: kalfa names a repository by its remote, and one without a remote by
-its folder. An Agent made without a remote is on this machine only and does not fit the
+another tool can add one there. The GitHub repository comes before the Agent goes into
+kalfa's list: kalfa names a repository by its remote, and one without a remote by its
+folder. An Agent made without a remote is on this machine only and does not fit the
 repository once it gets one, which the dialog says.
 
-The plan is read from the disk each time and is kept nowhere. A step that fails names its
-reason in the words of the program that stopped it, what was done stays, and a second
-try is a new plan with fewer steps. The core compares the steps that the window showed
-with those of now, and does nothing when they differ. For a folder that has no repository
+**GitHub** is reached through `gh`, the person's own program, with the login that it has
+for the folder: a tool such as git-idm gives each folder its own. gh therefore runs in the
+folder, or in the nearest one above it that is there, and the dialog names the owner before
+the yes. Right before the repository is made, the login is asked again and must be the one
+that was shown. booster reads, shows and keeps no token. Without gh, without a login or
+without a network the switch is off and says why and what to do, the Agent is made on this
+machine alone, and the dialog looks again when the person comes back to the window.
+
+The repository is private, and it gets one branch, the one that is checked out. The step
+says how many commits go there and what stays: other branches, and files that are not
+committed. The switch is on at first, except where the history holds a file whose name can
+be that of a secret, such as `.env` or a `.pem`; the names stand there, and the person turns
+it on. It is a look at names, not at what is in the files. A repository that has a remote
+gets no other one, and no push unless it is private and empty there, so after a clone the
+commit of kalfa's setup stays here for the person or the Agent to push. A name that is in
+use is refused before the yes, and an empty private repository of that name is taken.
+
+For a clone the dialog asks GitHub for the few files that kalfa's setup reads, so that
+kalfa's own words are there before anything is cloned. The clone is that of an
+**offer** (below) and leaves nothing when it is stopped or fails.
+
+The plan is read from the disk, and from GitHub, each time and is kept nowhere. A step
+that fails names its reason in the words of the program that stopped it, what was done
+stays, and a second try is a new plan with fewer steps. After a push that failed the
+repository on GitHub is there and empty, so the next try only pushes. When GitHub goes away
+after a yes that had it, the yes is held until GitHub answers or the person turns the switch
+off: an Agent that is made without its remote must be their choice. booster deletes no
+repository there. The core compares the steps that the window showed with those of now,
+and does nothing when they differ. For a folder that has no repository
 yet, kalfa's dry runs work in a throwaway repository with the folder's name and links to
 its files, so that the dialog shows kalfa's own answer and the folder stays untouched.
 

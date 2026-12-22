@@ -43,10 +43,11 @@ const (
 	toolClaude = "claude"
 	toolKalfa  = "kalfa"
 	toolRg     = "rg"
+	toolGh     = "gh"
 	toolPi     = "pi"
 )
 
-var toolIDs = []string{toolGit, toolClaude, toolKalfa, toolRg, toolPi}
+var toolIDs = []string{toolGit, toolClaude, toolKalfa, toolRg, toolGh, toolPi}
 
 func toolsSuffice(tools []Tool) bool {
 	return !slices.ContainsFunc(tools, func(t Tool) bool { return t.Needed && !t.Found })

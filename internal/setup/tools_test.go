@@ -108,6 +108,9 @@ func TestHowAToolComesToASystem(t *testing.T) {
 		{"linux", toolGit, "apt", "sudo apt install git"},
 		{"linux", toolRg, "pacman", "sudo pacman -S ripgrep"},
 		{"linux", toolRg, "", ""},
+		{"darwin", toolGh, "brew", "brew install gh"},
+		{"linux", toolGh, "apt", "sudo apt install gh"},
+		{"linux", toolGh, "pacman", "sudo pacman -S github-cli"},
 	} {
 		if got := getOn(c.system, c.id, only(c.has)); got.Command != c.want {
 			t.Errorf("%s on %s with %q: %q, want %q", c.id, c.system, c.has, got.Command, c.want)

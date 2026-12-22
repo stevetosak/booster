@@ -41,8 +41,18 @@ func (s *Server) kalfaRoutes(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("GET /api/folders/agent", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		plan, err := s.newAgent.Plan(r.Context(), q.Get("dir"), q.Get("name"))
+		plan, err := s.newAgent.Plan(r.Context(), newagent.Wish{Dir: q.Get("dir"), From: q.Get("from"), Name: q.Get("name"), GitHub: newagent.Switch(q.Get("github")), Repository: q.Get("repository")})
 		s.reply(w, err, plan)
+	})
+	mux.HandleFunc("GET /api/github/repositories", s.operatorOnly(func(w http.ResponseWriter, r *http.Request) {
+		mine, err := s.newAgent.Repositories(r.Context())
+		s.reply(w, err, mine)
+	}))
+	mux.HandleFunc("GET /api/agents/making", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, s.newAgent.Running())
+	})
+	operators("DELETE /api/agents/making", func(w http.ResponseWriter, r *http.Request) {
+		s.reply(w, s.newAgent.Stop(), nil)
 	})
 	operators("POST /api/agents", func(w http.ResponseWriter, r *http.Request) {
 		var req newagent.Wish

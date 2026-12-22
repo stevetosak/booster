@@ -534,7 +534,17 @@ export interface NewAgentStep {
   id: string;
   says: string;
   notes: string[];
+  warning?: string;
   done: boolean;
+}
+
+export interface NewAgentGitHub {
+  on: boolean;
+  can: boolean;
+  fixed: boolean;
+  owner?: string;
+  name: string;
+  says?: string;
 }
 
 export interface NewAgentPlan {
@@ -543,14 +553,39 @@ export interface NewAgentPlan {
   owned: boolean;
   lives: boolean;
   steps: NewAgentStep[];
-  refused?: { field: "folder" | "name"; reason?: string; says: string };
+  github?: NewAgentGitHub;
+  refused?: { field: "folder" | "name" | "repository"; reason?: string; says: string };
 }
 
-export interface NewAgentWish {
+export interface NewAgentPlace {
   dir: string;
+  from: string;
   name: string;
+  github: "" | "on" | "off";
+  repository: string;
+}
+
+export interface NewAgentWish extends NewAgentPlace {
   about: string;
   shown: NewAgentStep[];
+}
+
+export interface NewAgentRunning {
+  step?: string;
+  progress?: string;
+  stops: boolean;
+}
+
+export interface GitHubRepository {
+  name: string;
+  private: boolean;
+  pushed?: string;
+  dir?: string;
+}
+
+export interface GitHubRepositories {
+  repositories: GitHubRepository[];
+  fault?: string;
 }
 
 export interface NewAgentOutcome {
@@ -1542,8 +1577,20 @@ export class Core {
     return this.call("POST", `/api/projects/${encodeURIComponent(project)}/agent`, { name });
   }
 
-  newAgentPlan(dir: string, name: string, signal?: AbortSignal): Promise<NewAgentPlan> {
-    return this.call("GET", `/api/folders/agent?${new URLSearchParams({ dir, name })}`, undefined, signal);
+  newAgentPlan(place: NewAgentPlace, signal?: AbortSignal): Promise<NewAgentPlan> {
+    return this.call("GET", `/api/folders/agent?${new URLSearchParams({ ...place })}`, undefined, signal);
+  }
+
+  newAgentRunning(signal?: AbortSignal): Promise<NewAgentRunning> {
+    return this.call("GET", "/api/agents/making", undefined, signal);
+  }
+
+  stopNewAgent(): Promise<void> {
+    return this.call("DELETE", "/api/agents/making");
+  }
+
+  gitHubRepositories(signal?: AbortSignal): Promise<GitHubRepositories> {
+    return this.call("GET", "/api/github/repositories", undefined, signal);
   }
 
   newAgent(wish: NewAgentWish, size: Size): Promise<NewAgentOutcome> {

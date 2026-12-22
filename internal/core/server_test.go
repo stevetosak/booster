@@ -21,6 +21,7 @@ import (
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
 	"github.com/stevetosak/booster/internal/feed"
+	"github.com/stevetosak/booster/internal/github"
 	"github.com/stevetosak/booster/internal/jsonfile"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/kalfasetup"
@@ -150,7 +151,8 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	go f.Run(ctx)
 	go sorts.Run(ctx)
 	maker := newagent.New(newagent.Options{
-		Projects: projects, Kalfa: kalfaCLI, MakeAgent: kalfas.MakeAgent, Env: os.Environ(),
+		Projects: projects, Kalfa: kalfaCLI, MakeAgent: kalfas.MakeAgent, Env: os.Environ(), Offers: missing,
+		GitHub: &github.Client{Command: filepath.Join(dir, "no-gh")},
 		Open: func(ctx context.Context, agent string, size session.Size, prompt string) (session.Info, error) {
 			return cfg.Keeper.OpenNew(ctx, agent, size, prompt)
 		},
