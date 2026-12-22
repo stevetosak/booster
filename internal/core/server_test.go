@@ -24,6 +24,7 @@ import (
 	"github.com/stevetosak/booster/internal/jsonfile"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/kalfasetup"
+	"github.com/stevetosak/booster/internal/newagent"
 	"github.com/stevetosak/booster/internal/offers"
 	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/past"
@@ -148,8 +149,16 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	t.Cleanup(cancel)
 	go f.Run(ctx)
 	go sorts.Run(ctx)
+	maker := newagent.New(newagent.Options{
+		Projects: projects, Kalfa: kalfaCLI, MakeAgent: kalfas.MakeAgent, Env: os.Environ(),
+		Open: func(ctx context.Context, agent string, size session.Size, prompt string) (session.Info, error) {
+			return cfg.Keeper.OpenNew(ctx, agent, size, prompt)
+		},
+		Lives: func(agent string) bool { return cfg.Keeper.Lives(agent) },
+	})
 	cfg = Config{
-		Paths: p, Backend: host, PageOrigin: testOrigin, Projects: projects, Offers: missing, Setup: steps, Kalfa: kalfas, Feed: f, Cards: deck, Sorter: sorts, Results: waiting, Activity: did, Past: ended, Recent: recents, Settings: prefs, Themes: themes, ConfigDir: dir, Focus: focus,
+		NewAgent: maker,
+		Paths:    p, Backend: host, PageOrigin: testOrigin, Projects: projects, Offers: missing, Setup: steps, Kalfa: kalfas, Feed: f, Cards: deck, Sorter: sorts, Results: waiting, Activity: did, Past: ended, Recent: recents, Settings: prefs, Themes: themes, ConfigDir: dir, Focus: focus,
 		Overview: tasks, BeforeStop: gives.Stop,
 	}
 	for _, change := range set {

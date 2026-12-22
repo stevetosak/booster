@@ -1,7 +1,9 @@
 package core
 
 import (
+	"context"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,7 +13,10 @@ import (
 	"github.com/stevetosak/booster/internal/gittest"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/kalfasetup"
+	"github.com/stevetosak/booster/internal/keeper"
+	"github.com/stevetosak/booster/internal/newagent"
 	"github.com/stevetosak/booster/internal/overview"
+	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/setup"
 )
 
@@ -53,6 +58,9 @@ case "$1 $2" in
   [ -n "$dry" ] && { echo '{"schema":2,"module":"meter","changes":true,"written":false,"settings":"/c","notes":[]}'; exit; }
   echo "$*" >> "$here/wrote"; if [ "$2" = enable ]; then : > "$here/meter-on"; else rm -f "$here/meter-on"; fi
   echo '{"schema":2,"module":"meter","changes":true,"written":true,"settings":"/c","notes":[]}' ;;
+"setup init")
+  echo "write kalfa.yaml (commit it):"
+  [ -n "$dry" ] || { echo "$*" >> "$here/wrote"; echo "schema: 1" > kalfa.yaml; } ;;
 "setup install") echo "$*" >> "$here/wrote"; : > "$here/installed"; echo "claude: hooks written" ;;
 *) echo "kalfa $1: there is no command '$2'" >&2; exit 2 ;;
 esac
@@ -208,6 +216,57 @@ func TestWhatTheWindowAsksOfKalfaIsChecked(t *testing.T) {
 	}
 	if got := wrote(); !slices.Equal(got, []string{""}) {
 		t.Errorf("kalfa wrote: %q", got)
+	}
+}
+
+func TestTheWindowMakesAnAgentFromANewFolder(t *testing.T) {
+	gittest.Isolate(t)
+	p, _, _ := startCoreAt(t, coreDir(t), func(any, string) {}, func(cfg *Config) {
+		cfg.Keeper = keeper.New(keeper.Sources{
+			Agents: func(context.Context) (agents []kalfa.Agent, err error) {
+				o, err := cfg.Projects.Overview()
+				for _, p := range o.Projects {
+					agents = append(agents, kalfa.Agent{Name: p.Name, Store: p.Worktrees[0].Key})
+				}
+				return agents, err
+			},
+			Projects: cfg.Projects.Overview, Sessions: cfg.Backend.List, Start: cfg.Backend.Create,
+		}, keeper.Options{})
+	})
+	for name, text := range map[string]string{"registry": "", "kalfa.next": newerKalfa} {
+		if err := os.WriteFile(filepath.Join(p.Dir, name), []byte(text), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Rename(filepath.Join(p.Dir, "kalfa.next"), filepath.Join(p.Dir, "kalfa")); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(gittest.Dir(t), "pier")
+	var plan newagent.Plan
+	if code := callAsWindow(t, p, http.MethodGet, "/api/folders/agent?dir="+url.QueryEscape(dir), nil, &plan); code != http.StatusOK || len(plan.Steps) != 7 || plan.Name != "pier" {
+		t.Fatalf("the plan: %d, %+v", code, plan)
+	}
+	wish := newagent.Wish{Dir: dir, Size: session.Size{Cols: 90, Rows: 20}, Shown: plan.Steps}
+	if code := call(t, p, http.MethodPost, "/api/agents", wish, nil); code != http.StatusForbidden {
+		t.Errorf("an agent on the socket: %d, want 403", code)
+	}
+	if _, err := os.Stat(dir); err == nil {
+		t.Fatal("the folder was made before the yes")
+	}
+	for _, bad := range []newagent.Wish{{Dir: "pier"}, {Dir: dir, Name: "Not Good"}} {
+		if code := callAsWindow(t, p, http.MethodPost, "/api/agents", bad, nil); code != http.StatusBadRequest {
+			t.Errorf("%+v: %d, want 400", bad, code)
+		}
+	}
+	var out newagent.Outcome
+	if code := callAsWindow(t, p, http.MethodPost, "/api/agents", wish, &out); code != http.StatusOK || out.Why != "" || out.Session == nil {
+		t.Fatalf("the yes: %d, %+v", code, out)
+	}
+	if s := out.Session; s.Dir != dir || s.KalfaAgent != "pier" || s.KalfaRole != kalfa.RoleMain || s.Size.Cols != 90 {
+		t.Errorf("the main session: %+v", s)
+	}
+	if got := agentsOf(t, p); !slices.Equal(got, []string{"pier"}) {
+		t.Errorf("the tree right after: %v", got)
 	}
 }
 
