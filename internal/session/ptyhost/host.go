@@ -83,11 +83,16 @@ type Options struct {
 type Host struct {
 	opts Options
 
-	mu       sync.Mutex
-	sessions map[string]*ptySession
-	due      map[string]record // by kalfa Agent, see DueMains
-	limits   agentwork.Limits
-	stopping bool // Shutdown runs: the saved list stays for the next core
+	mu         sync.Mutex
+	sessions   map[string]*ptySession
+	due        map[string]record // by kalfa Agent, see DueMains
+	limits     agentwork.Limits
+	stopping   bool // Shutdown runs: the saved list stays for the next core
+	restarting bool // restartRound runs until no restart is due
+	trials     map[session.Kind]*trial
+
+	rounds          sync.Mutex // held during a round of restarts, and taken before every other lock
+	restartsStopped bool       // guarded by rounds
 
 	told atomic.Bool // a change of an agent's work is to be told (see workChanged)
 }
@@ -118,7 +123,7 @@ func New(opts Options) *Host {
 	if opts.tasksPoll == 0 {
 		opts.tasksPoll = tasksPoll
 	}
-	return &Host{opts: opts, sessions: map[string]*ptySession{}, due: map[string]record{}}
+	return &Host{opts: opts, sessions: map[string]*ptySession{}, due: map[string]record{}, trials: map[session.Kind]*trial{}}
 }
 
 // defaultScrollback is how many lines a session keeps when the Options name none.
@@ -154,7 +159,7 @@ func (h *Host) Create(spec session.Spec) (session.Info, error) {
 	if prog.hasSession() {
 		r.Agent = newAgentID()
 	}
-	info, err := h.start(r, false, spec.Prompt)
+	info, err := h.start(r, launch{prompt: spec.Prompt})
 	if err == nil {
 		h.save()
 	}
@@ -178,7 +183,7 @@ func (h *Host) Restore() ([]session.Info, []error) {
 	var started []session.Info
 	var errs []error
 	for _, r := range saved.Sessions {
-		info, err := h.start(r, true, "")
+		info, err := h.start(r, launch{resume: true})
 		if err != nil {
 			errs = append(errs, fmt.Errorf("session %s (%s in %s): %w", r.ID, r.Kind, r.Dir, err))
 			h.mu.Lock()
@@ -192,9 +197,21 @@ func (h *Host) Restore() ([]session.Info, []error) {
 	return started, errs
 }
 
-// start runs the program of a session: new, with its first prompt when it has
-// one, or with its agent resumed.
-func (h *Host) start(r record, resume bool, prompt string) (session.Info, error) {
+// launch is how the program of a session starts: new, with its first prompt
+// when it has one, or with its agent resumed.
+type launch struct {
+	resume bool
+	prompt string
+	// restarted says that it takes the place of a program that a restart ended,
+	// talks that the conversation of that one had a prompt, and line is what
+	// waited in it.
+	restarted bool
+	talks     bool
+	line      []waitingPrompt
+}
+
+// start runs the program of a session.
+func (h *Host) start(r record, how launch) (session.Info, error) {
 	prog, ok := h.opts.Programs[r.Kind]
 	if !ok || len(prog.Argv) == 0 {
 		return session.Info{}, fmt.Errorf("%w: %q", session.ErrUnknownKind, r.Kind)
@@ -205,7 +222,7 @@ func (h *Host) start(r record, resume bool, prompt string) (session.Info, error)
 	// The real path, as git names a worktree, so a session in a linked folder
 	// belongs to the worktree behind it.
 	r.Dir = realpath.Or(r.Dir)
-	argv := prog.command(r.Agent, resume, prompt)
+	argv := prog.command(r.Agent, how.resume, how.prompt)
 	cmd := exec.Command(argv[0], argv[1:]...)
 	if prog.hasSession() {
 		priority.Lower(cmd) // an agent's program; a shell is the Operator's
@@ -226,7 +243,8 @@ func (h *Host) start(r record, resume bool, prompt string) (session.Info, error)
 		info:     info,
 		pty:      f,
 		cmd:      cmd,
-		resumed:  resume,
+		resumed:  how.resume,
+		restarts: restarts{restarted: how.restarted},
 		launched: time.Now(),
 		scr:      newScreen(int(r.Size.Cols), int(r.Size.Rows), h.scrollback()),
 		clients:  map[*attachment]struct{}{},
@@ -240,14 +258,16 @@ func (h *Host) start(r record, resume bool, prompt string) (session.Info, error)
 	if h.opts.OnTyped != nil {
 		s.delivery.told = func(key string) { h.opts.OnTyped(info.ID, key) }
 	}
+	s.talks.Store(how.talks || how.prompt != "" || how.resume && !how.restarted)
 	s.delivery.restore(r.Prompts)
-	if resume && !prog.hasSession() {
+	s.delivery.waiting = append(s.delivery.waiting, how.line...)
+	if how.resume && !prog.hasSession() {
 		s.scr.write(restartNotice(time.Now()))
 	}
 	if prog.hasSession() {
 		s.agent = agentstate.NewTracker(prog.Source, h.opts.OnChange)
 		s.agent.SetQuestion(r.Question)
-		if prompt != "" {
+		if how.prompt != "" {
 			s.agent.Typed()
 		}
 		s.scr.osc.onProgram = s.agent.Program
@@ -304,13 +324,8 @@ func (h *Host) ended(s *ptySession, exitErr error) {
 	if !current {
 		return
 	}
-	if s.resumed && info.Agent != "" && !s.closed.Load() && exitErr != nil && time.Since(s.launched) < resumeGrace {
-		log.Printf("session %s: the agent did not resume (%v); starting it new", info.ID, exitErr)
-		_, err := h.start(s.record(), false, "")
-		if err == nil {
-			return
-		}
-		log.Printf("session %s: %v", info.ID, err)
+	if h.cameBack(s, exitErr) {
+		return
 	}
 	h.mu.Lock()
 	if h.sessions[info.ID] == s {
@@ -394,19 +409,26 @@ func (h *Host) Attach(id string) (session.Attachment, error) {
 }
 
 func (h *Host) Write(id string, input []byte) error {
-	s, err := h.get(id)
-	if err != nil {
-		return err
-	}
-	if s.agent == nil {
+	return h.on(id, func(s *ptySession) error {
+		if s.agent == nil {
+			return s.write(input)
+		}
+		// Not between a prompt of the core's and its Enter.
+		s.delivery.typing.Lock()
+		defer s.delivery.typing.Unlock()
+		switch {
+		case s.delivery.moved.Load():
+			return errMoved
+		case s.down.Load():
+			if agentstate.Submits(input) {
+				h.tryAgain(s)
+			}
+			return nil
+		}
+		s.input.typed(input, s.agent.Activity(), time.Now())
+		s.agent.Input(input)
 		return s.write(input)
-	}
-	// Not between a prompt of the core's and its Enter.
-	s.delivery.typing.Lock()
-	defer s.delivery.typing.Unlock()
-	s.input.typed(input, s.agent.Activity(), time.Now())
-	s.agent.Input(input)
-	return s.write(input)
+	})
 }
 
 func (h *Host) Resize(id string, size session.Size) error {
@@ -420,29 +442,23 @@ func (h *Host) Resize(id string, size session.Size) error {
 	return s.resize(size)
 }
 
-func (h *Host) Prompt(id string, p session.Prompt) (session.Delivery, error) {
-	s, err := h.get(id)
-	if err != nil {
-		return session.Delivery{}, err
-	}
-	return s.deliver(p)
-}
-
-func (h *Host) Withdraw(id, key string) (bool, error) {
-	s, err := h.get(id)
-	if err != nil {
-		return false, err
-	}
-	return s.withdraw(key), nil
-}
-
-func (h *Host) DeliverNow(id string) error {
-	s, err := h.get(id)
-	if err != nil {
+func (h *Host) Prompt(id string, p session.Prompt) (d session.Delivery, err error) {
+	err = h.on(id, func(s *ptySession) (err error) {
+		d, err = s.deliver(p)
 		return err
-	}
-	return s.deliverNow()
+	})
+	return d, err
 }
+
+func (h *Host) Withdraw(id, key string) (found bool, err error) {
+	err = h.on(id, func(s *ptySession) (err error) {
+		found, err = s.withdraw(key)
+		return err
+	})
+	return found, err
+}
+
+func (h *Host) DeliverNow(id string) error { return h.on(id, (*ptySession).deliverNow) }
 
 func (h *Host) ReportDraft(id string, draft bool) error {
 	s, err := h.get(id)
@@ -472,6 +488,9 @@ func (h *Host) Report(id string, r agentstate.Report) error {
 	}
 	asked := s.agent.Question()
 	own := s.report(r)
+	if r.Event == agentstate.Prompted {
+		s.talks.Store(true)
+	}
 	if s.agent.Question() != asked {
 		h.save() // the next core shows it
 	}
@@ -483,6 +502,9 @@ func (h *Host) Report(id string, r agentstate.Report) error {
 	}
 	if r.Agent != "" && s.setAgentID(r.Agent) {
 		log.Printf("session %s: the agent's session id is now %s", id, r.Agent)
+		if r.Event == agentstate.Started {
+			s.talks.Store(false) // no prompt came in it yet
+		}
 		h.opts.OnChange()
 		h.save()
 	}
@@ -584,16 +606,22 @@ func (h *Host) SetWorkName(id, name string) {
 }
 
 func (h *Host) Close(id string) error {
-	s, err := h.get(id)
-	if err != nil {
-		return err
-	}
-	return s.close()
+	return h.on(id, func(s *ptySession) error {
+		if s.down.Load() {
+			return h.dismiss(s)
+		}
+		if err := s.close(); err != nil {
+			return err
+		}
+		if s.delivery.moved.Load() {
+			return errMoved
+		}
+		return nil
+	})
 }
 
-func (h *Host) CloseWhenIdle(id string, finished *session.Finish) (session.Delivery, error) {
-	s, err := h.get(id)
-	if err != nil {
+func (h *Host) CloseWhenIdle(id string, finished *session.Finish) (d session.Delivery, err error) {
+	if _, err := h.get(id); err != nil {
 		return session.Delivery{}, err
 	}
 	if finished != nil {
@@ -603,13 +631,18 @@ func (h *Host) CloseWhenIdle(id string, finished *session.Finish) (session.Deliv
 		}
 		finished = &clean
 	}
-	return s.closeWhenIdle(finished)
+	err = h.on(id, func(s *ptySession) (err error) {
+		d, err = s.closeWhenIdle(finished)
+		return err
+	})
+	return d, err
 }
 
 // Shutdown ends every session and keeps the saved list for the next core. The
 // lines of prompts stop first: one that was typed after the save would be typed
 // again by the next core.
 func (h *Host) Shutdown() {
+	h.stopRestarting()
 	for _, s := range h.all() {
 		s.delivery.halt()
 	}

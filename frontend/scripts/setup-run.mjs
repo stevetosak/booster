@@ -1,10 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, symlinkSync, unlinkSync } from "node:fs";
 import { resolve } from "node:path";
-import { scratchWindow, wait } from "./scratch-window.mjs";
+import { openPageWithKalfa } from "./scratch-kalfa.mjs";
+import { wait } from "./scratch.mjs";
 
 const [scratch, kalfa, olderKalfa] = process.argv.slice(2).map((p) => resolve(p));
 if (!scratch || !kalfa) throw new Error("usage, after make build: node frontend/scripts/setup-run.mjs <empty folder with a short path> <kalfa.mjs> [<an older kalfa.mjs>]");
-const { at, base, send, evaluate, shot, until, click, says, isTrue, agentsNow, onSocket, open, run } = await scratchWindow(scratch, kalfa, ({ at, git }) => {
+const { at, base, send, evaluate, shot, until, click, says, isTrue, agentsNow, onSocket, run } = await openPageWithKalfa(scratch, kalfa, "setup", ({ at, git }) => {
   for (const name of ["harbour", "pier", "reef"]) {
     mkdirSync(at("home/code", name));
     git(at("home/code", name), "init", "-q");
@@ -15,7 +16,6 @@ const { at, base, send, evaluate, shot, until, click, says, isTrue, agentsNow, o
 const step = (id) => `li.setup-step[aria-labelledby="setup-${id}"]`;
 
 await run(async () => {
-  await open();
   await until("the setup page opens by itself", says("Set up booster", ".setup h1"));
   await until("the steps", `!!document.querySelector('${step("projects")}')`);
   isTrue("the setup page opens by itself on an empty home, with kalfa's two steps", await evaluate(`!!document.querySelector('${step("agents")}') && !!document.querySelector('${step("modules")}')`));

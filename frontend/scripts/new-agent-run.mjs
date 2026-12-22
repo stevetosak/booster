@@ -1,10 +1,11 @@
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { scratchWindow, wait } from "./scratch-window.mjs";
+import { openPageWithKalfa } from "./scratch-kalfa.mjs";
+import { wait } from "./scratch.mjs";
 
 const [scratch, kalfa] = process.argv.slice(2).map((p) => resolve(p));
 if (!scratch || !kalfa) throw new Error("usage, after make build: node frontend/scripts/new-agent-run.mjs <empty folder with a short path> <kalfa.mjs>");
-const { at, git, base, send, evaluate, shot, until, click, key, says, isTrue, agentsNow, onSocket, open, run } = await scratchWindow(scratch, kalfa, ({ at, git }) => {
+const { at, git, base, send, evaluate, shot, until, click, key, says, isTrue, agentsNow, onSocket, run } = await openPageWithKalfa(scratch, kalfa, "agent", ({ at, git }) => {
   const claude = readFileSync(at("bin/claude"), "utf8").split("\n");
   claude.splice(2, 0, `printf '%s\\n' "$@" >> '${at("prompts")}'`);
   writeFileSync(at("bin/claude"), claude.join("\n"));
@@ -33,7 +34,7 @@ const mainOf = async (agent) => (await sessions()).find((s) => s.kalfaAgent === 
 
 await run(async () => {
   await fetch(`${base}/api/projects`, { method: "POST", body: JSON.stringify({ dir: at("home/code/harbour") }) });
-  await open();
+  await send("Page.reload");
   await until("the window", `!!document.querySelector(".atree")`);
   await until("the Project harbour", says("harbour", ".atree"));
   await click("New Agent");
@@ -79,7 +80,7 @@ await run(async () => {
   await key("Shift", "ShiftLeft");
   await until("Search Everywhere", `document.activeElement.tagName === "INPUT"`);
   await send("Input.insertText", { text: "New Agent" });
-  await until("the command", `[...document.querySelectorAll('[role=dialog] [aria-current="true"], [role=dialog] .row')].some((r) => r.innerText.startsWith("New Agent"))`);
+  await until("the command", `document.querySelector('[role=dialog] .row[aria-current="true"]')?.innerText.trim().startsWith("New Agent")`);
   await key("Enter");
   await until("the dialog from Search Everywhere", `!!document.querySelector("${dialog}")`);
   await type("input[name=folder]", "~/code/harbour/inside");

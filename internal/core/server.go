@@ -93,6 +93,9 @@ type Config struct {
 	// BeforeStop runs first when the core stops, while its sessions still live;
 	// nil for nothing.
 	BeforeStop func()
+	// Harnesses looks up the agents' programs, with renew after it brought the
+	// PATH up to date; nil for none.
+	Harnesses func(ctx context.Context, renew bool) []setup.Tool
 	// Transcripts reads what the agents' sessions said; nil for the transcripts
 	// of the agents that run in the core's own environment.
 	Transcripts *transcript.Store
@@ -123,6 +126,7 @@ type Server struct {
 	changes   *changes.Tracker
 	servers   *lsp.Pool
 	asker     *ask.Asker
+	harnesses func(ctx context.Context, renew bool) []setup.Tool
 	// transcripts are the agents' own, which the core only reads.
 	transcripts *transcript.Store
 	// busyEvery is how often the changes of a checkout in which an agent
@@ -188,7 +192,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 		return nil, err
 	}
 	s := &Server{
-		backend: cfg.Backend, projects: cfg.Projects, offers: cfg.Offers, setup: cfg.Setup, kalfa: cfg.Kalfa, newAgent: cfg.NewAgent, overview: cfg.Overview, keeper: cfg.Keeper, feed: cfg.Feed, cards: cfg.Cards, sorter: cfg.Sorter, results: cfg.Results, activity: cmp.Or(cfg.Activity, &activity.Log{}), past: cfg.Past, recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p, beforeStop: cfg.BeforeStop,
+		backend: cfg.Backend, projects: cfg.Projects, offers: cfg.Offers, setup: cfg.Setup, kalfa: cfg.Kalfa, newAgent: cfg.NewAgent, overview: cfg.Overview, keeper: cfg.Keeper, feed: cfg.Feed, cards: cfg.Cards, sorter: cfg.Sorter, results: cfg.Results, activity: cmp.Or(cfg.Activity, &activity.Log{}), past: cfg.Past, recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p, beforeStop: cfg.BeforeStop, harnesses: cfg.Harnesses,
 		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})), transcripts: cmp.Or(cfg.Transcripts, transcript.New(os.Environ())),
 		token: hex.EncodeToString(tok), lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
 	}
@@ -276,6 +280,7 @@ func (s *Server) routes() http.Handler {
 	})
 	mux.HandleFunc("POST /api/sessions/{id}/show", s.handleShow)
 	mux.HandleFunc("GET /api/events", s.handleEvents)
+	s.restartRoutes(mux)
 	s.projectRoutes(mux)
 	s.offerRoutes(mux)
 	s.setupRoutes(mux)

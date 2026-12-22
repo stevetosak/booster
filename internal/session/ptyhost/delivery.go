@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/stevetosak/booster/internal/agentstate"
@@ -57,6 +58,9 @@ type delivery struct {
 	// halted says that nothing is typed and nothing joins the line any more,
 	// since the next core has the line as it is now. It is guarded by typing.
 	halted bool
+	// moved says that another program took the place of this one, with the line.
+	// It is set while typing is held.
+	moved atomic.Bool
 
 	mu      sync.Mutex
 	waiting []waitingPrompt
@@ -93,7 +97,10 @@ func (s *ptySession) deliver(p session.Prompt) (session.Delivery, error) {
 	d := &s.delivery
 	d.typing.Lock()
 	defer d.typing.Unlock()
-	if d.halted {
+	switch {
+	case d.moved.Load():
+		return session.Delivery{}, errMoved
+	case d.halted:
 		return session.Delivery{}, session.ErrStopping
 	}
 	if s.agent == nil {
@@ -140,6 +147,11 @@ func (s *ptySession) notReady(now time.Time) session.WaitReason {
 func (s *ptySession) closeWhenIdle(finished *session.Finish) (session.Delivery, error) {
 	if s.agent == nil && finished != nil {
 		return session.Delivery{}, fmt.Errorf("%w: session %s is no agent", session.ErrBadFinish, s.info.ID)
+	}
+	s.delivery.typing.Lock()
+	defer s.delivery.typing.Unlock()
+	if s.delivery.moved.Load() {
+		return session.Delivery{}, errMoved
 	}
 	if s.agent == nil || s.queued() == 0 && s.closable(time.Now()) {
 		return session.Delivery{}, s.closeFinished(finished)
@@ -238,6 +250,9 @@ func (s *ptySession) standing(now time.Time) (stands standing, still bool) {
 // Operator's unsent text out: the agent sets it aside and puts it back after
 // the Enter. The caller holds d.typing.
 func (s *ptySession) typeNow(text string, submit bool) error {
+	if s.down.Load() {
+		return session.ErrNoInput
+	}
 	if !submit {
 		return s.typePrompt(text, submit)
 	}
@@ -333,6 +348,8 @@ func (s *ptySession) deliverNow() error {
 	defer d.typing.Unlock()
 	next, ok := d.first()
 	switch {
+	case d.moved.Load():
+		return errMoved
 	case d.halted:
 		return session.ErrStopping
 	case !ok || next.close:
@@ -356,10 +373,13 @@ func (s *ptySession) deliverNow() error {
 
 // withdraw takes the prompt with that key off the line, and reports whether it
 // was still there.
-func (s *ptySession) withdraw(key string) bool {
+func (s *ptySession) withdraw(key string) (bool, error) {
 	d := &s.delivery
 	d.typing.Lock() // a prompt that is being typed is the agent's
 	defer d.typing.Unlock()
+	if d.moved.Load() {
+		return false, errMoved
+	}
 	d.mu.Lock()
 	before := len(d.waiting)
 	d.waiting = slices.DeleteFunc(d.waiting, func(p waitingPrompt) bool { return key != "" && p.key == key })
@@ -372,7 +392,7 @@ func (s *ptySession) withdraw(key string) bool {
 		s.look(time.Now())
 		d.tell(true)
 	}
-	return found
+	return found, nil
 }
 
 // halt stops the line, so that what the host saves next stays true.
@@ -446,7 +466,7 @@ func (s *ptySession) deliverNext(now time.Time) bool {
 	d := &s.delivery
 	d.typing.Lock()
 	defer d.typing.Unlock()
-	if s.hasEnded() || d.halted {
+	if s.hasEnded() || d.halted || d.moved.Load() {
 		return false // what waits stays for Host.ended, or for the next core
 	}
 	next, ok := d.first()
@@ -514,6 +534,13 @@ func (d *delivery) restore(prompts []savedPrompt) {
 		d.waiting = append(d.waiting, waitingPrompt{text: p.Text, submit: p.Submit, key: p.Key})
 	}
 	d.reason = session.WaitTurn
+}
+
+// line is all that waits, for the program that takes the place of this one.
+func (d *delivery) line() []waitingPrompt {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return slices.Clone(d.waiting)
 }
 
 // prompts are the ones that wait, without the closes: the next core resumes

@@ -292,12 +292,13 @@ func runCore(e env, args []string) error {
 		}
 	})
 	kalfas := kalfasetup.New(kalfasetup.Options{Kalfa: kalfaCLI, Projects: projects, Changed: tasks.AgentChanged})
+	tools := setup.NewTools(environ, renewPath)
 	steps, err := setup.Open(setup.Options{
 		File:     filepath.Join(state, "setup.json"),
 		Projects: projects,
 		Offers:   missing.List,
 		Worked:   func() bool { return anyAgent(host.List(), ended.All()) },
-		Tools:    setup.NewTools(environ, renewPath),
+		Tools:    tools,
 		Kalfa:    kalfas.State,
 		Agents:   tasks.Agents,
 	})
@@ -332,6 +333,7 @@ func runCore(e env, args []string) error {
 		}}),
 		Transcripts: transcripts,
 		BeforeStop:  gives.Stop,
+		Harnesses:   tools.Harnesses,
 	})
 	if err != nil {
 		return err

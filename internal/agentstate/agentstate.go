@@ -76,6 +76,9 @@ type Report struct {
 	// Programs those of them that are programs, which the system shows.
 	Background int `json:"background,omitempty"`
 	Programs   int `json:"programs,omitempty"`
+	// Wakeups counts the wakeups that the agent planned for itself and that a
+	// resume does not bring back.
+	Wakeups int `json:"wakeups,omitempty"`
 	// Subagents says that a subagent runs on, whose question may be open.
 	Subagents bool `json:"subagents,omitempty"`
 	// Woken says that the end of a background task began the turn, and no
@@ -132,6 +135,8 @@ type Tracker struct {
 	asks       int  // open questions
 	detail     string
 	background int
+	wakeups    int
+	down       string // see Down
 	status     Status
 	begun      uint64    // turns and conversations begun (Prompted, Started)
 	last       time.Time // the last report, change of status or input
@@ -187,6 +192,10 @@ type Activity struct {
 	// Last is when the agent last reported, its status changed, or the
 	// Operator typed into it.
 	Last time.Time
+	// Wakeups is that of the agent's last Report.
+	Wakeups int
+	// Heard says that the program showed a sign of its own since it started.
+	Heard bool
 }
 
 // Activity is the agent's activity now.
@@ -194,7 +203,16 @@ func (t *Tracker) Activity() Activity {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.update()
-	return Activity{Status: t.status, Begun: t.begun, Last: t.last}
+	return Activity{Status: t.status, Begun: t.begun, Last: t.last, Wakeups: t.wakeups, Heard: t.heard}
+}
+
+// Down says that the program ended and did not come back, and why; the agent
+// waits for the Operator from then on.
+func (t *Tracker) Down(why string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.down = why
+	t.changed()
 }
 
 // Report takes an event of the agent; the caller has checked it. own says that a
@@ -230,6 +248,7 @@ func (t *Tracker) Report(r Report) (own bool) {
 	case Finished:
 		t.turn = false
 		t.leaves(r.Background, r.Programs)
+		t.wakeups = r.Wakeups
 		if !r.Subagents {
 			t.asks = 0
 		}
@@ -243,7 +262,7 @@ func (t *Tracker) Report(r Report) (own bool) {
 
 // leaves takes the background tasks that run on.
 func (t *Tracker) leaves(background, programs int) {
-	t.background, t.programs, t.ended = background, min(programs, background), 0
+	t.background, t.programs, t.ended, t.wakeups = background, min(programs, background), 0, 0
 }
 
 // Title takes a new terminal title of the program.
@@ -329,6 +348,8 @@ func (t *Tracker) update() {
 	switch next.State {
 	case Waiting:
 		switch {
+		case t.down != "":
+			next.Detail = t.down
 		case !t.heard:
 			next.Detail = AtStart
 		case t.program.state == programBlocked:
@@ -349,6 +370,8 @@ func (t *Tracker) update() {
 
 func (t *Tracker) state(now time.Time) State {
 	switch {
+	case t.down != "":
+		return Waiting
 	case !t.heard:
 		if t.source == Titles && now.Sub(t.launched) > startGrace {
 			return Waiting

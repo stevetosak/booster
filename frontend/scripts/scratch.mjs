@@ -1,37 +1,33 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync, symlinkSync } from "node:fs";
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer, request } from "node:http";
 import { connect } from "node:net";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const chromePath = process.env.CHROME ?? (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome");
+export const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 export const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+const chromePath = process.env.CHROME ?? (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome");
 
-export async function scratchWindow(scratch, kalfa, prepare) {
+export function scratchHome(scratch, instance) {
   const at = (...p) => join(scratch, ...p);
-  const started = [];
-
   for (const dir of ["home/code", "bin", "run", "shots", "chrome"]) mkdirSync(at(dir), { recursive: true });
+  symlinkSync(process.execPath, at("bin/node"));
+  writeFileSync(at("home/.gitconfig"), "[user]\n\tname = Sailor\n\temail = sailor@harbour.example\n[init]\n\tdefaultBranch = main\n");
   const env = {
-    HOME: at("home"), USER: "sailor", SHELL: "/bin/sh", TERM: "xterm-256color", LANG: "en_US.UTF-8", BOOSTER_INSTANCE: "scratch",
+    HOME: at("home"), USER: "sailor", SHELL: "/bin/sh", TERM: "xterm-256color", LANG: "en_US.UTF-8", BOOSTER_INSTANCE: instance,
     PATH: `${at("bin")}:/usr/bin:/bin`, XDG_CONFIG_HOME: at("home/.config"), XDG_DATA_HOME: at("home/.local/share"), XDG_STATE_HOME: at("home/.local/state"), XDG_CACHE_HOME: at("home/.cache"), XDG_RUNTIME_DIR: at("run"),
   };
-  writeFileSync(at("home/.gitconfig"), "[user]\n\tname = Sailor\n\temail = sailor@harbour.example\n[init]\n\tdefaultBranch = main\n");
-  symlinkSync(process.execPath, at("bin/node"));
-  symlinkSync(kalfa, at("bin/kalfa"));
-  writeFileSync(at("bin/claude"), `#!/bin/bash\n[ "$1" = --version ] && { echo "2.0.0 (stand-in)"; exit; }\n${readFileSync(join(root, "internal/session/ptyhost/testdata/claude-stand-in.sh"), "utf8")}`);
-  chmodSync(at("bin/claude"), 0o755);
-  const git = (dir, ...args) => execFileSync("git", args, { cwd: dir, env });
-  prepare({ at, env, git });
+  return { at, env };
+}
 
-  const socket = at("run/booster-scratch/core.sock");
+export async function openPage({ at, env }) {
+  const started = [];
   const core = spawn(join(root, "bin/booster"), ["core"], { env, stdio: ["ignore", "pipe", "pipe"] });
   started.push(core);
   let log = "";
   for (const s of [core.stdout, core.stderr]) s.on("data", (d) => (log += d));
-  const infoFile = at("run/booster-scratch/core.json");
+  const infoFile = at(`run/booster-${env.BOOSTER_INSTANCE}/core.json`);
   for (let i = 0; !existsSync(infoFile); i++) {
     if (i > 100) throw new Error(`the core did not start:\n${log}`);
     await wait(100);
@@ -136,18 +132,11 @@ export async function scratchWindow(scratch, kalfa, prepare) {
     if (!is) throw new Error(`does not hold: ${what}`);
     console.log(`ok   ${what}`);
   };
-  const agentsNow = () => JSON.parse(execFileSync("kalfa", ["agents", "list", "--json"], { env, encoding: "utf8" })).agents.map((a) => `${a.name} ${a.store}`);
-  const onSocket = (method, path, body) =>
-    new Promise((done, fail) => {
-      const r = request({ socketPath: socket, path, method, headers: { "Content-Type": "application/json" } }, (res) => (res.resume(), done(res.statusCode)));
-      r.on("error", fail);
-      r.end(body && JSON.stringify(body));
-    });
+  await send("Page.navigate", { url: `${base}/?${new URLSearchParams({ core: base, token: "x", home: at("home") })}` });
 
-  const open = () => send("Page.navigate", { url: `${base}/?${new URLSearchParams({ core: base, token: "x", home: at("home") })}` });
-  const run = async (checks) => {
+  const run = async (steps) => {
     try {
-      await checks();
+      await steps();
       isTrue(`the page threw nothing${faults.length ? `: ${faults.join("\n")}` : ""}`, faults.length === 0);
       console.log(`\nall holds; pictures in ${at("shots")}`);
     } catch (e) {
@@ -160,5 +149,5 @@ export async function scratchWindow(scratch, kalfa, prepare) {
       await Promise.all(started.map((p) => new Promise((done) => (p.once("exit", done), p.kill("SIGTERM")))));
     }
   };
-  return { at, env, git, base, send, evaluate, shot, until, find, click, key, says, isTrue, agentsNow, onSocket, open, run };
+  return { base, send, evaluate, shot, until, click, key, says, isTrue, run };
 }

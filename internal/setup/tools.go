@@ -88,6 +88,14 @@ func (t *Tools) Look(ctx context.Context, renew bool) []Tool {
 	return tools
 }
 
+// Harnesses looks up the programs of the agents alone.
+func (t *Tools) Harnesses(ctx context.Context, renew bool) []Tool {
+	if renew && t.renew != nil {
+		t.renew()
+	}
+	return []Tool{t.tool(ctx, toolClaude), t.tool(ctx, toolPi)}
+}
+
 func (t *Tools) look(ctx context.Context) []Tool {
 	tools := make([]Tool, len(toolIDs))
 	var all sync.WaitGroup

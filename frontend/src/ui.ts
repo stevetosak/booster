@@ -30,6 +30,7 @@ export type Dialog =
   | { kind: "agentMenu"; agent: string; x: number; y: number }
   | { kind: "makeAgent"; project: string }
   | { kind: "removeAgent"; agent: string }
+  | { kind: "restart" }
   /** Ends a session after a yes. */
   | CloseQuestion
   /** A new note, which becomes a card of Inbox. */

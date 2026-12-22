@@ -225,6 +225,15 @@ protocol and more processes; tmux as the backend would do the same with its
 own emulator for the restore. Both stay possible behind `session.Backend`
 (decision of 2026-11-22).
 
+The same resume moves the sessions onto an updated harness while the core runs
+(2026-12-22). The core holds a restart for whatever a resume does not bring back.
+Claude Code's `--resume` restores the conversation, the model and the recurring
+`CronCreate` tasks, but no background task and no one-shot wakeup, so its `Stop`
+hook's `background_tasks` and the entries of `session_crons` with
+`"recurring": false` hold the restart like a running turn does. One session per
+harness is the trial for the others, because a version that answers `--version` can
+still fail to start a session.
+
 ### Measured: many terminals in one page (2026-12-01)
 
 WebKitGTK 2.50.4 keeps at most 16 WebGL contexts per page and drops the oldest

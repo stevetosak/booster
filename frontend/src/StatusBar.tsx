@@ -1,4 +1,4 @@
-import { BellOff, CircleAlert, GitBranch, Unplug } from "lucide-react";
+import { BellOff, CircleAlert, GitBranch, RotateCw, Unplug } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { CodeRoom } from "./codeRoom";
 import type { Limits, NoticeFault } from "./core";
@@ -22,6 +22,9 @@ interface Props {
   /** How many agents work, and how many of those only in the background. */
   working: { working: number; background: number };
   waiting: number;
+  /** How many sessions wait for the restart that was asked for. */
+  restarts: number;
+  onRestarts(): void;
   lost: boolean;
   /** The code room on the screen, or the file that Settings edits, for the cursor's place and the file's language server. */
   code: CodeRoom | null;
@@ -34,7 +37,7 @@ interface Props {
 }
 
 /** The status bar: the bottom panel's buttons and the place on the left; the account's limits, what keeps the notifications away, the working and waiting agents and a lost core on the right. */
-export function StatusBar({ place, limits, notices, onNoticeSettings, working, waiting, lost, code, onCopy, onBoard, onNextWaiting, panel }: Props) {
+export function StatusBar({ place, limits, notices, onNoticeSettings, working, waiting, restarts, onRestarts, lost, code, onCopy, onBoard, onNextWaiting, panel }: Props) {
   return (
     <footer className="statusbar" onMouseDown={keepFocus}>
       {panel}
@@ -62,6 +65,12 @@ export function StatusBar({ place, limits, notices, onNoticeSettings, working, w
         <button className="item" type="button" title={`${notices.why}\nA click opens the settings.`} onClick={() => onNoticeSettings(notices.settings)}>
           <BellOff />
           No notifications
+        </button>
+      )}
+      {restarts > 0 && (
+        <button className="item" type="button" title="The sessions that still wait for their restart, and why" onClick={onRestarts}>
+          <RotateCw />
+          {restarts} to restart
         </button>
       )}
       {working.working > 0 && (
