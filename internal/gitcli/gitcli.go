@@ -1,7 +1,8 @@
 // Package gitcli runs the git command line in a checkout for the core, which
-// only reads: git is cut off from the variables of the core's own environment
-// that point it at another repository, and it takes no optional lock, so an
-// agent's own git command in the same checkout never finds the index locked.
+// only reads, but for a worktree that it makes again (project.AddWorktree): git
+// is cut off from the variables of the core's own environment that point it at
+// another repository, and it takes no optional lock, so an agent's own git
+// command in the same checkout never finds the index locked.
 package gitcli
 
 import (
@@ -26,7 +27,12 @@ var repoEnv = []string{"GIT_DIR=", "GIT_WORK_TREE=", "GIT_COMMON_DIR=", "GIT_IND
 // error names the command and holds git's message; errors.As finds its
 // *exec.ExitError.
 func Run(dir string, stdin io.Reader, args ...string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), Timeout)
+	return RunWithin(Timeout, dir, stdin, args...)
+}
+
+// RunWithin is Run for a command that may take longer than Timeout.
+func RunWithin(limit time.Duration, dir string, stdin io.Reader, args ...string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = dir

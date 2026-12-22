@@ -21,6 +21,7 @@ type restarts struct {
 	talks     atomic.Bool
 	again     atomic.Bool
 	down      atomic.Bool
+	stopped   atomic.Pointer[session.Stop]
 	wanted    atomic.Pointer[wantedRestart]
 }
 
@@ -283,7 +284,7 @@ func (h *Host) startAgain(s *ptySession) {
 func (h *Host) replace(s *ptySession, resume bool) error {
 	r := s.record()
 	r.Prompts = nil
-	_, err := h.start(r, launch{resume: resume, restarted: s.restarted || s.again.Load(), talks: s.talks.Load(), line: s.delivery.line()})
+	_, err := h.start(r, launch{resume: resume, restarted: s.restarted || s.again.Load(), talks: resume && s.talks.Load(), line: s.delivery.line()})
 	if err != nil {
 		return err
 	}
@@ -338,15 +339,10 @@ func (h *Host) standDown(s *ptySession, why string) {
 	}
 	h.mu.Unlock()
 	log.Printf("session %s: its program did not start again: %s; %d others are left as they are", id, why, left)
-	s.wanted.Store(nil)
-	s.again.Store(false)
 	s.mu.Lock()
 	s.scr.write(fmt.Appendf(nil, "\r\n\x1b[0m\x1b[2mbooster: %s did not start again (%s). Enter tries it again.\x1b[0m\r\n", h.opts.Programs[kind].Argv[0], why))
 	s.mu.Unlock()
-	s.down.Store(true)
-	s.agent.Down(downText(left))
-	h.save()
-	h.opts.OnChange()
+	h.stop(s, session.Stop{At: time.Now(), Why: why}, downText(left))
 }
 
 func downText(left int) string {
@@ -378,9 +374,9 @@ func (h *Host) dismiss(s *ptySession) error {
 		return nil
 	}
 	s.release()
-	h.opts.OnChange()
 	h.save()
 	h.opts.OnEnd(info, true)
+	h.opts.OnChange()
 	return nil
 }
 

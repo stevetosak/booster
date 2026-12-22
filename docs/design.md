@@ -401,8 +401,8 @@ since no session could start. Where other sessions run and no main one does, the
 second line stays, with a hollow mark where their spine begins and "no main
 session runs" beside it. The Projects view, the
 Overview and Search Everywhere start none, so a look at a Project's code costs
-no agent. What was opened stays: a main session that ends by itself starts
-again, and a restart of the core brings back the ones that were open, also one
+no agent. What was opened stays: a main session that ends by itself comes
+back in its conversation, and a restart of the core brings back the ones that were open, also one
 with no turn yet. booster's own saved session list alone says which they are. At
 first every Agent with a store had a main session at all times. With an Agent
 per repository that is about ten Claude Code processes of 130 to 190 MB each,
@@ -545,13 +545,14 @@ time. It is one line high as before, since the tree is long enough, and it is in
 no count and not among the sessions the keys go through. It asks for nothing, so
 it has no amber. A click goes to the session that got the result, which is where
 the work goes on, and takes the row away; the menu has the same two things apart,
-and Delete does the second.
+and Delete does the second. A session whose program ended before its work did is
+another case, and keeps [more than its row](#a-session-that-ended).
 
 The row is for an Operator who looked elsewhere, so it goes once they look at
 the session that got the result. It stays for one who sits in that session when
 the worker ends, until they come back to it: a row that vanishes as it changes
-would tell them nothing. A session that the Operator closed, or that crashed,
-leaves no row, since only the close of a done Task makes one.
+would tell them nothing. A session that the Operator closed leaves no row, since
+only the close of a done Task makes one.
 
 Some results go to a session the Operator does not open: an orchestrator, or the
 request session of a thread. There the row says how far the parts are, under the
@@ -686,6 +687,17 @@ and its checkout, also when that is gone), then its
 [transcript](#what-the-agents-wrote). Rejected: the transcript alone with the
 Task in a card, since the result is what the Operator mostly came for; and its
 row in the tree as a tab of the session's room, since nothing runs there.
+
+**Bring it back**, at the top of that page, starts the session again in its
+conversation. It is the same session as before: its id, name, Agent, role,
+starter and place in the tree, and so its Task and the results that wait for it,
+since kalfa knows a session by that id. A Task that was closed stays closed. When
+its checkout is gone and the branch is still there, booster makes the checkout
+again at the same path, and the page says so before the click. Where no way back
+exists the button is not there, and the page says why: the conversation was
+deleted or goes on in another session, the branch is gone too, or the Agent has
+another main session now. Rejected: a new checkout from the main branch when the
+branch is gone, since the conversation would speak of files that are not there.
 
 kalfa names the Task of a session that had no branch, and the branch, after
 which kalfa also names the worktree, tells a worker's. What came of it is how
@@ -1393,6 +1405,36 @@ question. The core therefore keeps the two apart (`Status` and `Shown` in
 `internal/agentstate`): prompts, closes, `booster wait` and the reads of kalfa go
 by the first, and all that the Operator sees goes by the second.
 
+### A session that ended
+
+Ctrl+C twice, `/exit` and a crash all end the agent's program and not its work.
+At first the session went with its program: the window showed the main session
+instead, nothing said why, and nothing led back. Now a session whose program
+ended keeps its place. Its last screen stays, dimmed, its row ends with "ended"
+in amber, and a strip under the terminal says when it ended and whether its Task
+is still open, with **Bring it back** (Enter) and **Close it**. It waits for the
+Operator as a question does, with the notification, the counts and Ctrl+Shift+J.
+A program that ends again at once leaves the strip with the reason.
+
+One end is meant: `/exit` in a session of the Operator's own, or in one whose
+Task is closed, takes it away as before. A worker with an open Task stays also
+then, since its starter still waits for a result. A main session comes back by
+itself, unless it ran for less than a minute, which would start a program that
+fails over and over. `/clear` ends nothing, and `/resume` leads back from it.
+kalfa and the starter are not told of the end: the session stays in the list as
+one that waits, and it is back with its Task when the Operator, the next core or
+a restart of all sessions brings it back.
+
+Three forms were drawn in the window. Rejected: only a row in the tree, as a
+finished session has, while the window goes on to the main session, where an
+Operator who looks at the terminal misses it; and one line with a way back over
+the main session, which is gone with the next click.
+
+booster does not hold back the second Ctrl+C. The keys belong to the program in
+the terminal. booster would have to guess from the screen when that key means the
+end, and a wrong guess, or a new version of the agent, would block the key just
+when it has to stop something. With the way back at hand the slip costs one Enter.
+
 ## Project marks
 
 A name must be read, a colour is seen, and with more than ten Projects the
@@ -1639,7 +1681,9 @@ Elsewhere under a new name. New in the core:
   booster that ran in between. Of a session from before the file the transcript
   is the one that began in its folder within its first seconds, if there is
   exactly one. The list (`GET /api/past`), one with how its Task was closed
-  (`/api/past/<id>`), and the recent ones with the tree (`?past=1`);
+  (`/api/past/<id>`), and the recent ones with the tree (`?past=1`); whether and
+  how one can come back (`/api/past/<id>/back`), and the way back itself, also for
+  a session that ended and keeps its place (`POST /api/sessions/<id>/back`);
 - for Shells: one shell per checkout, kept across a restart of the window and
   apart from the Agent sessions (`perCheckout` in `POST /api/sessions` answers
   the one that runs there, else starts it);

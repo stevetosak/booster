@@ -234,6 +234,12 @@ hook's `background_tasks` and the entries of `session_crons` with
 harness is the trial for the others, because a version that answers `--version` can
 still fail to start a session.
 
+It also brings back a session whose program ended (2026-12-22). Claude Code's
+`--resume` finds a conversation from any folder, its own Project first, so a
+checkout that was removed and made again does not stop it. Its `SessionEnd` hook
+gives one reason for each end at the prompt (`prompt_input_exit`), so the last key
+that the core passed on tells Ctrl+C or Ctrl+D from `/exit`.
+
 ### Measured: many terminals in one page (2026-12-01)
 
 WebKitGTK 2.50.4 keeps at most 16 WebGL contexts per page and drops the oldest

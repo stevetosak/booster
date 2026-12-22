@@ -41,6 +41,7 @@ type input struct {
 	sent     *uint64   // the agent's Begun at an Enter after them
 	textAt   time.Time // the last key that writes text
 	aside    *uint64   // the agent's Begun when a text was set aside
+	exitKey  bool      // the last key was one that ends an agent when it comes twice
 }
 
 // noText are what a terminal sends by itself (focus, mouse and scroll reports,
@@ -53,6 +54,7 @@ var noText = regexp.MustCompile(`\x1b\[[IO]` + // focus
 
 var (
 	interruptKey = regexp.MustCompile(`(?:\x03|\x1b\[99;5(?::1)?u)$`)
+	exitKey      = regexp.MustCompile(`(?:[\x03\x04]|\x1b\[(?:99|100);5(?::\d)?u)$`)
 	asideKey     = regexp.MustCompile(`\x13|\x1b\[115;5(?::1)?u`)
 	escapes      = regexp.MustCompile(`\x1b(?:\[[0-?]*[ -/]*[@-~]|O.|.)?`)
 	pasteStart   = []byte("\x1b[200~")
@@ -67,6 +69,7 @@ func (i *input) typed(keys []byte, a agentstate.Activity, now time.Time) {
 	}
 	i.mu.Lock()
 	defer i.mu.Unlock()
+	i.exitKey = exitKey.Match(keys)
 	if writesText(keys) {
 		i.textAt = now
 	}
@@ -83,6 +86,12 @@ func (i *input) typed(keys []byte, a agentstate.Activity, now time.Time) {
 	default:
 		i.left, i.sent = true, nil
 	}
+}
+
+func (i *input) endsByKey() bool {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	return i.exitKey
 }
 
 // writesText reports whether the keys put a character in the input, and not

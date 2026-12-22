@@ -316,3 +316,28 @@ func TestTheEndOfASessionIsKept(t *testing.T) {
 		t.Errorf("one that its close ended: %+v", one)
 	}
 }
+
+func TestASecondEndKeepsThePlaceThatGitLostSince(t *testing.T) {
+	w := pastWorld(t, nil)
+	w.view(t, false)
+	s := in(of("w", kalfa.RoleWorker, "m"), "/src/booster-feat")
+	known := past.Place{Project: "booster", Branch: "feat", Task: "feat"}
+	ends := func(at time.Time) {
+		t.Helper()
+		w.Ended(s, at)
+		one, _ := w.src.Past.Find("w")
+		if one.Project != known.Project || one.Branch != known.Branch {
+			t.Errorf("at once: %+v", one)
+		}
+		for until := time.Now().Add(5 * time.Second); one.Place != known && time.Now().Before(until); time.Sleep(time.Millisecond) {
+			one, _ = w.src.Past.Find("w")
+		}
+		if one.Place != known || !one.Ended.Equal(at) {
+			t.Errorf("after the end at %v: %+v", at, one)
+		}
+	}
+	w.src.Past.Add(past.Session{ID: "w", Kind: session.KindClaude, Dir: s.Dir, Ended: noon.Add(-time.Hour), Place: known})
+	ends(noon)
+	s.Dir = "/tmp/its checkout is gone"
+	ends(noon.Add(time.Hour))
+}

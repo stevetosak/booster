@@ -70,6 +70,9 @@ type Options struct {
 	// session that it waited in (see session.Prompt.Key). It must not block or
 	// call the Host.
 	OnTyped func(id, key string)
+	// TaskClosed reports whether the kalfa Task of a session is known to be
+	// closed; nil for never. It may read git, and may not call the Host.
+	TaskClosed func(session.Info) bool
 
 	// timing paces the prompts that wait for an agent's next turn; the zero
 	// value takes defaultTiming. Only the tests change it.
@@ -90,6 +93,8 @@ type Host struct {
 	stopping   bool // Shutdown runs: the saved list stays for the next core
 	restarting bool // restartRound runs until no restart is due
 	trials     map[session.Kind]*trial
+
+	returns sync.Mutex // held while BringBack looks for a session and starts it
 
 	rounds          sync.Mutex // held during a round of restarts, and taken before every other lock
 	restartsStopped bool       // guarded by rounds
@@ -117,6 +122,9 @@ func New(opts Options) *Host {
 	if opts.OnEnd == nil {
 		opts.OnEnd = func(session.Info, bool) {}
 	}
+	if opts.TaskClosed == nil {
+		opts.TaskClosed = func(session.Info) bool { return false }
+	}
 	if opts.timing == (deliveryTiming{}) {
 		opts.timing = defaultTiming
 	}
@@ -125,6 +133,8 @@ func New(opts Options) *Host {
 	}
 	return &Host{opts: opts, sessions: map[string]*ptySession{}, due: map[string]record{}, trials: map[session.Kind]*trial{}}
 }
+
+var defaultSize = session.Size{Cols: 120, Rows: 36}
 
 // defaultScrollback is how many lines a session keeps when the Options name none.
 const defaultScrollback = 10000
@@ -141,7 +151,7 @@ func (h *Host) scrollback() int {
 
 func (h *Host) Create(spec session.Spec) (session.Info, error) {
 	if spec.Size.Cols == 0 || spec.Size.Rows == 0 {
-		spec.Size = session.Size{Cols: 120, Rows: 36}
+		spec.Size = defaultSize
 	}
 	prog, known := h.opts.Programs[spec.Kind]
 	if known && spec.Prompt != "" && len(prog.Prompt) == 0 {
@@ -310,7 +320,8 @@ func restartNotice(now time.Time) []byte {
 	return fmt.Appendf(nil, "\x1b[2mbooster's core started again on %s; what ran here has ended.\x1b[0m\r\n", now.Format("2 Jan at 15:04"))
 }
 
-// ended takes a session whose program ended off the list; during Shutdown
+// ended takes a session whose program ended off the list, unless it keeps its
+// place for the Operator to bring it back (see keepsPlace); during Shutdown
 // save keeps the file as it was. An agent that could not resume starts new
 // with the same ids, in the same place in the list; a client attached to the
 // failed resume sees it end and attaches again. Close marks a session
@@ -324,7 +335,7 @@ func (h *Host) ended(s *ptySession, exitErr error) {
 	if !current {
 		return
 	}
-	if h.cameBack(s, exitErr) {
+	if h.cameBack(s, exitErr) || h.keepsPlace(s, exitErr) {
 		return
 	}
 	h.mu.Lock()
@@ -338,7 +349,7 @@ func (h *Host) ended(s *ptySession, exitErr error) {
 	}
 	stopping := h.stopping
 	h.mu.Unlock()
-	h.opts.OnChange()
+	defer h.opts.OnChange() // a look at the list also finds what OnEnd keeps
 	h.save()
 	if stopping {
 		return // the next core has the prompts that wait
@@ -367,10 +378,10 @@ func (h *Host) setDue(r record) {
 
 // DueMains are the main sessions that are to start again, one for each kalfa
 // Agent, the first started first: the Operator did not close them, and their
-// program ended by itself or did not start with this core. List has the
-// running ones only, but the saved list has these too, so a core that stops
-// meanwhile loses none. One goes when a main session of its Agent starts, or
-// with DropMain.
+// program ended by itself with no conversation to go on with, or did not start
+// with this core. List has the running ones only, but the saved list has these
+// too, so a core that stops meanwhile loses none. One goes when a main session
+// of its Agent starts, or with DropMain.
 func (h *Host) DueMains() []session.Info {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -632,6 +643,10 @@ func (h *Host) CloseWhenIdle(id string, finished *session.Finish) (d session.Del
 		finished = &clean
 	}
 	err = h.on(id, func(s *ptySession) (err error) {
+		if s.down.Load() && s.queued() == 0 {
+			s.finished.Store(finished)
+			return h.dismiss(s)
+		}
 		d, err = s.closeWhenIdle(finished)
 		return err
 	})

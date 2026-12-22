@@ -58,6 +58,8 @@ export function setCurrentLook(l: TerminalLook): void {
 
 /** How long after a lost connection the terminal attaches again. */
 const retryAfter = 1000;
+/** The same after the program ended: the session may keep its place, and a key must reach it. */
+const goesOnAfter = 50;
 
 const encoder = new TextEncoder();
 
@@ -200,10 +202,12 @@ export class AttachedTerminal {
     ws.binaryType = "arraybuffer";
     this.socket = ws;
     let gotSnapshot = false;
+    let ended = false;
     ws.onmessage = (ev) => {
       if (typeof ev.data === "string") {
         const msg = JSON.parse(ev.data);
         if (msg.type === "hello") this.startRestore(msg.size);
+        if (msg.type === "end") ended = true;
         return; // "end" comes before the close, which attaches again
       }
       const bytes = new Uint8Array(ev.data as ArrayBuffer);
@@ -217,8 +221,8 @@ export class AttachedTerminal {
     ws.onclose = () => {
       if (this.disposed) return;
       this.restoring = false;
-      this.onState("lost");
-      this.retry = setTimeout(() => this.attach(), retryAfter);
+      this.onState(ended ? "attaching" : "lost");
+      this.retry = setTimeout(() => this.attach(), ended ? goesOnAfter : retryAfter);
     };
   }
 

@@ -12,7 +12,7 @@ import (
 
 // fastTiming makes the tests quick; a long grace keeps a prompt that is not
 // taken from being followed by the next one.
-var fastTiming = deliveryTiming{poll: 5 * time.Millisecond, quiet: 50 * time.Millisecond, grace: time.Minute}
+var fastTiming = deliveryTiming{poll: 5 * time.Millisecond, quiet: 50 * time.Millisecond, grace: time.Minute, mainBack: time.Minute}
 
 // deliveryHost starts a host whose test agent echoes what is typed into it,
 // and returns the agent's session with an attachment to its output.

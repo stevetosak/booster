@@ -25,6 +25,8 @@ import { closeQuestion } from "./closing";
 import { agentToOpen, checkoutsOf, crewOf, membersOf, seatOf, startPlaces } from "./crew";
 import { Core, CoreError, readParams, type AgentChange, type AgentKind, type AskQuote, type FinishedSession, type Offer, type Project, type Session, type ThemesState, type WaitingResult } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog, SendDialog } from "./dialogs";
+import { hasOpenTask, isEnded } from "./ended";
+import { EndedStrip } from "./EndedStrip";
 import { Events } from "./events";
 import type { Row, SettingHit } from "./everywhere";
 import { FilesTool } from "./FilesTool";
@@ -666,6 +668,8 @@ export function App() {
   const sessionCommand = (s: Session, c: SessionCommand) => {
     dispatch({ type: "dialog", dialog: null });
     switch (c) {
+      case "bringBack":
+        return attempt(bringBack(s.id));
       case "rename":
         if (s.kind !== "shell" && !inTree(s.id)) dispatch({ type: "session", id: s.id }); // the bar has the field
         return dispatch({ type: "dialog", dialog: { kind: "rename", session: s.id } });
@@ -772,6 +776,7 @@ export function App() {
     dispatch({ type: "session", id });
     if (id === shown?.id) keysToRoom(); // another session takes the keys when it shows
   };
+  const bringBack = (id: string) => core.bringBack(id, pool.current!.measure()).then((s) => dispatch({ type: "session", id: s.id }));
   const showProject = (name: string) => {
     dispatch({ type: "group", key: name });
     dispatch({ type: "room", room: "agents" });
@@ -1420,7 +1425,7 @@ export function App() {
                 </p>
               )}
               {past?.session && (
-                <PastSessionPage key={past.session} core={core} id={past.session} focus={pastFocus} home={params.home} listed={past.listed} onBack={() => dispatch({ type: "leavePast" })} />
+                <PastSessionPage key={past.session} core={core} id={past.session} live={sessions.map((s) => s.id).join()} onBringBack={() => bringBack(past.session!)} onSession={openSession} focus={pastFocus} home={params.home} listed={past.listed} onBack={() => dispatch({ type: "leavePast" })} />
               )}
               {past?.listed && (
                 <PastPage
@@ -1519,10 +1524,11 @@ export function App() {
                 />
               )}
               {shown && transcript && <Transcript core={core} session={shown} at={transcript} list={transcriptList} onBack={() => dispatch({ type: "transcript", at: null })} />}
-              <Kept className="stage" element={terminals} style={{ display: room === "agents" && !transcript && !past ? undefined : "none" }}>
+              <Kept className={shown && isEnded(shown) ? "stage ended" : "stage"} element={terminals} style={{ display: room === "agents" && !transcript && !past ? undefined : "none" }}>
                 {ui.feed && room === "agents" && !past && !shown && group && <EmptyRoom group={group} hasProjects={ui.feed.projects.length > 0} offers={offers} onNew={() => openNew(group.key)} onImport={() => openImport()} onAdd={() => openAdd()} onOffer={openOffers} />}
                 {shown && attach[shown.id] === "lost" && <p className="lost-note">The connection to this session is lost; attaching again…</p>}
               </Kept>
+              {shown && isEnded(shown) && room === "agents" && !transcript && !past && <EndedStrip session={shown} taskOpen={hasOpenTask(tree, shown.id)} onBack={() => attempt(bringBack(shown.id))} onClose={() => close(shown)} />}
               <section className="code-room" aria-label="The code room" style={{ display: inCode ? undefined : "none" }}>
                 <CodeView
                   checkout={checkout}

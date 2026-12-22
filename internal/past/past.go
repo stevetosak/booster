@@ -64,6 +64,14 @@ type Place struct {
 	Task    string `json:"task,omitempty"` // the id of its kalfa Task
 }
 
+func (p Place) Or(known Place) Place {
+	if p.Project == "" || p.Project == known.Project {
+		p.Project, p.Branch = known.Project, cmp.Or(p.Branch, known.Branch)
+	}
+	p.Task = cmp.Or(p.Task, known.Task)
+	return p
+}
+
 // Of is a session that ended at that time.
 func Of(s session.Info, ended time.Time) Session {
 	out := Session{
@@ -122,8 +130,8 @@ func Open(path string) *Store {
 }
 
 // put takes a session in its place; the lock is held, or no one else has the
-// Store yet. A main session that ended by itself starts again with its id, so it
-// can end more than once, and its last end counts.
+// Store yet. A session comes back with its id, so it can end more than once, and
+// its last end counts.
 func (s *Store) put(one Session) {
 	if slices.ContainsFunc(s.sessions, func(had Session) bool { return had.ID == one.ID && had.Ended.After(one.Ended) }) {
 		return

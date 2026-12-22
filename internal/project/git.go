@@ -1,10 +1,12 @@
 package project
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/stevetosak/booster/internal/gitcli"
 )
@@ -134,6 +136,27 @@ func parseWorktrees(out string) []Worktree {
 		}
 	}
 	return list
+}
+
+const checkoutWithin = 2 * time.Minute
+
+func HasBranch(dir, branch string) bool {
+	_, err := git(dir, "show-ref", "--verify", "--quiet", "refs/heads/"+branch)
+	return err == nil
+}
+
+func AddWorktree(main, dir, branch string) error {
+	if !filepath.IsAbs(dir) || !HasBranch(main, branch) {
+		return fmt.Errorf("%s has no branch %s for %s", main, branch, dir)
+	}
+	if _, err := os.Lstat(dir); !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("something stands at %s", dir)
+	}
+	_, err := gitcli.RunWithin(checkoutWithin, main, nil, "worktree", "add", "--force", "--", dir, branch)
+	if err != nil {
+		_, _ = git(main, "worktree", "remove", "--force", "--", dir)
+	}
+	return err
 }
 
 // git runs git in dir and returns its stdout.

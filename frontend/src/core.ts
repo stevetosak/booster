@@ -63,6 +63,8 @@ export interface SessionInfo {
   waiting?: WaitingPrompts;
   /** Why the restart that was asked for has not come yet; none when none is due. */
   restart?: RestartHold;
+  /** Its agent's program ended and it keeps its place; why says why it did not start again. None while the program runs. */
+  stopped?: { at: string; why?: string };
 }
 
 /** What a restart of a session waits for. */
@@ -756,6 +758,14 @@ export interface PastList {
   found: number;
   /** How many the text finds of each Agent; "" for those of none. */
   agents: { agent: string; count: number }[];
+}
+
+/** How a past session comes back: at once, or after its checkout was made again from a branch; or why it cannot, and the live session that is in its way. */
+export interface WayBack {
+  open: boolean;
+  why?: string;
+  branch?: string;
+  session?: string;
 }
 
 /** One past session with how its Task was closed. */
@@ -1626,6 +1636,14 @@ export class Core {
 
   pastSessions(q: PastQuery, signal?: AbortSignal): Promise<PastList> {
     return this.call("GET", `/api/past?${new URLSearchParams({ text: q.text, agent: q.agent, limit: String(q.limit) })}`, undefined, signal);
+  }
+
+  wayBack(id: string, signal?: AbortSignal): Promise<WayBack> {
+    return this.call("GET", `/api/past/${id}/back`, undefined, signal);
+  }
+
+  bringBack(id: string, size: Size): Promise<SessionInfo> {
+    return this.call("POST", `/api/sessions/${id}/back`, { size });
   }
 
   pastSession(id: string, signal?: AbortSignal): Promise<PastDetail> {

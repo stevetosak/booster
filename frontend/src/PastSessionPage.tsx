@@ -2,7 +2,8 @@ import { ArrowLeft, History } from "lucide-react";
 import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { verdictText } from "./cards";
 import { useToday } from "./clock";
-import { CoreError, type Core, type PastDetail, type TranscriptTurn } from "./core";
+import { CoreError, type Core, type PastDetail, type TranscriptTurn, type WayBack } from "./core";
+import { wayText } from "./ended";
 import { keepFocus } from "./input";
 import { shortDir } from "./model";
 import { noTranscript, ranAt, ranFor, starterText, whoseOf } from "./past";
@@ -10,8 +11,14 @@ import type { FocusPast } from "./PastPage";
 import { Turns } from "./Transcript";
 
 interface Props {
-  core: Pick<Core, "pastSession" | "transcript">;
+  core: Pick<Core, "pastSession" | "transcript" | "wayBack">;
   id: string;
+  /** It changes when a session starts or ends, and the way back is read again. */
+  live: string;
+  /** Brings the session back and shows it; it fails with why it did not come. */
+  onBringBack(): Promise<void>;
+  /** Shows the live session that is in its way. */
+  onSession(id: string): void;
   /** Takes how the page gets the keys: in the part that scrolls. */
   focus: MutableRefObject<FocusPast>;
   home: string;
@@ -25,13 +32,29 @@ interface Props {
  * the transcript that its agent wrote. Both are read when it opens; booster keeps
  * no copy of the transcript.
  */
-export function PastSessionPage({ core, id, focus, home, onBack, listed }: Props) {
+export function PastSessionPage({ core, id, live, onBringBack, onSession, focus, home, onBack, listed }: Props) {
   const [of, setOf] = useState<PastDetail | null>(null);
   const [error, setError] = useState("");
   const [turns, setTurns] = useState<TranscriptTurn[] | null>(null);
   /** Why there are no turns. */
   const [none, setNone] = useState("");
+  const [way, setWay] = useState<WayBack | null>(null);
+  const [comes, setComes] = useState(false);
+  const [failed, setFailed] = useState("");
   const today = useToday();
+  useEffect(() => {
+    const stop = new AbortController();
+    core.wayBack(id, stop.signal).then(setWay, () => !stop.signal.aborted && setWay(null));
+    return () => stop.abort();
+  }, [core, id, live, failed]);
+  const bringBack = () => {
+    setComes(true);
+    setFailed("");
+    onBringBack().catch((e: unknown) => {
+      setFailed(e instanceof Error ? e.message : String(e));
+      setComes(false);
+    });
+  };
   useEffect(() => {
     const stop = new AbortController();
     const says = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -55,7 +78,12 @@ export function PastSessionPage({ core, id, focus, home, onBack, listed }: Props
       <div className="bar" onMouseDown={keepFocus}>
         <History />
         <strong>{of?.label}</strong>
-        <span className="about">{of ? `${whoseOf(of)}; it ended, so you can only read it` : ""}</span>
+        <span className="about">{of ? `${whoseOf(of)}; ${way && !way.open ? "it ended, so you can only read it" : "it ended"}` : ""}</span>
+        {way?.open && (
+          <button className="btn primary" type="button" disabled={comes} onClick={bringBack}>
+            Bring it back
+          </button>
+        )}
         <button className="btn" type="button" onClick={onBack}>
           <ArrowLeft />
           {listed ? "Back to the list (Esc)" : "Back (Esc)"}
@@ -64,7 +92,12 @@ export function PastSessionPage({ core, id, focus, home, onBack, listed }: Props
       <div className="turns" ref={page} tabIndex={0}>
         {error && <p className="note error">This session cannot be read: {error}</p>}
         {!error && !of && <p className="note">Reading the session…</p>}
-        {of && <Facts of={of} home={home} now={today} />}
+        {failed && (
+          <p className="note error" role="alert">
+            It did not come back: {failed}
+          </p>
+        )}
+        {of && <Facts of={of} home={home} now={today} way={way} onSession={onSession} />}
         {of && <h3>What it did</h3>}
         {of && (turns ? turns.length > 0 ? <Turns turns={turns} kind={of.kind} /> : <p className="note">Its transcript has no words.</p> : <p className="note">{none || "Reading its transcript…"}</p>)}
       </div>
@@ -73,10 +106,21 @@ export function PastSessionPage({ core, id, focus, home, onBack, listed }: Props
 }
 
 /** The short answer to what it was doing: what came of it, its Task, when it ran, and what started it. */
-export function Facts({ of: s, home, now }: { of: PastDetail; home: string; now: Date }) {
+export function Facts({ of: s, home, now, way = null, onSession }: { of: PastDetail; home: string; now: Date; way?: WayBack | null; onSession?(id: string): void }) {
+  const back = way && wayText(way);
   const verdict = s.verdict && verdictText(s.verdict);
   return (
     <dl className="past-facts">
+      {back && (
+        <Fact name="Way back">
+          <p className={back.closed ? "waits" : undefined}>{back.text}</p>
+          {way.session && onSession && (
+            <button type="button" className="rest" onClick={() => onSession(way.session!)}>
+              Go to that session
+            </button>
+          )}
+        </Fact>
+      )}
       {(verdict || s.result || s.fault) && (
         <Fact name="Result">
           {verdict && <p className={verdict.met ? "board-met" : "board-unmet"}>{verdict.text}</p>}

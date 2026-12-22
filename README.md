@@ -403,8 +403,8 @@ again with the same id: Claude Code with `--resume` and pi with
 core gives the agent that id at start, and when `/clear` or `/new` begins
 another conversation the agent reports the new one. A Claude Code session that
 got no message has nothing to resume and starts new with the same id. A
-session the Operator closes, or whose program ends, leaves the list, but a
-main session leaves it only when the Operator closes it.
+session the Operator closes leaves the list. One whose program ended and that
+keeps its place stays in it, and comes back with the next core too.
 
 What runs in a shell ends with the core, and the first line of the new shell
 says so; a window that closes ends nothing, and the next one shows each shell's
@@ -413,6 +413,24 @@ core then answers the shell that runs in that folder's checkout, the first one
 started, and starts one only when none does. Before it ends a shell it reads
 `GET /api/sessions/{id}/commands`, which the core answers from the system's
 processes at that moment; `booster close` and `booster stop` ask nothing.
+
+### A session whose program ended
+
+When the program of an agent's session ends before its work does (Ctrl+C twice, a
+crash, or `/exit` in a worker with an open Task), the session keeps its place, with
+its last screen and a strip that says when it ended. Enter in its terminal, or
+**Bring it back**, starts it again in its conversation; **Close it** ends it as any
+close does. `/exit` in a session of your own, or in one whose Task is closed, closes
+it at once, and so does an end before the first prompt, since there is no
+conversation to go on with. `GET /api/sessions` gives such a session as
+`stopped`, with the time and, after a start that failed, the reason.
+
+A session that was closed comes back from its page under
+[Past sessions](#past-sessions).
+
+`node frontend/scripts/bring-back-run.mjs <empty folder>` shows all of this in
+headless Chrome after `make build`, with a stand-in for Claude Code. The folder
+needs a short path, as for the setup's run.
 
 ### A new harness for every session
 
@@ -831,9 +849,10 @@ one only when none does, so two clicks or two windows get the same one. When
 none can start, the window says why, for example that the Project list has no
 checkout of the store.
 
-A main session whose program ends by itself (a crash or `/exit`) starts again at
-once, as a new one; one that ended within a minute of its start waits for the
-next round, which comes every five minutes. A core restart brings back the main
+A main session whose program ends by itself (a crash or `/exit`) comes back at once
+in its conversation. One that ended within a minute of its start keeps its place
+and waits for the Operator, and one with no conversation yet starts as a new one, at
+the latest with the next round, which comes every five minutes. A core restart brings back the main
 sessions that were open and no other: one the Operator closed stays closed until
 they open the Agent again. Which ones are open stands only in the saved session
 list above, which keeps a main session also while its program is down.
@@ -1132,6 +1151,12 @@ the list with that Agent. Down goes from the filter to the rows, and Enter or a
 click opens one: its result, its Task, when it ran and who started it, then its
 transcript, read-only. Esc leads back. The folder of the session may be gone.
 
+**Bring it back** on that page starts the session again in its conversation, with
+its Agent, its Task and its place in the tree. When its checkout is gone, booster
+makes it again from the branch. Without the button the page says why: Claude Code
+deleted the transcript, the branch is gone too, or the conversation goes on in
+another session.
+
 Claude Code deletes a transcript after some time (`cleanupPeriodDays` in its
 settings); such a session says so and still shows its Task and its result. One
 that ended before booster kept past sessions says so too, where it is not certain
@@ -1155,7 +1180,7 @@ no Agent, `GET /api/past/<id>` one of them with how its Task was closed, and `GE
 | `internal/offers` | The repositories of kalfa's Agents that no Project has, and the ones put away; what a yes would do, the add, and the clone with its stop and its clean end |
 | `internal/files` | A checkout's files for the code room: a folder's entries with git's ignored marks, a file's text with its version, a save only over that version, and the watch of the folders the window shows |
 | `internal/changes` | What changed in a checkout since its base (its merge base with the main branch, or HEAD in the main checkout), untracked files included, with each file's counts and its text at the base; the tracker that reads it again for the window that shows the checkout |
-| `internal/gitcli` | Runs git for the core, which only reads: cut off from the core's own git variables, and without optional locks |
+| `internal/gitcli` | Runs git for the core, which only reads, but for a checkout made again: cut off from the core's own git variables, and without optional locks |
 | `internal/cards` | The cards: what an agent and the Operator may change on one, the archive, the prompt that an agent gets with some of them, and what comes in from an older booster; several cards as one; what became of those of Ready; `boundary.go` says what may lie in which folder, and `disk.go` alone knows the files |
 | `internal/cardwork` | The cards with their work: In work and For you from a card's Task and its session, the cards of Tasks that have none, what a card in work refuses, and Send back; the Giver, which gives the cards of Ready to the Agents' main sessions, and what it says to them; the folders of the cards, as kalfa names them for the Projects |
 | `internal/sorter` | The sort of Inbox: when it runs, what the run is asked (`system.md`) and answers (`answer.schema.json`), and the proof of what is already built |
@@ -1165,13 +1190,14 @@ no Agent, `GET /api/past/<id>` one of them with how its Task was closed, and `GE
 | `internal/feed` | What is open now, the Projects, the sessions in them, the finished ones that keep a row, the cards and the results that wait, pushed at each change |
 | `internal/activity` | What the Activity feed needs and nothing else keeps: the sessions that ended and the moves of the request threads; and which finished sessions keep their row in the Agents tree |
 | `internal/past` | Every session that ended, with its transcript's id, its Task and what came of it, in a file that only grows |
+| `internal/bringback` | Whether a past session can come back, why not, and its way back, with its checkout made again from the branch |
 | `internal/attention` | What the Operator is told, and when |
 | `internal/results` | The results of the kalfa Agents' work that no session took and that wait for the Operator's next prompt, and which session gets a result |
 | `internal/desktop` | The desktop notifications, over D-Bus; none on macOS yet |
 | `internal/overview` | The Overview: kalfa's answers kept per Project, joined with the worktrees and the live sessions; the Tasks, and the Plan of a card that is one, read again at a sign, for the cards; the Agents with their sessions and threads, and the Agents tree by who started what |
 | `internal/kalfa` | Runs kalfa and reads its JSON |
 | `internal/kalfasetup` | kalfa set up from the window: an Agent for a Project, the Modules, kalfa in the settings of the coding agents; each with its plan |
-| `internal/keeper` | Starts the main session of a kalfa Agent that the Operator opens, and starts it again when its program ends by itself |
+| `internal/keeper` | Starts the main session of a kalfa Agent that the Operator opens, and starts a new one when it ended by itself with no conversation to go on with |
 | `internal/agentstate` | An agent's state, from its reports, its title or program status, and the Operator's Esc; the question in its last text, and what the Operator is shown; its activity (turns begun, the last thing it did) |
 | `internal/agentwork` | What an agent's work shows beside its state: its model and context, its subagents, the files it wrote, and the account's limits |
 | `internal/transcript` | What the agents said and were told, read and searched in the transcripts that Claude Code and pi keep; which one is that of an old session |

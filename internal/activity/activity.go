@@ -100,8 +100,12 @@ func (l *Log) Ended(s session.Info) Session {
 		l.takeAway(func(of Session) bool { return of.StartedBy == s.ID })
 	}
 	l.mu.Lock()
+	at := l.time()
+	if s.Stopped != nil {
+		at = s.Stopped.At
+	}
 	one := Session{
-		ID: s.ID, Kind: s.Kind, Dir: s.Dir, Name: s.Name, Title: s.Title, WorkName: s.WorkName, KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, StartedBy: s.StartedBy, Started: s.Started, Ended: l.time(), Finished: s.Finished,
+		ID: s.ID, Kind: s.Kind, Dir: s.Dir, Name: s.Name, Title: s.Title, WorkName: s.WorkName, KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, StartedBy: s.StartedBy, Started: s.Started, Ended: at, Finished: s.Finished,
 	}
 	l.kept.Sessions = append(l.kept.Sessions, one)
 	l.save()

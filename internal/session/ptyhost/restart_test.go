@@ -18,8 +18,9 @@ version=$(cat "$HARNESS_VERSION")
 [ "$version" = broken ] && { echo "cannot run"; exit 4; }
 [ "$version" = forgets ] && [ "$1" = resume ] && { echo "no conversation"; exit 5; }
 trap 'sleep 0.3; exit 0' HUP
+trap 'exit 0' INT
 printf 'args:%s on %s\n' "$*" "$version"
-while :; do IFS= read -r line && printf 'got:%s\n' "$line"; done`
+while :; do IFS= read -r line && printf 'got:%s\n' "$line"; [ "$line" = /exit ] && exit 0; [ "$line" = crash ] && exit 3; done`
 	kindOther = session.Kind("other")
 	kindThird = session.Kind("third")
 )

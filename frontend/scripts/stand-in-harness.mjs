@@ -16,6 +16,13 @@ const resumed = after("--resume");
 const id = resumed ?? after("--session-id");
 const file = `${home}/conversations/${id}`;
 mkdirSync(`${home}/conversations`, { recursive: true });
+const transcripts = `${home}/.claude/projects/${process.cwd().replace(/[^a-zA-Z0-9]/g, "-")}`;
+const tellTranscript = (prompt) => {
+  if (isPi) return;
+  mkdirSync(transcripts, { recursive: true });
+  const line = (type, content) => JSON.stringify({ type, message: { role: type, content }, timestamp: new Date().toISOString() });
+  appendFileSync(`${transcripts}/${id}.jsonl`, `${line("user", prompt)}\n${line("assistant", [{ type: "text", text: "Done." }])}\n`);
+};
 const refuse = (why) => {
   console.error(why);
   process.exit(1);
@@ -52,6 +59,7 @@ const finish = (more) => {
 };
 const turn = (prompt) => {
   appendFileSync(file, `you: ${prompt}\n`);
+  tellTranscript(prompt);
   state(true);
   hook("UserPromptSubmit", { prompt });
   draw();
@@ -71,8 +79,15 @@ state(false);
 draw();
 hook("SessionStart", { source: resumed ? "resume" : "startup" });
 process.stdout.on("resize", draw);
+let interrupted = 0;
 process.stdin.on("data", (data) => {
-  for (const part of data.toString().split(/(\x1b\[[0-?]*[ -/]*[@-~]|\r)/)) {
+  for (const part of data.toString().split(/(\x1b\[[0-?]*[ -/]*[@-~]|\r|\x03)/)) {
+    if (part === "\x03") {
+      if (text === "" && Date.now() - interrupted < 1000) process.exit();
+      [text, interrupted] = ["", Date.now()];
+      continue;
+    }
+    if (part === "\r" && text === "/exit") process.exit();
     if (part === "\x1b[200~" || part === "\x1b[201~") paste = part === "\x1b[200~";
     else if (part === "\r" && !paste) {
       const prompt = text;

@@ -3,7 +3,8 @@
 // store. Open starts it when none lives and the Operator opens the Agent or says
 // yes to a card of its Projects; an Agent that had neither has none. From then on
 // the session is kept until the Operator closes it: one whose program ends by
-// itself starts again, and the next core brings back the ones that were open.
+// itself comes back in its conversation (see ptyhost), one that had none yet
+// starts again as a new one, and the next core brings back the ones that were open.
 //
 // Which ones are open stands in the session host's saved list alone (see
 // ptyhost.Host.DueMains); the keeper has no list of its own.
