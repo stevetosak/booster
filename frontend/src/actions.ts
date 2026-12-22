@@ -36,6 +36,7 @@ export interface ActionPlace {
   shellKept: boolean;
   /** A repository of kalfa's Agents is no Project here, put away or not. */
   offers: boolean;
+  owner?: "agent" | "none";
 }
 
 export interface WindowAction {
@@ -53,6 +54,8 @@ const entries: Entry[] = [
   { name: "Add a Project", keys: "", command: { do: "addProject" } },
   { name: "Import Projects", keys: "", command: { do: "importProjects" } },
   { name: "Clone or add repositories of your Agents that are not here", keys: "", command: { do: "offers" }, when: (p) => p.offers },
+  { name: "Make this Project an Agent", keys: "", command: { do: "makeAgent" }, when: (p) => p.owner === "none" },
+  { name: "Remove this Project's Agent", keys: "", command: { do: "removeAgent" }, when: (p) => p.owner === "agent" },
   { name: "Set up booster", keys: "", command: { do: "setup" } },
   { name: "The Board of cards", keys: keyOf("board"), command: { do: "board" } },
   { name: "The Overview of every Project", keys: keyOf("overview"), command: { do: "overview" } },

@@ -13,6 +13,7 @@ export interface SetupView {
   looking: boolean;
   /** Reads all of it again, with the login shell's PATH. */
   look(): void;
+  again(): Promise<void>;
   skip(step: string, skipped: boolean): Promise<void>;
 }
 
@@ -80,5 +81,6 @@ export function useSetup(core: SetupCore, on: boolean, feed: Feed | null, onKalf
     },
     [core, read],
   );
-  return { state, error, looking: looks > 0, look, skip };
+  const again = useCallback(() => read(false), [read]);
+  return { state, error, looking: looks > 0, look, again, skip };
 }

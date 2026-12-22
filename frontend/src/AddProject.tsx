@@ -1,14 +1,16 @@
-import { Folder, FolderGit2, FolderPlus, LayoutGrid, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Folder, FolderGit2, FolderPlus, LayoutGrid, Square, SquareCheck, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { Core, ProjectPlan } from "./core";
+import type { AgentChange, Core, ProjectPlan } from "./core";
 import { FolderLine, typingPause, useFolders } from "./FolderField";
 import { parentOf, startDir } from "./folders";
+import { noResult, withAgent } from "./importRepositories";
 import { keepFocus } from "./input";
 import { shortDir } from "./model";
 import { Overlay, useSelectedInView } from "./popup";
+import { useKalfa } from "./useKalfa";
 
 interface Props {
-  core: Pick<Core, "folders" | "recent" | "addProject" | "createProject" | "projectPlan">;
+  core: Pick<Core, "folders" | "recent" | "addProject" | "createProject" | "projectPlan" | "kalfa" | "makeAgent">;
   home: string;
   /** What the field holds first. */
   first: string;
@@ -17,6 +19,7 @@ interface Props {
   onOpen(name: string): void;
   /** The new Project is on the list. */
   onAdded(name: string): void;
+  onAgent(change: AgentChange): void;
   onDismiss(): void;
 }
 
@@ -55,7 +58,7 @@ export function shortPaths(text: string, home: string): string {
  * as the core tells it: add the repository, make a repository, make the
  * folder and a repository, or open the Project the folder is in.
  */
-export function AddProject({ core, home, first, now, onOpen, onAdded, onDismiss }: Props) {
+export function AddProject({ core, home, first, now, onOpen, onAdded, onAgent, onDismiss }: Props) {
   const folders = useFolders(core, home, first, true);
   const list = useRef<HTMLDivElement>(null);
   useSelectedInView(list, folders.at);
@@ -67,13 +70,27 @@ export function AddProject({ core, home, first, now, onOpen, onAdded, onDismiss 
   const error = failed?.dir === target ? failed.error : plan.current ? plan.error : undefined;
   const line = plan.plan && planLine(plan.plan, home);
 
+  const kalfa = useKalfa(core);
+  const [asks, setAsks] = useState(false);
+  const [done, setDone] = useState<{ name: string; said: string[] } | null>(null);
+
+  const finish = async (name: string) => {
+    if (!asks) return onAdded(name);
+    const answer = await core.makeAgent(name).catch(messageOf);
+    if (typeof answer !== "string" && answer.written) onAgent(answer);
+    const { said } = withAgent(noResult, name, answer);
+    if (said.length === 0) return onAdded(name);
+    setBusy(false);
+    setDone({ name, said });
+  };
   const act = () => {
+    if (done) return onAdded(done.name);
     const p = plan.plan;
     if (busy || !plan.current || !p?.way) return;
     if (p.way === "open") return onOpen(p.name);
     setBusy(true);
     (p.way === "add" ? core.addProject(target) : core.createProject(target)).then(
-      (added) => onAdded(added.name),
+      (added) => finish(added.name),
       (e: unknown) => {
         setBusy(false);
         setFailed({ dir: target, error: messageOf(e) });
@@ -84,6 +101,27 @@ export function AddProject({ core, home, first, now, onOpen, onAdded, onDismiss 
   const refused = error ?? (plan.plan && !line ? plan.plan.refused : undefined);
   // While the next plan is read, the last one shows dimmed and Enter waits.
   const stale = !plan.current && failed?.dir !== target;
+  if (done)
+    return (
+      <Overlay label="The Project is added" className="popup narrow add-project" onDismiss={act} onKeyDown={(ev) => ev.key === "Enter" && act()}>
+        <div className="head">
+          <FolderPlus />
+          <strong>{done.name} is a Project now</strong>
+        </div>
+        {done.said.map((text) => (
+          <p key={text} className="plan refused" role="alert">
+            <TriangleAlert />
+            <span>{shortPaths(text, home)}</span>
+          </p>
+        ))}
+        <div className="add-acts">
+          <button type="button" className="btn primary" onClick={act}>
+            Go on (Enter)
+          </button>
+        </div>
+      </Overlay>
+    );
+  const Box = asks ? SquareCheck : Square;
   return (
     <Overlay label="Add a Project" className="popup narrow add-project" onDismiss={onDismiss} onKeyDown={(ev) => (ev.key === "Enter" ? act() : folders.key(ev))}>
       <div className="head">
@@ -115,6 +153,15 @@ export function AddProject({ core, home, first, now, onOpen, onAdded, onDismiss 
           )
         )}
       </p>
+      {kalfa?.stand === "ready" && line && plan.plan?.way !== "open" && (
+        <button type="button" className="with-agent" role="checkbox" aria-checked={asks} disabled={busy} onClick={() => setAsks(!asks)}>
+          <Box />
+          <span>
+            Make it an Agent too
+            <i>An Agent keeps one repository: a main session that you talk to. With kalfa's sync on, your other machines get it too.</i>
+          </span>
+        </button>
+      )}
       <div className="results" ref={list} onMouseDown={keepFocus}>
         {folders.error && <p className="nothing error">The folders cannot be read: {folders.error}</p>}
         {folders.found.length > 0 && <h3>In {shortDir(parentOf(folders.typed, home), home)}</h3>}

@@ -1,9 +1,3 @@
-// Package kalfasetup lets the Operator set kalfa up from the window: an Agent for
-// a Project, kalfa's Modules, and its place in the settings of the coding agents.
-//
-// kalfa refuses these changes to an agent's shell, since they are the Operator's
-// alone. The core lets only the window ask for them (see core.operatorOnly), and
-// what comes from there is checked here before kalfa runs.
 package kalfasetup
 
 import (
@@ -22,17 +16,15 @@ import (
 type Options struct {
 	Kalfa    *kalfa.Client
 	Projects *project.Registry
-	// Changed runs after kalfa took an Agent in, or out with gone. It must not block.
-	Changed func(agent kalfa.Agent, gone bool)
+	Changed  func(agent kalfa.Agent, gone bool)
 }
 
-// Setup asks kalfa and has it write. Its methods may run side by side.
 type Setup struct {
 	opts Options
 
-	mu    sync.Mutex // held while kalfa is read, so that windows share one read
+	mu    sync.Mutex
 	last  *State
-	build string // the kalfa that last is of
+	build string
 
 	writing sync.Mutex
 }
@@ -43,20 +35,17 @@ type Stand string
 
 const (
 	Ready   Stand = "ready"
-	Old     Stand = "old" // from before the commands that booster needs here
+	Old     Stand = "old"
 	Missing Stand = "missing"
 )
 
-// State is how kalfa is set up on this machine.
 type State struct {
-	Stand Stand `json:"stand"`
-	// Update is how an old kalfa becomes a new one. booster runs none of it.
+	Stand     Stand                 `json:"stand"`
 	Update    *Update               `json:"update,omitempty"`
 	Modules   []kalfa.Module        `json:"modules"`
 	Unknown   []kalfa.UnknownModule `json:"unknown"`
 	Harnesses []kalfa.Harness       `json:"harnesses"`
-	// Fault says why kalfa's answer could not be read.
-	Fault string `json:"fault,omitempty"`
+	Fault     string                `json:"fault,omitempty"`
 }
 
 type Update struct {
@@ -66,15 +55,12 @@ type Update struct {
 
 const page = "https://github.com/stevetosak/kalfa"
 
-// InPlace tells whether kalfa is in the settings of a coding agent and has
-// nothing to change there.
 func (s State) InPlace() bool {
 	return s.Stand == Ready && s.Fault == "" &&
 		slices.ContainsFunc(s.Harnesses, func(h kalfa.Harness) bool { return h.Installed }) &&
 		!slices.ContainsFunc(s.Harnesses, func(h kalfa.Harness) bool { return len(h.Changes) > 0 || h.Problem != "" })
 }
 
-// State gives what is known of this kalfa; renew reads it again.
 func (s *Setup) State(ctx context.Context, renew bool) State {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -130,13 +116,10 @@ func (s *Setup) update() *Update {
 
 func quoted(word string) string { return "'" + strings.ReplaceAll(word, "'", `'\''`) + "'" }
 
-// PlanAgent tells what MakeAgent would do, and writes nothing.
 func (s *Setup) PlanAgent(ctx context.Context, projectName, name string) (kalfa.AgentChange, error) {
 	return s.addAgent(ctx, projectName, name, true)
 }
 
-// MakeAgent gives a Project's repository an Agent; with no name kalfa takes the
-// repository's.
 func (s *Setup) MakeAgent(ctx context.Context, projectName, name string) (kalfa.AgentChange, error) {
 	s.writing.Lock()
 	defer s.writing.Unlock()
@@ -159,12 +142,10 @@ func (s *Setup) addAgent(ctx context.Context, projectName, name string, dryRun b
 	return s.opts.Kalfa.AddAgent(ctx, p.Dir, name, dryRun)
 }
 
-// PlanRemoval tells what RemoveAgent would do, and writes nothing.
 func (s *Setup) PlanRemoval(ctx context.Context, name string) (kalfa.AgentChange, error) {
 	return s.removeAgent(ctx, name, true)
 }
 
-// RemoveAgent takes an Agent out of kalfa's registry. Its records stay.
 func (s *Setup) RemoveAgent(ctx context.Context, name string) (kalfa.AgentChange, error) {
 	s.writing.Lock()
 	defer s.writing.Unlock()
@@ -186,12 +167,10 @@ func (s *Setup) removeAgent(ctx context.Context, name string, dryRun bool) (kalf
 	return s.opts.Kalfa.RemoveAgent(ctx, name, dryRun)
 }
 
-// PlanSwitch tells what Switch would do, and writes nothing.
 func (s *Setup) PlanSwitch(ctx context.Context, module string, on bool) (kalfa.ModuleChange, error) {
 	return s.switchModule(ctx, module, on, true)
 }
 
-// Switch turns one of kalfa's Modules on or off for this machine.
 func (s *Setup) Switch(ctx context.Context, module string, on bool) (kalfa.ModuleChange, error) {
 	s.writing.Lock()
 	defer s.writing.Unlock()
@@ -210,14 +189,11 @@ func (s *Setup) switchModule(ctx context.Context, module string, on, dryRun bool
 	return s.opts.Kalfa.SwitchModule(ctx, module, on, dryRun)
 }
 
-// Shown are the changes of one coding agent as the window showed them.
 type Shown struct {
 	Name    string   `json:"name"`
 	Changes []string `json:"changes"`
 }
 
-// Install runs kalfa setup install, when what it changes is still what the
-// Operator said yes to.
 func (s *Setup) Install(ctx context.Context, shown []Shown) (State, error) {
 	s.writing.Lock()
 	defer s.writing.Unlock()

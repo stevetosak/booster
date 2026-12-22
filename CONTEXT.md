@@ -23,7 +23,7 @@ A repository that a kalfa Agent owns and that no Project on this machine has, wh
 _Avoid_: missing Project (no Project was lost), suggestion, import (which adds what a folder holds)
 
 **Setup**:
-The page that leads a new Operator to their first Agent session: the tools, the Projects, the Offers and a session, each a step with its real state. A step can be skipped, and the whole can be put away; both hold on this machine only.
+The page that leads a new Operator to their first Agent session: the tools, the Projects, the Offers, an Agent for a Project, the Modules and a session, each a step with its real state. A step can be skipped, and the whole can be put away; both hold on this machine only.
 _Avoid_: onboarding, wizard, first run, install (booster installs no tool)
 
 **Folders**:
@@ -37,6 +37,10 @@ _Avoid_: pane, agent (when the running instance is meant)
 **kalfa Agent**:
 The named owner of one repository, its store, in kalfa's Agent registry (kalfa's ADR 0005), so an Agent has one Project; an Agent session may work for one, in the role main (the Operator's way in to the Agent, which booster starts when the Operator opens the Agent and keeps until they close it), orchestrator (a session that holds one piece of work with several parts together, through workers of its Agent and requests to others), request (one session per request thread, which kalfa starts and which works that thread only) or worker. booster passes both to the session as KALFA_AGENT and KALFA_AGENT_ROLE, keeps them across a core restart and lists them as `kalfaAgent` and `kalfaRole`, since `agent` holds the agent's own session id.
 _Avoid_: Agent alone (an Agent session is meant), owner
+
+**Module**:
+A part of kalfa that does one thing in the Agent sessions, such as memory or sync, and that the Operator turns on or off for the machine. booster shows what a switch would write and has kalfa write it after a yes.
+_Avoid_: plugin, feature, setting (booster's own)
 
 **Agents tree**:
 The view that groups the sessions by the kalfa Agent they work for, with the Agent's main session as the group's header and a line that shows which session started which. A Project that no Agent owns is a group of its own, then come Folders. A finished session keeps its place in it for a while.

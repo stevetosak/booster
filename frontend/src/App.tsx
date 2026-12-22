@@ -23,7 +23,7 @@ import { agentsFor, beforeWork, nameOf, theCards } from "./cards";
 import { CardsTool } from "./CardsTool";
 import { closeQuestion } from "./closing";
 import { agentToOpen, checkoutsOf, crewOf, membersOf, seatOf, startPlaces } from "./crew";
-import { Core, CoreError, readParams, type AgentKind, type AskQuote, type FinishedSession, type Offer, type Project, type Session, type ThemesState, type WaitingResult } from "./core";
+import { Core, CoreError, readParams, type AgentChange, type AgentKind, type AskQuote, type FinishedSession, type Offer, type Project, type Session, type ThemesState, type WaitingResult } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog, SendDialog } from "./dialogs";
 import { Events } from "./events";
 import type { Row, SettingHit } from "./everywhere";
@@ -67,18 +67,19 @@ import { SetupPage } from "./SetupPage";
 import { StatusBar } from "./StatusBar";
 import { SwitchProject } from "./SwitchProject";
 import { AddProject } from "./AddProject";
+import { MakeAgent, RemoveAgent } from "./AgentDialogs";
 import { Bringing, type BringingDone } from "./bringing";
 import { EmptyRoom } from "./EmptyRoom";
 import { ImportProjects } from "./ImportProjects";
 import { addProjectText } from "./folders";
 import { RoomBar } from "./RoomBar";
-import { beside, finishedMenu, sessionMenu, type SessionCommand } from "./sessionMenu";
+import { agentMenu, beside, finishedMenu, sessionMenu, type SessionCommand } from "./sessionMenu";
 import { setCurrentLook, terminalTheme, type AttachedTerminal, type AttachState, type TerminalLook } from "./terminal";
 import { TopBar } from "./TopBar";
 import { PastPage, type FocusPast } from "./PastPage";
 import { PastSessionPage } from "./PastSessionPage";
 import { Transcript } from "./Transcript";
-import { liveIn, treeView } from "./tree";
+import { liveIn, ownerOf, treeView } from "./tree";
 import { agentsGroup, agentsSession, codePlace, boardSource, currentGroup, currentSession, escapeOf, followedPlace, groups, initial, placeIn, projectPlace, reduce, roomOf, shownSession, viewPlace, type ProjectPlace } from "./ui";
 import { useAgentsTree } from "./useAgentsTree";
 import { useBoard, type NewNote } from "./useBoard";
@@ -246,6 +247,16 @@ export function App() {
   /** The Overview read kalfa again, so the core has the tree's part of it too. */
   const readTree = useCallback(() => agents.read(false), [agents.read]);
   const setup = useSetup(core, onSetup, ui.feed, () => agents.read(true));
+  const agentChanged = useCallback(
+    (change: AgentChange, gone: boolean) => {
+      agents.took(change, gone);
+      if (onSetup) void setup.again();
+    },
+    [agents.took, onSetup, setup.again],
+  );
+  const agentCame = useCallback((change: AgentChange) => agentChanged(change, false), [agentChanged]);
+  const groupProject = ui.feed?.projects.find((p) => p.name === ui.group);
+  const groupOwner = agents.tree && groupProject ? ownerOf(agents.tree, groupProject) : undefined;
   const setupFocus = useRef<() => void>(null);
   const isNew = ui.feed?.projects.length === 0;
   const setupAsked = useRef(false);
@@ -649,6 +660,8 @@ export function App() {
         const { group, dir } = beside(s);
         return openNew(group, dir);
       }
+      case "removeAgent":
+        return s.kalfaAgent && dispatch({ type: "dialog", dialog: { kind: "removeAgent", agent: s.kalfaAgent } });
     }
   };
 
@@ -924,6 +937,10 @@ export function App() {
           return dispatch({ type: "settings" });
         case "setup":
           return dispatch({ type: "setup", open: true });
+        case "makeAgent":
+          return groupProject && dispatch({ type: "dialog", dialog: { kind: "makeAgent", project: groupProject.name } });
+        case "removeAgent":
+          return groupOwner && dispatch({ type: "dialog", dialog: { kind: "removeAgent", agent: groupOwner.name } });
         case "settingsFile":
           return openConfig(settingsFile);
         case "past":
@@ -1179,6 +1196,8 @@ export function App() {
                 dispatch({ type: "code", group: project, dir: ui.feed?.projects.find((p) => p.name === project)?.dir });
                 code.focus();
               }}
+              onAgentMenu={(agent, at) => dispatch({ type: "dialog", dialog: { kind: "agentMenu", agent, x: at.x, y: at.y } })}
+              onMakeAgent={(project) => dispatch({ type: "dialog", dialog: { kind: "makeAgent", project } })}
               onProject={showProject}
               onNewIn={(project) => openNew(project)}
               onProjects={() => toggleView("projects", true)}
@@ -1426,6 +1445,11 @@ export function App() {
                   onLink={(url) => attempt(wails.openURL(url))}
                   onLook={setup.look}
                   onSkip={(step, skipped) => attempt(setup.skip(step, skipped))}
+                  onMakeAgent={(project) => dispatch({ type: "dialog", dialog: { kind: "makeAgent", project } })}
+                  onRemoveAgent={(agent) => dispatch({ type: "dialog", dialog: { kind: "removeAgent", agent } })}
+                  planModule={(name, on) => core.switchPlan(name, on)}
+                  switchModule={(name, on) => core.switchModule(name, on).finally(setup.again)}
+                  installKalfa={(shown) => core.installKalfa(shown).then(() => {}).finally(setup.again)}
                   onEnd={(how) => attempt(core.endSetup(how).then(() => dispatch({ type: "setup", open: false })))}
                 />
               )}
@@ -1575,10 +1599,53 @@ export function App() {
               dismiss();
               if (!onSetup) setAdded(name);
             }}
+            onAgent={agentCame}
             onDismiss={dismiss}
           />
         )}
-        {dialog?.kind === "importProjects" && <ImportProjects core={core} home={params.home} first={dialog.first} onAdded={(names) => bringing.current.added(names)} onDismiss={dismiss} />}
+        {dialog?.kind === "importProjects" && <ImportProjects core={core} home={params.home} first={dialog.first} onAdded={(names) => bringing.current.added(names)} onAgent={agentCame} onDismiss={dismiss} />}
+        {dialog?.kind === "makeAgent" && (
+          <MakeAgent
+            core={core}
+            project={dialog.project}
+            home={params.home}
+            onMade={(change) => {
+              dismiss();
+              agentCame(change);
+            }}
+            onSetup={() => {
+              dismiss();
+              dispatch({ type: "setup", open: true });
+            }}
+            onDismiss={dismiss}
+          />
+        )}
+        {dialog?.kind === "removeAgent" && (
+          <RemoveAgent
+            core={core}
+            agent={dialog.agent}
+            onRemoved={(change) => {
+              dismiss();
+              agentChanged(change, true);
+            }}
+            onDismiss={dismiss}
+          />
+        )}
+        {dialog?.kind === "agentMenu" && (
+          <Menu
+            label={`The Agent ${dialog.agent}`}
+            at={{ x: dialog.x, y: dialog.y }}
+            items={agentMenu(dialog.agent).map(({ command, ...entry }): MenuItem => ({
+              ...entry,
+              run: () => {
+                dismiss();
+                if (command === "open") openAgent(dialog.agent);
+                else dispatch({ type: "dialog", dialog: { kind: "removeAgent", agent: dialog.agent } });
+              },
+            }))}
+            onDismiss={dismiss}
+          />
+        )}
         {dialog?.kind === "offers" && <OffersPopup core={core} home={params.home} offers={offers} first={dialog.key} onDismiss={dismiss} />}
         {dialog?.kind === "switch" && (
           <SwitchProject
@@ -1597,7 +1664,7 @@ export function App() {
               sessions: everySession,
               cards: [...cardSource.cards, ...(board.archive ?? [])],
               settings: settingHits,
-              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode, session: !!shown, prompt: !!shown && !!heldOf(shown)?.deliverable, question: !!shown && !!questionIn(shown), transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept, offers: offers.length > 0 }),
+              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode, session: !!shown, prompt: !!shown && !!heldOf(shown)?.deliverable, question: !!shown && !!questionIn(shown), transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept, offers: offers.length > 0, owner: !groupProject || !agents.tree ? undefined : groupOwner ? "agent" : "none" }),
             }}
             files={projectAt ? { project: projectAt.project, load: () => core.paths(projectAt.project, projectAt.dir) } : null}
             symbols={

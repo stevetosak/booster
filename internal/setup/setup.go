@@ -37,7 +37,7 @@ type facts struct {
 	offers   []offers.Offer
 	worked   bool
 	agents   []ProjectAgent
-	kalfa    *kalfasetup.State // nil without kalfa
+	kalfa    *kalfasetup.State
 }
 
 type step struct {
@@ -65,7 +65,6 @@ func hasOpenOffer(f facts) bool {
 
 func hasKalfa(f facts) bool { return f.kalfa != nil }
 
-// ProjectAgent is a Project with the Agent that owns its repository; "" for none.
 type ProjectAgent struct {
 	Project string `json:"project"`
 	Agent   string `json:"agent,omitempty"`
@@ -85,10 +84,8 @@ const (
 )
 
 type State struct {
-	Steps []Step `json:"steps"`
-	Tools []Tool `json:"tools"`
-	// Agents has each Project; empty without kalfa, or when AgentsFault says why
-	// its registry cannot be read.
+	Steps       []Step            `json:"steps"`
+	Tools       []Tool            `json:"tools"`
 	Agents      []ProjectAgent    `json:"agents"`
 	AgentsFault string            `json:"agentsFault,omitempty"`
 	Kalfa       *kalfasetup.State `json:"kalfa,omitempty"`
@@ -101,7 +98,6 @@ type Options struct {
 	// Worked tells whether an agent session runs or ran on this machine.
 	Worked func() bool
 	Tools  *Tools
-	// Kalfa tells how kalfa is set up here, and Agents the ones of its registry.
 	Kalfa  func(ctx context.Context, renew bool) kalfasetup.State
 	Agents func(ctx context.Context, renew bool) ([]kalfa.Agent, error)
 }

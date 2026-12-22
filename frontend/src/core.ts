@@ -471,6 +471,59 @@ export interface SetupStep {
 export interface SetupState {
   steps: SetupStep[];
   tools: SetupTool[];
+  agents?: { project: string; agent?: string }[];
+  agentsFault?: string;
+  kalfa?: KalfaState;
+}
+
+export interface KalfaState {
+  stand: "ready" | "old" | "missing";
+  update?: { command?: string; url: string };
+  modules: KalfaModule[];
+  unknown: { name: string; by: "machine" | "project" }[];
+  harnesses: Harness[];
+  fault?: string;
+}
+
+export interface KalfaModule {
+  name: string;
+  description?: string;
+  on: string[];
+  default: boolean;
+  advice?: { recommended: boolean; why: string };
+  setup?: { done: boolean; command: string };
+  problem?: string;
+}
+
+export interface Harness {
+  name: string;
+  settings: string;
+  installed: boolean;
+  changes: string[];
+  problem?: string;
+}
+
+export interface KalfaRefusal {
+  reason: string;
+  message: string;
+  threads?: string[];
+}
+
+export interface AgentChange {
+  written: boolean;
+  agent: { name: string; store?: string; systems: string[] | null };
+  shared: boolean;
+  notes: string[];
+  refused?: KalfaRefusal;
+}
+
+export interface ModuleChange {
+  module: string;
+  changes: boolean;
+  written: boolean;
+  settings: string;
+  notes: string[];
+  refused?: KalfaRefusal;
 }
 
 /** Why the Operator gets no desktop notifications, and the address of the system's settings that change it. */
@@ -1408,6 +1461,38 @@ export class Core {
 
   skipSetupStep(step: string, skipped: boolean): Promise<void> {
     return this.call("POST", "/api/setup/skip", { step, skipped });
+  }
+
+  kalfa(): Promise<KalfaState> {
+    return this.call("GET", "/api/kalfa");
+  }
+
+  agentPlan(project: string, name: string, signal?: AbortSignal): Promise<AgentChange> {
+    return this.call("GET", `/api/projects/${encodeURIComponent(project)}/agent?${new URLSearchParams({ name })}`, undefined, signal);
+  }
+
+  makeAgent(project: string, name = ""): Promise<AgentChange> {
+    return this.call("POST", `/api/projects/${encodeURIComponent(project)}/agent`, { name });
+  }
+
+  removalPlan(agent: string, signal?: AbortSignal): Promise<AgentChange> {
+    return this.call("GET", `/api/agents/${encodeURIComponent(agent)}/removal`, undefined, signal);
+  }
+
+  removeAgent(agent: string): Promise<AgentChange> {
+    return this.call("DELETE", `/api/agents/${encodeURIComponent(agent)}`);
+  }
+
+  switchPlan(module: string, on: boolean): Promise<ModuleChange> {
+    return this.call("GET", `/api/kalfa/modules/${encodeURIComponent(module)}/switch?on=${on ? 1 : 0}`);
+  }
+
+  switchModule(module: string, on: boolean): Promise<ModuleChange> {
+    return this.call("POST", `/api/kalfa/modules/${encodeURIComponent(module)}/switch`, { on });
+  }
+
+  installKalfa(shown: readonly Harness[]): Promise<KalfaState> {
+    return this.call("POST", "/api/kalfa/install", { shown: shown.map(({ name, changes }) => ({ name, changes })) });
   }
 
   endSetup(how: "finished" | "away"): Promise<void> {

@@ -36,7 +36,7 @@ const tool = (t: AgentsTree | null, folded: string[] = [], current: string | nul
   <AgentsTool
     frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live, more.finished, more.projects)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} forYou={2} onPlace={nothing} current={current} folded={new Set(folded)} onFolded={nothing}
     wantsKeys={false} onKeysTaken={nothing} onLeave={nothing} onSession={nothing} onFinished={nothing} onTakeAway={nothing} onOpenAgent={nothing} opening={new Set(more.opening)}
-    renaming={more.renaming ?? null} onRenamed={nothing} onMenu={nothing} onFinishedMenu={nothing} past={more.past ?? false} onPast={nothing} pastSession={more.pastSession ?? null} onPastSession={nothing} onAllPast={nothing} onRepository={nothing} offers={more.offers ?? []} onOffer={nothing} onProjects={nothing} onProject={nothing} onNewIn={nothing} onScreen={more.onScreen ?? null} onRefresh={nothing}
+    renaming={more.renaming ?? null} onRenamed={nothing} onMenu={nothing} onFinishedMenu={nothing} onAgentMenu={nothing} onMakeAgent={nothing} past={more.past ?? false} onPast={nothing} pastSession={more.pastSession ?? null} onPastSession={nothing} onAllPast={nothing} onRepository={nothing} offers={more.offers ?? []} onOffer={nothing} onProjects={nothing} onProject={nothing} onNewIn={nothing} onScreen={more.onScreen ?? null} onRefresh={nothing}
   />
   );
 /** The texts on the screen, in their order. */
@@ -307,6 +307,13 @@ describe("the Agents tree", () => {
     test("holds its sessions, and Folders only those in no Project", () => {
       const text = says(withPier());
       expect(text.slice(text.indexOf("pier"), text.indexOf("x"))).toEqual(["pier", "1 idle", "Paint the pier", "crane", "Folders", "1 idle", "Draft"]);
+    });
+
+    test("has the way to an Agent before the one to a session, and an Agent has none", () => {
+      const h = html(tree, [], null, "", { projects: [project("pier")] });
+      expect(h.indexOf('aria-label="Make pier an Agent"')).toBeGreaterThan(0);
+      expect(h.indexOf('aria-label="Make pier an Agent"')).toBeLessThan(h.indexOf('aria-label="New session in pier"'));
+      expect(h.match(/aria-label="Make /g)).toHaveLength(1);
     });
 
     test("shows with no Agent in kalfa, and with no kalfa", () => {

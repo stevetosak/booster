@@ -15,9 +15,6 @@ import (
 	"github.com/stevetosak/booster/internal/setup"
 )
 
-// newerKalfa keeps a registry, one Module and an install in files beside it, and
-// each run that writes in the file "wrote". It refuses the Agent "taken", and the
-// removal of "busy".
 const newerKalfa = `#!/bin/sh
 here=$(dirname "$0")
 dry=""; name=""; prev=""
@@ -61,7 +58,6 @@ case "$1 $2" in
 esac
 `
 
-// kalfaCore is a core with the Project boats and a kalfa that can set up Agents.
 func kalfaCore(t *testing.T, registry string) (p Paths, wrote func() []string) {
 	t.Helper()
 	gittest.Isolate(t)

@@ -1,12 +1,13 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { actionsAt, type ActionPlace } from "./actions";
-import type { SetupState, SetupStep, SetupTool } from "./core";
+import type { KalfaModule, KalfaState, SetupState, SetupStep, SetupTool } from "./core";
 import { progressText, shownSteps, stepNow } from "./setup";
 import { SetupPage } from "./SetupPage";
 import { setupMoves } from "./useSetup";
 
 const nothing = () => {};
+const never = () => new Promise<never>(nothing);
 const step = (id: string, is: "done" | "skipped" | "open" = "open"): SetupStep => ({ id, done: is === "done", skipped: is === "skipped" });
 const found = (id: string, version = "1.0"): SetupTool => ({ id, found: true, version, needed: false });
 const missing = (id: string, needed = false, command?: string): SetupTool => ({ id, found: false, needed, get: { command, url: `https://tools.example/${id}` } });
@@ -29,14 +30,19 @@ const page = (state: SetupState | null, more: { projects?: string[]; missing?: s
       onLink={nothing}
       onLook={nothing}
       onSkip={nothing}
+      onMakeAgent={nothing}
+      onRemoveAgent={nothing}
+      planModule={never}
+      switchModule={never}
+      installKalfa={never}
       onEnd={nothing}
     />,
   );
-const primaries = (html: string) => [...html.matchAll(/<button type="button" class="btn primary"[^>]*>(?:<svg.*?<\/svg>)?([^<]*)/g)].map((m) => m[1]);
+const primaries = (html: string) => [...html.matchAll(/<button type="button" class="btn primary(?: sm)?"[^>]*>(?:<svg.*?<\/svg>)?([^<]*)/g)].map((m) => m[1]);
 
 describe("the steps", () => {
   test("one that is done counts as done, also when it was skipped, and one that the page does not know is left out", () => {
-    const steps = shownSteps({ tools: [], steps: [{ id: "tools", done: true, skipped: true }, step("projects", "skipped"), step("modules"), step("session")] });
+    const steps = shownSteps({ tools: [], steps: [{ id: "tools", done: true, skipped: true }, step("projects", "skipped"), step("later"), step("session")] });
     expect(steps.map((s) => [s.id, s.stand])).toEqual([["tools", "done"], ["projects", "skipped"], ["session", "open"]]);
     expect(stepNow(steps)).toBe("session");
     expect(progressText(steps)).toBe("1 of 3 steps done, 1 skipped");
@@ -103,4 +109,52 @@ describe("the page", () => {
 
 test("Search Everywhere opens the setup from any place", () => {
   expect(actionsAt({} as ActionPlace).find((a) => a.command.do === "setup")?.name).toBe("Set up booster");
+});
+
+describe("the steps of kalfa", () => {
+  const module = (name: string, more: Partial<KalfaModule> = {}): KalfaModule => ({ name, on: [], default: false, ...more });
+  const kalfa = (more: Partial<KalfaState> = {}): KalfaState => ({ stand: "ready", modules: [], unknown: [], harnesses: [], ...more });
+  const steps = [step("tools", "done"), step("projects", "done"), step("agents"), step("modules"), step("session")];
+
+  test("a Project without an Agent has the button, and one with an Agent has the way back", () => {
+    const html = page({ steps, tools: ready, agents: [{ project: "pier" }, { project: "buoy", agent: "harbour" }], kalfa: kalfa() }, { projects: ["pier", "buoy"] });
+    expect(html).toContain('aria-label="Make pier an Agent"');
+    expect(html).toContain("the Agent harbour");
+    expect(html).toContain('aria-label="Remove the Agent harbour"');
+    expect(primaries(html)).toEqual(["Make it an Agent"]);
+  });
+
+  test("an older kalfa says that it needs an update and how, and the other steps work", () => {
+    const html = page({ steps, tools: ready, agents: [{ project: "pier" }], kalfa: kalfa({ stand: "old", update: { command: "update-kalfa --now", url: "https://kalfa.example" } }) }, { projects: ["pier"] });
+    expect(html.match(/kalfa needs an update/g)).toHaveLength(2);
+    expect(html).toContain("<code>update-kalfa --now</code>");
+    expect(html).not.toContain("Make it an Agent");
+    expect(html).toContain("Start in pier");
+  });
+
+  test("the Modules have a switch each, but for a core one, and say what is recommended and what is not set up", () => {
+    const html = page({
+      steps,
+      tools: ready,
+      kalfa: kalfa({
+        modules: [module("planner", { on: ["core"] }), module("docs", { advice: { recommended: false, why: "Only for some." } }), module("meter", { advice: { recommended: true, why: "It counts." } }), module("sync", { on: ["default"], default: true, setup: { done: false, command: "set-up-sync" } })],
+        unknown: [{ name: "compass", by: "machine" }],
+      }),
+    });
+    expect([...html.matchAll(/<strong id="[^"]*">(\w+)<\/strong>/g)].map((m) => m[1])).toEqual(["sync", "meter", "docs", "planner"]);
+    expect([...html.matchAll(/role="switch" aria-checked="(\w+)"/g)].map((m) => m[1])).toEqual(["true", "false", "false"]);
+    expect(html).toContain("kalfa recommends it. It counts.");
+    expect(html).toContain("<code>set-up-sync</code>");
+    expect(html).toContain("also name compass, which is no Module on this machine");
+    expect(html).not.toContain("These changes put it there");
+  });
+
+  test("what kalfa would change in the settings stands above its yes", () => {
+    const html = page({ steps, tools: ready, kalfa: kalfa({ harnesses: [{ name: "claude", settings: "/home/op/.claude/settings.json", installed: false, changes: ["hooks: write them", "approvals: add allow Bash(kalfa sync)"] }] }) });
+    expect(html).toContain("/home/op/.claude/settings.json");
+    expect(html).toContain("<li>hooks: write them</li>");
+    expect(html).toContain("1 kalfa command that your agents may then run unasked");
+    expect(html).toContain("<li>Bash(kalfa sync)</li>");
+    expect(html).toContain("Make these changes");
+  });
 });

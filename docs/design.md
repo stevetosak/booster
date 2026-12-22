@@ -127,6 +127,22 @@ at first. With no Projects the empty room leads there, to Add a Project and to t
 missing repositories, and names no command to type. Rejected: ticking all at
 first, since a home folder also holds repositories that nobody works on.
 
+**Make it an Agent** stands where a person sees that a Project has none: in its
+header in the tree, in the setup, and as an option under each ticked repository of an
+import. It is never ticked for them, because many repositories need no Agent, such as
+the code of an employer. What kalfa would write stands above the yes, and the Agent
+is in the tree at once. When kalfa refuses, the Project stays and the reason shows.
+Removing one is in the menu of the Agent, not in its header, since it is rare.
+
+The setup shows kalfa's **Modules** as switches in booster's own short words, since
+kalfa's descriptions are written for its maintainers. The ones that are on by default come
+first, then those that kalfa recommends, with its reason. What kalfa writes in the
+settings of the coding agents has a yes of its own below the switches, because it
+changes every session on the machine. The many commands that it lets agents run
+unasked are counted and folded, so that the few other changes are read. Rejected: one
+yes for all of it, which nobody can read; and a switch that writes at the first
+click.
+
 A repository that a kalfa Agent owns and that no Project has is an **offer**.
 On a second machine these are the first thing that is missing: the Agent registry
 comes with kalfa's memory, and the Project list stays behind, since its paths are
@@ -383,8 +399,8 @@ with no Agent", says once what they have in common, and the card on hover says
 what an Agent is and that a Project works without one: some have none on purpose,
 so nothing here looks like a fault. A click on the name shows the Project, and
 opens New session where it has none, as a click on a quiet Agent starts its main
-session. The header ends with New session and the way into the code room, and
-Right goes from one to the next. An action on the Project gets its place there.
+session. The header ends with Make it an Agent, New session and the way into the code
+room, and Right goes from one to the next. An action on the Project gets its place there.
 The group has no spine, since no main session holds it together.
 
 Many such Projects must not hide the rest. They come after the Agents, and one

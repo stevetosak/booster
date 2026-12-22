@@ -145,7 +145,7 @@ type Overview struct {
 	projects map[string]*projectReads // by main checkout
 	personal *read[work]
 	agents   *read[registry]
-	owners   []kalfa.Agent      // the registry as it was read last; nil before the first good read
+	owners   []kalfa.Agent
 	threads  []kalfa.Request    // the live threads as they were read last
 	asked    map[string]*asking // by the Project's name in lower case
 
@@ -348,9 +348,9 @@ func (o *Overview) beginAgents() {
 	this = begin(func() registry {
 		r := o.readAgents()
 		o.mu.Lock()
-		if o.agents == this { // else a change came since, which this read may not have
+		if o.agents == this {
 			if len(r.agents) > 0 || len(r.Errors) == 0 {
-				o.owners = append([]kalfa.Agent{}, r.agents...) // else they stay as they were read last
+				o.owners = append([]kalfa.Agent{}, r.agents...)
 			}
 			if len(r.threads) > 0 || len(r.Errors) == 0 {
 				o.threads = r.threads

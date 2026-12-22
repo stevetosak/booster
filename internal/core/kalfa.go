@@ -11,7 +11,7 @@ import (
 // socket, where the agents are. A plan only runs kalfa with --dry-run.
 type (
 	makeAgentRequest struct {
-		Name string `json:"name"` // empty: kalfa takes the repository's
+		Name string `json:"name"`
 	}
 	switchRequest struct {
 		On bool `json:"on"`

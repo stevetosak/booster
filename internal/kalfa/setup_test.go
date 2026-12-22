@@ -115,3 +115,13 @@ func TestTheCheckoutOfABuild(t *testing.T) {
 		t.Errorf("a kalfa in no checkout: %q", got)
 	}
 }
+
+func TestAModuleThatIsOffIsNoFault(t *testing.T) {
+	off := fake(t, `echo "kalfa agents request: the Module agents is off here" >&2; exit 1`)
+	if threads, problems, err := off.Requests(ctx, t.TempDir()); err != nil || len(threads)+len(problems) != 0 {
+		t.Errorf("the threads: %v, %v, %v", threads, problems, err)
+	}
+	if said, err := off.Nudge(ctx, t.TempDir()); err != nil || said != "" {
+		t.Errorf("the nudge: %q, %v", said, err)
+	}
+}

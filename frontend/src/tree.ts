@@ -157,9 +157,11 @@ export function treeView(tree: AgentsTree, live: readonly Session[], finished: r
   return { groups, projects: ofProjects, folders: { rows: folders, count: countOf(undefined, liveIn(folders)) }, faults: [...tree.errors, ...tree.problems] };
 }
 
-function isOwned(tree: AgentsTree, project: Project): boolean {
+const isOwned = (tree: AgentsTree, project: Project): boolean => ownerOf(tree, project) !== undefined;
+
+export function ownerOf(tree: AgentsTree, project: Project): TreeAgent | undefined {
   const key = project.worktrees?.[0]?.key;
-  return tree.agents.some((a) => a.repositories.some((r) => r.project === project.name || (key !== undefined && r.key === key)));
+  return tree.agents.find((a) => a.repositories.some((r) => r.project === project.name || (key !== undefined && r.key === key)));
 }
 
 const quietShown = 5;

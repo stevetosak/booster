@@ -54,9 +54,8 @@ type Config struct {
 	Backend  session.Backend
 	Projects *project.Registry
 	// Offers brings the repositories of kalfa's Agents here that are no Project.
-	Offers *offers.Offers
-	Setup  *setup.Setup
-	// Kalfa sets up kalfa's Agents and Modules for the Operator.
+	Offers   *offers.Offers
+	Setup    *setup.Setup
 	Kalfa    *kalfasetup.Setup
 	Overview *overview.Overview
 	// Keeper starts the main session of an Agent that the Operator opens.

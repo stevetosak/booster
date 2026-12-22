@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AgentsTree, Core, Feed } from "./core";
+import type { AgentChange, AgentsTree, Core, Feed } from "./core";
+import { withChange } from "./kalfa";
 import { agentMoves, readDue } from "./tree";
 
 /** How often the window looks whether the tree on the screen is to be read again; the core reads kalfa at most as often. */
@@ -12,6 +13,7 @@ export interface AgentsTreeState {
   error: string;
   /** Reads it now; kalfa too, with refresh. */
   read(refresh: boolean): void;
+  took(change: AgentChange, gone: boolean): void;
 }
 
 /**
@@ -28,6 +30,9 @@ export function useAgentsTree(core: Core, on: boolean, connected: boolean, feed:
   /** What is asked for now: an answer that comes after the switch says what the tree does not show any more. */
   const wanted = useRef(past);
   wanted.current = past;
+  const turns = useRef({ last: 0, from: 0 });
+  const projects = useRef(feed?.projects ?? []);
+  projects.current = feed?.projects ?? [];
   /** When kalfa was read for the tree, and when an agent last changed its state, with the states then. */
   const times = useRef({ readAt: 0, movedAt: 0, moves: "" });
   useEffect(() => {
@@ -38,9 +43,10 @@ export function useAgentsTree(core: Core, on: boolean, connected: boolean, feed:
 
   const read = useCallback(
     (refresh: boolean) => {
+      const turn = ++turns.current.last;
       core.agents(refresh, past).then(
         (tree) => {
-          if (wanted.current !== past) return;
+          if (wanted.current !== past || turn < turns.current.from) return;
           times.current.readAt = Date.parse(tree.readAt);
           const says = JSON.stringify({ ...tree, readAt: "" });
           if (says === last.current) return;
@@ -57,6 +63,16 @@ export function useAgentsTree(core: Core, on: boolean, connected: boolean, feed:
     [core, past],
   );
 
+  const took = useCallback(
+    (change: AgentChange, gone: boolean) => {
+      turns.current.from = turns.current.last + 1;
+      last.current = "";
+      setState((s) => (s.tree ? { ...s, tree: withChange(s.tree, change, gone, projects.current) } : s));
+      read(false);
+    },
+    [read],
+  );
+
   const open = feed ? [...feed.sessions, ...(feed.finished ?? [])].map((s) => s.id).concat(feed.projects.map((p) => p.name)).join("\n") : null;
   const reads = on && connected && open !== null;
   useEffect(() => {
@@ -68,5 +84,5 @@ export function useAgentsTree(core: Core, on: boolean, connected: boolean, feed:
     return () => clearInterval(t);
   }, [reads, read]);
 
-  return { ...state, read };
+  return { ...state, read, took };
 }
