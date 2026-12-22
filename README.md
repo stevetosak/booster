@@ -86,6 +86,7 @@ bin/booster prompt <id> 'text'      # an Action prompt as the agent's next turn,
 bin/booster result -agent <name> 'text'   # the result of a kalfa Agent's work waits for the session that started it (-session <id>), else for the Agent's main session (see Results that wait)
 bin/booster rename <id> <name>      # an empty name takes it away
 bin/booster close <id>              # -idle ends it once its agent's turn has ended, so a session can close itself; -finished <task> with it keeps its row in the Agents tree (see Finished sessions)
+bin/booster restart                 # starts each agent's session again on the harness that is installed now, once nothing in it would be lost; -now does not wait, -cancel leaves those that still wait (see A new harness for every session)
 bin/booster stop                    # ends the core and every session; an open window starts a core again
 bin/booster project import          # each repository of a folder once: of the one that holds most of the Projects, else the home folder; -dir sets another
 bin/booster project list            # each Project's worktrees, branches and kalfa project keys; -json
@@ -398,6 +399,42 @@ core then answers the shell that runs in that folder's checkout, the first one
 started, and starts one only when none does. Before it ends a shell it reads
 `GET /api/sessions/{id}/commands`, which the core answers from the system's
 processes at that moment; `booster close` and `booster stop` ask nothing.
+
+### A new harness for every session
+
+An agent's session keeps the version of Claude Code or pi that it started with.
+After an update, "Restart all Agent sessions" in Search Everywhere, or `booster
+restart`, brings every session back in its conversation on the version that is
+installed now. Shells run no harness and stay as they are, and booster installs no
+update itself.
+
+The dialog first names the versions and the sessions that something holds. A
+session restarts once nothing in it would be lost: its turn has ended, it asks
+nothing, no text stands unsent in its input, no menu is open, no background task
+runs and it planned no wakeup of its own. The others wait, and the status bar
+counts them; a click there says what holds each, and can restart them now or leave
+them as they are. "Restart all now" and `-now` do not wait: a turn is cut off where
+it is and does not go on by itself, background tasks and planned wakeups end, and
+unsent text is lost. Prompts that wait for delivery are kept in both cases and go
+to the new program.
+
+What Claude Code does not restore when it resumes is gone after any restart: the
+approvals given for one session and the folders added with `/add-dir`.
+
+Before anything ends, the core reads the login shell's `PATH` again and asks each
+harness for its version; when one does not run, no session restarts. Then one
+session of each kind goes first. Only when it is back do the others follow. When it
+does not come back, the restart of the others of its kind is called off and they
+run on as they were. The session itself stays in the list as one that waits for the
+Operator, with what its program said last and its prompts kept, and Enter in its
+terminal tries again.
+
+A restart that still waits is not kept when the core ends, since the next core
+starts every session on the installed version anyway.
+
+`node frontend/scripts/restart-run.mjs <empty folder>` shows all of this in headless
+Chrome after `make build`, with a stand-in harness that changes its version between
+the start and the restart. The folder needs a short path, as for the setup's run.
 
 ### macOS
 
@@ -1130,10 +1167,10 @@ no Agent, `GET /api/past/<id>` one of them with how its Task was closed, and `GE
 | `internal/settings` | The settings file: its schema, which Settings draws, a change of one key, and the hand edits |
 | `internal/theme` | The themes: the three that ship and the files of the themes folder, each colour resolved |
 | `internal/session` | `session.Backend`, what the core needs from a session host |
-| `internal/session/ptyhost` | The PTY session host: each program on its own PTY, its output fed to an emulator (`charmbracelet/x/vt`) so a window that attaches later gets the screen; the saved session list, the resume after a core restart and the main sessions that are to start again; the prompts that wait for an agent's next turn |
+| `internal/session/ptyhost` | The PTY session host: each program on its own PTY, its output fed to an emulator (`charmbracelet/x/vt`) so a window that attaches later gets the screen; the saved session list, the resume after a core restart, the restart of every agent's session on a new harness and the main sessions that are to start again; the prompts that wait for an agent's next turn |
 | `internal/window` | The Wails window, one per instance; its page talks to the core directly |
 | `internal/webviewgpu` | Draws the webview on the integrated GPU of a hybrid laptop |
-| `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `model.ts`, `ui.ts`, `keys.ts`, `railOrder.ts`, `cards.ts`, `board.ts`, `joined.ts`, `share.ts`, `cardCommands.ts`, `overview.ts`, `tree.ts`, `shells.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
+| `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `model.ts`, `ui.ts`, `keys.ts`, `railOrder.ts`, `cards.ts`, `board.ts`, `joined.ts`, `share.ts`, `cardCommands.ts`, `overview.ts`, `tree.ts`, `restart.ts`, `shells.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
 | `packaging` | What the Makefile does on each system (`Linux.mk`, `Darwin.mk`), the desktop entry and the icon, and the macOS app with its check |
 | `spikes` | The platform and session spikes, kept as the record of Parts 1 and 2 |
 
