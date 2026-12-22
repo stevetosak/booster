@@ -24,7 +24,10 @@ Overview in a sixth the same day, in
 [`design/mockup/board-overview.html`](../design/mockup/board-overview.html).
 The Board of cards has a mockup of its own, shaped in two rounds
 (2026-12-12 and 2026-12-13), in
-[`design/mockup/board-cards.html`](../design/mockup/board-cards.html).
+[`design/mockup/board-cards.html`](../design/mockup/board-cards.html). The look
+of the whole window came last, in two rounds on 2026-12-22, and is told in
+[The look](#the-look). For the places the older mockups still hold; their
+colours and their bars do not.
 
 ## The places
 
@@ -315,17 +318,14 @@ The selected Agent fills the window with one of two rooms, one key apart:
   the checkout's jumps, to a definition, a usage, a hit or another file, as
   the cursor was when it left.
 
-The room switch in the middle of the top bar carries what the other room holds:
-the Agents side shows how many agents wait, the Code side how many files
-changed. The rest of the top bar is the Project widget (Switch Project, where a
-Project's row is its Agent's too, since an Agent has one), the branch, Search,
-Note and a chip that counts the waiting agents and goes to the next one. The
-status bar holds the bottom panel's view buttons at its left end, then names the
-branch and folder, the cursor, language and language server in the code room,
-the Claude account's 5-hour and 7-day limits, and the counts of working and
-waiting agents. A server that is not installed shows so, and a click copies the
-command that installs it; one that ended shows why, and the next file of its
-language starts it again.
+The switch between the two rooms is in the [island](#the-look), and the tip of
+each side says what that room holds: how many agents wait, or how many files
+changed. The name in the island is Switch Project, where a Project's row is its
+Agent's too, since an Agent has one, and its tip has the branch and the folder.
+Search, Note, New session and Settings are buttons at the top right. The foot of
+the code names the cursor, the language and the language server. A server that is
+not installed shows so, and a click copies the command that installs it; one
+that ended shows why, and the next file of its language starts it again.
 
 Overlays open over any place: **Search Everywhere**, **Switch Project**,
 **Recent** (sessions and files together, with a Changed view) and the **note
@@ -455,15 +455,15 @@ its context in tokens, its subagents running and finished, and the results that
 wait for it. Claude Code gives the model, effort, context and the account's
 limits only to its status line command, so booster puts a tap in front of the
 Operator's own command, whose line shows as before; the subagents and the files
-written come from the hooks booster already adds. The limits sit once, in the
-status bar.
+written come from the hooks booster already adds. The limits sit once, as two
+rings at the foot of the left side.
 
 A **spine** holds each group together, drawn as a metro line: it runs through
 the marks from the main session down, and an orchestrator, a thread and Yours
 branch off at their heading, so the line itself shows who started what. An
 orchestrator's branch runs on from its own mark, and a thread it sent leaves
-that branch with an arrow. The session on the screen has a magenta ring round
-its mark. The Agent's name is 15 px, a session 13 px, and headings and
+that branch with an arrow. The session on the screen has a ring in the accent
+round its mark. The Agent's name is 15 px, a session 13 px, and headings and
 repositories 12 px; the marks centre on one line and every text starts at one
 edge, 14 px to the right of it, whatever the size of the mark; a branch moves
 both 16 px in. Left of the Agent's name stands the [mark](#project-marks) of its
@@ -594,8 +594,8 @@ thread under both its Agents, subagents as rows, and bordered pills for roles
 and states), which was too cluttered to tell one Agent from the next. To set
 the Agents apart: a rule between them, and a panel round each. For the spine:
 one line at the group's left edge, a file tree's connectors (they cut the names
-at 300 px), and a bracket round the group. A graph of the Agents and their
-threads comes later, as a place on the Overview.
+at 300 px), and a bracket round the group. The [map](#the-look) shows all
+Agents and their threads at once.
 
 ### The name of a session
 
@@ -1236,8 +1236,7 @@ marks the card that the session on the screen works on.
 
 The page at rest is drawn again only when an age on it changes, once a minute at
 most, and a change of one session draws one card. The marks of the working agents
-therefore stand still while the Board shows, also those in the tree and in the
-status bar: each change of a dot has the whole window drawn, and the Board may
+therefore stand still while the Board shows, also those in the tree: each change of a dot has the whole window drawn, and the Board may
 stay open all day. Rejected: in Inbox a group per Project
 (most cards can be of one) and one by age (it only hides), lanes per Project
 (they hide For you in a narrow window), a card in a popup or in a side panel (both
@@ -1249,15 +1248,16 @@ number (the groups say how old they are).
 Every side panel is a **view** in a **slot**, as in JetBrains. Each side has a
 top slot and a bottom slot, and a bottom panel lies under the main area. A slot
 shows one view at a time, so a side shows at most two views, split by a line
-that drags; a side's inner edge drags to its width. A view is a button on its
-side's stripe, and the bottom panel's buttons sit at the status bar's left end.
-A click opens or folds the view; a drag moves its button to another slot's group
-(each half of a stripe is its slot's drop zone), and its menu (a right click, or
+that drags; a side's inner edge drags to its width. A view is a button on the glass: those of the left side and of the
+bottom panel at the foot of the left side, those of the right side at the top
+right. When the left side is folded, its buttons stay as a narrow column. A
+click opens or folds the view; a drag moves its button to another slot's group,
+and its menu (a right click, or
 the view's own menu) moves it to any of the five slots. A view keeps its slot in
 every place, and each place remembers which views are open: the agents' room
 opens with Agents, Activity and Shells, the code room with Files, the Board and
 the Overview with Agents, Settings with none. A view that serves only a Project
-(Files, Changes, Ask about code) leaves the stripe on the Board, on the Overview
+(Files, Changes, Ask about code) has no button on the Board, on the Overview
 and in Settings. The layout is the `layout` key of the settings file: the window
 writes it when a view moves, a hand edit moves the view, and Reset the layout
 brings back the defaults. The file names the Overview `board` and the Board and
@@ -1314,23 +1314,21 @@ Rejected: a view of its own, and Changes sorted by time.
 ## Attention
 
 An agent's state has one shape and one colour wherever it shows: in the tree,
-on the rail, the Overview, Search and the status bar.
+on the rail, the Overview, Search and the island.
 
 | State | Mark | Colour |
 |---|---|---|
-| Working | a dot that breathes slowly, in steps | sky cyan, hue 215 |
-| Waiting for the Operator | a larger dot with a halo | amber, hue 78 |
-| Works in the background | a ring, still | sky cyan |
+| Working | a dot that breathes slowly, in steps | sky blue |
+| Waiting for the Operator | a larger dot with a halo | amber |
+| Works in the background | a ring, still | sky blue |
 | Idle | a dot | grey |
 | Shell | a ring | grey |
 
 Amber is the one state that asks the Operator to act, so nothing else in the
 window is amber. Working has a calm colour of its own because agents work most
-of the day: in the tosak magenta it would sit on many rows at once and look like
-the current place. Its dot changes in steps, every 0.4 seconds, since WebKitGTK
-draws the whole window for each of them: a smooth one had it drawn at every
-refresh of the screen, which cost more than all the rest of booster. Magenta
-marks only where the Operator is (the ring in the tree, the pressed room, the
+of the day: in the accent it would sit on many rows at once and look like the
+current place. Its dot changes in steps ([why](#the-motion)). The accent marks
+only where the Operator is (the ring in the tree, the pressed room, the
 selected tab, the focus) and the one primary action of a panel. Ctrl+Shift+J
 goes to the next waiting agent from anywhere, and the core's notifications cover
 the window when it is closed or not in focus. The notification of a result asks
@@ -1455,12 +1453,11 @@ The mark stands wherever a list names a Project: the Agents tree, Switch
 Project, the Projects view, the Board and its chips, Search Everywhere, Recent,
 the checkout picker and the Project picker of the note box. It tells the
 Project's name on hover, and to a screen reader where the name does not stand
-beside it. The Overview's rows, the tree's session rows and the top bar have
-none, since one name already stands over them.
+beside it. The Overview's rows, the tree's session rows and the island
+have none, since one name already stands over them.
 
 The twelve colours are six hues, each in a middle and a deep tone, kept away
-from the hues of working, waiting and the current place and darker than all of
-them. They are not roles of a theme: a mark brings its own ground and ink, at
+from the hues of working and waiting and darker than both. They are not roles of a theme: a mark brings its own ground and ink, at
 least 5.4 to 1 in every theme, so it is the same sign in each and a theme of the
 Operator's own needs no word about it. Rejected: the colour alone, which twelve
 Projects exhaust and which some eyes do not tell apart.
@@ -1472,41 +1469,129 @@ row, and Esc closes the list and leaves the box.
 
 ## The look
 
-booster is a tosak application with its own theme: it takes the role names
-of the tosak design system (`tosak-net/packages/design`) and gives them dark
-values. The ground keeps tosak's studio hue (250); the accent is tosak's
-magenta (354), lifted for a dark ground. The interface is set in Rethink Sans
-and code in JetBrains Mono. The window is dark only.
+The window is **the island**: one pane of glass, a dark sheet in it for what is
+read, and a black pill at the top that says where the window is and becomes
+what it has to ask. The Operator chose it from three directions and then saw it
+in six colour schemes (2026-12-22). The mockup
+[`design/mockup/whole-ui.html`](../design/mockup/whole-ui.html) is the reference
+for its measures, its colours and its motion, and
+[plan.md](plan.md#11-the-island) says how far the build is. The look is
+booster's own and takes nothing from the Operator's home page, so the tosak
+theme of decision 29, with its magenta and its one dark ground, ends with it.
 
-| Token | Meaning |
+What leads somewhere lies on the **glass**: the Agents tree and the other views
+at the left, Activity and its neighbours at the right, and the buttons of them
+all. What is read for long lies in the **well**, the sheet in the middle, which
+is solid, so no desktop picture ever stands behind a line of code. There is no
+title bar, no top bar and no status bar. What these said went to where it is
+looked for: the place to the island, the cursor and the language server to the
+foot of the code, and the account's limits to two rings at the foot of the left
+side, whose tip has the numbers. A fault that lasts, such as notifications that
+the system holds back, is a button beside the rings for as long as it lasts.
+
+**The island** at rest names the place and the session on the screen, with its
+state, and holds the switch between the agent and the code. An agent's question
+opens it, with the answer one click away. The search, a new note and a new
+session open in it too, and a word that work is done passes through it; then it
+is the pill again. An amber bead beside it counts the agents that wait, and a
+click goes to the next one. Amber means only that.
+
+The tree unfolds into the **map**: each Agent with its sessions and the threads
+between the Agents, all at once on the glass of the whole window. A click on one
+goes to it, and the map folds back into the tree.
+
+### The themes
+
+Six themes ship. **Deep water** is the standard one, blue with a green-blue
+light. **Agent light** takes the colour of the Agent on the screen, so the place
+is known before a word is read; the Board, the Overview and the map belong to no
+Agent, and there it has no hue. **Smoke** has no colour of its own, **Plum** is
+violet and **Ember** warm. **Frost** is light glass for a bright room, in which
+the pages of the well are light too, while the terminal, the code and the island
+stay dark in every theme. The six took the place of tosak Dark, Dusk and
+Contrast; a settings file or a theme that names one of those gets Deep water.
+
+A theme is a file with the colours of two grounds, since a word needs another
+ink on light glass than in a dark well:
+
+| Part | Meaning |
 |---|---|
-| `paper-deep` | the agents' room and the Overview, one step darker than the code room, so the room shows at the edge of the eye |
-| `paper` to `paper-4` | the code room, then raised surfaces, hover and the selected row |
-| `ink`, `ink-2`, `muted`, `faint` | text, from the main line to hints |
-| `rule`, `rule-strong` | dividers; `edge` is the 3:1 edge of a field |
-| `accent` | the current place, the focus, a primary action |
-| `working`, `waiting`, `idle` | the agent states |
-| `unsaved` | the dot on a file tab whose edits are not saved yet, a violet that no other mark uses |
-| `ok`, `stop` | done and added lines; a fault and removed lines |
-| `git-modified`, `git-added`, `git-untracked` | files in the tree and the changes |
-| `diff-add`, `diff-del` and their `-word` and `-edge` forms | the review's light line band, the ground of the changed words and the bar by the code |
-| `syn-*` | code |
+| `colors` | the well, the popups and the island: `paper-deep` is the well, `paper` to `paper-4` rise from the code's ground over a popup and a hover to the selected row; then `ink` to `faint`, the rules, `edge` as the 3:1 edge of a field, the states, and git's and the review's marks |
+| `glass` | what lies on the glass: `tint` and the two lights `light-a` and `light-b` give it its colour; then its own inks, hover, chosen row, lines, accent and states |
+| `agent` | what of `glass` changes while an Agent is on the screen, each colour turned by the Agent's hue; only Agent light has it |
+| `ground` | `dark` or `light`: how bright the desktop behind the glass is held |
+| `terminal`, `syntax` | the terminal's 16 colours, which follow the roles unless named, and the editor's |
 
-The colours come from a **theme**: booster's own theme file of the roles
-above, each keeping its meaning in every theme (amber is waiting, the cool hue
-is working), with the terminal's 16 colours and the editor's syntax colours,
-which follow the roles unless the file names them. Three dark presets ship:
-tosak Dark, the values here; tosak Dusk, a warm ground (hue 60) with a rosier
-accent; and tosak Contrast, a deeper ground with brighter text and states. A
-theme of the Operator's own is a file in `~/.config/booster/themes`, which
-Settings makes from the current theme, and an edit shows at once. A light
-preset waits for a design pass of its own, and VS Code themes are not read,
-since their colours have no map to booster's roles.
+In every theme amber is waiting and the cool blue is working, `accent` is the
+current place, the focus and a primary action, and `unsaved` is a violet that no
+other mark uses. A theme of the Operator's own is a file in
+`~/.config/booster/themes`, which Settings makes from the current theme, and an
+edit shows at once. VS Code themes are not read, since their colours have no map
+to booster's roles.
 
-The scale is dense and fixed for a desktop tool: rows 28 px, tabs 36 px, the
-top bar 44 px, a side 300 px, and Ask about code 280 px. Rows below the 32 px
-that touch screens need are waived on purpose: booster runs with keys and a
-mouse at JetBrains' density.
+The interface is set in Inter on Linux and in the system's face on macOS, code
+in JetBrains Mono. The scale is dense and fixed for a desktop tool: rows 28 px,
+tabs 36 px, the strip with the island 54 px, a side 300 px, and Ask about code
+280 px. Rows below the 32 px that touch screens need are waived on purpose:
+booster runs with keys and a mouse at JetBrains' density.
+
+### The glass
+
+The glass is the desktop seen through the window, blurred, under the theme's
+tint, a soft light from two corners and a fine grain. The Operator wants it on
+every system, and each has its own way there.
+
+On macOS the window lies on the system's own material, so other windows shine
+through as well. A page that can be seen through needs a switch that WebKit does
+not document, which is no loss to an app outside Apple's store (decision 44).
+
+GNOME gives no program what lies behind it, so on Linux booster makes the glass
+from the desktop picture. It reads the picture that the desktop's settings name,
+blurs it once, and holds its lightness within a band. The band is what keeps the
+quietest text of every theme at 4.5:1 or more over any picture, black or white,
+and a test holds the themes to that. The page draws the result where the desktop
+has the picture, on each monitor, and moves it as the window moves. Only the
+picture shows, never another window. Under Wayland no program is told where its
+window is, so there the glass stands still. Where booster can read no picture,
+the tint lies on a plain ground.
+
+On the laptop that this was built for (AMD graphics, 144 Hz, GNOME on X11) the
+glass costs nothing at rest, since nothing is drawn without a change. The
+picture costs nothing that can be measured either; the see-through window does.
+With ten changes a second in the terminal all programs that take part need 10 %
+of one core, where the solid window needed 6 %. The picture has to be a layer of
+its own for the graphics card: a window in motion then takes a quarter of a
+core, and a whole one without. A live blur (`backdrop-filter`) was measured with
+a renderer on the CPU and rejected, since it cost more than the picture and drew
+less often.
+
+The window on Linux has no frame of the system, and is still a window like any
+other. It is given an empty title bar, so GTK goes on drawing its shadow and
+holding its edges for the resize, and half-screen tiles, the maximised window
+and the menu of the title bar work as before. The page draws the round corners,
+which become square where the window fills the screen or a half of it, and the
+window's buttons, those that the desktop's settings name.
+
+### The motion
+
+Motion says what came from where. Light runs down the tree's line to a worker
+that starts and up from one that is done; a question sends its light from its
+row to the island, which then opens; the plate of the chosen row stretches and
+glides to the next one; a thin rim of light lies round what hears the keys. All
+of it is one movement that ends. Only the mark of a working session moves
+without end. WebKitGTK draws the whole window for each change of the smallest
+dot, so the mark breathes in small steps, rests between two breaths, and all
+marks keep one clock: ten that each kept their own had the window drawn 19
+times a second, and on one clock it is 7. With reduced motion set in the system,
+things change place with no movement.
+
+### What was rejected
+
+- **One line**, a flat and dense window in which one line of light joined the
+  tree, the session and the feed. Some of its motion lives on in the island.
+- **The working model**, sessions as blocks on their Agent's slab. It drew on
+  the Operator's home page.
+- **Solid colour in the place of glass on Linux.**
 
 ## Settings and plugins
 
@@ -1606,8 +1691,8 @@ Every place has a loading, an empty and a "core lost" state besides its full
 one. Loading draws grey bars in the shape of the content. An empty place says
 what will fill it and how ("Ctrl+Shift+N writes one from anywhere"). When the
 core does not answer, a banner over the main area says so, counts down to the
-window's next start of the core with a Try now button, and the status bar
-shows Core lost; the sessions come back when the core does.
+window's next start of the core with a Try now button, and the island
+says Core lost; the sessions come back when the core does.
 
 A part of the window that fails to draw (a view, the main area, a bar, a
 dialog, or the whole window) shows in its place what
