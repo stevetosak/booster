@@ -141,6 +141,49 @@ func TestTheNextCoreBringsAnEndedSessionBack(t *testing.T) {
 	}
 }
 
+func TestTheLastChangeComesAfterTheEndIsKept(t *testing.T) {
+	t.Parallel()
+	for name, ends := range map[string]func(*rig, string){
+		"while it runs":           func(*rig, string) {},
+		"after its program ended": func(r *rig, id string) { r.types(id, ctrlC); r.stops(id) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var mu sync.Mutex
+			var told []string
+			tell := func(what string) {
+				mu.Lock()
+				defer mu.Unlock()
+				told = append(told, what)
+			}
+			r := newRig(t)
+			r.h.Shutdown()
+			end := r.opts.OnEnd
+			r.opts.OnEnd = func(info session.Info, closed bool) { tell("end"); end(info, closed) }
+			r.opts.OnChange = func() { tell("change") }
+			r.h = New(r.opts)
+			t.Cleanup(r.h.Shutdown)
+			was := r.talksAs(kalfa.RoleWorker)
+			ends(r, was.ID)
+			if err := r.h.Close(was.ID); err != nil {
+				t.Fatal(err)
+			}
+			r.leaves(was.ID)
+			for until := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
+				mu.Lock()
+				last := told[len(told)-1]
+				mu.Unlock()
+				if last == "change" {
+					return
+				}
+				if time.Now().After(until) {
+					t.Fatalf("the last word is %q of %v", last, told)
+				}
+			}
+		})
+	}
+}
+
 func TestAnEndedSessionIsClosed(t *testing.T) {
 	t.Parallel()
 	work := &session.Finish{Task: "cart", Text: "cart merged"}
@@ -176,7 +219,7 @@ func TestAnEndedSessionIsClosed(t *testing.T) {
 	}
 }
 
-func TestAnEndBeforeACloseThatWaitsIsThatClose(t *testing.T) {
+func TestASessionWithACloseThatWaitsKeepsNoPlace(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	was := r.talksAs(kalfa.RoleWorker)
@@ -185,7 +228,7 @@ func TestAnEndBeforeACloseThatWaitsIsThatClose(t *testing.T) {
 		t.Fatalf("the close: %+v, %v", d, err)
 	}
 	r.types(was.ID, ctrlC)
-	if got := r.leaves(was.ID); got.Finished == nil {
+	if got := r.leaves(was.ID); got.Stopped != nil || got.Finished != nil {
 		t.Errorf("it left as %+v", got)
 	}
 }

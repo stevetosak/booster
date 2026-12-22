@@ -374,9 +374,9 @@ func (h *Host) dismiss(s *ptySession) error {
 		return nil
 	}
 	s.release()
-	h.opts.OnChange()
 	h.save()
 	h.opts.OnEnd(info, true)
+	h.opts.OnChange()
 	return nil
 }
 

@@ -21,7 +21,6 @@ func (h *Host) keepsPlace(s *ptySession, exitErr error) bool {
 		return true
 	}
 	if next, waits := s.delivery.first(); waits && next.close {
-		s.finished.Store(next.finished)
 		return false
 	}
 	info := s.snapshotInfo()

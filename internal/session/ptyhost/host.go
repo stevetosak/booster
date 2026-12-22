@@ -338,7 +338,6 @@ func (h *Host) ended(s *ptySession, exitErr error) {
 	if h.cameBack(s, exitErr) || h.keepsPlace(s, exitErr) {
 		return
 	}
-	info.Finished = s.finished.Load() // also of a close that waited in it
 	h.mu.Lock()
 	if h.sessions[info.ID] == s {
 		delete(h.sessions, info.ID)
@@ -350,7 +349,7 @@ func (h *Host) ended(s *ptySession, exitErr error) {
 	}
 	stopping := h.stopping
 	h.mu.Unlock()
-	h.opts.OnChange()
+	defer h.opts.OnChange() // a look at the list also finds what OnEnd keeps
 	h.save()
 	if stopping {
 		return // the next core has the prompts that wait
