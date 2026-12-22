@@ -64,8 +64,8 @@ export type Dialog =
   /** The sessions that wrote in the checkout, under the button that names the one whose files have numbers. */
   | { kind: "writers"; x: number; y: number };
 
-/** What the main area shows: the Board of cards, the Overview of every Project, the selected group's sessions, or Settings. */
-export type View = "sessions" | "board" | "overview" | "settings";
+/** What the main area shows: the Board of cards, the Overview of every Project, the selected group's sessions, Settings, or the first setup. */
+export type View = "sessions" | "board" | "overview" | "settings" | "setup";
 
 /** A Project's two rooms: its agents' sessions, and the code of a checkout. */
 export type Room = "agents" | "code";
@@ -128,6 +128,8 @@ export type Action =
   | { type: "board"; change: BoardChange }
   /** Opens Settings, at a setting when one is given, or goes back to the view it opened over. */
   | { type: "settings"; open?: boolean; setting?: string }
+  /** Opens the first setup, or goes from it to the Board. With first the window opens it by itself, which it does only while the Operator went nowhere yet. */
+  | { type: "setup"; open: boolean; first?: boolean }
   /** Goes to a room of the Project; without room, to the other one. */
   | { type: "room"; room?: Room }
   /** Shows a Project's code room: with a session, at that session's checkout; with dir, at that checkout; else as it was. With pick, the room switch goes back to the session on the screen before. */
@@ -198,8 +200,9 @@ export function roomOf(ui: UI): Room | null {
   return currentGroup(ui)?.project ? ui.room : "agents";
 }
 
-/** The place whose open views the window shows: the Board, the Overview, Settings, or the room on the screen. */
+/** The place whose open views the window shows: the Board, the Overview, Settings, or the room on the screen. The setup has those of Settings, since an older booster refuses a settings file that names another place. */
 export function viewPlace(ui: UI): Place {
+  if (ui.view === "setup") return "settings";
   return ui.view === "sessions" ? roomOf(ui)! : ui.view;
 }
 
@@ -242,13 +245,14 @@ export function codePlace(ui: UI): ProjectPlace | null {
 /** What Esc does outside a terminal and a field: it leaves the past sessions by a step, or the transcript, else it goes back to the Agent's main session. Null where the room has neither. */
 export function escapeOf(ui: UI): Action | null {
   if (ui.past) return { type: "leavePast" };
+  if (ui.view === "setup") return { type: "setup", open: false };
   if (roomOf(ui) !== "agents") return null;
   if (ui.transcript) return { type: "transcript", at: null };
   return ui.main ? { type: "session", id: ui.main } : null;
 }
 
 /** The actions that go to a place, which the past sessions then cover no more; a session does it once it shows. */
-const toPlace: readonly Action["type"][] = ["group", "view", "card", "settings", "room", "code"];
+const toPlace: readonly Action["type"][] = ["group", "view", "card", "settings", "setup", "room", "code"];
 
 export function reduce(ui: UI, a: Action): UI {
   const went = change(ui, a);
@@ -299,6 +303,11 @@ function change(ui: UI, a: Action): UI {
         return { ...ui, view: "settings", back, setting: a.setting ? { key: a.setting } : null, search: false, dialog: null };
       }
       return here ? { ...ui, view: ui.back, setting: null, dialog: null } : ui;
+    }
+    case "setup": {
+      if (!a.open) return ui.view === "setup" ? { ...ui, view: "board", dialog: null } : ui;
+      if (a.first && (ui.view !== "board" || ui.past || ui.dialog || ui.wanted)) return ui;
+      return { ...ui, view: "setup", search: false, dialog: null };
     }
     case "room": {
       if (roomOf(ui) === null || !currentGroup(ui)?.project) return ui;

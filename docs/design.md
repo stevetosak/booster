@@ -108,6 +108,19 @@ anything changes (add the repository, make a repository, make the folder and a
 repository, or open the Project the folder is in, or why it cannot be one).
 The new Project opens with New session.
 
+**The setup** is the first place on a machine with no Projects, where the Board
+would lead nowhere: one page with the steps to a first session, each with what it
+gives, its real state and its controls. The step to do now has the one button that
+stands out; a done one keeps its controls, a skipped one folds, and one that does not
+apply is not there. The other places, Search Everywhere and the popups work as
+ever over it, and a popup that it opened leads back to it. It has the open views of
+Settings, since an older booster refuses a settings file that names a place it does
+not know. A tool that is missing has a command to copy and a shell one button away,
+and turns to found while the page is open. Rejected: a wizard, which hides what comes
+and holds the user at one step; hints in each empty place, which show no way through;
+ticks that are stored, which stay after the thing is gone; and an install by booster,
+which would run a script of others in the user's name.
+
 **Import Projects** is the way for several at once: a folder, the repositories
 that lie in it, a tick for each one that is wanted, and one yes. Nothing is ticked
 at first. With no Projects the empty room leads there, to Add a Project and to the

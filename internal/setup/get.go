@@ -2,6 +2,7 @@ package setup
 
 import (
 	"os/exec"
+	"path/filepath"
 	"runtime"
 )
 
@@ -58,4 +59,22 @@ func getOn(system, id string, has func(program string) bool) *Get {
 		}
 	}
 	return get
+}
+
+// addsLocalBin is the command that puts ~/.local/bin on the PATH of a login shell;
+// "" for a shell whose start-up file booster does not know.
+func addsLocalBin(system, shell string) string {
+	const line = `echo 'export PATH="$HOME/.local/bin:$PATH"' >> `
+	switch filepath.Base(shell) {
+	case "zsh":
+		return line + "~/.zshrc"
+	case "bash":
+		if system == "darwin" {
+			return line + "~/.bash_profile"
+		}
+		return line + "~/.bashrc"
+	case "fish":
+		return "fish_add_path ~/.local/bin"
+	}
+	return ""
 }

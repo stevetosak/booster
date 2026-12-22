@@ -24,6 +24,9 @@ type Tool struct {
 	Version string `json:"version,omitempty"`
 	// Fault says why a program that is there does not run.
 	Fault string `json:"fault,omitempty"`
+	// OffPath says that the program is in ~/.local/bin, where installers put it,
+	// and that the PATH does not have that folder. Get then adds it.
+	OffPath bool `json:"offPath,omitempty"`
 	// Needed says that no agent session can start without it.
 	Needed bool `json:"needed"`
 	Get    *Get `json:"get,omitempty"`
@@ -109,6 +112,9 @@ func (t *Tools) look(ctx context.Context) []Tool {
 func (t *Tools) tool(ctx context.Context, id string) Tool {
 	missing := Tool{ID: id, Get: t.getOf(id)}
 	path, err := exec.LookPath(id)
+	if err != nil && t.isOffPath(id) {
+		return Tool{ID: id, OffPath: true, Get: &Get{Command: addsLocalBin(runtime.GOOS, shellenv.Get(t.environ, "SHELL")), URL: pages[id]}}
+	}
 	if err != nil || isAppleStub(path) {
 		return missing
 	}
@@ -118,6 +124,15 @@ func (t *Tools) tool(ctx context.Context, id string) Tool {
 		return missing
 	}
 	return Tool{ID: id, Found: true, Version: version}
+}
+
+func (t *Tools) isOffPath(id string) bool {
+	home := shellenv.Get(t.environ, "HOME")
+	if home == "" {
+		return false
+	}
+	_, err := exec.LookPath(filepath.Join(home, ".local", "bin", id))
+	return err == nil
 }
 
 // isAppleStub tells the git that macOS ships from a real one: without the command

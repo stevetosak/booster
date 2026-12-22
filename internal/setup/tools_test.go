@@ -119,3 +119,36 @@ func TestHowAToolComesToASystem(t *testing.T) {
 		}
 	}
 }
+
+func TestAToolThatThePathDoesNotReach(t *testing.T) {
+	home := t.TempDir()
+	local := filepath.Join(home, ".local", "bin")
+	if err := os.MkdirAll(local, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	program(t, local, "claude", "echo 2.1.354")
+	t.Setenv("PATH", t.TempDir())
+	tools := NewTools([]string{"HOME=" + home, "SHELL=/bin/zsh"}, nil)
+	claude := byID(t, tools.Look(context.Background(), false), toolClaude)
+	if claude.Found || !claude.OffPath || !claude.Needed || !strings.HasSuffix(claude.Get.Command, ">> ~/.zshrc") {
+		t.Fatalf("in a folder that is not on the PATH: %+v", claude)
+	}
+	t.Setenv("PATH", local)
+	if claude = byID(t, tools.Look(context.Background(), false), toolClaude); !claude.Found || claude.OffPath {
+		t.Errorf("once it is: %+v", claude)
+	}
+}
+
+func TestTheStartUpFileFollowsTheShell(t *testing.T) {
+	for _, c := range []struct{ system, shell, want string }{
+		{"darwin", "/bin/zsh", "~/.zshrc"},
+		{"darwin", "/bin/bash", "~/.bash_profile"},
+		{"linux", "/usr/bin/bash", "~/.bashrc"},
+		{"linux", "/usr/bin/fish", "~/.local/bin"},
+		{"linux", "/usr/bin/nu", ""},
+	} {
+		if got := addsLocalBin(c.system, c.shell); !strings.HasSuffix(got, c.want) || c.want == "" && got != "" {
+			t.Errorf("%s on %s: %q, want it to end with %q", c.shell, c.system, got, c.want)
+		}
+	}
+}

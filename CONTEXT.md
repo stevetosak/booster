@@ -22,6 +22,10 @@ _Avoid_: badge, avatar, icon, tag
 A repository that a kalfa Agent owns and that no Project on this machine has, which booster proposes to add or to clone. The Operator takes it or puts it away; booster never takes one by itself.
 _Avoid_: missing Project (no Project was lost), suggestion, import (which adds what a folder holds)
 
+**Setup**:
+The page that leads a new Operator to their first Agent session: the tools, the Projects, the Offers and a session, each a step with its real state. A step can be skipped, and the whole can be put away; both hold on this machine only.
+_Avoid_: onboarding, wizard, first run, install (booster installs no tool)
+
 **Folders**:
 The place in booster of the sessions that no kalfa Agent owns, most of them in a folder of no Project; a new session there asks for its folder.
 _Avoid_: Elsewhere (its old name), other, home, default project

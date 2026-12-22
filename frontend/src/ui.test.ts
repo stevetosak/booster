@@ -493,3 +493,31 @@ describe("a transcript", () => {
     expect(shows(run(start("a@p"), hit("gone")))).toBeNull();
   });
 });
+
+describe("the first setup", () => {
+  const opens: Action = { type: "setup", open: true, first: true };
+  const feedOf: Action = { type: "feed", feed: { projects: [], sessions: [session("a")] } };
+
+  test("opens by itself over the Board only, and not once the Operator went somewhere", () => {
+    const board = run(initial("", ""), feedOf);
+    expect(run(board, opens).view).toBe("setup");
+    expect(run(board, { type: "view", view: "overview" }, opens).view).toBe("overview");
+    expect(run(board, { type: "session", id: "a" }, opens).view).toBe("sessions");
+    expect(run(board, { type: "dialog", dialog: { kind: "note" } }, opens).view).toBe("board");
+    expect(run(initial("", "later"), feedOf, opens).view).toBe("sessions");
+  });
+
+  test("opens over any place when it is asked for, and Esc leads to the Board", () => {
+    const ui = run(start("a@p"), { type: "setup", open: true });
+    expect(ui.view).toBe("setup");
+    expect(viewPlace(ui)).toBe("settings");
+    expect(shownSession(ui)).toBeNull();
+    expect(run(ui, escapeOf(ui)!).view).toBe("board");
+    expect(run(ui, { type: "session", id: "a" }).view).toBe("sessions");
+  });
+
+  test("Settings goes back to it", () => {
+    const ui = run(start("a@p"), { type: "setup", open: true }, { type: "settings" });
+    expect(run(ui, { type: "settings" }).view).toBe("setup");
+  });
+});
