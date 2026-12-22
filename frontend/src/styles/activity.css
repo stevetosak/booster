@@ -1,5 +1,5 @@
 /* The Activity feed: the chips, then a line per event: its time, its mark, what happened. */
-.activity-tool .narrow-by { display: flex; flex-wrap: wrap; gap: var(--space-3xs); flex: none; padding: 0 var(--space-xs) var(--space-2xs); }
+.activity-tool .narrow-by { display: flex; flex-wrap: wrap; gap: var(--space-3xs); flex: none; padding: 0 var(--pad-view) var(--space-2xs); }
 .activity-tool .narrow-by button { height: 24px; padding-inline: var(--space-xs); border-radius: var(--radius-ctl); color: var(--color-muted); font-size: var(--text-xs); }
 .activity-tool .narrow-by button:hover { color: var(--color-ink); background: var(--color-paper-3); }
 .activity-tool .narrow-by button[aria-pressed="true"] { color: var(--color-ink); background: var(--color-paper-4); }

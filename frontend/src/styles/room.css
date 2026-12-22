@@ -1,5 +1,5 @@
 /* The agents' room: the bar over the terminal says where its session runs and leads back to the main one. */
-.session-bar { display: flex; align-items: center; gap: var(--space-sm); flex: none; min-width: 0; height: 40px; padding-inline: 18px var(--space-xs); color: var(--color-muted); font-size: var(--text-xs); white-space: nowrap; }
+.session-bar { display: flex; align-items: center; gap: var(--space-sm); flex: none; min-width: 0; height: 40px; padding-inline: var(--at-text) var(--space-xs); color: var(--color-muted); font-size: var(--text-xs); white-space: nowrap; }
 .session-bar:has(.back) { padding-left: var(--space-xs); }
 .session-bar .branch { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; color: var(--color-ink-2); }
 .session-bar .branch svg { width: 13px; height: 13px; color: var(--color-muted); }
@@ -54,7 +54,7 @@
 
 /* The terminals live here; each one fills it with a margin of the room's ground. */
 .stage { flex: 1; min-height: 0; position: relative; background: var(--color-paper-deep); }
-.stage .term { position: absolute; inset: 0 var(--space-xs) var(--space-xs) 18px; }
+.stage .term { position: absolute; inset: 0 var(--space-xs) var(--space-xs) var(--at-text); }
 
 .stage.ended .term { opacity: 0.45; }
 /* The terminals' scroll bar is thin; xterm.js draws it as wide as the room it keeps. */

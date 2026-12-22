@@ -4,7 +4,7 @@
   --wails-draggable: drag;
 }
 .window-strip button { --wails-draggable: no-drag; }
-.window-strip > .start { display: flex; align-items: center; gap: var(--space-sm); padding-left: 19px; color: var(--color-ink); }
+.window-strip > .start { display: flex; align-items: center; gap: var(--space-sm); padding-left: calc(var(--at-text) - 2px); color: var(--color-ink); } /* the mark stands 2 px in from its own edge */
 .window-strip > .end { display: flex; align-items: center; justify-content: flex-end; gap: 2px; padding: 0 var(--space-sm) 0 56px; color: var(--color-ink); } /* the bead has its place before the buttons */
 .window-strip .gap { width: 1px; height: 18px; margin-inline: 6px; background: var(--color-rule); }
 

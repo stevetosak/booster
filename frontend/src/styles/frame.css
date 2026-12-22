@@ -64,11 +64,11 @@
 
 /* A view: the shared header with its title, its own buttons, Move and Fold; then its body. */
 .slot-view { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
-.slot-view > header { display: flex; align-items: center; gap: var(--space-2xs); height: var(--h-tabs); padding-inline: 19px var(--space-xs); flex: none; }
+.slot-view > header { display: flex; align-items: center; gap: var(--space-2xs); height: var(--h-tabs); padding-inline: var(--at-text) var(--space-xs); flex: none; }
 .slot-view > header h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); }
 .slot-view > header h2 .of { margin-left: var(--space-2xs); color: var(--color-muted); font-weight: 400; }
 .slot-view > header .acts { margin-left: auto; display: flex; align-items: center; gap: var(--space-3xs); flex: none; }
-.slot-view .scroll { overflow-y: auto; min-height: 0; flex: 1; padding: 0 var(--space-xs) var(--space-sm); }
+.slot-view .scroll { overflow-y: auto; min-height: 0; flex: 1; padding: 0 var(--pad-view) var(--space-sm); }
 
 .row {
   display: flex; align-items: center; gap: var(--space-xs); width: 100%; min-height: var(--h-row);

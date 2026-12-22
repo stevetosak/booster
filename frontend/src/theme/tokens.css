@@ -104,6 +104,8 @@
   --h-row: 28px;
   --w-folded: 54px;
   --gap-well: 10px;
+  --pad-view: 10px; /* from a view's edge to its rows */
+  --at-text: 18px; /* where the text of a view begins: a row adds its own 8 px */
 
   --radius-window: 26px;
   --radius-well: 18px;

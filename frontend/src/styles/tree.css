@@ -3,14 +3,14 @@
    16 px right. Type: the Agent's name 15 px, sessions 13 px, headings and the foot 12 px.
    The heights stand here once, since the spine, the ring and the arrow are placed by them. */
 .agents-tool > .scroll { padding-inline: 0; }
-.atree .rail { padding-inline: var(--space-xs); }
+.atree .rail { padding-inline: var(--pad-view); }
 .atree .ag-groups {
   --line: var(--color-rule-strong);
   --h-session: 24px; /* a session's row; nothing that takes a click is lower than 22 px */
   --h-name: 22px; --h-main: 20px; --pad: 2px; /* the header: the Agent's name, its main session, and the room over and under them */
   --main-at: calc(var(--pad) + var(--h-name) + var(--h-main) / 2); /* the middle of the main session's mark */
   --join-at: 14px; /* the middle of a heading's text, where its branch leaves the spine */
-  margin-top: var(--space-sm); padding: 0 var(--space-xs) var(--space-md);
+  margin-top: var(--space-sm); padding: 0 var(--pad-view) var(--space-md);
 }
 /* Agents with no rows between them are a list; a group with rows stands apart, the most from what comes after its rows. */
 .atree .ag-group + .ag-group { margin-top: 4px; }
