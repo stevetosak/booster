@@ -55,11 +55,11 @@ The black pill at the top of the window. At rest it names the place and the sess
 _Avoid_: top bar (what it replaced), notch, toast, popup
 
 **Well**:
-The solid sheet in the middle of the window for what is read for long: the terminal, the code, or a page such as the Board. It is dark, but for the pages in a light theme.
+The sheet of smoked glass in the middle of the window for what is read for long: the terminal, the code, or a page such as the Board. It is darker than the Glass round it, but for the pages in a light theme.
 _Avoid_: stage, canvas, main area (its element in the code)
 
 **Glass**:
-The ground of the window round the Well, through which the desktop shows, blurred and in the theme's colour. On Linux booster makes it from the desktop picture.
+The ground of the window, through which what lies behind it shows, blurred and in the theme's colour. On Linux booster makes it from the desktop picture and, on X11, the windows behind.
 _Avoid_: blur, transparency, backdrop (the picture alone)
 
 **Request thread**:
