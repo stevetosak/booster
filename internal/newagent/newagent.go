@@ -73,6 +73,8 @@ const (
 	FieldRepository Field = "repository"
 )
 
+const reasonNoAnswer = "no-answer"
+
 type Refusal struct {
 	Field  Field  `json:"field"`
 	Reason string `json:"reason,omitempty"`

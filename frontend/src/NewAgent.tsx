@@ -8,7 +8,7 @@ import { startDir } from "./folders";
 import { keepFocus } from "./input";
 import { agentGives, agentName, agentNameForm, refusalText } from "./kalfa";
 import { isKey, keyOf } from "./keys";
-import { placeOf, shownOf, withRepository, withSwitch, type Typed, type Way } from "./newAgentPlace";
+import { placeOf, saidYesTo, shownOf, withRepository, withSwitch, type Typed, type Way } from "./newAgentPlace";
 import { Overlay, useSelectedInView } from "./popup";
 import { RepositoryField } from "./RepositoryField";
 import { useKalfa } from "./useKalfa";
@@ -59,13 +59,18 @@ export function NewAgent({ core, home, first, now, size, onAgent, onMade, onSetu
   const refused = current ? plan?.refused : undefined;
   const name = plan?.owned ? plan.name : (typed.name ?? plan?.name ?? "");
   const ready = current && !busy && !wrong && !!plan && !refused;
-  useLookAgain(!busy && (plan?.github?.can === false || (typed.way === "github" && refused?.field === "repository")), () => setLooks((n) => n + 1));
+  const isUnasked = !busy && (plan?.github?.can === false || refused?.reason === "no-answer");
+  const lookAgain = () => setLooks((n) => n + 1);
+  useOnReturn(isUnasked, lookAgain);
 
   const make = () => {
     if (!ready || !place) return;
     setBusy(true);
+    const said = saidYesTo(typed, plan);
+    setRest((t) => ({ ...t, github: said.github }));
+    const of = JSON.stringify([placeOf(said), looks]);
     core
-      .newAgent({ ...shownOf(place, plan), about, shown: plan.steps }, size())
+      .newAgent({ ...shownOf(placeOf(said)!, plan), about, shown: plan.steps }, size())
       .then(
         (out) => {
           if (out.agent) onAgent(out.agent);
@@ -160,12 +165,17 @@ export function NewAgent({ core, home, first, now, size, onAgent, onMade, onSetu
                   ))}
                 </ol>
               )}
-              {last?.why && !last.failed && !refused && <Fault>{short(last.why)}</Fault>}
+              {last?.why && !refused && !plan?.steps.some((s) => s.id === last.failed) && <Fault>{short(last.why)}</Fault>}
             </div>
           </div>
         </div>
       )}
       <div className="dialog-actions">
+        {isUnasked && (
+          <button type="button" className="btn" onClick={lookAgain}>
+            Look for GitHub again
+          </button>
+        )}
         {busy && running.stops ? (
           <button type="button" className="btn" onClick={() => void core.stopNewAgent().catch(() => {})}>
             Stop
@@ -225,7 +235,7 @@ function useRunning(core: Pick<Core, "newAgentRunning">, busy: boolean): NewAgen
   return running;
 }
 
-function useLookAgain(on: boolean, look: () => void) {
+function useOnReturn(on: boolean, look: () => void) {
   const latest = useRef(look);
   latest.current = look;
   useEffect(() => {

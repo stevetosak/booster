@@ -130,11 +130,23 @@ await run(async () => {
   await planned("for local/shoal");
   isTrue("without a login it goes on without GitHub, and says how to log in", (await isOn()) === "false" && (await has("gh auth login")) && !(await evaluate(`document.querySelector("${dialog} .primary").disabled`)));
   await shot("9-no-login");
+  isTrue("there is a button to look again", await has("Look for GitHub again"));
   mood("gh", "");
   await evaluate(`window.dispatchEvent(new Event("focus"))`);
   await planned("for github.com/sailor/shoal");
   isTrue("back in the window after the login, GitHub is on", (await isOn()) === "true");
-  await key("Escape");
+  mood("ssh", "cut");
+  await click("Make the Agent");
+  await until("the network that went away", says("turn the switch off to go on without GitHub", dialog), 30_000);
+  await shot("10-network-gone");
+  isTrue("the yes is held, and no Agent is made without its push", (await evaluate(`document.querySelector("${dialog} .primary").disabled`)) && (await isOn()) === "true" && !agentsNow().join().includes("shoal"));
+  mood("gh", "");
+  mood("ssh", "");
+  await click("Look for GitHub again");
+  await planned("Pushes the branch main to it: its one commit");
+  await click("Make the Agent");
+  await onScreen("shoal");
+  isTrue("with the network back, the push comes before the Agent", hub("shoal", "rev-list", "--count", "main") === "1" && agentsNow().includes("shoal github.com/sailor/shoal"));
 
   isTrue("the ways to stop and to list are 403 on the Unix socket", (await onSocket("DELETE", "/api/agents/making")) === 403 && (await onSocket("GET", "/api/github/repositories")) === 403);
 });

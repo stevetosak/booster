@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import type { NewAgentPlan } from "./core";
 import { GitHubLine, NewAgent, yesOf } from "./NewAgent";
-import { placeOf, repositoryRows, shownOf, withRepository, withSwitch, type Typed } from "./newAgentPlace";
+import { placeOf, repositoryRows, saidYesTo, shownOf, withRepository, withSwitch, type Typed } from "./newAgentPlace";
 
 const nothing = () => {};
 const never = () => new Promise<never>(nothing);
@@ -51,6 +51,8 @@ test("the yes sends the switch that the plan showed", () => {
   expect(shownOf(place, plan).github).toBe("off");
   expect(shownOf(place, { ...plan, github: { on: true, can: true, fixed: false, name: "pier" } }).github).toBe("on");
   expect(shownOf(place, { ...plan, github: undefined }).github).toBe("");
+  expect(placeOf(saidYesTo(typed(), { ...plan, github: { on: true, can: true, fixed: false, name: "pier" } }))?.github).toBe("on");
+  expect(placeOf(saidYesTo(typed(), plan))?.github).toBe("");
 });
 
 test("the line of GitHub names the owner, and without gh it says why and how to get it", () => {

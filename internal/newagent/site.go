@@ -117,6 +117,10 @@ func (s *site) refuse(says string) { s.refuseAt(FieldFolder, says) }
 
 func (s *site) refuseAt(field Field, says string) { s.refused = &Refusal{Field: field, Says: says} }
 
+func (s *site) refuseUnasked(says string) {
+	s.refused = &Refusal{Field: FieldRepository, Reason: reasonNoAnswer, Says: says}
+}
+
 func (s *site) isRefused(field Field) bool { return s.refused != nil && s.refused.Field == field }
 
 func (s *site) isRepository() bool { return s.way == project.WayAdd || s.way == project.WayOpen }

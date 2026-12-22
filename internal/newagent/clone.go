@@ -42,7 +42,11 @@ func (s *site) lookAtClone(ctx context.Context, fresh bool) error {
 	repository, err := s.github.Repository(ctx, nearest(plan.Dir), owner, name, fresh)
 	if err != nil {
 		s.dir = plan.Dir
-		s.refuseAt(FieldRepository, howToGet(err, fmt.Sprintf("%s/%s", owner, name)))
+		if says := howToGet(err, owner+"/"+name); errors.Is(err, github.ErrNotFound) {
+			s.refuseAt(FieldRepository, says)
+		} else {
+			s.refuseUnasked(says)
+		}
 		return nil
 	}
 	if key := repository.Key(); key != plan.Key {

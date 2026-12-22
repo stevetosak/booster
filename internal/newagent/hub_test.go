@@ -34,7 +34,9 @@ func newHub(t *testing.T, registry string) *harbour {
 
 func (h *harbour) mood(of, mood string) { write(h.t, filepath.Join(h.bin, of+"-mood"), mood) }
 
-func (h *harbour) onHub(name string) string { return filepath.Join(h.bin, "hub", name+".git") }
+func (h *harbour) onHub(name string) string {
+	return filepath.Join(h.bin, "hub", strings.ToLower(name)+".git")
+}
 
 func (h *harbour) repo(dir string) string {
 	h.t.Helper()
@@ -188,7 +190,7 @@ func TestWithoutGitHubTheAgentIsLocal(t *testing.T) {
 		{"", SwitchOff, true, ""},
 		{"loggedout", SwitchDefault, false, "gh has no login for this folder. Log in there with: gh auth login"},
 		{"offline", SwitchDefault, false, "error connecting to api.github.com"},
-		{"missing", SwitchOn, false, "is not on this machine. Install it"},
+		{"missing", SwitchDefault, false, "is not on this machine. Install it"},
 	} {
 		t.Run(c.mood+string(c.wanted), func(t *testing.T) {
 			h := newHub(t, "")
@@ -272,6 +274,36 @@ func TestARepositoryThatGitHubRefuses(t *testing.T) {
 	out := h.yes(Wish{Dir: filepath.Join(h.root, "pier")})
 	if out.Failed != Remote || !strings.Contains(out.Why, "the quota of repositories is used up") || !slices.Equal(due(out.Plan), []StepID{Remote, Push, Agent, Session}) {
 		t.Fatalf("the outcome: %+v", out)
+	}
+}
+
+func TestGitHubThatGoesAwayAfterTheYesIsNotLeftOutSilently(t *testing.T) {
+	for _, c := range []struct {
+		of     string
+		failed StepID
+	}{{"gh", Remote}, {"ssh", Push}} {
+		t.Run(c.of, func(t *testing.T) {
+			h := newHub(t, "")
+			dir := filepath.Join(h.root, "pier")
+			shown := h.wish(Wish{Dir: dir}).Steps
+			h.mood(c.of, "cut")
+			w := Wish{Dir: dir, GitHub: SwitchOn, Shown: shown}
+			out, err := h.Make(context.Background(), w)
+			if err != nil || out.Failed != c.failed {
+				t.Fatalf("the outcome: %+v, %v", out, err)
+			}
+			if r := out.Plan.Refused; r == nil || r.Reason != reasonNoAnswer || !strings.Contains(r.Says, "error connecting") || !out.Plan.GitHub.On || !out.Plan.GitHub.Can {
+				t.Fatalf("the plan with no GitHub: %+v, %+v", r, out.Plan.GitHub)
+			}
+			if again := h.yes(w); again.Why == "" {
+				t.Errorf("a second yes with no GitHub: %+v", again)
+			}
+			h.mood("gh", "")
+			h.mood("ssh", "")
+			if out = h.yes(w); out.Why != "" || out.Agent.Agent.Store != "github.com/sailor/pier" || refs(t, h.onHub("sailor/pier")) != "refs/heads/trunk" {
+				t.Errorf("with GitHub back: %+v", out)
+			}
+		})
 	}
 }
 

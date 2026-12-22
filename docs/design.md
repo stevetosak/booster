@@ -195,7 +195,9 @@ kalfa's own words are there before anything is cloned. The clone is that of an
 The plan is read from the disk, and from GitHub, each time and is kept nowhere. A step
 that fails names its reason in the words of the program that stopped it, what was done
 stays, and a second try is a new plan with fewer steps. After a push that failed the
-repository on GitHub is there and empty, so the next try only pushes. booster deletes no
+repository on GitHub is there and empty, so the next try only pushes. When GitHub goes away
+after a yes that had it, the yes is held until GitHub answers or the person turns the switch
+off: an Agent that is made without its remote must be their choice. booster deletes no
 repository there. The core compares the steps that the window showed with those of now,
 and does nothing when they differ. For a folder that has no repository
 yet, kalfa's dry runs work in a throwaway repository with the folder's name and links to

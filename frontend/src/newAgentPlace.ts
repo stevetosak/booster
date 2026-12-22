@@ -30,6 +30,8 @@ export function placeOf(t: Typed): NewAgentPlace | null {
 export const withSwitch = (t: Typed, on: boolean): Typed => ({ ...t, github: { of: subjectOf(t), on } });
 export const withRepository = (t: Typed, name: string): Typed => ({ ...t, repository: { of: subjectOf(t), name } });
 
+export const saidYesTo = (t: Typed, plan: NewAgentPlan): Typed => (plan.github?.on ? withSwitch(t, true) : t);
+
 export function shownOf(place: NewAgentPlace, plan: NewAgentPlan): NewAgentPlace {
   return { ...place, github: plan.github ? (plan.github.on ? "on" : "off") : place.github };
 }

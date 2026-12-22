@@ -24,6 +24,8 @@ offline)
   ;;
 esac
 
+lower() { printf %s "$1" | tr '[:upper:]' '[:lower:]'; }
+at() { echo "$hub/$(lower "$1").git"; }
 text() {
   git -C "$1" cat-file -e "HEAD:$2" 2>/dev/null || { printf null; return; }
   printf '{"text":"'
@@ -31,7 +33,7 @@ text() {
   printf '"}'
 }
 repository() {
-  dir=$hub/$1/$2.git
+  dir=$(at "$1/$2")
   private=true empty=true branch=null
   [ -e "$dir/public" ] && private=false
   if git -C "$dir" rev-parse --quiet --verify HEAD >/dev/null 2>&1; then
@@ -54,10 +56,13 @@ missing() {
 case "$1 $2" in
 "config get") echo ssh ;;
 "repo create")
-  case "$(cat "$here/gh-mood" 2>/dev/null)" in nocreate) echo "GraphQL: the quota of repositories is used up (createRepository)" >&2; exit 1 ;; esac
+  case "$(cat "$here/gh-mood" 2>/dev/null)" in 
+  nocreate) echo "GraphQL: the quota of repositories is used up (createRepository)" >&2; exit 1 ;;
+  cut) echo offline >"$here/gh-mood"; echo "error connecting to api.github.com" >&2; exit 1 ;;
+  esac
   [ "$4" = --private ] || exit 2
-  [ -e "$hub/$3.git" ] && { echo "GraphQL: Name already exists on this account (createRepository)" >&2; exit 1; }
-  git init --quiet --bare --initial-branch trunk "$hub/$3.git"
+  [ -e "$(at "$3")" ] && { echo "GraphQL: Name already exists on this account (createRepository)" >&2; exit 1; }
+  git init --quiet --bare --initial-branch trunk "$(at "$3")"
   echo "https://github.com/$3"
   ;;
 "api graphql")
@@ -67,11 +72,11 @@ case "$1 $2" in
     printf '%s\n' "{\"data\":{\"viewer\":{\"repositories\":{\"nodes\":[$list]}}}}"
     ;;
   *viewer*)
-    [ -e "$hub/$login/$name.git" ] || missing "{\"viewer\":{\"login\":\"$login\",\"repository\":null}}" "$login/$name"
+    [ -e "$(at "$login/$name")" ] || missing "{\"viewer\":{\"login\":\"$login\",\"repository\":null}}" "$login/$name"
     printf '%s\n' "{\"data\":{\"viewer\":{\"login\":\"$login\",\"repository\":$(repository "$login" "$name")}}}"
     ;;
   *)
-    [ -e "$hub/$owner/$name.git" ] || missing '{"repository":null}' "$owner/$name"
+    [ -e "$(at "$owner/$name")" ] || missing '{"repository":null}' "$owner/$name"
     printf '%s\n' "{\"data\":{\"repository\":$(repository "$owner" "$name" whole)}}"
     ;;
   esac

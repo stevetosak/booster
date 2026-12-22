@@ -87,7 +87,7 @@ func (s *site) lookAtHub(ctx context.Context, fresh bool) error {
 	case ctx.Err() != nil:
 		return ctx.Err()
 	case err != nil:
-		h.on, h.can, h.says = false, false, "No GitHub now: "+howToGet(err, h.name)
+		s.goWithout(err)
 		return nil
 	case there != nil && !(there.IsPrivate && there.IsEmpty):
 		h.owner = login
@@ -117,12 +117,26 @@ func (s *site) lookAtOrigin(ctx context.Context, fresh bool) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	if err != nil || !there.IsPrivate || !there.IsEmpty {
-		return nil
+	switch {
+	case err != nil && (s.wish.GitHub == SwitchOn || !errors.Is(err, github.ErrNotFound)):
+		s.hub = &hub{owner: repository.Owner, name: repository.Name, on: s.wish.GitHub != SwitchOff, can: true, isFixed: true, isOrigin: true}
+		if s.hub.on {
+			s.goWithout(err)
+		}
+	case err == nil && there.IsPrivate && there.IsEmpty:
+		s.hub = &hub{owner: there.Owner, name: there.Name, can: true, isFixed: true, isOrigin: true}
+		s.decide()
 	}
-	s.hub = &hub{owner: there.Owner, name: there.Name, can: true, isFixed: true, isOrigin: true}
-	s.decide()
 	return nil
+}
+
+func (s *site) goWithout(err error) {
+	says := howToGet(err, s.hub.name)
+	if s.wish.GitHub == SwitchOn {
+		s.refuseUnasked("GitHub cannot be asked now: " + says + "\nLook again, or turn the switch off to go on without GitHub.")
+		return
+	}
+	s.hub.on, s.hub.can, s.hub.says = false, false, "No GitHub now: "+says
 }
 
 func (s *site) decide() {
@@ -146,7 +160,7 @@ func planRemote(s *site) *Step {
 	switch {
 	case s.clone != nil:
 		return nil
-	case s.hub == nil && s.hasOrigin && !strings.HasPrefix(s.key, "local/"):
+	case s.hasOrigin && (!s.pushes() || s.refused != nil) && !strings.HasPrefix(s.key, "local/"):
 		return &Step{Says: "Its remote is " + s.key, Done: true}
 	case !s.pushes():
 		return nil
