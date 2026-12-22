@@ -69,10 +69,11 @@ async function openRestart() {
 
 await run(async () => {
   await api("POST", "/api/projects", { dir: at("home/code/harbour"), name: "harbour" });
-  const [cart, mole, works, draft, task, wake, fresh] = await Promise.all([
+  const [cart, mole, works, asks, draft, task, wake, fresh] = await Promise.all([
     start("cart", "claude", "remember the anchor"),
     start("mole", "pi", "remember the rope"),
     start("works", "claude", "remember the tide", "work"),
+    start("asks", "claude", "remember the chart"),
     start("draft", "claude", "remember the buoy"),
     start("task", "claude", "task"),
     start("wake", "claude", "wake"),
@@ -82,6 +83,8 @@ await run(async () => {
   await api("POST", `/api/sessions/${draft.id}/prompt`, { text: "half a thought", submit: false });
   await api("POST", `/api/sessions/${works.id}/prompt`, { text: "the next one", submit: true, whenIdle: true });
   await comes("the prompt waits", async () => (await one(works.id)).waiting?.count === 1);
+  await api("POST", `/api/sessions/${asks.id}/prompt`, { text: "ask", submit: true, whenIdle: true });
+  await comes("the question", async () => (await one(asks.id)).status.state === "waiting");
   const before = await list();
   await wait(1500);
 
@@ -89,20 +92,21 @@ await run(async () => {
   install("2.0.0");
   await openRestart();
   await until("the plan", says("Claude Code 2.0.0 and pi 2.0.0", "[role=dialog]"));
-  await until("what holds four of them", says("4 restart once nothing in them would be lost", "[role=dialog]"));
-  for (const words of ["“works”: its turn is not at its end", "“draft”: it holds text that is not sent", "“task”: background tasks run in it", "“wake”: it planned to wake itself"]) isTrue(`before the yes the window says ${words}`, await evaluate(says(words, "[role=dialog]")));
+  await until("what holds five of them", says("Later, so that nothing is lost · 5", "[role=dialog]"));
+  for (const words of ["works when its turn ends", "asks after your answer", "draft after you send or clear its text", "task after its background tasks", "wake after its planned wakeup", "At once · 3"]) isTrue(`before the yes the window says ${words}`, await evaluate(says(words, "[role=dialog]")));
   await shot("1-question");
   isTrue("nothing restarts before the yes", (await list()).every((s) => !s.restart));
   await click("Restart (Enter)");
 
   for (const s of [cart, mole, fresh]) await comes(`${s.name} on 2.0.0`, runs(s, "2.0.0"));
   isTrue("the idle ones came back in their conversations on 2.0.0, Claude Code and pi, and the one with no conversation started new", (await screen(cart.id)).includes("2.0.0, resumed") && !(await screen(fresh.id)).includes("resumed"));
-  await until("the count in the status bar", says("4 to restart", ".statusbar"));
-  await comes("what holds each", async () => (await Promise.all([holds(works, "turn")(), holds(draft, "draft")(), holds(task, "background")(), holds(wake, "wakeup")()])).every(Boolean));
+  await until("the count in the status bar", says("5 to restart", ".statusbar"));
+  await comes("what holds each", async () => (await Promise.all([holds(works, "turn")(), holds(asks, "question")(), holds(draft, "draft")(), holds(task, "background")(), holds(wake, "wakeup")()])).every(Boolean));
   for (const s of [works, draft, task, wake]) isTrue(`${s.name} runs on on 1.0.0`, await runs(s, "1.0.0")());
+  isTrue("the question still stands", (await screen(asks.id)).includes("In the old charts too?"));
   isTrue("the text that is not sent still stands", (await screen(draft.id)).includes("half a thought"));
-  await click("4 to restart");
-  await until("the sessions that wait", says("4 sessions still wait for the restart", "[role=dialog]"));
+  await click("5 to restart");
+  await until("the sessions that wait", says("5 sessions still wait for the restart", "[role=dialog]"));
   await shot("2-waits");
   await key("Escape");
 
@@ -113,9 +117,9 @@ await run(async () => {
   await comes("the prompt that waited, given on 2.0.0", runs(works, "2.0.0"));
   isTrue("a turn ran to its end, then its session restarted, and the prompt that waited came after it", (await screen(works.id)).indexOf("you: work") < (await screen(works.id)).indexOf("you: the next one"));
 
-  await click("3 to restart");
+  await click("4 to restart");
   await click("Restart them now");
-  for (const s of [draft, task, wake]) await comes(`${s.name} on 2.0.0`, runs(s, "2.0.0"));
+  for (const s of [asks, draft, task, wake]) await comes(`${s.name} on 2.0.0`, runs(s, "2.0.0"));
   await until("the dialog goes with the last one", `!document.querySelector("[role=dialog]")`);
   isTrue("Restart them now takes the rest", !(await list()).some((s) => s.restart));
   const now = await list();
@@ -127,13 +131,13 @@ await run(async () => {
   const down = async () => (await list()).filter((s) => s.status?.detail?.includes("did not start again"));
   await comes("one of each kind is down", async () => (await down()).length === 2 && !(await list()).some((s) => s.restart));
   const claudeDown = (await down()).find((s) => s.kind === "claude");
-  isTrue("a harness that does not start takes one session of its kind, and the others run on on 2.0.0", claudeDown.status.detail.includes("5 other sessions was called off") && (await Promise.all([cart, works, draft, task, wake, fresh].filter((s) => s.id !== claudeDown.id).map((s) => runs(s, "2.0.0")()))).every(Boolean));
+  isTrue("a harness that does not start takes one session of its kind, and the others run on on 2.0.0", claudeDown.status.detail.includes("6 other sessions was called off") && (await Promise.all([cart, works, asks, draft, task, wake, fresh].filter((s) => s.id !== claudeDown.id).map((s) => runs(s, "2.0.0")()))).every(Boolean));
   await fetch(`${base}/api/sessions/${claudeDown.id}/show`, { method: "POST" });
   await wait(1500);
   await shot("3-down");
   install("3.0.1");
   await key("Enter");
-  const back = [cart, works, draft, task, wake, fresh].find((s) => s.id === claudeDown.id);
+  const back = [cart, works, asks, draft, task, wake, fresh].find((s) => s.id === claudeDown.id);
   await comes("Enter in its terminal brings it back on 3.0.1", runs(back, "3.0.1"));
   await wait(1500);
   await shot("4-back");

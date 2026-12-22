@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import { actionsAt } from "./actions";
 import type { RestartPlan, Session } from "./core";
-import { harnessFault, harnessText, heldIn, heldNow, readyText } from "./restart";
+import { harnessFault, harnessText, heldNow, rowsOf } from "./restart";
 import { RestartDialog } from "./RestartDialog";
 
 const nothing = () => {};
@@ -21,12 +21,11 @@ const plan: RestartPlan = {
   ],
 };
 
-test("the question names the harnesses and the sessions that something holds", () => {
+test("the question names the harnesses, and what each held session waits for", () => {
   expect(harnessText(plan)).toBe("Claude Code 2.1.354 and pi 1.5.2");
-  expect(heldIn(plan, [session("cart"), session("pier"), session("dock")])).toEqual([{ id: "pier", name: "pier", why: "its turn is not at its end" }]);
-  expect(readyText(3, 1)).toBe("3 sessions restart at once.");
-  expect(readyText(3, 0)).toBe("All 3 restart at once.");
-  expect(readyText(0, 2)).toBe("None can restart at once.");
+  const { held, ready } = rowsOf(plan, [session("cart"), session("pier", { status: { state: "working", since: "2026-12-22T08:00:00Z" } }), session("dock")]);
+  expect(held).toEqual([{ id: "pier", name: "pier", state: "working", when: "when its turn ends" }]);
+  expect(ready.map((r) => r.id)).toEqual(["cart", "dock"]);
 });
 
 test("a harness that does not run stops the restart with its reason", () => {
@@ -49,7 +48,9 @@ test("while sessions wait, the dialog says which and why, and can leave them", (
   expect(heldNow(sessions).map((s) => s.id)).toEqual(["pier", "dock"]);
   const html = renderToStaticMarkup(<RestartDialog core={{ restartPlan: never, restartAgents: never, keepAgents: never }} sessions={sessions} onDismiss={nothing} />);
   expect(html).toContain("2 sessions still wait for the restart");
-  expect(html).toContain("“pier”: it holds text that is not sent");
+  expect(html).toContain('<span class="name">pier</span><span class="when">after you send or clear its text</span>');
+  expect(html).toContain("Later, so that nothing is lost · 2");
+  expect(html).not.toContain("At once");
   expect(html).toContain("Leave them as they are");
   expect(html).toContain("Restart them now");
 });

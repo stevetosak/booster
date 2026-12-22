@@ -39,7 +39,9 @@ const state = (works) => process.stdout.write(isPi ? `\x1b]7501;state=${works ? 
 
 let text = "";
 let paste = false;
+let asks = false;
 const draw = () => {
+  if (asks) return void process.stdout.write("\x1b[?2026h\x1b[H\x1b[2JIn the old charts too?\r\n\r\n❯ 1. Yes\r\n  2. No\x1b[?2026l");
   const said = existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean) : [];
   const rule = "─".repeat(process.stdout.columns ?? 80);
   process.stdout.write(`\x1b[?2026h\x1b[H\x1b[2J${[`stand-in ${version}${resumed ? ", resumed" : ""}`, ...said.slice(-8)].join("\r\n")}\r\n${rule}\r\n❯ ${text}\x1b7\r\n${rule}\x1b8\x1b[?2026l`);
@@ -55,6 +57,11 @@ const turn = (prompt) => {
   draw();
   if (prompt === "work") {
     const look = setInterval(() => existsSync(`${home}/turn-ends`) && (clearInterval(look), finish()), 50);
+  } else if (prompt === "ask") {
+    hook("PermissionRequest", { tool_name: "AskUserQuestion" });
+    asks = true;
+    state(false);
+    draw();
   } else finish(prompt === "task" ? { background_tasks: [{ id: "b", type: "monitor", status: "running" }] } : prompt === "wake" ? { session_crons: [{ id: "w", schedule: "5 9 22 12 *", recurring: false }] } : {});
 };
 
