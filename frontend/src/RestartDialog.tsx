@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import type { Core, RestartPlan, Session } from "./core";
 import { plural } from "./overview";
 import { Overlay } from "./popup";
-import { agentsOnly, harnessFault, harnessText, heldIn, heldNow, readyText, type HeldSession } from "./restart";
+import { agentsOnly, harnessFault, harnessText, heldNow, rowsOf, type RestartRow } from "./restart";
+import { StateMark } from "./StateMark";
 
 const lookEvery = 2000;
 
@@ -27,7 +28,7 @@ function Question({ core, sessions, onDismiss }: Props) {
   const { plan, fault } = usePlan(core);
   const { failed, busy, run } = useRun();
   const count = agentsOnly(sessions).length;
-  const waits = plan ? heldIn(plan, sessions) : [];
+  const { held, ready: free } = plan ? rowsOf(plan, sessions) : { held: [], ready: [] };
   const wrong = failed || fault || (plan ? harnessFault(plan) : "");
   const ready = !!plan && !busy && !wrong && count > 0;
   const start = (now: boolean) => ready && run(core.restartAgents(now), onDismiss);
@@ -38,9 +39,9 @@ function Question({ core, sessions, onDismiss }: Props) {
         {plan && !wrong && (
           <>
             <p>
-              Each comes back in its conversation on {harnessText(plan)}. Shells stay as they are. {readyText(plan.sessions.length - waits.length, waits.length)}
+              Each comes back in its conversation on {harnessText(plan)}. Shells stay as they are.
             </p>
-            <Held held={waits} title={waits.length === 1 ? "1 restarts once nothing in it would be lost:" : `${waits.length} restart once nothing in them would be lost:`} />
+            <Rows held={held} ready={free} />
           </>
         )}
         {!plan && !wrong && <p>booster looks at the sessions and at what is installed.</p>}
@@ -54,7 +55,7 @@ function Question({ core, sessions, onDismiss }: Props) {
         <button tabIndex={-1} className="btn" onClick={onDismiss}>
           Cancel (Esc)
         </button>
-        {waits.length > 0 && (
+        {held.length > 0 && (
           <button tabIndex={-1} className="btn danger" disabled={!ready} onClick={() => start(true)}>
             Restart all now
           </button>
@@ -67,12 +68,12 @@ function Question({ core, sessions, onDismiss }: Props) {
   );
 }
 
-function Due({ core, due, onDismiss }: { core: Props["core"]; due: HeldSession[]; onDismiss(): void }) {
+function Due({ core, due, onDismiss }: { core: Props["core"]; due: RestartRow[]; onDismiss(): void }) {
   const { failed, busy, run } = useRun();
   return (
     <Overlay label="The restart of the Agent sessions" className="dialog" onDismiss={onDismiss} onKeyDown={(ev) => ev.key === "Enter" && (ev.preventDefault(), onDismiss())}>
       <h3>{plural(due.length, "session still waits", "sessions still wait")} for the restart</h3>
-      <Held held={due} title="Each restarts by itself once nothing in it would be lost:" />
+      <Rows held={due} ready={[]} />
       {failed && (
         <p className="fault" role="alert">
           {failed}
@@ -93,19 +94,34 @@ function Due({ core, due, onDismiss }: { core: Props["core"]; due: HeldSession[]
   );
 }
 
-function Held({ held, title }: { held: HeldSession[]; title: string }) {
-  if (held.length === 0) return null;
+function Rows({ held, ready }: { held: RestartRow[]; ready: RestartRow[] }) {
   return (
     <>
-      <p>{title}</p>
-      <ul className="ending-commands restart-held">
-        {held.map((s) => (
-          <li key={s.id}>
-            “{s.name}”: {s.why}
+      <div className="restart-rows">
+        <Group title="Later, so that nothing is lost" rows={held} />
+        <Group title="At once" rows={ready} />
+      </div>
+      {held.length > 0 && <p className="hint">A restart now cuts off a turn where it is, ends background tasks and planned wakeups, and loses text that is not sent. Prompts that wait are kept.</p>}
+    </>
+  );
+}
+
+function Group({ title, rows }: { title: string; rows: RestartRow[] }) {
+  if (rows.length === 0) return null;
+  return (
+    <>
+      <h4>
+        {title} · {rows.length}
+      </h4>
+      <ul>
+        {rows.map((r) => (
+          <li key={r.id}>
+            <StateMark state={r.state} bare />
+            <span className="name">{r.name}</span>
+            {r.when && <span className="when">{r.when}</span>}
           </li>
         ))}
       </ul>
-      <p className="hint">A restart now cuts off a turn where it is, ends background tasks and planned wakeups, and loses text that is not sent. Prompts that wait are kept.</p>
     </>
   );
 }
