@@ -145,7 +145,7 @@
     if (was != null) B.play(node, [{ opacity: 0, transform: `translateY(${up ? 7 : -7}px)` }, { opacity: 1, transform: "none" }], { duration: 300 });
   };
 
-  B.springTo = (now, target, frame, { stiffness = 320, damping = 34 } = {}) => {
+  B.springTo = (now, target, frame, { stiffness = 320, damping = 34, near = 0.2 } = {}) => {
     const speed = (now.speed ??= {});
     now.goal = { ...target };
     if (B.calm || B.still) {
@@ -169,7 +169,7 @@
           now[k] += speed[k] * dt;
         }
       }
-      for (const k in now.goal) if (Math.abs(now[k] - now.goal[k]) > 0.2 || Math.abs(speed[k]) > 4) moving = true;
+      for (const k in now.goal) if (Math.abs(now[k] - now.goal[k]) > near || Math.abs(speed[k]) > near * 20) moving = true;
       if (!moving) {
         for (const k in now.goal) {
           now[k] = now.goal[k];

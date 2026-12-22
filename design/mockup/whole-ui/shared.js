@@ -75,19 +75,23 @@
     flow: () => B.place("flow"),
     board: () => B.place("board"),
     overview: () => B.place("overview"),
+    agent: () => {
+      const mains = B.world.agents.filter((a) => a.main);
+      const at = mains.findIndex((a) => a.id === B.here().agent);
+      B.go(mains[(at + 1) % mains.length].main);
+    },
   };
   B.obey = () => addEventListener("message", ({ data, source }) => {
     if (source === parent && typeof data === "string" && Object.hasOwn(B.acts, data)) B.acts[data]();
   });
 
-  B.strip = (page) => {
+  B.strip = (page, looks) => {
     if (B.small) document.documentElement.classList.add("small");
     const go = (label, fn, tip) => h("button", { type: "button", title: tip, onclick: fn }, label);
     const story = h("button", { type: "button", "aria-pressed": "true", title: "The events come by themselves; off, only your own clicks move the window", onclick: () => {
       B.run.on = !B.run.on;
       story.setAttribute("aria-pressed", B.run.on);
-    } }, "Events by themselves");
-    const pages = [["line", "1 One line"], ["island", "2 The island"], ["model", "3 The working model"]];
+    } }, "Runs by itself");
     document.body.append(h("div", { class: "strip" },
       h("span", { class: "says" }, "Not part of booster:"),
       go("Start a worker", B.acts.start),
@@ -95,10 +99,10 @@
       go("Answer it", B.acts.answer),
       go("A worker is done", B.acts.finish),
       go("Send a prompt", () => B.tell("typeprompt")),
-      go("Open the window again", B.acts.open),
+      go("Open it again", B.acts.open),
       story,
       h("span", { class: "push" }),
-      pages.map(([id, name]) => h("a", { href: `${id}.html`, "aria-current": id === page && "page" }, name)),
+      looks,
       h("a", { href: "../whole-ui.html" }, "Side by side"),
     ));
   };
@@ -270,8 +274,8 @@
     { say: "Nobody yet. Reminders for guests works on it now, in src/mail/reminder.ts of its own checkout.", files: ["src/mail/reminder.ts"] },
   ];
 
-  B.boot = (page) => {
-    B.strip(page);
+  B.boot = (page, looks) => {
+    B.strip(page, looks);
     B.keys();
     B.live_on();
     if (B.small) B.obey();

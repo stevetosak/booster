@@ -4,6 +4,54 @@
   const B = window.B;
   const { h, s: v, icon, $, $$, clamp } = B;
   const win = $("#win");
+  const desk = $("#desk");
+  const root = document.documentElement;
+  const asked = new URLSearchParams(location.search);
+
+  const SCHEMES = [["smoke", "Smoke", "linear-gradient(135deg, #8b9096, #2b2e33)"], ["agent", "Agent light", "conic-gradient(from 210deg, #6ea8ff, #b794ff, #f08bd0, #ff9d76, #b2d65e, #4fd1b5, #6ea8ff)"], ["deep", "Deep water", "linear-gradient(135deg, #37b9d6, #1b2b66)"], ["plum", "Plum", "linear-gradient(135deg, #d56bc4, #43247d)"], ["ember", "Ember", "linear-gradient(135deg, #f39a6b, #5c2233)"], ["frost", "Frost", "linear-gradient(135deg, #ffffff, #bcd2ea)"]];
+  const DESKS = ["hills", "sand", "night", "silk"];
+  const HUES = [257, 45, 178, 300, 124, 345];
+  const look = { scheme: "agent", desk: "hills", system: /Mac/.test(navigator.platform) ? "mac" : "linux", x: 0, y: 0 };
+  const back = h("i", { class: "back" });
+  const glass = h("div", { class: "glass" }, back, h("i", { class: "tone" }), h("i", { class: "grain" }));
+  const layBack = () => {
+    const [W, H] = [innerWidth, innerHeight];
+    const k = Math.max(W / 1920, H / 1200);
+    const r = win.getBoundingClientRect();
+    back.style.backgroundSize = `${1920 * k}px ${1200 * k}px`;
+    back.style.backgroundPosition = `${(W - 1920 * k) / 2 - r.left}px ${(H - 1200 * k) / 2 - r.top}px`;
+  };
+  const agentLight = () => {
+    const roles = ["--tint", "--light-a", "--light-b", "--accent", "--well", "--page"];
+    if (look.scheme !== "agent" || B.at.place !== "room") return roles.forEach((r) => root.style.removeProperty(r));
+    const hue = HUES[B.agent(B.here().agent).colour % 6];
+    const well = `oklch(0.16 0.02 ${hue} / 0.9)`;
+    [`oklch(0.255 0.078 ${hue} / 0.64)`, `oklch(0.66 0.16 ${hue} / 0.28)`, `oklch(0.52 0.16 ${hue + 38} / 0.3)`, `oklch(0.86 0.1 ${hue})`, well, well].forEach((c, i) => root.style.setProperty(roles[i], c));
+  };
+  const drawLook = () => {
+    root.dataset.scheme = look.scheme;
+    const other = root.dataset.system !== look.system;
+    root.dataset.system = look.system;
+    if (other) requestAnimationFrame(() => B.oneBreath());
+    document.body.style.backgroundImage = `url("desk/${look.desk}.jpg")`;
+    back.style.backgroundImage = `url("desk/${look.desk}-${look.scheme === "frost" ? "light" : "dark"}.jpg")`;
+    layBack();
+    agentLight();
+    $$("[data-look]").forEach((b) => {
+      const [k, id] = b.dataset.look.split(" ");
+      b.setAttribute("aria-pressed", String(look[k] === id));
+    });
+    const name = $(".strip .name");
+    if (name) B.text(name, SCHEMES.find(([id]) => id === look.scheme)[1]);
+  };
+  const setLook = (k, id) => {
+    look[k] = id;
+    drawLook();
+  };
+  for (const [k, all] of [["scheme", SCHEMES.map(([id]) => id)], ["desk", DESKS], ["system", ["mac", "linux"]]]) {
+    if (all.includes(asked.get(k))) look[k] = asked.get(k);
+    for (const id of all) B.acts[`${k} ${id}`] = () => setLook(k, id);
+  }
 
   const TINTS = ["#6ea8ff", "#ff9d76", "#4fd1b5", "#b794ff", "#b2d65e", "#f08bd0"];
   const mark = (a) => h("span", { class: "mark", vars: { t: TINTS[a.colour % 6] } }, a.letters);
@@ -19,7 +67,8 @@
 
   const groups = h("div");
   const placeRow = (id, name, ic, end) => h("button", { class: "place", type: "button", "data-place": id, onclick: () => B.place(id) }, icon(ic), h("span", null, name), h("span", { class: "end" }, end));
-  const tree = h("div", { class: "tree" }, placeRow("board", "Board", "square-kanban", ""), placeRow("overview", "Overview", "chart-gantt", "6 Plans"), groups,
+  const plate = h("i", { class: "plate" });
+  const tree = h("div", { class: "tree" }, plate, placeRow("board", "Board", "square-kanban", ""), placeRow("overview", "Overview", "chart-gantt", "6 Plans"), groups,
     h("div", { class: "quiet" }, [...B.world.agents.filter((a) => !a.main), ...B.world.apart].map((a) => h("div", { title: a.about ?? "A Project with no Agent" }, mark(a), a.id))));
   const ring = (r, use, cls) => v("circle", { class: cls, cx: 14, cy: 14, r, pathLength: 100, "stroke-dasharray": use == null ? null : `${use} 100` });
   const { hours, days } = B.world.limits;
@@ -28,7 +77,7 @@
   const dock = h("div", { class: "dock" }, dockKey("network", "Agents", true), dockKey("layers", "Projects (not in this mockup)"), dockKey("folder-tree", "Files", null, () => B.face("code")), dockKey("git-compare", "Changes", null, () => B.face("code")), shellKey,
     v("svg", { class: "rings", viewBox: "0 0 28 28" }, v("title", null, `5 hours: ${hours} %, 7 days: ${days} %`), ring(12, null, ""), ring(12, hours, "use"), ring(7.5, null, ""), ring(7.5, days, "use days")));
   const left = h("aside", { class: "left" },
-    h("header", null, B.lights(), h("button", { class: "unfold", type: "button", title: "Every Agent and its sessions at once (Cmd Shift M)", onclick: () => B.place(B.at.place === "flow" ? "room" : "flow") }, icon("waypoints"), "Unfold")),
+    h("header", null, B.lights(), h("span", { class: "home" }, v("svg", { viewBox: "0 0 20 22" }, v("circle", { cx: 12.6, cy: 14.2, r: 6.3 }), v("rect", { x: 2.4, y: 1, width: 6.4, height: 20, rx: 3.2 })), "booster"), h("button", { class: "unfold", type: "button", title: "Every Agent and its sessions at once (Cmd Shift M)", onclick: () => B.place(B.at.place === "flow" ? "room" : "flow") }, icon("waypoints"), "Unfold")),
     tree, dock);
 
   const term = B.terminal();
@@ -75,7 +124,7 @@
     note: h("div", { class: "face note" }, h("h2", null, "Write a note"), noteText, h("footer", null, "It goes to the Inbox of the Board.", h("span", { class: "push" }), act("Keep the note", () => keepNote(), "first"))),
     begin: h("div", { class: "face begin" }, h("h2"), beginText, h("footer", null, h("span"), h("span", { class: "push" }), act("Start the session", () => start(), "first"))),
     search: h("div", { class: "face search" }, field, hits),
-    hello: h("div", { class: "face hello" }, h("img", { src: "logo-island.svg", alt: "" }), "booster"),
+    hello: h("div", { class: "face hello" }, h("b", null, "booster"), h("span", null, "made by tosak")),
   };
   const isle = h("div", { class: "isle", role: "status" }, Object.values(faces));
   const bead = h("button", { class: "bead num", type: "button", title: "Go to the next agent that waits for you (Cmd Shift J)", onclick: B.next });
@@ -88,17 +137,155 @@
   const cloud = h("div");
   map.append(wires, cloud);
 
-  win.append(left, stage, right, views, map, scrim, bead, isle);
+  const winKey = (d) => h("i", null, v("svg", { class: "ic", viewBox: "0 0 24 24" }, v("path", { d })));
+  const keysOf = h("div", { class: "keys-of" }, winKey("M5 12h14"), winKey("M6 6h12v12H6z"), winKey("M6 6l12 12M18 6L6 18"));
+  const edgeRect = v("rect", { class: "edge" });
+  const haloRect = v("rect", { class: "halo" });
+  const runs = v("g");
+  const beam = v("radialGradient", { id: "beam", gradientUnits: "userSpaceOnUse", r: 760 }, v("stop", { offset: 0, "stop-opacity": 1 }), v("stop", { offset: 0.42, "stop-opacity": 0.42 }), v("stop", { offset: 1, "stop-opacity": 0.1 }));
+  const light = v("svg", { class: "light" }, v("defs", null, beam), haloRect, edgeRect, runs);
+  win.append(glass, left, stage, right, views, keysOf, map, scrim, bead, isle, light);
 
   const size = { w: 300, h: 36, r: 18 };
   const beadAt = { x: 0, s: 0 };
-  const placeBead = () => (bead.style.transform = `translateX(${beadAt.x + size.w / 2 + 26 * beadAt.s}px) scale(${Math.max(0.01, beadAt.s)})`);
+  const lift = { y: 0 };
+  const placeBead = () => {
+    const { x, s, y = 0, b = 0 } = beadAt;
+    bead.style.transform = `translate(${(x + size.w / 2 + 26 * s) * (1 - b) + 42 * b}px, ${lift.y + y * (1 - b) + 61.5 * b}px) scale(${Math.max(0.01, s) * (1 - b) + 2.12 * b})`;
+  };
   const frame = (z) => {
     isle.style.width = `${z.w}px`;
     isle.style.height = `${z.h}px`;
-    isle.style.borderRadius = `${Math.min(z.r, z.h / 2)}px`;
+    isle.style.borderRadius = `${Math.min(z.r, z.h / 2, z.w / 2)}px`;
+    isle.style.transform = lift.y ? `translateY(${lift.y}px)` : "";
     placeBead();
+    drawLight();
   };
+  const inWin = (node) => {
+    const r = node.getBoundingClientRect();
+    const o = win.getBoundingClientRect();
+    return { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height };
+  };
+  const keysTo = { m: 0 };
+  const drawLight = () => {
+    const m = keysTo.m;
+    const a = { x: stage.offsetLeft, y: stage.offsetTop, w: stage.offsetWidth, h: stage.offsetHeight, r: 18 };
+    const b = { x: win.clientWidth / 2 - size.w / 2, y: 9 + lift.y, w: size.w, h: size.h, r: Math.min(size.r, size.h / 2) };
+    const mix = (k) => a[k] + (b[k] - a[k]) * m;
+    for (const rect of [edgeRect, haloRect]) {
+      const out = 0.25 + m * 0.75;
+      rect.setAttribute("x", mix("x") - out);
+      rect.setAttribute("y", mix("y") - out);
+      rect.setAttribute("width", Math.max(0, mix("w") + out * 2));
+      rect.setAttribute("height", Math.max(0, mix("h") + out * 2));
+      rect.setAttribute("rx", mix("r") + out);
+    }
+    const row = plateNow ? plateNow.y - tree.scrollTop + tree.offsetTop + (plateNow.e - plateNow.y) / 2 : a.y;
+    beam.setAttribute("cx", a.x + (b.x + b.w / 2 - a.x) * m);
+    beam.setAttribute("cy", row + (b.y - row) * m);
+  };
+  const keysGo = (toIsle) => B.springTo(keysTo, { m: toIsle ? 1 : 0 }, drawLight, { stiffness: 190, damping: 25, near: 0.002 });
+
+  let plateNow = null;
+  const lead = { v: 0 };
+  const tail = { v: 0 };
+  const rowHere = () => {
+    const row = B.at.place === "room" ? $(`.tree [data-session="${B.at.session}"]`) : $(`.place[data-place="${B.at.place}"]`);
+    if (!row || !row.offsetHeight) return null;
+    const y = row.getBoundingClientRect().top - tree.getBoundingClientRect().top + tree.scrollTop;
+    return { y, e: y + row.getBoundingClientRect().height };
+  };
+  const drawPlate = () => {
+    const at = rowHere();
+    plate.style.opacity = at ? "" : "0";
+    if (!at) return (plateNow = null);
+    plateNow = { y: at.y + lead.v, e: at.e + tail.v };
+    plate.style.transform = `translateY(${plateNow.y.toFixed(2)}px)`;
+    plate.style.height = `${Math.max(8, plateNow.e - plateNow.y).toFixed(2)}px`;
+    drawLight();
+  };
+  let still = 0;
+  let drawing = false;
+  const settle = (ms) => {
+    still = Math.max(still, performance.now() + ms);
+    if (drawing) return;
+    drawing = true;
+    const step = () => {
+      drawPlate();
+      if (performance.now() < still) requestAnimationFrame(step);
+      else drawing = false;
+    };
+    requestAnimationFrame(step);
+  };
+  const glidePlate = () => {
+    const was = plateNow;
+    const at = rowHere();
+    if (was && at && !B.calm) {
+      const down = at.y > was.y;
+      for (const [state, k, first] of [[lead, "y", !down], [tail, "e", down]]) {
+        state.v = was[k] - at[k];
+        if (state.speed) state.speed.v = 0;
+        B.springTo(state, { v: 0 }, () => {}, first ? { stiffness: 340, damping: 30 } : { stiffness: 170, damping: 24 });
+      }
+    }
+    settle(760);
+    drawPlate();
+  };
+
+  const run = (d, colour, ms) => {
+    const probe = v("path", { d });
+    const length = probe.getTotalLength();
+    if (B.calm || !length) return Promise.resolve();
+    const g = v("g");
+    runs.append(g);
+    const all = [[Math.min(170, length * 0.6), 0.2, 6], [Math.min(90, length * 0.4), 0.5, 3.5], [Math.min(30, length * 0.2), 1, 2.5]].map(([long, opacity, wide]) => {
+      const p = v("path", { class: "run", d, stroke: colour, opacity, "stroke-width": wide, "stroke-dasharray": `${long} ${length + 400}` });
+      g.append(p);
+      return B.play(p, [{ strokeDashoffset: `${long}px` }, { strokeDashoffset: `${-length}px` }], { duration: ms ?? clamp(380 + length * 1.1, 460, 980), easing: "cubic-bezier(0.45, 0.05, 0.35, 1)", fill: "both" }).finished;
+    });
+    return Promise.all(all).then(() => g.remove(), () => g.remove());
+  };
+  const lampAt = (id) => {
+    const row = $(`.tree [data-session="${id}"]`);
+    if (!row || B.at.place === "flow") return null;
+    const box = inWin(row);
+    const rim = inWin(tree);
+    if (!box.h || box.y + box.h / 2 < rim.y || box.y + box.h / 2 > rim.y + rim.h - 12) return null;
+    const top = row.classList.contains("top");
+    const l = inWin($(top ? ".mark" : ".lamp", row));
+    return { x: l.x, y: box.y + box.h / 2, top, low: l.y + l.h, line: box.x + (row.classList.contains("d1") ? 42.75 : 21.75), end: box.x + box.w + 3 };
+  };
+  const branch = (id, by, up) => {
+    const k = lampAt(id);
+    const p = lampAt(by);
+    if (!k) return null;
+    const from = p ? p.low + 2 : inWin(tree).y;
+    if (from > k.y - 10) return null;
+    return up ? `M${k.x - 3} ${k.y}H${k.line + 8}Q${k.line} ${k.y} ${k.line} ${k.y - 8}V${from}` : `M${k.line} ${from}V${k.y - 8}Q${k.line} ${k.y} ${k.line + 8} ${k.y}H${k.x - 3}`;
+  };
+  const ripple = (id, colour) => {
+    const k = lampAt(id);
+    if (!k || B.calm) return;
+    const o = inWin($(k.top ? ".mark" : ".lamp", $(`.tree [data-session="${id}"]`)));
+    const ring = v("rect", { x: o.x, y: o.y, width: o.w, height: o.h, rx: k.top ? 9 : 4, fill: "none", stroke: colour, "stroke-width": 1.75, style: "transform-box: fill-box; transform-origin: center" });
+    runs.append(ring);
+    B.play(ring, [{ transform: "scale(1)", opacity: 1 }, { transform: `scale(${k.top ? 1.75 : 3.6})`, opacity: 0 }], { duration: 680 }).finished.then(() => ring.remove(), () => ring.remove());
+  };
+  const toIsle = (id) => {
+    const k = lampAt(id);
+    if (!k) return null;
+    const s = inWin(stage);
+    const cx = win.clientWidth / 2 - size.w / 2 + 40;
+    return `M${k.end} ${k.y}H${s.x - 6}Q${s.x} ${k.y} ${s.x} ${k.y - 10}V${s.y + 18}A18 18 0 0 1 ${s.x + 18} ${s.y}H${cx - 9}Q${cx} ${s.y} ${cx} ${s.y - 9}`;
+  };
+  const fromPrompt = () => {
+    const k = lampAt(B.at.session);
+    if (!k || B.at.place !== "room") return null;
+    const s = inWin(stage);
+    const end = s.y + s.h;
+    return `M${s.x + 190} ${end}H${s.x + 18}A18 18 0 0 1 ${s.x} ${end - 18}V${k.y + 10}Q${s.x} ${k.y} ${s.x - 6} ${k.y}H${k.end}`;
+  };
+
   let mode = "rest";
   let timer = 0;
   const shape = (id) => ({ w: faces[id].offsetWidth, h: faces[id].offsetHeight, r: { rest: 18, done: 24, hello: 32 }[id] ?? 28 });
@@ -113,6 +300,7 @@
       face.inert = id !== next;
     }
     scrim.classList.toggle("on", ["search", "note", "begin"].includes(next));
+    keysGo(["search", "note", "begin", "hello"].includes(next));
     if (next === "facts") drawFacts();
     fit();
     if (!hold) return;
@@ -123,7 +311,9 @@
     const n = B.waiting().length;
     if (n) B.count(bead, n);
     bead.inert = !n;
-    B.springTo(beadAt, { x: 0, s: n && mode !== "hello" ? 1 : 0 }, placeBead, { stiffness: 260, damping: 19 });
+    win.classList.toggle("asked", n > 0);
+    if (mode === "hello") return;
+    B.springTo(beadAt, { x: 0, y: 0, s: n ? 1 : 0, b: 0 }, placeBead, { stiffness: 260, damping: 19, near: 0.004 });
   };
   const drawRest = () => {
     const s = B.here();
@@ -507,6 +697,8 @@
       B.play(stage, [{ transformOrigin: "0 0", transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`, opacity: 0.1 }, { transformOrigin: "0 0", transform: "none", opacity: 1 }], { duration: 620, easing: B.ease.glide });
     }
     if (!isMap) win.dataset.side = on === "term" ? "on" : "off";
+    if (!isMap) win.dataset.on = place === "room" ? "dark" : "page";
+    agentLight();
     if (term.shown !== B.here()) {
       term.show(B.here());
       if (was) B.play(term.view, [{ opacity: 0 }, { opacity: 1 }], { duration: 320 });
@@ -518,6 +710,7 @@
     drawSide();
     drawRest();
     setBead();
+    settle(620);
     if (B.at.place === "board") boardView.draw();
     if (B.at.place === "flow") B.springTo(spread, syncMap(), drawSpread, { stiffness: 120, damping: 19 });
     B.oneBreath(win);
@@ -526,6 +719,7 @@
   B.on("move", (was) => {
     if (["facts", "ask", "done"].includes(mode)) show("rest");
     drawPlace(was);
+    glidePlate();
   });
   B.on("change", draw);
   B.on("doing", ({ s }) => {
@@ -533,17 +727,34 @@
     if (B.at.place === "flow" && nodes.has(s.id) && s.role !== "main") B.swap($(".sub", nodes.get(s.id)), B.doing(s));
     if (s.id === B.at.session) drawSide();
   });
-  B.on("start", ({ s }) => setTimeout(() => shine(s.id, false, "#67d3ff"), 420));
-  B.on("ask", ({ s }) => {
+  B.on("start", ({ s, from }) => setTimeout(() => {
+    shine(s.id, false, "#67d3ff");
+    const d = branch(s.id, from);
+    if (d) run(d, "var(--accent)").then(() => ripple(s.id, "var(--work)"));
+  }, 330));
+  B.on("ask", async ({ s }) => {
     shine(s.id, true, "#ffb84d");
     if (["search", "note", "begin"].includes(mode) || B.at.session === s.id) return;
+    ripple(s.id, "var(--ask)");
+    const d = toIsle(s.id);
+    if (d) await run(d, "var(--ask)", 760);
+    if (s.state !== "waiting" || B.at.session === s.id || ["search", "note", "begin"].includes(mode)) return;
     drawAsk(s);
     show("ask", 8000);
   });
   B.on("answer", () => mode === "ask" && show("rest"));
-  B.on("finish", ({ s }) => {
+  B.on("finish", async ({ s, to }) => {
     shine(s.id, true, "#6fdba0");
-    if (!["search", "note", "begin"].includes(mode)) said("circle-check", s.title, `is done, ${s.pr} is merged`);
+    const d = branch(s.id, to, true);
+    if (d) {
+      await run(d, "var(--good)");
+      ripple(to, "var(--good)");
+    }
+    if (!["search", "note", "begin", "ask"].includes(mode)) said("circle-check", s.title, `is done, ${s.pr} is merged`);
+  });
+  B.on("prompt", ({ s }) => {
+    const d = B.at.session === s.id && fromPrompt();
+    if (d) run(d, "var(--accent)", 860).then(() => ripple(s.id, "var(--accent)"));
   });
   B.on("search", search);
   B.on("note", () => {
@@ -565,34 +776,90 @@
     B.go(B.agent(B.here().agent).main);
   });
 
+  const LETTER = { w: 38, h: 125, r: 19 };
+  const put = (state, at) => {
+    for (const k in at) if (state.speed) state.speed[k] = 0;
+    Object.assign(state, at, { goal: { ...state.goal, ...at } });
+  };
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  let opened = 0;
   const opening = async () => {
     if (B.calm) return;
-    const parts = [left, stage, right, views];
+    const turn = ++opened;
+    const late = () => turn !== opened;
     clearTimeout(timer);
     show("hello");
-    beadAt.s = 0;
-    placeBead();
-    Object.assign(size, { w: 64, h: 64, r: 32, live: false });
+    faces.hello.classList.remove("on");
+    bead.classList.add("letter");
+    put(size, LETTER);
+    put(beadAt, { x: 0, y: 14, s: 1, b: 1 });
+    put(lift, { y: win.clientHeight / 2 - 72 });
+    put(keysTo, { m: 1 });
     frame(size);
-    const middle = win.clientHeight / 2 - 60;
-    const hold = parts.map((n) => B.play(n, [{ opacity: 0 }, { opacity: 0 }], { duration: 1500, fill: "both" }));
-    await B.play(isle, [{ transform: `translateY(${middle}px) scale(0.4)`, opacity: 0 }, { transform: `translateY(${middle}px) scale(1)`, opacity: 1 }], { duration: 560, easing: B.ease.spring, fill: "forwards" }).finished;
+    const hidden = [left, stage, right, views, keysOf, light].map((n) => B.play(n, [{ opacity: 0 }, { opacity: 0 }], { duration: 9000, fill: "both" }));
+    const y = lift.y;
+    B.play(isle, [{ transform: `translateY(${y}px) scale(1, 0.3)`, opacity: 0 }, { transform: `translateY(${y}px)`, opacity: 1 }], { duration: 620, easing: B.ease.spring, fill: "backwards" });
+    B.play(bead, [{ transform: `translate(0px, ${y + 61.5}px) scale(0.7)`, opacity: 0 }, { transform: `translate(42px, ${y + 61.5}px) scale(2.12)`, opacity: 1 }], { duration: 640, delay: 140, easing: B.ease.spring, fill: "backwards" });
+    await wait(980);
+    if (late()) return hidden.forEach((x) => x.cancel());
+    faces.hello.classList.add("on");
     fit();
-    await new Promise((r) => setTimeout(r, 780));
+    B.springTo(beadAt, { b: 0 }, placeBead, { stiffness: 210, damping: 22, near: 0.004 });
+    await wait(1050);
+    hidden.forEach((x) => x.cancel());
+    if (late()) return;
     show("rest");
-    hold.forEach((x) => x.cancel());
-    isle.getAnimations().forEach((x) => x.cancel());
-    B.play(isle, [{ transform: `translateY(${middle}px)` }, { transform: "none" }], { duration: 760, easing: B.ease.glide });
+    bead.classList.remove("letter");
+    setBead();
+    B.springTo(lift, { y: 0 }, () => frame(size), { stiffness: 125, damping: 23 });
+    keysGo(false);
     const arrive = (n, from, delay) => B.play(n, [{ opacity: 0, transform: from }, { opacity: 1, transform: "none" }], { duration: 760, delay, easing: B.ease.glide, fill: "backwards" });
-    arrive(left, "translateX(-26px)", 120);
-    arrive(stage, "translateY(36px) scale(0.965)", 60);
-    arrive(right, "translateX(26px)", 160);
-    arrive(views, "none", 260);
-    setTimeout(setBead, 620);
+    arrive(left, "translateX(-26px)", 160);
+    arrive(stage, "translateY(44px) scale(0.965)", 90);
+    arrive(right, "translateX(26px)", 200);
+    arrive(views, "none", 300);
+    arrive(keysOf, "none", 300);
+    B.play(light, [{ opacity: 0 }, { opacity: 1 }], { duration: 260, fill: "backwards" });
+    settle(1100);
   };
   B.on("open", opening);
 
-  const first = new URLSearchParams(location.search);
+  let grip = null;
+  win.addEventListener("pointerdown", (e) => {
+    if (e.button || !e.target.closest(".left > header, .views, #win") || e.target.closest("button, .tree, .stage, .right .body, .isle, .dock, .map") || e.clientY - win.getBoundingClientRect().top > 54) return;
+    grip = { x: e.clientX - look.x, y: e.clientY - look.y };
+    win.setPointerCapture(e.pointerId);
+  });
+  win.addEventListener("pointermove", (e) => {
+    if (!grip) return;
+    look.x = e.clientX - grip.x;
+    look.y = e.clientY - grip.y;
+    win.style.transform = `translate(${look.x}px, ${look.y}px)`;
+    layBack();
+  });
+  win.addEventListener("pointerup", () => (grip = null));
+  win.addEventListener("dblclick", (e) => {
+    if (e.target.closest("button, .tree, .stage, .right .body, .isle, .dock, .map")) return;
+    const at = { x: look.x, y: look.y };
+    B.springTo(at, { x: 0, y: 0 }, (z) => {
+      Object.assign(look, { x: z.x, y: z.y });
+      win.style.transform = `translate(${z.x}px, ${z.y}px)`;
+      layBack();
+    }, { stiffness: 170, damping: 22 });
+  });
+
+  const lookKey = (k, id, title, cls, c) => h("button", { type: "button", class: cls, title, "data-look": `${k} ${id}`, vars: c && { c }, onclick: () => setLook(k, id) }, cls ? null : title);
+  const looks = [
+    h("span", { class: "group-of" }, SCHEMES.map(([id, name, c], i) => lookKey("scheme", id, `${name}, key ${i + 1}`, "sw", c)), h("span", { class: "name" })),
+    h("span", { class: "group-of" }, DESKS.map((id) => lookKey("desk", id, `Another desktop picture: ${id}`, "pic", `url("desk/${id}.jpg")`))),
+    h("span", { class: "group-of" }, lookKey("system", "mac", "Mac", ""), lookKey("system", "linux", "Linux", "")),
+  ];
+  addEventListener("keydown", (e) => {
+    const pickOne = SCHEMES[Number(e.key) - 1];
+    if (pickOne && !e.metaKey && !e.ctrlKey && !e.altKey && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) setLook("scheme", pickOne[0]);
+  });
+
+  const first = asked;
   B.still = true;
   faces.rest.classList.add("on");
   drawPlace();
@@ -602,9 +869,14 @@
   if (first.get("place")) B.place(first.get("place"));
   if (first.get("face")) B.face(first.get("face"));
   document.fonts.ready.then(() => mode === "rest" && fit());
+  tree.addEventListener("scroll", drawLight, { passive: true });
   new ResizeObserver(() => {
+    layBack();
+    drawPlate();
+    drawLight();
     if (B.at.place === "flow") B.springTo(spread, syncMap(), drawSpread, { stiffness: 120, damping: 19 });
   }).observe(win);
-  B.boot("island");
+  B.boot("island", looks);
+  drawLook();
   if (!B.small && !first.has("still")) opening();
 })();
