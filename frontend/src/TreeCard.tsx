@@ -121,7 +121,7 @@ function ProjectFacts({ of, starts, home }: { of: Project; starts: boolean; home
       )}
       <Fact name="Agent">
         none, and it works without one
-        <i className="note">An Agent is the keeper of a repository: one main session that you talk to, which starts others for the work. kalfa keeps the list of them.</i>
+        <i className="note">An Agent is the keeper of a repository: one main session that you talk to, which starts others for the work. “Make {of.name} an Agent”, beside its name, adds it to kalfa's list.</i>
       </Fact>
     </>
   );

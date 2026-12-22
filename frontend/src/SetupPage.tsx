@@ -1,9 +1,11 @@
-import { ArrowUpRight, Bot, Check, Circle, CircleCheck, CircleDashed, CloudDownload, Copy, FolderInput, FolderPlus, RefreshCw, SquareTerminal, TriangleAlert, type LucideIcon } from "lucide-react";
-import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
-import type { Offer, SetupState, SetupTool } from "./core";
+import { ArrowUpRight, Bot, BotMessageSquare, Check, Circle, CircleCheck, CircleDashed, CloudDownload, FolderInput, FolderPlus, RefreshCw, SquareTerminal, TriangleAlert, type LucideIcon } from "lucide-react";
+import { useImperativeHandle, useRef, type ReactNode, type Ref } from "react";
+import type { Harness, KalfaState, ModuleChange, Offer, SetupState, SetupTool } from "./core";
+import { KalfaModules } from "./KalfaModules";
 import { keyOf } from "./keys";
 import { offersLine } from "./offers";
 import { plural } from "./overview";
+import { CommandLine, primary } from "./SetupParts";
 import { canStart, progressText, projectsShown, shownSteps, stepNow, toolSays, wordsOf, type ShownStep, type StepId, type StepStand } from "./setup";
 
 export interface SetupActions {
@@ -17,6 +19,11 @@ export interface SetupActions {
   onLink(url: string): void;
   onLook(): void;
   onSkip(step: StepId, skipped: boolean): void;
+  onMakeAgent(project: string): void;
+  onRemoveAgent(agent: string): void;
+  planModule(name: string, on: boolean): Promise<ModuleChange>;
+  switchModule(name: string, on: boolean): Promise<ModuleChange>;
+  installKalfa(shown: readonly Harness[]): Promise<void>;
   /** Ends the setup: with every step done or skipped it is finished, else put away. */
   onEnd(how: "finished" | "away"): void;
 }
@@ -41,6 +48,8 @@ const stepBodies: Record<StepId, (p: BodyProps) => ReactNode> = {
   tools: ToolsBody,
   projects: ProjectsBody,
   repositories: RepositoriesBody,
+  agents: AgentsBody,
+  modules: ModulesBody,
   session: SessionBody,
 };
 
@@ -139,8 +148,6 @@ function Step({ step, now, onSkip, children }: { step: ShownStep; now: boolean; 
   );
 }
 
-const primary = (is: boolean) => (is ? "btn primary" : "btn");
-
 function ToolsBody({ state, looking, onCopy, onLink, onShell, onLook }: BodyProps) {
   const missing = state.tools.some((t) => !t.found);
   return (
@@ -196,36 +203,6 @@ function Tool({ tool, onCopy, onLink }: { tool: SetupTool } & Pick<Props, "onCop
   );
 }
 
-const copiedFor = 2_000;
-
-function CommandLine({ label, command, onCopy }: { label: string; command: string } & Pick<Props, "onCopy">) {
-  const [says, setSays] = useState("");
-  useEffect(() => {
-    if (!says) return;
-    const timer = setTimeout(() => setSays(""), copiedFor);
-    return () => clearTimeout(timer);
-  }, [says]);
-  return (
-    <div className="setup-command">
-      <code>{command}</code>
-      <button
-        type="button"
-        className="btn sm"
-        aria-label={label}
-        onClick={() =>
-          onCopy(command).then(
-            () => setSays("Copied"),
-            () => setSays("Not copied"),
-          )
-        }
-      >
-        {says === "Copied" ? <Check /> : <Copy />}
-        <span role="status">{says || "Copy"}</span>
-      </button>
-    </div>
-  );
-}
-
 function ProjectsBody({ projects, now, onImport, onAdd }: BodyProps) {
   return (
     <>
@@ -260,6 +237,67 @@ function RepositoriesBody({ offers, now, onOffers }: BodyProps) {
         </button>
       </div>
     )
+  );
+}
+
+function AgentsBody({ state, now, onMakeAgent, onRemoveAgent, ...p }: BodyProps) {
+  const { agents = [], agentsFault, kalfa } = state;
+  if (kalfa?.stand === "old") return <OldKalfa of={kalfa} {...p} />;
+  if (agentsFault) return <p className="setup-why">kalfa's list of Agents cannot be read: {agentsFault}</p>;
+  if (agents.length === 0) return <p className="setup-names">Import or add a Project first, under Your Projects.</p>;
+  const shown = [...agents.filter((a) => a.agent), ...agents.filter((a) => !a.agent)].slice(0, projectsShown);
+  const first = shown.find((a) => !a.agent);
+  return (
+    <>
+      <ul className="setup-agents">
+        {shown.map(({ project, agent }) => (
+          <li key={project}>
+            <strong>{project}</strong>
+            <span>{agent ? `the Agent ${agent}` : "no Agent"}</span>
+            {agent ? (
+              <button type="button" className="btn sm" aria-label={`Remove the Agent ${agent}`} onClick={() => onRemoveAgent(agent)}>
+                Remove
+              </button>
+            ) : (
+              <button type="button" className={`${primary(now && project === first?.project)} sm`} aria-label={`Make ${project} an Agent`} onClick={() => onMakeAgent(project)}>
+                <BotMessageSquare />
+                Make it an Agent
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {agents.length > shown.length && <p className="setup-hint">{agents.length - shown.length} more are in the Agents view, each with the same button.</p>}
+    </>
+  );
+}
+
+function ModulesBody({ state, now, ...p }: BodyProps) {
+  if (!state.kalfa) return null;
+  if (state.kalfa.stand === "old") return <OldKalfa of={state.kalfa} {...p} />;
+  return <KalfaModules of={state.kalfa} now={now} {...p} />;
+}
+
+function OldKalfa({ of, looking, onCopy, onLink, onLook }: { of: KalfaState } & Pick<Props, "looking" | "onCopy" | "onLink" | "onLook">) {
+  return (
+    <>
+      <p className="setup-why">kalfa needs an update: the one on this machine cannot do this from booster yet. Everything else works as before.</p>
+      <div className="setup-get">
+        {of.update?.command && <CommandLine label="Copy the command that updates kalfa" command={of.update.command} onCopy={onCopy} />}
+        {of.update && (
+          <button type="button" className="setup-link" onClick={() => onLink(of.update!.url)}>
+            <ArrowUpRight />
+            kalfa on the web
+          </button>
+        )}
+      </div>
+      <div className="setup-acts">
+        <button type="button" className="btn" aria-busy={looking} onClick={onLook}>
+          <RefreshCw />
+          Look again
+        </button>
+      </div>
+    </>
   );
 }
 

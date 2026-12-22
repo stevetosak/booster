@@ -4,7 +4,9 @@ import type { FinishedSession, Session } from "./core";
 import { keyOf } from "./keys";
 import { folders } from "./model";
 
-export type SessionCommand = "rename" | "close" | "new";
+export type SessionCommand = "rename" | "close" | "new" | "removeAgent";
+
+export type AgentCommand = "open" | "removeAgent";
 
 export type FinishedCommand = "open" | "takeAway";
 
@@ -20,8 +22,13 @@ export function sessionMenu(session: Session): SessionMenuEntry[] {
     { command: "rename", label: "Rename", keys: keyOf("rename") },
     { command: "close", label: "Close", keys: keyOf("close"), ruleAbove: true },
     { command: "new", label: session.project ? "New session in this checkout" : "New session in this folder", ruleAbove: true },
+    ...(session.kalfaAgent && session.kalfaRole === "main" ? [removal(session.kalfaAgent)] : []),
   ];
 }
+
+const removal = (agent: string) => ({ command: "removeAgent" as const, label: `Remove the Agent ${agent}…`, ruleAbove: true });
+
+export const agentMenu = (agent: string): SessionMenuEntry<AgentCommand>[] => [{ command: "open", label: "Start its main session" }, removal(agent)];
 
 /** The menu of a finished session: there is no session to act on, only its result and its row. */
 export function finishedMenu(f: FinishedSession): SessionMenuEntry<FinishedCommand>[] {

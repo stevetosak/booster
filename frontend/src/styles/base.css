@@ -53,7 +53,8 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 1.75; flex: none; }
 .btn.primary:hover { background: var(--color-focus); }
 .btn.primary:active { background: var(--color-accent); transform: translateY(1px); }
 .btn.danger { color: var(--color-stop); box-shadow: inset 0 0 0 1px var(--color-stop); }
-.btn.sm { height: 26px; padding-inline: var(--space-xs); gap: var(--space-2xs); font-size: var(--text-xs); color: var(--color-ink-2); }
+.btn.sm { height: 26px; padding-inline: var(--space-xs); gap: var(--space-2xs); font-size: var(--text-xs); }
+.btn.sm:not(.primary, .danger) { color: var(--color-ink-2); }
 .btn.sm svg { width: 13px; height: 13px; }
 .icon-btn { display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--radius-ctl); color: var(--color-muted); transition: background-color var(--dur-micro) var(--ease-out); }
 .icon-btn:hover { background: var(--color-paper-3); color: var(--color-ink); }

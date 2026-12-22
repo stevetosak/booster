@@ -16,7 +16,7 @@ var pages = map[string]string{
 
 var everywhere = map[string]string{
 	toolClaude: "curl -fsSL https://claude.ai/install.sh | bash",
-	toolKalfa:  "git clone https://github.com/stevetosak/kalfa ~/kalfa && cd ~/kalfa && npm ci && npm run build && node dist/kalfa.mjs setup link && node dist/kalfa.mjs setup install",
+	toolKalfa:  "git clone https://github.com/stevetosak/kalfa ~/kalfa && cd ~/kalfa && npm ci && npm run build && node dist/kalfa.mjs setup link",
 	toolPi:     "npm install -g @earendil-works/pi-coding-agent",
 }
 

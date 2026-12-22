@@ -63,7 +63,7 @@
 /* A Project that no Agent owns: what can be done with it stands at the header's end, one place of 22 px for each. */
 .atree .gacts { position: absolute; right: 4px; top: var(--pad); display: flex; }
 .atree .gacts .grepo { position: static; }
-.atree .gh:has(.gacts) .to-main { grid-template-columns: 20px minmax(0, 1fr) auto 36px; }
+.atree .gh:has(.gacts) .to-main { grid-template-columns: 20px minmax(0, 1fr) auto 58px; }
 .atree .plain .gh.here::before { content: none; }
 .atree .gpart { margin: 18px 10px 4px; color: var(--color-muted); font-size: var(--text-xs); font-weight: 400; line-height: 20px; }
 .atree .gpart:first-child { margin-top: 0; }

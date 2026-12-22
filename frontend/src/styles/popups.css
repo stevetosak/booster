@@ -156,3 +156,14 @@
 .import-projects .import-title { display: flex; align-items: center; justify-content: space-between; }
 .import-projects .row[aria-disabled="true"] .name { color: var(--color-muted); }
 .import-projects .import-acts { display: flex; justify-content: flex-end; flex: none; padding: var(--space-xs) var(--space-sm) var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); }
+
+.import-projects .with-agent { padding-left: calc(var(--space-sm) + 15px + var(--space-xs)); }
+.import-projects .with-agent .name { color: var(--color-ink-2); }
+.import-projects .import-hint { flex: none; margin: 0; padding: var(--space-2xs) var(--space-md); color: var(--color-muted); font-size: var(--text-xs); }
+.add-project .with-agent { display: flex; align-items: flex-start; gap: var(--space-xs); margin: 0 var(--space-xs) var(--space-xs); padding: var(--space-2xs) var(--space-sm); border-radius: var(--radius-ctl); color: var(--color-ink-2); font-size: var(--text-sm); text-align: left; }
+.add-project .with-agent:hover { background: var(--color-paper-3); }
+.add-project .with-agent svg { flex: none; width: 15px; height: 15px; margin-top: 2px; }
+.add-project .with-agent[aria-checked="true"] svg { color: var(--color-accent); }
+.add-project .with-agent i { display: block; color: var(--color-muted); font-size: var(--text-xs); font-style: normal; }
+.add-project .plan span, .import-projects .import-why span { white-space: pre-line; }
+.add-project .add-acts { display: flex; justify-content: flex-end; padding: var(--space-xs) var(--space-sm) var(--space-sm); }

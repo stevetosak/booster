@@ -26,6 +26,9 @@ export type Dialog =
   | { kind: "sessionMenu"; session: string; x: number; y: number }
   /** The menu of a finished session's row in the tree. */
   | { kind: "finishedMenu"; finished: string; x: number; y: number }
+  | { kind: "agentMenu"; agent: string; x: number; y: number }
+  | { kind: "makeAgent"; project: string }
+  | { kind: "removeAgent"; agent: string }
   /** Ends a session after a yes. */
   | CloseQuestion
   /** A new note, which becomes a card of Inbox. */
@@ -394,7 +397,7 @@ function takeFeed(ui: UI, all: Feed): UI {
 const idsOf = (sessions: Session[] | undefined) => sessions?.map((s) => s.id) ?? [];
 
 /** The dialogs that stand at a session's row, and so go with the place on the screen. */
-const inTheTree: readonly Dialog["kind"][] = ["rename", "sessionMenu", "finishedMenu"];
+const inTheTree: readonly Dialog["kind"][] = ["rename", "sessionMenu", "finishedMenu", "agentMenu"];
 
 /** A dialog about a session or a row that is gone, or about a card that is gone or that an agent works on now, closes. */
 function keepDialog(d: Dialog | null, feed: Feed, shells: readonly Session[], before: Feed | null = null): Dialog | null {

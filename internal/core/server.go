@@ -28,6 +28,7 @@ import (
 	"github.com/stevetosak/booster/internal/changes"
 	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/files"
+	"github.com/stevetosak/booster/internal/kalfasetup"
 	"github.com/stevetosak/booster/internal/keeper"
 	"github.com/stevetosak/booster/internal/lsp"
 	"github.com/stevetosak/booster/internal/offers"
@@ -55,6 +56,7 @@ type Config struct {
 	// Offers brings the repositories of kalfa's Agents here that are no Project.
 	Offers   *offers.Offers
 	Setup    *setup.Setup
+	Kalfa    *kalfasetup.Setup
 	Overview *overview.Overview
 	// Keeper starts the main session of an Agent that the Operator opens.
 	Keeper *keeper.Keeper
@@ -100,6 +102,7 @@ type Server struct {
 	projects *project.Registry
 	offers   *offers.Offers
 	setup    *setup.Setup
+	kalfa    *kalfasetup.Setup
 	overview *overview.Overview
 	keeper   *keeper.Keeper
 	feed     *feed.Feed
@@ -182,7 +185,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 		return nil, err
 	}
 	s := &Server{
-		backend: cfg.Backend, projects: cfg.Projects, offers: cfg.Offers, setup: cfg.Setup, overview: cfg.Overview, keeper: cfg.Keeper, feed: cfg.Feed, cards: cfg.Cards, sorter: cfg.Sorter, results: cfg.Results, activity: cmp.Or(cfg.Activity, &activity.Log{}), past: cfg.Past, recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p, beforeStop: cfg.BeforeStop,
+		backend: cfg.Backend, projects: cfg.Projects, offers: cfg.Offers, setup: cfg.Setup, kalfa: cfg.Kalfa, overview: cfg.Overview, keeper: cfg.Keeper, feed: cfg.Feed, cards: cfg.Cards, sorter: cfg.Sorter, results: cfg.Results, activity: cmp.Or(cfg.Activity, &activity.Log{}), past: cfg.Past, recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p, beforeStop: cfg.BeforeStop,
 		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})), transcripts: cmp.Or(cfg.Transcripts, transcript.New(os.Environ())),
 		token: hex.EncodeToString(tok), lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
 	}
@@ -273,6 +276,7 @@ func (s *Server) routes() http.Handler {
 	s.projectRoutes(mux)
 	s.offerRoutes(mux)
 	s.setupRoutes(mux)
+	s.kalfaRoutes(mux)
 	s.overviewRoutes(mux)
 	s.cardRoutes(mux)
 	s.resultRoutes(mux)

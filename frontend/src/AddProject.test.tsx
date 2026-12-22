@@ -31,12 +31,13 @@ test("Add Project opens on its field with the first text, and waits for the core
     folders: () => Promise.resolve([]),
     recent: () => Promise.resolve({ sessions: [], files: [], folders: [] }),
     projectPlan: () => new Promise(() => {}),
-  } as unknown as Pick<Core, "folders" | "recent" | "addProject" | "createProject" | "projectPlan">;
-  const html = renderToStaticMarkup(<AddProject core={core} home={home} first="~/Projects/new-tool" now={new Date(0)} onOpen={() => {}} onAdded={() => {}} onDismiss={() => {}} />);
+    kalfa: () => new Promise(() => {}),
+  } as unknown as Pick<Core, "folders" | "recent" | "addProject" | "createProject" | "projectPlan" | "kalfa" | "makeAgent">;
+  const html = renderToStaticMarkup(<AddProject core={core} home={home} first="~/Projects/new-tool" now={new Date(0)} onOpen={() => {}} onAdded={() => {}} onAgent={() => {}} onDismiss={() => {}} />);
   expect(html).toContain('aria-label="Add a Project"');
   expect(html).toContain('value="~/Projects/new-tool"');
   expect(html).toMatch(/<p class="plan stale" role="status" aria-busy="false"><\/p>/);
-  const relative = renderToStaticMarkup(<AddProject core={core} home={home} first="new-tool" now={new Date(0)} onOpen={() => {}} onAdded={() => {}} onDismiss={() => {}} />);
+  const relative = renderToStaticMarkup(<AddProject core={core} home={home} first="new-tool" now={new Date(0)} onOpen={() => {}} onAdded={() => {}} onAgent={() => {}} onDismiss={() => {}} />);
   expect(relative).toContain("A folder starts with / or ~.");
 });
 

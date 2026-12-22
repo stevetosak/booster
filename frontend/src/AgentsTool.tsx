@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CloudDownload, FolderGit2, History, Inbox, Plus, RotateCw } from "lucide-react";
+import { ArrowRight, BotMessageSquare, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CloudDownload, FolderGit2, History, Inbox, Plus, RotateCw } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { clockOf } from "./activity";
 import { useToday } from "./clock";
@@ -84,6 +84,8 @@ interface Props extends PlaceRowsProps, OfferLineProps {
   /** A right click on a session, at that point. */
   onMenu(id: string, at: Point): void;
   onFinishedMenu(id: string, at: Point): void;
+  onAgentMenu(name: string, at: Point): void;
+  onMakeAgent(project: string): void;
   /** Opens a repository's main checkout in the code room. */
   onRepository(project: string): void;
   /** Shows a Project that no Agent owns. */
@@ -388,10 +390,10 @@ export function AgentsTool(p: Props) {
   /** The header of a group: open is null where there is nothing to fold, and main is its second line. */
   const header = (
     { group, name, open, count, waiting = null, main }: { group: string; name: string; open: boolean | null; count: Count | null; waiting?: Results | null; main?: { mark: ReactNode; title: ReactNode } },
-    button: { project?: string; card?: string; here?: boolean; session?: string; none?: { says: string; word: string }; says?: string; field?: ReactNode; onClick(): void },
+    button: { project?: string; card?: string; here?: boolean; onMenu?(ev: MouseEvent): void; none?: { says: string; word: string }; says?: string; field?: ReactNode; onClick(): void },
     end?: ReactNode,
   ) => (
-    <div className={words("gh", !main && "single", button.none && "quiet", button.here && "here")} onContextMenu={menu(button.session)}>
+    <div className={words("gh", !main && "single", button.none && "quiet", button.here && "here")} onContextMenu={button.onMenu}>
       <button
         type="button"
         className="to-main"
@@ -466,7 +468,7 @@ export function AgentsTool(p: Props) {
             project: projectOfAgent(agent),
             card: main ? `s:${main.session.id}` : `a:${agent.name}`,
             here: !!main && main.session.id === current,
-            session: main?.session.id,
+            onMenu: main ? menu(main.session.id) : menu(agent.name, p.onAgentMenu),
             none: quiet ? none(agent) : undefined,
             field: main && main.session.id === renaming && field(main.session),
             onClick: main ? () => p.onSession(main.session.id) : start,
@@ -491,12 +493,16 @@ export function AgentsTool(p: Props) {
     const open = rows.length > 0 ? !folded.has(key) : null;
     const says = "no Agent";
     const starts = `New session in ${name}`;
+    const makes = `Make ${name} an Agent`;
     return (
       <section key={key} className={words("ag-group plain", open !== null && (open ? "open" : "folded"))} aria-label={`The Project ${name}, which has no Agent`}>
         {header(
           { group: key, name, open, count },
           { project: name, card: `g:${name}`, here: name === onScreen && !current, none: open === null ? { says, word: "" } : undefined, says, onClick: () => p.onProject(name) },
           <span className="gacts">
+            <button className="grepo" type="button" title={makes} aria-label={makes} onClick={() => p.onMakeAgent(name)}>
+              <BotMessageSquare />
+            </button>
             <button className="grepo" type="button" title={starts} aria-label={starts} onClick={() => p.onNewIn(name)}>
               <Plus />
             </button>

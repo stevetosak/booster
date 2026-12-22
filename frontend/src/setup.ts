@@ -3,7 +3,7 @@
 import type { SetupState, SetupStep, SetupTool } from "./core";
 import { plural } from "./overview";
 
-export type StepId = "tools" | "projects" | "repositories" | "session";
+export type StepId = "tools" | "projects" | "repositories" | "agents" | "modules" | "session";
 
 export interface StepWords {
   title: string;
@@ -16,6 +16,8 @@ export const stepWords: Record<StepId, StepWords> = {
   tools: { title: "Tools", gives: "booster runs these programs for you. It installs nothing by itself: copy a command, and run it in a shell." },
   projects: { title: "Your Projects", gives: "A Project is a git repository on this machine. booster opens it by name, with its agents and its code side by side." },
   repositories: { title: "Repositories that are not here", gives: "kalfa lists these repositories for your agents, and this machine does not have them. booster can clone them, and shows first from where and into which folder." },
+  agents: { title: "Agents for your Projects", gives: "An Agent is the keeper of a repository: one main session that you talk to, which starts others for the work. Not every repository needs one, and none gets one by itself." },
+  modules: { title: "What kalfa does for you", gives: "kalfa is made of Modules, and each one does one thing in the sessions of your agents. Turn on what you want. It works once kalfa is in the settings of your coding agents." },
   session: { title: "Your first session", gives: "A session is an agent at work in one of your Projects, in a terminal that stays open when you close the window." },
 };
 
@@ -57,7 +59,7 @@ const toolWords: Record<string, ToolWords> = {
   kalfa: {
     name: "kalfa",
     gives: "Remembers what your agents did and decided, and plans their work. booster works without it; the Overview is then empty, and the Agents view shows your Projects.",
-    needs: "Needs git and Node 22.13 or later. Its last step changes the settings of your coding agents: kalfa's memory takes the place of their own.",
+    needs: "Needs git and Node 22.13 or later. It changes nothing in your coding agents yet: a step below shows what it changes there, and asks first.",
   },
   rg: { name: "ripgrep", gives: "Finds files by name and text in your code. Without it, booster cannot search in files." },
   pi: { name: "pi", gives: "Another coding agent, which you can use beside Claude Code or in its place.", needs: "Needs Node 22.19 or later." },

@@ -203,6 +203,41 @@ func (o *Overview) KnownAgents() []kalfa.Agent {
 	return o.owners
 }
 
+func (o *Overview) Agents(ctx context.Context, renew bool) ([]kalfa.Agent, error) {
+	o.mu.Lock()
+	known := o.owners
+	o.mu.Unlock()
+	if known != nil && !renew {
+		return known, nil
+	}
+	r, _, err := o.registry(ctx, renew)
+	switch {
+	case err != nil:
+		return nil, err
+	case len(r.agents) == 0 && len(r.Errors) > 0:
+		return nil, errors.New(strings.Join(r.Errors, "; "))
+	}
+	return r.agents, nil
+}
+
+func (o *Overview) AgentChanged(agent kalfa.Agent, gone bool) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.owners != nil {
+		next := slices.DeleteFunc(slices.Clone(o.owners), func(a kalfa.Agent) bool { return a.Name == agent.Name })
+		if !gone {
+			next = append(next, agent)
+		}
+		o.owners = next
+	}
+	o.beginAgents()
+}
+
+func Owner(p project.Detail, agents []kalfa.Agent) string {
+	a, _ := ownerOf(p, agents)
+	return a.Name
+}
+
 func ownerOf(p project.Detail, agents []kalfa.Agent) (kalfa.Agent, bool) {
 	if len(p.Worktrees) == 0 {
 		return kalfa.Agent{}, false

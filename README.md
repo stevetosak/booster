@@ -130,7 +130,8 @@ the repository that is its store; the mark at its header's end opens the
 main checkout in the code room. Then comes each Project that no Agent owns, under
 "Projects with no Agent", with its sessions; it is there as soon as you add it. A
 click on its name shows it, and opens New session when it has no session; the + at
-its end does so always. Beside Agents, only the first five with no session show,
+its end does so always, and the button before it makes the Project an Agent
+([below](#agents-and-modules-from-the-window)). Beside Agents, only the first five with no session show,
 and a line opens the others. Without kalfa the tree lists every Project so.
 Folders follows, folded at first, with the sessions in no Project. A click on a row opens its session and leaves the keys
 where they are; a click on a thread, also on a sent one, goes to the session on
@@ -639,8 +640,9 @@ cannot reach the Operator's.
 ### The setup
 
 The setup leads a new user to a first agent session: the tools, the Projects, the
-repositories of kalfa's Agents that are not here, when there are some, and a
-session. It opens by itself while the instance has no Projects and the setup was
+repositories of kalfa's Agents that are not here, when there are some, an Agent for a
+Project, kalfa's Modules, and a session. The two steps of kalfa show once kalfa is
+found. It opens by itself while the instance has no Projects and the setup was
 neither finished nor put away, and "Set up booster" in Search Everywhere opens it
 at any time. Esc leaves it as it is.
 
@@ -681,6 +683,44 @@ A command opens both popups, `{ do: "importProjects" }` and `{ do: "offers" }`.
 Its `onDone` runs once, when the popup closes, with the names of the Projects that
 came while it was open, and with none when it was only closed. A clone that still
 runs then goes on, and the feed tells of its end.
+
+### Agents and Modules from the window
+
+A Project becomes an Agent from its header in the Agents tree, from Search Everywhere
+and from the setup. The dialog runs `kalfa agents add --dry-run` and shows the name,
+which can be changed, whether the entry goes to the Operator's other machines, and
+kalfa's notes; the yes runs the command. Add Project and Import Projects have the same
+as an option for each repository, never ticked at first, and the repository becomes a
+Project also when kalfa refuses the Agent. The way back is in the menu of the Agent's
+header or main session, and in the setup. kalfa refuses it while the Agent has live
+threads.
+
+The setup's step for the Modules has a switch for each, which shows what `kalfa setup
+enable` or `disable` would write before it runs. When `kalfa setup doctor` names
+changes for the settings of the coding agents, the page lists them, and a yes of its
+own runs `kalfa setup install`. The request carries the changes that were shown, and
+the core answers 409 when kalfa would now make others. A Module that needs a setup of
+its own, such as sync, shows kalfa's command to copy.
+
+| Route | What it does |
+|---|---|
+| `GET /api/kalfa` | How kalfa is set up here; `?renew=1` reads it again |
+| `GET`, `POST /api/projects/{name}/agent` | Plan, then make the Agent |
+| `GET /api/agents/{name}/removal`, `DELETE /api/agents/{name}` | Plan, then remove it |
+| `GET`, `POST /api/kalfa/modules/{name}/switch` | Plan, then turn a Module on or off |
+| `POST /api/kalfa/install` | Make the changes that were shown |
+
+kalfa refuses these changes in an agent's shell, so each route here that writes answers
+403 on the core's Unix socket, where the agents are. A new one must do the same
+(`operatorOnly`, and a line in the test of `internal/core/kalfa_test.go`).
+
+With a kalfa from before these commands the window says that it needs an update, with
+the command for it, and the rest works as before.
+
+`node frontend/scripts/setup-run.mjs <empty folder> <kalfa.mjs> [<older kalfa.mjs>]`
+runs the whole way in headless Chrome after `make build`, in a home of its own in that
+folder, and leaves pictures there. The folder needs a short path, since the core's
+socket lies in it.
 
 ### Repositories that are not here
 
@@ -1069,6 +1109,7 @@ no Agent, `GET /api/past/<id>` one of them with how its Task was closed, and `GE
 | `internal/desktop` | The desktop notifications, over D-Bus; none on macOS yet |
 | `internal/overview` | The Overview: kalfa's answers kept per Project, joined with the worktrees and the live sessions; the Tasks, and the Plan of a card that is one, read again at a sign, for the cards; the Agents with their sessions and threads, and the Agents tree by who started what |
 | `internal/kalfa` | Runs kalfa and reads its JSON |
+| `internal/kalfasetup` | kalfa set up from the window: an Agent for a Project, the Modules, kalfa in the settings of the coding agents; each with its plan |
 | `internal/keeper` | Starts the main session of a kalfa Agent that the Operator opens, and starts it again when its program ends by itself |
 | `internal/agentstate` | An agent's state, from its reports, its title or program status, and the Operator's Esc; the question in its last text, and what the Operator is shown; its activity (turns begun, the last thing it did) |
 | `internal/agentwork` | What an agent's work shows beside its state: its model and context, its subagents, the files it wrote, and the account's limits |
