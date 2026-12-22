@@ -1,6 +1,7 @@
 package overview
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/activity"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -264,6 +266,22 @@ func TestTheActivityIsCutAndDropsTheOld(t *testing.T) {
 	}
 	if n := len(w.activity(t, "kalfa")); n != maxEvents {
 		t.Errorf("%d events, want %d", n, maxEvents)
+	}
+}
+
+func TestTheActivityOfNoAgentIsCutForEachProjectAndNamesIt(t *testing.T) {
+	w := newWorld(detail("app", project.Worktree{Dir: "/src/app"}), detail("lib", project.Worktree{Dir: "/src/lib"}))
+	w.src.Activity.Ended(session.Info{ID: "a", Kind: session.KindPi, Dir: "/src/app", Started: noon.Add(-time.Hour)})
+	w.src.Activity.Ended(session.Info{ID: "f", Kind: session.KindPi, Dir: "/tmp/draft", Started: noon.Add(-time.Hour)})
+	for range maxEvents + 1 {
+		w.src.Activity.Ended(session.Info{ID: "l", Kind: session.KindPi, Dir: "/src/lib", Started: noon})
+	}
+	got := map[string]int{}
+	for _, e := range w.tree(t).Activity {
+		got[e.Project]++
+	}
+	if want := map[string]int{"app": 1, "lib": maxEvents, "": 1}; !maps.Equal(got, want) {
+		t.Errorf("events by Project %v, want %v", got, want)
 	}
 }
 

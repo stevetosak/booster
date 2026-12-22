@@ -53,6 +53,13 @@ describe("the crew of the agents' room", () => {
     expect(short(crewOf(view, groupsOf({ projects, sessions: live }).find((g) => g.key === "booster")!, fresh))).toBe("infra/m: w q t y");
   });
 
+  test("of a Project that no Agent owns is in the tree's order, then what the tree has not placed, without another Agent's", () => {
+    const all = [...["ls@lone:idle", "l@lone:idle", "n@lone:starting", "w@lone:idle"].map(session)];
+    const v = treeView(tree([agent("infra", { workers: [node("w")] })], [node("l", { started: [node("ls")] })]), all, [], projects);
+    const group = groupsOf({ projects, sessions: all }).find((g) => g.key === "lone")!;
+    for (const s of [all[0], null]) expect(short(crewOf(v, group, s))).toBe("-/-: l ls n");
+  });
+
   test("with no Agent, or with no tree, is the group's", () => {
     expect(short(crew("l"))).toBe("-/-: l ls");
     expect(short(crew("ls"))).toBe("-/-: l ls");

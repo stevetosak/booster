@@ -27,7 +27,7 @@ The page that leads a new Operator to their first Agent session: the tools, the 
 _Avoid_: onboarding, wizard, first run, install (booster installs no tool)
 
 **Folders**:
-The place in booster of the sessions that no kalfa Agent owns, most of them in a folder of no Project; a new session there asks for its folder.
+The place in booster of the sessions in a folder of no Project; a new session there asks for its folder. A session in a Project that no kalfa Agent owns stands under that Project.
 _Avoid_: Elsewhere (its old name), other, home, default project
 
 **Agent session**:
@@ -39,7 +39,7 @@ The named owner of one repository, its store, in kalfa's Agent registry (kalfa's
 _Avoid_: Agent alone (an Agent session is meant), owner
 
 **Agents tree**:
-The view that groups the sessions by the kalfa Agent they work for, with the Agent's main session as the group's header and a line that shows which session started which. A finished session keeps its place in it for a while.
+The view that groups the sessions by the kalfa Agent they work for, with the Agent's main session as the group's header and a line that shows which session started which. A Project that no Agent owns is a group of its own, then come Folders. A finished session keeps its place in it for a while.
 _Avoid_: rail (the Projects view), Sessions view (its old name), graph (a later place on the Overview)
 
 **Request thread**:

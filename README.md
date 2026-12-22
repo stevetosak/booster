@@ -127,8 +127,12 @@ worker or an orchestrator that closed its Task dims. One that finished and
 ended keeps its row, with a check, what came of it and when, until the Operator
 has seen its result ([below](#finished-sessions)). An Agent has one Project,
 the repository that is its store; the mark at its header's end opens the
-main checkout in the code room. Folders follows, folded at first, with the
-sessions no Agent owns. A click on a row opens its session and leaves the keys
+main checkout in the code room. Then comes each Project that no Agent owns, under
+"Projects with no Agent", with its sessions; it is there as soon as you add it. A
+click on its name shows it, and opens New session when it has no session; the + at
+its end does so always. Beside Agents, only the first five with no session show,
+and a line opens the others. Without kalfa the tree lists every Project so.
+Folders follows, folded at first, with the sessions in no Project. A click on a row opens its session and leaves the keys
 where they are; a click on a thread, also on a sent one, goes to the session on
 it, else to the main one of the Agent that received it. A session is named by
 what the Operator called it, else by its work ([below](#the-name-of-a-session)),
@@ -142,13 +146,13 @@ says the rest, on hover and on focus: who started the session, its checkout, its
 Task and last Section, what it does now, its changes, its model, effort and
 context, and its subagents. pi reports only its state and the files it writes.
 Ctrl+Shift+1 gives the tree the keys (Up, Down, Home and End move, Left and
-Right fold and open a group, Right again goes to its repository, Enter opens,
+Right fold and open a group, Right again goes to the buttons at its end, Enter opens,
 Delete takes a finished row away, P shows or hides the recent
 [past sessions](#past-sessions), Esc goes back) and, pressed there, folds it. The status bar shows how much of the Claude account's 5-hour and 7-day
 limits is used, and each one's reset in its tip.
 
 The Projects view, the next button on the stripe, is the rail of Projects, and
-the way in where kalfa has no Agents. It lists the Board and the Overview, as the
+the place to put them in order. It lists the Board and the Overview, as the
 tree does, then the Projects in the Operator's own order, each with the
 strongest state of its agents (waiting, working, working in the background,
 idle) and its open cards, then
@@ -178,7 +182,8 @@ its request threads, each with its time. What waits for the Operator stands on
 top, with the question, until it is answered; chips narrow the list to one
 kind, and a click opens the session while it lives. Where no Agent owns the
 Project or the folder, the room shows its sessions one at a time, the same keys
-move between them, and Activity lists what the sessions of Folders did.
+move between them, and Activity lists what the sessions of that Project, or of
+Folders, did.
 
 Shells (Ctrl+Shift+`), in the bottom panel, holds the Operator's own shells,
 apart from the agents' sessions: one for each checkout, and one in `~`. It

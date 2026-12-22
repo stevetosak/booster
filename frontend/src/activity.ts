@@ -43,11 +43,11 @@ export interface Activity {
 }
 
 /**
- * An Agent's activity, or with no name that of the sessions no Agent owns.
+ * An Agent's activity, or with no name that of a Project that no Agent owns, or of Folders.
  * members are the sessions whose questions stand on top; with no tree yet they
  * are all there is.
  */
-export function activityOf(tree: AgentsTree | null, agent: string | undefined, members: readonly Session[], live: readonly Session[], home: string, now: Date): Activity {
+export function activityOf(tree: AgentsTree | null, agent: string | undefined, members: readonly Session[], live: readonly Session[], home: string, now: Date, project?: string): Activity {
   const byId = new Map(live.map((s) => [s.id, s]));
   const own = tree?.agents.find((a) => a.name === agent);
   const questions = members.filter((s) => sessionState(s) === "waiting").map((s) => questionOf(agent, s, home, now));
@@ -62,7 +62,7 @@ export function activityOf(tree: AgentsTree | null, agent: string | undefined, m
         more: t.release, session: on,
       };
     });
-  const events = (agent === undefined ? tree?.activity : own?.activity) ?? [];
+  const events = (agent === undefined ? tree?.activity.filter((e) => e.project === project) : own?.activity) ?? [];
   const days: Day[] = [];
   for (const [i, e] of events.entries()) {
     const name = dayName(e, now);

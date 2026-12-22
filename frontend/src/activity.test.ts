@@ -81,6 +81,12 @@ describe("what the sessions did", () => {
     expect(said("later", "work")).toBe("work later: open a port > m"); // a verb that booster does not know
   });
 
+  test("a Project that no Agent owns has its own lines, and Folders the ones of no Project", () => {
+    const t = tree([], [], { activity: [{ kind: "start", at: at(12, 9, 0), session: { id: "a" }, place: "pier", project: "pier" }, { kind: "start", at: at(12, 9, 0), session: { id: "b" }, place: "tmp" }] });
+    const lines = (project?: string) => activityOf(t, undefined, [], [], "/home/me", now, project).days.flatMap((d) => d.lines.map((l) => l.key)).length;
+    expect([lines("pier"), lines("crane"), lines()]).toEqual([1, 0, 1]);
+  });
+
   test("the sessions that no Agent owns have their own, and an Agent that is gone has none", () => {
     const t = tree([agent("infra")], [], { activity: [{ kind: "start", at: at(12, 9, 0), session: { id: "f", name: "Draft" }, place: "tmp" }] });
     const days = (name?: string) => lines(activityOf(t, name, [], live, "/home/me", now));

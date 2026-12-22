@@ -14,8 +14,10 @@ interface Props {
   tree: AgentsTree | null;
   /** Why the core gave none. */
   error: string;
-  /** The Agent whose sessions it follows; none for the sessions that no Agent owns. */
+  /** The Agent whose sessions it follows; none for a Project that no Agent owns, and for Folders. */
   agent?: string;
+  /** That Project. */
+  project?: string;
   /** The sessions whose questions stand on top. */
   members: Session[];
   live: Session[];
@@ -30,10 +32,10 @@ const icons: Record<Exclude<Line["kind"], "waiting">, LucideIcon> = { start: Squ
  * newest first, with what waits for the Operator on top until it is answered.
  * A click on a line opens its session and leaves the keys where they are.
  */
-export function ActivityTool({ frame, tree, error, agent, members, live, home, onSession }: Props) {
+export function ActivityTool({ frame, tree, error, agent, project, members, live, home, onSession }: Props) {
   const [filter, setFilter] = useState<Filter>("all");
   const today = useToday();
-  const all = useMemo(() => activityOf(tree, agent, members, live, home, today), [tree, agent, members, live, home, today]);
+  const all = useMemo(() => activityOf(tree, agent, members, live, home, today, project), [tree, agent, members, live, home, today, project]);
   const { waiting, days } = narrowed(all, filter);
 
   const line = (l: Line) => {
@@ -58,7 +60,7 @@ export function ActivityTool({ frame, tree, error, agent, members, live, home, o
   };
 
   return (
-    <ViewFrame view="activity" of={agent ?? "Folders"} frame={frame} className="activity-tool">
+    <ViewFrame view="activity" of={agent ?? project ?? "Folders"} frame={frame} className="activity-tool">
       <div className="narrow-by" role="group" aria-label="Show" onMouseDown={keepFocus}>
         {filters.map((f) => (
           <button key={f.id} type="button" aria-pressed={f.id === filter} onClick={() => setFilter(f.id)}>

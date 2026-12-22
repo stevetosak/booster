@@ -1,18 +1,19 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { clockOf } from "./activity";
 import { useNow } from "./clock";
-import type { AgentsTree, Changes, Core, FinishedSession, PastSession, Session, TreeAgent, TreeThread, WaitingResult } from "./core";
+import type { AgentsTree, Changes, Core, FinishedSession, PastSession, Project, Session, TreeAgent, TreeThread, WaitingResult } from "./core";
 import { FinishedMark } from "./FinishedMark";
 import { Meter } from "./Meter";
 import { firstTitle, kindNames, sessionState, shortDir, tabTitle } from "./model";
 import { cameOf, ranAt, ranFor, whoseOf } from "./past";
 import { PastMark } from "./PastMark";
+import { ProjectMark } from "./ProjectMark";
 import { broughtBy, resultsIn } from "./results";
 import { StateMark } from "./StateMark";
 import { ageOf, changesText, nowOf, receiverOf, repositoryName, starterOf, subagentLines, taskText, threadText, tokensText, type NoMain, type Starter, type TreeRow } from "./tree";
 import { heldOf } from "./waiting";
 
-/** What a card is of: a session, with its Agent when it is the main one, an Agent with no main session, a thread with the session on it, or a past session. */
+/** What a card is of: a session, with its Agent when it is the main one, an Agent with no main session, a Project that no Agent owns, a thread with the session on it, or a past session. */
 export interface CardOf {
   agent?: TreeAgent;
   /** Why the Agent has no main session. */
@@ -20,6 +21,9 @@ export interface CardOf {
   thread?: TreeThread;
   row?: TreeRow;
   past?: PastSession;
+  project?: Project;
+  /** A click on the Project's header starts a session. */
+  starts?: boolean;
 }
 
 interface Props {
@@ -57,13 +61,15 @@ export function TreeCard({ id, of, at, core, tree, live, results, home }: Props)
     el.style.top = `${Math.max(gap, Math.min(at.getBoundingClientRect().top, window.innerHeight - el.offsetHeight - gap))}px`;
   });
 
-  const { agent, none, thread, row, past } = of;
+  const { agent, none, thread, row, past, project } = of;
   return (
     <div className="tree-card" id={id} role="tooltip" ref={card}>
       {past && <PastHead of={past} />}
+      {project && <ProjectHead of={project} />}
       {thread ? <ThreadHead thread={thread} /> : row ? <SessionHead agent={agent} row={row} /> : agent && <AgentHead agent={agent} />}
       <dl>
         {past && <PastFacts of={past} home={home} now={now} />}
+        {project && <ProjectFacts of={project} starts={!!of.starts} home={home} />}
         {thread && <ThreadFacts thread={thread} now={now} />}
         {none && (
           <Fact name="Main">
@@ -91,6 +97,33 @@ function SessionHead({ agent, row }: { agent?: TreeAgent; row: TreeRow }) {
       <strong>{tabTitle(row.session)}</strong>
       <span>{agent ? `${agent.name}, main` : (row.node.role ?? (row.session.kalfaAgent ? "yours" : kindNames[row.session.kind]))}</span>
     </header>
+  );
+}
+
+function ProjectHead({ of }: { of: Project }) {
+  return (
+    <header>
+      <ProjectMark project={of.name} named />
+      <strong>{of.name}</strong>
+      <span>Project</span>
+    </header>
+  );
+}
+
+function ProjectFacts({ of, starts, home }: { of: Project; starts: boolean; home: string }) {
+  return (
+    <>
+      <Place of={{ dir: of.dir, branch: of.worktrees?.[0]?.branch }} home={home} />
+      {starts && (
+        <Fact name="Sessions">
+          none runs<i>; a click starts one</i>
+        </Fact>
+      )}
+      <Fact name="Agent">
+        none, and it works without one
+        <i className="note">An Agent is the keeper of a repository: one main session that you talk to, which starts others for the work. kalfa keeps the list of them.</i>
+      </Fact>
+    </>
   );
 }
 

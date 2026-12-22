@@ -174,6 +174,8 @@ export interface Worktree {
   bare?: boolean;
   /** Its folder is gone. */
   prunable?: boolean;
+  /** Its repository, as kalfa's Agent registry names it. */
+  key?: string;
 }
 
 /** What tells a Project from the others without its name: letters that no other Project has, and the place of its colour in markColours. */
@@ -653,6 +655,8 @@ export interface ActivityEvent {
   by?: ActivityActor;
   /** Where it started: a Project, or a folder's name. */
   place?: string;
+  /** The Project that it started in, or that the Task is of. */
+  project?: string;
   /** The Task's goal, in short. */
   task?: string;
   section?: string;
