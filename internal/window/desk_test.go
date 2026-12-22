@@ -75,7 +75,7 @@ func TestTheGlassShowsTheWindowsBehind(t *testing.T) {
 	if first != "/glass/1/dark" || *d.frame.state.Picture != (picture{Dark: first, Light: "/glass/1/light", Columns: 100, box: box{Width: 800, Height: 400}}) {
 		t.Fatalf("the picture is %+v", d.frame.state.Picture)
 	}
-	if want := image.Rect(100-72, 40-72, 500+72, 240+72); d.near != want || d.area != image.Rect(0, 0, 800, 400) || d.halvings != 3 {
+	if want := image.Rect(100, 40, 500, 240).Inset(-8 * glass.Reach); d.near != want || d.area != image.Rect(0, 0, 800, 400) || d.halvings != 3 {
 		t.Errorf("it looked near %v in %v, halved %d times; want near %v", d.near, d.area, d.halvings, want)
 	}
 	d.look(d)
@@ -95,7 +95,7 @@ func TestADenseScreenHasTheSameGlass(t *testing.T) {
 	d.place = place{page: box{X: 100, Y: 40, Width: 400, Height: 200}}
 	d.read()
 	d.look(d)
-	if d.halvings != 4 || d.area != image.Rect(0, 0, 1600, 800) || d.near.Min != image.Pt(200-144, 80-144) {
+	if d.halvings != 4 || d.area != image.Rect(0, 0, 1600, 800) || d.near != image.Rect(200, 80, 1000, 480).Inset(-16*glass.Reach) {
 		t.Errorf("it looked near %v in %v, halved %d times", d.near, d.area, d.halvings)
 	}
 	if p := d.frame.state.Picture; p.Columns != 100 || p.box != (box{Width: 800, Height: 400}) {
