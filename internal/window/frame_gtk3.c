@@ -8,8 +8,10 @@
 #include "_cgo_export.h"
 
 // The shadow, round the corners that the page draws (frontend/src/styles/frame.css).
+// The margin is how far from the window a drag still resizes it; a click
+// farther out goes through the shadow to what lies below.
 static const char *look =
-	"window.booster decoration { margin: 34px; border: none; border-radius: 26px; background: none;"
+	"window.booster decoration { margin: 10px; border: none; border-radius: 26px; background: none;"
 	" box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.5), 0 14px 32px rgba(2, 6, 12, 0.55); }"
 	"window.booster.square decoration { border-radius: 0; }"
 	"window.booster.maximized decoration, window.booster.fullscreen decoration, window.booster.tiled decoration"
