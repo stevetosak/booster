@@ -4,6 +4,7 @@ package kalfa
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -210,10 +211,13 @@ func (e *exitError) Error() string { return fmt.Sprintf("kalfa %s: %s", e.what, 
 
 // runAs runs `kalfa <args>` in dir and returns what it printed.
 func (c *Client) runAs(ctx context.Context, dir string, stdin []byte, args ...string) ([]byte, error) {
-	command, timeout := c.command(), c.Timeout
-	if timeout == 0 {
-		timeout = defaultTimeout
-	}
+	return c.runFor(ctx, defaultTimeout, dir, stdin, args...)
+}
+
+// runFor is runAs with its own limit, for a run that writes; Client.Timeout, when
+// set, holds in its place.
+func (c *Client) runFor(ctx context.Context, limit time.Duration, dir string, stdin []byte, args ...string) ([]byte, error) {
+	command, timeout := c.command(), cmp.Or(c.Timeout, limit)
 	// With no folder, exec would name the program as the missing file.
 	if _, err := os.Stat(dir); err != nil {
 		return nil, err

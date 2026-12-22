@@ -11,7 +11,10 @@ import (
 	"sync"
 
 	"github.com/stevetosak/booster/internal/jsonfile"
+	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/kalfasetup"
 	"github.com/stevetosak/booster/internal/offers"
+	owner "github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/project"
 )
 
@@ -23,6 +26,8 @@ const (
 	StepTools        StepID = "tools"
 	StepProjects     StepID = "projects"
 	StepRepositories StepID = "repositories"
+	StepAgents       StepID = "agents"
+	StepModules      StepID = "modules"
 	StepSession      StepID = "session"
 )
 
@@ -31,6 +36,8 @@ type facts struct {
 	projects int
 	offers   []offers.Offer
 	worked   bool
+	agents   []ProjectAgent
+	kalfa    *kalfasetup.State // nil without kalfa
 }
 
 type step struct {
@@ -45,11 +52,23 @@ var steps = []step{
 	{id: StepTools, done: func(f facts) bool { return toolsSuffice(f.tools) }},
 	{id: StepProjects, done: func(f facts) bool { return f.projects > 0 }},
 	{id: StepRepositories, applies: hasOpenOffer, done: func(f facts) bool { return !hasOpenOffer(f) }},
+	{id: StepAgents, applies: hasKalfa, done: func(f facts) bool {
+		return slices.ContainsFunc(f.agents, func(p ProjectAgent) bool { return p.Agent != "" })
+	}},
+	{id: StepModules, applies: hasKalfa, done: func(f facts) bool { return f.kalfa.InPlace() }},
 	{id: StepSession, done: func(f facts) bool { return f.worked }},
 }
 
 func hasOpenOffer(f facts) bool {
 	return slices.ContainsFunc(f.offers, func(o offers.Offer) bool { return !o.Away })
+}
+
+func hasKalfa(f facts) bool { return f.kalfa != nil }
+
+// ProjectAgent is a Project with the Agent that owns its repository; "" for none.
+type ProjectAgent struct {
+	Project string `json:"project"`
+	Agent   string `json:"agent,omitempty"`
 }
 
 type Step struct {
@@ -68,6 +87,11 @@ const (
 type State struct {
 	Steps []Step `json:"steps"`
 	Tools []Tool `json:"tools"`
+	// Agents has each Project; empty without kalfa, or when AgentsFault says why
+	// its registry cannot be read.
+	Agents      []ProjectAgent    `json:"agents"`
+	AgentsFault string            `json:"agentsFault,omitempty"`
+	Kalfa       *kalfasetup.State `json:"kalfa,omitempty"`
 }
 
 type Options struct {
@@ -77,6 +101,9 @@ type Options struct {
 	// Worked tells whether an agent session runs or ran on this machine.
 	Worked func() bool
 	Tools  *Tools
+	// Kalfa tells how kalfa is set up here, and Agents the ones of its registry.
+	Kalfa  func(ctx context.Context, renew bool) kalfasetup.State
+	Agents func(ctx context.Context, renew bool) ([]kalfa.Agent, error)
 }
 
 type Setup struct {
@@ -130,9 +157,33 @@ func (s *Setup) Read(ctx context.Context, renew bool) (State, error) {
 		offers:   s.opts.Offers(overview.Projects),
 		worked:   s.opts.Worked(),
 	}
+	f.agents = []ProjectAgent{}
+	var fault string
+	if slices.ContainsFunc(f.tools, func(t Tool) bool { return t.ID == toolKalfa && t.Found }) {
+		f.agents, fault = s.readKalfa(ctx, renew, overview.Projects, &f)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return State{Steps: stepsOf(f, s.kept.Skipped), Tools: f.tools}, nil
+	return State{Steps: stepsOf(f, s.kept.Skipped), Tools: f.tools, Agents: f.agents, AgentsFault: fault, Kalfa: f.kalfa}, nil
+}
+
+func (s *Setup) readKalfa(ctx context.Context, renew bool, projects []project.Detail, f *facts) (owned []ProjectAgent, fault string) {
+	var agents []kalfa.Agent
+	var err error
+	var both sync.WaitGroup
+	both.Go(func() { agents, err = s.opts.Agents(ctx, renew) })
+	both.Go(func() {
+		state := s.opts.Kalfa(ctx, renew)
+		f.kalfa = &state
+	})
+	both.Wait()
+	if err != nil {
+		return []ProjectAgent{}, err.Error()
+	}
+	for _, p := range projects {
+		owned = append(owned, ProjectAgent{Project: p.Name, Agent: owner.Owner(p, agents)})
+	}
+	return append([]ProjectAgent{}, owned...), ""
 }
 
 func stepsOf(f facts, skipped []StepID) []Step {

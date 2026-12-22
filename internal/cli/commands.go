@@ -32,6 +32,7 @@ import (
 	"github.com/stevetosak/booster/internal/headless"
 	"github.com/stevetosak/booster/internal/instance"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/kalfasetup"
 	"github.com/stevetosak/booster/internal/keeper"
 	"github.com/stevetosak/booster/internal/lsp"
 	"github.com/stevetosak/booster/internal/naming"
@@ -289,12 +290,15 @@ func runCore(e env, args []string) error {
 			log.Printf("results: those seen in session %s: %v", id, err)
 		}
 	})
+	kalfas := kalfasetup.New(kalfasetup.Options{Kalfa: kalfaCLI, Projects: projects, Changed: tasks.AgentChanged})
 	steps, err := setup.Open(setup.Options{
 		File:     filepath.Join(state, "setup.json"),
 		Projects: projects,
 		Offers:   missing.List,
 		Worked:   func() bool { return anyAgent(host.List(), ended.All()) },
 		Tools:    setup.NewTools(environ, renewPath),
+		Kalfa:    kalfas.State,
+		Agents:   tasks.Agents,
 	})
 	if err != nil {
 		return err
@@ -305,6 +309,7 @@ func runCore(e env, args []string) error {
 		Projects:   projects,
 		Offers:     missing,
 		Setup:      steps,
+		Kalfa:      kalfas,
 		Overview:   tasks,
 		Keeper:     keep,
 		Feed:       feeds,

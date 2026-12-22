@@ -23,6 +23,7 @@ import (
 	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/jsonfile"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/kalfasetup"
 	"github.com/stevetosak/booster/internal/offers"
 	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/past"
@@ -102,7 +103,8 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	})
 	projects := project.NewRegistry(filepath.Join(dir, "projects.json"))
 	kept := cards.New(dir, testPlaces{projects: projects.List, dir: dir}, func() { changed() })
-	tasks = overview.New(overview.Sources{Kalfa: &kalfa.Client{Command: fakeKalfa(t, dir)}, Projects: projects.Overview, Sessions: host.List, Linked: kept.Linked, Plans: kept.Plans, OnTasks: func() { changed() }, OnAgents: func() { changed() }, Home: dir, Activity: did, Past: ended})
+	kalfaCLI := &kalfa.Client{Command: fakeKalfa(t, dir)}
+	tasks = overview.New(overview.Sources{Kalfa: kalfaCLI, Projects: projects.Overview, Sessions: host.List, Linked: kept.Linked, Plans: kept.Plans, OnTasks: func() { changed() }, OnAgents: func() { changed() }, Home: dir, Activity: did, Past: ended})
 	var f *feed.Feed
 	missing, err := offers.Open(offers.Options{File: filepath.Join(dir, "offers.json"), Agents: tasks.KnownAgents, Projects: projects, Home: dir, OnChange: func() { changed() }, OnAdded: func() { f.Refresh(); kept.Look() }})
 	if err != nil {
@@ -126,7 +128,8 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	// Its Claude Code is a program that fails, and it sorts only when asked to.
 	sorts := sorter.New(sorter.Options{Cards: kept, Projects: projects.Overview, Program: "false", Env: os.Environ(), Dir: p.Sort, OnChange: func() { changed() }})
 	f = feed.New(feed.Sources{Sessions: host.List, Finished: did.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Offers: missing.List, Limits: host.Limits})
-	steps, err := setup.Open(setup.Options{File: filepath.Join(dir, "setup.json"), Projects: projects, Offers: missing.List, Worked: func() bool { return len(host.List()) > 0 }, Tools: setup.NewTools(os.Environ(), nil)})
+	kalfas := kalfasetup.New(kalfasetup.Options{Kalfa: kalfaCLI, Projects: projects, Changed: tasks.AgentChanged})
+	steps, err := setup.Open(setup.Options{File: filepath.Join(dir, "setup.json"), Projects: projects, Offers: missing.List, Worked: func() bool { return len(host.List()) > 0 }, Tools: setup.NewTools(os.Environ(), nil), Kalfa: kalfas.State, Agents: tasks.Agents})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +149,7 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	go f.Run(ctx)
 	go sorts.Run(ctx)
 	cfg = Config{
-		Paths: p, Backend: host, PageOrigin: testOrigin, Projects: projects, Offers: missing, Setup: steps, Feed: f, Cards: deck, Sorter: sorts, Results: waiting, Activity: did, Past: ended, Recent: recents, Settings: prefs, Themes: themes, ConfigDir: dir, Focus: focus,
+		Paths: p, Backend: host, PageOrigin: testOrigin, Projects: projects, Offers: missing, Setup: steps, Kalfa: kalfas, Feed: f, Cards: deck, Sorter: sorts, Results: waiting, Activity: did, Past: ended, Recent: recents, Settings: prefs, Themes: themes, ConfigDir: dir, Focus: focus,
 		Overview: tasks, BeforeStop: gives.Stop,
 	}
 	for _, change := range set {

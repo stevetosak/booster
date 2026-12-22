@@ -145,7 +145,7 @@ type Overview struct {
 	projects map[string]*projectReads // by main checkout
 	personal *read[work]
 	agents   *read[registry]
-	owners   []kalfa.Agent      // the registry as it was read last
+	owners   []kalfa.Agent      // the registry as it was read last; nil before the first good read
 	threads  []kalfa.Request    // the live threads as they were read last
 	asked    map[string]*asking // by the Project's name in lower case
 
@@ -344,14 +344,17 @@ func (w work) with(t taskList) work {
 
 // beginAgents begins a read of the registry. The lock is held.
 func (o *Overview) beginAgents() {
-	o.agents = begin(func() registry {
+	var this *read[registry]
+	this = begin(func() registry {
 		r := o.readAgents()
 		o.mu.Lock()
-		if len(r.agents) > 0 || len(r.Errors) == 0 {
-			o.owners = r.agents // else they stay as they were read last
-		}
-		if len(r.threads) > 0 || len(r.Errors) == 0 {
-			o.threads = r.threads
+		if o.agents == this { // else a change came since, which this read may not have
+			if len(r.agents) > 0 || len(r.Errors) == 0 {
+				o.owners = append([]kalfa.Agent{}, r.agents...) // else they stay as they were read last
+			}
+			if len(r.threads) > 0 || len(r.Errors) == 0 {
+				o.threads = r.threads
+			}
 		}
 		o.mu.Unlock()
 		if o.src.OnAgents != nil {
@@ -359,6 +362,7 @@ func (o *Overview) beginAgents() {
 		}
 		return r
 	})
+	o.agents = this
 }
 
 func (o *Overview) readPersonal() work {
