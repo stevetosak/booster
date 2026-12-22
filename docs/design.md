@@ -1557,11 +1557,13 @@ the tint lies on a plain ground.
 
 On the laptop that this was built for (AMD graphics, 144 Hz, GNOME on X11) the
 glass costs nothing at rest, since nothing is drawn without a change. The
-picture costs nothing that can be measured either; the see-through window does.
-With ten changes a second in the terminal all programs that take part need 10 %
-of one core, where the solid window needed 6 %. The picture has to be a layer of
-its own for the graphics card: a window in motion then takes a quarter of a
-core, and a whole one without. A live blur (`backdrop-filter`) was measured with
+picture costs nothing that can be measured either; the see-through window does:
+in a small trial window with ten changes a second, all programs that take part
+needed 10 % of one core, and 6 % with a solid one. In booster's own window that
+is lost in the rest: ten lines a second in the terminal take 18 to 20 % of a
+core, and took 13 to 23 % before the glass. The picture has to be a layer of its
+own for the graphics card: a window in motion then takes a quarter of a core,
+and a whole one without. A live blur (`backdrop-filter`) was measured with
 a renderer on the CPU and rejected, since it cost more than the picture and drew
 less often.
 
