@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -187,6 +188,35 @@ func (c *Client) Harnesses(ctx context.Context) ([]Harness, error) {
 		doc.Harnesses[i].Changes = append([]string{}, h.Changes...)
 	}
 	return append([]Harness{}, doc.Harnesses...), nil
+}
+
+type RepositoryChange struct {
+	File string
+	Says string
+}
+
+var repositoryChange = regexp.MustCompile(`(?m)^(.*?)(\S+) \(commit it\):?$`)
+
+func (c *Client) SetUpRepository(ctx context.Context, dir string, dryRun bool) ([]RepositoryChange, error) {
+	args := []string{"setup", "init"}
+	if dryRun {
+		args = append(args, "--dry-run")
+	}
+	stdout, err := c.runFor(ctx, changeTimeout, dir, nil, args...)
+	if err := orOld(err); err != nil {
+		return nil, err
+	}
+	var out []RepositoryChange
+	for _, m := range repositoryChange.FindAllStringSubmatch(string(stdout), -1) {
+		if !filepath.IsLocal(m[2]) {
+			return nil, fmt.Errorf("kalfa setup init names %q, which is no file of the repository", m[2])
+		}
+		out = append(out, RepositoryChange{File: m[2], Says: m[1] + m[2]})
+	}
+	if len(out) == 0 {
+		return nil, errors.New("kalfa setup init does not say in words that booster knows which files it writes")
+	}
+	return out, nil
 }
 
 func orOld(err error) error {

@@ -36,6 +36,7 @@ import (
 	"github.com/stevetosak/booster/internal/keeper"
 	"github.com/stevetosak/booster/internal/lsp"
 	"github.com/stevetosak/booster/internal/naming"
+	"github.com/stevetosak/booster/internal/newagent"
 	"github.com/stevetosak/booster/internal/offers"
 	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/past"
@@ -311,6 +312,7 @@ func runCore(e env, args []string) error {
 		Offers:     missing,
 		Setup:      steps,
 		Kalfa:      kalfas,
+		NewAgent:   newagent.New(newagent.Options{Projects: projects, Kalfa: kalfaCLI, MakeAgent: kalfas.MakeAgent, Open: keep.OpenNew, Lives: keep.Lives, Env: environ}),
 		Overview:   tasks,
 		Keeper:     keep,
 		Feed:       feeds,

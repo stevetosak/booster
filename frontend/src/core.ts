@@ -528,6 +528,37 @@ export interface AgentChange {
   refused?: KalfaRefusal;
 }
 
+export interface NewAgentStep {
+  id: string;
+  says: string;
+  notes: string[];
+  done: boolean;
+}
+
+export interface NewAgentPlan {
+  dir: string;
+  name: string;
+  owned: boolean;
+  lives: boolean;
+  steps: NewAgentStep[];
+  refused?: { field: "folder" | "name"; reason?: string; says: string };
+}
+
+export interface NewAgentWish {
+  dir: string;
+  name: string;
+  about: string;
+  shown: NewAgentStep[];
+}
+
+export interface NewAgentOutcome {
+  plan: NewAgentPlan;
+  failed?: string;
+  why?: string;
+  agent?: AgentChange;
+  session?: SessionInfo;
+}
+
 export interface ModuleChange {
   module: string;
   changes: boolean;
@@ -1499,6 +1530,14 @@ export class Core {
 
   makeAgent(project: string, name = ""): Promise<AgentChange> {
     return this.call("POST", `/api/projects/${encodeURIComponent(project)}/agent`, { name });
+  }
+
+  newAgentPlan(dir: string, name: string, signal?: AbortSignal): Promise<NewAgentPlan> {
+    return this.call("GET", `/api/folders/agent?${new URLSearchParams({ dir, name })}`, undefined, signal);
+  }
+
+  newAgent(wish: NewAgentWish, size: Size): Promise<NewAgentOutcome> {
+    return this.call("POST", "/api/agents", { ...wish, size });
   }
 
   removalPlan(agent: string, signal?: AbortSignal): Promise<AgentChange> {

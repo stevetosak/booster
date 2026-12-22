@@ -1,33 +1,19 @@
-import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
-import { request } from "node:http";
-import { join, resolve } from "node:path";
-import { openPage, root, scratchHome, wait } from "./scratch.mjs";
+import { existsSync, mkdirSync, readFileSync, renameSync, symlinkSync, unlinkSync } from "node:fs";
+import { resolve } from "node:path";
+import { openPageWithKalfa } from "./scratch-kalfa.mjs";
+import { wait } from "./scratch.mjs";
 
 const [scratch, kalfa, olderKalfa] = process.argv.slice(2).map((p) => resolve(p));
 if (!scratch || !kalfa) throw new Error("usage, after make build: node frontend/scripts/setup-run.mjs <empty folder with a short path> <kalfa.mjs> [<an older kalfa.mjs>]");
-const { at, env } = scratchHome(scratch, "setup");
-symlinkSync(kalfa, at("bin/kalfa"));
-writeFileSync(at("bin/claude"), `#!/bin/bash\n[ "$1" = --version ] && { echo "2.0.0 (stand-in)"; exit; }\n${readFileSync(join(root, "internal/session/ptyhost/testdata/claude-stand-in.sh"), "utf8")}`);
-chmodSync(at("bin/claude"), 0o755);
-const git = (dir, ...args) => execFileSync("git", args, { cwd: dir, env });
-for (const name of ["harbour", "pier", "reef"]) {
-  mkdirSync(at("home/code", name));
-  git(at("home/code", name), "init", "-q");
-  git(at("home/code", name), "remote", "add", "origin", `https://git.example/fleet/${name}.git`);
-  git(at("home/code", name), "commit", "-q", "--allow-empty", "-m", "first");
-}
-
-const socket = at("run/booster-setup/core.sock");
-const { base, send, evaluate, shot, until, click, says, isTrue, run } = await openPage({ at, env });
+const { at, base, send, evaluate, shot, until, click, says, isTrue, agentsNow, onSocket, run } = await openPageWithKalfa(scratch, kalfa, "setup", ({ at, git }) => {
+  for (const name of ["harbour", "pier", "reef"]) {
+    mkdirSync(at("home/code", name));
+    git(at("home/code", name), "init", "-q");
+    git(at("home/code", name), "remote", "add", "origin", `https://git.example/fleet/${name}.git`);
+    git(at("home/code", name), "commit", "-q", "--allow-empty", "-m", "first");
+  }
+});
 const step = (id) => `li.setup-step[aria-labelledby="setup-${id}"]`;
-const agentsNow = () => JSON.parse(execFileSync("kalfa", ["agents", "list", "--json"], { env, encoding: "utf8" })).agents.map((a) => `${a.name} ${a.store}`);
-const onSocket = (method, path, body) =>
-  new Promise((done, fail) => {
-    const r = request({ socketPath: socket, path, method, headers: { "Content-Type": "application/json" } }, (res) => (res.resume(), done(res.statusCode)));
-    r.on("error", fail);
-    r.end(body && JSON.stringify(body));
-  });
 
 await run(async () => {
   await until("the setup page opens by itself", says("Set up booster", ".setup h1"));

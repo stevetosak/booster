@@ -117,6 +117,22 @@ func (k *Keeper) Open(ctx context.Context, agent string, size session.Size) (ses
 // OpenFor is Open for another thing that the Operator did; why says which, for
 // the log.
 func (k *Keeper) OpenFor(ctx context.Context, agent string, size session.Size, why string) (session.Info, error) {
+	return k.open(ctx, agent, session.Spec{Size: size}, why)
+}
+
+// OpenNew is Open for an Agent that the Operator just made: a session that
+// starts gets the first prompt, and one that lives does not.
+func (k *Keeper) OpenNew(ctx context.Context, agent string, size session.Size, prompt string) (session.Info, error) {
+	return k.open(ctx, agent, session.Spec{Size: size, Prompt: prompt}, "the Operator made the Agent")
+}
+
+// Lives tells whether the Agent's main session runs.
+func (k *Keeper) Lives(agent string) bool {
+	_, ok := k.live(agent)
+	return ok
+}
+
+func (k *Keeper) open(ctx context.Context, agent string, spec session.Spec, why string) (session.Info, error) {
 	if s, ok := k.live(agent); ok {
 		return s, nil
 	}
@@ -137,7 +153,8 @@ func (k *Keeper) OpenFor(ctx context.Context, agent string, size session.Size, w
 	if s, ok := k.live(agent); ok { // another window opened it meanwhile
 		return s, nil
 	}
-	info, err := k.start(session.Spec{Kind: session.KindClaude, Dir: dir, Size: size, KalfaAgent: agent}, why)
+	spec.Kind, spec.Dir, spec.KalfaAgent = session.KindClaude, dir, agent
+	info, err := k.start(spec, why)
 	if err != nil {
 		return session.Info{}, fmt.Errorf("the main session of %s cannot start: %w", agent, err)
 	}

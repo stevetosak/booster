@@ -53,6 +53,7 @@ interface Entry extends WindowAction {
 
 const entries: Entry[] = [
   { name: "Switch Project", keys: keyOf("switch"), command: { do: "switch" } },
+  { name: "New Agent", keys: "", command: { do: "newAgent" } },
   { name: "Add a Project", keys: "", command: { do: "addProject" } },
   { name: "Import Projects", keys: "", command: { do: "importProjects" } },
   { name: "Clone or add repositories of your Agents that are not here", keys: "", command: { do: "offers" }, when: (p) => p.offers },

@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/stevetosak/booster/internal/kalfasetup"
+	"github.com/stevetosak/booster/internal/newagent"
 )
 
 // The API that sets kalfa up. kalfa refuses these changes to an agent's shell,
@@ -36,6 +37,19 @@ func (s *Server) kalfaRoutes(mux *http.ServeMux) {
 		if decode(w, r, &req) {
 			change, err := s.kalfa.MakeAgent(r.Context(), r.PathValue("name"), req.Name)
 			s.reply(w, err, change)
+		}
+	})
+	mux.HandleFunc("GET /api/folders/agent", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		plan, err := s.newAgent.Plan(r.Context(), q.Get("dir"), q.Get("name"))
+		s.reply(w, err, plan)
+	})
+	operators("POST /api/agents", func(w http.ResponseWriter, r *http.Request) {
+		var req newagent.Wish
+		if decode(w, r, &req) {
+			out, err := s.newAgent.Make(r.Context(), req)
+			s.projectsChanged()
+			s.reply(w, err, out)
 		}
 	})
 	mux.HandleFunc("GET /api/agents/{name}/removal", func(w http.ResponseWriter, r *http.Request) {
