@@ -45,11 +45,12 @@
     return `linear(${points.join(", ")})`;
   };
   const canSpring = CSS.supports("transition-timing-function", "linear(0, 0.5, 1)");
+  const soft = "cubic-bezier(0.16, 1, 0.3, 1)";
   B.ease = {
-    out: "cubic-bezier(0.16, 1, 0.3, 1)",
+    out: soft,
     both: "cubic-bezier(0.65, 0, 0.35, 1)",
-    spring: canSpring ? springCurve(0.22) : "cubic-bezier(0.2, 1.2, 0.3, 1)",
-    glide: canSpring ? springCurve(0.06) : "cubic-bezier(0.16, 1, 0.3, 1)",
+    spring: canSpring ? springCurve(0.22) : soft,
+    glide: canSpring ? springCurve(0.06) : soft,
   };
   document.documentElement.style.setProperty("--spring", B.ease.spring);
   document.documentElement.style.setProperty("--glide", B.ease.glide);
