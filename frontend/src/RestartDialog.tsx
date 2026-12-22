@@ -34,7 +34,7 @@ function Question({ core, sessions, onDismiss }: Props) {
   return (
     <Overlay label="Restart all Agent sessions" className="dialog" onDismiss={onDismiss} onKeyDown={(ev) => ev.key === "Enter" && (ev.preventDefault(), start(false))}>
       <h3>Restart {plural(count, "Agent session", "Agent sessions")}?</h3>
-      <div role="status" aria-busy={!plan}>
+      <div className="restart-plan" role="status" aria-busy={!plan}>
         {plan && !wrong && (
           <>
             <p>
