@@ -1,3 +1,4 @@
+import { Inbox } from "lucide-react";
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Session, ShellCommand } from "./core";
 import { keepFocus } from "./input";
@@ -125,9 +126,9 @@ interface NoteProps {
 }
 
 /**
- * Writes a note in the island, which becomes a card of Inbox. The words have the
- * keys; a title is a line above them that may stay empty. The key "submit"
- * saves; Esc closes, and the draft stays.
+ * Writes a note in the island, on the card that it becomes in Inbox. The words
+ * have the keys; a title is a line above them that may stay empty. The key
+ * "submit" saves; Esc closes, and the draft stays.
  */
 export function NoteDialog({ initial, projects, onChange, onSave, onDismiss }: NoteProps) {
   const [draft, setDraft] = useState(initial);
@@ -148,14 +149,20 @@ export function NoteDialog({ initial, projects, onChange, onSave, onDismiss }: N
         else if (ev.key === "Enter" && ev.target instanceof HTMLInputElement) words.current?.focus(); // from the title on to the words
       }}
     >
-      <h2>
-        Write a note for
+      <div className="note-card">
+        <input value={draft.title} maxLength={200} spellCheck autoComplete="off" aria-label="Title" placeholder="Title, if you have one" onChange={(ev) => change({ ...draft, title: ev.target.value })} />
+        <textarea ref={words} data-first value={draft.text} rows={4} spellCheck aria-label="The note" placeholder="What should not get lost?" onChange={(ev) => change({ ...draft, text: ev.target.value })} />
         <ProjectPicker project={draft.project} projects={projects} title="The Project the note is for" onChoose={(project) => change({ ...draft, project })} />
-      </h2>
-      <input value={draft.title} maxLength={200} spellCheck autoComplete="off" aria-label="Title" placeholder="Title, if you have one" onChange={(ev) => change({ ...draft, title: ev.target.value })} />
-      <textarea ref={words} data-first value={draft.text} rows={4} spellCheck aria-label="The note" placeholder="What should not get lost?" onChange={(ev) => change({ ...draft, text: ev.target.value })} />
+      </div>
       <footer>
-        <span className="hint">{projects.length === 0 ? "A note needs a Project; booster has none yet." : "It goes to Inbox. Esc closes, and the draft stays."}</span>
+        {projects.length === 0 ? (
+          <span className="hint">A note needs a Project; booster has none yet.</span>
+        ) : (
+          <span className="hint">
+            <Inbox />
+            It goes to Inbox. Esc keeps the draft.
+          </span>
+        )}
         <button tabIndex={-1} className="act first" type="button" disabled={!ready} onMouseDown={keepFocus} onClick={save}>
           Keep the note
           <kbd>{keyOf("submit")}</kbd>

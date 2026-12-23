@@ -1,4 +1,4 @@
-import { Bot, Folder, GitBranch, Pi, type LucideIcon } from "lucide-react";
+import { Bot, Folder, Pi, type LucideIcon } from "lucide-react";
 import type { StartPlaces } from "./crew";
 import { useRef, useState, type KeyboardEvent } from "react";
 import type { AgentKind, Core, Session } from "./core";
@@ -9,6 +9,7 @@ import { keyOf } from "./keys";
 import { kindNames, shortDir } from "./model";
 import { theCards } from "./cards";
 import { KeyBox, moved, useSelectedInView } from "./popup";
+import { StartBranches } from "./StartBranches";
 
 const kinds: AgentKind[] = ["claude", "pi"];
 
@@ -39,13 +40,14 @@ export function sessionsHere(sessions: Session[], kind: AgentKind, dir: string, 
 }
 
 /**
- * Starts a session, in the island. A text says what it should do and is its
- * first prompt; with none it starts and waits. The checkouts of the Agent's
- * repositories, or of a Project that no Agent owns, are chips, the one on the
- * screen first. While the text is empty a digit starts what runs at once and
- * the arrows choose; then they are the text's own. In Folders a folder field
- * with its completion takes the place of both, Tab turns what runs and Enter
- * starts it.
+ * Starts a session, in the island, as the branch that it becomes. A text says
+ * what it should do and is its first prompt; with none it starts and waits. The
+ * checkouts of the Agent's repositories, or of a Project that no Agent owns,
+ * hang from it as in the Agents tree, the one on the screen first, and Tab
+ * picks one. While the text is empty a digit starts what runs at once, Up and
+ * Down pick the checkout and Left and Right what runs; then they are the text's
+ * own. In Folders a folder field with its completion takes the place of both,
+ * Tab turns what runs and Enter starts it.
  */
 export function NewSession({ core, from, sessions, preferred, home, cards = 0, firstKind, now, onStart, onDismiss }: Props) {
   const [kind, setKind] = useState(() => Math.max(0, firstKind ? kinds.indexOf(firstKind) : 0));
@@ -65,11 +67,6 @@ export function NewSession({ core, from, sessions, preferred, home, cards = 0, f
   const here = (k: AgentKind) => (dir ? sessionsHere(sessions, k, dir, !!places) : 0);
   const turn = (n: number, step: number) => (n + step + kinds.length) % kinds.length;
   const repository = !places && folders.rows[folders.at]?.repo && !folders.rows[folders.at].project;
-  const hint = places
-    ? places.length > 1 && "Tab picks the checkout"
-    : repository
-      ? `Tab changes what runs; ${keyOf("addRepository")} adds the repository as a Project`
-      : "Up and Down pick a folder, Tab what runs";
 
   const key = (ev: KeyboardEvent) => {
     if (ev.key === "Enter") {
@@ -89,34 +86,44 @@ export function NewSession({ core, from, sessions, preferred, home, cards = 0, f
       return start(Number(digit[1]) - 1);
     }
     if (tab) takeKey(ev);
-    const side = tab ? (place + (ev.shiftKey ? -1 : 1) + places.length) % places.length : text ? null : moved(ev, place, places.length, "ArrowLeft", "ArrowRight");
+    const side = tab ? (place + (ev.shiftKey ? -1 : 1) + places.length) % places.length : text ? null : moved(ev, place, places.length, "ArrowUp", "ArrowDown");
     if (side !== null) return choose(side);
     if (text) return;
-    const next = moved(ev, kind, kinds.length, "ArrowUp", "ArrowDown");
+    const next = moved(ev, kind, kinds.length, "ArrowLeft", "ArrowRight");
     if (next !== null) setKind(next);
   };
 
+  /** Who starts it, as keys to press: with a text Enter is the marked one's, with none each has its digit. */
+  const starters = (
+    <div className="starters" role="group" aria-label="What runs" onMouseDown={keepFocus}>
+      {kinds.map((k, i) => {
+        const Icon = kindIcons[k];
+        const n = here(k);
+        return (
+          <button key={k} type="button" tabIndex={-1} className="act" aria-current={i === kind} title={n > 0 ? `${n} of them ${n === 1 ? "runs" : "run"} there now` : undefined} onClick={() => start(i)}>
+            <Icon />
+            <span className="name">{kindNames[k]}</span>
+            {i === kind && (text || !places) ? <kbd>Enter</kbd> : places && !text && <kbd>{i + 1}</kbd>}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
     <KeyBox label="New session" className="new-session" onDismiss={onDismiss} onKeyDown={key}>
-      <h2>
-        <span>
-          New session in <strong>{from?.name ?? "a folder"}</strong>
-          {cards > 0 && `, with ${theCards(cards)} as its first prompt`}
-        </span>
-      </h2>
-      {asks && <textarea data-first value={text} rows={3} spellCheck aria-label="What it should do" placeholder="What should it do?" onChange={(ev) => setText(ev.target.value)} />}
-      {places ? (
-        <div className="where" role="group" aria-label="Checkout" onMouseDown={keepFocus}>
-          {places.map((p, i) => (
-            <button key={p.dir} type="button" tabIndex={-1} aria-pressed={i === place} title={shortDir(p.dir, home)} onClick={() => choose(i)}>
-              <GitBranch />
-              {p.repository && <span className="of">{p.repository}</span>}
-              <span className="name">{p.label}</span>
-            </button>
-          ))}
-        </div>
+      {from ? (
+        <StartBranches from={from} at={place} sessions={sessions} home={home} onChoose={choose}>
+          {asks ? (
+            <textarea data-first value={text} rows={3} spellCheck aria-label="What it should do" placeholder="What should it do?" onChange={(ev) => setText(ev.target.value)} />
+          ) : (
+            <p className="given">It starts with {theCards(cards)} as its first prompt.</p>
+          )}
+          {starters}
+        </StartBranches>
       ) : (
         <>
+          <h2>New session in a folder</h2>
           <label className="field small">
             <Folder />
             <span className="visually-hidden">Folder</span>
@@ -135,25 +142,12 @@ export function NewSession({ core, from, sessions, preferred, home, cards = 0, f
             })}
             {!folders.text.trim().match(/^[~/]/) && <p className="nothing">A folder starts with / or ~.</p>}
           </div>
+          <footer>
+            <span className="hint">{repository ? `Tab changes what runs; ${keyOf("addRepository")} adds the repository as a Project` : "Up and Down pick a folder, Tab what runs"}</span>
+            {starters}
+          </footer>
         </>
       )}
-      <footer role="group" aria-label="What runs" onMouseDown={keepFocus}>
-        <span className="hint">{hint}</span>
-        {kinds.map((k, i) => {
-          const Icon = kindIcons[k];
-          const n = here(k);
-          return (
-            <button key={k} type="button" tabIndex={-1} className="act" aria-current={i === kind} title={n > 0 ? `${n} of them ${n === 1 ? "runs" : "run"} there now` : undefined} onClick={() => start(i)}>
-              <Icon />
-              <span className="name">{kindNames[k]}</span>
-              <span className="end">
-                {n > 0 && <span className="here">{n} here</span>}
-                {i === kind && text ? <kbd className="key">Enter</kbd> : places && !text && <kbd className="key">{i + 1}</kbd>}
-              </span>
-            </button>
-          );
-        })}
-      </footer>
     </KeyBox>
   );
 }

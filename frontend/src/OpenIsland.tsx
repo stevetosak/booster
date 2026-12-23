@@ -3,10 +3,14 @@ import { keepFocus } from "./input";
 import { openShape, pillShape, type Shape } from "./islandPlace";
 import { fadeOut } from "./motion";
 
+/** What the island opens for. Each has a light and a form of its own (styles/faces.css), so that it is known before a word of it is read. */
+export type IslandAction = "search" | "note" | "session" | "question" | "done";
+
 /** What is open in the island. */
 export interface Open {
   /** Another one takes the place of this one. */
   key: string;
+  action: IslandAction;
   face: ReactNode;
   /** It is the Operator's and has the keys: the window under it goes dim, and a click there dismisses it. */
   modal?: { onDismiss(): void };
@@ -71,6 +75,10 @@ export function OpenIsland({ pill, lights, open }: Props) {
 
   useLeaving(shape, key, open?.leaves);
 
+  /** What closes keeps its light on the shape until that is the pill again. */
+  const light = useRef<IslandAction>();
+  if (open) light.current = open.action;
+
   return (
     <div className="island-layer">
       <div
@@ -81,10 +89,10 @@ export function OpenIsland({ pill, lights, open }: Props) {
         }}
       />
       <svg ref={lights} className="lights" aria-hidden="true" />
-      <div ref={shape} className={["open-island", open && "on", open?.modal && "has-keys"].filter(Boolean).join(" ")} role={open && !open.modal ? "status" : undefined}>
+      <div ref={shape} className={open ? "open-island on" : "open-island"} data-action={light.current} role={open && !open.modal ? "status" : undefined}>
         <div className="inside">
           {open && (
-            <Face key={open.key} box={face} gone={gone}>
+            <Face key={open.key} action={open.action} box={face} gone={gone}>
               {open.face}
             </Face>
           )}
@@ -96,13 +104,13 @@ export function OpenIsland({ pill, lights, open }: Props) {
 }
 
 /** One thing that is open. When it goes, a picture of it fades, since the shape still shrinks then. */
-function Face({ box, gone, children }: { box: RefObject<HTMLDivElement>; gone: RefObject<HTMLDivElement>; children: ReactNode }) {
+function Face({ action, box, gone, children }: { action: IslandAction; box: RefObject<HTMLDivElement>; gone: RefObject<HTMLDivElement>; children: ReactNode }) {
   useLayoutEffect(() => {
     const el = box.current!;
     return () => fadeOut(el, gone.current);
   }, [box, gone]);
   return (
-    <div ref={box} className="face">
+    <div ref={box} className="face" data-action={action}>
       {children}
     </div>
   );

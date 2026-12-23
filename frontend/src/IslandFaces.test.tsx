@@ -3,7 +3,8 @@ import { expect, test } from "vitest";
 import type { Session } from "./core";
 import { finished, session } from "./fixtures";
 import { AskFace, DoneFace, islandQuestion } from "./IslandFaces";
-import { OpenIsland } from "./OpenIsland";
+import { OpenIsland, type Open } from "./OpenIsland";
+import { ProjectMarks } from "./ProjectMark";
 
 const noop = () => {};
 const tool = (name: string, detail: string): Session => ({ ...session("a@p"), status: { state: "waiting", since: "", detail: name }, tool: { name, detail, since: "" } });
@@ -31,16 +32,30 @@ test("the question says who asks, and how many more do", () => {
   expect(face(2)).toContain("2 more ask<");
 });
 
-test("a word says whose work is done and what came of it", () => {
-  expect(renderToStaticMarkup(<DoneFace session={{ ...finished("a@p"), name: "Tide tables" }} />).replace(/<!-- -->/g, "")).toMatch(/<strong>Tide tables<\/strong><span>is done: result of a</);
+test("a call shows the mark of the caller's Project, and a sign for an agent in Folders", () => {
+  const call = (text: string) =>
+    renderToStaticMarkup(
+      <ProjectMarks.Provider value={new Map([["p", { letters: "pa", colour: 0 }]])}>
+        <AskFace session={session(text)} home="/home" more={0} onGo={noop} onLater={noop} />
+      </ProjectMarks.Provider>,
+    );
+  expect(call("a@p:asks")).toMatch(/class="caller"><span class="pmark"[^>]*>pa</);
+  expect(call("a:asks")).toContain('class="caller"><svg');
 });
 
-test("only what the Operator opened dims the window and has the rim of the keys", () => {
+test("a word says whose work is done and what came of it", () => {
+  expect(renderToStaticMarkup(<DoneFace session={{ ...finished("a@p"), name: "Tide tables" }} />)).toMatch(/Tide tables<\/span> is done<\/strong><span class="came">result of a</);
+});
+
+test("only what the Operator opened dims the window, and each action has its light", () => {
   const ref = { current: null };
-  const island = (modal: boolean) => renderToStaticMarkup(<OpenIsland pill={ref} lights={ref} open={{ key: "x", face: <b>face</b>, ...(modal ? { modal: { onDismiss: noop } } : {}) }} />);
-  expect(island(true)).toContain('class="scrim on"');
-  expect(island(true)).toContain('class="open-island on has-keys"');
-  expect(island(false)).toContain('class="scrim"');
-  expect(island(false)).toContain('class="open-island on" role="status"');
+  const island = (open: Omit<Open, "key" | "face">) => renderToStaticMarkup(<OpenIsland pill={ref} lights={ref} open={{ key: "x", face: <b>face</b>, ...open }} />);
+  const note = island({ action: "note", modal: { onDismiss: noop } });
+  expect(note).toContain('class="scrim on"');
+  expect(note).toContain('class="open-island on" data-action="note"><');
+  expect(note).toContain('class="face" data-action="note"'); // its picture keeps the light while another one opens
+  const question = island({ action: "question" });
+  expect(question).toContain('class="scrim"');
+  expect(question).toContain('class="open-island on" data-action="question" role="status"');
   expect(renderToStaticMarkup(<OpenIsland pill={ref} lights={ref} open={null} />)).toContain('class="open-island"');
 });

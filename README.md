@@ -318,15 +318,17 @@ Make a theme writes a file in `~/.config/booster/themes` that starts from the
 theme in use and names only the colours that differ; each save of it shows at
 once.
 
-New session (Ctrl+Shift+T, or the + at the top right) opens in the island: a
-text that says what the session should do, which is its first prompt and may stay
-empty, the checkouts of the Agent's repository as chips, the one on the screen
-first (Tab picks one), then what runs, each with how many of its sessions run
-there. Enter starts the marked one, a click either; while the text is empty, 1 and
-2 start Claude Code or pi at once and the arrows choose. In Folders a folder
-field takes the place of the text and the chips: it completes the folder as it is typed, lists the
-folders used before, and adds a repository as a Project with Alt+A; Tab turns
-what runs and Enter starts it.
+New session (Ctrl+Shift+T, or the + at the top right) opens in the island as the
+branch that it becomes: the checkouts of the Agent's repositories hang from the
+Agent, the one on the screen first, each with the marks of the agents that run in
+it, and a lit line goes through the chosen one (Tab picks the next) to a text
+that says what the session should do. The text is its first prompt and may stay
+empty. Enter starts the marked agent, a click either; while the text is empty, 1
+and 2 start Claude Code or pi at once, Up and Down pick the checkout, and Left and
+Right what runs. In Folders a folder field takes the place of the text and the
+checkouts: it completes the folder as it is typed, lists the folders used before,
+and adds a repository as a Project with Alt+A; Tab turns what runs and Enter
+starts it.
 
 The window takes only these keys, by their place on the keyboard, so they are
 the same with a Cyrillic layout; every other key goes to the program. The text of

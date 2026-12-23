@@ -8,7 +8,7 @@ import { AskDrawer } from "./AskDrawer";
 import { plural } from "./overview";
 import { OverviewPage } from "./OverviewPage";
 import { OffersPopup } from "./OffersPopup";
-import { OpenIsland, type Open } from "./OpenIsland";
+import { OpenIsland, type IslandAction, type Open } from "./OpenIsland";
 import { agentsIn, changesAt, firstToReview, totals } from "./changes";
 import { ChangesTool } from "./ChangesTool";
 import { useNow } from "./clock";
@@ -1431,11 +1431,13 @@ export function App() {
   /** Reloads the page once the files with edits are saved, or after a short wait. */
   const reload = () => void savedOrLate(saveBoth(code, config.room)).finally(() => location.reload());
 
-  /** What the Operator opened in the island. */
-  const inIsland = (): ReactNode => {
+  /** What the Operator opened in the island: it has the keys until they dismiss it. */
+  const own = (action: IslandAction, face: ReactNode): Open => ({ key: action, action, face, modal: { onDismiss: dismiss } });
+  const inIsland = (): Open | null => {
     switch (dialog?.kind) {
       case "everywhere":
-        return (
+        return own(
+          "search",
           <SearchEverywhere
             sources={{
               groups: all,
@@ -1464,10 +1466,11 @@ export function App() {
             now={now}
             onChoose={choose}
             onDismiss={dismiss}
-          />
+          />,
         );
       case "new":
-        return (
+        return own(
+          "session",
           <NewSession
             core={core}
             from={startOf(dialog)}
@@ -1479,10 +1482,11 @@ export function App() {
             now={now}
             onStart={create}
             onDismiss={dismiss}
-          />
+          />,
         );
       case "note":
-        return (
+        return own(
+          "note",
           <NoteDialog
             initial={draft.current!}
             projects={projectNames}
@@ -1500,7 +1504,7 @@ export function App() {
               );
             }}
             onDismiss={dismiss}
-          />
+          />,
         );
     }
     return null;
@@ -1508,16 +1512,16 @@ export function App() {
   const asking = news.ask && sessions.find((s) => s.id === news.ask!.session);
   const askOpen = (s: Session): Open => ({
     key: `ask ${askKey(news.ask!)}`,
+    action: "question",
     face: <AskFace session={s} of={ownerName(s)} home={params.home} more={news.more} onGo={() => openSession(s.id)} onLater={news.leave} />,
     leaves: { after: askStays, onLeave: news.leave },
   });
   /** What is open in the island: the Operator's own, else a question, else a word that work is done. */
-  const face = inIsland();
-  const open: Open | null = face
-    ? { key: dialog!.kind, face, modal: { onDismiss: dismiss } }
-    : asking
+  const open: Open | null =
+    inIsland() ??
+    (asking
       ? askOpen(asking)
-      : news.word && { key: `done ${news.word.id}`, face: <DoneFace session={news.word} />, leaves: { after: wordStays, onLeave: news.leave } };
+      : news.word && { key: `done ${news.word.id}`, action: "done", face: <DoneFace session={news.word} />, leaves: { after: wordStays, onLeave: news.leave } });
 
   return (
     <ProjectMarks.Provider value={projectMarks}>

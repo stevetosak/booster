@@ -2,7 +2,7 @@
 
 import type { AgentsTree, Project, Session, TreeAgent } from "./core";
 import { checkoutName, placesOf, type Group, type Place } from "./model";
-import { liveIn, rowsOf, type TreeGroup, type TreeView } from "./tree";
+import { liveIn, projectOfAgent, rowsOf, type TreeGroup, type TreeView } from "./tree";
 
 export interface Crew {
   /** The Agent whose room it is; none for sessions that no Agent owns. */
@@ -76,6 +76,8 @@ export function agentToOpen(tree: AgentsTree, project: string, live: readonly Se
 /** What New session offers: whose checkouts they are, and the checkouts. */
 export interface StartPlaces {
   name: string;
+  /** The Project whose mark stands for them: the Agent's own, as in the tree. */
+  project: string;
   places: Place[];
 }
 
@@ -88,8 +90,13 @@ export function startPlaces(group: Group | null, agent: TreeAgent | undefined, p
   const own = group?.project;
   if (!own) return null;
   const others = repositoriesOf(agent, projects).filter((p) => p.name !== own.name);
-  if (!agent || others.length === 0) return { name: agent?.name ?? own.name, places: placesOf(own, preferred) };
-  return { name: agent.name, places: [own, ...others].flatMap((p) => placesOf(p, preferred).map((place) => ({ ...place, repository: p.name }))) };
+  const home = agent && projectOfAgent(agent);
+  const named = (p: Project) => others.length > 0 && p.name !== home;
+  return {
+    name: agent?.name ?? own.name,
+    project: home ?? own.name,
+    places: [own, ...others].flatMap((p) => placesOf(p, preferred).map((place) => (named(p) ? { ...place, repository: p.name } : place))),
+  };
 }
 
 /** The Projects of an Agent's repositories, in the registry's order. */

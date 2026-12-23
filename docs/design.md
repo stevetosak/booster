@@ -273,10 +273,10 @@ The selected Agent fills the window with one of two rooms, one key apart:
   in place in the tree (Ctrl+Shift+R), or in the bar when the tree does not
   show it, and a right click opens its menu: Rename, Close, and a new session
   in the same checkout. New session (Ctrl+Shift+T) opens in the
-  [island](#the-look): what it should do, the checkouts of the Agent's repository
-  as chips, the one on the screen first, then what runs (Claude Code or pi), each
-  with how many of its sessions run in that checkout. In Folders a folder field
-  takes the place of the text and the chips. It was a menu before, chosen from
+  [island](#the-look): the checkouts of the Agent's repositories, the one on the
+  screen first, each with the marks of the agents that run in it, then what the
+  session should do, and what runs, Claude Code or pi. In Folders a folder field
+  takes the place of the text and the checkouts. It was a menu before, chosen from
   four variants
   ([`design/mockup/new-session.html`](../design/mockup/new-session.html)). A
   button at the end of the session's bar counts the worktree's changes ("4
@@ -1499,6 +1499,27 @@ session open in it too, and a word that work is done passes through it; then it
 is the pill again. An amber bead beside it counts the agents that wait, and a
 click goes to the next one. Amber means only that.
 
+Each action has a form of its own, tied to what it does, and a light of its own,
+so that it is known before a word of it is read:
+
+- **The search** is a light that looks. What is typed stands large on a line of
+  light in the colour of the theme; the light falls from it on the list, and what
+  fits the words is lit.
+- **A note** is written on the card that it becomes in Inbox, with its Project at
+  the card's foot, in the cream of paper.
+- **A new session** is the branch that it becomes: its Agent with the checkouts
+  below it, as in the Agents tree, and a lit line through the chosen one to the
+  dot where the session begins, in the blue of work.
+- **A question** is a call: the mark of the Agent's Project with an amber ring, who
+  asks and what, and the way to it at the right.
+- **Work that is done** is that mark with a green tick, whose work it was, and what
+  came of it.
+
+The island stays black and the light is a thin rim, so the colour is a sign and
+no ground; blue, amber and green are those of the states and the same in every
+theme. All five had one form at first, a heading over a field or a line, and a
+note and a new session could not be told apart.
+
 What opens is one of two kinds. The search, a note and a new session are the
 Operator's own: they have the keys, the window under them goes dim, and Esc or a
 click beside them closes them. A question and a word come by themselves, so they
@@ -1521,8 +1542,8 @@ same for longer.
 
 A new session begins with the question what it should do. The text is its first
 prompt, and Enter starts it; with no text it starts and waits. While the text is
-empty the digits and the arrows choose as they did in the menu before, so the
-usual start is still Ctrl+Shift+T and 1.
+empty a digit starts what runs and the arrows choose, up and down the checkout,
+left and right what runs, so the usual start is still Ctrl+Shift+T and 1.
 
 The pill grows into what it holds, and the open island lies over the window, so
 nothing in the strip moves for it. A box in it stands 14 px from its edge, where
@@ -1651,16 +1672,16 @@ nothing behind it.
 
 Motion says what came from where. Light runs down the tree's line to a worker
 that starts and up from one that is done; a question sends its light from its
-row to the island, which opens as the light comes in; the plate of the chosen
-row stretches and glides to the next one; a thin rim of light lies round what
-hears the keys. No light has a step in it: one that runs is a bright head with a
-tail that fades evenly, and the rim is one pixel all the way round. All of it is
-one movement that ends. Only the mark of a working session moves without end.
-WebKitGTK draws the whole window for each change of the smallest dot, so the
-mark breathes in small steps, rests between two breaths, and all marks keep one
-clock: ten that each kept their own had the window drawn 19 times a second, and
-on one clock it is 7. With reduced motion set in the system, things change place
-with no movement.
+row to the island, which opens as the light comes in, and ends as the ring round
+the mark; the plate of the chosen row stretches and glides to the next one; a
+thin rim of light lies round what is open in the island. No light has a step in
+it: one that runs is a bright head with a tail that fades evenly, and the rim is
+one pixel all the way round. All of it is one movement that ends. Only the mark
+of a working session moves without end. WebKitGTK draws the whole window for each
+change of the smallest dot, so the mark breathes in small steps, rests between two
+breaths, and all marks keep one clock: ten that each kept their own had the window
+drawn 19 times a second, and on one clock it is 7. With reduced motion set in the
+system, things change place with no movement.
 
 ### What was rejected
 

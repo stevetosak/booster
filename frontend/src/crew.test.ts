@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Session } from "./core";
-import { agentToOpen, checkoutsOf, crewOf, membersOf, seatOf, type Crew } from "./crew";
+import { agentToOpen, checkoutsOf, crewOf, membersOf, seatOf, startPlaces, type Crew } from "./crew";
 import { agent, finished, node, orchestrator, project, session, thread, tree } from "./fixtures";
 import { groupsOf } from "./model";
 import { treeView } from "./tree";
@@ -89,6 +89,18 @@ test("a row of Switch Project opens the Agent whose store it is, while that one 
   expect(opens("doma")).toBeUndefined(); // its main session would be in another Project
   expect(opens("finki")).toBeUndefined(); // no store
   expect(opens("")).toBeUndefined(); // Folders
+});
+
+test("a new session starts under the mark of its Agent's own Project, and names each other one", () => {
+  const three = [project("infra"), project("doma"), project("quay")];
+  const starts = (repositories: string[], owned = true) => {
+    const from = startPlaces(groupsOf({ projects: three, sessions: [] }).find((g) => g.key === "doma")!, owned ? agent("infra", { repositories: repositories.map((p) => ({ key: `h/o/${p}`, project: p })) }) : undefined, three, undefined)!;
+    return [`${from.name}, mark of ${from.project}`, ...from.places.map((p) => [p.repository, p.label].filter(Boolean).join(" "))];
+  };
+  expect(starts(["infra", "doma"])).toEqual(["infra, mark of infra", "doma main", "main"]);
+  expect(starts(["doma", "quay"])).toEqual(["infra, mark of doma", "doma main", "quay main"]); // its own repository is not in booster
+  expect(starts(["doma"])).toEqual(["infra, mark of doma", "main"]);
+  expect(starts([], false)).toEqual(["doma, mark of doma", "main"]); // no Agent owns it
 });
 
 describe("the checkouts of the code room's picker", () => {

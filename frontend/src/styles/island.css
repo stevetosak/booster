@@ -87,8 +87,9 @@
   transition: left 520ms var(--ease-spring), top 520ms var(--ease-spring), width 520ms var(--ease-spring), height 520ms var(--ease-spring), border-radius 520ms var(--ease-out), box-shadow 260ms, opacity 140ms linear 230ms;
 }
 .open-island.on { opacity: 1; pointer-events: auto; transition-delay: 0s; }
-/* A thin rim of light lies round what hears the keys, brightest at the top. It is a lit plate under the black one, which
-   leaves a line of one pixel of it free: a ring that a mask cuts out of a plate breaks in the round corners. */
+/* A thin rim of light lies round what is open, in the light of its action (faces.css), brightest at the top. It is a lit
+   plate under the black one, which leaves a line of one pixel of it free: a ring that a mask cuts out of a plate breaks in
+   the round corners. */
 .open-island::before {
   content: ""; position: absolute; inset: -1px; border-radius: calc(var(--round) + 1px); opacity: 0; transition: border-radius 520ms var(--ease-out), opacity 260ms;
   background: radial-gradient(
@@ -96,12 +97,12 @@
     color-mix(in oklab, var(--color-accent) 44%, transparent) 42%, color-mix(in oklab, var(--color-accent) 26%, transparent) 64%, color-mix(in oklab, var(--color-accent) 16%, transparent)
   );
 }
-.open-island.has-keys { --glow: color-mix(in oklab, var(--color-accent) 16%, transparent); }
-.open-island.has-keys::before { opacity: 1; }
+.open-island.on { --glow: color-mix(in oklab, var(--color-accent) 16%, transparent); }
+.open-island.on::before { opacity: 1; }
 .open-island > .inside { position: absolute; inset: 0; display: flex; justify-content: center; border-radius: inherit; background: var(--black-island); overflow: clip; }
 .open-island .face { flex: none; align-self: flex-start; animation: face-comes 420ms var(--ease-glide); }
 .open-island .gone { position: absolute; inset: 0 0 auto; display: flex; justify-content: center; pointer-events: none; }
-.open-island .gone > .face { animation: none; }
+.open-island .gone :is(.face, .face *), .open-island .gone .face *::before, .open-island .gone .face *::after { animation: none; } /* a picture begins nothing again */
 @keyframes face-comes { from { opacity: 0; filter: blur(7px); transform: scale(0.95); } }
 
 /* A box in it stands so far from its edge that the corners of both run side by side, and its lines begin at one place. On
@@ -117,40 +118,6 @@
 }
 /* A list that drops from it is a popup as everywhere. */
 .open-island .anchored { --color-paper-deep: var(--solid-deep); --color-paper-3: var(--solid-3); --color-paper-4: var(--solid-4); --color-rule: var(--solid-rule); --color-rule-strong: var(--solid-rule-strong); }
-
-.open-island :is(.face-ask, .note-face, .new-session) { width: min(540px, calc(100vw - 24px)); padding: 18px 20px 18px var(--at-text); outline: none; }
-.open-island h2 { display: flex; align-items: center; gap: 11px; min-width: 0; font-size: 13.5px; font-weight: 640; color: var(--color-ink); }
-.open-island h2 .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.open-island h2 .of { flex: none; color: var(--color-muted); font-weight: 450; }
-.open-island h2 .state.waiting { margin-left: 2px; }
-.open-island .asked { margin: 9px 0 5px; font-size: 16px; line-height: 23px; letter-spacing: -0.008em; color: var(--color-ink); overflow-wrap: anywhere; }
-.open-island .face-ask > code {
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; margin: 8px 0 2px; padding: 9px 12px; border-radius: 10px; overflow: hidden;
-  background: var(--color-paper-3); color: var(--color-ink); font-size: 13px; line-height: 18px; overflow-wrap: anywhere;
-}
-.open-island :is(.face-ask, .note-face, .new-session) > footer { display: flex; align-items: center; gap: 8px; margin-top: 15px; color: var(--color-muted); font-size: 12.5px; }
-.open-island footer > :is(.fill, .hint) { flex: 1; min-width: 0; }
-.open-island .act {
-  display: inline-flex; flex: none; align-items: center; gap: 8px; height: 32px; padding: 0 15px; border-radius: 16px; background: var(--color-paper-4); color: var(--color-ink);
-  font-size: 13px; font-weight: 600; white-space: nowrap; transition: background-color 140ms;
-}
-.open-island .act:hover { background: color-mix(in oklab, var(--color-ink) 22%, transparent); }
-.open-island .act kbd { color: inherit; opacity: 0.75; font-weight: 500; }
-.open-island .act:is(.first, [aria-current="true"]) { background: var(--color-accent); color: var(--color-accent-ink); }
-.open-island .act:is(.first, [aria-current="true"]):hover:not(:disabled) { background: color-mix(in oklab, var(--color-accent) 86%, white); }
-.open-island .act.asks { background: var(--color-waiting); color: var(--color-waiting-ink); }
-.open-island .act.asks:hover { background: color-mix(in oklab, var(--color-waiting) 86%, white); }
-
-.open-island .face-done { display: flex; align-items: center; gap: 12px; max-width: min(560px, calc(100vw - 24px)); height: 48px; padding: 0 22px 0 17px; white-space: nowrap; }
-.open-island .face-done svg { color: var(--color-ok); }
-.open-island .face-done strong { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 640; }
-.open-island .face-done span { flex: 1 1 0; min-width: 120px; overflow: hidden; text-overflow: ellipsis; color: var(--color-muted); }
-
-/* What is written in the island has no box of its own: the island is the box. */
-.open-island :is(.note-face, .new-session) > textarea, .note-face > input { display: block; width: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--color-ink); }
-.open-island :is(.note-face, .new-session) > textarea { min-height: 72px; max-height: 44dvh; margin-top: 9px; resize: none; field-sizing: content; font-size: 16px; line-height: 24px; }
-.note-face > input { margin-top: 11px; font-size: 14px; font-weight: 600; line-height: 20px; }
-.open-island ::placeholder { color: var(--color-faint); }
 
 /* A desktop window that is narrow keeps every button and drops words. */
 @media (max-width: 68rem) {
