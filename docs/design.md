@@ -272,12 +272,12 @@ The selected Agent fills the window with one of two rooms, one key apart:
   does. When that session ends, the main session returns. A session is renamed
   in place in the tree (Ctrl+Shift+R), or in the bar when the tree does not
   show it, and a right click opens its menu: Rename, Close, and a new session
-  in the same checkout. New session (Ctrl+Shift+T) is a menu at the top of the
-  window: the checkouts of the Agent's repository as chips, the one on the
-  screen first, then what runs (Claude Code or pi), each with how many of its
-  sessions run in that checkout; a digit starts it at once, so the usual start
-  is Ctrl+Shift+T and 1. In Folders a folder field takes the chips' place. The
-  menu was chosen from four variants
+  in the same checkout. New session (Ctrl+Shift+T) opens in the
+  [island](#the-look): what it should do, the checkouts of the Agent's repository
+  as chips, the one on the screen first, then what runs (Claude Code or pi), each
+  with how many of its sessions run in that checkout. In Folders a folder field
+  takes the place of the text and the chips. It was a menu before, chosen from
+  four variants
   ([`design/mockup/new-session.html`](../design/mockup/new-session.html)). A
   button at the end of the session's bar counts the worktree's changes ("4
   files +26 -6") and opens their review in the code room.
@@ -328,9 +328,9 @@ the code names the cursor, the language and the language server. A server that i
 not installed shows so, and a click copies the command that installs it; one
 that ended shows why, and the next file of its language starts it again.
 
-Overlays open over any place: **Search Everywhere**, **Switch Project**,
-**Recent** (sessions and files together, with a Changed view) and the **note
-box**. Search Everywhere has JetBrains' tabs (All, Projects, Files, Symbols,
+Overlays open over any place: **Search Everywhere** and the **note box** in the
+[island](#the-look), **Switch Project** and **Recent** (sessions and files
+together, with a Changed view) as popups. Search Everywhere has JetBrains' tabs (All, Projects, Files, Symbols,
 Sessions, Cards, Settings, Actions and Output), Tab moves to the next, and each
 place shows only the tabs it has: its Files are those of the checkout on the
 screen, so the Overview and Folders have none. Every group matches with VS
@@ -1498,6 +1498,34 @@ opens it, with the answer one click away. The search, a new note and a new
 session open in it too, and a word that work is done passes through it; then it
 is the pill again. An amber bead beside it counts the agents that wait, and a
 click goes to the next one. Amber means only that.
+
+What opens is one of two kinds. The search, a note and a new session are the
+Operator's own: they have the keys, the window under them goes dim, and Esc or a
+click beside them closes them. A question and a word come by themselves, so they
+take no keys and dim nothing, and what the Operator types goes on where it went.
+A question stays 8 seconds and a word 3.4, longer while the pointer is on it, and
+in a window without the focus their time begins when the focus comes back. A
+question that left still waits: the bead counts it.
+
+A question opens the island once, when it is asked: not when its session is on
+the screen, where it can be read, and not for those that stood when the window
+opened. It names the session and its Agent and has the question in the agent's
+words, or the command that it wants a yes for. **Go to it**, or Ctrl+Shift+J,
+shows the session; **Later** closes it. The answer itself is given in the
+session, where all that the agent said before stands. One question at a time is
+open, and the next one waits behind it, since one that took its place under the
+pointer would get a click that was meant for the other. It also waits while the
+Operator has something open. A word that work is done, which is the session's name
+and what came of it, gives way to all of these, since the row in the tree says the
+same for longer.
+
+A new session begins with the question what it should do. The text is its first
+prompt, and Enter starts it; with no text it starts and waits. While the text is
+empty the digits and the arrows choose as they did in the menu before, so the
+usual start is still Ctrl+Shift+T and 1.
+
+The pill grows into what it holds, and the open island lies over the window, so
+nothing in the strip moves for it.
 
 The tree unfolds into the **map**: each Agent with its sessions and the threads
 between the Agents, all at once on the glass of the whole window. A click on one

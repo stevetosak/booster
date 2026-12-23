@@ -35,6 +35,8 @@ async function written() {
 
 const talk = { typed: "", choice: 0, since: Date.now() - 72_000, does: "Working", ...(await written()) };
 let steps = [];
+/** The first prompt stands after the options, each of which has a value. */
+const firstPrompt = args.length % 2 ? args.at(-1) : undefined;
 const asked = () => (talk.lines.at(-1)?.kind === "question" ? talk.lines.at(-1) : undefined);
 const works = () => talk.state === "working";
 const showTitle = () => process.stdout.write(`\x1b]0;${works() ? "⠂" : "✳"} ${talk.title || "Claude Code"}\x07`);
@@ -189,7 +191,10 @@ process.stdin.on("end", () => process.exit());
 draw();
 tellState();
 setInterval(() => works() && draw(), 200);
-if (talk.later) {
+if (firstPrompt) {
+  workOn(firstPrompt);
+  draw();
+} else if (talk.later) {
   while (!existsSync(join(folder, "opened"))) await wait(250);
   doLater(talk.later);
 }
