@@ -1520,7 +1520,7 @@ ink on light glass than in a dark well:
 | Part | Meaning |
 |---|---|
 | `colors` | the well, the popups and the island: `paper-deep` is the ground, `paper` to `paper-4` rise from it over a popup and a hover to the selected row, and in the well they are plates of light on the glass; then `ink` to `faint`, the rules, `edge` as the 3:1 edge of a field, the states, and git's and the review's marks |
-| `glass` | what lies on the glass: `tint` and the two lights `light-a` and `light-b` give it its colour, and `well` is the smoke of the well, `paper-deep` at 40 % unless named; then its own inks, hover, chosen row, lines, accent and states |
+| `glass` | what lies on the glass: `tint` is the colour of the glass where nothing behind it has one, as strong as its alpha, `light-a` and `light-b` are the lights in its corners, and `well` is the smoke of the well, `paper-deep` at 54 % unless named; then its own inks, hover, chosen row, lines, accent and states |
 | `agent` | what of `glass` changes while an Agent is on the screen, each colour turned by the Agent's hue; only Agent light has it |
 | `ground` | `dark` or `light`: how bright the desktop behind the glass is held |
 | `terminal`, `syntax` | the terminal's 16 colours, which follow the roles unless named, and the editor's |
@@ -1540,9 +1540,9 @@ booster runs with keys and a mouse at JetBrains' density.
 
 ### The glass
 
-The glass is the desktop seen through the window, blurred, under the theme's
-tint, a soft light from two corners and a fine grain. The Operator wants it on
-every system, and each has its own way there.
+The glass is what lies behind the window, blurred and in the theme's tone, under
+a soft light from two corners and a fine grain. The Operator wants it on every
+system, and each has its own way there.
 
 On macOS the window lies on the system's own material, so other windows shine
 through as well. A page that can be seen through needs a switch that WebKit does
@@ -1552,46 +1552,60 @@ GNOME blurs nothing behind a window, so on Linux booster makes the glass itself.
 On X11 the desktop keeps each window whole, also where another one covers it, so
 booster asks the X server for the windows below its own, as one picture at an
 eighth of the size. It lays them on the desktop's picture, which it reads from
-the file that the desktop's settings name, and blurs the whole. The picture's
-light also comes through the windows on it, at 45 %, because booster lies mostly
-over another dark window, and glass that shows only darkness does not look like
-glass. A window that fills its screen or a half of it shows the desktop's picture
-alone: nobody sees what lies behind it, and so it stays calm. Under Wayland a
-program sees neither the windows of others nor its own place, so there the glass
-is the desktop's picture and stands still. Where booster can read no picture, the
-tint lies on a plain ground.
+the file that the desktop's settings name, and blurs the whole. The glass shows
+that and nothing else, so over a dark window it is dark, and has only the light
+of its own corners. A window that fills its screen or a half of it has the light
+of the desktop's picture alone, much softer: nobody sees what lies behind it, and
+so it stays calm. Under Wayland a program sees neither the windows of others nor
+its own place, so there the glass is the desktop's picture and stands still.
+Where booster can read no picture, the desktop's own colour lies behind.
+
+The window draws the glass below the page, whose ground is clear. The page itself
+heard of a move a tenth of a second late, and its glass slid along behind the
+window. GTK draws the small picture at the window's new place, which the graphics
+card makes large, and over it the page as it was drawn last, since WebKit would
+draw all of it anew. This does not wait for GTK's clock, which goes on only when
+the desktop has shown the last picture. So the glass is about one picture of the
+screen late: 9 px off on average in a drag of 600 px a second at 60 pictures a
+second, where it was 58. What changes behind the window comes in over some
+pictures, as does another theme.
 
 What booster takes of another window is that small picture, blurred until no word
 of it can be read. It stays in memory, for booster's own page, and goes to no
 file and no agent.
 
-The lightness of the glass is held within a band, which keeps the quietest text
-of every theme readable over any desktop, black or white: 4.5:1 or more on the
-glass and in the well, and 4:1 on a card or a lit row. A test holds the themes to
-that. The terminal and the code lie on the same glass, with no ground of their
-own.
+A theme's tone keeps what lies behind true to itself. Bright stays brighter than
+dark, a colour keeps its hue, and what has none takes the theme's tint. Only warm
+colours change in a dark theme, a little towards red and paler, because a dark
+yellow looks olive and a dark red brown. The lightness is held within a band,
+which keeps the quietest text of every theme readable over any desktop, black or
+white: 4.5:1 or more on the glass and in the well, and 4:1 on a card or a lit
+row. A test holds the themes to that. The terminal and the code lie on the same
+glass, with no ground of their own.
 
 On the laptop that this was built for (AMD graphics, 144 Hz, GNOME on X11) all
-programs that take part need 0.7 % of one core at rest, since nothing is drawn
+programs that take part need 0.8 % of one core at rest, since nothing is drawn
 without a change. The glass follows what lies behind it at once after a rest, and
-more slowly the longer the change goes on, down to twice a second: a terminal
-behind that writes ten lines a second costs booster a tenth of a core, and a
-window that fills its screen nothing. Ten lines a second in booster's own
-terminal take 20 %, and took 13 to 23 % before the glass. The page draws the
-picture on a small canvas that the graphics card makes large, a layer of its own,
-so a window in motion shifts that layer and nothing is drawn again. A live blur
-(`backdrop-filter`) under the whole window cost more than the picture and drew
-less often. Only strips have one: the heads that stay while a list scrolls under
-them.
+more slowly the longer the change goes on, down to twice a second: with a
+terminal behind that writes ten lines a second, all of them with that terminal
+need 9 %, and a window that fills its screen costs nothing more. Ten lines a
+second in booster's own terminal take 19 %, and took 13 to 23 % before the glass.
+A drag that does not stop takes 27 %.
+
+The page has no picture of what lies behind the window, so a blur in the page
+(`backdrop-filter`) cannot hide what scrolls below a heading. A heading that
+stays while its list scrolls is solid for that reason, and those of the Overview
+stand above the list.
 
 The window on Linux has no frame of the system, and is still a window like any
 other. It is given an empty title bar, so GTK goes on drawing its shadow and
 holding its edges for the resize, and half-screen tiles, the maximised window
 and the menu of the title bar work as before. The page draws the round corners
 and the window's buttons, those that the desktop's settings name. The corners
-are square where the window fills the screen or a half of it, and where WebKit
-has no way to draw what can be seen through, as on a computer whose only
-graphics card is NVIDIA's.
+are square where the window fills the screen or a half of it. Where WebKit has no
+way to draw a page with a clear ground, as on a computer whose only graphics card
+is NVIDIA's, the corners are square too, and the ground is the theme's own with
+nothing behind it.
 
 ### The motion
 
@@ -1615,6 +1629,11 @@ things change place with no movement.
 - **Solid colour in the place of glass on Linux.**
 - **Glass from the desktop's picture alone.** Over another window it showed what
   was not there, and the Operator saw neither glass nor a see-through window.
+- **The desktop's light through the windows on it**, so that the glass has some
+  over a dark window too. The bright horizon of a desktop's picture lay as two
+  lines across booster, wherever it stood.
+- **Glass that the page draws**, on a canvas that it shifts against each move of
+  the window. It came too late, and by another time at each step.
 - **A see-through window with no blur**, in which another window's words stand
   behind one's own.
 - **An extension of GNOME that blurs behind windows**: one more thing to install,

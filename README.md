@@ -113,10 +113,10 @@ title bar, and the buttons at its end are those that GNOME's settings name. The
 glass shows GNOME's desktop picture and, on X11, the windows behind booster's,
 blurred until no word of them can be read; the picture of them stays in memory. A
 window that fills its screen shows the desktop picture alone. So does one on
-Wayland, which tells no window its place, and there it stands still. On another
-desktop, and until its own glass is built on macOS, it has a
-plain ground. A screen that draws no window with see-through parts keeps the
-system's frame.
+Wayland, which tells no window its place, and there it stands still. The ground is
+plain on another desktop, on a computer whose only graphics card is NVIDIA's, and
+on macOS until its own glass is built. A screen that draws no window with
+see-through parts keeps the system's frame.
 
 The window opens on the Board (Ctrl+Shift+B), the Operator's notes as cards from
 Inbox to Done ([below](#the-board)). On a machine with no Projects it opens on
@@ -1236,7 +1236,7 @@ no Agent, `GET /api/past/<id>` one of them with how its Task was closed, and `GE
 | `internal/settings` | The settings file: its schema, which Settings draws, a change of one key, and the hand edits |
 | `internal/theme` | The themes: the six that ship and the files of the themes folder, each colour resolved |
 | `internal/behind` | The windows below booster's on an X11 desktop, as one small picture; it speaks X's own protocol through `jezek/xgb` |
-| `internal/glass` | The desktop's picture and the windows on it as glass: blurred, its lightness held in a band on which a theme's words can be read |
+| `internal/glass` | The desktop's picture and the windows on it as glass: blurred, in the tone of a theme, whose words can be read on it over anything |
 | `internal/oklab` | Colours in OKLab, for the glass and the check of the themes' contrast |
 | `internal/session` | `session.Backend`, what the core needs from a session host |
 | `internal/session/ptyhost` | The PTY session host: each program on its own PTY, its output fed to an emulator (`charmbracelet/x/vt`) so a window that attaches later gets the screen; the saved session list, the resume after a core restart, the restart of every agent's session on a new harness and the main sessions that are to start again; the prompts that wait for an agent's next turn |
