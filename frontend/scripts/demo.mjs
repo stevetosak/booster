@@ -33,7 +33,6 @@ Object.assign(env, {
   BOOSTER_DEMO: at(),
   SHELL: "/bin/bash",
   PATH: `${at("bin")}:${process.env.PATH}`,
-  DBUS_SESSION_BUS_ADDRESS: "unix:path=/nonexistent", // or the core's notifications come up on the desktop
 });
 
 /** What the window needs of the desktop. The place of Wayland's socket is told from the runtime folder, which is another one here. */

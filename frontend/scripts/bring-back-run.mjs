@@ -10,7 +10,7 @@ const install = (version) => writeFileSync(at("home/harness-version"), version);
 install("1.0.0");
 const claude = at("bin/claude");
 copyFileSync(join(root, "frontend/scripts/stand-in-harness.mjs"), `${claude}.mjs`);
-writeFileSync(claude, `#!/bin/sh\nexec -a claude "${at("bin/node")}" --input-type=module -e 'process.argv.splice(1, 0, "${claude}"); await import("${claude}.mjs")' -- "$@"\n`);
+writeFileSync(claude, `#!/bin/bash\nexec -a claude "${at("bin/node")}" --input-type=module -e 'process.argv.splice(1, 0, "${claude}"); await import("${claude}.mjs")' -- "$@"\n`);
 chmodSync(claude, 0o755);
 
 const harbour = at("home/code/harbour");
@@ -68,7 +68,7 @@ async function start(name, dir, spec, prompt) {
 }
 const show = async (s) => {
   await api("POST", `/api/sessions/${s.id}/show`);
-  await until(`${s.name} on the screen`, says(s.name, ".session-bar"));
+  await until(`${s.name} on the screen`, says(s.name, ".island"));
   await wait(300);
 };
 const ctrlC = async () => {
@@ -115,7 +115,7 @@ await run(async () => {
   await ctrlC();
   await until("the strip", says("Claude Code ended here at", strip));
   await until("that its Task is open", says("Its Task is still open. The conversation is kept.", strip));
-  isTrue("after the second one the session stays on the screen, with what it said last", (await evaluate(says("cart", ".session-bar"))) && (await screen(cart.id)).includes("you: paint the cart"));
+  isTrue("after the second one the session stays on the screen, with what it said last", (await evaluate(says("cart", ".island"))) && (await screen(cart.id)).includes("you: paint the cart"));
   isTrue("its row says that it ended, and its Agent that one waits", (await evaluate(`document.querySelector('[data-card="s:${cart.id}"]').textContent.includes("ended")`)) && (await evaluate(says("1 waits", ".gh"))));
   await shot("1-ended");
   await key("Enter");
@@ -148,7 +148,7 @@ await run(async () => {
   await shot("5-past");
   await click("Bring it back", { within: ".past-session" });
   await comes("a past session comes back", goesOn(cart));
-  await until("it is on the screen", says("cart", ".session-bar"));
+  await until("it is on the screen", says("cart", ".island"));
   isTrue("it is the same session as before its end", await same(cart));
 
   await api("DELETE", `/api/sessions/${cart.id}`);
@@ -159,7 +159,7 @@ await run(async () => {
   await shot("6-checkout-gone");
   await click("Bring it back", { within: ".past-session" });
   await comes("it comes back in a new checkout", goesOn(cart));
-  await until("it is on the screen, in its Project", `${says("cart", ".session-bar")} && ${says("harbour · feat/cart", ".session-bar")}`);
+  await until("it is on the screen, in its Project", `${says("harbour cart", ".island")} && ${says("feat/cart", ".session-bar")}`);
   isTrue("in the same folder, on the same branch", (await same(cart)) && execFileSync("git", ["branch", "--show-current"], { cwd: cartDir, env, encoding: "utf8" }).trim() === "feat/cart");
 
   await api("DELETE", `/api/sessions/${cart.id}`);

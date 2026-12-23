@@ -53,7 +53,7 @@ await run(async () => {
   const beside = () => evaluate(`(() => { const [fields, plan] = [...document.querySelector("${dialog}-body").children].map((e) => e.getBoundingClientRect()); return plan.left >= fields.right ? "beside" : plan.top >= fields.bottom ? "below" : "over"; })()`);
   isTrue("the steps stand beside the fields", (await beside()) === "beside");
   isTrue("nothing is written before the yes", !existsSync(at("home/code/pier")) && agentsNow().length === 0);
-  for (const theme of ["tosak-dusk", "tosak-contrast"]) {
+  for (const theme of ["frost", "ember"]) {
     await fetch(`${base}/api/settings/theme`, { method: "PUT", body: JSON.stringify(theme) });
     await wait(400);
     await shot(`2-new-folder-${theme}`);
