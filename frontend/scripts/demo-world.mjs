@@ -9,25 +9,41 @@ const question = (text, ...options) => ({ kind: "question", text, options });
 export const agents = ["harbor", "ledger", "tally", "fieldnotes", "atlas", "shop-net"];
 export const projects = [...agents, "orchard"];
 
-/** The sessions in the order in which they start. `parent` is the session that started one, `minutes` its age, `does` what it does
- * now, `later` what happens so many seconds after the window opened: a question in its last text, a command that it wants a yes for, or the end of its work. */
+/** The sessions in the order in which they start. `parent` is the session that started one, `minutes` its age, `sections` what it closed, `does` what it does
+ * now, `later` what happens so many seconds after the window opened: a question in its last text, a command that it wants a yes for,
+ * a worker that it starts, or the end of its work. */
 export const sessions = [
-  { id: "harbor", agent: "harbor", role: "main", state: "working", title: "What the harbor needs this week", minutes: 176, does: "Writing the answer" },
-  { id: "photos", agent: "harbor", role: "worker", state: "idle", title: "Photos of the berths", parent: "harbor", branch: "feat/berth-photos", minutes: 124, closed: true },
-  { id: "night", agent: "harbor", role: "orchestrator", state: "working", title: "The booking page at night", minutes: 95, does: "Waiting for two workers" },
-  { id: "colours", agent: "harbor", role: "worker", state: "working", title: "Colours for the dark", parent: "night", branch: "feat/night-colours", minutes: 54, does: "Checking the contrast", later: { after: 75, runs: "npx playwright install chromium", why: "The contrast is measured in a real browser, and none is installed here." } },
-  { id: "print", agent: "harbor", role: "worker", state: "background", title: "A print view with no dark", parent: "night", branch: "feat/print-view", minutes: 36 },
-  { id: "reminders", agent: "harbor", role: "worker", state: "waiting", title: "Reminders for guests", parent: "harbor", branch: "feat/reminders", minutes: 42 },
-  { id: "calendar", agent: "harbor", role: "worker", state: "working", title: "The calendar on a phone", parent: "harbor", branch: "fix/phone-calendar", minutes: 31, does: "Running the tests", later: { after: 45, done: "The calendar fits a phone, also at the end of a month. PR #41 is merged." } },
-  { id: "sign-out", agent: "harbor", role: "worker", state: "working", title: "Sign out after an hour", parent: "harbor", branch: "feat/sign-out", minutes: 22, does: "Editing", later: { after: 15, asks: "A guest who types a long message is signed out too. Shall I count typing as doing something?" } },
+  { id: "harbor", agent: "harbor", role: "main", state: "working", title: "What the harbor needs this week", minutes: 176, does: "Writing the answer", later: { after: 28, starts: true } },
+  { id: "photos", agent: "harbor", role: "worker", state: "idle", title: "Photos of the berths", parent: "harbor", branch: "feat/berth-photos", minutes: 124, sections: ["Three sizes of each photo", "The slow photo of berth 12"], closed: true },
+  { id: "night", agent: "harbor", role: "orchestrator", state: "working", title: "The booking page at night", parent: "harbor", minutes: 95, sections: ["The plan in five parts"], does: "Waiting for two workers" },
+  { id: "colours", agent: "harbor", role: "worker", state: "working", title: "Colours for the dark", parent: "night", branch: "feat/night-colours", minutes: 54, sections: ["The ground and the ink"], does: "Checking the contrast", later: { after: 75, runs: "npx playwright install chromium", why: "The contrast is measured in a real browser, and none is installed here." } },
+  { id: "print", agent: "harbor", role: "worker", state: "background", title: "A print view with no dark", parent: "night", branch: "feat/print-view", minutes: 36, sections: ["White paper, black ink"] },
+  { id: "reminders", agent: "harbor", role: "worker", state: "waiting", title: "Reminders for guests", parent: "harbor", branch: "feat/reminders", minutes: 42, sections: ["The mail on the day before"] },
+  { id: "calendar", agent: "harbor", role: "worker", state: "working", title: "The calendar on a phone", parent: "harbor", branch: "fix/phone-calendar", minutes: 31, sections: ["The 31st keeps its berth"], does: "Running the tests", later: { after: 45, done: "The calendar fits a phone, also at the end of a month. PR #41 is merged." } },
+  { id: "sign-out", agent: "harbor", role: "worker", state: "working", title: "Sign out after an hour", parent: "harbor", branch: "feat/sign-out", minutes: 22, sections: ["When a guest did something last"], does: "Editing", later: { after: 15, asks: "A guest who types a long message is signed out too. Shall I count typing as doing something?" } },
   { id: "ledger", agent: "ledger", role: "main", state: "idle", title: "The books of this year", minutes: 151 },
-  { id: "year", agent: "ledger", role: "worker", state: "working", title: "The year on two pages", branch: "feat/year-report", minutes: 44, does: "Reading the months", thread: "sums" },
+  { id: "year", agent: "ledger", role: "worker", state: "working", title: "The year on two pages", branch: "feat/year-report", minutes: 44, sections: ["The months on one page"], does: "Reading the months", thread: "sums" },
   { id: "rounding", agent: "ledger", state: "idle", title: "Rounding of sums", minutes: 66 },
   { id: "tally", agent: "tally", role: "main", state: "idle", title: "Tally, its next week", minutes: 133 },
-  { id: "faster", agent: "tally", role: "worker", state: "waiting", title: "A faster start", parent: "tally", branch: "perf/first-second", minutes: 39 },
+  { id: "faster", agent: "tally", role: "worker", state: "waiting", title: "A faster start", parent: "tally", branch: "perf/first-second", minutes: 39, sections: ["Where the first second goes"] },
   { id: "fieldnotes", agent: "fieldnotes", role: "main", state: "idle", title: "Notes from the walk", minutes: 90 },
   { id: "atlas", agent: "atlas", role: "main", state: "idle", title: "Tiles for the coast", minutes: 80 },
 ];
+
+/** The workers that an agent starts while the window is open, each of them once. A worker ends of itself, so many seconds after it began. */
+const workersToCome = [
+  { title: "A sign at the gate", branch: "feat/gate-sign", does: "Writing the mail", done: "The first mail has the code of the gate. PR #45 is merged." },
+  { title: "The berths of the winter", branch: "feat/winter-berths", does: "Reading the calendar", done: "The page shows the winter from October on. PR #46 is merged." },
+  { title: "Prices with the tax", branch: "fix/price-tax", does: "Editing", done: "Guests see the price that they pay. PR #47 is merged." },
+  { title: "Photos keep their place", branch: "fix/photo-place", does: "Running the tests", done: "A photo from the phone stays where it was taken. PR #48 is merged." },
+];
+/** The next worker of an Agent; isThere says of a branch that one has it already. */
+export function workerToCome(agent, isThere) {
+  const next = workersToCome.find((w) => !isThere(w.branch));
+  if (!next) return undefined;
+  const { done, ...worker } = next;
+  return { agent, role: "worker", state: "working", minutes: 0, ...worker, later: { after: 30, done } };
+}
 
 const talks = {
   harbor: [
@@ -147,19 +163,27 @@ export const unsaved = {
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
 const today = () => ago(0).slice(0, 10);
 
-function taskOf(session, hostOf) {
-  const { id, title, branch, parent, minutes, thread, closed } = session;
+/** What kalfa says of a Task that was closed so many minutes ago. */
+export const closedFor = (minutes) => ({ status: "closed", closed: today(), closedAt: ago(minutes) });
+
+/** How many minutes ago a session closed each of its Sections. The last one is just closed: booster says who did it only of what came after the session's start, which is now too. */
+const agesOf = ({ sections = [], minutes, closed }) => sections.map((_, i) => (i === sections.length - 1 && !closed ? 0 : (minutes * (sections.length - i)) / (sections.length + 1)));
+
+/** The Task of a session as kalfa tells it; hostOf names a session as kalfa does. */
+export function taskOf(session, hostOf) {
+  const { id, title, branch, parent, minutes, thread, closed, sections = [] } = session;
+  const name = (branch ?? title.toLowerCase()).replace(/[/ ]/g, "-");
   return {
-    id: (branch ?? title.toLowerCase()).replace(/[/ ]/g, "-"), goal: title, doneWhen: "it works, and a test shows it", next: "The second part", record: "/none",
-    status: "open", started: today(), startedAt: ago(minutes), updated: ago(3), sectionTitles: ["The first part"], sectionTimes: [ago(minutes / 2)],
+    id: name, goal: title, doneWhen: "it works, and a test shows it", next: "The second part", record: `/none/${name}.md`,
+    status: "open", started: today(), startedAt: ago(minutes), updated: ago(3), sectionTitles: sections, sectionTimes: agesOf(session).map(ago),
     ...(branch ? { branch } : { session: hostOf(id) }), ...(parent && { starter: hostOf(parent) }), ...(thread && { thread }),
-    ...(closed && { status: "closed", closed: today(), closedAt: ago(24) }),
+    ...(closed && closedFor(24)),
   };
 }
 
 const requestOf = ({ minutes, by, taker, ...request }, hostOf) => ({
   hops: 1, created: ago(minutes), ...request, from: { agent: request.from, session: hostOf(by) }, ...(taker && { taker: hostOf(taker) }),
-  last: { verb: taker ? "take" : "send", by: taker ? request.to : request.from, at: ago(minutes / 2) },
+  last: { verb: taker ? "take" : "request", by: taker ? request.to : request.from, at: ago(minutes / 2) },
 });
 
 /** What kalfa answers, by command, and by folder where it depends on that. `idOf` gives the id that booster gave to a session. */
