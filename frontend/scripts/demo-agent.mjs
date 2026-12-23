@@ -55,11 +55,14 @@ function tellState() {
   });
   if (!talk.title) return;
   hook("UserPromptSubmit", { prompt: talk.title });
-  if (works()) hook("PreToolUse", { tool_name: "Bash", tool_use_id: "first", tool_input: { command: "npm test -- calendar" } });
+  if (works()) hook("PreToolUse", firstTool(...(talk.tool ?? ["Bash", "npm test"])));
   else if (talk.state === "waiting") askWith(asked().text.startsWith("Which") ? { tool_name: "AskUserQuestion", tool_input: { questions: [{ question: asked().text }] } } : { tool_name: "Bash", tool_input: { command: "npm install --save-dev vitest" } });
   else if (talk.state === "background") hook("Stop", { last_assistant_message: "The page prints on white.", background_tasks: [{ id: "preview", type: "shell", description: "the preview server", command: "npm run dev" }] });
   else hook("Stop", { last_assistant_message: `${talk.title}: done.` });
 }
+
+/** What it works with: a command, or a file of its checkout. */
+const firstTool = (name, on) => ({ tool_name: name, tool_use_id: "first", tool_input: name === "Bash" ? { command: on } : { file_path: join(process.cwd(), on) } });
 
 /** The tool's report has the text of what it asks. */
 function askWith(tool) {
