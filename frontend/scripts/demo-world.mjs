@@ -11,35 +11,35 @@ export const agents = ["harbor", "ledger", "tally", "lighthouse", "slipway", "fi
 export const projects = [...agents, "orchard"];
 
 /** The sessions in the order in which they start. `parent` is the session that started one, `minutes` its age, `sections` what it closed, `does` what it does
- * now, and `tool` with what; `later` is what happens so many seconds after the window opened: a question in its last text, a command that it wants a yes for,
+ * now, and `tools` with what, one after the other and around again; `later` is what happens so many seconds after the window opened: a question in its last text, a command that it wants a yes for,
  * a worker that it starts, or the end of its work. */
 export const sessions = [
-  { id: "harbor", agent: "harbor", role: "main", state: "working", title: "What the harbor needs this week", minutes: 176, does: "Writing the answer", tool: ["Read", "docs/plan.md"], later: { after: 28, starts: true } },
+  { id: "harbor", agent: "harbor", role: "main", state: "working", title: "What the harbor needs this week", minutes: 176, does: "Writing the answer", tools: [["Read", "docs/plan.md"], ["Bash", "git log --oneline -8"], ["Read", "docs/hours.md"]], later: { after: 28, starts: true } },
   { id: "photos", agent: "harbor", role: "worker", state: "idle", title: "Photos of the berths", parent: "harbor", branch: "feat/berth-photos", minutes: 124, sections: ["Three sizes of each photo", "The slow photo of berth 12"], closed: true },
-  { id: "night", agent: "harbor", role: "orchestrator", state: "working", title: "The booking page at night", parent: "harbor", minutes: 95, sections: ["The plan in five parts"], does: "Waiting for two workers", tool: ["Bash", "kalfa planner task show --handoff"] },
-  { id: "colours", agent: "harbor", role: "worker", state: "working", title: "Colours for the dark", parent: "night", branch: "feat/night-colours", minutes: 54, sections: ["The ground and the ink"], does: "Checking the contrast", tool: ["Bash", "npm run contrast"], later: { after: 75, runs: "npx playwright install chromium", why: "The contrast is measured in a real browser, and none is installed here." } },
+  { id: "night", agent: "harbor", role: "orchestrator", state: "working", title: "The booking page at night", parent: "harbor", minutes: 95, sections: ["The plan in five parts"], does: "Waiting for two workers", tools: [["Bash", "kalfa planner task show --handoff"], ["Read", "docs/night.md"], ["Bash", "booster overview"]] },
+  { id: "colours", agent: "harbor", role: "worker", state: "working", title: "Colours for the dark", parent: "night", branch: "feat/night-colours", minutes: 54, sections: ["The ground and the ink"], does: "Checking the contrast", tools: [["Bash", "npm run contrast"], ["Read", "src/theme/night.css"], ["Edit", "src/theme/night.css"], ["Edit", "src/theme/ink.css"]], later: { after: 75, runs: "npx playwright install chromium", why: "The contrast is measured in a real browser, and none is installed here." } },
   { id: "print", agent: "harbor", role: "worker", state: "background", title: "A print view with no dark", parent: "night", branch: "feat/print-view", minutes: 36, sections: ["White paper, black ink"] },
   { id: "reminders", agent: "harbor", role: "worker", state: "waiting", title: "Reminders for guests", parent: "harbor", branch: "feat/reminders", minutes: 42, sections: ["The mail on the day before"] },
-  { id: "calendar", agent: "harbor", role: "worker", state: "working", title: "The calendar on a phone", parent: "harbor", branch: "fix/phone-calendar", minutes: 31, sections: ["The 31st keeps its berth"], does: "Running the tests", tool: ["Bash", "npm test -- calendar"], later: { after: 45, done: "The calendar fits a phone, also at the end of a month. PR #41 is merged." } },
-  { id: "sign-out", agent: "harbor", role: "worker", state: "working", title: "Sign out after an hour", parent: "harbor", branch: "feat/sign-out", minutes: 22, sections: ["When a guest did something last"], does: "Editing", tool: ["Edit", "src/session/idle.ts"], later: { after: 15, asks: "A guest who types a long message is signed out too. Shall I count typing as doing something?" } },
+  { id: "calendar", agent: "harbor", role: "worker", state: "working", title: "The calendar on a phone", parent: "harbor", branch: "fix/phone-calendar", minutes: 31, sections: ["The 31st keeps its berth"], does: "Running the tests", tools: [["Bash", "npm test -- calendar"], ["Edit", "src/calendar/month.ts"], ["Read", "src/calendar/week.ts"]], later: { after: 45, done: "The calendar fits a phone, also at the end of a month. PR #41 is merged." } },
+  { id: "sign-out", agent: "harbor", role: "worker", state: "working", title: "Sign out after an hour", parent: "harbor", branch: "feat/sign-out", minutes: 22, sections: ["When a guest did something last"], does: "Editing", tools: [["Edit", "src/session/idle.ts"], ["Bash", "npm test -- session"], ["Read", "src/session/clock.ts"]], later: { after: 15, asks: "A guest who types a long message is signed out too. Shall I count typing as doing something?" } },
   { id: "ledger", agent: "ledger", role: "main", state: "idle", title: "The books of this year", minutes: 151 },
-  { id: "year", agent: "ledger", role: "worker", state: "working", title: "The year on two pages", branch: "feat/year-report", minutes: 44, sections: ["The months on one page"], does: "Reading the months", tool: ["Read", "src/report/months.ts"], thread: "sums" },
+  { id: "year", agent: "ledger", role: "worker", state: "working", title: "The year on two pages", branch: "feat/year-report", minutes: 44, sections: ["The months on one page"], does: "Reading the months", tools: [["Read", "src/report/months.ts"], ["Edit", "src/report/year.ts"], ["Bash", "npm test -- report"], ["Edit", "src/report/page.css"]], thread: "sums" },
   { id: "rounding", agent: "ledger", state: "idle", title: "Rounding of sums", minutes: 66 },
   { id: "tally", agent: "tally", role: "main", state: "idle", title: "Tally, its next week", minutes: 133 },
   { id: "faster", agent: "tally", role: "worker", state: "waiting", title: "A faster start", parent: "tally", branch: "perf/first-second", minutes: 39, sections: ["Where the first second goes"] },
   { id: "lighthouse", agent: "lighthouse", role: "main", state: "idle", title: "The lamp and its hours", minutes: 118 },
-  { id: "dusk", agent: "lighthouse", role: "worker", state: "working", title: "A lamp that dims", parent: "lighthouse", branch: "feat/soft-dusk", minutes: 27, sections: ["The hour of the sunset"], does: "Editing", tool: ["Edit", "src/lamp/dusk.ts"] },
-  { id: "slipway", agent: "slipway", role: "main", state: "working", title: "Which boat goes out first", minutes: 64, does: "Reading the list of the boats", tool: ["Read", "docs/boats.md"] },
+  { id: "dusk", agent: "lighthouse", role: "worker", state: "working", title: "A lamp that dims", parent: "lighthouse", branch: "feat/soft-dusk", minutes: 27, sections: ["The hour of the sunset"], does: "Editing", tools: [["Edit", "src/lamp/dusk.ts"], ["Bash", "npm test -- lamp"], ["Read", "src/lamp/hours.ts"], ["Edit", "src/lamp/dim.ts"]] },
+  { id: "slipway", agent: "slipway", role: "main", state: "working", title: "Which boat goes out first", minutes: 64, does: "Reading the list of the boats", tools: [["Read", "docs/boats.md"], ["Bash", "npm run tides"], ["Edit", "docs/launch.md"]] },
   { id: "fieldnotes", agent: "fieldnotes", role: "main", state: "idle", title: "Notes from the walk", minutes: 90 },
   { id: "atlas", agent: "atlas", role: "main", state: "idle", title: "Tiles for the coast", minutes: 80 },
 ];
 
 /** The workers that an agent starts while the window is open, each of them once. A worker ends of itself, so many seconds after it began. */
 const workersToCome = [
-  { title: "A sign at the gate", branch: "feat/gate-sign", does: "Writing the mail", done: "The first mail has the code of the gate. PR #45 is merged." },
-  { title: "The berths of the winter", branch: "feat/winter-berths", does: "Reading the calendar", done: "The page shows the winter from October on. PR #46 is merged." },
-  { title: "Prices with the tax", branch: "fix/price-tax", does: "Editing", done: "Guests see the price that they pay. PR #47 is merged." },
-  { title: "Photos keep their place", branch: "fix/photo-place", does: "Running the tests", done: "A photo from the phone stays where it was taken. PR #48 is merged." },
+  { title: "A sign at the gate", branch: "feat/gate-sign", does: "Writing the mail", tools: [["Read", "src/mail/first.html"], ["Edit", "src/mail/first.html"], ["Bash", "npm test -- mail"]], done: "The first mail has the code of the gate. PR #45 is merged." },
+  { title: "The berths of the winter", branch: "feat/winter-berths", does: "Reading the calendar", tools: [["Read", "src/calendar/year.ts"], ["Edit", "src/berths/winter.ts"], ["Bash", "npm test -- berths"]], done: "The page shows the winter from October on. PR #46 is merged." },
+  { title: "Prices with the tax", branch: "fix/price-tax", does: "Editing", tools: [["Edit", "src/price/total.ts"], ["Bash", "npm test -- price"], ["Read", "docs/prices.md"]], done: "Guests see the price that they pay. PR #47 is merged." },
+  { title: "Photos keep their place", branch: "fix/photo-place", does: "Running the tests", tools: [["Bash", "npm test -- photos"], ["Read", "src/photos/place.ts"], ["Edit", "src/photos/place.ts"]], done: "A photo from the phone stays where it was taken. PR #48 is merged." },
 ];
 /** The next worker of an Agent; isThere says of a branch that one has it already. */
 export function workerToCome(agent, isThere) {

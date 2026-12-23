@@ -13,7 +13,7 @@ export function startSession(folder, session, env) {
   const said = execFileSync(join(folder, "bin/booster"), ["new", "-kind", "claude", "-dir", checkoutOf(folder, session), ...agent], { env, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
   const id = said.trim().split(/\s/).at(-1);
   mkdirSync(join(folder, "talks"), { recursive: true });
-  writeFileSync(join(folder, "talks", id), JSON.stringify({ title: session.title, state: session.state, does: session.does, tool: session.tool, later: session.later, lines: talkOf(session) }));
+  writeFileSync(join(folder, "talks", id), JSON.stringify({ title: session.title, state: session.state, does: session.does, tools: session.tools, later: session.later, lines: talkOf(session) }));
   return id;
 }
 
