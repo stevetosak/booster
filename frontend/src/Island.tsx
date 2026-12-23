@@ -1,4 +1,5 @@
 import { CodeXml, Terminal, Unplug } from "lucide-react";
+import type { RefObject } from "react";
 import { keyOf } from "./keys";
 import { StateMark } from "./StateMark";
 import type { Room } from "./ui";
@@ -29,14 +30,17 @@ interface Props {
   onNextWaiting(): void;
   /** The core does not answer. */
   lost: boolean;
+  /** The pill, which the open island grows from. */
+  pill?: RefObject<HTMLDivElement>;
 }
 
 /**
- * The island: the black pill at the top of the window. It names the place and
+ * The island at rest: the black pill at the top of the window. It names the place and
  * the session on the screen and leads between the agent and its code. The amber
  * bead beside it counts the agents that wait, and a click goes to the next one.
+ * What opens in the island lies over it (OpenIsland.tsx).
  */
-export function Island({ name, what, state, tip, onSwitch, rooms, waiting, onNextWaiting, lost }: Props) {
+export function Island({ name, what, state, tip, onSwitch, rooms, waiting, onNextWaiting, lost, pill }: Props) {
   const says = (
     <>
       {lost ? <Unplug className="lost" /> : state && <StateMark state={state} />}
@@ -46,7 +50,7 @@ export function Island({ name, what, state, tip, onSwitch, rooms, waiting, onNex
   );
   return (
     <div className="island-place">
-      <div className="island" role="group" aria-label="Where the window is">
+      <div ref={pill} className="island" role="group" aria-label="Where the window is">
         {onSwitch ? (
           <button className="who" type="button" title={[`Switch Project (${keyOf("switch")})`, tip].filter(Boolean).join("\n")} onClick={onSwitch}>
             {says}

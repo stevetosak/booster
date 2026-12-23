@@ -4,7 +4,7 @@ import type { FoundSymbol } from "./codeRoom";
 import type { OutputFound } from "./core";
 import { listKey, scopeNames, scopesOf, sectionsOf, symbolMark, type Row, type Scope, type SettingHit, type Sources } from "./everywhere";
 import { keepFocus, takeKey } from "./input";
-import { Marked, moved, Overlay, useSelectedInView } from "./popup";
+import { KeyBox, Marked, moved, useSelectedInView } from "./popup";
 import { ProjectMark } from "./ProjectMark";
 import { StateMark } from "./StateMark";
 
@@ -85,7 +85,12 @@ interface Props {
   onDismiss(): void;
 }
 
-/** Search Everywhere: the Projects, the current Project's files, the sessions, the cards, the settings, the actions and what the sessions said. */
+/**
+ * Search Everywhere, in the island: the Projects, the current Project's files,
+ * the sessions, the cards, the settings, the actions and what the sessions
+ * said. A light falls from the line that is typed in on the list, and what fits
+ * the words is lit.
+ */
 export function SearchEverywhere({ sources, files, symbols, output, now, onChoose, onDismiss }: Props) {
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<Scope>("all");
@@ -130,9 +135,9 @@ export function SearchEverywhere({ sources, files, symbols, output, now, onChoos
   };
   let index = 0;
   return (
-    <Overlay
+    <KeyBox
       label="Search Everywhere"
-      className="popup"
+      className="popup search-face"
       onDismiss={onDismiss}
       onKeyDown={(ev) => {
         const next = moved(ev, sel, rows.length, "ArrowUp", "ArrowDown");
@@ -144,14 +149,6 @@ export function SearchEverywhere({ sources, files, symbols, output, now, onChoos
         else choose(does.scope);
       }}
     >
-      <div className="seg" role="group" aria-label="Search in" onMouseDown={keepFocus}>
-        {scopes.map((s) => (
-          <button key={s} type="button" tabIndex={-1} aria-pressed={s === scope} onClick={() => choose(s)}>
-            {scopeNames[s]}
-          </button>
-        ))}
-        <kbd>Shift Shift</kbd>
-      </div>
       <label className="field">
         <Search />
         <span className="visually-hidden">Search</span>
@@ -166,6 +163,14 @@ export function SearchEverywhere({ sources, files, symbols, output, now, onChoos
           }}
         />
       </label>
+      <div className="seg" role="group" aria-label="Search in" onMouseDown={keepFocus}>
+        {scopes.map((s) => (
+          <button key={s} type="button" tabIndex={-1} aria-pressed={s === scope} onClick={() => choose(s)}>
+            {scopeNames[s]}
+          </button>
+        ))}
+        <kbd>Shift Shift</kbd>
+      </div>
       <div className="results" ref={list} onMouseDown={keepFocus}>
         {sections.map((s) => (
           <section key={s.scope} aria-label={s.title}>
@@ -194,7 +199,7 @@ export function SearchEverywhere({ sources, files, symbols, output, now, onChoos
         <span>Tab changes the scope</span>
         <span>Esc closes</span>
       </footer>
-    </Overlay>
+    </KeyBox>
   );
 }
 

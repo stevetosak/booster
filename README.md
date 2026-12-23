@@ -23,7 +23,7 @@ rest works.
 make            # bin/booster, the dev instance: the page built and embedded, the GTK3 window
 make install    # ~/.local/bin/booster, the main instance: the daily booster, with its desktop entry (on macOS also an app)
 make check      # gofmt, go vet, the race tests and the page's tests (Vitest)
-make demo       # the window with stand-in agents at invented work, beside the daily booster; it all ends when the window closes
+make demo       # the window with stand-in agents at invented work, beside the daily booster; some ask or finish by themselves, and it all ends when the window closes
 ```
 
 One binary has every role. `booster` opens the window and starts the core
@@ -103,7 +103,9 @@ leads somewhere lies on the glass, and what is read lies in the well. The island
 black pill at the top, names the place and the session on the screen, with its
 state; its tip has the branch, the folder and how many agents work, and a click
 on it changes the Project. The amber bead beside it counts the agents that wait,
-and a click on it goes to the next one. At the top right are the buttons of the
+and a click on it goes to the next one. The island opens when an agent asks, with
+the question and the way to it, and for a moment when a worker's work is done; the
+search, a new note and a new session open in it too. At the top right are the buttons of the
 views at the right, then the search, a new note, a new session and Settings; the
 buttons of the other views are at the foot of the left side. A drag of a view's
 button moves the view to another slot, and a right click has the slots in a menu.
@@ -316,14 +318,17 @@ Make a theme writes a file in `~/.config/booster/themes` that starts from the
 theme in use and names only the colours that differ; each save of it shows at
 once.
 
-New session (Ctrl+Shift+T, or the + at the top right) opens a menu at the
-top of the window: the checkouts of the Agent's repository as chips, the one
-on the screen first (Left and Right, or Tab, pick one), then what runs, each
-with how many of its sessions run there. 1 and 2 start Claude Code or pi at
-once; Up, Down and Enter, or a click, do too. In Folders a folder
-field takes the chips' place: it completes the folder as it is typed, lists the
-folders used before, and adds a repository as a Project with Alt+A; Tab turns
-what runs and Enter starts it.
+New session (Ctrl+Shift+T, or the + at the top right) opens in the island as the
+branch that it becomes: the checkouts of the Agent's repositories hang from the
+Agent, the one on the screen first, each with the marks of the agents that run in
+it, and a lit line goes through the chosen one (Tab picks the next) to a text
+that says what the session should do. The text is its first prompt and may stay
+empty. Enter starts the marked agent, a click either; while the text is empty, 1
+and 2 start Claude Code or pi at once, Up and Down pick the checkout, and Left and
+Right what runs. In Folders a folder field takes the place of the text and the
+checkouts: it completes the folder as it is typed, lists the folders used before,
+and adds a repository as a Project with Alt+A; Tab turns what runs and Enter
+starts it.
 
 The window takes only these keys, by their place on the keyboard, so they are
 the same with a Cyrillic layout; every other key goes to the program. The text of
@@ -560,10 +565,10 @@ What differs from Linux:
 ### The Board
 
 A note is an idea of the Operator, written down while using what is being built,
-for an agent to do. Ctrl+Shift+N opens a box for one anywhere in the window: the
-words, a title that may stay empty, and the Project, at first the one on the
-screen. booster adds what the window showed. Ctrl+Enter saves it; Esc closes the
-box and keeps the draft.
+for an agent to do. Ctrl+Shift+N opens the island for one anywhere in the window:
+the words, a title that may stay empty, and the Project, at first the one on the
+screen. booster adds what the window showed. Ctrl+Enter saves it; Esc closes it
+and keeps the draft.
 
 Each note is a card on the Board, which has five columns:
 

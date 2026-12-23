@@ -41,7 +41,7 @@
 /* The island is black in every theme, so it is no part of the glass. In a narrow window its title gives way before its name. */
 .island-place { position: relative; display: flex; justify-content: center; min-width: 0; }
 .island {
-  display: flex; align-items: center; gap: var(--space-sm); min-width: 0; height: 36px; padding: 0 16px 0 15px; border-radius: 18px; background: #050608; color: var(--color-ink); white-space: nowrap;
+  display: flex; align-items: center; gap: var(--space-sm); min-width: 0; height: 36px; padding: 0 16px 0 15px; border-radius: 18px; background: var(--black-island); color: var(--color-ink); white-space: nowrap;
   box-shadow: 0 0 0 1px rgb(255 255 255 / 0.09), 0 10px 34px rgb(0 0 0 / 0.38);
 }
 .island:has(.room-switch) { padding-right: 4px; }
@@ -65,9 +65,59 @@
 .bead {
   position: absolute; left: calc(100% + 8px); top: 0; min-width: 36px; height: 36px; padding-inline: 8px; border-radius: 18px; background: var(--color-waiting); color: var(--color-waiting-ink);
   font-size: 14px; font-weight: 700; line-height: 36px; text-align: center; font-variant-numeric: tabular-nums; box-shadow: 0 6px 20px rgb(0 0 0 / 0.3); animation: bead-comes 520ms var(--ease-spring);
+  translate: var(--bead-shift, 0); transition: translate 520ms var(--ease-spring);
 }
 .bead:hover { filter: brightness(1.08); }
 @keyframes bead-comes { from { transform: translateX(-26px) scale(0.2); } }
+
+/* The open island (OpenIsland.tsx): the shape over the pill, which grows to what is open in it and goes back. The
+   measures are those of design/mockup/whole-ui. It lies over the window and its open card. */
+.island-layer { position: fixed; inset: 0; z-index: var(--z-modal); pointer-events: none; }
+.island-layer > .scrim { position: absolute; inset: 0; background: rgb(4 8 12 / 0.46); opacity: 0; transition: opacity 260ms; }
+.island-layer > .scrim.on { opacity: 1; pointer-events: auto; }
+:root[data-frame="round"] .island-layer > .scrim { border-radius: var(--radius-window); }
+/* The light of a question, on its way from the row to the island. */
+.island-layer > .lights { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke-linecap: round; }
+.island-layer > .lights stop { stop-color: var(--color-waiting); }
+.open-island {
+  --round: 18px; /* set by OpenIsland.tsx. border-radius moves and not this: while a custom property moves, WebKit shows left and width at their end */
+  --glow: transparent;
+  position: absolute; border-radius: var(--round); color: var(--color-ink); opacity: 0;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.09), 0 0 26px var(--glow), 0 10px 34px rgb(0 0 0 / 0.38);
+  transition: left 520ms var(--ease-spring), top 520ms var(--ease-spring), width 520ms var(--ease-spring), height 520ms var(--ease-spring), border-radius 520ms var(--ease-out), box-shadow 260ms, opacity 140ms linear 230ms;
+}
+.open-island.on { opacity: 1; pointer-events: auto; transition-delay: 0s; }
+/* A thin rim of light lies round what is open, in the light of its action (faces.css), brightest at the top. It is a lit
+   plate under the black one, which leaves a line of one pixel of it free: a ring that a mask cuts out of a plate breaks in
+   the round corners. */
+.open-island::before {
+  content: ""; position: absolute; inset: -1px; border-radius: calc(var(--round) + 1px); opacity: 0; transition: border-radius 520ms var(--ease-out), opacity 260ms;
+  background: radial-gradient(
+    120% 140% at 50% 0, color-mix(in oklab, var(--color-accent) 92%, transparent), color-mix(in oklab, var(--color-accent) 72%, transparent) 18%,
+    color-mix(in oklab, var(--color-accent) 44%, transparent) 42%, color-mix(in oklab, var(--color-accent) 26%, transparent) 64%, color-mix(in oklab, var(--color-accent) 16%, transparent)
+  );
+}
+.open-island.on { --glow: color-mix(in oklab, var(--color-accent) 16%, transparent); }
+.open-island.on::before { opacity: 1; }
+.open-island > .inside { position: absolute; inset: 0; display: flex; justify-content: center; border-radius: inherit; background: var(--black-island); overflow: clip; }
+.open-island .face { flex: none; align-self: flex-start; animation: face-comes 420ms var(--ease-glide); }
+.open-island .gone { position: absolute; inset: 0 0 auto; display: flex; justify-content: center; pointer-events: none; }
+.open-island .gone :is(.face, .face *), .open-island .gone .face *::before, .open-island .gone .face *::after { animation: none; } /* a picture begins nothing again */
+@keyframes face-comes { from { opacity: 0; filter: blur(7px); transform: scale(0.95); } }
+
+/* A box in it stands so far from its edge that the corners of both run side by side, and its lines begin at one place. On
+   its black what rises is a plate of light, in every theme. */
+.open-island {
+  --pad-view: 14px;
+  --at-text: 22px;
+  --color-paper-deep: color-mix(in oklab, var(--color-ink) 5%, transparent);
+  --color-paper-3: color-mix(in oklab, var(--color-ink) 8%, transparent);
+  --color-paper-4: color-mix(in oklab, var(--color-ink) 14%, transparent);
+  --color-rule: color-mix(in oklab, var(--color-ink) 13%, transparent);
+  --color-rule-strong: color-mix(in oklab, var(--color-ink) 22%, transparent);
+}
+/* A list that drops from it is a popup as everywhere. */
+.open-island .anchored { --color-paper-deep: var(--solid-deep); --color-paper-3: var(--solid-3); --color-paper-4: var(--solid-4); --color-rule: var(--solid-rule); --color-rule-strong: var(--solid-rule-strong); }
 
 /* A desktop window that is narrow keeps every button and drops words. */
 @media (max-width: 68rem) {

@@ -161,7 +161,7 @@ export function hasCheckout(project: Project, dir: string): boolean {
 export interface Place {
   dir: string;
   label: string;
-  /** Its Project, where the places are of several. */
+  /** Its Project, where the places are of several and it is not the Agent's own. */
   repository?: string;
 }
 

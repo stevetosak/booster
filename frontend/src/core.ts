@@ -1225,8 +1225,9 @@ export class Core {
     this.address = await this.locator();
   }
 
-  create(kind: AgentKind, dir: string, size: Size): Promise<SessionInfo> {
-    return this.call("POST", "/api/sessions", { kind, dir, size });
+  /** Starts an agent; with a prompt, it works on that at once. */
+  create(kind: AgentKind, dir: string, size: Size, prompt = ""): Promise<SessionInfo> {
+    return this.call("POST", "/api/sessions", { kind, dir, size, ...(prompt && { prompt }) });
   }
 
   /** The main session of a kalfa Agent: the one that lives, else a new one in the main checkout of the Agent's store. */

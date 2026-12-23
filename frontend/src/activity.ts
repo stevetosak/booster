@@ -82,20 +82,26 @@ export function narrowed(a: Activity, filter: Filter): Activity {
 /** What the core says of a session that waits before its agent reported once: for a folder to trust, or a sign-in. */
 const notStarted = "start";
 
+/** What an agent asks: the words, then what they are about, as a text or as code. */
+export type Question = Pick<Line, "words" | "what" | "code">;
+
 /** What an agent asks, as it reported it: its question, the one in its last text, or the tool that it wants a yes for. */
-function questionOf(agent: string | undefined, s: Session, home: string, now: Date): Line {
+export function askedIn(s: Session, home: string): Question {
   const status = shownOf(s)!;
-  const line = { key: `waits ${s.id}`, kind: "waiting" as const, time: clockOf(status.since, now), who: whoOf(agent, undefined, s), session: s.id };
   const asks = questionIn(s);
-  if (asks) return { ...line, words: "asks:", what: asks };
+  if (asks) return { words: "asks:", what: asks };
   // The tool it asks about is the one that the state names. Its report runs
   // in the background, so the question can be here before it.
   const asked = s.tool && status.detail === s.tool.name ? s.tool : undefined;
   const tool = asked && toolText(asked, s.worktree ?? s.dir, home);
-  if (status.detail === "AskUserQuestion") return { ...line, words: tool?.text ? "asks:" : "asks you a question", what: tool?.text };
-  if (tool) return { ...line, words: asked.name === "Bash" ? "asks to run" : `asks to use ${tool.words}`, what: tool.text, code: tool.code };
-  if (status.detail === notStarted) return { ...line, words: "waits for you at its start" };
-  return status.detail ? { ...line, words: "waits for you:", what: status.detail } : { ...line, words: "waits for you" };
+  if (status.detail === "AskUserQuestion") return { words: tool?.text ? "asks:" : "asks you a question", what: tool?.text };
+  if (tool) return { words: asked.name === "Bash" ? "asks to run" : `asks to use ${tool.words}`, what: tool.text, code: tool.code };
+  if (status.detail === notStarted) return { words: "waits for you at its start" };
+  return status.detail ? { words: "waits for you:", what: status.detail } : { words: "waits for you" };
+}
+
+function questionOf(agent: string | undefined, s: Session, home: string, now: Date): Line {
+  return { key: `waits ${s.id}`, kind: "waiting", time: clockOf(shownOf(s)!.since, now), who: whoOf(agent, undefined, s), session: s.id, ...askedIn(s, home) };
 }
 
 /**

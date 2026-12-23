@@ -8,6 +8,7 @@ import { AskDrawer } from "./AskDrawer";
 import { plural } from "./overview";
 import { OverviewPage } from "./OverviewPage";
 import { OffersPopup } from "./OffersPopup";
+import { OpenIsland, type IslandAction, type Open } from "./OpenIsland";
 import { agentsIn, changesAt, firstToReview, totals } from "./changes";
 import { ChangesTool } from "./ChangesTool";
 import { useNow } from "./clock";
@@ -38,6 +39,8 @@ import { WindowFrame } from "./frame";
 import { Glass } from "./Glass";
 import { keepFocus, takeKey, textHasKeys } from "./input";
 import { Island } from "./Island";
+import { AskFace, DoneFace } from "./IslandFaces";
+import { askKey } from "./islandNews";
 import { Kept, keptElement } from "./Kept";
 import { commandFor, DoubleShift, keyOf, leaves, windowKey, type Command } from "./keys";
 import { isOpen, layoutSetting, move as moveView, readLayout, resize, serves, slotOf, toggle, type Layout, type Sizes } from "./layout";
@@ -95,6 +98,7 @@ import { agentsGroup, agentsSession, codePlace, boardSource, currentGroup, curre
 import { useAgentsTree } from "./useAgentsTree";
 import { useBoard, type NewNote } from "./useBoard";
 import { useConfigRoom } from "./useConfigRoom";
+import { useIslandNews } from "./useIslandNews";
 import { useLook } from "./useLook";
 import { useSetup } from "./useSetup";
 import { UsagesPopup } from "./UsagesPopup";
@@ -785,11 +789,11 @@ export function App() {
     [attempt],
   );
 
-  const create = (kind: AgentKind, dir: string) => {
+  const create = (kind: AgentKind, dir: string, prompt: string) => {
     const sent = ui.dialog?.kind === "new" ? ui.dialog.cards : undefined;
     dispatch({ type: "dialog", dialog: null });
     const size = pool.current!.measure();
-    const started = sent ? core.startCards(sent, kind, dir, size).then((r) => r.session) : core.create(kind, dir, size);
+    const started = sent ? core.startCards(sent, kind, dir, size).then((r) => r.session) : core.create(kind, dir, size, prompt);
     attempt(started.then((s) => dispatch({ type: "session", id: s.id })));
   };
 
@@ -929,6 +933,13 @@ export function App() {
   /** Takes the mark off a session whose question needs no answer. */
   const dropQuestion = useCallback((id: string) => attempt(core.dropQuestion(id)), [attempt]);
 
+  const pill = useRef<HTMLDivElement>(null);
+  const lights = useRef<SVGSVGElement>(null);
+  const news = useIslandNews({ feed: ui.feed, shown: shown?.id ?? null, busy: ui.dialog !== null, lights, pill });
+  const askedNow = news.ask?.session;
+  /** Goes to the next agent that waits; to the one whose question stands in the island first. */
+  const nextWaiting = useCallback(() => dispatch(askedNow ? { type: "session", id: askedNow } : { type: "nextWaiting" }), [askedNow]);
+
   const run = useCallback(
     (c: Command) => {
       // With the keys in the Shells view, the terminal's commands are the shell's.
@@ -1035,14 +1046,14 @@ export function App() {
           if (onBoard) return board.root.current?.querySelector<HTMLElement>(".board-filter input")?.focus();
           return inCode ? dispatch({ type: "dialog", dialog: { kind: "find" } }) : dispatch({ type: "search" });
         case "nextWaiting":
-          return dispatch({ type: c.do });
+          return nextWaiting();
         case "deliver":
           return shown && heldOf(shown)?.deliverable && deliver(shown.id);
         case "noAnswer":
           return shown && questionIn(shown) && dropQuestion(shown.id);
       }
     },
-    [ui, shown, crew, members, close, deliver, dropQuestion, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, followShells, transcript, pastShown, switchOrder, onBoard, onSetup, openAdd, openNewAgent, openImport, openOffers, board.root, sendCards, startCards, openArchive, attempt],
+    [ui, shown, crew, members, close, deliver, dropQuestion, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, followShells, transcript, pastShown, switchOrder, onBoard, onSetup, openAdd, openNewAgent, openImport, openOffers, board.root, sendCards, startCards, openArchive, attempt, nextWaiting],
   );
 
   useEffect(() => {
@@ -1121,7 +1132,6 @@ export function App() {
     if (answerGone) dispatch({ type: "dialog", dialog: null });
   }, [answerGone]);
   const projectNames = ui.feed?.projects.map((p) => p.name) ?? [];
-  const nextWaiting = () => dispatch({ type: "nextWaiting" });
   const toBoard = () => dispatch({ type: "view", view: "board", open: true });
   /** The rows of the places of every Project, in the Agents and the Projects views. */
   const placeRows: PlaceRowsProps = {
@@ -1421,6 +1431,98 @@ export function App() {
   /** Reloads the page once the files with edits are saved, or after a short wait. */
   const reload = () => void savedOrLate(saveBoth(code, config.room)).finally(() => location.reload());
 
+  /** What the Operator opened in the island: it has the keys until they dismiss it. */
+  const own = (action: IslandAction, face: ReactNode): Open => ({ key: action, action, face, modal: { onDismiss: dismiss } });
+  const inIsland = (): Open | null => {
+    switch (dialog?.kind) {
+      case "everywhere":
+        return own(
+          "search",
+          <SearchEverywhere
+            sources={{
+              groups: all,
+              sessions: everySession,
+              cards: [...cardSource.cards, ...(board.archive ?? [])],
+              settings: settingHits,
+              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode, session: !!shown, prompt: !!shown && !!heldOf(shown)?.deliverable, question: !!shown && !!questionIn(shown), transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept, offers: offers.length > 0, owner: !groupProject || !agents.tree ? undefined : groupOwner ? "agent" : "none", agents: agentsOnly(sessions).length > 0 }),
+            }}
+            files={projectAt ? { project: projectAt.project, load: () => core.paths(projectAt.project, projectAt.dir) } : null}
+            symbols={
+              projectAt
+                ? {
+                    project: projectAt.project,
+                    find: (query, signal) => {
+                      // The servers live in the code room's editor, which starts for them in either room.
+                      code.start(editorHost);
+                      return code.symbols({ project: projectAt.project, dir: projectAt.dir }, query, signal);
+                    },
+                  }
+                : null
+            }
+            output={{
+              // In a room the sessions of its Agent; elsewhere every agent's.
+              find: (query, signal) => core.output(query, (room ? members : sessions).map((s) => s.id), signal),
+            }}
+            now={now}
+            onChoose={choose}
+            onDismiss={dismiss}
+          />,
+        );
+      case "new":
+        return own(
+          "session",
+          <NewSession
+            core={core}
+            from={startOf(dialog)}
+            sessions={sessions}
+            preferred={dialog.dir}
+            home={params.home}
+            cards={dialog.cards?.length}
+            firstKind={page.sessionKind}
+            now={now}
+            onStart={create}
+            onDismiss={dismiss}
+          />,
+        );
+      case "note":
+        return own(
+          "note",
+          <NoteDialog
+            initial={draft.current!}
+            projects={projectNames}
+            onChange={(d) => keepDraft({ ...draft.current!, ...d })}
+            onSave={(d) => {
+              const saved = { ...draft.current!, ...d };
+              dismiss();
+              keepDraft(noDraft);
+              store(noteProjectKey, d.project);
+              attempt(
+                board.add(saved).catch((e: unknown) => {
+                  keepDraft(saved); // nothing is lost
+                  throw e;
+                }),
+              );
+            }}
+            onDismiss={dismiss}
+          />,
+        );
+    }
+    return null;
+  };
+  const asking = news.ask && sessions.find((s) => s.id === news.ask!.session);
+  const askOpen = (s: Session): Open => ({
+    key: `ask ${askKey(news.ask!)}`,
+    action: "question",
+    face: <AskFace session={s} of={ownerName(s)} home={params.home} more={news.more} onGo={() => openSession(s.id)} onLater={news.leave} />,
+    leaves: { after: askStays, onLeave: news.leave },
+  });
+  /** What is open in the island: the Operator's own, else a question, else a word that work is done. */
+  const open: Open | null =
+    inIsland() ??
+    (asking
+      ? askOpen(asking)
+      : news.word && { key: `done ${news.word.id}`, action: "done", face: <DoneFace session={news.word} />, leaves: { after: wordStays, onLeave: news.leave } });
+
   return (
     <ProjectMarks.Provider value={projectMarks}>
       <div className={onBoard ? "window on-board" : "window"} {...slotDrag.handlers}>
@@ -1443,6 +1545,7 @@ export function App() {
                 waiting={counts.waiting}
                 onNextWaiting={nextWaiting}
                 lost={!connected}
+                pill={pill}
               />
             }
           >
@@ -1652,6 +1755,18 @@ export function App() {
         <BoardLayer board={board} sessions={sessions} home={params.home} projects={projectNames} dialog={dialog} onDismiss={dismiss} onLeave={keysBack} />
       </Region>
       <Region
+        name="The island"
+        place={open?.key}
+        frame={(view) => (
+          <Overlay className="dialog" label="The island cannot open" onDismiss={dismiss}>
+            {view}
+          </Overlay>
+        )}
+        onReload={reload}
+      >
+        <OpenIsland pill={pill} lights={lights} open={open} />
+      </Region>
+      <Region
         name="The dialog"
         place={dialog?.kind}
         frame={(view) => (
@@ -1750,37 +1865,6 @@ export function App() {
             onDismiss={dismiss}
           />
         )}
-        {dialog?.kind === "everywhere" && (
-          <SearchEverywhere
-            sources={{
-              groups: all,
-              sessions: everySession,
-              cards: [...cardSource.cards, ...(board.archive ?? [])],
-              settings: settingHits,
-              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode, session: !!shown, prompt: !!shown && !!heldOf(shown)?.deliverable, question: !!shown && !!questionIn(shown), transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept, offers: offers.length > 0, owner: !groupProject || !agents.tree ? undefined : groupOwner ? "agent" : "none", agents: agentsOnly(sessions).length > 0 }),
-            }}
-            files={projectAt ? { project: projectAt.project, load: () => core.paths(projectAt.project, projectAt.dir) } : null}
-            symbols={
-              projectAt
-                ? {
-                    project: projectAt.project,
-                    find: (query, signal) => {
-                      // The servers live in the code room's editor, which starts for them in either room.
-                      code.start(editorHost);
-                      return code.symbols({ project: projectAt.project, dir: projectAt.dir }, query, signal);
-                    },
-                  }
-                : null
-            }
-            output={{
-              // In a room the sessions of its Agent; elsewhere every agent's.
-              find: (query, signal) => core.output(query, (room ? members : sessions).map((s) => s.id), signal),
-            }}
-            now={now}
-            onChoose={choose}
-            onDismiss={dismiss}
-          />
-        )}
         {dialog?.kind === "recent" && (
           <Recent
             core={core}
@@ -1818,40 +1902,6 @@ export function App() {
             onOpen={(path, at) => {
               dismiss();
               void code.open(path, at);
-            }}
-            onDismiss={dismiss}
-          />
-        )}
-        {dialog?.kind === "new" && (
-          <NewSession
-            core={core}
-            from={startOf(dialog)}
-            sessions={sessions}
-            preferred={dialog.dir}
-            home={params.home}
-            cards={dialog.cards?.length}
-            firstKind={page.sessionKind}
-            now={now}
-            onStart={create}
-            onDismiss={dismiss}
-          />
-        )}
-        {dialog?.kind === "note" && (
-          <NoteDialog
-            initial={draft.current}
-            projects={projectNames}
-            onChange={(d) => keepDraft({ ...draft.current!, ...d })}
-            onSave={(d) => {
-              const saved = { ...draft.current!, ...d };
-              dismiss();
-              keepDraft(noDraft);
-              store(noteProjectKey, d.project);
-              attempt(
-                board.add(saved).catch((e: unknown) => {
-                  keepDraft(saved); // nothing is lost
-                  throw e;
-                }),
-              );
             }}
             onDismiss={dismiss}
           />
@@ -1971,6 +2021,13 @@ export function App() {
     </ProjectMarks.Provider>
   );
 }
+
+/** How long a question and a word stay in the island when nobody touches them, in ms. */
+const askStays = 8000;
+const wordStays = 3400;
+
+/** Whose session it is, for a name that does not say so: its Agent's, else its Project's. */
+const ownerName = (s: Session) => s.kalfaAgent ?? s.project;
 
 /** The setup stays on the screen when a popup that it opened brought Projects in. */
 const staysHere: BringingDone = () => {};

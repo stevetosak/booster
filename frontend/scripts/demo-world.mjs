@@ -9,16 +9,17 @@ const question = (text, ...options) => ({ kind: "question", text, options });
 export const agents = ["harbor", "ledger", "tally", "fieldnotes", "atlas", "shop-net"];
 export const projects = [...agents, "orchard"];
 
-/** The sessions in the order in which they start. `parent` is the session that started one, `minutes` its age, `does` what it does now. */
+/** The sessions in the order in which they start. `parent` is the session that started one, `minutes` its age, `does` what it does
+ * now, `later` what happens so many seconds after the window opened: a question in its last text, a command that it wants a yes for, or the end of its work. */
 export const sessions = [
   { id: "harbor", agent: "harbor", role: "main", state: "working", title: "What the harbor needs this week", minutes: 176, does: "Writing the answer" },
   { id: "photos", agent: "harbor", role: "worker", state: "idle", title: "Photos of the berths", parent: "harbor", branch: "feat/berth-photos", minutes: 124, closed: true },
   { id: "night", agent: "harbor", role: "orchestrator", state: "working", title: "The booking page at night", minutes: 95, does: "Waiting for two workers" },
-  { id: "colours", agent: "harbor", role: "worker", state: "working", title: "Colours for the dark", parent: "night", branch: "feat/night-colours", minutes: 54, does: "Checking the contrast" },
+  { id: "colours", agent: "harbor", role: "worker", state: "working", title: "Colours for the dark", parent: "night", branch: "feat/night-colours", minutes: 54, does: "Checking the contrast", later: { after: 75, runs: "npx playwright install chromium", why: "The contrast is measured in a real browser, and none is installed here." } },
   { id: "print", agent: "harbor", role: "worker", state: "background", title: "A print view with no dark", parent: "night", branch: "feat/print-view", minutes: 36 },
   { id: "reminders", agent: "harbor", role: "worker", state: "waiting", title: "Reminders for guests", parent: "harbor", branch: "feat/reminders", minutes: 42 },
-  { id: "calendar", agent: "harbor", role: "worker", state: "working", title: "The calendar on a phone", parent: "harbor", branch: "fix/phone-calendar", minutes: 31, does: "Running the tests" },
-  { id: "sign-out", agent: "harbor", role: "worker", state: "working", title: "Sign out after an hour", parent: "harbor", branch: "feat/sign-out", minutes: 22, does: "Editing" },
+  { id: "calendar", agent: "harbor", role: "worker", state: "working", title: "The calendar on a phone", parent: "harbor", branch: "fix/phone-calendar", minutes: 31, does: "Running the tests", later: { after: 45, done: "The calendar fits a phone, also at the end of a month. PR #41 is merged." } },
+  { id: "sign-out", agent: "harbor", role: "worker", state: "working", title: "Sign out after an hour", parent: "harbor", branch: "feat/sign-out", minutes: 22, does: "Editing", later: { after: 15, asks: "A guest who types a long message is signed out too. Shall I count typing as doing something?" } },
   { id: "ledger", agent: "ledger", role: "main", state: "idle", title: "The books of this year", minutes: 151 },
   { id: "year", agent: "ledger", role: "worker", state: "working", title: "The year on two pages", branch: "feat/year-report", minutes: 44, does: "Reading the months", thread: "sums" },
   { id: "rounding", agent: "ledger", state: "idle", title: "Rounding of sums", minutes: 66 },

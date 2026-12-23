@@ -22,7 +22,8 @@ if (!given) {
   const folder = mkdtempSync("/tmp/booster-demo.");
   const log = openSync(join(folder, "demo.log"), "w");
   spawn(process.execPath, [me, folder, "remove"], { detached: true, stdio: ["ignore", log, log] }).unref();
-  console.log(`booster's window opens in some seconds, with stand-in agents. Close it, and all of it ends.\nIf no window comes, ${folder}/demo.log says why.`);
+  console.log(`booster's window opens in some seconds, with stand-in agents. Close it, and all of it ends.
+Some seconds after it opened an agent asks, then one is done, then one asks again. Type ask, run or done to an agent and go to another place: it does that 5 seconds later.\nIf no window comes, ${folder}/demo.log says why.`);
   process.exit();
 }
 
@@ -112,7 +113,7 @@ function agentsAtWork() {
     const agent = session.role ? ["-agent", session.agent, "-role", session.role] : [];
     const parent = session.parent && { BOOSTER_SESSION_ID: ids[session.parent] };
     ids[session.id] = booster(["new", "-kind", "claude", "-dir", checkout(session), ...agent], { env: parent }).split(/\s/).at(-1);
-    write(at("talks", ids[session.id]), JSON.stringify({ title: session.title, state: session.state, does: session.does, lines: talkOf(session) }));
+    write(at("talks", ids[session.id]), JSON.stringify({ title: session.title, state: session.state, does: session.does, later: session.later, lines: talkOf(session) }));
   }
   answersOfKalfa((id) => ids[id]);
 }
@@ -144,6 +145,7 @@ async function show() {
   await cards();
   booster(["overview", "-refresh"]);
   win = start(["window"], "window.log", ofTheDesktop());
+  writeFileSync(at("opened"), "");
   await over(win);
   if (win.exitCode) throw new Error(`the window failed:\n${readFileSync(at("window.log"), "utf8")}`);
 }

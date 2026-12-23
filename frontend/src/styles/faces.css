@@ -1,0 +1,136 @@
+/* What opens in the island. Each action has a light and a form of its own, tied to what it does, so that it is known before
+   a word of it is read: the search is a light that looks, a note the card that it becomes, a new session the branch that it
+   becomes, an agent's question a call, and work that is done the mark with a tick. The black shape round them is in island.css. */
+
+/* The light of an action: its rim, its glow, its caret and its first button have it. That of the search is the theme's; a note
+   has the cream of paper, and the others the colours of the states, which are the same in every theme. */
+[data-action="note"] { --color-accent: oklch(0.95 0.028 95); --color-accent-ink: oklch(0.24 0.02 80); }
+[data-action="session"] { --color-accent: var(--color-working); --color-accent-ink: oklch(0.18 0.04 235); }
+[data-action="question"] { --color-accent: var(--color-waiting); --color-accent-ink: var(--color-waiting-ink); }
+[data-action="done"] { --color-accent: var(--color-ok); --color-accent-ink: oklch(0.18 0.04 160); }
+.island-layer [data-action] { --color-focus: var(--color-accent); --color-accent-soft: color-mix(in oklab, var(--color-accent) 16%, transparent); caret-color: var(--color-accent); }
+
+/* What they share. What is written in the island has no box of its own: the island is the box. */
+.open-island :is(.note-face, .new-session) { outline: none; }
+.open-island h2 { display: flex; align-items: center; gap: 9px; min-width: 0; color: var(--color-ink); font-size: 13.5px; font-weight: 640; }
+.open-island .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.open-island .of { flex: none; color: var(--color-muted); font-weight: 450; }
+.open-island ::placeholder { color: var(--color-faint); }
+.open-island :is(.note-card, .begins) > :is(input, textarea) { display: block; width: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--color-ink); resize: none; }
+.open-island .act {
+  display: inline-flex; flex: none; align-items: center; gap: 8px; height: 32px; padding: 0 15px; border-radius: 16px; background: var(--color-paper-4); color: var(--color-ink);
+  font-size: 13px; font-weight: 600; white-space: nowrap; transition: background-color 140ms;
+}
+.open-island .act:hover { background: color-mix(in oklab, var(--color-ink) 22%, transparent); }
+.open-island .act kbd { color: inherit; opacity: 0.75; font-weight: 500; }
+.open-island .act:is(.first, [aria-current="true"]) { background: var(--color-accent); color: var(--color-accent-ink); }
+.open-island .act:is(.first, [aria-current="true"]):hover:not(:disabled) { background: color-mix(in oklab, var(--color-accent) 86%, white); }
+
+/* The search, a light that looks: it falls from the line under the words on the list, and what fits them is lit. The list
+   goes in under the scopes and over the keys with a short fade, and a row that the arrows choose stops before it. A small
+   window gives it all its height. */
+.popup.search-face { width: min(680px, calc(100vw - 24px)); max-height: max(66dvh, min(440px, 100dvh - 30px)); border-radius: 0; background: none; box-shadow: none; }
+.search-face .field { position: relative; gap: 14px; height: 62px; margin: 0; padding: 0 var(--at-text); border-radius: 0; background: none; box-shadow: none; }
+.search-face .field > svg { width: 21px; height: 21px; color: var(--color-accent); }
+.search-face .field input { font-size: 21px; font-weight: 560; letter-spacing: -0.012em; }
+.search-face .field input::placeholder { font-size: 17px; font-weight: 450; letter-spacing: -0.006em; }
+.search-face .field::before { content: ""; position: absolute; inset: auto 0 0; height: 1px; background: linear-gradient(90deg, transparent, var(--color-accent) 24% 58%, transparent); animation: line-comes 520ms var(--ease-glide); }
+.search-face .field::after {
+  content: ""; position: absolute; inset: 100% 0 auto; height: 230px; pointer-events: none; transform-origin: 41% 0; animation: light-falls 620ms var(--ease-glide);
+  background: radial-gradient(64% 100% at 41% 0, color-mix(in oklab, var(--color-accent) 24%, transparent), color-mix(in oklab, var(--color-accent) 11%, transparent) 42%, transparent);
+}
+@keyframes line-comes { from { transform: scaleX(0.2); opacity: 0; } }
+@keyframes light-falls { from { transform: scaleY(0.2); opacity: 0; } }
+.search-face .seg { position: relative; padding: 11px var(--pad-view) 4px; }
+.search-face .seg button { border-radius: 14px; }
+.search-face .seg button[aria-pressed="true"] { background: color-mix(in oklab, var(--color-accent) 20%, transparent); color: var(--color-accent); }
+@media (max-width: 704px) { .search-face .seg kbd { display: none; } } /* there it would take a line of its own */
+.search-face .results { position: relative; margin-right: 4px; padding: 0 calc(var(--pad-view) - 4px) 34px var(--pad-view); scroll-padding: 29px 0 34px; mask-image: linear-gradient(transparent, black 8px); } /* a heading's height, and the fade's; the scroll bar keeps off the edge */
+.search-face .results .row { min-height: 34px; border-radius: 12px; }
+.search-face .results .row .name { color: var(--color-ink-2); }
+.search-face .results .row[aria-current="true"] { background: color-mix(in oklab, var(--color-accent) 17%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-accent) 34%, transparent); }
+.search-face .results .row[aria-current="true"] .name { color: var(--color-ink); }
+.search-face footer { position: relative; padding: 14px var(--at-text) 18px; border: 0; background: var(--black-island); } /* the light ends above it, also when the list is short */
+.search-face footer::before { content: ""; position: absolute; inset: auto 0 100%; height: 34px; background: linear-gradient(transparent, var(--black-island)); pointer-events: none; }
+
+/* A note, on the card that it becomes in Inbox, with its Project at the foot of the card. */
+.note-face { width: min(490px, calc(100vw - 24px)); }
+.note-card { margin: var(--pad-view) var(--pad-view) 0; padding: 15px 16px 12px; border-radius: 14px; background: color-mix(in oklab, var(--color-accent) 11%, transparent); box-shadow: inset 0 1px 0 color-mix(in oklab, var(--color-accent) 24%, transparent); }
+.note-card > input { height: 24px; font-size: 16px; font-weight: 650; line-height: 24px; letter-spacing: -0.008em; }
+.note-card > textarea { min-height: 96px; max-height: 44dvh; margin-top: 5px; field-sizing: content; color: var(--color-ink-2); font-size: 14.5px; line-height: 23px; }
+.note-card > .project-btn { height: 26px; margin: 8px 0 0 -8px; font-size: 13px; }
+.note-card > .project-btn:not(:hover, :focus-visible, [aria-expanded="true"]) { box-shadow: none; }
+.note-face > footer { display: flex; align-items: center; gap: 8px; padding: 13px var(--pad-view) var(--pad-view) var(--at-text); color: var(--color-muted); font-size: 12.5px; }
+.note-face .hint { display: flex; flex: 1; align-items: center; gap: 7px; min-width: 0; }
+.note-face .hint svg { flex: none; width: 14px; height: 14px; }
+
+/* A new session, as the branch that it becomes: its Agent with the checkouts below it, as in the Agents tree, and a lit line
+   through the chosen one to the dot where it begins, with what it should do beside that. StartBranches.tsx measures the line,
+   so each height and each place stands here only. */
+.new-session { width: min(690px, calc(100vw - 24px)); }
+.branches { --h-place: 28px; position: relative; display: grid; grid-template-columns: 250px minmax(0, 1fr); }
+.branches > .from { display: flex; flex-direction: column; min-height: 0; padding: 20px 0 var(--pad-view) var(--at-text); }
+.branches h2 { height: 20px; padding-right: 14px; font-size: 15px; }
+.starts { position: relative; min-height: 0; max-height: min(372px, calc(100dvh - 76px)); margin: 2px 0 0 calc(-1 * var(--at-text)); padding: 8px 4px 0 46px; overflow-y: auto; }
+.starts > button { position: relative; display: flex; align-items: center; gap: 7px; max-width: 100%; height: var(--h-place); padding: 0 6px; border-radius: 9px; color: var(--color-muted); font-size: 12.5px; white-space: nowrap; }
+.starts > button:hover { color: var(--color-ink); }
+.starts > button[aria-pressed="true"] { color: var(--color-ink); font-weight: 600; }
+.starts .run { display: inline-flex; flex: none; align-items: center; gap: 5px; color: var(--color-faint); font-size: 11.5px; font-weight: 450; }
+/* From one row's middle to the next, with the bend of the way into it. */
+.starts > button::before { content: ""; position: absolute; left: -14px; bottom: 50%; width: 14px; height: calc(var(--h-place) + 9px); border: solid var(--color-rule-strong); border-width: 0 0 1.25px 1.25px; border-bottom-left-radius: 9px; pointer-events: none; }
+.starts > button:first-child::before { height: 22px; }
+.branches > .way { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; pointer-events: none; }
+.way path { stroke: var(--color-accent); stroke-width: 1.75; stroke-dasharray: 1; }
+.way path:last-child { animation: way-goes 300ms var(--ease-glide); }
+@keyframes way-goes { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.branches > .begins { display: flex; flex-direction: column; min-width: 0; padding: 52px var(--pad-view) var(--pad-view) 28px; }
+.begins > .dot { position: absolute; left: 252px; top: 58px; width: 12px; height: 12px; border-radius: 50%; background: var(--color-accent); box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-accent) 22%, transparent), 0 0 18px color-mix(in oklab, var(--color-accent) 55%, transparent); animation: dot-comes 520ms var(--ease-spring); }
+@keyframes dot-comes { from { transform: scale(0); } }
+.begins > textarea { flex: 1 0 auto; min-height: 110px; max-height: 44dvh; padding-right: 8px; field-sizing: content; font-size: 16px; font-weight: 500; line-height: 24px; }
+.begins > .given { flex: 1; min-height: 72px; margin: 0; color: var(--color-ink-2); font-size: 16px; font-weight: 500; line-height: 24px; }
+.new-session .starters { display: grid; grid-template-columns: 1.12fr 1fr; gap: 8px; margin: 10px 0 0 -6px; }
+.new-session .act { gap: 10px; height: 42px; padding: 0 12px 0 14px; border-radius: 14px; background: var(--color-paper-3); font-size: 13.5px; font-weight: 620; }
+.new-session .act svg { flex: none; width: 18px; height: 18px; }
+.new-session kbd { display: inline-grid; flex: none; place-items: center; min-width: 20px; height: 20px; padding-inline: 5px; border-radius: 6px; box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 42%, transparent); color: inherit; font-size: 11.5px; }
+.new-session .act kbd { margin-left: auto; opacity: 1; }
+.starts kbd { height: 17px; border-radius: 5px; color: var(--color-faint); font-size: 10.5px; }
+/* In Folders, which is no Agent's, the folder field and its list stand over the two keys. */
+.new-session > h2 { padding: 20px var(--at-text) 0; font-size: 15px; }
+.new-session > .field { margin: 12px var(--pad-view) 6px; }
+.new-session > .results { max-height: 40dvh; padding: 0 var(--pad-view); }
+.new-session > footer { display: flex; align-items: center; gap: 12px; padding: 10px var(--pad-view) var(--pad-view) var(--at-text); color: var(--color-muted); font-size: 12.5px; }
+.new-session > footer > .hint { flex: 1; min-width: 0; }
+.new-session > footer > .starters { flex: none; width: 384px; margin: 0; }
+
+/* Who it is, in what comes by itself: the mark of its Project, large. */
+.caller { position: relative; display: grid; flex: none; }
+.caller > :is(.pmark, svg) { display: grid; place-items: center; width: 100%; height: 100%; }
+.caller > svg { padding: 22%; background: var(--color-paper-4); color: var(--color-ink); }
+
+/* An agent's question, as a call: who and what, the ring that the light of its row ends in, and the way to it. */
+.call { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 0 18px; width: min(660px, calc(100vw - 24px)); padding: 18px 18px 18px var(--at-text); }
+.call > .caller { width: 46px; height: 46px; border-radius: 14px; box-shadow: 0 0 0 3px var(--black-island), 0 0 0 5px var(--color-waiting), 0 0 24px 4px color-mix(in oklab, var(--color-waiting) 45%, transparent); }
+.call > .caller > :is(.pmark, svg) { border-radius: 14px; font-size: 17px; }
+.call > .caller::after { content: ""; position: absolute; inset: -4px; border: 2px solid var(--color-waiting); border-radius: 18px; opacity: 0; pointer-events: none; animation: rings 900ms var(--ease-out) 2; }
+@keyframes rings { from { transform: scale(1); opacity: 0.8; } to { transform: scale(1.34); opacity: 0; } }
+.call h2 { gap: 11px; }
+.call .more { flex: none; color: var(--color-waiting); font-size: 12.5px; font-weight: 560; }
+.call h2 kbd { margin-left: auto; font-weight: 450; }
+.call .asked { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; margin: 3px 0 0; overflow: hidden; color: var(--color-ink); font-size: 17px; font-weight: 560; line-height: 24px; letter-spacing: -0.008em; overflow-wrap: anywhere; }
+.call > .take { display: flex; gap: 8px; }
+.call > .take > .act { height: 40px; padding: 0 17px; border-radius: 20px; font-size: 13.5px; }
+.call > code {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; grid-column: 2 / -1; margin-top: 10px; padding: 9px 12px; border-radius: 10px; overflow: hidden;
+  background: var(--color-paper-3); color: var(--color-ink); font-size: 13px; line-height: 18px; overflow-wrap: anywhere;
+}
+
+/* The word that work is done: whose, with a tick at its mark, and what came of it, so that one look is enough. */
+.told { display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: center; gap: 0 20px; max-width: min(520px, calc(100vw - 24px)); padding: 12px 26px 13px 16px; }
+.told > .caller { width: 38px; height: 38px; }
+.told > .caller > :is(.pmark, svg) { border-radius: 12px; font-size: 14.5px; }
+.told .tick { position: absolute; right: -9px; bottom: -7px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--color-ok); color: var(--color-accent-ink); box-shadow: 0 0 0 3px var(--black-island); animation: tick-comes 620ms var(--ease-spring); }
+.told .tick svg { width: 12px; height: 12px; stroke-width: 3.5; }
+@keyframes tick-comes { 0%, 30% { transform: scale(0); } }
+.told > p { min-width: 0; margin: 0; }
+.told strong { display: flex; gap: 0.3em; font-size: 14px; font-weight: 640; line-height: 19px; white-space: nowrap; }
+.told .came { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-muted); font-size: 13px; line-height: 18px; }

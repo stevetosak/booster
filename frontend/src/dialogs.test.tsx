@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
-import { CloseDialog } from "./dialogs";
+import { CloseDialog, NoteDialog } from "./dialogs";
 import type { ShellCommand } from "./core";
 import { session, shell } from "./fixtures";
 
@@ -41,4 +41,10 @@ test("ending a shell says how each of its commands runs, and counts those past t
 
 test("ending a shell says when the core cannot tell what runs", () => {
   expect(askFor(null)).toContain("booster cannot tell whether a command runs in it.");
+});
+
+test("in a new note the words have the keys, and not the title above them", () => {
+  const html = renderToStaticMarkup(<NoteDialog initial={{ project: "p", title: "", text: "" }} projects={["p"]} onChange={noop} onSave={noop} onDismiss={noop} />);
+  expect(html.match(/<(\w+)[^>]*data-first/)?.[1]).toBe("textarea");
+  expect(html.indexOf('aria-label="Title"')).toBeLessThan(html.indexOf('aria-label="The note"'));
 });
