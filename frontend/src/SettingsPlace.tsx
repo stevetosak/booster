@@ -1,5 +1,5 @@
 import { ChevronDown, FileJson, Palette, Pencil, Search, TriangleAlert } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { settingsFile, themePath } from "./configFiles";
 import type { Theme, ThemesState } from "./core";
 import { slotOf, type Layout } from "./layout";
@@ -184,6 +184,8 @@ function SettingControl({ def, place }: { def: SettingDef; place: Props }) {
       );
     case "number":
       return <ValueField def={def} value={value} read={(t) => parseNumber(def, t)} step={(n, s) => stepNumber(def, n, s)} onSet={set} />;
+    case "slider":
+      return <Slider def={def} value={Number(value)} onSet={set} />;
     case "text":
       return <ValueField def={def} value={value} read={parseText} onSet={set} />;
     case "theme":
@@ -233,6 +235,20 @@ function ValueField({ def, value, read, step, onSet }: { def: SettingDef; value:
         <input value={text} inputMode={step ? "numeric" : undefined} spellCheck={false} autoComplete="off" aria-invalid={!!fault} onChange={(ev) => setTyped(ev.target.value)} onKeyDown={keys} onBlur={take} />
         {def.unit && <span className="unit">{def.unit}</span>}
       </label>
+    </div>
+  );
+}
+
+/** A number between two ends. Each step of a drag counts at once, so what it does shows while it moves; a mark stands at the default. */
+function Slider({ def, value, onSet }: { def: SettingDef; value: number; onSet(value: number): void }) {
+  const { min = 0, max = 100 } = def;
+  const part = (v: number) => (v - min) / (max - min);
+  const text = valueText(def, value);
+  const places = { "--at": part(value), "--mark": part(Number(def.default)) } as CSSProperties;
+  return (
+    <div className="ctl slide-ctl">
+      <input type="range" min={min} max={max} value={value} style={places} aria-label={def.title} aria-valuetext={text} onChange={(ev) => onSet(ev.target.valueAsNumber)} />
+      <span className="at">{text}</span>
     </div>
   );
 }

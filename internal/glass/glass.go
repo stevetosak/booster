@@ -4,15 +4,29 @@
 // window.
 package glass
 
-import "image"
+import (
+	"image"
+	"math"
+)
 
 // How soft a piece of glass is: the radius of its blur, in px of the small
 // picture. Clear glass shows where the windows behind it are, and nothing of
-// what is written in them; Calm glass has only their light.
+// what is written in them; Calm glass has only light.
 const (
-	Clear = 5
-	Calm  = 20
+	Clear    = 5
+	Calm     = 20
+	clearest = 1 // no line of text can be read through this one either
 )
+
+// Softness is how soft the glass is for how much shows through, from 0 to 1:
+// Clear, sharper above the standard, and Calm where nothing shows.
+func Softness(through float64) int {
+	if through <= 0 {
+		return Calm
+	}
+	more := max(0, min(1, through)-Standard) / (1 - Standard)
+	return Clear - int(math.Round(more*(Clear-clearest)))
+}
 
 // passes is how many times the box of the blur runs each way: three are close to a Gauss curve.
 const passes = 3

@@ -1520,7 +1520,7 @@ ink on light glass than in a dark well:
 | Part | Meaning |
 |---|---|
 | `colors` | the well, the popups and the island: `paper-deep` is the ground, `paper` to `paper-4` rise from it over a popup and a hover to the selected row, and in the well they are plates of light on the glass; then `ink` to `faint`, the rules, `edge` as the 3:1 edge of a field, the states, and git's and the review's marks |
-| `glass` | what lies on the glass: `tint` is the colour of the glass where nothing behind it has one, as strong as its alpha, `light-a` and `light-b` are the lights in its corners, and `well` is the smoke of the well, `paper-deep` at 54 % unless named; then its own inks, hover, chosen row, lines, accent and states |
+| `glass` | what lies on the glass: `tint` is the colour of the glass where nothing behind it has one, as strong as its alpha, `light-a` and `light-b` are the lights in its corners, and `well` is the smoke of the well at the standard transparency, `paper-deep` at 54 % unless named; then its own inks, hover, chosen row, lines, accent and states |
 | `agent` | what of `glass` changes while an Agent is on the screen, each colour turned by the Agent's hue; only Agent light has it |
 | `ground` | `dark` or `light`: how bright the desktop behind the glass is held |
 | `terminal`, `syntax` | the terminal's 16 colours, which follow the roles unless named, and the editor's |
@@ -1570,9 +1570,9 @@ screen late: 9 px off on average in a drag of 600 px a second at 60 pictures a
 second, where it was 58. What changes behind the window comes in over some
 pictures, as does another theme.
 
-What booster takes of another window is that small picture, blurred until no word
-of it can be read. It stays in memory, for booster's own page, and goes to no
-file and no agent.
+What booster takes of another window is that small picture, blurred until no line
+of text in it can be read. It stays in memory, for booster's own page, and goes to
+no file and no agent.
 
 A theme's tone keeps what lies behind true to itself. Bright stays brighter than
 dark, a colour keeps its hue, and what has none takes the theme's tint. Only warm
@@ -1582,6 +1582,15 @@ which keeps the quietest text of every theme readable over any desktop, black or
 white: 4.5:1 or more on the glass and in the well, and 4:1 on a card or a lit
 row. A test holds the themes to that. The terminal and the code lie on the same
 glass, with no ground of their own.
+
+How much shows through is the Operator's to set, on one scale for every theme. At
+50, the standard, the window looks as told above. Down to 0 the band closes and
+the well fills, until the window is solid and booster looks at nothing behind it.
+Up to 100 the glass gets sharper, a dark window behind it stays as dark as it is,
+the theme's tint fades, and the well has a third less smoke. That end is for a
+dark desktop: over a white window a quiet word has only 3:1 there, which the same
+test holds. The well of Frost gets no clearer than its own. A window with no glass
+has no such setting.
 
 On the laptop that this was built for (AMD graphics, 144 Hz, GNOME on X11) all
 programs that take part need 0.8 % of one core at rest, since nothing is drawn
@@ -1636,6 +1645,8 @@ things change place with no movement.
   the window. It came too late, and by another time at each step.
 - **A see-through window with no blur**, in which another window's words stand
   behind one's own.
+- **One scale for the blur and another for the smoke.** Neither alone makes a
+  window more see-through.
 - **An extension of GNOME that blurs behind windows**: one more thing to install,
   which breaks when GNOME gets a new version.
 
@@ -1647,7 +1658,7 @@ and a hand edit shows in the window at once. **Settings** is a place of its
 own: its groups on the left (Appearance, Layout, Agents, Ask about code, Inbox,
 Files, Editor, Terminal, and a group only once a setting of it works), a search
 field, and each setting with its name, a line that says what it does, and its
-control (a switch, a choice, a number, a path). Open the file shows the JSON
+control (a switch, a choice, a number, a slider, a path). Open the file shows the JSON
 in an editor in the place of the list, with completion and checks from its
 schema, and a theme's file opens there too. Esc goes back one step, from the
 file to the list and from the list to the view before; inside the text Esc is

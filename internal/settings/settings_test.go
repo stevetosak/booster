@@ -147,7 +147,7 @@ func TestUnknownKeyIsNamedWhereItIs(t *testing.T) {
 		}
 	}
 	err := s.Set("layuot", json.RawMessage(`{}`))
-	if err == nil || !strings.Contains(err.Error(), "additional properties 'layuot' not allowed; a key here is one of '$schema', 'theme', 'layout', 'sessions.kind'") {
+	if err == nil || !strings.Contains(err.Error(), "additional properties 'layuot' not allowed; a key here is one of '$schema', 'theme', 'window.transparency', 'layout', 'sessions.kind'") {
 		t.Errorf("Set(layuot) = %v; want the keys of the file", err)
 	}
 }
@@ -326,7 +326,7 @@ func TestEachSettingOfTheSchemaHasATitleAGroupAndAValidDefault(t *testing.T) {
 
 func TestAValueOutOfItsChoicesIsRefused(t *testing.T) {
 	s, _ := open(t)
-	for key, v := range map[string]string{"ask.model": `"gpt"`, "terminal.fontSize": `90`, "editor.autosave": `"yes"`, "sessions.kind": `"bash"`} {
+	for key, v := range map[string]string{"window.transparency": `101`, "ask.model": `"gpt"`, "terminal.fontSize": `90`, "editor.autosave": `"yes"`, "sessions.kind": `"bash"`} {
 		if err := s.Set(key, json.RawMessage(v)); !errors.Is(err, ErrInvalid) {
 			t.Errorf("Set(%s, %s) = %v, want ErrInvalid", key, v, err)
 		}

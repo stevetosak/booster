@@ -12,9 +12,18 @@ import { readSchema, valueOf, type SettingDef } from "./settingDefs";
 /** The settings the Settings place draws, from the schema the core checks with. */
 export const settingDefs: readonly SettingDef[] = readSchema(schema);
 
+const transparency = "window.transparency";
+
+/** The settings that do something in a window with its own glass, or in one without: nothing can show through that one. */
+export function settingsFor(glass: boolean): readonly SettingDef[] {
+  return glass ? settingDefs : settingDefs.filter((d) => d.key !== transparency);
+}
+
 export interface PageSettings {
   /** The theme's id. */
   theme: string;
+  /** How much of what lies behind the window shows through it, from 0 to 1. */
+  through: number;
   /** What New session's menu has first. */
   sessionKind: AgentKind;
   /** Files and Changes open with Written order on. */
@@ -44,6 +53,7 @@ const isKind = (v: unknown): v is AgentKind => v === "claude" || v === "pi";
 export function pageSettings(settings: Readonly<Record<string, unknown>>): PageSettings {
   return {
     theme: read(settings, "theme", isString),
+    through: read(settings, transparency, isNumber) / 100,
     sessionKind: read(settings, "sessions.kind", isKind),
     writtenOrder: read(settings, "files.writtenOrder", isBoolean),
     autosave: read(settings, "editor.autosave", isBoolean),

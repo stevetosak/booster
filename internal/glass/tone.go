@@ -14,51 +14,79 @@ import (
 // (internal/theme). What has a colour keeps it, and what has none takes the
 // theme's.
 type Tone struct {
-	band band
-	// tint is the theme's colour on the two axes of hue, as strong as the theme has it.
+	theme theme
+	band  band
+	// tint is the theme's colour on the two axes of hue, as strong as the glass has it.
 	tint oklab.Lab
 
 	once sync.Once
 	at   *table
 }
 
-// band is what the glass can be, in OKLab.
-type band struct {
-	// from is its lightness over black, and to over white.
-	from, to float64
-	// chroma is the most colour that what lies behind gives it: a bright glass looks like neon with half of a dark one's.
-	chroma float64
-	// bright counts the lightness behind from white, so a light desktop stays white.
+// theme is what a tone has of its theme.
+type theme struct {
+	// bright glass is for dark words. It counts the lightness behind from white, so a light desktop stays white.
 	bright bool
+	tint   color.NRGBA
 }
 
+// band is what the glass can be, in OKLab.
+type band struct {
+	// from is its lightness over black, and to over white. bend lifts what lies between them: most
+	// desktops are dark, and their parts would lie close together.
+	from, to, bend float64
+	// chroma is the most colour that what lies behind gives it: a bright glass looks like neon with half of a dark one's.
+	chroma float64
+	// tint is how much it has of the theme's, and spared how much of that a full colour behind keeps away.
+	tint, spared float64
+}
+
+// The bands for how much shows through: nothing, the standard, and the most.
 var (
-	dark  = band{from: 0.17, to: 0.385, chroma: 0.16}
-	light = band{from: 0.84, to: 0.975, chroma: 0.06, bright: true}
+	dark = [3]band{
+		{from: 0.21, to: 0.21, bend: 1, tint: 1},
+		{from: 0.17, to: 0.385, bend: 1, chroma: 0.16, tint: 1, spared: 0.85},
+		{from: 0.04, to: 0.52, bend: 2, chroma: 0.2, tint: 0.5, spared: 0.85}, // a dark window behind stays about as dark as it is
+	}
+	light = [3]band{
+		{from: 0.92, to: 0.92, bend: 1, tint: 1},
+		{from: 0.84, to: 0.975, bend: 1, chroma: 0.06, tint: 1, spared: 0.85},
+		{from: 0.74, to: 0.985, bend: 1, chroma: 0.1, tint: 0.5, spared: 0.85},
+	}
 )
 
-const (
-	// pale is the chroma of a clear sky, which gives the glass three quarters of its most: a pale colour
-	// behind gets stronger, as in light that comes through a pane.
-	pale = 0.107
-	// spared is how much of the tint a full colour behind keeps away.
-	spared = 0.85
-	// bend lifts the middle of the band: most desktops are dark, and their parts would lie close together.
-	bend = 1.0
-)
+// Standard is how much shows through unless the Operator says so, from 0 to 1.
+const Standard = 0.5
+
+// bandOf is the band for how much shows through, between two of the three.
+func bandOf(of [3]band, through float64) band {
+	part := min(1, max(0, through)) / Standard
+	i := min(int(part), 1)
+	a, b, k := of[i], of[i+1], part-float64(i)
+	mix := func(a, b float64) float64 { return (1-k)*a + k*b }
+	return band{mix(a.from, b.from), mix(a.to, b.to), mix(a.bend, b.bend), mix(a.chroma, b.chroma), mix(a.tint, b.tint), mix(a.spared, b.spared)}
+}
+
+// pale is the chroma of a clear sky, which gives the glass three quarters of its
+// most: a pale colour behind gets stronger, as in light that comes through a pane.
+const pale = 0.107
 
 // NewTone is the tone of a theme for light words or dark ones. The tint's
-// alpha is how much of its colour the glass has where nothing behind has one.
-func NewTone(bright bool, tint color.NRGBA) *Tone {
-	t := &Tone{band: dark}
+// alpha is how much of its colour the glass has where nothing behind has one,
+// and through how much shows through, from 0 to 1.
+func NewTone(bright bool, tint color.NRGBA, through float64) *Tone {
+	t := &Tone{theme: theme{bright: bright, tint: tint}, band: bandOf(dark, through)}
 	if bright {
-		t.band = light
+		t.band = bandOf(light, through)
 	}
 	own := oklab.From(linear(color.NRGBA{tint.R, tint.G, tint.B, 255}))
-	strength := float64(tint.A) / 255
+	strength := float64(tint.A) / 255 * t.band.tint
 	t.tint = oklab.Lab{A: own.A * strength, B: own.B * strength}
 	return t
 }
+
+// OneTheme says whether two tones are of one theme.
+func (t *Tone) OneTheme(other *Tone) bool { return t.theme == other.theme }
 
 // Of gives one colour behind the glass in the tone.
 func (t *Tone) Of(c color.Color) color.RGBA {
@@ -69,15 +97,15 @@ func (t *Tone) Of(c color.Color) color.RGBA {
 
 func (t *Tone) of(c oklab.RGB) oklab.RGB {
 	lab := oklab.From(c)
-	l := t.band.from + (t.band.to-t.band.from)*bent(lab.L)
+	l := t.band.from + (t.band.to-t.band.from)*bent(lab.L, t.band.bend)
 	hue, chroma := math.Atan2(lab.B, lab.A), math.Hypot(lab.A, lab.B)
 	full := math.Tanh(chroma / pale) // 0 for a grey, 1 for as much colour as the glass takes
-	if t.band.bright {
-		l = t.band.to - (t.band.to-t.band.from)*bent(1-lab.L)
+	if t.theme.bright {
+		l = t.band.to - (t.band.to-t.band.from)*bent(1-lab.L, t.band.bend)
 	} else {
 		hue, full = clean(hue, full)
 	}
-	tint := 1 - spared*full
+	tint := 1 - t.band.spared*full
 	a, b := t.band.chroma*full*math.Cos(hue)+t.tint.A*tint, t.band.chroma*full*math.Sin(hue)+t.tint.B*tint
 	for k := 1.0; ; k *= 0.94 { // a dark colour can hold less chroma than a screen shows
 		held := oklab.Lab{L: l, A: a * k, B: b * k}.RGB()
@@ -98,7 +126,8 @@ func clean(hue, full float64) (float64, float64) {
 	return hue - (42*near(100, 28)+10*near(28, 22))*degree, full * (1 - 0.3*near(40, 45))
 }
 
-func bent(x float64) float64 {
+// bent lifts a share from 0 to 1 and leaves its two ends.
+func bent(x, bend float64) float64 {
 	return (1 - math.Exp(-bend*min(1, max(0, x)))) / (1 - math.Exp(-bend))
 }
 
@@ -114,11 +143,17 @@ func (t *Tone) table() *table {
 	t.once.Do(func() {
 		t.at = new(table)
 		light := func(i int) float64 { return oklab.Linear(float64(i) / (steps - 1)) }
-		for i := range t.at {
-			for part, v := range t.of(oklab.RGB{light(i / steps / steps), light(i / steps % steps), light(i % steps)}) {
-				t.at[i][part] = float32(255 * oklab.Encoded(v))
-			}
+		var reds sync.WaitGroup // all at once: a slider in Settings asks for a new table at each step
+		for red := range steps {
+			reds.Go(func() {
+				for i := red * steps * steps; i < (red+1)*steps*steps; i++ {
+					for part, v := range t.of(oklab.RGB{light(red), light(i / steps % steps), light(i % steps)}) {
+						t.at[i][part] = float32(255 * oklab.Encoded(v))
+					}
+				}
+			})
 		}
+		reds.Wait()
 	})
 	return t.at
 }

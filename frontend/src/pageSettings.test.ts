@@ -1,9 +1,10 @@
 import { expect, test } from "vitest";
-import { pageSettings } from "./pageSettings";
+import { pageSettings, settingDefs, settingsFor } from "./pageSettings";
 
 test("the page's settings are the schema's defaults until the settings name them", () => {
   expect(pageSettings({})).toEqual({
     theme: "deep-water",
+    through: 0.5,
     sessionKind: "claude",
     writtenOrder: false,
     autosave: true,
@@ -11,8 +12,9 @@ test("the page's settings are the schema's defaults until the settings name them
     terminalFontSize: 14,
     scrollback: 10_000,
   });
-  expect(pageSettings({ theme: "mine", "sessions.kind": "pi", "files.writtenOrder": true, "editor.autosave": false, "languageServers.idleMinutes": 2, "terminal.fontSize": 16, "terminal.scrollback": 5000 })).toEqual({
+  expect(pageSettings({ theme: "mine", "window.transparency": 80, "sessions.kind": "pi", "files.writtenOrder": true, "editor.autosave": false, "languageServers.idleMinutes": 2, "terminal.fontSize": 16, "terminal.scrollback": 5000 })).toEqual({
     theme: "mine",
+    through: 0.8,
     sessionKind: "pi",
     writtenOrder: true,
     autosave: false,
@@ -24,6 +26,12 @@ test("the page's settings are the schema's defaults until the settings name them
 
 test("a shell for New session, from an older file, means Claude Code", () => {
   expect(pageSettings({ "sessions.kind": "shell" }).sessionKind).toBe("claude");
+});
+
+test("a window with no glass has no setting for how much shows through it", () => {
+  expect(settingsFor(true)).toEqual(settingDefs);
+  const gone = settingDefs.filter((d) => !settingsFor(false).includes(d));
+  expect(gone.map((d) => d.key)).toEqual(["window.transparency"]);
 });
 
 test("a value of the wrong type gives the default", () => {

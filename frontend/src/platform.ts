@@ -1,6 +1,7 @@
 import { Browser, Clipboard, Events, Window } from "@wailsio/runtime";
 import type { Address } from "./core";
 import type { FrameState } from "./frame";
+import { newest } from "./newest";
 import { shellKeys, type ShellKey } from "./shellKeys";
 import type { GlassTone } from "./theme/apply";
 import { cssHex } from "./theme/colors";
@@ -51,6 +52,8 @@ export const toneEvent = "booster:tone";
 export const drawnEvent = "booster:drawn";
 export const windowMenuEvent = "booster:window-menu";
 
+const sendTone = newest(({ light, tint, through }: GlassTone) => Events.Emit(toneEvent, { light, tint: cssHex(tint, "#00000000"), through }));
+
 /** The Wails window. */
 export const wails: Platform = {
   copy: (text) => Clipboard.SetText(text),
@@ -85,7 +88,7 @@ export const wails: Platform = {
       .catch(() => {}); // a browser has no window that answers
     return stop;
   },
-  tone: ({ light, tint }) => void Events.Emit(toneEvent, { light, tint: cssHex(tint, "#00000000") }),
+  tone: (tone) => void sendTone(tone).catch(() => {}), // a browser has no window that answers
   drawn: () => void Events.Emit(drawnEvent),
   minimize: () => void Window.Minimise(),
   toggleMaximize: () => void Window.ToggleMaximise(),

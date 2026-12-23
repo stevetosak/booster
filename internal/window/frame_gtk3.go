@@ -29,6 +29,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/stevetosak/booster/internal/behind"
+	"github.com/stevetosak/booster/internal/glass"
 )
 
 const (
@@ -56,23 +57,25 @@ func ownFrame(app *application.App, f *frame, options *application.WebviewWindow
 	options.BackgroundColour = application.NewRGBA(0, 0, 0, 0)
 	return func(win *application.WebviewWindow) {
 		p := newPane(drawGlass(win))
+		d := newDesk(f, p, askDesktop, readPicture)
 		reveal := sync.OnceFunc(func() {
 			application.InvokeSync(func() { C.frame_reveal(win.NativeWindow(), 1) })
 			p.shows()
 		})
 		app.Event.On(drawnEvent, func(*application.CustomEvent) { reveal() })
 		app.Event.On(toneEvent, func(e *application.CustomEvent) {
-			if tone, err := toneOf(e.Data); err != nil {
+			tone, through, err := toneOf(e.Data)
+			if err != nil {
 				log.Printf("the glass keeps its tone: %v", err)
-			} else {
-				p.in(tone)
+				return
 			}
+			p.in(tone)
+			d.softens(glass.Softness(through))
 		})
 		app.Event.On(windowMenuEvent, func(*application.CustomEvent) {
 			application.InvokeSync(func() { C.frame_menu(win.NativeWindow()) })
 		})
 		app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
-			d := newDesk(f, p, askDesktop, readPicture)
 			theDesk.Store(d)
 			own, through := false, seeThrough()
 			application.InvokeSync(func() {

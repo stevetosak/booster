@@ -61,7 +61,7 @@ func (d *aDesk) shows() (light float32, piece *glass.Glass) {
 	if piece == nil {
 		return -1, nil
 	}
-	px := piece.In(glass.NewTone(false, color.NRGBA{}))
+	px := piece.In(glass.NewTone(false, color.NRGBA{}, glass.Standard))
 	return px[len(px)/2/3*3], piece
 }
 
@@ -110,6 +110,34 @@ func TestAWindowThatFillsItsScreenShowsTheDesktopAlone(t *testing.T) {
 	if light, _ := d.shows(); light > 40 || d.looks.Load() != 0 {
 		t.Errorf("the glass is %v after %d looks behind", light, d.looks.Load())
 	}
+}
+
+// At 0 nothing shows through the glass, so nothing behind it is taken.
+func TestASolidWindowLooksAtNothing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := newADesk(t)
+		ctx, end := context.WithCancel(t.Context())
+		d.stands(place{page: box{Width: 400, Height: 200}})
+		go d.follow(ctx, d)
+		for _, c := range []struct{ soft, looks int }{{glass.Clear, 1}, {3, 2}, {3, 2}, {glass.Calm, 2}, {glass.Clear, 3}} {
+			d.softens(c.soft)
+			time.Sleep(2 * time.Second)
+			synctest.Wait()
+			if n := int(d.looks.Load()); n != c.looks || d.soft != c.soft {
+				t.Errorf("asked for %d the glass is %d soft after %d looks, want %d", c.soft, d.soft, n, c.looks)
+			}
+		}
+		d.softens(glass.Calm)
+		time.Sleep(2 * time.Second)
+		before := d.looks.Load()
+		d.drawn <- struct{}{}
+		time.Sleep(2 * time.Second)
+		if n := d.looks.Load(); n != before {
+			t.Errorf("%d looks behind a solid window", n-before)
+		}
+		end()
+		synctest.Wait()
+	})
 }
 
 func TestAFaultOfTheViewLeavesTheDesktop(t *testing.T) {
@@ -163,14 +191,39 @@ func TestTheGlassFollowsAtItsPace(t *testing.T) {
 		if n := d.looks.Load() - 2; n < 20 || n > 30 {
 			t.Errorf("%d looks in ten seconds of film", n)
 		}
+		for i := range 60 { // the Operator's hand is on the slider while the film runs
+			time.Sleep(time.Second / 60)
+			tell(d.drawn)
+			soft := 3 + i%2
+			d.softens(soft)
+			synctest.Wait()
+			if d.soft != soft {
+				t.Fatalf("the glass is %d soft, and the Operator asked for %d", d.soft, soft)
+			}
+		}
 		time.Sleep(2 * time.Second)
 		before := d.looks.Load()
+		for i := range 60 { // the window is pulled larger: the desktop behind it stays the same
+			time.Sleep(time.Second / 60)
+			d.stands(place{page: box{Width: 400 + i, Height: 200}})
+		}
+		synctest.Wait()
+		if n := d.looks.Load() - before; n > 8 {
+			t.Errorf("%d looks in one second of a resize", n)
+		}
+		time.Sleep(2 * time.Second)
+		before = d.looks.Load()
 		tell(d.moved)
 		synctest.Wait()
 		if n := d.looks.Load(); n != before+1 {
 			t.Errorf("a window that comes after a rest waits: %d looks", n-before)
 		}
+		tell(d.drawn)
 		d.stands(place{filled: true})
+		synctest.Wait()
+		if d.soft != glass.Calm {
+			t.Errorf("a window that comes to fill its screen keeps glass that is %d soft", d.soft)
+		}
 		time.Sleep(2 * time.Second)
 		before = d.looks.Load()
 		tell(d.drawn)

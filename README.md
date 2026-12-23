@@ -111,7 +111,7 @@ On Linux the page draws the frame of the window. A drag of the strip at the top
 moves it, a double click and a right click there do what the desktop has for a
 title bar, and the buttons at its end are those that GNOME's settings name. The
 glass shows GNOME's desktop picture and, on X11, the windows behind booster's,
-blurred until no word of them can be read; the picture of them stays in memory. A
+blurred until no line of text in them can be read; the picture of them stays in memory. A
 window that fills its screen shows the desktop picture alone. So does one on
 Wayland, which tells no window its place, and there it stands still. The ground is
 plain on another desktop, on a computer whose only graphics card is NVIDIA's, and
@@ -307,7 +307,10 @@ one changes nothing, and the window names its place. Open the file edits it in
 Settings, with completion and checks from its schema. Six themes ship,
 each for the window, the editor and the terminals: Deep water, which is on at
 first; Agent light, whose glass has the colour of the Agent on the screen; Smoke;
-Plum; Ember; and Frost, which has light glass.
+Plum; Ember; and Frost, which has light glass. The slider Transparency below them
+sets how much of what lies behind the window shows through it, in every theme: at 0
+the window is solid, 50 is the standard, and above that the glass gets clearer and
+sharper.
 Make a theme writes a file in `~/.config/booster/themes` that starts from the
 theme in use and names only the colours that differ; each save of it shows at
 once.

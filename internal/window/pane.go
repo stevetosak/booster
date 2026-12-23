@@ -16,15 +16,15 @@ const (
 	// paneStep is the time from one picture of a change to the next.
 	paneStep = 16 * time.Millisecond
 	// melts is how fast the glass goes on to a new light behind it: after this
-	// time a third of the way is left. A new tone takes as long as the page's
+	// time a third of the way is left. Another theme takes as long as the page's
 	// own lights take (frontend/src/theme/tokens.css).
 	melts      = 70 * time.Millisecond
-	toneMelts  = 250 * time.Millisecond
+	themeMelts = 250 * time.Millisecond
 	paneNearby = 0.6 // of 255: from here on it is there
 )
 
-// toneEvent is the page's word on the tone of the glass, which follows its
-// theme and the Agent on the screen; its data is a pageTone.
+// toneEvent is the page's word on the glass, which follows its theme, the Agent
+// on the screen and a setting; its data is a pageTone.
 const toneEvent = "booster:tone"
 
 type pageTone struct {
@@ -32,17 +32,19 @@ type pageTone struct {
 	Light bool `json:"light"`
 	// Tint is the glass' own colour, "#rrggbb" or "#rrggbbaa"; its alpha is its strength.
 	Tint string `json:"tint"`
+	// Through is how much of what lies behind shows through, from 0 to 1.
+	Through float64 `json:"through"`
 }
 
-// toneOf reads the data of a toneEvent.
-func toneOf(data any) (*glass.Tone, error) {
+// toneOf reads the data of a toneEvent: the tone, and how much shows through.
+func toneOf(data any) (*glass.Tone, float64, error) {
 	b, err := json.Marshal(data)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	var t pageTone
+	t := pageTone{Through: glass.Standard}
 	if err := json.Unmarshal(b, &t); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	tint := color.NRGBA{A: 255}
 	form, parts := "#%02x%02x%02x", []any{&tint.R, &tint.G, &tint.B}
@@ -50,9 +52,9 @@ func toneOf(data any) (*glass.Tone, error) {
 		form, parts = form+"%02x", append(parts, &tint.A)
 	}
 	if _, err := fmt.Sscanf(t.Tint, form, parts...); err != nil {
-		return nil, fmt.Errorf("the tint %q: %w", t.Tint, err)
+		return nil, 0, fmt.Errorf("the tint %q: %w", t.Tint, err)
 	}
-	return glass.NewTone(t.Light, tint), nil
+	return glass.NewTone(t.Light, tint, t.Through), t.Through, nil
 }
 
 // pane is the glass of the window, which is drawn below the page. Once the
@@ -79,7 +81,7 @@ type light struct {
 
 // newPane makes a pane of dark glass, which the page gives its tone.
 func newPane(draw func(px []uint32, columns int, at box)) *pane {
-	return &pane{draw: draw, news: make(chan struct{}, 1), next: light{tone: glass.NewTone(false, color.NRGBA{})}}
+	return &pane{draw: draw, news: make(chan struct{}, 1), next: light{tone: glass.NewTone(false, color.NRGBA{}, glass.Standard)}}
 }
 
 // show takes a new piece of glass, which is of a part of the desktop.
@@ -123,8 +125,8 @@ func (p *pane) run(ctx context.Context) {
 			goal = next.glass.In(next.tone)
 			if !now.seen || next.at != now.at { // nobody saw the last one, or it was of another desktop
 				px = goal
-			} else if next.tone != now.tone {
-				speed = toneMelts
+			} else if !next.tone.OneTheme(now.tone) {
+				speed = themeMelts
 			}
 			now = next
 			steps.Reset(paneStep)

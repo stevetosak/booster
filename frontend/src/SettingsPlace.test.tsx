@@ -48,6 +48,16 @@ test("each control shows the value in use, and Default only for a value the file
   expect(row(page, "ask.model")).not.toContain("Back to the default");
 });
 
+test("a slider stands at its value, with a mark at the default", () => {
+  const at = (settings: Record<string, unknown>) => row(html(settings), "window.transparency");
+  expect(at({})).toMatch(/type="range" min="0" max="100"[^>]*aria-valuetext="50 %"[^>]*value="50"/);
+  expect(at({})).not.toContain("Back to the default");
+  const clear = at({ "window.transparency": 80 });
+  expect(clear).toContain("--at:0.8;--mark:0.5");
+  expect(clear).toContain('<span class="at">80 %</span>');
+  expect(clear).toContain("Back to the default: 50 %");
+});
+
 describe("the themes", () => {
   test("one card each, the chosen one pressed, and only the Operator's own with a button to edit it", () => {
     const page = row(html({ theme: "mine" }, undefined, theme("mine", "Mine", true)), "theme");

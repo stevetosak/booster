@@ -6,7 +6,7 @@
  */
 
 /** How a setting is changed. */
-export type Control = "switch" | "choice" | "number" | "text" | "theme" | "layout";
+export type Control = "switch" | "choice" | "number" | "slider" | "text" | "theme" | "layout";
 
 export interface Choice {
   value: string;
@@ -83,7 +83,7 @@ export function readSchema(schema: unknown): SettingDef[] {
 
 function controlOf(p: Property, hasChoices: boolean): Control {
   const named = str(p["x-control"]);
-  if (named === "theme" || named === "layout") return named;
+  if (named === "theme" || named === "layout" || named === "slider") return named;
   if (hasChoices) return "choice";
   if (p.type === "boolean") return "switch";
   if (p.type === "integer" || p.type === "number") return "number";
@@ -115,6 +115,7 @@ export function valueText(def: SettingDef, value: unknown): string {
     case "choice":
       return def.choices.find((c) => c.value === value)?.label ?? String(value ?? "");
     case "number":
+    case "slider":
       return [typeof value === "number" ? value.toLocaleString("en-US") : "", def.unit].filter(Boolean).join(" ");
     case "text":
     case "theme":

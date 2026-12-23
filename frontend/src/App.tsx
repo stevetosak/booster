@@ -59,7 +59,7 @@ import { Region } from "./Region";
 import { SearchBar } from "./SearchBar";
 import { SearchEverywhere } from "./SearchEverywhere";
 import { Settings } from "./settings";
-import { pageSettings, settingDefs } from "./pageSettings";
+import { pageSettings, settingsFor } from "./pageSettings";
 import { placeOfShell, tabName } from "./shells";
 import { ShellsTool } from "./ShellsTool";
 import { useShells } from "./useShells";
@@ -69,7 +69,7 @@ import { orderSessionClass, type Writes } from "./WrittenOrder";
 import { valueOf, valueText } from "./settingDefs";
 import { SettingsFile } from "./SettingsFile";
 import { SettingsPlace } from "./SettingsPlace";
-import { applyTheme, chosenTheme, glassTone } from "./theme/apply";
+import { applyTheme, chosenTheme, glassTone, standardThrough } from "./theme/apply";
 import { hueOf } from "./theme/oklch";
 import { themeEditor } from "./editor/theme";
 import { BottomPanel, Side, useSlotDrag, ViewKeys, type FrameOf, type SlotPlace, type ViewCommands } from "./Slots";
@@ -365,7 +365,9 @@ export function App() {
   }, []);
 
   // The window's frame, and the corners of the page with it.
-  const { round } = useLook(frame);
+  const { round, glass } = useLook(frame);
+  const settingDefs = settingsFor(glass);
+  const through = glass ? page.through : standardThrough;
   useEffect(() => wails.onFrame((state) => frame.take(state)), []);
   useLayoutEffect(() => {
     document.documentElement.dataset.frame = round ? "round" : "square";
@@ -374,8 +376,8 @@ export function App() {
   // The theme on the page, then in the editor and the terminals, which read it from the page. The glass alone takes the colour of the Agent.
   const mark = room && !past ? projectMarks.get((crew.agent ? projectOfAgent(crew.agent) : ownProject) ?? "") : undefined;
   const hue = mark ? hueOf(colourOf(mark).ground) : null;
-  useLayoutEffect(() => applyTheme(document.documentElement, theme, hue), [theme, hue]);
-  useEffect(() => wails.tone(glassTone(theme, hue)), [theme, hue]);
+  useLayoutEffect(() => applyTheme(document.documentElement, theme, hue, through), [theme, hue, through]);
+  useEffect(() => wails.tone(glassTone(theme, hue, through)), [theme, hue, through]);
   useLayoutEffect(() => {
     themeEditor().catch((e: unknown) => setError(`The editor cannot take the theme ${theme?.name ?? ""}: ${e instanceof Error ? e.message : String(e)}`));
   }, [theme]);

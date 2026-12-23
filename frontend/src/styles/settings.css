@@ -39,6 +39,15 @@
 .seg-ctl button:active { background: var(--color-paper-3); }
 .seg-ctl button[aria-pressed="true"] { background: var(--color-paper-4); color: var(--color-ink); box-shadow: inset 0 -2px var(--color-accent); }
 
+/* A slider: the track is full up to the thumb, and a mark on it is the default. --at and --mark go from 0 to 1. */
+.slide-ctl input { --thumb: 16px; appearance: none; width: 220px; height: 24px; background: linear-gradient(var(--color-edge) 0 0) calc((var(--thumb) - 2px) / 2 + var(--mark) * (100% - var(--thumb) + 2px)) 50% / 2px 12px no-repeat; cursor: pointer; touch-action: none; }
+.slide-ctl input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--color-accent) calc(var(--thumb) / 2 + var(--at) * (100% - var(--thumb))), var(--color-paper-4) 0); }
+.slide-ctl input::-webkit-slider-thumb { appearance: none; width: var(--thumb); height: var(--thumb); margin-top: calc((4px - var(--thumb)) / 2); border-radius: 50%; background: var(--color-ink); box-shadow: 0 1px 4px rgb(0 0 0 / 0.5); transition: box-shadow var(--dur-micro) var(--ease-out); }
+.slide-ctl input:hover::-webkit-slider-thumb, .slide-ctl input:active::-webkit-slider-thumb { box-shadow: 0 1px 4px rgb(0 0 0 / 0.5), 0 0 0 5px var(--color-accent-soft); }
+.slide-ctl input:focus-visible { outline: none; }
+.slide-ctl input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--color-paper-deep), 0 0 0 4px var(--color-focus); }
+.slide-ctl .at { min-width: 6ch; color: var(--color-ink-2); font-variant-numeric: tabular-nums; text-align: right; }
+
 .val-field { display: inline-flex; align-items: center; gap: var(--space-2xs); width: 124px; height: 28px; padding-inline: var(--space-xs); border-radius: var(--radius-ctl); background: var(--color-paper-deep); box-shadow: inset 0 0 0 1px var(--color-edge); }
 .val-field.wide { width: 200px; }
 .val-field:focus-within { box-shadow: inset 0 0 0 1px var(--color-accent); }

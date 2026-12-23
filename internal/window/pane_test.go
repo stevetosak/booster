@@ -38,7 +38,7 @@ func TestANewLightComesInSoftly(t *testing.T) {
 		at := box{X: 5, Width: 64, Height: 32}
 		for i, change := range []func(){
 			func() { p.show(grey(200), at) },
-			func() { p.in(glass.NewTone(false, color.NRGBA{B: 90, A: 90})) },
+			func() { p.in(glass.NewTone(false, color.NRGBA{B: 90, A: 90}, glass.Standard)) },
 			func() { p.show(grey(0), at) },
 			p.shows,
 		} {
@@ -65,7 +65,7 @@ func TestANewLightComesInSoftly(t *testing.T) {
 			t.Errorf("%d pictures while nothing changes", len(drawn)-before)
 		}
 		p.show(grey(0), box{X: 5, Width: 64, Height: 32})
-		p.in(glass.NewTone(true, color.NRGBA{}))
+		p.in(glass.NewTone(true, color.NRGBA{}, glass.Standard))
 		time.Sleep(2 * time.Second)
 		synctest.Wait()
 		if g := greens(drawn[before:]); len(g) < 20 || g[len(g)-1] < 180 {
@@ -79,19 +79,20 @@ func TestANewLightComesInSoftly(t *testing.T) {
 func TestThePageTellsTheTone(t *testing.T) {
 	white := color.RGBA{255, 255, 255, 255}
 	for _, c := range []struct {
-		data any
-		want *glass.Tone
+		data    any
+		want    *glass.Tone
+		through float64
 	}{
-		{map[string]any{"light": false, "tint": "#0b2a4580"}, glass.NewTone(false, color.NRGBA{0x0b, 0x2a, 0x45, 0x80})},
-		{map[string]any{"light": true, "tint": "#f0f4f8"}, glass.NewTone(true, color.NRGBA{0xf0, 0xf4, 0xf8, 255})},
+		{map[string]any{"light": false, "tint": "#0b2a4580", "through": 0.25}, glass.NewTone(false, color.NRGBA{0x0b, 0x2a, 0x45, 0x80}, 0.25), 0.25},
+		{map[string]any{"light": true, "tint": "#f0f4f8"}, glass.NewTone(true, color.NRGBA{0xf0, 0xf4, 0xf8, 255}, glass.Standard), glass.Standard},
 	} {
-		got, err := toneOf(c.data)
-		if err != nil || got.Of(white) != c.want.Of(white) || got.Of(color.Black) != c.want.Of(color.Black) {
-			t.Errorf("%v: %v, over white %v, want %v", c.data, err, got.Of(white), c.want.Of(white))
+		got, through, err := toneOf(c.data)
+		if err != nil || through != c.through || got.Of(white) != c.want.Of(white) || got.Of(color.Black) != c.want.Of(color.Black) {
+			t.Errorf("%v: %v, %v through, over white %v, want %v", c.data, err, through, got.Of(white), c.want.Of(white))
 		}
 	}
 	for _, data := range []any{nil, "dark", map[string]any{"tint": "red"}, map[string]any{"tint": "#12"}} {
-		if _, err := toneOf(data); err == nil {
+		if _, _, err := toneOf(data); err == nil {
 			t.Errorf("%v is a tone", data)
 		}
 	}

@@ -17,6 +17,17 @@
       "x-group": "Appearance",
       "x-control": "theme"
     },
+    "window.transparency": {
+      "title": "Transparency",
+      "description": "How much of what lies behind the window shows through its glass, the terminals and the code. At 0 the window is solid. Above 50 the glass gets clearer and sharper, and quiet words can be hard to read over something bright.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "default": 50,
+      "x-unit": "%",
+      "x-group": "Appearance",
+      "x-control": "slider"
+    },
     "layout": {
       "title": "Where each view sits",
       "description": "Drag a view's button to another group, or use its menu; the window writes the slots, the open views of each place and the sizes here. Reset the layout removes it.",

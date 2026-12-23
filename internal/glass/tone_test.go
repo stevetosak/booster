@@ -9,10 +9,13 @@ import (
 	"github.com/stevetosak/booster/internal/oklab"
 )
 
-func deepWater() *Tone { return NewTone(false, color.NRGBA{0, 38, 68, 128}) }
+func deepWater() *Tone { return NewTone(false, color.NRGBA{0, 38, 68, 128}, Standard) }
 
 func tones() map[string]*Tone {
-	return map[string]*Tone{"dark": deepWater(), "light": NewTone(true, color.NRGBA{240, 246, 250, 70}), "a full tint": NewTone(false, color.NRGBA{90, 0, 90, 255})}
+	return map[string]*Tone{
+		"dark": deepWater(), "light": NewTone(true, color.NRGBA{240, 246, 250, 70}, Standard), "a full tint": NewTone(false, color.NRGBA{90, 0, 90, 255}, Standard),
+		"dark, a little": NewTone(false, color.NRGBA{0, 38, 68, 128}, 0.1), "dark, the most": NewTone(false, color.NRGBA{0, 38, 68, 128}, 1), "light, the most": NewTone(true, color.NRGBA{240, 246, 250, 70}, 1),
+	}
 }
 
 func labOf(r, g, b float32) oklab.Lab {
@@ -47,14 +50,17 @@ func TestTheGlassStaysInItsBandOverAnyPicture(t *testing.T) {
 	}
 }
 
-// The table that In reads gives what Of gives, which it only stands for.
+// The table that In reads gives what Of gives, which it only stands for: no eye
+// sees two colours apart that are this near in OKLab.
 func TestTheTableIsTrue(t *testing.T) {
-	far := func(a float32, b uint8) bool { return math.Abs(float64(a)-float64(b)) > 3 }
+	const near = 0.015
 	for of, tone := range tones() {
 		for _, c := range []color.RGBA{{0, 0, 0, 255}, {255, 255, 255, 255}, {200, 90, 30, 255}, {12, 14, 20, 255}, {90, 120, 240, 255}, {30, 160, 110, 255}} {
 			px := Of(plain(9, 9, c), Clear).In(tone)
-			if want := tone.Of(c); far(px[0], want.R) || far(px[1], want.G) || far(px[2], want.B) {
-				t.Errorf("%s: %v is %v in the table, %v by itself", of, c, px[:3], want)
+			want := tone.Of(c)
+			a, b := labOf(px[0], px[1], px[2]), oklab.From(linear(want))
+			if apart := math.Hypot(a.L-b.L, math.Hypot(a.A-b.A, a.B-b.B)); apart > near {
+				t.Errorf("%s: %v is %v in the table, %v by itself: %.3f apart", of, c, px[:3], want, apart)
 			}
 		}
 	}
@@ -91,6 +97,47 @@ func TestAColourBehindStaysThatColour(t *testing.T) {
 	for name, c := range map[string]color.RGBA{"red": {230, 50, 40, 255}, "green": {20, 160, 90, 255}, "blue": {30, 100, 240, 255}, "violet": {130, 60, 230, 255}, "orange": {250, 130, 30, 255}} {
 		if got := hue(tone.Of(c)); apart(got, hue(c)) > 25 {
 			t.Errorf("%s has the hue %.0f, want near %.0f", name, got, hue(c))
+		}
+	}
+}
+
+// The more shows through, the more white differs from black behind the glass,
+// and nothing shows at 0. Each step of a slider is a small one.
+func TestHowMuchShowsThrough(t *testing.T) {
+	tint := color.NRGBA{0, 38, 68, 128}
+	for _, bright := range []bool{false, true} {
+		solid := NewTone(bright, tint, 0)
+		if black, red := solid.Of(color.Black), solid.Of(color.RGBA{230, 50, 40, 255}); black != red {
+			t.Errorf("a solid glass is %v over black and %v over red", black, red)
+		}
+		last := 0.0
+		for per := 0; per <= 100; per++ {
+			tone := NewTone(bright, tint, float64(per)/100)
+			over := func(c color.Color) float64 { return oklab.From(tone.of(linear(c))).L }
+			apart := over(color.White) - over(color.Black)
+			if apart < last || apart > last+0.012 {
+				t.Errorf("at %d white and black are %.3f apart, and one step before %.3f", per, apart, last)
+			}
+			last = apart
+		}
+	}
+	if a, b := NewTone(false, tint, -3), NewTone(false, tint, 9); a.band != dark[0] || b.band != dark[2] {
+		t.Errorf("out of the scale: %+v and %+v", a.band, b.band)
+	}
+}
+
+func TestTonesOfOneTheme(t *testing.T) {
+	tint := color.NRGBA{0, 38, 68, 128}
+	of := NewTone(false, tint, 0.2)
+	if !of.OneTheme(NewTone(false, tint, 0.9)) || of.OneTheme(NewTone(true, tint, 0.2)) || of.OneTheme(NewTone(false, color.NRGBA{9, 38, 68, 128}, 0.2)) {
+		t.Error("only how much shows through may differ within a theme")
+	}
+}
+
+func TestAClearerGlassIsSharper(t *testing.T) {
+	for through, want := range map[float64]int{0: Calm, 0.01: Clear, Standard: Clear, 0.75: 3, 1: clearest, 4: clearest} {
+		if got := Softness(through); got != want {
+			t.Errorf("at %v the blur is %d, want %d", through, got, want)
 		}
 	}
 }

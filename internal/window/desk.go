@@ -77,10 +77,13 @@ type desk struct {
 
 	restyled chan struct{}
 	stood    chan place
+	softened chan int
+	asked    int // the last one that softened got
 
 	now    desktop
 	ground *image.RGBA // the desktop with no window on it, small
 	place  place
+	clear  int    // how soft the glass of a window is that does not fill its screen
 	seen   []byte // what the glass that shows was made from
 	soft   int    // how soft it is
 	shown  *glass.Glass
@@ -88,7 +91,7 @@ type desk struct {
 }
 
 func newDesk(f *frame, p *pane, ask func() desktop, picture func(string) (image.Image, image.Point, error)) *desk {
-	return &desk{frame: f, pane: p, ask: ask, picture: picture, restyled: make(chan struct{}, 1), stood: make(chan place, 1)}
+	return &desk{frame: f, pane: p, ask: ask, picture: picture, restyled: make(chan struct{}, 1), stood: make(chan place, 1), softened: make(chan int, 1), asked: glass.Clear, clear: glass.Clear}
 }
 
 // restyle tells that the desktop has other settings or monitors.
@@ -100,12 +103,23 @@ func (d *desk) restyle() {
 }
 
 // stands tells where the window stands now. Only one goroutine may call it.
-func (d *desk) stands(at place) {
+func (d *desk) stands(at place) { renew(d.stood, at) }
+
+// softens tells how soft the glass is to be (glass.Softness). Only one goroutine may call it.
+func (d *desk) softens(soft int) {
+	if soft != d.asked {
+		d.asked = soft
+		renew(d.softened, soft)
+	}
+}
+
+// renew puts a value in a channel of one, in place of an older one that nobody took.
+func renew[T any](c chan T, v T) {
 	select {
-	case <-d.stood: // an older place that nobody took
+	case <-c:
 	default:
 	}
-	d.stood <- at
+	c <- v
 }
 
 // follow keeps the glass like what lies behind until ctx ends. It does nothing
@@ -115,11 +129,11 @@ func (d *desk) follow(ctx context.Context, windows others) {
 	d.read()
 	looks := 0 // one after the other, with no rest between them
 	for {
-		looked := time.Now()
+		looked, soft := time.Now(), d.softness()
 		d.look(windows)
 		looks++
 		moved, drawn := windows.Moved(), windows.Drawn()
-		if d.place.filled {
+		if soft == glass.Calm {
 			moved, drawn = nil, nil
 		}
 		restyled := false
@@ -129,13 +143,22 @@ func (d *desk) follow(ctx context.Context, windows others) {
 		case <-d.restyled:
 			restyled = true
 		case d.place = <-d.stood:
+		case d.clear = <-d.softened:
 		case <-moved:
 		case <-drawn:
 		}
 		if time.Since(looked) > lookRest {
 			looks = 0
 		}
-		time.Sleep(time.Until(looked.Add(paceOf(looks))))
+		// Another softness is the work of the Operator's hand, which waits for no pace.
+		for pace := time.After(time.Until(looked.Add(paceOf(looks)))); pace != nil && d.softness() == soft; {
+			select {
+			case <-pace:
+				pace = nil
+			case d.place = <-d.stood:
+			case d.clear = <-d.softened:
+			}
+		}
 		if restyled {
 			time.Sleep(settle)
 			d.read()
@@ -209,12 +232,21 @@ func (d *desk) screen(b box) image.Rectangle {
 	return image.Rectangle{Min: r.Min.Mul(d.now.density), Max: r.Max.Mul(d.now.density)}
 }
 
+// softness is how soft the glass is as the window stands. Calm glass has the
+// light of the desktop's picture alone.
+func (d *desk) softness() int {
+	if d.place.filled {
+		return glass.Calm
+	}
+	return d.clear
+}
+
 // look makes the glass anew when what lies behind looks different.
 func (d *desk) look(windows others) {
 	small := 1 << d.halvings()
 	area := image.Rectangle{Min: d.ground.Rect.Min.Mul(small), Max: d.ground.Rect.Max.Mul(small)}
-	all, soft := &image.RGBA{Pix: slices.Clone(d.ground.Pix), Stride: d.ground.Stride, Rect: d.ground.Rect}, glass.Calm
-	if !d.place.filled {
+	all, soft := &image.RGBA{Pix: slices.Clone(d.ground.Pix), Stride: d.ground.Stride, Rect: d.ground.Rect}, d.softness()
+	if soft != glass.Calm {
 		page := d.screen(d.place.page)
 		taken, err := windows.Take(page, page.Inset(-glass.Reach*small), area, d.halvings())
 		if err != nil {
@@ -225,7 +257,6 @@ func (d *desk) look(windows others) {
 			return
 		}
 		glass.Stand(all, taken)
-		soft = glass.Clear
 	}
 	if soft == d.soft && bytes.Equal(all.Pix, d.seen) {
 		return
