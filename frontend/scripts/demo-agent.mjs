@@ -1,11 +1,13 @@
 /**
  * Stands in for Claude Code in the demonstration (demo.mjs). It shows the talk that was written for its session, tells
  * booster its state as Claude Code does, and works for some seconds on what is typed. Of itself, or after the words ask,
- * run and done, it asks something, wants a yes for a command, or ends its work.
+ * run, start and done, it asks something, wants a yes for a command, starts a worker, or ends its work.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { checkoutOf, closeTask, startWorker } from "./demo-session.mjs";
+import { workerToCome } from "./demo-world.mjs";
 import { wait } from "./scratch.mjs";
 
 const args = process.argv.slice(2);
@@ -54,9 +56,15 @@ function tellState() {
   if (!talk.title) return;
   hook("UserPromptSubmit", { prompt: talk.title });
   if (works()) hook("PreToolUse", { tool_name: "Bash", tool_use_id: "first", tool_input: { command: "npm test -- calendar" } });
-  else if (talk.state === "waiting") hook("PermissionRequest", { tool_name: asked().text.startsWith("Which") ? "AskUserQuestion" : "Bash", tool_input: { command: "npm install --save-dev vitest" } });
+  else if (talk.state === "waiting") askWith(asked().text.startsWith("Which") ? { tool_name: "AskUserQuestion", tool_input: { questions: [{ question: asked().text }] } } : { tool_name: "Bash", tool_input: { command: "npm install --save-dev vitest" } });
   else if (talk.state === "background") hook("Stop", { last_assistant_message: "The page prints on white.", background_tasks: [{ id: "preview", type: "shell", description: "the preview server", command: "npm run dev" }] });
   else hook("Stop", { last_assistant_message: `${talk.title}: done.` });
+}
+
+/** The tool's report has the text of what it asks. */
+function askWith(tool) {
+  hook("PreToolUse", { ...tool, tool_use_id: "asks" });
+  hook("PermissionRequest", tool);
 }
 
 function workOn(prompt) {
@@ -76,14 +84,15 @@ function test() {
 }
 
 /** What it does some seconds from now, whatever the Operator does then. */
-function doLater({ after, asks, runs, why, done }) {
+function doLater({ after, asks, runs, why, starts, done }) {
   Object.assign(talk, { state: "working", since: Date.now() });
-  steps = [setTimeout(() => (done ? close(done) : asks ? ask(asks) : askToRun(runs, why)), after * 1000)];
+  steps = [setTimeout(() => (done ? close(done) : starts ? startOne() : asks ? ask(asks) : askToRun(runs, why)), after * 1000)];
 }
 
 const typedWords = {
   ask: { asks: "Both ways work. Do I take the short one?" },
   run: { runs: "npm install --save-dev playwright", why: "I want to see the page in a browser." },
+  start: { starts: true },
   done: { done: "It works, and a test shows it. PR #44 is merged." },
 };
 
@@ -98,11 +107,24 @@ function askToRun(command, why) {
   talk.lines.push({ kind: "say", text: why }, { kind: "tool", name: "Bash", input: command, output: "waits for you" }, { kind: "question", text: "Do you want to proceed?", options: ["Yes", "No, and tell Claude what to do instead"] });
   talk.state = "waiting";
   showTitle();
-  hook("PreToolUse", { tool_name: "Bash", tool_use_id: command, tool_input: { command } });
-  hook("PermissionRequest", { tool_name: "Bash", tool_input: { command } });
+  askWith({ tool_name: "Bash", tool_input: { command } });
+}
+
+/** Starts the next worker of its Agent, under itself. */
+function startOne() {
+  const agent = /\/home\/code\/([^/]+?)(?:\.worktrees)?(?:\/|$)/.exec(process.cwd())[1];
+  const worker = workerToCome(agent, (branch) => existsSync(checkoutOf(folder, { agent, branch })));
+  if (!worker) return finish("No work is left to give away.");
+  startWorker(folder, worker, id);
+  const place = checkoutOf(folder, worker).split("/home/code/")[1];
+  talk.lines.push({ kind: "tool", name: "Bash", input: `kalfa agents worker --branch ${worker.branch} "${worker.title}"`, output: `worker started in ${place}` }, { kind: "say", text: `${worker.title} is with a worker now. I tell you when it is done.` });
+  talk.state = "idle";
+  showTitle();
+  hook("Stop", { last_assistant_message: "A worker has it now." });
 }
 
 function close(text) {
+  closeTask(folder, process.cwd());
   spawnSync(join(folder, "bin/booster"), ["close", "-idle", "-finished", "demo", id, text], { stdio: "ignore" });
   finish(text);
 }

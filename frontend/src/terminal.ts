@@ -60,6 +60,12 @@ export function setCurrentLook(l: TerminalLook): void {
 const retryAfter = 1000;
 /** The same after the program ended: the session may keep its place, and a key must reach it. */
 const goesOnAfter = 50;
+/**
+ * How long a hidden terminal keeps its WebGL renderer, in ms. At its end xterm
+ * makes another renderer, which draws at once unless xterm has seen by then that
+ * the terminal is hidden: in the change of sessions that took half of the time.
+ */
+const restsAfter = 500;
 
 const encoder = new TextEncoder();
 
@@ -83,6 +89,7 @@ export class AttachedTerminal {
   private socket: WebSocket | null = null;
   private retry: ReturnType<typeof setTimeout> | undefined;
   private webgl: WebglAddon | null = null;
+  private rest: ReturnType<typeof setTimeout> | undefined;
   private shown = false;
   private restoring = false;
   private disposed = false;
@@ -138,7 +145,8 @@ export class AttachedTerminal {
     if (this.shown) return;
     this.shown = true;
     this.host.style.display = "block";
-    this.loadWebgl();
+    clearTimeout(this.rest);
+    if (!this.webgl) this.loadWebgl();
     this.fitToHost();
     this.term.refresh(0, this.term.rows - 1);
   }
@@ -147,8 +155,10 @@ export class AttachedTerminal {
     if (!this.shown) return;
     this.shown = false;
     this.host.style.display = "none";
-    this.webgl?.dispose();
-    this.webgl = null;
+    this.rest = setTimeout(() => {
+      this.webgl?.dispose();
+      this.webgl = null;
+    }, restsAfter);
   }
 
   focus(): void {
@@ -177,6 +187,7 @@ export class AttachedTerminal {
   dispose(): void {
     this.disposed = true;
     clearTimeout(this.retry);
+    clearTimeout(this.rest);
     this.observer.disconnect();
     this.socket?.close();
     this.term.dispose();

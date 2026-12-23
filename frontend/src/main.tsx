@@ -27,11 +27,13 @@ import "./styles/ask.css";
 import "./styles/settings.css";
 import "./styles/setup.css";
 import { App } from "./App";
+import { breatheAsOne } from "./breath";
 import { Region } from "./Region";
 import { system } from "./system";
 
 // The interface has the face of its system (tokens.css).
 document.documentElement.dataset.system = system;
+breatheAsOne(document);
 
 createRoot(document.getElementById("root")!).render(
   <Region name="The window">

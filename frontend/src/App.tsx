@@ -99,6 +99,7 @@ import { useAgentsTree } from "./useAgentsTree";
 import { useBoard, type NewNote } from "./useBoard";
 import { useConfigRoom } from "./useConfigRoom";
 import { useIslandNews } from "./useIslandNews";
+import type { Rising } from "./useTreeMotion";
 import { useLook } from "./useLook";
 import { useSetup } from "./useSetup";
 import { UsagesPopup } from "./UsagesPopup";
@@ -935,7 +936,8 @@ export function App() {
 
   const pill = useRef<HTMLDivElement>(null);
   const lights = useRef<SVGSVGElement>(null);
-  const news = useIslandNews({ feed: ui.feed, shown: shown?.id ?? null, busy: ui.dialog !== null, lights, pill });
+  const rising = useRef<Rising>(new Map());
+  const news = useIslandNews({ feed: ui.feed, shown: shown?.id ?? null, busy: ui.dialog !== null, lights, pill, rising: rising.current });
   const askedNow = news.ask?.session;
   /** Goes to the next agent that waits; to the one whose question stands in the island first. */
   const nextWaiting = useCallback(() => dispatch(askedNow ? { type: "session", id: askedNow } : { type: "nextWaiting" }), [askedNow]);
@@ -1233,6 +1235,7 @@ export function App() {
               tree={agents.tree}
               view={tree}
               error={agents.error}
+              rising={rising.current}
               live={everySession}
               results={ui.feed?.results ?? noResults}
               home={params.home}

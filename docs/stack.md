@@ -244,7 +244,10 @@ that the core passed on tells Ctrl+C or Ctrl+D from `/exit`.
 
 WebKitGTK 2.50.4 keeps at most 16 WebGL contexts per page and drops the oldest
 beyond that: of 25 contexts, 9 were lost. The daily load is 25 sessions, so
-only the shown terminal has xterm.js's WebGL renderer. With 25 terminals
+only the shown terminal has xterm.js's WebGL renderer. A hidden one keeps its
+own for half a second more: at the end of that renderer xterm.js draws with
+another one, unless it has seen by then that the terminal is hidden, and in the
+window that took 58 ms of each switch (2026-12-23). With 25 terminals
 attached, a switch to another one takes 50 ms (p50; 58 ms p95), a frame
 included; a restore of 10,000 lines (1.5 MB) would take 47 ms in the core and
 99 ms in the page. 40 WebSockets are open at once and a request beside them is

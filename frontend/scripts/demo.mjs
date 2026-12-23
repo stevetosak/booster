@@ -11,7 +11,8 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, 
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { filesOf, kalfaAnswers, notes, projects, sessions, talkOf, unsaved } from "./demo-world.mjs";
+import { checkoutOf, codeOf, startSession } from "./demo-session.mjs";
+import { filesOf, kalfaAnswers, notes, projects, sessions, unsaved } from "./demo-world.mjs";
 import { root, scratchHome, wait } from "./scratch.mjs";
 
 const me = fileURLToPath(import.meta.url);
@@ -23,13 +24,14 @@ if (!given) {
   const log = openSync(join(folder, "demo.log"), "w");
   spawn(process.execPath, [me, folder, "remove"], { detached: true, stdio: ["ignore", log, log] }).unref();
   console.log(`booster's window opens in some seconds, with stand-in agents. Close it, and all of it ends.
-Some seconds after it opened an agent asks, then one is done, then one asks again. Type ask, run or done to an agent and go to another place: it does that 5 seconds later.\nIf no window comes, ${folder}/demo.log says why.`);
+Some seconds after it opened an agent asks, then one starts a worker, one is done, the new worker is done, and one asks again. Type ask, run, start or done to an agent and go to another place: it does that 5 seconds later.\nIf no window comes, ${folder}/demo.log says why.`);
   process.exit();
 }
 
 const instance = `demo-${process.pid}`; // two of one name share one window
 const { at, env } = scratchHome(resolve(given), instance);
 const coreFile = at(`run/booster-${instance}/core.json`);
+const socket = at(`run/booster-${instance}/core.sock`);
 Object.assign(env, {
   BOOSTER_DEMO: at(),
   SHELL: "/bin/bash",
@@ -82,8 +84,8 @@ function home() {
   if (existsSync(desktopSettings)) symlinkSync(desktopSettings, at("home/.config/dconf")); // GTK reads them there: the picture, the window's buttons
 }
 
-const code = (project) => at("home/code", project);
-const checkout = ({ agent, branch }) => (branch ? join(code(`${agent}.worktrees`), branch.replace("/", "-")) : code(agent));
+const code = (project) => codeOf(at(), project);
+const checkout = (session) => checkoutOf(at(), session);
 
 function repositories() {
   for (const project of projects) {
@@ -106,15 +108,10 @@ function answersOfKalfa(idOf) {
   for (const [name, answer] of Object.entries(kalfaAnswers(idOf))) write(at("kalfa", `${name}.json`), JSON.stringify(answer));
 }
 
-/** Starts each session as its parent would, and gives its stand-in the talk that it shows. */
+/** Starts each session as its parent would. */
 function agentsAtWork() {
   const ids = {};
-  for (const session of sessions) {
-    const agent = session.role ? ["-agent", session.agent, "-role", session.role] : [];
-    const parent = session.parent && { BOOSTER_SESSION_ID: ids[session.parent] };
-    ids[session.id] = booster(["new", "-kind", "claude", "-dir", checkout(session), ...agent], { env: parent }).split(/\s/).at(-1);
-    write(at("talks", ids[session.id]), JSON.stringify({ title: session.title, state: session.state, does: session.does, later: session.later, lines: talkOf(session) }));
-  }
+  for (const session of sessions) ids[session.id] = startSession(at(), session, { ...env, ...(session.parent && { BOOSTER_SOCKET: socket, BOOSTER_SESSION_ID: ids[session.parent] }) });
   answersOfKalfa((id) => ids[id]);
 }
 

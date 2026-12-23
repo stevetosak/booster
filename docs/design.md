@@ -386,9 +386,10 @@ The tree answers two questions: whom to talk to, and who started what. Each
 Agent of kalfa's registry is one group, and its header is its main session:
 the Agent's name, then under it what the main session does now. A click on the
 header goes to the main session, so an Agent has one entry and no separate row
-for it. The header ends with the count of the working sessions or, in amber,
-of those that wait. Before it stands an inbox mark while a result waits that the
-Operator has not seen, with the number of more than one.
+for it. A folded group ends its header with the count of the sessions that work
+or, in amber, of those that wait; in an open one their rows say it. An inbox mark
+stands there while a result waits that the Operator has not seen, with the number
+of more than one.
 
 An Agent has a main session from when the Operator opens the Agent until they
 close it. Before that the Agent is one line, its name in the grey of things that
@@ -399,8 +400,8 @@ A word at the line's end names only what is out of the ordinary: that the
 session starts now, that the Agent has no store, or that its repository is not
 on this machine. In that last case the header leads to [its offer](#the-places),
 since no session could start. Where other sessions run and no main one does, the
-second line stays, with a hollow mark where their spine begins and "no main
-session runs" beside it. The Projects view, the
+second line stays and says "no main session runs", and the Agent's mark is paler.
+The Projects view, the
 Overview and Search Everywhere start none, so a look at a Project's code costs
 no agent. What was opened stays: a main session that ends by itself comes
 back in its conversation, and a restart of the core brings back the ones that were open, also one
@@ -417,15 +418,16 @@ Agent's orchestrators, then each request thread the Agent received, as one small
 heading (who asked, and what) over the workers that its request session started;
 a click on the heading goes to that request session. The sessions the Operator
 started themselves sit under **Yours**. The Agent's repository, a way into the
-code room, is a small mark at the end of the header; an Agent with several has
-their names on one line at the group's foot instead. A thread shows only under
+code room, is a small button at the header's lower end, which comes with the
+pointer and the keys; an Agent with several has their names on one line at the
+group's foot instead. A thread shows only under
 the Agent that received it, with one exception below, and a running subagent
 only in its session's card.
 
 An **orchestrator** holds one piece of work with several parts together: workers
 of its own Agent, and requests to others. Its row is a heading of its own,
 whoever started it, with the workers it started below it and then one small line
-for each live thread it sent ("→ harbour send a crate"). A click on such a line
+for each live thread it sent ("↗ harbour send a crate"). A click on such a line
 goes where a click on the thread's own heading goes, and its card is the
 thread's card. These lines are the one exception to the rule on threads. The
 rule is there because threads under both Agents made the tree too full to read;
@@ -446,31 +448,39 @@ has a worktree of its own, so one in the main checkout that no Task names shows
 without a Task, as an orchestrator does, and never with the Task of the main
 branch, which is someone else's. Nothing is guessed from a title or a time.
 
-A row holds a mark, a name and at most one word at its end: the repository, when
-it is not the Agent's store, or in its place that a prompt waits for the
-Operator. A worker or an orchestrator that closed its Task dims until its
-session closes; then it stays as a finished one (below). The rest opens in a card beside the side bar on hover or focus:
-who started the session, its checkout, its Task and last Section, what it does
-now (the tool it runs, or what it waits for), its changes, its model and effort,
-its context in tokens, its subagents running and finished, and the results that
-wait for it. Claude Code gives the model, effort, context and the account's
-limits only to its status line command, so booster puts a tap in front of the
+A row holds a mark, a name and at most one word at its end: that it asks, that a
+prompt waits for the Operator, how many tasks it has in the background, or the
+repository, when it is not the Agent's store. A worker or an orchestrator that
+closed its Task dims until its session closes; then it stays as a finished one
+(below). The rest opens in a card beside the side bar on hover or focus: who
+started the session, its checkout, its Task and last Section, what it does now
+(the tool it runs, or what it waits for), its changes, its model and effort, its
+context in tokens, its subagents running and finished, and the results that wait
+for it. Claude Code gives the model, effort, context and the account's limits
+only to its status line command, so booster puts a tap in front of the
 Operator's own command, whose line shows as before; the subagents and the files
 written come from the hooks booster already adds. The limits sit once, as two
 rings at the foot of the left side.
 
-A **spine** holds each group together, drawn as a metro line: it runs through
-the marks from the main session down, and an orchestrator, a thread and Yours
-branch off at their heading, so the line itself shows who started what. An
-orchestrator's branch runs on from its own mark, and a thread it sent leaves
-that branch with an arrow. The session on the screen has a ring in the accent
-round its mark. The Agent's name is 15 px, a session 13 px, and headings and
-repositories 12 px; the marks centre on one line and every text starts at one
-edge, 14 px to the right of it, whatever the size of the mark; a branch moves
-both 16 px in. Left of the Agent's name stands the [mark](#project-marks) of its
-Project, in the space of the arrow that folds the group, so no row is higher for
-it; the arrow takes the place on hover and under the keys, where there is
-something to fold. An Agent whose store is no Project here has only the arrow.
+**Lines** hold each group together. They run from the Agent's mark down to each
+session that the main one started, and an orchestrator, a thread and Yours branch
+off at their heading, so the line itself shows who started what. An
+orchestrator's branch runs on from its own mark, and a thread it sent leaves that
+branch with an arrow. A session that starts gets a light along these lines from
+the one that started it, and one that is done sends a light up
+([the motion](#the-motion)).
+
+The Agent's [mark](#project-marks) stands over both lines of the header, 26 px
+wide, so that its colour is what the eye finds first, with the state of the main
+session in its corner. Under the pointer and the keys it is the arrow that folds
+the group, where there is something to fold. An Agent whose store is no Project
+here has its first letters without a colour. The session on the screen lies on a
+**plate**, a piece of the glass that is only a little lighter than the rest, with
+no edge and no shadow, and goes to the next one. Names
+start at one edge, whatever the size of the mark before them, and a branch moves
+both 16 px in: the Agent's name in 13.5 px and bold, a session's in 13 px, and
+what stands beside a name in 12 px. The name comes first: what follows it, such
+as what came of finished work, shows only where some words of it fit.
 Folders starts folded, since its count says enough until a session there waits.
 
 A **Project that no Agent owns** has a group of its own, between the Agents and
@@ -485,7 +495,7 @@ so nothing here looks like a fault. A click on the name shows the Project, and
 opens New session where it has none, as a click on a quiet Agent starts its main
 session. The header ends with Make it an Agent, New session and the way into the code
 room, and Right goes from one to the next. An action on the Project gets its place there.
-The group has no spine, since no main session holds it together.
+The group has no lines, since no main session holds it together.
 
 Many such Projects must not hide the rest. They come after the Agents, and one
 with no session is one line. Beside Agents only the first five of those are
@@ -496,25 +506,25 @@ session at work or a Project just added; and all of them folded at first, for th
 same reason.
 
 The tree is dense, so that ten Agents need little scrolling. A header with a
-main session is 46 px high, one line for the name and one for what the session
-does, and an Agent with no session at all is one line of 26 px. A session's row
+main session is 42 px high, one line for the name and one for what the session
+does, and an Agent with no session at all is one line of 27 px. A session's row
 and a heading are 24 px, and nothing that takes a click is lower than 22 px.
-What tells one Agent from the next is the weight of the header and its mark in
-colour, with no rule or box, and space only where rows end: 14 px after a group
-with rows, 8 px before one, and 4 px between the others, which read as a list.
-The heights stand once, at the top of the tree's styles, because the spine, the
-ring and the arrow are placed by them.
+What tells one Agent from the next is its mark, with no rule or box, and 9 px of
+space; the Agents of one line read as a list, with none. The heights stand once,
+at the top of the tree's styles, because the lines, the mark and the lights are
+placed by them.
 
 At first the groups stood 24 px apart, each with a header of 52 px and a line
-for its repository, so an Agent where nothing ran took 104 px to say two things.
-Three ways were drawn in the window with one tree of ten Agents, three of them
-at work: 1469 px high before, 788 px now. Rejected: the same parts with less
-space (1177 px), where a quiet Agent still has three lines; and the main session
-beside the Agent's name on one line (716 px), which cuts its title, the one text
-that says what the Agent does, to two words. The repository's mark shows also
-without the pointer, since a control that appears in an empty place hides a way
-that was in sight before, and it has a place of its own, so that no click on the
-count meets it.
+for its repository, so an Agent where nothing ran took 104 px to say two things,
+and a tree of ten Agents, three of them at work, was 1469 px high; half of that
+is enough. Rejected on the way: the same parts with less space, where a quiet
+Agent still has three lines; the main session beside the Agent's name on one
+line, which cuts its title, the one text that says what the Agent does, to two
+words; and, for the present look, rows of 28 px as in its mockup, and the first
+line kept, which ran through the marks from the main session down like a metro
+line, with a ring round the mark of the session on the screen. The way to the
+repository stood in sight in every header, where it said nothing that changes. It
+has a place of its own under the count, so that no click on the count meets it.
 
 The tree takes the keys as a JetBrains tool window does: Ctrl+Shift+1 opens it
 on the row of the session on the screen, and pressed again there it folds and
@@ -576,8 +586,9 @@ the session. The mark is on the Agent's header, which shows also when its group
 is folded or no main session runs, and on the session's row when the result is
 not for the main one. The bar over the session has a line, "1 result waits: your
 next prompt brings it", which stays until that prompt, also when the Operator
-was there when the result came. All of it is grey: the result asks for nothing,
-and it comes with whatever the Operator writes next. A session that is closed
+was there when the result came. Neither is amber: the mark has the green of work
+that is done and the line is grey, since the result asks for nothing and comes
+with whatever the Operator writes next. A session that is closed
 leaves its results to the main session, where they are new again.
 
 Rejected: the same amber as a question, which would make each finished worker
@@ -593,10 +604,9 @@ the rest of the Operator's layout stays.
 Rejected: the first, nested tree (the main session as a row of its own, each
 thread under both its Agents, subagents as rows, and bordered pills for roles
 and states), which was too cluttered to tell one Agent from the next. To set
-the Agents apart: a rule between them, and a panel round each. For the spine:
-one line at the group's left edge, a file tree's connectors (they cut the names
-at 300 px), and a bracket round the group. The [map](#the-look) shows all
-Agents and their threads at once.
+the Agents apart: a rule between them, and a panel round each. For the lines:
+one at the group's left edge, and a bracket round the group. The
+[map](#the-look) shows all Agents and their threads at once.
 
 ### The name of a session
 
@@ -709,18 +719,33 @@ deleted it, the window says so and shows none.
 ## The Activity feed
 
 The feed is the **Activity** view, at the right by default. It lists what the
-selected Agent's sessions did, newest first, one line each with its time: a
-started worker, a closed Section, a closed Task, a thread's move. What waits
-for the Operator stands on top, with the question, until it is answered. Chips
-narrow it to what waits, Sections, Tasks or threads, and a click on a line
-opens its session. The Operator so follows the events and not the screens while
-they talk to the main session. Merged pull requests come later, since they need
-a read of GitHub.
+selected Agent's sessions did, newest first: a started worker, a closed Section,
+a closed Task, a thread's move. The Operator so follows the events and not the
+screens while they talk to the main session. A click on a line opens its
+session. Merged pull requests come later, since they need a read of GitHub.
 
-An orchestrator goes by its role and its name, since an Agent may have several.
-Where kalfa names the session of a Task, an orchestrator's or that of a worker
-with no branch, it names only the last one that had it, so a Section from before
-that session started, or with no known time, stands without one.
+What waits for the Operator stands on top until it is answered, each a card in
+amber with its question or its command. Every event under them has one
+line of 26 px: a sign for its kind, what happened, then who did it, and the time.
+What happened comes first and in bold, because it is what the Operator looks for:
+the title of the Section or the Task, the name of the new session, or "harbour
+asked ledger". Who did it follows where some words of it fit, and the whole
+sentence is in the line's tip. An event that comes opens its line at the top of
+the day, and the card of a question that is answered closes. One button in the
+view's head narrows the feed to what waits, Sections, Tasks or threads; it stays
+pressed, and the title names the kind.
+
+At first each line was a sentence ("main started a worker in harbour: Reminders")
+that ran over two or three lines, so most words on the screen were the same, and
+a row of chips stood over them. Rejected: the same events on two lines each, with
+what happened over who did it, and those two lines on a line of time like the
+tree's. Both say who did it in full, and show about half as many events.
+
+An orchestrator goes by its name, and by its role as well in the tip, since an
+Agent may have several. Where kalfa names the session of a Task, an
+orchestrator's or that of a worker with no branch, it names only the last one
+that had it, so a Section from before that session started, or with no known
+time, stands without one.
 
 A thread's move shows under both its Agents, and the feed follows the Agent of
 the session on the screen in every place. An event keeps only a time that the
@@ -1253,9 +1278,10 @@ that drags; a side's inner edge drags to its width. A view is a button on the gl
 bottom panel at the foot of the left side, those of the right side at the top
 right. When the left side is folded, its buttons stay as a narrow column. A
 click opens or folds the view; a drag moves its button to another slot's group,
-and its menu (a right click, or
-the view's own menu) moves it to any of the five slots. A view keeps its slot in
-every place, and each place remembers which views are open: the agents' room
+and its menu (a right click, or the view's own menu) moves it to any of the five
+slots. The buttons in the head of a view at a side come with the pointer or the
+keys, and leave their room to its title until then; one that is pressed stays,
+since it says something. A view keeps its slot in every place, and each place remembers which views are open: the agents' room
 opens with Agents, Activity and Shells, the code room with Files, the Board and
 the Overview with Agents, Settings with none. A view that serves only a Project
 (Files, Changes, Ask about code) has no button on the Board, on the Overview
@@ -1319,18 +1345,20 @@ on the rail, the Overview, Search and the island.
 
 | State | Mark | Colour |
 |---|---|---|
-| Working | a dot that breathes slowly, in steps | sky blue |
-| Waiting for the Operator | a larger dot with a halo | amber |
+| Working | a dot that breathes slowly | sky blue |
+| Waiting for the Operator | a dot with a wide halo | amber |
 | Works in the background | a ring, still | sky blue |
-| Idle | a dot | grey |
-| Shell | a ring | grey |
+| Idle | a thin ring | grey |
+| Shell | a square ring | grey |
 
 Amber is the one state that asks the Operator to act, so nothing else in the
 window is amber. Working has a calm colour of its own because agents work most
 of the day: in the accent it would sit on many rows at once and look like the
-current place. Its dot changes in steps ([why](#the-motion)). The accent marks
-only where the Operator is (the ring in the tree, the pressed room, the
-selected tab, the focus) and the one primary action of a panel. Ctrl+Shift+J
+current place. Only its dot moves for as long as the state lasts
+([how](#the-motion)). An idle session is a ring and no dot, so that a full dot
+always means that something goes on. The accent marks only where the Operator is
+(the pressed room, the selected tab, the focus), the one primary action of a
+panel, and for a moment the light to a session that starts. Ctrl+Shift+J
 goes to the next waiting agent from anywhere, and the core's notifications cover
 the window when it is closed or not in focus. The notification of a result asks
 the desktop to keep it (`resident`), since GNOME Shell takes the others away as
@@ -1441,7 +1469,8 @@ lists are long. Each Project therefore has a **mark**: two small letters on a
 colour, 20 by 16 px. The letters are the initials of a name of two words, else
 the first two letters, else the next pair that is free, so no two Projects have
 the same. The colour is the one that the fewest Projects have; after twelve it
-comes again, with other letters.
+comes again, with other letters. In an Agent's header the mark is 26 px wide, with
+a little light from above, as much as leaves its letters at 4.5 to 1.
 
 A mark helps only when it stays, so a Project gets it once. A new Project, a
 new order, another name or another folder changes none, and a removed Project's
@@ -1476,7 +1505,8 @@ what it has to ask. The Operator chose it from three directions and then saw it
 in six colour schemes (2026-12-22). The mockup
 [`design/mockup/whole-ui.html`](../design/mockup/whole-ui.html) is the reference
 for its measures, its colours and its motion, though not for the well, which is
-solid there, and [plan.md](plan.md#11-the-island) says how far the build is. The look is
+solid there, nor for the tree and Activity, which are denser in the window, and
+[plan.md](plan.md#11-the-island) says how far the build is. The look is
 booster's own and takes nothing from the Operator's home page, so the tosak
 theme of decision 29, with its magenta and its one dark ground, ends with it.
 
@@ -1673,15 +1703,39 @@ nothing behind it.
 Motion says what came from where. Light runs down the tree's line to a worker
 that starts and up from one that is done; a question sends its light from its
 row to the island, which opens as the light comes in, and ends as the ring round
-the mark; the plate of the chosen row stretches and glides to the next one; a
+the mark; the plate of the chosen row goes to the next one; a
 thin rim of light lies round what is open in the island. No light has a step in
 it: one that runs is a bright head with a tail that fades evenly, and the rim is
-one pixel all the way round. All of it is one movement that ends. Only the mark
-of a working session moves without end. WebKitGTK draws the whole window for each
-change of the smallest dot, so the mark breathes in small steps, rests between two
-breaths, and all marks keep one clock: ten that each kept their own had the window
-drawn 19 times a second, and on one clock it is 7. With reduced motion set in the
-system, things change place with no movement.
+one pixel all the way round.
+
+Each movement waits for the one that it follows from. The row of a new worker
+opens, then the light comes down to it, and only when it is there does the
+worker's mark spring in, with a ring that goes out from it. When a worker is
+done, its check springs in, a green light goes up to the session that got the
+result and ends there as a ring, and then the island says it. A start in a folded
+group has no light, and no light runs for what the tree shows at first.
+
+The plate is one piece on one curve, with a soft start and a soft end, and it
+leaves when the button goes down, before the click changes the session. Where no
+click comes of the press, it goes back. In the mockup its front edge ran ahead of
+the one behind, so it stretched on the way; in the window the Operator found that
+unnatural, the plate too bright, and its way not smooth. The way was drawn by the
+page, at 31 pictures a second, and stood still while the page changed the
+terminal. WebKit moves a layer without the page, at about 48 on the same screen,
+but only a transform along a cubic-bezier that stands on the keyframe: a curve of
+the kind `linear()` is left to the page, and one in the options of `animate()` is
+dropped.
+
+All of it is one movement that ends. Only the mark of a working session moves
+without end. WebKitGTK on GTK 3 draws the whole window for each change of the
+smallest dot, so what counts is how often one changes. A breath goes down and up
+in 1.2 s along an even curve, in 56 steps that are too small to see, and then
+rests for 1.6 s, and all marks keep one clock. The window is so drawn 14 times a
+second for any number of marks, for about 9 % of one core. In two steps, as at
+first, each breath was seen as a stutter, and marks that fell out of step cost
+more than that; a mark that changes with each refresh of the screen costs four
+times as much. With reduced motion set in the system, things change place with no
+movement.
 
 ### What was rejected
 

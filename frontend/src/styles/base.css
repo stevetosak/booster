@@ -24,20 +24,37 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 1.75; flex: none; }
 .num { font-variant-numeric: tabular-nums; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* An agent's state, in the shape of the state, the same wherever it shows. The mark of a working one breathes
-   in steps: WebKitGTK draws the whole window for each change of it, and a smooth one changes with each refresh
-   of the screen, 144 times a second on some. */
+/* Two texts on one line: the name takes the room that it needs, and what comes after it shows only where some words of it fit.
+   Where they do not, it wraps to a second line, which the height leaves out. */
+.name-first { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: baseline; align-content: start; column-gap: 8px; min-width: 0; height: 1lh; overflow: hidden; }
+.name-first > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name-first > :nth-child(2) { flex: 1 0 60px; }
+
+/* An agent's state, in the shape of the state, the same wherever it shows. The mark of a working one breathes: down and
+   up again in 1.2 s, then a rest. It goes in 56 small steps along an even curve, and no step comes in the rest, since
+   WebKitGTK draws the whole window for each change of it, and one that moves without steps changes with each refresh of the
+   screen, 144 times a second on some. All of them step together (breath.ts). */
 .state { flex: none; width: 8px; height: 8px; border-radius: 50%; }
-.state.working { background: var(--color-working); animation: breathe 1.6s steps(2) infinite; }
-.state.background { background: none; box-shadow: inset 0 0 0 2px var(--color-working); } /* a shell's ring in the colour of work, and still: it can run for days */
+.state.working { background: var(--color-working); animation: breathe 2.8s steps(7) infinite; }
+.state.background { background: none; box-shadow: inset 0 0 0 1.75px var(--color-working); } /* a ring in the colour of work, and still: it can run for days */
+.state.waiting { background: var(--color-waiting); box-shadow: 0 0 0 3.5px color-mix(in oklab, var(--color-waiting) 26%, transparent); }
 /* Amber that is bright enough to mean waiting is too pale for a light glass, so its mark has a dark ring there. */
-:root[data-ground="light"] .on-glass .state.waiting { box-shadow: 0 0 0 1.5px var(--color-waiting-text); }
-.state.waiting { width: 10px; height: 10px; background: var(--color-waiting); box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-waiting) 30%, transparent); }
-.state.idle, .state.starting { background: var(--color-idle); }
+:root[data-ground="light"] .on-glass .state.waiting { box-shadow: 0 0 0 1.5px var(--color-waiting-text), 0 0 0 4px color-mix(in oklab, var(--color-waiting) 40%, transparent); }
+.state.idle, .state.starting { background: none; box-shadow: inset 0 0 0 1.5px var(--color-idle); }
 .state.none { background: none; }
 .state.off { background: none; box-shadow: inset 0 0 0 1.5px var(--color-rule-strong); }
-.state.shell { background: none; box-shadow: inset 0 0 0 1.5px var(--color-idle); }
-@keyframes breathe { 50% { opacity: 0.4; } }
+.state.shell { background: none; box-shadow: inset 0 0 0 1.5px var(--color-idle); border-radius: 2.5px; }
+@keyframes breathe {
+  0% { opacity: 1; }
+  5.36% { opacity: 0.903; }
+  10.71% { opacity: 0.67; }
+  16.07% { opacity: 0.437; }
+  21.43% { opacity: 0.34; }
+  26.79% { opacity: 0.437; }
+  32.14% { opacity: 0.67; }
+  37.5% { opacity: 0.903; }
+  42.86%, 100% { opacity: 1; animation-timing-function: step-end; }
+}
 
 /* A Project's mark: its letters on its own colour (marks.ts), square where a state's mark is round. */
 .pmark { display: inline-grid; flex: none; place-items: center; width: 20px; height: 16px; border-radius: 4px; font-size: 0.6875rem; font-weight: 650; line-height: 1; }

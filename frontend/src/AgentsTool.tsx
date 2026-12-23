@@ -1,5 +1,5 @@
-import { ArrowRight, BotMessageSquare, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CloudDownload, FolderGit2, History, Inbox, Plus, RotateCw } from "lucide-react";
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { ArrowUpRight, BotMessageSquare, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CloudDownload, CornerDownRight, Folder, FolderGit2, History, Inbox, Plus, RotateCw } from "lucide-react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { clockOf } from "./activity";
 import { useToday } from "./clock";
@@ -7,9 +7,11 @@ import type { AgentsTree, Core, FinishedSession, PastSession, Session, TreeAgent
 import { isEnded } from "./ended";
 import { FinishedMark } from "./FinishedMark";
 import { keepFocus, takeKey } from "./input";
+import { Leaves } from "./Leaves";
 import { sessionState, shownOf, tabTitle } from "./model";
 import { SessionNameField } from "./NameField";
 import { OfferLine, type OfferLineProps } from "./OfferLine";
+import { plural } from "./overview";
 import { cameOf } from "./past";
 import { PastMark } from "./PastMark";
 import { PlaceRows, type PlaceRowsProps } from "./PlaceRows";
@@ -22,6 +24,8 @@ import { StateMark } from "./StateMark";
 import { footOf, isHeld, listedProjects, liveIn, noMain, onlyRepository, projectOfAgent, repositoryName, rowsOf, type Count, type ProjectGroup, type ThreadLine, type TreeBranch, type TreeGroup, type TreeRow, type TreeView } from "./tree";
 import { TreeCard, type CardOf } from "./TreeCard";
 import { useHoverCard } from "./useHoverCard";
+import { usePlate } from "./usePlate";
+import { useTreeMotion, type Rising } from "./useTreeMotion";
 import { heldOf } from "./waiting";
 
 /** The key of the Folders group among the folded ones; an Agent's name has no space. */
@@ -45,6 +49,8 @@ interface Props extends PlaceRowsProps, OfferLineProps {
   view: TreeView | null;
   /** Why the core gave none. */
   error: string;
+  /** The lights of finished sessions on their way up in the tree, for what tells of their work after them. */
+  rising: Rising;
   live: Session[];
   /** The results that wait for a session. */
   results: readonly WaitingResult[];
@@ -102,12 +108,13 @@ interface Props extends PlaceRowsProps, OfferLineProps {
 /**
  * The Agents tree: a group per kalfa Agent, whose header is its main session,
  * or starts one when the Agent has none; with no session at all the Agent is
- * that one line. The mark of the Agent's Project stands in the header, and gives
- * its place to the arrow that folds the group, where there is something to fold.
- * At the header's end is the way to the Agent's one repository.
- * The spine runs from there through the sessions it started; each orchestrator
- * with its workers and the threads it sent, each thread the Agent received and
- * the Operator's own sessions branch off at their heading.
+ * that one line. The mark of the Agent's Project stands in the header with the
+ * state of the main session in its corner, and becomes the arrow that folds the
+ * group under the pointer, where there is something to fold. A folded group says
+ * how many of its sessions wait or work; in an open one their rows do.
+ * A line runs from the mark to each session that the main one started; each
+ * orchestrator with its workers and the threads it sent, each thread the Agent
+ * received and the Operator's own sessions branch off at their heading.
  * A group ends with the Agent's repositories when they are several. After the
  * Agents come the Projects that no Agent owns, and last Folders. A repository that is no Project here leads to its offer, as
  * does the header of an Agent whose store is one: no session can start in it.
@@ -119,6 +126,9 @@ interface Props extends PlaceRowsProps, OfferLineProps {
 export function AgentsTool(p: Props) {
   const { frame, tree, view, live, results, current, onScreen, folded, renaming } = p;
   const root = useRef<HTMLDivElement>(null);
+  const lights = useRef<SVGSVGElement>(null);
+  const onPress = usePlate(root);
+  useTreeMotion(root, lights, view, p.rising);
   const cardId = useId();
   const card = useHoverCard(root);
   const today = useToday();
@@ -233,16 +243,19 @@ export function AgentsTool(p: Props) {
   };
   const field = (s: Session) => <SessionNameField session={s} onEnd={(name) => p.onRenamed(s.id, name)} />;
 
-  /** A session's row: on the spine, or a step in on a branch; there an orchestrator's is the heading. */
-  const row = (r: TreeRow, on: "spine" | "branch" | "lead", last: boolean): ReactNode => {
-    const where = words("gr", on !== "spine" && "d1", on === "lead" && "lead", last && "last");
+  /** A session's row: on the first line of its group, or a step in on a branch, where an orchestrator's is the heading. */
+  const row = (r: TreeRow, on: "line" | "branch" | "lead", last: boolean): ReactNode => (
+    <Leaves key={r.session.id}>{stationRow(r, words("gr", on === "branch" && "d1", on === "lead" && "lead", last && "last"))}</Leaves>
+  );
+
+  const stationRow = (r: TreeRow, where: string): ReactElement => {
     if (r.finished) return finishedRow(r.finished, where);
     const state = sessionState(r.session);
     const here = r.session.id === current;
     const place = words(where, state === "waiting" && "waits", here && "here");
     if (r.session.id === renaming) {
       return (
-        <div key={r.session.id} className={place}>
+        <div className={place} data-session={r.session.id}>
           <StateMark state={state} bare />
           {field(r.session)}
         </div>
@@ -250,10 +263,10 @@ export function AgentsTool(p: Props) {
     }
     return (
       <button
-        key={r.session.id}
         type="button"
         className={words(place, r.done && "done")}
         data-nav
+        data-session={r.session.id}
         data-card={`s:${r.session.id}`}
         aria-current={here}
         aria-describedby={card.at?.key === `s:${r.session.id}` ? cardId : undefined}
@@ -263,18 +276,18 @@ export function AgentsTool(p: Props) {
         <StateMark state={state} bare />
         <span className="name">{tabTitle(r.session)}</span>
         <ResultMark of={newIn(results, r.session.id)} />
-        {isEnded(r.session) ? ended : isStuck(r.session) ? stuck : (inBackground(r.session) ?? (r.end && <span className="end">{r.end}</span>))}
+        {endWord(r.session) ?? (r.end && <span className="end">{r.end}</span>)}
       </button>
     );
   };
 
   /** The row of a session that finished its work and ended: what came of it, and when. */
-  const finishedRow = (f: FinishedSession, className: string): ReactNode => (
+  const finishedRow = (f: FinishedSession, className: string): ReactElement => (
     <button
-      key={f.id}
       type="button"
       className={words(className, "finished")}
       data-nav
+      data-session={f.id}
       data-card={`s:${f.id}`}
       data-finished={f.id}
       aria-describedby={card.at?.key === `s:${f.id}` ? cardId : undefined}
@@ -282,8 +295,10 @@ export function AgentsTool(p: Props) {
       onContextMenu={menu(f.id, p.onFinishedMenu)}
     >
       <FinishedMark />
-      <span className="name">{tabTitle(f)}</span>
-      <span className="came">{f.finished.text}</span>
+      <span className="name-first">
+        <span className="name">{tabTitle(f)}</span>
+        <span className="came">{f.finished.text}</span>
+      </span>
       <span className="end">{clockOf(f.ended, today)}</span>
     </button>
   );
@@ -303,8 +318,10 @@ export function AgentsTool(p: Props) {
         onClick={() => p.onPastSession(s.id)}
       >
         <PastMark of={s} />
-        <span className="name">{s.label}</span>
-        {came && <span className="came">{came}</span>}
+        <span className="name-first">
+          <span className="name">{s.label}</span>
+          {came && <span className="came">{came}</span>}
+        </span>
         <span className="end">{clockOf(s.ended, today)}</span>
       </button>
     );
@@ -321,12 +338,13 @@ export function AgentsTool(p: Props) {
     </div>
   );
 
-  const threadButton = ({ key, target }: ThreadLine, className: string, here: boolean, says: ReactNode) => (
+  const threadButton = ({ key, target }: ThreadLine, className: string, here: boolean, says: ReactNode, session?: string) => (
     <button
       key={key}
       type="button"
       className={className}
       data-nav
+      data-session={session}
       data-card={`t:${key}`}
       aria-current={here}
       aria-describedby={card.at?.key === `t:${key}` ? cardId : undefined}
@@ -346,12 +364,14 @@ export function AgentsTool(p: Props) {
       words("gsub thread", alone && "alone", here && "here"),
       here,
       <>
+        <CornerDownRight className="sign" />
         <span className="t">
           <b>{thread.from.agent}</b> {thread.summary}
         </span>
         {thread.session && <ResultMark of={newIn(results, thread.session)} />}
-        {isHeld(thread) ? held : session && isEnded(session) ? ended : session && (sessionState(session) === "waiting" ? asks : isStuck(session) ? stuck : inBackground(session))}
+        {isHeld(thread) ? held : session && endWord(session)}
       </>,
+      session?.id,
     );
   };
 
@@ -362,7 +382,7 @@ export function AgentsTool(p: Props) {
       words("gsent", last && "last"),
       false,
       <>
-        <ArrowRight />
+        <ArrowUpRight className="sign" />
         <span className="t">
           <span className="visually-hidden">Asked </span>
           <b>{l.thread.to}</b> {l.thread.summary}
@@ -390,13 +410,13 @@ export function AgentsTool(p: Props) {
     );
   };
 
-  /** The header of a group: open is null where there is nothing to fold, and main is its second line. */
+  /** The header of a group: open is null where there is nothing to fold, and main is its second line. A folded group counts what its rows would say. */
   const header = (
-    { group, name, open, count, waiting = null, main }: { group: string; name: string; open: boolean | null; count: Count | null; waiting?: Results | null; main?: { mark: ReactNode; title: ReactNode } },
-    button: { project?: string; card?: string; here?: boolean; onMenu?(ev: MouseEvent): void; none?: { says: string; word: string }; says?: string; field?: ReactNode; onClick(): void },
+    { group, name, mark, open, count, waiting = null, main }: { group: string; name: string; mark: ReactNode; open: boolean | null; count: Count | null; waiting?: Results | null; main?: ReactNode },
+    button: { session?: string; card?: string; here?: boolean; onMenu?(ev: MouseEvent): void; none?: { says: string; word: string }; says?: string; field?: ReactNode; onClick(): void },
     end?: ReactNode,
   ) => (
-    <div className={words("gh", !main && "single", button.none && "quiet", button.here && "here")} onContextMenu={button.onMenu}>
+    <div className={words("gh", !main && "single", open !== null && "folds", !!end && "leads", button.none && "quiet", button.here && "here")} data-session={button.session} onContextMenu={button.onMenu}>
       <button
         type="button"
         className="to-main"
@@ -408,18 +428,17 @@ export function AgentsTool(p: Props) {
         aria-describedby={button.card && card.at?.key === button.card ? cardId : undefined}
         onClick={button.onClick}
       >
-        <ProjectMark project={button.project} named={button.project === name} />
+        {mark}
         <span className="gname">{name}</span>
         {(button.none?.says ?? button.says) && <span className="visually-hidden">{button.none?.says ?? button.says}</span>}
-        {(waiting || count || button.none?.word) && (
+        {(waiting || (count && open === false) || button.none?.word) && (
           <span className="gside">
             <ResultMark of={waiting} />
             {button.none?.word && <span className="gsum">{button.none.word}</span>}
-            {count && <span className={count.kind === "waits" ? "gwaits" : "gsum"}>{count.text}</span>}
+            {count && open === false && <span className={count.kind === "waits" ? "gwaits" : "gsum"}>{count.text}</span>}
           </span>
         )}
-        {main?.mark}
-        {!button.field && main?.title}
+        {!button.field && main}
       </button>
       {button.field && <div className="gfield">{button.field}</div>}
       {open !== null && (
@@ -428,7 +447,7 @@ export function AgentsTool(p: Props) {
           <span className="visually-hidden">{`${open ? "Fold" : "Open"} ${name}`}</span>
         </button>
       )}
-      {end}
+      {!button.field && end}
     </div>
   );
 
@@ -452,23 +471,19 @@ export function AgentsTool(p: Props) {
           {
             group: agent.name,
             name: agent.name,
+            mark: <Tile name={agent.name} project={projectOfAgent(agent)} state={main && sessionState(main.session)} />,
             open,
             count: g.count,
             waiting: newOf(results, agent.name),
-            main: quiet
-              ? undefined
-              : {
-                  mark: main ? <StateMark state={sessionState(main.session)} bare /> : <span className="state off" />,
-                  title: (
-                    <span className={main ? "gtopic" : "gtopic off"}>
-                      <span className="name">{main ? tabTitle(main.session) : none(agent).says}</span>
-                      {main && (isEnded(main.session) ? ended : isStuck(main.session) ? stuck : inBackground(main.session))}
-                    </span>
-                  ),
-                },
+            main: !quiet && (
+              <span className={main ? "gtopic" : "gtopic off"}>
+                <span className="name">{main ? tabTitle(main.session) : none(agent).says}</span>
+                {main && endWord(main.session)}
+              </span>
+            ),
           },
           {
-            project: projectOfAgent(agent),
+            session: main?.session.id,
             card: main ? `s:${main.session.id}` : `a:${agent.name}`,
             here: !!main && main.session.id === current,
             onMenu: main ? menu(main.session.id) : menu(agent.name, p.onAgentMenu),
@@ -480,7 +495,7 @@ export function AgentsTool(p: Props) {
         )}
         {open && (
           <div className="grows">
-            {line.map((r, i) => row(r, "spine", branches.length + past.length === 0 && i === line.length - 1))}
+            {line.map((r, i) => row(r, "line", branches.length + past.length === 0 && i === line.length - 1))}
             {branches.map((b, i) => branch(b, past.length === 0 && i === branches.length - 1))}
             {g.past && past.length > 0 && pastBranch(agent.name, past, g.past.all)}
             {foot && <Repositories list={agent.repositories} {...ways} />}
@@ -500,8 +515,8 @@ export function AgentsTool(p: Props) {
     return (
       <section key={key} className={words("ag-group plain", open !== null && (open ? "open" : "folded"))} aria-label={`The Project ${name}, which has no Agent`}>
         {header(
-          { group: key, name, open, count },
-          { project: name, card: `g:${name}`, here: name === onScreen && !current, none: open === null ? { says, word: "" } : undefined, says, onClick: () => p.onProject(name) },
+          { group: key, name, mark: <Tile name={name} project={name} />, open, count },
+          { card: `g:${name}`, here: name === onScreen && !current, none: open === null ? { says, word: "" } : undefined, says, onClick: () => p.onProject(name) },
           <span className="gacts">
             <button className="grepo" type="button" title={makes} aria-label={makes} onClick={() => p.onMakeAgent(name)}>
               <BotMessageSquare />
@@ -512,7 +527,7 @@ export function AgentsTool(p: Props) {
             <RepositoryWay to={{ key: name, project: name, dir }} inHeader {...ways} />
           </span>,
         )}
-        {open && <div className="grows">{rows.map((r) => row(r, "spine", false))}</div>}
+        {open && <div className="grows">{rows.map((r) => row(r, "line", false))}</div>}
       </section>
     );
   };
@@ -534,12 +549,12 @@ export function AgentsTool(p: Props) {
     );
   };
 
-  /** A group at the foot that is of no Agent, so it has no spine. */
+  /** A group at the foot that is of no Agent, so no line holds it. */
   const folders = ({ folders: { rows, count } }: TreeView): ReactNode =>
     rows.length > 0 && (
       <section className={words("ag-group folders plain", folded.has(foldersGroup) ? "folded" : "open")} aria-label="Folders: the sessions in no Project">
-        {header({ group: foldersGroup, name: "Folders", open: !folded.has(foldersGroup), count }, { onClick: () => fold(foldersGroup) })}
-        {!folded.has(foldersGroup) && <div className="grows">{rows.map((r) => row(r, "spine", false))}</div>}
+        {header({ group: foldersGroup, name: "Folders", mark: <span className="tile"><Folder /></span>, open: !folded.has(foldersGroup), count }, { onClick: () => fold(foldersGroup) })}
+        {!folded.has(foldersGroup) && <div className="grows">{rows.map((r) => row(r, "line", false))}</div>}
       </section>
     );
 
@@ -569,7 +584,17 @@ export function AgentsTool(p: Props) {
         </>
       }
     >
-      <div className="scroll atree" ref={root} onMouseDown={keepFocus} onKeyDown={onKeyDown} {...card.handlers}>
+      <div
+        className="scroll atree"
+        ref={root}
+        onMouseDown={keepFocus}
+        onKeyDown={onKeyDown}
+        {...card.handlers}
+        onPointerDown={(ev) => {
+          card.handlers.onPointerDown();
+          onPress(ev);
+        }}
+      >
         <PlaceRows place={p.place} forYou={p.forYou} onPlace={p.onPlace} past={p.past} />
         {!view && !p.error && <Skeleton />}
         {p.error && <p className="gfault">The Agents cannot be read: {p.error}</p>}
@@ -602,6 +627,7 @@ export function AgentsTool(p: Props) {
             </button>
           </p>
         )}
+        <svg ref={lights} className="tree-lights" aria-hidden="true" />
         {/* It stands over the well, whose colours it has, so it is no part of the glass. */}
         {shown && createPortal(<TreeCard id={cardId} of={shown} at={card.at!.row} core={p.core} tree={tree} live={live} results={results} home={p.home} />, document.getElementById("root")!)}
       </div>
@@ -611,14 +637,28 @@ export function AgentsTool(p: Props) {
 
 /** A prompt waits in the session until the Operator sends or clears their text, or closes a menu. */
 const isStuck = (s: Session) => !!heldOf(s)?.yours;
-const ended = <span className="end held">ended</span>;
-const stuck = <span className="end held">prompt waits</span>;
+const yours = (word: string) => <span className="end held">{word}</span>;
 /** A thread waits for the Operator's release. */
-const held = <span className="end held">waits</span>;
-/** The session on a thread waits for them; its heading has no mark to say so. */
-const asks = <span className="end held">asks you</span>;
-/** How many background tasks run on in a session whose agent has ended its turn. */
-const inBackground = (s: Session) => (sessionState(s) === "background" ? <span className="end">{shownOf(s)!.background} in background</span> : null);
+const held = yours("waits");
+
+/** The one word at the end of a session's row that its mark does not say alone: what it wants of the Operator, or how many tasks run on after its agent's turn. */
+function endWord(s: Session): ReactNode {
+  if (isEnded(s)) return yours("ended");
+  if (isStuck(s)) return yours("prompt waits");
+  const state = sessionState(s);
+  if (state === "waiting") return yours("asks");
+  return state === "background" ? <span className="end">{plural(shownOf(s)!.background!, "task", "tasks")}</span> : null;
+}
+
+/** The mark of an Agent or a Project, with the state of its main session in the corner that it leaves free. */
+function Tile({ name, project, state }: { name: string; project?: string; state?: string }) {
+  return (
+    <span className={state ? "tile lit" : "tile"}>
+      <ProjectMark project={project} named={project === name} plain={name} />
+      {state && <StateMark state={state} bare />}
+    </span>
+  );
+}
 
 /** Results that the Operator has not seen, with their number when there are more. */
 function ResultMark({ of }: { of: Results | null }) {
