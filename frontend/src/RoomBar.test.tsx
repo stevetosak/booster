@@ -14,19 +14,19 @@ const draw = (c: Crew, s = worker, more: { renaming?: boolean; changes?: { files
   renderToStaticMarkup(<RoomBar crew={c} session={s} results={more.results ?? []} home="/p" renaming={more.renaming ?? false} changes={more.changes ?? null} onRenamed={noop} onMain={noop} onDeliver={noop} onNoAnswer={noop} onReview={noop} />);
 const says = (html: string) => html.replace(/<[^>]+>/g, "|").split("|").filter(Boolean);
 
-test("the main session's bar names its Agent, with no way back", () => {
-  expect(says(draw(crew, main))).toEqual(["infra · main", "Mail reports", "Alt+1"]);
+test("the main session's bar says where it runs, with no way back", () => {
+  expect(says(draw(crew, { ...main, branch: "main" }))).toEqual(["main", "~/infra"]);
   expect(draw(crew, main)).not.toContain('class="back"');
 });
 
-test("another session's bar names it and its checkout, and leads back to the main one", () => {
-  expect(says(draw(crew))).toEqual(["main", "Alt+1", "DMARC reports", "infra · feat"]);
+test("another session's bar says where it runs, and leads back to the main one", () => {
+  expect(says(draw(crew))).toEqual(["main", "Alt+1", "feat", "~/infra"]);
   expect(draw(crew)).toContain("Back to infra&#x27;s main session (Alt+1)");
 });
 
-test("with no main session there is no way back, and a folder is the place in no Project", () => {
-  expect(says(draw({ others: [] }, { ...session("x"), title: "htop" }))).toEqual(["htop", "~/x"]);
-  expect(says(draw({ ...crew, main: undefined }))).toEqual(["DMARC reports", "infra · feat"]);
+test("with no main session there is no way back, and a folder has no branch", () => {
+  expect(says(draw({ others: [] }, { ...session("x"), title: "htop" }))).toEqual(["~/x"]);
+  expect(says(draw({ ...crew, main: undefined }))).toEqual(["feat", "~/infra"]);
 });
 
 test("the checkout's changes open their review from its end", () => {
@@ -53,13 +53,13 @@ test("a prompt that waits says why, with the way to deliver it when the core can
 test("a result that waits for the session says what brings it, also when the Operator saw it", () => {
   const one = result("a@infra:m", { seen: true, text: "Task <b>dmarc</b> closed" });
   const html = draw(crew, main, { results: [one, result("b@infra:w"), result("c@work")] });
-  expect(says(html)).toEqual(["infra · main", "Mail reports", "1 result waits: your next prompt brings it", "Alt+1"]);
+  expect(says(html).slice(-1)).toEqual(["1 result waits: your next prompt brings it"]);
   expect(html).toContain('title="Task &lt;b&gt;dmarc&lt;/b&gt; closed"');
   expect(html).not.toContain("yours");
   expect(says(draw(crew, main, { results: [one, result("b@infra:m")] }))).toContain("2 results wait: your next prompt brings them");
   // A prompt of the Operator's that waits stands beside it.
   const both = draw(crew, { ...main, waiting: { count: 1, reason: "draft", first: "x" } }, { results: [one] });
-  expect(says(both)).toEqual(["infra · main", "Mail reports", "1 result waits: your next prompt brings it", "1 prompt waits: your text is not sent", "Deliver now", "Alt+1"]);
+  expect(says(both).slice(-3)).toEqual(["1 result waits: your next prompt brings it", "1 prompt waits: your text is not sent", "Deliver now"]);
 });
 
 test("a session that has no row in the tree is renamed here", () => {

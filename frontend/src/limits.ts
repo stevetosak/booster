@@ -1,4 +1,4 @@
-/** The Claude account's usage limits, as the status bar shows them. No DOM, no React. */
+/** The Claude account's usage limits, as the rings of the dock show them. No DOM, no React. */
 
 import type { Limits, LimitWindow } from "./core";
 
@@ -20,7 +20,7 @@ export function limitTexts(limits: Limits | undefined, now: Date): LimitText[] {
   return [...text(limits?.fiveHour, "5h", "5 hours"), ...text(limits?.sevenDay, "7d", "7 days")];
 }
 
-/** The ms until the first limit resets, when the bar must change on its own; null when none will. */
+/** The ms until the first limit resets, when the rings must change on their own; null when none will. */
 export function untilReset(limits: Limits | undefined, now: Date): number | null {
   const left = [limits?.fiveHour, limits?.sevenDay].flatMap((w) => (w ? [Date.parse(w.resetsAt) - now.getTime()] : [])).filter((ms) => ms > 0);
   return left.length > 0 ? Math.min(...left) : null;

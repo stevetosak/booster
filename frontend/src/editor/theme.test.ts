@@ -3,9 +3,10 @@ import css from "../theme/tokens.css?raw";
 import { cssToHex } from "./color";
 import { themeOf } from "./theme";
 
-/** The tokens as tokens.css declares them, with var() taken as the page's computed style takes it. */
+/** The tokens as tokens.css declares them on the page, with var() taken as its computed style takes it; the glass and the well have others. */
 function tokens(): (name: string) => string {
-  const all = new Map([...css.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+  const page = [...css.matchAll(/^:root(?:, [^{]+)? \{([^}]*)\}/gm)].map((m) => m[1]).join("");
+  const all = new Map([...page.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
   const read = (name: string): string => {
     return (all.get(name) ?? "").replace(/var\(--([\w-]+)\)/g, (_, ref: string) => read(ref));
   };
@@ -15,7 +16,8 @@ function tokens(): (name: string) => string {
 test("the editor's theme takes its colours from tokens.css", () => {
   const read = tokens();
   const theme = themeOf(read);
-  expect(theme.colors["editor.background"]).toBe(cssToHex(read("color-paper")));
+  expect(theme.colors["editor.background"]).toBe("#00000000"); // the well's glass is the ground of the code
+  expect(theme.colors["editorStickyScroll.background"]).toBe(cssToHex(read("color-paper")));
   expect(theme.colors["editorCursor.foreground"]).toBe(cssToHex(read("color-accent")));
   expect(theme.colors["diffEditor.insertedLineBackground"]).toBe(cssToHex(read("color-diff-add")));
   expect(theme.colors["diffEditor.insertedLineBackground"]).toMatch(/^#[0-9a-f]{6}14$/); // 8% of the ok colour

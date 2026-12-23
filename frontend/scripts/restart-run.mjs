@@ -11,7 +11,7 @@ install("1.0.0");
 for (const name of ["claude", "pi"]) {
   const program = at("bin", name);
   copyFileSync(join(root, "frontend/scripts/stand-in-harness.mjs"), `${program}.mjs`);
-  writeFileSync(program, `#!/bin/sh\nexec -a ${name} "${at("bin/node")}" --input-type=module -e 'process.argv.splice(1, 0, "${program}"); await import("${program}.mjs")' -- "$@"\n`);
+  writeFileSync(program, `#!/bin/bash\nexec -a ${name} "${at("bin/node")}" --input-type=module -e 'process.argv.splice(1, 0, "${program}"); await import("${program}.mjs")' -- "$@"\n`);
   chmodSync(program, 0o755);
 }
 mkdirSync(at("home/code/harbour"));
@@ -100,7 +100,7 @@ await run(async () => {
 
   for (const s of [cart, mole, fresh]) await comes(`${s.name} on 2.0.0`, runs(s, "2.0.0"));
   isTrue("the idle ones came back in their conversations on 2.0.0, Claude Code and pi, and the one with no conversation started new", (await screen(cart.id)).includes("2.0.0, resumed") && !(await screen(fresh.id)).includes("resumed"));
-  await until("the count in the status bar", says("5 to restart", ".statusbar"));
+  await until("the count at the foot of the left side", says("5 to restart", ".dock"));
   await comes("what holds each", async () => (await Promise.all([holds(works, "turn")(), holds(asks, "question")(), holds(draft, "draft")(), holds(task, "background")(), holds(wake, "wakeup")()])).every(Boolean));
   for (const s of [works, draft, task, wake]) isTrue(`${s.name} runs on on 1.0.0`, await runs(s, "1.0.0")());
   isTrue("the question still stands", (await screen(asks.id)).includes("In the old charts too?"));

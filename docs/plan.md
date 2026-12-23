@@ -62,10 +62,11 @@ no separate Herdr or ttt window.
 | 39 | The core on macOS | A fork in its own session, the way that Linux keeps for a machine without a user systemd (see 27). macOS has no cgroups, and the children of an app live on after it quits: measured on macOS 26 for an app that was opened as Finder opens it. Its folders are those of Linux, `~/.config/booster` and `~/.local/state/booster`, since kalfa, Claude Code and pi keep theirs in the home folder too and the documents then hold for both systems; the socket is beside the state, since the system empties the temp folder of what nothing used for three days and gives no other runtime folder. Rejected: a launchd agent (its label stays taken after the core ends, so a second start fails until a `bootout`; its property list would hold the whole environment in a file; it runs only in a login window's domain; and macOS lists it as a background item that a click forbids), and `~/Library/Application Support` (2026-12-13) |
 | 40 | The app on macOS | `make install` builds `booster.app` on the Mac that runs it, with an ad hoc signature, into `~/Applications`, and a script `booster` on the `PATH` that starts the program inside it. The app is what Spotlight opens and what macOS' notification service asks for; the script is no link, since a program started through a link does not find its app. `make check build` runs on the developer's Mac before a merge. Rejected: the free macOS runners of GitHub, which did this until 2026-12-22 and often came late or not at all; a Developer ID and a notarized download (a yearly payment, and needed only once others install booster without building it), a Homebrew formula (the same build with one more place to keep), and a universal binary (an app is built where it runs) (2026-12-13, the checks 2026-12-22) |
 | 41 | The keys on macOS | Each system has its own table in `keys.ts`, and every label, the editor's keys and the README's table follow from it or are tested against it. On macOS Cmd stands where Linux has Ctrl, with the same letter, and Ctrl goes to the program: booster takes only Ctrl+Tab and Ctrl+Shift+Tab of it, as macOS' own Terminal does. A key differs from that rule where macOS has another use for it. Cmd+Shift+3 to 6 take pictures of the screen, so the views have Cmd+Option and a digit; Option and a digit type a character on many keyboards, so the sessions have Cmd and a digit; each form of Cmd and the backquote goes to the app's next window, so Shells has Cmd+Option+0; Cmd+Q quits, so the documentation has JetBrains' Ctrl+J. Copy, paste and close are those of every Mac app. Labels are words (`Cmd+Shift+P`), the same in the window and in the docs. Rejected: the symbols of the menu bar, which the docs would have to repeat, and Option as Meta in a terminal, since it would take away the characters that Option types and Claude Code knows them (2026-12-13) |
-| 42 | Notifications on macOS | The core sends them, as on Linux (see 24): a process of the app's bundle with no window may ask for the permission, show, replace and withdraw, and it gets each click while its main thread runs a loop and the window leaves the service alone. macOS itself opens the app at a click, and the core tells the window which session to show. The service takes the ad hoc signature, and the permission held after an update with another one. It knows a program by its bundle, so a build that is not the installed app has none. Without the permission the status bar says so, and a click there opens the system's settings. booster calls the service itself: Wails' own service hides the error, gives up on the question after three minutes and cannot tell a refusal from a question that waits (2026-12-13) |
+| 42 | Notifications on macOS | The core sends them, as on Linux (see 24): a process of the app's bundle with no window may ask for the permission, show, replace and withdraw, and it gets each click while its main thread runs a loop and the window leaves the service alone. macOS itself opens the app at a click, and the core tells the window which session to show. The service takes the ad hoc signature, and the permission held after an update with another one. It knows a program by its bundle, so a build that is not the installed app has none. Without the permission a button at the foot of the left side says so, and a click on it opens the system's settings. booster calls the service itself: Wails' own service hides the error, gives up on the question after three minutes and cannot tell a refusal from a question that waits (2026-12-13) |
 | 43 | Cmd+Q on macOS | A quit is held until the page has saved, three seconds at most, while the main thread serves the page's answer, and then goes on. Wails lets an app answer only yes or no, and a no would cancel a logout (2026-12-13) |
 | 44 | A hidden window on macOS | WebKit's own switch for the timers of a hidden page, `_setHiddenPageDOMTimerThrottlingEnabled:`, is turned off when that WebKit has it. A hidden page otherwise gets one timer a second, so a terminal falls behind its program; `inactiveSchedulingPolicy` and an activity of the process change nothing. The switch is not in WebKit's headers, which only an app in Apple's store may not use. Rejected: a pump of the page's timers through `MessageChannel`, which would replace `setTimeout` for every library (2026-12-13) |
 | 45 | Supervised work | The Operator writes the code and an agent helps, for topics that they do not know yet: the scope and its parts in the session, two keys and a helper beside the code in the editor ([supervised.md](supervised.md), 2026-12-18, after a trial on a real card). Rejected: a tree of intents to read after an agent wrote the code, and a fresh agent for each question |
+| 46 | The look of the window | The island: one pane of glass, a dark well for what is read, and a black pill that says where the window is and becomes what it asks; six themes with Deep water as the standard one, a light one among them; glass on Linux too, which the window draws below its page from the desktop's picture and, on X11, the windows behind it; and motion that shows what came from where ([design.md](design.md#the-look), `design/mockup/whole-ui.html`). It ends 29's tosak theme, dark only and with magenta for the current place, the title, top and status bars, and 36's three presets, and it takes up the light theme that 36 rejected. Rejected: One line, The working model (too near the Operator's home page) and a solid window on Linux (2026-12-22) |
 
 ## 1. Platform spike
 
@@ -286,15 +287,31 @@ by itself.
 - [x] The repositories of the registry: booster offers those that its Project list does not have, to add where a checkout lies beside the other Projects and to clone where none does. Nothing is cloned, added or started without the Operator's click. One quiet line in the Agents tree and the Projects view leads to them; a clone shows how far it is, can be stopped and leaves no half folder; an offer can be put away on this machine and taken back ([the design](design.md#the-places)).
 - [ ] The Operator's check: the cards that are there now after the install, and a note, a topic and a card of Ready on two machines once kalfa's sync runs there; the faults they name are fixed within this step.
 
+## 11. The island
+
+**Done when:** every place of the window has the look of
+[design.md](design.md#the-look) in each of the six themes, on Linux and on the
+Mac, with the motion of its mockup; the launcher has the new icon; and the
+Operator says the part is done.
+
+Each step goes through the whole window for one thing, and booster can be
+installed after each. `make demo` shows a step before that, with stand-in agents.
+
+- [x] The window: glass with round corners on Linux, the well, the island at rest, the views' buttons on the glass in place of the bars, and the six themes. Seen by changing the theme and dragging the window (2026-12-23, PR #116).
+- [ ] The Mac: the system's glass behind the page with the window's three buttons on it. First the proof that the page can be seen through there. Seen on the Operator's Mac.
+- [ ] The island opens: a question with its answer, the search, a note, a new session, and a word when work is done. Seen when an agent asks.
+- [ ] The Agents tree and Activity as in the mockup: marks, the plate that glides, and the light along the branch. Seen when a worker starts and ends.
+- [ ] The map: the tree unfolds into every Agent with its sessions and threads, and folds again. Seen with one key.
+- [ ] The Board, the Overview, Settings, the dialogs and the code room in the new look, light in Frost. Seen place by place.
+- [ ] The icon in the launcher and in the app, the opening, and the end of what only the old look used. Seen at a start.
+
 ## Later parts
 
 Each is shaped when it comes, with its own Done when line: Actions with the
 first default Action ("Generate run configuration"), agentic config, usage
 analytics from kalfa's meter with optional Langfuse export, the classic IDE
 services (debugger, run configurations), the File system view that Part 5's
-mockup draws, a graph of the Agents and their threads on the Overview, pull
-requests in the Activity feed, the plugin API (see 34), version
-control beyond the review, MCP servers, a flow that makes a new Project,
-branding, and Windows. kalfa's booster Module, which reaches
-booster's sessions as the herdr Module reaches Herdr's, is a Plan in the
-kalfa repository (see 35).
+mockup draws, pull requests in the Activity feed, the plugin API (see 34),
+version control beyond the review, MCP servers, a flow that makes a new Project,
+and Windows. kalfa's booster Module, which reaches booster's sessions as the
+herdr Module reaches Herdr's, is a Plan in the kalfa repository (see 35).

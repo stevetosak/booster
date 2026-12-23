@@ -1,6 +1,5 @@
 /* The Project rail: the Overview first, then each Project in the Operator's own order with one mark, Folders last. */
 .rail + .rail { margin-top: var(--space-2xs); padding-top: var(--space-2xs); border-top: var(--rule-hair) solid var(--color-rule); }
-.rail .row[aria-current="true"] { box-shadow: inset 2px 0 0 var(--color-accent); }
 .rail .row .end.cards { display: inline-flex; align-items: center; gap: var(--space-3xs); }
 .rail .row .end.cards svg { width: 13px; height: 13px; }
 .rail .row .name.broken { color: var(--color-stop); }

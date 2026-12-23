@@ -1,0 +1,38 @@
+@import "fonts.css";
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body { font-size: 13px; line-height: 1.45; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; user-select: none; -webkit-user-select: none; cursor: default; }
+button, input, textarea { font: inherit; color: inherit; }
+code, pre, kbd { font: inherit; }
+.term, .diff, .shells { font-variant-ligatures: none; }
+button { border: 0; padding: 0; background: none; text-align: left; cursor: default; }
+h1, h2, h3, p, ul, ol { margin: 0; padding: 0; font: inherit; list-style: none; }
+svg { display: block; overflow: visible; }
+.ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.num { font-variant-numeric: tabular-nums; }
+.push { flex: 1; }
+[hidden] { display: none !important; }
+
+#desk { position: fixed; inset: 0 0 46px; padding: 14px 16px 6px; }
+.small #desk { inset: 0; padding: 0; }
+#win { position: relative; height: 100%; overflow: hidden; isolation: isolate; }
+
+.lights { display: flex; gap: 8px; }
+.lights i { width: 12px; height: 12px; border-radius: 50%; }
+.lights i:nth-child(1) { background: #ff5f57; }
+.lights i:nth-child(2) { background: #febc2e; }
+.lights i:nth-child(3) { background: #28c840; }
+
+.strip { position: fixed; inset: auto 0 0; height: 46px; display: flex; align-items: center; gap: 6px; padding: 0 16px; font: 500 12px/1 "Inter Variable", system-ui, sans-serif; color: var(--strip-ink, #a9adb6); white-space: nowrap; }
+.small .strip { display: none; }
+.strip button, .strip a { display: inline-flex; align-items: center; height: 28px; padding: 0 11px; border-radius: 8px; color: inherit; text-decoration: none; background: var(--strip-key, rgb(255 255 255 / 0.07)); transition: background-color 140ms, color 140ms; cursor: default; }
+.strip button:hover, .strip a:hover { background: var(--strip-hover, rgb(255 255 255 / 0.14)); color: var(--strip-strong, #fff); }
+.strip button:active { transform: translateY(1px); }
+.strip [aria-current="page"], .strip [aria-pressed="true"] { background: var(--strip-on, #fff); color: var(--strip-on-ink, #14161a); }
+.strip .says { margin-right: 6px; }
+.strip :focus-visible { outline: 2px solid var(--strip-strong, #fff); outline-offset: 2px; }
+
+@media (max-width: 1640px) { .strip .says { display: none; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

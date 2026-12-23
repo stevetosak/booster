@@ -1,6 +1,10 @@
-import { Browser, Clipboard, Events } from "@wailsio/runtime";
+import { Browser, Clipboard, Events, Window } from "@wailsio/runtime";
 import type { Address } from "./core";
+import type { FrameState } from "./frame";
+import { newest } from "./newest";
 import { shellKeys, type ShellKey } from "./shellKeys";
+import type { GlassTone } from "./theme/apply";
+import { cssHex } from "./theme/colors";
 
 /** What the page needs from the shell it runs in. */
 export interface Platform {
@@ -19,6 +23,18 @@ export interface Platform {
   onMenu(run: (command: MenuCommand) => void): () => void;
   /** Runs save before the window closes; the window waits for its end, a few seconds at most. */
   onClosing(save: () => Promise<void>): () => void;
+  /** Hands on the window's frame as it is now, and then each change of it. */
+  onFrame(take: (state: FrameState) => void): () => void;
+  /** Tells the window the tone of its glass. */
+  tone(tone: GlassTone): void;
+  /** Says that the page has drawn itself; the window shows from then on. */
+  drawn(): void;
+  minimize(): void;
+  toggleMaximize(): void;
+  /** Closes the window, once the page has saved. */
+  close(): void;
+  /** Opens the window manager's menu for the window, at the pointer. */
+  windowMenu(): void;
 }
 
 export type MenuCommand = "settings";
@@ -30,6 +46,16 @@ export const menuEvent = "booster:menu";
 /** The window asks for the saves before it closes, and the page answers when they end (internal/window). */
 export const closingEvent = "booster:closing";
 export const savedEvent = "booster:saved";
+/** A change of the window's frame, the tone of its glass, the page's first drawing, and the wish for the window manager's menu (internal/window). */
+export const frameEvent = "booster:frame";
+export const toneEvent = "booster:tone";
+export const drawnEvent = "booster:drawn";
+export const windowMenuEvent = "booster:window-menu";
+
+const sendTone = newest(({ light, tint, through }: GlassTone) => Events.Emit(toneEvent, { light, tint: cssHex(tint, "#00000000"), through }));
+
+/** A browser has no window that answers what the page says and asks by itself. */
+const noWindow = () => {};
 
 /** The Wails window. */
 export const wails: Platform = {
@@ -57,4 +83,18 @@ export const wails: Platform = {
       if (ev.data === "settings") run(ev.data);
     }),
   onClosing: (save) => Events.On(closingEvent, () => void save().finally(() => void Events.Emit(savedEvent))),
+  onFrame: (take) => {
+    const stop = Events.On(frameEvent, (ev) => take(ev.data as FrameState));
+    fetch("/frame.json", { cache: "no-store" })
+      .then((res) => res.json() as Promise<FrameState>)
+      .then(take)
+      .catch(noWindow);
+    return stop;
+  },
+  tone: (tone) => void sendTone(tone).catch(noWindow),
+  drawn: () => void Events.Emit(drawnEvent).catch(noWindow),
+  minimize: () => void Window.Minimise(),
+  toggleMaximize: () => void Window.ToggleMaximise(),
+  close: () => void Window.Close(),
+  windowMenu: () => void Events.Emit(windowMenuEvent),
 };

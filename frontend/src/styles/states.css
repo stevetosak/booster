@@ -36,4 +36,4 @@
 .fault.line { flex: 1; flex-direction: row; max-width: none; margin: 0; padding: 0 var(--space-xs); overflow: hidden; text-align: left; color: var(--color-ink-2); }
 .fault.line > svg.lucide { width: 16px; height: 16px; }
 .fault.line > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.statusbar .fault.line .btn.sm { height: 22px; }
+.window-strip > .fault.line { grid-column: 1 / -1; color: var(--color-ink); }

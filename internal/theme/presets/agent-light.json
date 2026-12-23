@@ -1,0 +1,10 @@
+{
+  "name": "Agent light",
+  "from": "smoke",
+  "agent": {
+    "tint": "oklch(0.255 0.078 0 / 0.5)",
+    "light-a": "oklch(0.64 0.16 0 / 0.2)",
+    "light-b": "oklch(0.52 0.16 38 / 0.22)",
+    "accent": "oklch(0.89 0.08 0)"
+  }
+}

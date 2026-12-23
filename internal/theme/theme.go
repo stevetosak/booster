@@ -1,8 +1,8 @@
 // Package theme keeps booster's themes: the presets that ship with it and
 // the Operator's own, one JSON file each in a folder that it watches. A theme
-// names only the colours it changes; "from" names the theme it changes, and
-// tosak-dark is the end of every chain. A window gets each theme with every
-// colour resolved.
+// has the colours of two grounds, the well and the glass round it. It names
+// only what it changes; "from" names the theme it changes, and Base is the end
+// of every chain. A window gets each theme with every colour resolved.
 package theme
 
 import (
@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -27,7 +28,7 @@ import (
 
 // Base is the theme every chain ends at, and the one in use when the
 // settings name none or one that has a fault.
-const Base = "tosak-dark"
+const Base = "deep-water"
 
 var (
 	// ErrInvalid means a request for a theme that cannot be made.
@@ -45,7 +46,11 @@ var checker = schema.MustCompile("theme.schema.json", schemaJSON)
 var presetFiles embed.FS
 
 // presetOrder is the order of the presets in Settings.
-var presetOrder = []string{"tosak-dark", "tosak-dusk", "tosak-contrast"}
+var presetOrder = []string{Base, "agent-light", "smoke", "plum", "ember", "frost"}
+
+// ended are the presets that booster had before these. An own theme that
+// changes one of them changes Base now.
+var ended = []string{"tosak-dark", "tosak-dusk", "tosak-contrast"}
 
 // presets are the files that ship, by their id.
 var presets = func() map[string]file {
@@ -64,20 +69,27 @@ var presets = func() map[string]file {
 	return out
 }()
 
+// wellStrength is how much of paper-deep the well has, in %, when a theme does
+// not name its well.
+const wellStrength = 54
+
 // terminalRoles are the roles that the terminal's colours follow when a
 // theme does not name them.
 var terminalRoles = map[string]string{
 	"black": "paper-3", "red": "stop", "green": "ok", "yellow": "waiting",
-	"blue": "git-modified", "magenta": "accent", "cyan": "working", "white": "ink-2",
+	"blue": "git-modified", "magenta": "unsaved", "cyan": "working", "white": "ink-2",
 	"brightBlack": "faint", "brightRed": "stop", "brightGreen": "ok", "brightYellow": "waiting",
-	"brightBlue": "git-modified", "brightMagenta": "focus", "brightCyan": "working", "brightWhite": "ink",
+	"brightBlue": "git-modified", "brightMagenta": "unsaved", "brightCyan": "working", "brightWhite": "ink",
 }
 
 // file is a theme as its file has it.
 type file struct {
 	Name     string            `json:"name"`
 	From     string            `json:"from,omitempty"`
+	Ground   string            `json:"ground,omitempty"`
 	Colors   map[string]string `json:"colors,omitempty"`
+	Glass    map[string]string `json:"glass,omitempty"`
+	Agent    map[string]string `json:"agent,omitempty"`
 	Terminal map[string]string `json:"terminal,omitempty"`
 	Syntax   map[string]string `json:"syntax,omitempty"`
 }
@@ -99,10 +111,18 @@ func readFile(b []byte) (file, error) {
 
 // Theme is a theme with every colour resolved.
 type Theme struct {
-	ID       string            `json:"id"`
-	Name     string            `json:"name"`
-	Own      bool              `json:"own"` // a file of the Operator's, not a preset
-	Colors   map[string]string `json:"colors"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Own  bool   `json:"own"` // a file of the Operator's, not a preset
+	// Ground is how bright the desktop behind the glass is held: "dark" or "light".
+	Ground string `json:"ground"`
+	// Colors are the well's, the popups' and the island's.
+	Colors map[string]string `json:"colors"`
+	// Glass are the colours of what lies on the glass.
+	Glass map[string]string `json:"glass"`
+	// Agent is what of Glass changes while an Agent is on the screen, before
+	// its hue is turned by the Agent's; most themes have none.
+	Agent    map[string]string `json:"agent,omitempty"`
 	Terminal map[string]string `json:"terminal"`
 	Syntax   map[string]string `json:"syntax"`
 }
@@ -197,9 +217,10 @@ func (s *Store) Make(from, name string) (string, error) {
 		Name     string            `json:"name"`
 		From     string            `json:"from"`
 		Colors   map[string]string `json:"colors"`
+		Glass    map[string]string `json:"glass"`
 		Terminal map[string]string `json:"terminal"`
 		Syntax   map[string]string `json:"syntax"`
-	}{name, from, map[string]string{}, map[string]string{}, map[string]string{}}
+	}{name, from, map[string]string{}, map[string]string{}, map[string]string{}, map[string]string{}}
 	b, err := json.MarshalIndent(made, "", "  ")
 	if err != nil {
 		return "", err
@@ -327,6 +348,9 @@ func resolve(id string, own map[string]file) (Theme, error) {
 		}
 		seen[at] = true
 		f, ok := own[at]
+		if !ok && slices.Contains(ended, at) {
+			at = Base
+		}
 		if !ok {
 			f, ok = presets[at]
 		}
@@ -343,11 +367,19 @@ func resolve(id string, own map[string]file) (Theme, error) {
 		}
 	}
 	_, preset := presets[id]
-	t := Theme{ID: id, Name: chain[0].Name, Own: !preset, Colors: map[string]string{}, Terminal: map[string]string{}, Syntax: map[string]string{}}
-	for i := len(chain) - 1; i >= 0; i-- { // the base first, the theme itself last
-		copyInto(t.Colors, chain[i].Colors)
-		copyInto(t.Terminal, chain[i].Terminal)
-		copyInto(t.Syntax, chain[i].Syntax)
+	t := Theme{ID: id, Name: chain[0].Name, Own: !preset, Colors: map[string]string{}, Glass: map[string]string{}, Agent: map[string]string{}, Terminal: map[string]string{}, Syntax: map[string]string{}}
+	for _, f := range slices.Backward(chain) { // the base first, the theme itself last
+		if f.Ground != "" {
+			t.Ground = f.Ground
+		}
+		maps.Copy(t.Colors, f.Colors)
+		maps.Copy(t.Glass, f.Glass)
+		maps.Copy(t.Agent, f.Agent)
+		maps.Copy(t.Terminal, f.Terminal)
+		maps.Copy(t.Syntax, f.Syntax)
+	}
+	if t.Glass["well"] == "" {
+		t.Glass["well"] = fmt.Sprintf("color-mix(in oklab, %s %d%%, transparent)", t.Colors["paper-deep"], wellStrength)
 	}
 	for name, role := range terminalRoles {
 		if _, ok := t.Terminal[name]; !ok {
@@ -355,10 +387,4 @@ func resolve(id string, own map[string]file) (Theme, error) {
 		}
 	}
 	return t, nil
-}
-
-func copyInto(dst, src map[string]string) {
-	for k, v := range src {
-		dst[k] = v
-	}
 }

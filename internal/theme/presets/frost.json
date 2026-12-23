@@ -1,0 +1,52 @@
+{
+  "name": "Frost",
+  "ground": "light",
+  "colors": {
+    "paper-deep": "oklch(0.185 0.012 250)",
+    "paper": "oklch(0.2 0.012 250)",
+    "paper-2": "oklch(0.255 0.016 250)",
+    "paper-3": "oklch(0.31 0.018 250)",
+    "paper-4": "oklch(0.365 0.02 250)",
+    "ink": "oklch(0.97 0.006 250)",
+    "ink-2": "oklch(0.87 0.01 250)",
+    "muted": "oklch(0.75 0.012 250)",
+    "faint": "oklch(0.69 0.012 250)",
+    "rule": "oklch(0.35 0.016 250)",
+    "rule-strong": "oklch(0.45 0.018 250)",
+    "edge": "oklch(0.57 0.018 250)",
+    "accent": "oklch(0.8 0.11 250)",
+    "accent-ink": "oklch(0.18 0.03 250)",
+    "focus": "oklch(0.8 0.11 250)",
+    "idle": "oklch(0.62 0.012 250)"
+  },
+  "glass": {
+    "tint": "oklch(0.965 0.008 245 / 0.28)",
+    "light-a": "oklch(1 0 0 / 0.4)",
+    "light-b": "oklch(0.9 0.05 250 / 0.25)",
+    "ink": "rgb(14 20 30 / 0.95)",
+    "ink-2": "rgb(14 20 30 / 0.82)",
+    "muted": "rgb(14 20 30 / 0.72)",
+    "faint": "rgb(14 20 30 / 0.64)",
+    "hover": "rgb(16 24 36 / 0.06)",
+    "on": "rgb(255 255 255 / 0.72)",
+    "line": "rgb(16 24 36 / 0.24)",
+    "edge": "rgb(16 24 36 / 0.55)",
+    "card": "rgb(255 255 255 / 0.66)",
+    "sink": "rgb(255 255 255 / 0.5)",
+    "well": "oklch(0.185 0.012 250 / 0.88)",
+    "accent": "oklch(0.455 0.2 258)",
+    "accent-ink": "oklch(1 0 0)",
+    "working": "oklch(0.53 0.13 240)",
+    "waiting": "oklch(0.78 0.15 72)",
+    "waiting-text": "oklch(0.44 0.11 58)",
+    "waiting-ink": "oklch(0.2 0.04 70)",
+    "idle": "rgb(16 24 36 / 0.55)",
+    "ok": "oklch(0.435 0.11 155)",
+    "stop": "oklch(0.47 0.17 28)",
+    "git-modified": "oklch(0.45 0.13 250)",
+    "git-untracked": "oklch(0.46 0.12 48)"
+  },
+  "syntax": {
+    "comment": "oklch(0.675 0.014 250)"
+  }
+}

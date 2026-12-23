@@ -1,9 +1,9 @@
-/* The page's ground: the tosak theme's tokens on the elements, for a desktop window. */
+/* The page's ground: the tokens on the elements, for a desktop window. */
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; overflow: clip; }
-html { scrollbar-color: var(--color-muted) var(--color-paper); }
+html { scrollbar-color: var(--color-rule-strong) transparent; }
 body {
-  background: var(--color-paper-deep); color: var(--color-ink);
+  color: var(--color-ink);
   font-family: var(--font-body); font-size: var(--text-sm); line-height: 1.45;
   -webkit-font-smoothing: antialiased; caret-color: var(--color-accent); user-select: none;
 }
@@ -30,6 +30,8 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 1.75; flex: none; }
 .state { flex: none; width: 8px; height: 8px; border-radius: 50%; }
 .state.working { background: var(--color-working); animation: breathe 1.6s steps(2) infinite; }
 .state.background { background: none; box-shadow: inset 0 0 0 2px var(--color-working); } /* a shell's ring in the colour of work, and still: it can run for days */
+/* Amber that is bright enough to mean waiting is too pale for a light glass, so its mark has a dark ring there. */
+:root[data-ground="light"] .on-glass .state.waiting { box-shadow: 0 0 0 1.5px var(--color-waiting-text); }
 .state.waiting { width: 10px; height: 10px; background: var(--color-waiting); box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-waiting) 30%, transparent); }
 .state.idle, .state.starting { background: var(--color-idle); }
 .state.none { background: none; }

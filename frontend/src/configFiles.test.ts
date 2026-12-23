@@ -53,9 +53,9 @@ test("the editor's names of the files are no checkout's, and the schemas match t
   expect(themePath("mine.json")).toBe("themes/mine.json");
   expect(modelPath(settingsFile)).toBe("/booster.settings.json");
   expect(modelPath(themePath("mine"))).toBe("/themes/mine.booster-theme.json");
-  const [settings, theme] = configSchemas(["tosak-dark", "mine"]);
+  const [settings, theme] = configSchemas(["deep-water", "mine"]);
   expect(settings.fileMatch).toEqual(["booster.settings.json"]);
-  expect(settings.schema).toMatchObject({ properties: { theme: { title: "Theme", examples: ["tosak-dark", "mine"] }, layout: {} } });
+  expect(settings.schema).toMatchObject({ properties: { theme: { title: "Theme", examples: ["deep-water", "mine"] }, layout: {} } });
   expect(theme.fileMatch).toEqual(["*.booster-theme.json"]);
-  expect(theme.schema).toMatchObject({ properties: { from: { examples: ["tosak-dark", "mine"] }, name: {} } });
+  expect(theme.schema).toMatchObject({ properties: { from: { examples: ["deep-water", "mine"] }, name: {} } });
 });

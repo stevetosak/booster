@@ -3,9 +3,9 @@
  * its colour here (internal/project/marks.go), and a Project keeps it: a
  * colour may change its value, never its place. They are no roles of a theme,
  * so a mark looks the same in every theme. Each ground is darker than any
- * state's colour, with a hue at least 25° from those of working, waiting, the
- * current place and the focus in booster's themes; the letters stand at 4.5:1
- * or more on it.
+ * state's colour, with a hue at least 25° from those of working and waiting in
+ * booster's themes; the letters stand at 4.5:1 or more on it. A theme can give
+ * the glass the hue of the Agent's mark (theme/apply.ts).
  */
 
 import type { Mark, Project } from "./core";

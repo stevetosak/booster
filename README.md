@@ -23,6 +23,7 @@ rest works.
 make            # bin/booster, the dev instance: the page built and embedded, the GTK3 window
 make install    # ~/.local/bin/booster, the main instance: the daily booster, with its desktop entry (on macOS also an app)
 make check      # gofmt, go vet, the race tests and the page's tests (Vitest)
+make demo       # the window with stand-in agents at invented work, beside the daily booster; it all ends when the window closes
 ```
 
 One binary has every role. `booster` opens the window and starts the core
@@ -97,6 +98,27 @@ bin/booster card list               # the Operator's notes as cards, for agents:
 bin/booster overview                # every Project's Tasks, Plans and deferred items, and the kalfa Agents; -refresh, -json; `booster board`, its name from before, does the same
 ```
 
+The window is a pane of glass with a sheet of smoked glass, the well, in it: what
+leads somewhere lies on the glass, and what is read lies in the well. The island, the
+black pill at the top, names the place and the session on the screen, with its
+state; its tip has the branch, the folder and how many agents work, and a click
+on it changes the Project. The amber bead beside it counts the agents that wait,
+and a click on it goes to the next one. At the top right are the buttons of the
+views at the right, then the search, a new note, a new session and Settings; the
+buttons of the other views are at the foot of the left side. A drag of a view's
+button moves the view to another slot, and a right click has the slots in a menu.
+
+On Linux the page draws the frame of the window. A drag of the strip at the top
+moves it, a double click and a right click there do what the desktop has for a
+title bar, and the buttons at its end are those that GNOME's settings name. The
+glass shows GNOME's desktop picture and, on X11, the windows behind booster's,
+blurred until no line of text in them can be read; the picture of them stays in memory. A
+window that fills its screen shows the desktop picture alone. So does one on
+Wayland, which tells no window its place, and there it stands still. The ground is
+plain on another desktop, on a computer whose only graphics card is NVIDIA's, and
+on macOS until its own glass is built. A screen that draws no window with
+see-through parts keeps the system's frame.
+
 The window opens on the Board (Ctrl+Shift+B), the Operator's notes as cards from
 Inbox to Done ([below](#the-board)). On a machine with no Projects it opens on
 [the setup](#the-setup) instead.
@@ -150,8 +172,9 @@ context, and its subagents. pi reports only its state and the files it writes.
 Ctrl+Shift+1 gives the tree the keys (Up, Down, Home and End move, Left and
 Right fold and open a group, Right again goes to the buttons at its end, Enter opens,
 Delete takes a finished row away, P shows or hides the recent
-[past sessions](#past-sessions), Esc goes back) and, pressed there, folds it. The status bar shows how much of the Claude account's 5-hour and 7-day
-limits is used, and each one's reset in its tip.
+[past sessions](#past-sessions), Esc goes back) and, pressed there, folds it. Two rings at the foot of the left side show how
+much of the Claude account's 5-hour limit (the outer one) and 7-day limit is used; their tip
+has the numbers and the resets.
 
 New Agent (the + in the view's header, or Search Everywhere) makes an Agent from a new
 folder or from one that is there. It asks for the folder, the name and what the Agent is
@@ -167,7 +190,7 @@ history holds a file that can be a secret by its name. Without it, the Agent is 
 machine only. From GitHub, in the same dialog, clones a repository that is there and
 makes its Agent; its commit of kalfa's setup is not pushed.
 
-The Projects view, the next button on the stripe, is the rail of Projects, and
+The Projects view, the button after the tree's, is the rail of Projects, and
 the place to put them in order. It lists the Board and the Overview, as the
 tree does, then the Projects in the Operator's own order, each with the
 strongest state of its agents (waiting, working, working in the background,
@@ -184,14 +207,12 @@ Project opens with New session.
 
 A repository that kalfa's Agent registry names and that no Project has is
 [offered](#repositories-that-are-not-here) at the foot of both views. Folders holds the sessions in a folder outside
-every Project, for work that belongs to no code base. The top bar names the
-place and its branch, and counts the agents that wait; the status bar counts
-the working and waiting ones and says when the core is lost, while a banner
-counts down to the next try to reach it.
+every Project, for work that belongs to no code base. When the core is lost, the
+island says so, while a banner counts down to the next try to reach it.
 
 The agents' room is the selected Agent's main session, with the Activity view
 (Ctrl+Shift+4) at its right. Another session, opened from the tree or the feed,
-takes its place under a bar that names it and leads back; when that session
+takes its place, and the bar over it, which says where a session runs, leads back; when that session
 ends, the main session returns. Activity lists what the Agent's sessions did,
 the newest first: the starts, the closed Sections and Tasks, and the moves of
 its request threads, each with its time. What waits for the Operator stands on
@@ -214,7 +235,7 @@ opens the shell. With the keys in a shell, copy, paste, search, rename and
 close are that shell's, and the code room's own keys go to its program.
 
 A Project has two rooms, one key apart (Ctrl+Shift+Space, or the switch in the
-top bar): the agents' room with its sessions, and the code room with the files
+island): the agents' room with its sessions, and the code room with the files
 of a checkout, at first the one of the session last chosen in the agents' room,
 else the main checkout. The button before the file tabs names that checkout and
 lists every checkout of the Agent's repository: the one picked there gives
@@ -258,7 +279,7 @@ session, at first the one on the screen, and a click on the name picks another
 that wrote there. Without the mouse, Search Everywhere has both as actions:
 Written order, and Number another session's writes.
 
-Search Everywhere (Shift twice, or Search in the top bar) finds the Projects, the
+Search Everywhere (Shift twice, or the magnifier at the top right) finds the Projects, the
 sessions, the cards of the Board and of its archive, the settings (Enter flips a
 switch there) and the window's commands by name, and in a Project also the files
 of the checkout on the screen; Tab narrows it to one group at a time. It matches
@@ -279,18 +300,23 @@ another checkout opens with that checkout in the code room. The core keeps the
 recent list in `$XDG_STATE_HOME/booster/recent.json`: the last 30 sessions, 50
 files and 20 folders.
 
-Settings (Ctrl+, or the gear in the top bar) lists each setting with what it
+Settings (Ctrl+, or the gear at the top right) lists each setting with what it
 does and its control, and writes it at once to
 `~/.config/booster/settings.json`, which names only the settings that were
 set. A hand edit of that file shows in the window at once, too; a faulty
 one changes nothing, and the window names its place. Open the file edits it in
-Settings, with completion and checks from its schema. Three themes ship (tosak
-Dark, Dusk and Contrast), each for the window, the editor and the terminals.
+Settings, with completion and checks from its schema. Six themes ship,
+each for the window, the editor and the terminals: Deep water, which is on at
+first; Agent light, whose glass has the colour of the Agent on the screen; Smoke;
+Plum; Ember; and Frost, which has light glass. The slider Transparency below them
+sets how much of what lies behind the window shows through it, in every theme: at 0
+the window is solid, 50 is the standard, and above that the glass gets clearer and
+sharper.
 Make a theme writes a file in `~/.config/booster/themes` that starts from the
 theme in use and names only the colours that differ; each save of it shows at
 once.
 
-New session (Ctrl+Shift+T, or its button in the top bar) opens a menu at the
+New session (Ctrl+Shift+T, or the + at the top right) opens a menu at the
 top of the window: the checkouts of the Agent's repository as chips, the one
 on the screen first (Left and Right, or Tab, pick one), then what runs, each
 with how many of its sessions run there. 1 and 2 start Claude Code or pi at
@@ -444,8 +470,8 @@ The dialog first names the versions and gives each session a row: first those th
 something holds, with what they wait for, then those that restart at once. A
 session restarts once nothing in it would be lost: its turn has ended, it asks
 nothing, no text stands unsent in its input, no menu is open, no background task
-runs and it planned no wakeup of its own. The others wait, and the status bar
-counts them; a click there says what holds each, and can restart them now or leave
+runs and it planned no wakeup of its own. The others wait, and a button at the
+foot of the left side counts them; a click on it says what holds each, and can restart them now or leave
 them as they are. "Restart all now" and `-now` do not wait: a turn is cut off where
 it is and does not go on by itself, background tasks and planned wakeups end, and
 unsent text is lost. Prompts that wait for delivery are kept in both cases and go
@@ -522,8 +548,8 @@ What differs from Linux:
   that takes the mouse itself, as Claude Code does, and Cmd and a click open a
   link.
 - macOS asks once whether booster may show notifications, at the first start of
-  the core. Until the answer, and after a no, the status bar says "No
-  notifications", and a click there opens the settings that change it. They come
+  the core. Until the answer, and after a no, a crossed-out bell stands
+  at the foot of the left side, and a click on it opens the settings that change it. They come
   from the installed app only, not from a `make build`. The permission stays
   after an update.
 - Cmd+Q, Quit in the Dock and a logout save the files with edits, as closing the
@@ -1212,10 +1238,13 @@ no Agent, `GET /api/past/<id>` one of them with how its Task was closed, and `GE
 | `internal/jsonfile` | Small JSON files, written whole |
 | `internal/oneline` | One printable line of a text from outside |
 | `internal/settings` | The settings file: its schema, which Settings draws, a change of one key, and the hand edits |
-| `internal/theme` | The themes: the three that ship and the files of the themes folder, each colour resolved |
+| `internal/theme` | The themes: the six that ship and the files of the themes folder, each colour resolved |
+| `internal/behind` | The windows below booster's on an X11 desktop, as one small picture; it speaks X's own protocol through `jezek/xgb` |
+| `internal/glass` | The desktop's picture and the windows on it as glass: blurred, in the tone of a theme, whose words can be read on it over anything |
+| `internal/oklab` | Colours in OKLab, for the glass and the check of the themes' contrast |
 | `internal/session` | `session.Backend`, what the core needs from a session host |
 | `internal/session/ptyhost` | The PTY session host: each program on its own PTY, its output fed to an emulator (`charmbracelet/x/vt`) so a window that attaches later gets the screen; the saved session list, the resume after a core restart, the restart of every agent's session on a new harness and the main sessions that are to start again; the prompts that wait for an agent's next turn |
-| `internal/window` | The Wails window, one per instance; its page talks to the core directly |
+| `internal/window` | The Wails window, one per instance, and its frame on Linux: where it stands and what the desktop shows; its page talks to the core directly |
 | `internal/webviewgpu` | Draws the webview on the integrated GPU of a hybrid laptop |
 | `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `model.ts`, `ui.ts`, `keys.ts`, `railOrder.ts`, `cards.ts`, `board.ts`, `joined.ts`, `share.ts`, `cardCommands.ts`, `overview.ts`, `tree.ts`, `restart.ts`, `shells.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
 | `packaging` | What the Makefile does on each system (`Linux.mk`, `Darwin.mk`), the desktop entry and the icon, and the macOS app with its check |

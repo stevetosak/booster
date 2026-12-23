@@ -1,0 +1,281 @@
+package theme
+
+import (
+	"image/color"
+	"math"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/stevetosak/booster/internal/glass"
+	"github.com/stevetosak/booster/internal/oklab"
+)
+
+// paint is a colour as the page mixes it: sRGB, each part from 0 to 1, and its alpha.
+type paint struct {
+	rgb   [3]float64
+	alpha float64
+}
+
+var (
+	oklchForm = regexp.MustCompile(`^oklch\(([\d.]+) ([\d.]+) ([\d.]+)(?: / ([\d.]+))?\)$`)
+	rgbForm   = regexp.MustCompile(`^rgb\((\d+) (\d+) (\d+) / ([\d.]+)\)$`)
+)
+
+// read takes a colour of a preset, with turn degrees added to its hue.
+func read(t *testing.T, css string, turn float64) paint {
+	t.Helper()
+	num := func(s string) float64 {
+		if s == "" {
+			return 1
+		}
+		v, err := strconv.ParseFloat(s, 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	if m := oklchForm.FindStringSubmatch(css); m != nil {
+		p := paint{alpha: num(m[4])}
+		for i, v := range oklab.Polar(num(m[1]), num(m[2]), num(m[3])+turn).RGB() {
+			p.rgb[i] = oklab.Encoded(v)
+		}
+		return p
+	}
+	if m := rgbForm.FindStringSubmatch(css); m != nil {
+		return paint{rgb: [3]float64{num(m[1]) / 255, num(m[2]) / 255, num(m[3]) / 255}, alpha: num(m[4])}
+	}
+	t.Fatalf("%q is in no form that this test reads", css)
+	return paint{}
+}
+
+// over puts p on an opaque ground.
+func (p paint) over(ground [3]float64) (out [3]float64) {
+	for i := range out {
+		out[i] = p.rgb[i]*p.alpha + ground[i]*(1-p.alpha)
+	}
+	return out
+}
+
+func luminance(c [3]float64) float64 {
+	return 0.2126*oklab.Linear(c[0]) + 0.7152*oklab.Linear(c[1]) + 0.0722*oklab.Linear(c[2])
+}
+
+// contrast is WCAG's ratio of two opaque colours.
+func contrast(a, b [3]float64) float64 {
+	x, y := luminance(a), luminance(b)
+	return (math.Max(x, y) + 0.05) / (math.Min(x, y) + 0.05)
+}
+
+// shares are how much of what lies behind may show through the window, and the
+// least contrast that a word has then over any desktop, also on a lit row or a
+// card. More than the standard is the Operator's choice, and the setting says
+// what it costs; the clearest glass still leaves a word what WCAG asks of a
+// large one.
+var shares = []struct{ through, word, lit float64 }{
+	{0, 4.5, 4}, {glass.Standard / 2, 4.5, 4}, {glass.Standard, 4.5, 4}, {1, 3, 0},
+}
+
+// grounds are what can lie behind a word on the glass of a theme: every kind
+// of light behind it in the theme's tone, with each light of the theme at its
+// brightest and away, and under the grain, whose mean is a grey of 1.6 %.
+func grounds(t *testing.T, th Theme, turn, through float64) [][3]float64 {
+	t.Helper()
+	of := func(role string) paint {
+		if css, ok := th.Agent[role]; ok {
+			return read(t, css, turn)
+		}
+		return read(t, th.Glass[role], 0)
+	}
+	tint := of("tint")
+	part := func(v float64) uint8 { return uint8(math.Round(255 * v)) }
+	tone := glass.NewTone(th.Ground == "light", color.NRGBA{part(tint.rgb[0]), part(tint.rgb[1]), part(tint.rgb[2]), part(tint.alpha)}, through)
+	grain := paint{rgb: [3]float64{0.5, 0.5, 0.5}, alpha: 0.016}
+	var out [][3]float64
+	for i := range 27 {
+		part := func(n int) uint8 { return []uint8{0, 128, 255}[n%3] }
+		c := tone.Of(color.RGBA{part(i), part(i / 3), part(i / 9), 255})
+		held := [3]float64{float64(c.R) / 255, float64(c.G) / 255, float64(c.B) / 255}
+		for _, ground := range [][3]float64{held, of("light-a").over(held), of("light-b").over(held)} {
+			out = append(out, grain.over(ground))
+		}
+	}
+	return out
+}
+
+// What the page writes on the glass, and what it marks there.
+var (
+	glassWords = []string{"ink", "ink-2", "muted", "faint", "accent", "waiting-text", "ok", "stop", "git-modified", "git-untracked"}
+	glassMarks = []string{"working", "waiting", "idle", "edge"}
+)
+
+// onTheGlass is the least contrast of each word and mark on the glass of a
+// theme, over any desktop and for each Agent's colour. A word has it on the
+// row under the pointer and on the chosen one too.
+func onTheGlass(t *testing.T, th Theme, through float64) map[string]float64 {
+	t.Helper()
+	turns := []float64{0}
+	if len(th.Agent) > 0 {
+		for h := 15.0; h < 360; h += 15 {
+			turns = append(turns, h)
+		}
+	}
+	least := map[string]float64{}
+	for _, turn := range turns {
+		for _, ground := range grounds(t, th, turn, through) {
+			note := func(role, on string, behind [3]float64) {
+				p := read(t, th.Glass[role], 0)
+				if css, ok := th.Agent[role]; ok {
+					p = read(t, css, turn)
+				}
+				key := role + on
+				if v, seen := least[key]; !seen || contrast(p.over(behind), behind) < v {
+					least[key] = contrast(p.over(behind), behind)
+				}
+			}
+			for _, role := range glassWords {
+				note(role, "", ground)
+				note(role, " under the pointer", read(t, th.Glass["hover"], 0).over(ground))
+				if role != "faint" { // on a chosen row the page writes hints in muted (frame.css)
+					note(role, " chosen", read(t, th.Glass["on"], 0).over(ground))
+				}
+			}
+			for _, role := range glassMarks {
+				note(role, "", ground)
+			}
+		}
+	}
+	return least
+}
+
+// What is read on the glass stays readable over any desktop picture. A mark and
+// the edge of a field have 3:1 up to the standard.
+func TestTheGlassIsReadableOverAnyDesktop(t *testing.T) {
+	s, _ := open(t)
+	for _, th := range s.State().Themes {
+		for _, share := range shares {
+			least := onTheGlass(t, th, share.through)
+			hold := func(role, on string, want float64) {
+				if got, ok := least[role+on]; ok && got < want {
+					t.Errorf("%s, %v through: %s%s has %.2f:1, want %.1f:1", th.ID, share.through, role, on, got, want)
+				}
+			}
+			for _, role := range glassWords {
+				hold(role, "", share.word)
+				hold(role, " under the pointer", share.lit)
+				hold(role, " chosen", share.lit)
+			}
+			for _, role := range glassMarks {
+				if share.through > glass.Standard || th.Ground == "light" && role == "waiting" {
+					continue // amber that is dark enough for white glass is brown, so its mark has a ring in waiting-text there
+				}
+				hold(role, "", 3)
+			}
+		}
+	}
+}
+
+// wellRoles are what the page writes and marks in the well.
+var wellRoles = []string{"ink", "ink-2", "muted", "faint", "accent", "working", "waiting", "ok", "stop", "unsaved", "git-modified", "git-untracked"}
+
+// well is the colour of a preset's well before the glass shows through it, for
+// how much shows through as the page mixes it (wellOf in frontend/src/theme/apply.ts).
+func well(t *testing.T, th Theme, through float64) paint {
+	t.Helper()
+	p := read(t, th.Colors["paper-deep"], 0)
+	p.alpha = wellStrength / 100.0
+	if css := presets[th.ID].Glass["well"]; css != "" {
+		p = read(t, css, 0)
+	}
+	if less := 1 - through/glass.Standard; less > 0 {
+		p.alpha += (1 - p.alpha) * less
+	} else if th.Ground == "dark" {
+		p.alpha *= 1 + less/3
+	}
+	return p
+}
+
+// inTheWell is the least contrast of what the page writes and marks in the well
+// of a theme, over any desktop. What rises in the well is a plate of the ink's
+// light (tokens.css): a card, a row under the pointer and the chosen one.
+func inTheWell(t *testing.T, th Theme, through float64) map[string]float64 {
+	t.Helper()
+	plates := map[string]float64{"": 0, " on a card": 0.06, " under the pointer": 0.09, " chosen": 0.13}
+	ink := read(t, th.Colors["ink"], 0)
+	least := map[string]float64{}
+	for _, glass := range grounds(t, th, 0, through) {
+		bare := well(t, th, through).over(glass)
+		for plate, part := range plates {
+			ground := paint{rgb: ink.rgb, alpha: part}.over(bare)
+			note := func(what, css string) {
+				if got := contrast(read(t, css, 0).rgb, ground); least[what] == 0 || got < least[what] {
+					least[what] = got
+				}
+			}
+			for _, role := range wellRoles {
+				note(role+plate, th.Colors[role])
+			}
+			if plate == "" {
+				for name, css := range th.Syntax {
+					note(name, css)
+				}
+			}
+		}
+	}
+	return least
+}
+
+// The well is smoked glass, and words stay readable on it over any desktop too.
+func TestTheWellIsReadableOverAnyDesktop(t *testing.T) {
+	s, _ := open(t)
+	for _, th := range s.State().Themes {
+		for _, share := range shares {
+			for what, got := range inTheWell(t, th, share.through) {
+				want := share.word
+				if strings.Contains(what, " ") {
+					want = share.lit
+				}
+				if strings.HasPrefix(what, "faint ") && !strings.HasSuffix(what, "card") {
+					continue // a hint on a lit row takes the quiet ink
+				}
+				if got < want {
+					t.Errorf("%s, %v through: %s in the well has %.2f:1, want %.1f:1", th.ID, share.through, what, got, want)
+				}
+			}
+		}
+	}
+}
+
+// The same on what is solid: a popup, a dialog and the island.
+func TestThePopupsAreReadable(t *testing.T) {
+	s, _ := open(t)
+	for _, th := range s.State().Themes {
+		solid := func(role string) [3]float64 { return read(t, th.Colors[role], 0).rgb }
+		for _, role := range wellRoles {
+			for ground, want := range map[string]float64{"paper-deep": 4.5, "paper": 4.5, "paper-2": 4.5, "paper-3": 3.8} {
+				if got := contrast(solid(role), solid(ground)); got < want {
+					t.Errorf("%s: %s on %s has %.2f:1, want %.1f:1", th.ID, role, ground, got, want)
+				}
+			}
+		}
+		for _, on := range []string{"accent", "waiting"} {
+			if got := contrast(solid(on+"-ink"), solid(on)); got < 7 {
+				t.Errorf("%s: text on %s has %.2f:1, want 7:1", th.ID, on, got)
+			}
+			if got := contrast(read(t, th.Glass[on+"-ink"], 0).rgb, read(t, th.Glass[on], 0).rgb); got < 4.5 {
+				t.Errorf("%s: text on %s on the glass has %.2f:1, want 4.5:1", th.ID, on, got)
+			}
+		}
+		for _, ground := range []string{"paper-deep", "paper", "paper-2"} {
+			if got := contrast(solid("edge"), solid(ground)); got < 3 {
+				t.Errorf("%s: the edge of a field on %s has %.2f:1, want 3:1", th.ID, ground, got)
+			}
+		}
+		for name, css := range th.Syntax {
+			if got := contrast(read(t, css, 0).rgb, solid("paper")); got < 4.5 {
+				t.Errorf("%s: %s in the code has %.2f:1, want 4.5:1", th.ID, name, got)
+			}
+		}
+	}
+}

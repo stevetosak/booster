@@ -44,7 +44,23 @@ _Avoid_: plugin, feature, setting (booster's own)
 
 **Agents tree**:
 The view that groups the sessions by the kalfa Agent they work for, with the Agent's main session as the group's header and a line that shows which session started which. A Project that no Agent owns is a group of its own, then come Folders. A finished session keeps its place in it for a while.
-_Avoid_: rail (the Projects view), Sessions view (its old name), graph (a later place on the Overview)
+_Avoid_: rail (the Projects view), Sessions view (its old name), map (every Agent at once)
+
+**Map**:
+Every kalfa Agent with its sessions and the request threads between them, all at once over the whole window. The Agents tree unfolds into it and folds back.
+_Avoid_: graph, flow, Overview (which is of the work, not of the sessions)
+
+**Island**:
+The black pill at the top of the window. At rest it names the place and the session on the screen and holds the switch between the two Rooms; it opens for what the window has to ask or to say, and becomes the pill again. The amber bead beside it counts the agents that wait.
+_Avoid_: top bar (what it replaced), notch, toast, popup
+
+**Well**:
+The sheet of smoked glass in the middle of the window for what is read for long: the terminal, the code, or a page such as the Board. It is darker than the Glass round it, but for the pages in a light theme.
+_Avoid_: stage, canvas, main area (its element in the code)
+
+**Glass**:
+The ground of the window, through which what lies behind it shows, blurred and in the theme's colour. On Linux booster makes it from the desktop picture and, on X11, the windows behind.
+_Avoid_: blur, transparency, backdrop (the picture alone)
 
 **Request thread**:
 One request from a kalfa Agent to another, with the messages that follow it (a question back, an answer), kept by kalfa; live while it is open, taken, asked back or answered. booster shows each live one in the Agents tree, under the Agent that received it and as a line under the orchestrator that sent it, and nudges an Agent that has not taken its own.

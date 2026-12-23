@@ -5,9 +5,10 @@ import { groupOnScreen, groupsOf, isSet, matches, parseNumber, parseText, readSc
 const defs = readSchema(schema);
 const def = (key: string) => defs.find((d) => d.key === key)!;
 
-test("the shipped schema gives the fourteen settings in its order, with their controls", () => {
+test("the shipped schema gives the fifteen settings in its order, with their controls", () => {
   expect(defs.map((d) => [d.key, d.control])).toEqual([
     ["theme", "theme"],
+    ["window.transparency", "slider"],
     ["layout", "layout"],
     ["sessions.kind", "choice"],
     ["sessions.names", "switch"],
@@ -70,6 +71,7 @@ test("a value shows as Settings names it", () => {
   expect(valueText(def("editor.autosave"), false)).toBe("Off");
   expect(valueText(def("sessions.kind"), "claude")).toBe("Claude Code");
   expect(valueText(def("terminal.scrollback"), 10000)).toBe("10,000 lines");
+  expect(valueText(def("window.transparency"), 50)).toBe("50 %");
   expect(valueText(def("theme"), "mine")).toBe("mine");
   expect(valueText(def("layout"), {})).toBe("");
 });

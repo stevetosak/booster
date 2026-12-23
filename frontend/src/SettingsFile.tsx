@@ -1,4 +1,5 @@
 import { ArrowLeft, FileJson } from "lucide-react";
+import type { ReactNode } from "react";
 import { FileBars } from "./CodeView";
 import type { OpenFile } from "./code";
 import type { CodeSnapshot } from "./codeRoom";
@@ -18,10 +19,12 @@ interface Props {
   onKeepMine(): void;
   /** Closes the file with its edits. */
   onDiscard(): void;
+  /** The line under the editor. */
+  foot: ReactNode;
 }
 
 /** A file of the config folder in Settings: the settings file or a theme, in an editor that completes and checks it from its schema. */
-export function SettingsFile({ file, path, editor, host, onBack, onTakeDisk, onKeepMine, onDiscard }: Props) {
+export function SettingsFile({ file, path, editor, host, onBack, onTakeDisk, onKeepMine, onDiscard, foot }: Props) {
   return (
     <div className="settings-file">
       <div className="set-file-head">
@@ -37,6 +40,7 @@ export function SettingsFile({ file, path, editor, host, onBack, onTakeDisk, onK
       <Kept className="code-host" element={host}>
         <Note file={file} editor={editor} />
       </Kept>
+      {foot}
     </div>
   );
 }

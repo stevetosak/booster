@@ -55,7 +55,7 @@ await run(async () => {
   await until("the changes", `!!document.querySelector('${step("modules")} [aria-label^="Put kalfa into"]')`);
   await evaluate(`document.querySelector('[aria-label^="Put kalfa into"]').scrollIntoView({ block: "center" })`);
   await shot("4-install");
-  for (const theme of ["tosak-dusk", "tosak-contrast"]) {
+  for (const theme of ["frost", "ember"]) {
     await fetch(`${base}/api/settings/theme`, { method: "PUT", body: JSON.stringify(theme) });
     await wait(400);
     await shot(`4-install-${theme}`);

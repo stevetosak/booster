@@ -1,5 +1,6 @@
 import { ArrowRight, BotMessageSquare, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CloudDownload, FolderGit2, History, Inbox, Plus, RotateCw } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { clockOf } from "./activity";
 import { useToday } from "./clock";
 import type { AgentsTree, Core, FinishedSession, PastSession, Session, TreeAgent, TreeRepository, WaitingResult } from "./core";
@@ -601,7 +602,8 @@ export function AgentsTool(p: Props) {
             </button>
           </p>
         )}
-        {shown && <TreeCard id={cardId} of={shown} at={card.at!.row} core={p.core} tree={tree} live={live} results={results} home={p.home} />}
+        {/* It stands over the well, whose colours it has, so it is no part of the glass. */}
+        {shown && createPortal(<TreeCard id={cardId} of={shown} at={card.at!.row} core={p.core} tree={tree} live={live} results={results} home={p.home} />, document.getElementById("root")!)}
       </div>
     </ViewFrame>
   );

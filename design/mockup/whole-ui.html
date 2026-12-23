@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>booster: the island in six schemes</title>
+<link rel="icon" href="whole-ui/logo-island.svg">
+<link rel="stylesheet" href="whole-ui/fonts.css">
+<link rel="stylesheet" href="whole-ui/front.css">
+</head>
+<body>
+<header>
+  <img src="whole-ui/logo-island.svg" alt="" width="76" height="76">
+  <div>
+    <h1>The island in six schemes</h1>
+    <p>One window, one glass, six colours. The same work runs in all of them. Click a window to use it with the mouse and the keys. There, the keys 1 to 6 change the scheme.</p>
+  </div>
+</header>
+
+<nav aria-label="What the windows show">
+  <span>
+    <button type="button" data-act="agent">Another Agent</button>
+    <button type="button" data-act="room">Agents</button>
+    <button type="button" data-act="flow">Map</button>
+    <button type="button" data-act="board">Board</button>
+    <button type="button" data-act="overview">Overview</button>
+  </span>
+  <span>
+    <button type="button" data-act="start">A worker starts</button>
+    <button type="button" data-act="ask">An agent asks</button>
+    <button type="button" data-act="answer">You answer</button>
+    <button type="button" data-act="finish">A worker is done</button>
+    <button type="button" data-act="open">The window opens</button>
+  </span>
+  <span class="desks">
+    <button type="button" class="pic" data-desk="hills" aria-label="Desktop picture: hills"></button>
+    <button type="button" class="pic" data-desk="sand" aria-label="Desktop picture: sand"></button>
+    <button type="button" class="pic" data-desk="night" aria-label="Desktop picture: night"></button>
+    <button type="button" class="pic" data-desk="silk" aria-label="Desktop picture: silk"></button>
+  </span>
+  <button type="button" class="alone" aria-pressed="true">Plays by itself</button>
+</nav>
+
+<main>
+  <article>
+    <a class="view" data-scheme="deep" aria-label="Open Deep water"></a>
+    <h2>Deep water</h2>
+    <p>The standard one. Blue with a green-blue light, and calm.</p>
+  </article>
+  <article>
+    <a class="view" data-scheme="agent" aria-label="Open Agent light"></a>
+    <h2>Agent light</h2>
+    <p>The glass takes the colour of the Agent that you are in. You know where you are before you read a word.</p>
+  </article>
+  <article>
+    <a class="view" data-scheme="smoke" aria-label="Open Smoke"></a>
+    <h2>Smoke</h2>
+    <p>No colour of its own. Your desktop picture gives the light, and only the states have a colour.</p>
+  </article>
+  <article>
+    <a class="view" data-scheme="plum" aria-label="Open Plum"></a>
+    <h2>Plum</h2>
+    <p>Violet with a lilac light. The amber of a question stands out most here.</p>
+  </article>
+  <article>
+    <a class="view" data-scheme="ember" aria-label="Open Ember"></a>
+    <h2>Ember</h2>
+    <p>Warm, for the evening. The amber of a question stands out least here, since the glass is warm too.</p>
+  </article>
+  <article>
+    <a class="view" data-scheme="frost" aria-label="Open Frost"></a>
+    <h2>Frost</h2>
+    <p>Light glass for a bright room. The terminal, the code and the pill stay dark.</p>
+  </article>
+</main>
+
+<section class="more">
+  <div>
+    <h2>The glass on Linux</h2>
+    <p>booster makes the glass itself. It blurs what lies behind the window and draws it under its own tint, light and grain. When you move the window, the glass follows: drag the top of the window and look.</p>
+    <p>Here only the desktop picture is behind the window. In booster the other windows shine through too, on the Mac and on X11. booster also holds the brightness, so the text stays readable on a white desktop.</p>
+  </div>
+  <div>
+    <h2>What the light says</h2>
+    <ul>
+      <li>Light runs down the branch when a worker starts, and up when it is done.</li>
+      <li>A question sends its light from the row to the pill, and then the pill opens.</li>
+      <li>Your prompt sends light from the terminal to the session’s row.</li>
+      <li>The plate of the chosen row stretches and glides to the next one.</li>
+      <li>A thin line of light lies round what hears your keys: the terminal, or the pill.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>The sign</h2>
+    <p>The “b” is the island, stood up: the black pill and its bead. When the window opens, the “b” lies down and becomes the pill at the top.</p>
+    <figure><img src="whole-ui/logo-island.svg" alt="The launcher icon in four sizes" width="112" height="112"><img src="whole-ui/logo-island.svg" alt="" width="56" height="56"><img src="whole-ui/logo-island.svg" alt="" width="32" height="32"><img src="whole-ui/logo-island.svg" alt="" width="16" height="16"></figure>
+  </div>
+</section>
+<script src="whole-ui/front.js"></script>
+</body>
+</html>

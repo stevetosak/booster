@@ -2,7 +2,7 @@ import { ChevronsDownUp, ChevronsUpDown, RotateCw, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { allOpen, overviewOf, cardOf, flipped, flippedAll, isEmpty, readAgo, type CardOf } from "./overview";
 import { OverviewCard } from "./OverviewCard";
-import { OverviewRows } from "./OverviewRows";
+import { OverviewHeads, OverviewRows } from "./OverviewRows";
 import { useNow } from "./clock";
 import type { AgentsTree, Overview, Core } from "./core";
 import type { Group } from "./model";
@@ -102,29 +102,32 @@ export function OverviewPage(p: Props) {
         </button>
       </div>
       {error && <p className="banner">The Overview cannot be read: {error}</p>}
-      <div className="overview-scroll">
-        {overview === null && !error && <Skeleton rows={8} />}
-        {overview && !isEmpty(view) && (
-          <OverviewRows
-            view={view}
-            filtered={filter !== ""}
-            unfolded={unfolded}
-            onFlip={(key) => onUnfolded(flipped(unfolded, key))}
-            onProject={p.onOpen}
-            onCard={(of, from) => {
-              const box = from.getBoundingClientRect();
-              opener.current = from;
-              setCard({ of, at: { x: box.left, y: box.bottom + 4 } });
-            }}
-          />
-        )}
-        {overview && isEmpty(view) && !filter && (
-          <div className="empty-state whole">
-            <strong>The Overview is empty.</strong>
-            <span>kalfa’s Tasks, Plans and deferred items of each Project show here.</span>
-          </div>
-        )}
-        {overview && isEmpty(view) && filter && <p className="overview-quiet">Nothing on the Overview names “{filter}”.</p>}
+      <div className="overview-table">
+        {overview && !isEmpty(view) && <OverviewHeads view={view} />}
+        <div className="overview-scroll">
+          {overview === null && !error && <Skeleton rows={8} />}
+          {overview && !isEmpty(view) && (
+            <OverviewRows
+              view={view}
+              filtered={filter !== ""}
+              unfolded={unfolded}
+              onFlip={(key) => onUnfolded(flipped(unfolded, key))}
+              onProject={p.onOpen}
+              onCard={(of, from) => {
+                const box = from.getBoundingClientRect();
+                opener.current = from;
+                setCard({ of, at: { x: box.left, y: box.bottom + 4 } });
+              }}
+            />
+          )}
+          {overview && isEmpty(view) && !filter && (
+            <div className="empty-state whole">
+              <strong>The Overview is empty.</strong>
+              <span>kalfa’s Tasks, Plans and deferred items of each Project show here.</span>
+            </div>
+          )}
+          {overview && isEmpty(view) && filter && <p className="overview-quiet">Nothing on the Overview names “{filter}”.</p>}
+        </div>
       </div>
       {card && shownCard && (
         <OverviewCard

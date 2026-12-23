@@ -2,6 +2,7 @@ package theme
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -66,7 +67,10 @@ func TestEveryPresetHasEveryColour(t *testing.T) {
 		if !ok || th.Own {
 			t.Fatalf("%s: found %v, own %v", id, ok, th.Own)
 		}
-		for part, got := range map[string]map[string]string{"colors": th.Colors, "terminal": th.Terminal, "syntax": th.Syntax} {
+		if th.Ground != "dark" && th.Ground != "light" {
+			t.Errorf("%s: the ground is %q", id, th.Ground)
+		}
+		for part, got := range map[string]map[string]string{"colors": th.Colors, "glass": th.Glass, "terminal": th.Terminal, "syntax": th.Syntax} {
 			for _, k := range roles(t, part) {
 				if got[k] == "" {
 					t.Errorf("%s: %s.%s has no colour", id, part, k)
@@ -76,9 +80,9 @@ func TestEveryPresetHasEveryColour(t *testing.T) {
 	}
 }
 
-// The page draws tokens.css before a theme comes, so tosak Dark must hold
-// the same values, or the window changes colour as it starts.
-func TestTosakDarkHasTheValuesOfTokensCSS(t *testing.T) {
+// The page draws tokens.css before a theme comes, so the base must hold the
+// same values, or the window changes colour as it starts.
+func TestTheBaseHasTheValuesOfTokensCSS(t *testing.T) {
 	css, err := os.ReadFile("../../frontend/src/theme/tokens.css")
 	if err != nil {
 		t.Fatal(err)
@@ -87,27 +91,25 @@ func TestTosakDarkHasTheValuesOfTokensCSS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	token := regexp.MustCompile(`--(color|syn)-([a-z0-9-]+):\s*([^;]+);`)
+	parts := map[string]map[string]string{"color": th.Colors, "glass": th.Glass, "syn": th.Syntax}
+	token := regexp.MustCompile(`--(color|glass|syn)-([a-z0-9-]+):\s*([^;]+);`)
 	seen := 0
 	for _, m := range token.FindAllStringSubmatch(string(css), -1) {
-		part, name, value := th.Colors, m[2], strings.TrimSpace(m[3])
-		if m[1] == "syn" {
-			part = th.Syntax
-		}
-		want, named := part[name]
+		name, value := m[2], strings.TrimSpace(m[3])
+		want, named := parts[m[1]][name]
 		if strings.HasPrefix(value, "var(") || strings.HasPrefix(value, "color-mix(") {
-			if named {
-				t.Errorf("%s: tokens.css derives it, but the theme names it", m[0])
-			}
 			continue // derived from other tokens, so it follows them
 		}
 		seen++
-		if want != value {
-			t.Errorf("--%s-%s: tokens.css %q, tosak-dark %q", m[1], name, value, want)
+		if !named || want != value {
+			t.Errorf("--%s-%s: tokens.css %q, %s %q", m[1], name, value, Base, want)
 		}
 	}
-	if seen != len(th.Colors)+len(th.Syntax) {
-		t.Errorf("tokens.css has %d colours, tosak-dark %d", seen, len(th.Colors)+len(th.Syntax))
+	if want := len(th.Colors) + len(th.Glass) - 1 + len(th.Syntax); seen != want { // the well follows from paper-deep
+		t.Errorf("tokens.css has %d colours, %s %d", seen, Base, want)
+	}
+	if well := strings.ReplaceAll(th.Glass["well"], th.Colors["paper-deep"], "var(--color-paper-deep)"); !strings.Contains(string(css), "--glass-well: "+well+";") {
+		t.Errorf("tokens.css has another well than %s", well)
 	}
 }
 
@@ -116,22 +118,59 @@ func TestAnOwnThemeChangesItsFromAndTheTerminalFollowsTheRoles(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	write(t, dir, "mine.json", `{"name": "Mine", "from": "tosak-dusk", "colors": {"stop": "#ff0000"}, "terminal": {"blue": "#0000ff"}}`)
+	write(t, dir, "mine.json", `{"name": "Mine", "from": "plum", "colors": {"stop": "#ff0000"}, "glass": {"ink": "#eeeeee"}, "terminal": {"blue": "#0000ff"}}`)
 	s, err := Open(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer s.Close()
 	th, ok := find(s.State(), "mine")
-	dusk, _ := find(s.State(), "tosak-dusk")
+	plum, _ := find(s.State(), "plum")
 	if !ok || !th.Own || th.Name != "Mine" {
 		t.Fatalf("mine: %v %+v", ok, th)
 	}
-	if th.Colors["stop"] != "#ff0000" || th.Colors["paper"] != dusk.Colors["paper"] {
-		t.Errorf("colours: stop %s, paper %s (dusk %s)", th.Colors["stop"], th.Colors["paper"], dusk.Colors["paper"])
+	if th.Colors["stop"] != "#ff0000" || th.Colors["paper"] != plum.Colors["paper"] {
+		t.Errorf("colours: stop %s, paper %s (plum %s)", th.Colors["stop"], th.Colors["paper"], plum.Colors["paper"])
+	}
+	if th.Glass["ink"] != "#eeeeee" || th.Glass["tint"] != plum.Glass["tint"] || th.Ground != "dark" {
+		t.Errorf("glass: ink %s, tint %s (plum %s), ground %s", th.Glass["ink"], th.Glass["tint"], plum.Glass["tint"], th.Ground)
+	}
+	if want := fmt.Sprintf("color-mix(in oklab, %s %d%%, transparent)", plum.Colors["paper-deep"], wellStrength); th.Glass["well"] != want {
+		t.Errorf("the well is %s, want %s", th.Glass["well"], want)
 	}
 	if th.Terminal["red"] != "#ff0000" || th.Terminal["blue"] != "#0000ff" {
 		t.Errorf("terminal: red %s (follows stop), blue %s (named)", th.Terminal["red"], th.Terminal["blue"])
+	}
+}
+
+// Themes made from a preset that booster no longer ships go on, on the base.
+func TestAThemeFromAnEndedPresetChangesTheBase(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "themes")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range ended {
+		write(t, dir, "from-"+id+".json", `{"name": "Mine", "from": "`+id+`", "colors": {"accent": "#ff00aa"}}`)
+	}
+	write(t, dir, "tosak-dusk.json", `{"name": "My own dusk", "colors": {"accent": "#00ff00"}}`)
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	st := s.State()
+	if len(st.Faults) != 0 {
+		t.Fatalf("faults: %+v", st.Faults)
+	}
+	base, _ := find(st, Base)
+	for _, id := range ended {
+		th, ok := find(st, "from-"+id)
+		if !ok || th.Colors["paper"] != base.Colors["paper"] || th.Colors["accent"] != "#ff00aa" {
+			t.Errorf("from %s: %v, accent %s", id, ok, th.Colors["accent"])
+		}
+	}
+	if th, ok := find(st, "tosak-dusk"); !ok || !th.Own || th.Colors["accent"] != "#00ff00" {
+		t.Errorf("a file with the name of an ended preset: %v %+v", ok, th)
 	}
 }
 
@@ -147,7 +186,9 @@ func TestAFileThatIsNoThemeIsNamedWithItsFault(t *testing.T) {
 	write(t, dir, "lost.json", `{"name": "L", "from": "nowhere"}`)
 	write(t, dir, "a.json", `{"name": "A", "from": "b"}`)
 	write(t, dir, "b.json", `{"name": "B", "from": "a"}`)
-	write(t, dir, "tosak-dusk.json", `{"name": "D"}`)
+	write(t, dir, "plum.json", `{"name": "D"}`)
+	write(t, dir, "turned.json", `{"name": "T", "agent": {"tint": "#123456"}}`)
+	write(t, dir, "ground.json", `{"name": "G", "ground": "grey"}`)
 	write(t, dir, "notes.txt", `not a theme`)
 	s, err := Open(dir)
 	if err != nil {
@@ -161,7 +202,8 @@ func TestAFileThatIsNoThemeIsNamedWithItsFault(t *testing.T) {
 	want := map[string]string{
 		"a.json": "goes round", "b.json": "goes round", "broken.json": "unexpected end",
 		"colour.json": "/colors/accent", "lost.json": "nowhere, which is no theme",
-		"number.json": "at '/colors/paper'", "role.json": "'acent' not allowed", "tosak-dusk.json": "a preset has this name",
+		"number.json": "at '/colors/paper'", "role.json": "'acent' not allowed", "plum.json": "a preset has this name",
+		"turned.json": "/agent/tint", "ground.json": "/ground",
 	}
 	if len(st.Faults) != len(want) {
 		t.Errorf("faults: %+v", st.Faults)
@@ -178,26 +220,26 @@ func TestMakeWritesAThemeAndAHandEditShows(t *testing.T) {
 	states, stop := s.Subscribe()
 	defer stop()
 	<-states
-	id, err := s.Make("tosak-contrast", "My Dark!")
+	id, err := s.Make("smoke", "My Dark!")
 	if err != nil || id != "my-dark" {
 		t.Fatalf("Make = %q, %v", id, err)
 	}
-	if id2, _ := s.Make("tosak-dark", "My dark"); id2 != "my-dark-2" {
+	if id2, _ := s.Make(Base, "My dark"); id2 != "my-dark-2" {
 		t.Errorf("the second Make = %q, want my-dark-2", id2)
 	}
 	if _, err := s.Make("nowhere", "X"); err == nil {
 		t.Error("Make from a theme that does not exist")
 	}
-	contrast, _ := find(s.State(), "tosak-contrast")
-	if th, ok := find(s.State(), "my-dark"); !ok || th.Colors["paper"] != contrast.Colors["paper"] {
+	smoke, _ := find(s.State(), "smoke")
+	if th, ok := find(s.State(), "my-dark"); !ok || th.Colors["paper"] != smoke.Colors["paper"] {
 		t.Fatalf("my-dark: %v %+v", ok, th)
 	}
 	b, _ := os.ReadFile(filepath.Join(dir, "my-dark.json"))
-	if !strings.Contains(string(b), `"colors": {}`) || !strings.Contains(string(b), `"from": "tosak-contrast"`) {
+	if !strings.Contains(string(b), `"glass": {}`) || !strings.Contains(string(b), `"from": "smoke"`) {
 		t.Errorf("the file:\n%s", b)
 	}
 
-	write(t, dir, "my-dark.json", `{"name": "My Dark!", "from": "tosak-contrast", "colors": {"accent": "#123456"}}`)
+	write(t, dir, "my-dark.json", `{"name": "My Dark!", "from": "smoke", "colors": {"accent": "#123456"}}`)
 	deadline := time.After(3 * time.Second)
 	for {
 		select {

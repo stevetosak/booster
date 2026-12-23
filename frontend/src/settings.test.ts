@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { Settings, type SettingsWriter } from "./settings";
 
 /** A writer whose writes end when the test says so. */
@@ -38,19 +38,27 @@ test("a change shows at once and stays until the core's message has it", async (
   expect(s.snapshot().settings.layout).toEqual(layout(250));
 });
 
-test("the last of several changes wins", async () => {
-  const { w, writes } = writer();
-  const s = new Settings(w);
-  s.take({ file, settings: {} });
-  const first = s.set("layout", layout(400));
-  const second = s.set("layout", layout(500));
-  await writes[0].end(true);
-  s.take({ file, settings: { layout: layout(400) } });
-  expect(s.snapshot().settings.layout).toEqual(layout(500));
-  await writes[1].end(true);
-  await Promise.all([first, second]);
-  s.take({ file, settings: { layout: layout(500) } });
-  expect(s.snapshot().settings.layout).toEqual(layout(500));
+test("the last of several changes wins, and the core gets no older one after it", async () => {
+  vi.useFakeTimers();
+  try {
+    const { w, writes } = writer();
+    const s = new Settings(w);
+    s.take({ file, settings: {} });
+    const all = [400, 450, 500].map((left) => s.set("layout", layout(left)));
+    const other = s.set("theme", "plum"); // another key does not wait
+    expect(writes.map((w) => w.value)).toEqual([layout(400), "plum"]);
+    await writes[0].end(true);
+    s.take({ file, settings: { layout: layout(400) } });
+    expect(s.snapshot().settings.layout).toEqual(layout(500));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(writes.slice(2).map((w) => w.value)).toEqual([layout(500)]);
+    for (const write of writes.slice(1)) await write.end(true);
+    await Promise.all([...all, other]);
+    s.take({ file, settings: { layout: layout(500), theme: "plum" } });
+    expect(s.snapshot().settings.layout).toEqual(layout(500));
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("a refused change brings back the core's value and fails", async () => {

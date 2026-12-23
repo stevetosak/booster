@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer, request } from "node:http";
 import { connect } from "node:net";
 import { dirname, extname, join, resolve } from "node:path";
@@ -9,13 +9,20 @@ export const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 export const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const chromePath = process.env.CHROME ?? (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome");
 
+/**
+ * A home of its own for a run, and the environment of its programs, which reach nothing of the person at the desktop:
+ * a gh with no login stands before the real one, and the address of the session bus leads nowhere. Without an address a
+ * program takes the desktop's own bus, with its notifications and the keyring, where gh finds the login.
+ */
 export function scratchHome(scratch, instance) {
   const at = (...p) => join(scratch, ...p);
   for (const dir of ["home/code", "bin", "run", "shots", "chrome"]) mkdirSync(at(dir), { recursive: true });
   symlinkSync(process.execPath, at("bin/node"));
+  writeFileSync(at("bin/gh"), "#!/bin/sh\nexit 4\n"); // as gh ends without a login
+  chmodSync(at("bin/gh"), 0o755);
   writeFileSync(at("home/.gitconfig"), "[user]\n\tname = Sailor\n\temail = sailor@harbour.example\n[init]\n\tdefaultBranch = main\n");
   const env = {
-    HOME: at("home"), USER: "sailor", SHELL: "/bin/sh", TERM: "xterm-256color", LANG: "en_US.UTF-8", BOOSTER_INSTANCE: instance,
+    HOME: at("home"), USER: "sailor", SHELL: "/bin/sh", TERM: "xterm-256color", LANG: "en_US.UTF-8", BOOSTER_INSTANCE: instance, DBUS_SESSION_BUS_ADDRESS: "unix:path=/nonexistent",
     PATH: `${at("bin")}:/usr/bin:/bin`, XDG_CONFIG_HOME: at("home/.config"), XDG_DATA_HOME: at("home/.local/share"), XDG_STATE_HOME: at("home/.local/state"), XDG_CACHE_HOME: at("home/.cache"), XDG_RUNTIME_DIR: at("run"),
   };
   return { at, env };

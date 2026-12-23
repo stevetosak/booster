@@ -3,14 +3,14 @@
    16 px right. Type: the Agent's name 15 px, sessions 13 px, headings and the foot 12 px.
    The heights stand here once, since the spine, the ring and the arrow are placed by them. */
 .agents-tool > .scroll { padding-inline: 0; }
-.atree .rail { padding-inline: var(--space-xs); }
+.atree .rail { padding-inline: var(--pad-view); }
 .atree .ag-groups {
-  --ground: var(--color-paper-2); --line: var(--color-rule-strong);
+  --line: var(--color-rule-strong);
   --h-session: 24px; /* a session's row; nothing that takes a click is lower than 22 px */
   --h-name: 22px; --h-main: 20px; --pad: 2px; /* the header: the Agent's name, its main session, and the room over and under them */
   --main-at: calc(var(--pad) + var(--h-name) + var(--h-main) / 2); /* the middle of the main session's mark */
   --join-at: 14px; /* the middle of a heading's text, where its branch leaves the spine */
-  margin-top: var(--space-sm); padding: 0 var(--space-xs) var(--space-md);
+  margin-top: var(--space-sm); padding: 0 var(--pad-view) var(--space-md);
 }
 /* Agents with no rows between them are a list; a group with rows stands apart, the most from what comes after its rows. */
 .atree .ag-group + .ag-group { margin-top: 4px; }
@@ -82,7 +82,8 @@
 .atree .gr .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .atree :is(.gr, .gsub, .gsent, .gtopic) .end { margin-left: auto; flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-faint); font-size: var(--text-xs); }
 .atree :is(.gr, .gsub) .gresult + .end { margin-left: 0; }
-.atree .gr.done .name, .atree .gr.done .state { opacity: 0.5; }
+.atree .gr.done .name { color: var(--color-faint); } /* a colour and no opacity, which would take it below what can be read on glass */
+.atree .gr.done .state { opacity: 0.5; }
 /* One that finished and ended: a check in the place of its state, then what came of it as far as it fits, and when. */
 .gdone { flex: none; display: grid; place-content: center; width: 10px; height: 10px; color: var(--color-muted); }
 .gdone svg { flex: none; width: 13px; height: 13px; stroke-width: 2.5; }
@@ -107,7 +108,7 @@
 .atree .gsub.thread { width: calc(100% - 10px); }
 .atree :is(.gsub, .gsent) .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .atree :is(.gsub, .gsent) b { margin-right: 2px; color: var(--color-ink-2); font-weight: 600; }
-.atree .end.held { color: var(--color-waiting); font-weight: 600; }
+.atree .end.held { color: var(--color-waiting-text); font-weight: 600; }
 .atree .gsub.here .t { color: var(--color-accent); }
 
 /* The repositories of an Agent with several, on one line at the foot of the group. */
@@ -172,8 +173,6 @@
 .tree-card li .state { width: 6px; height: 6px; }
 .tree-card li.ended { color: var(--color-muted); }
 
-/* A used share: of the context in the card, of the account's limits in the status bar. */
+/* A used share of the context, in the card. */
 .use-meter { display: inline-block; flex: none; width: 56px; height: 4px; margin-right: var(--space-2xs); border-radius: var(--radius-pill); background: var(--color-paper-4); overflow: hidden; vertical-align: middle; }
 .use-meter i { display: block; height: 100%; background: var(--color-ink-2); }
-.statusbar .limit { gap: var(--space-2xs); font-variant-numeric: tabular-nums; }
-.statusbar .limit .use-meter { width: 28px; margin: 0; }

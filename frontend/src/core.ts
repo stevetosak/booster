@@ -1118,13 +1118,20 @@ export interface SettingsState {
   fault?: string;
 }
 
-/** A theme with every colour resolved: the window's roles, the terminal's 16 colours and the code's. */
+/** A theme with every colour resolved: the roles of its two grounds, the terminal's 16 colours and the code's. */
 export interface Theme {
   id: string;
   name: string;
   /** A file of the Operator's, not a preset. */
   own: boolean;
+  /** How bright the desktop behind the glass is held. */
+  ground: "dark" | "light";
+  /** The well's, the popups' and the island's. */
   colors: Record<string, string>;
+  /** Of what lies on the glass. */
+  glass: Record<string, string>;
+  /** What of glass changes while an Agent is on the screen, once its hue is turned by the Agent's. */
+  agent?: Record<string, string>;
   terminal: Record<string, string>;
   syntax: Record<string, string>;
 }

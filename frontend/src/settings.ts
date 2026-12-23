@@ -5,6 +5,7 @@
  */
 
 import type { SettingsState } from "./core";
+import { newest } from "./newest";
 
 /** How the copy writes a key to the core. */
 export interface SettingsWriter {
@@ -25,6 +26,9 @@ export interface SettingsView {
 
 const removed = Symbol("removed");
 
+/** The least time between two writes of a key, in ms: the drag of a slider gives a value for each picture. */
+const writeRest = 100;
+
 /** A key's change that the core may not have yet. */
 interface Change {
   value: unknown;
@@ -35,6 +39,7 @@ interface Change {
 export class Settings {
   private core: SettingsState | null = null;
   private changes = new Map<string, Change>();
+  private senders = new Map<string, (value: unknown) => Promise<void>>();
   private snap: SettingsView = { settings: {}, file: "", fault: "", ready: false };
   private listeners = new Set<() => void>();
 
@@ -56,15 +61,25 @@ export class Settings {
 
   /** Writes a key; the window shows the value at once. A refused write brings back the core's value. */
   set(key: string, value: unknown): Promise<void> {
-    return this.write(key, value, () => this.writer.put(key, value));
+    return this.write(key, value);
   }
 
   /** Removes a key, so that its defaults hold again. */
   remove(key: string): Promise<void> {
-    return this.write(key, removed, () => this.writer.remove(key));
+    return this.write(key, removed);
   }
 
-  private async write(key: string, value: unknown, send: () => Promise<unknown>): Promise<void> {
+  /** What sends a key's values to the core, one after the other. */
+  private sender(key: string): (value: unknown) => Promise<void> {
+    let send = this.senders.get(key);
+    if (!send) {
+      send = newest((value) => (value === removed ? this.writer.remove(key) : this.writer.put(key, value)), writeRest);
+      this.senders.set(key, send);
+    }
+    return send;
+  }
+
+  private async write(key: string, value: unknown): Promise<void> {
     const c = this.changes.get(key) ?? { value, writes: 0 };
     c.value = value;
     c.writes++;
@@ -72,7 +87,7 @@ export class Settings {
     this.update();
     let ok = false;
     try {
-      await send();
+      await this.sender(key)(value);
       ok = true;
     } finally {
       c.writes--;

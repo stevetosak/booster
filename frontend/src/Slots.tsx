@@ -3,7 +3,7 @@ import { useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "r
 import { keepFocus } from "./input";
 import { clampSize, openIn, serves, type Layout, type Sizes } from "./layout";
 import type { Point } from "./popup";
-import { sideOf, titled, viewOf, type Place, type Slot, type ViewId } from "./views";
+import { sideOf, slotNames, titled, viewOf, type Place, type Slot, type ViewId } from "./views";
 
 export const viewIcons: Record<ViewId, LucideIcon> = { agents: Network, projects: Layers, files: FolderTree, changes: GitCompare, activity: Activity, cards: SquareKanban, ask: MessageCircleQuestion, shells: SquareTerminal };
 
@@ -91,23 +91,14 @@ export function ViewFrame({
   );
 }
 
-/** A side's stripe: the buttons of its top slot at its top, those of its bottom slot at its foot. */
-export function Stripe({
-  side,
-  at,
-  badges,
-  commands,
-  drag,
-}: {
-  side: "left" | "right";
-  at: SlotPlace | null;
-  badges: Partial<Record<ViewId, number>>;
-  commands: ViewCommands;
-  drag: SlotDrag;
-}) {
-  const [top, bottom] = side === "left" ? (["leftTop", "leftBottom"] as const) : (["rightTop", "rightBottom"] as const);
-  const group = (slot: Slot, end: string) => (
-    <div className={`group ${end}`} data-drop={slot}>
+/**
+ * The buttons of some slots' views, a group for each slot. A click opens or
+ * folds the view, a drag moves its button to another slot's group, and a right
+ * click opens the menu that moves it too.
+ */
+export function ViewKeys({ of, at, badges, commands, drag }: { of: readonly Slot[]; at: SlotPlace | null; badges: Partial<Record<ViewId, number>>; commands: ViewCommands; drag: SlotDrag }) {
+  return of.map((slot) => (
+    <div key={slot} className="view-keys" data-drop={slot} role="group" aria-label={slotNames[slot]}>
       {at?.layout.slots[slot]
         .filter((id) => serves(id, at.project))
         .map((id) => {
@@ -117,13 +108,15 @@ export function Stripe({
           return (
             <button
               key={id}
+              className="glass-key"
               type="button"
               data-view={id}
               aria-pressed={openIn(at.layout, at.place, slot, at.project) === id}
-              data-tip={`${v.title}  ${v.keys}`.trim()}
+              title={titled(v.title, v.keys)}
               onClick={() => !drag.justEnded() && commands.onToggle(id)}
               onContextMenu={(ev) => {
                 ev.preventDefault();
+                ev.stopPropagation(); // on the strip it would open the window's menu
                 commands.onMenu(id, { x: ev.clientX, y: ev.clientY });
               }}
             >
@@ -134,75 +127,39 @@ export function Stripe({
           );
         })}
     </div>
-  );
-  return (
-    <nav className={`stripe ${side}`} aria-label={`The ${side} views`} onMouseDown={keepFocus}>
-      {group(top, "top")}
-      {group(bottom, "bottom")}
-    </nav>
-  );
-}
-
-/** The bottom panel's buttons, at the status bar's left end. */
-export function PanelButtons({ at, commands, drag }: { at: SlotPlace | null; commands: ViewCommands; drag: SlotDrag }) {
-  return (
-    <div className="panel-btns" data-drop="bottom" title="The bottom panel's views" onMouseDown={keepFocus}>
-      {at?.layout.slots.bottom
-        .filter((id) => serves(id, at.project))
-        .map((id) => {
-          const v = viewOf(id);
-          const Icon = viewIcons[id];
-          return (
-            <button
-              key={id}
-              type="button"
-              data-view={id}
-              aria-pressed={openIn(at.layout, at.place, "bottom", at.project) === id}
-              title={titled(v.title, v.keys)}
-              onClick={() => !drag.justEnded() && commands.onToggle(id)}
-              onContextMenu={(ev) => {
-                ev.preventDefault();
-                commands.onMenu(id, { x: ev.clientX, y: ev.clientY });
-              }}
-            >
-              <Icon />
-              {v.title}
-            </button>
-          );
-        })}
-    </div>
-  );
+  ));
 }
 
 /**
- * A side with the open views of its two slots, split by a line that drags,
- * and its inner edge, which drags to its width. Nothing when neither slot
- * shows a view.
+ * A side of the glass: the open views of its two slots, split by a line that
+ * drags, and its inner edge, which drags to its width. With a foot it stays when
+ * neither slot shows a view, as narrow as the foot; without one it goes.
  */
-export function Side({ side, at, view }: { side: "left" | "right"; at: SlotPlace | null; view(id: ViewId, slot: Slot): ReactNode }) {
-  if (!at) return null;
+export function Side({ side, at, view, foot }: { side: "left" | "right"; at: SlotPlace | null; view(id: ViewId, slot: Slot): ReactNode; foot?: ReactNode }) {
   const [a, b] = side === "left" ? (["leftTop", "leftBottom"] as const) : (["rightTop", "rightBottom"] as const);
-  const top = openIn(at.layout, at.place, a, at.project);
-  const bottom = openIn(at.layout, at.place, b, at.project);
-  if (!top && !bottom) return null;
+  const top = at && openIn(at.layout, at.place, a, at.project);
+  const bottom = at && openIn(at.layout, at.place, b, at.project);
+  if (!at || (!top && !bottom)) return foot ? <aside className={`glass-side on-glass folded ${side}`}>{foot}</aside> : null;
   const share = at.layout.size[side === "left" ? "leftSplit" : "rightSplit"];
-  const body = (
-    <div key="side" className={`side ${side}`} data-side={side} style={{ width: at.layout.size[side] }}>
-      {top && (
-        <div className="slot-box" style={{ flexGrow: bottom ? share : 1 }}>
-          {view(top, a)}
-        </div>
-      )}
-      {top && bottom && <div className="split" data-split={side} title="Drag to share the height" />}
-      {bottom && (
-        <div className="slot-box" style={{ flexGrow: top ? 1 - share : 1 }}>
-          {view(bottom, b)}
-        </div>
-      )}
-    </div>
+  return (
+    <aside className={`glass-side on-glass ${side}`} data-side={side} style={{ width: at.layout.size[side] }}>
+      <div className="slot-boxes">
+        {top && (
+          <div className="slot-box" style={{ flexGrow: bottom ? share : 1 }}>
+            {view(top, a)}
+          </div>
+        )}
+        {top && bottom && <div className="split" data-split={side} title="Drag to share the height" />}
+        {bottom && (
+          <div className="slot-box" style={{ flexGrow: top ? 1 - share : 1 }}>
+            {view(bottom, b)}
+          </div>
+        )}
+      </div>
+      {foot}
+      <div className="edge" data-edge={side} title="Drag to change the width" />
+    </aside>
   );
-  const edge = <div key="edge" className="edge" data-edge={side} title="Drag to change the width" />;
-  return side === "left" ? [body, edge] : [edge, body];
 }
 
 /** The bottom panel under the main area, with the line above it that drags to its height. */
@@ -241,9 +198,9 @@ type Drag =
   | { kind: "bottom"; y: number; height: number; el: HTMLElement; target: HTMLElement; size?: number };
 
 /**
- * The window's drag of views and sizes, on the element that holds the
- * stripes, the sides and the status bar. The sizes change on the screen while
- * the drag goes on, and the layout takes them when it ends.
+ * The window's drag of views and sizes, on the element that holds the views'
+ * buttons, the sides and the well. The sizes change on the screen while the
+ * drag goes on, and the layout takes them when it ends.
  */
 export function useSlotDrag(onMove: (id: ViewId, to: Slot, before: ViewId | null) => void, onResize: (size: Partial<Sizes>) => void): SlotDrag {
   const drag = useRef<Drag | null>(null);
@@ -311,6 +268,7 @@ export function useSlotDrag(onMove: (id: ViewId, to: Slot, before: ViewId | null
       d.moved = true;
       ev.currentTarget.setPointerCapture(ev.pointerId);
       d.el.classList.add("dragging");
+      root.current?.classList.add("moves-view"); // an empty slot shows a place to drop
       d.ghost = document.createElement("div");
       d.ghost.className = "drag-ghost";
       const icon = d.el.querySelector("svg");
@@ -323,12 +281,14 @@ export function useSlotDrag(onMove: (id: ViewId, to: Slot, before: ViewId | null
     for (const g of root.current?.querySelectorAll<HTMLElement>("[data-drop]") ?? []) g.classList.toggle("drop", g === over);
     d.over = (over?.dataset.drop as Slot | undefined) ?? undefined;
     if (!over) return;
-    // Before the first button whose middle is past the pointer: down a stripe, across the status bar.
-    const across = !over.closest(".stripe");
+    // Before the first button whose middle is past the pointer, along the way that the group runs.
+    const way = getComputedStyle(over).flexDirection;
     const buttons = [...over.querySelectorAll<HTMLElement>("[data-view]")].filter((b) => b !== d.el);
     const next = buttons.find((b) => {
       const r = b.getBoundingClientRect();
-      return across ? r.left + r.width / 2 > ev.clientX : r.top + r.height / 2 > ev.clientY;
+      if (way.startsWith("row")) return r.left + r.width / 2 > ev.clientX;
+      const middle = r.top + r.height / 2;
+      return way === "column-reverse" ? middle < ev.clientY : middle > ev.clientY;
     });
     d.before = (next?.dataset.view as ViewId | undefined) ?? null;
   };
@@ -350,6 +310,7 @@ export function useSlotDrag(onMove: (id: ViewId, to: Slot, before: ViewId | null
         return;
       case "view":
         d.ghost?.remove();
+        root.current?.classList.remove("moves-view");
         for (const g of root.current?.querySelectorAll<HTMLElement>("[data-drop]") ?? []) g.classList.remove("drop");
         if (!d.moved) return;
         ended.current = true;

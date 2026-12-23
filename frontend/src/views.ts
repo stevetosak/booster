@@ -19,7 +19,7 @@ export interface ViewInfo {
   keys: string;
   /** The slot it starts in, and goes back to when the layout puts it in none. */
   home: Slot;
-  /** It serves only a Project's rooms: on the Board, on the Overview, in Folders and in Settings it leaves the stripe. */
+  /** It serves only a Project's rooms: on the Board, on the Overview, in Folders and in Settings it has no button. */
   project: boolean;
 }
 
