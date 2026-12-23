@@ -1,0 +1,95 @@
+/* The agents' room: the bar over the terminal names the session on the screen and leads back to the main one. */
+.session-bar {
+  display: flex; align-items: center; gap: var(--space-xs); flex: none; min-width: 0; height: var(--h-tabs); padding-inline: var(--space-sm) var(--space-xs);
+  border-bottom: var(--rule-hair) solid var(--color-rule); background: var(--color-paper-2); white-space: nowrap;
+}
+.session-bar:has(.back) { padding-left: var(--space-2xs); }
+.session-bar strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.session-bar .sub { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--color-muted); font-size: var(--text-xs); }
+.session-bar .fill { flex: 1; }
+.session-bar kbd { flex: none; }
+.session-bar .back {
+  display: inline-flex; align-items: center; gap: var(--space-2xs); flex: none; height: 26px; margin-right: var(--space-2xs); padding-inline: var(--space-xs);
+  border-radius: var(--radius-ctl); color: var(--color-ink-2); box-shadow: inset 0 0 0 1px var(--color-rule-strong); transition: background-color var(--dur-micro) var(--ease-out);
+}
+.session-bar .back:hover { background: var(--color-paper-3); }
+.session-bar .back:active { background: var(--color-paper-4); }
+.session-bar .back svg { width: 14px; height: 14px; }
+.session-bar .name-field { width: 280px; }
+
+/* A session's name as a field, in the tree and in the bar. */
+.name-field {
+  flex: 1 1 auto; width: 0; min-width: 72px; height: 24px; padding-inline: var(--space-2xs); border: 0; border-radius: var(--radius-ctl);
+  background: var(--color-paper-deep); box-shadow: inset 0 0 0 1px var(--color-accent); color: var(--color-ink); cursor: text;
+}
+.name-field:focus-visible { outline: none; }
+.name-field::placeholder { color: var(--color-faint); }
+
+/* The changes of the checkout on the screen, which open their review. */
+.handoff {
+  align-self: center; flex: none; display: inline-flex; align-items: center; gap: var(--space-xs);
+  height: 26px; margin-inline: var(--space-xs); padding-inline: var(--space-xs); border-radius: var(--radius-ctl);
+  color: var(--color-ink-2); box-shadow: inset 0 0 0 1px var(--color-rule-strong); white-space: nowrap; font-variant-numeric: tabular-nums;
+  transition: background-color var(--dur-micro) var(--ease-out);
+}
+.handoff:hover { background: var(--color-paper-3); }
+.handoff:active { background: var(--color-paper-4); }
+.handoff svg { width: 15px; height: 15px; color: var(--color-git-modified); }
+.handoff .add { color: var(--color-ok); }
+.handoff .del { color: var(--color-stop); }
+
+/* The results that the next prompt brings, and the prompts that wait in the session: in the colour of what waits for the
+   Operator when only they can let those go on. */
+.held-prompt { flex: 0 1 auto; display: inline-flex; align-items: center; gap: var(--space-2xs); min-width: 0; color: var(--color-muted); font-size: var(--text-xs); }
+.held-prompt.yours { color: var(--color-waiting); }
+.held-prompt.brought { flex-shrink: 8; min-width: 13px; overflow: hidden; } /* it gives its room to a prompt that waits, down to its icon */
+.held-prompt.asks { max-width: 50%; } /* a question can be long, and the session keeps its name */
+.held-prompt svg { flex: none; width: 13px; height: 13px; }
+.held-prompt > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.held-prompt button {
+  flex: none; height: 26px; margin-left: var(--space-2xs); padding-inline: var(--space-xs); border-radius: var(--radius-ctl);
+  color: var(--color-ink-2); box-shadow: inset 0 0 0 1px var(--color-rule-strong); transition: background-color var(--dur-micro) var(--ease-out);
+}
+.held-prompt button:hover { background: var(--color-paper-3); }
+.held-prompt button:active { background: var(--color-paper-4); }
+
+/* The terminals live here; each one fills it with a margin of the room's ground. */
+.stage { flex: 1; min-height: 0; position: relative; background: var(--color-paper-deep); }
+.stage .term { position: absolute; inset: var(--space-xs) var(--space-xs) var(--space-2xs) var(--space-sm); }
+
+.stage.ended .term { opacity: 0.45; }
+
+/* What stands under the terminal of a session whose program ended. */
+.ended-strip { display: flex; align-items: center; gap: var(--space-xs); flex: none; min-width: 0; padding: var(--space-xs) var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); background: var(--color-paper-2); }
+.ended-strip > .state { margin-inline: var(--space-3xs); }
+.ended-strip .says { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.ended-strip .says > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ended-strip strong { font-weight: 600; }
+.ended-strip .says > span { color: var(--color-muted); font-size: var(--text-xs); }
+.ended-strip .btn { flex: none; }
+
+/* A session's transcript, read-only, in the place of its terminal. */
+.transcript { display: flex; flex-direction: column; flex: 1; min-height: 0; background: var(--color-paper-deep); }
+.transcript .bar { display: flex; align-items: center; gap: var(--space-sm); flex: none; height: 36px; padding-inline: var(--space-md); border-bottom: var(--rule-hair) solid var(--color-rule); background: var(--color-paper); color: var(--color-muted); white-space: nowrap; }
+.transcript .bar > svg { flex: none; width: 15px; height: 15px; }
+.transcript .bar strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--color-ink); font-weight: 600; }
+.transcript .bar .about { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.transcript .bar .btn { flex: none; height: 26px; font-size: var(--text-xs); }
+.transcript .bar .btn:first-of-type { margin-left: auto; }
+.transcript .turns { display: flex; flex-direction: column; gap: var(--space-md); flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-md) var(--space-xl); outline: none; user-select: text; }
+.transcript .turn { display: flex; flex-direction: column; gap: var(--space-2xs); flex: none; max-width: 84ch; overflow-wrap: anywhere; }
+.transcript .turn.at { padding-left: var(--space-sm); box-shadow: inset 2px 0 0 var(--color-accent); }
+.transcript .turn .who { color: var(--color-muted); font-size: var(--text-xs); }
+.transcript .turn .you { color: var(--color-ink); font-weight: 600; white-space: pre-wrap; }
+.transcript .turn .said { color: var(--color-ink-2); line-height: 1.55; white-space: pre-wrap; }
+.transcript .turn .tcall { color: var(--color-muted); font-family: var(--font-code); font-size: var(--text-xs); }
+.transcript .note { color: var(--color-muted); }
+.transcript .note.error { color: var(--color-stop); }
+.transcript mark { border-radius: 2px; background: var(--color-accent-soft); box-shadow: 0 0 0 1px var(--color-accent); color: var(--color-ink); }
+
+/* The scrollback search. */
+.searchbar { display: flex; align-items: center; gap: var(--space-2xs); flex: none; padding: var(--space-2xs) var(--space-xs); background: var(--color-paper-2); border-top: var(--rule-hair) solid var(--color-rule); }
+.searchbar .field-sm { flex: 0 1 320px; height: 28px; padding-inline: var(--space-xs); border: 0; border-radius: var(--radius-ctl); background: var(--color-paper-deep); box-shadow: inset 0 0 0 1px var(--color-edge); color: var(--color-ink); }
+.searchbar .field-sm:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--color-accent); }
+.searchbar .hint { color: var(--color-muted); font-size: var(--text-xs); }
+.searchbar .end { margin-left: auto; }
