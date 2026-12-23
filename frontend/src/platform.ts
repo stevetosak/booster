@@ -54,6 +54,9 @@ export const windowMenuEvent = "booster:window-menu";
 
 const sendTone = newest(({ light, tint, through }: GlassTone) => Events.Emit(toneEvent, { light, tint: cssHex(tint, "#00000000"), through }));
 
+/** A browser has no window that answers what the page says and asks by itself. */
+const noWindow = () => {};
+
 /** The Wails window. */
 export const wails: Platform = {
   copy: (text) => Clipboard.SetText(text),
@@ -85,11 +88,11 @@ export const wails: Platform = {
     fetch("/frame.json", { cache: "no-store" })
       .then((res) => res.json() as Promise<FrameState>)
       .then(take)
-      .catch(() => {}); // a browser has no window that answers
+      .catch(noWindow);
     return stop;
   },
-  tone: (tone) => void sendTone(tone).catch(() => {}), // a browser has no window that answers
-  drawn: () => void Events.Emit(drawnEvent),
+  tone: (tone) => void sendTone(tone).catch(noWindow),
+  drawn: () => void Events.Emit(drawnEvent).catch(noWindow),
   minimize: () => void Window.Minimise(),
   toggleMaximize: () => void Window.ToggleMaximise(),
   close: () => void Window.Close(),
