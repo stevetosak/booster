@@ -23,7 +23,7 @@
 .restart-rows { overflow-y: auto; min-height: 0; }
 .restart-rows h4 { margin: 0; padding-block: var(--space-xs) var(--space-2xs); font-size: var(--text-xs); font-weight: 500; color: var(--color-muted); }
 .restart-rows li { display: flex; align-items: center; gap: var(--space-xs); min-height: 26px; padding-inline: var(--space-3xs); }
-.restart-rows .state:not(.waiting) { margin-inline: 1px; }
+.restart-rows .state { margin-inline: 1px; }
 .restart-rows .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-ink); }
 .restart-rows .when { flex: none; margin-left: auto; padding-left: var(--space-sm); color: var(--color-muted); font-size: var(--text-xs); }
 .dialog-actions { display: flex; justify-content: flex-end; gap: var(--space-xs); }
