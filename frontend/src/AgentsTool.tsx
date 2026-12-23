@@ -126,9 +126,8 @@ interface Props extends PlaceRowsProps, OfferLineProps {
 export function AgentsTool(p: Props) {
   const { frame, tree, view, live, results, current, onScreen, folded, renaming } = p;
   const root = useRef<HTMLDivElement>(null);
-  const plate = useRef<HTMLDivElement>(null);
   const lights = useRef<SVGSVGElement>(null);
-  usePlate(root, plate);
+  const onPress = usePlate(root);
   useTreeMotion(root, lights, view, p.rising);
   const cardId = useId();
   const card = useHoverCard(root);
@@ -585,8 +584,17 @@ export function AgentsTool(p: Props) {
         </>
       }
     >
-      <div className="scroll atree" ref={root} onMouseDown={keepFocus} onKeyDown={onKeyDown} {...card.handlers}>
-        <div ref={plate} className="plate" aria-hidden="true" />
+      <div
+        className="scroll atree"
+        ref={root}
+        onMouseDown={keepFocus}
+        onKeyDown={onKeyDown}
+        {...card.handlers}
+        onPointerDown={(ev) => {
+          card.handlers.onPointerDown();
+          onPress(ev);
+        }}
+      >
         <PlaceRows place={p.place} forYou={p.forYou} onPlace={p.onPlace} past={p.past} />
         {!view && !p.error && <Skeleton />}
         {p.error && <p className="gfault">The Agents cannot be read: {p.error}</p>}

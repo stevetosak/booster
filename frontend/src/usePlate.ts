@@ -1,74 +1,85 @@
-import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useRef, type PointerEvent, type RefObject } from "react";
 import { isCalm } from "./motion";
-import { wayLeft, type Spring } from "./spring";
 
-/** The edge in front is the faster one, so the plate stretches on its way. */
-const front: Spring = { stiffness: 340, damping: 30 };
-const back: Spring = { stiffness: 170, damping: 24 };
-/** When both are at rest, in ms. */
-const rests = 760;
-/** What one picture counts for at most, in ms: a window that is busy with the next session makes the way longer, and no jump in it. */
-const mostStep = 30;
+/** The row of the place or of the session on the screen. */
+const chosen = ':is(.gh, .gr, .gsub).here, .row[aria-current="true"]';
 
-interface Edges {
-  top: number;
-  bottom: number;
+/** How long after a release its click has changed the screen at the latest, in ms. */
+const clickTakes = 300;
+
+/**
+ * The plate of the chosen row, which goes to the next one. It stands in its
+ * row, below the words, so it stays with the row whatever happens to the list.
+ * What this returns is for the presses in the list: the plate leaves with the
+ * press, before the click changes the session, and goes back when no click
+ * comes of it.
+ */
+export function usePlate(list: RefObject<HTMLElement>): (press: PointerEvent) => void {
+  const plate = useRef<HTMLElement | null>(null);
+  const way = useRef<Animation | null>(null);
+  /** From a press until its click is over, the plate is where the press sent it. */
+  const pressed = useRef(false);
+  const over = useRef<ReturnType<typeof setTimeout>>();
+
+  const goTo = useCallback((row: HTMLElement | null) => {
+    const el = (plate.current ??= newPlate());
+    if (el.parentElement === row) return;
+    const from = el.isConnected ? el.getBoundingClientRect() : null; // where it is now, also on its way
+    way.current?.cancel();
+    el.remove();
+    if (!row) return;
+    row.prepend(el);
+    if (from && !isCalm()) way.current = moveFrom(from, el);
+  }, []);
+  const settle = useCallback(() => {
+    if (!pressed.current) goTo(list.current?.querySelector<HTMLElement>(chosen) ?? null);
+  }, [goTo, list]);
+  useLayoutEffect(settle);
+
+  return useCallback(
+    (press) => {
+      const row = press.button === 0 ? rowAt(press.target as Element) : null;
+      if (!row) return;
+      clearTimeout(over.current);
+      pressed.current = true;
+      goTo(row);
+      const ends = new AbortController();
+      const release = () => {
+        ends.abort();
+        over.current = setTimeout(() => {
+          pressed.current = false;
+          settle();
+        }, clickTakes);
+      };
+      for (const end of ["pointerup", "pointercancel"]) addEventListener(end, release, { signal: ends.signal });
+    },
+    [goTo, settle],
+  );
+}
+
+/** The row that a click there chooses; none where a click does something else, as on a finished session. */
+function rowAt(target: Element): HTMLElement | null {
+  const button = target.closest<HTMLElement>("[data-nav]");
+  const row = button?.closest<HTMLElement>(".gh") ?? button;
+  return row?.matches("[data-session]:not([data-finished]), .row") ? row : null;
+}
+
+function newPlate(): HTMLElement {
+  const el = document.createElement("i");
+  el.className = "plate";
+  el.setAttribute("aria-hidden", "true");
+  return el;
 }
 
 /**
- * The plate of the chosen row, which glides to the next one. At rest the row
- * has it as its own ground, so it stays with the row whatever happens to the
- * list; on the way the plate stands in the list by itself, below the rows, and
- * goes to where the row is by then.
+ * Brings the plate from where it was to its new row, as one piece on one curve.
+ * WebKit moves it without the page, which is busy with the next session's
+ * terminal at that moment. It does so only for a transform and a cubic-bezier,
+ * and it keeps the curve only where the keyframe has it.
  */
-export function usePlate(list: RefObject<HTMLElement>, plate: RefObject<HTMLElement>): void {
-  const chosen = useRef<HTMLElement | null>(null);
-  const way = useRef(0);
-
-  useLayoutEffect(() => {
-    const [root, el] = [list.current, plate.current];
-    if (!root || !el) return;
-    const now = chosenIn(root);
-    const was = chosen.current;
-    if (now === was) return;
-    chosen.current = now;
-    const glides = root.classList.contains("gliding");
-    const from = glides ? edgesOf(el, root) : was?.isConnected ? edgesOf(was, root) : null;
-    cancelAnimationFrame(way.current);
-    root.classList.remove("gliding");
-    if (!now || !from || isCalm()) return;
-
-    const to = edgesOf(now, root);
-    const [top, bottom] = [from.top - to.top, from.bottom - to.bottom];
-    const down = top < 0;
-    let [ms, last] = [0, 0];
-    const step = (time: number) => {
-      if (last) ms += Math.min(time - last, mostStep);
-      last = time;
-      if (ms > rests || !now.isConnected) return root.classList.remove("gliding");
-      const at = edgesOf(now, root);
-      const y = at.top + top * wayLeft(down ? back : front, ms / 1000);
-      const end = at.bottom + bottom * wayLeft(down ? front : back, ms / 1000);
-      el.style.transform = `translateY(${y.toFixed(2)}px)`;
-      el.style.height = `${Math.max(8, end - y).toFixed(2)}px`;
-      way.current = requestAnimationFrame(step);
-    };
-    root.classList.add("gliding");
-    step(0);
-  });
-
-  useEffect(() => () => cancelAnimationFrame(way.current), []);
-}
-
-/** The row of the place or of the session on the screen; a header is one with what stands in it. */
-function chosenIn(root: HTMLElement): HTMLElement | null {
-  const at = root.querySelector<HTMLElement>('[data-nav][aria-current="true"]');
-  return at?.closest<HTMLElement>(".gh") ?? at;
-}
-
-/** Where an element is in the list, wherever the list is scrolled to. */
-function edgesOf(el: HTMLElement, root: HTMLElement): Edges {
-  const shift = root.scrollTop - root.getBoundingClientRect().top;
-  const { top, bottom } = el.getBoundingClientRect();
-  return { top: top + shift, bottom: bottom + shift };
+function moveFrom(from: DOMRect, plate: HTMLElement): Animation {
+  const to = plate.getBoundingClientRect();
+  const far = from.top - to.top;
+  const start = { transform: `translateY(${far}px) scaleY(${from.height / to.height})`, easing: "cubic-bezier(0.35, 0.3, 0.1, 1)" };
+  return plate.animate([start, { transform: "none" }], { duration: Math.min(440, 300 + Math.abs(far) * 0.3) });
 }

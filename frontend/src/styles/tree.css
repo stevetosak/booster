@@ -1,7 +1,7 @@
 /* The Agents tree: one group per Agent, whose lines run from its mark to each of its sessions. One grid for every row,
    and the measures stand here once, since the lines, the arrow and the light on the lines (useTreeMotion.ts) are placed
    by them. Type: names 13 px, the Agent's a little larger, and what stands beside a name 12 px. */
-.atree { position: relative; }
+.atree { position: relative; isolation: isolate; }
 .agents-tool > .scroll { padding: 0 10px var(--space-md); }
 .atree {
   --line: color-mix(in oklab, var(--color-ink) 30%, transparent);
@@ -13,20 +13,18 @@
   --round: 10px;
 }
 
-/* The plate of the chosen row. It is the row's own ground, and stands alone while it glides to another row (usePlate.ts). */
-.atree > .plate { position: absolute; display: none; inset: 0 10px auto; border-radius: var(--round); }
-.atree.gliding > .plate { display: block; }
-.atree > .plate, .atree :is(.gh, .gr, .gsub).here, .atree .row[aria-current="true"] { background: var(--color-paper-4); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 1px 6px rgb(0 0 0 / 0.12); }
-.atree.gliding :is(.gh, .gr, .gsub).here, .atree.gliding .row[aria-current="true"] { background: none; box-shadow: none; }
+/* The plate of the chosen row, its ground (usePlate.ts). It lies below the words of all rows, so on its way it passes behind them. */
+.atree .plate { position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--chosen); transform-origin: top; pointer-events: none; }
 /* The lights run in the list, so they scroll with it. */
 .tree-lights { position: absolute; left: 0; top: 0; width: 100%; height: 1px; fill: none; stroke-linecap: round; overflow: visible; pointer-events: none; }
 .tree-lights stop { stop-color: currentColor; }
 .tree-lights .ring { stroke: currentColor; stroke-width: 1.5; vector-effect: non-scaling-stroke; transform-box: fill-box; transform-origin: center; }
 
 .atree :is(.row, .gh, .gr, .gsub, .gsent) { position: relative; border-radius: var(--round); transition: background-color var(--dur-micro) var(--ease-out); }
-/* The ground goes over to the plate and back at once: a fade would show it twice, then not at all. */
-.atree.gliding :is(.row, .gh, .gr, .gsub, .gsent), .atree :is(.here, .row[aria-current="true"]) { transition: none; }
-.atree :is(.gh, .gr, .gsub.thread, .gsent):not(.here):hover { background: var(--color-paper-3); }
+.atree .row[aria-current="true"] { background: none; } /* the plate is its ground, and leaves it at the press */
+.atree :is(.row, .gh, .gr, .gsub.thread, .gsent):hover { background: var(--pointed); }
+/* The ground under the pointer goes out of the row while the plate comes in: neither a gap between the two, nor both. */
+.atree :is(.row, .gh, .gr, .gsub.thread):has(> .plate) { background: none; transition: background-color 140ms ease-in-out; }
 .atree :is(.to-main, .gr, .gsub, .gsent, .rp, .gmore):focus-visible { outline-offset: -2px; }
 .atree :is(.row, .to-main, .gr) .name, .atree :is(.gname, .t) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

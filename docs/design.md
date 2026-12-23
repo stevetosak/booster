@@ -475,7 +475,8 @@ wide, so that its colour is what the eye finds first, with the state of the main
 session in its corner. Under the pointer and the keys it is the arrow that folds
 the group, where there is something to fold. An Agent whose store is no Project
 here has its first letters without a colour. The session on the screen lies on a
-**plate**, a lighter piece of the glass, which glides to the next one. Names
+**plate**, a piece of the glass that is only a little lighter than the rest, with
+no edge and no shadow, and goes to the next one. Names
 start at one edge, whatever the size of the mark before them, and a branch moves
 both 16 px in: the Agent's name in 13.5 px and bold, a session's in 13 px, and
 what stands beside a name in 12 px. The name comes first: what follows it, such
@@ -1702,7 +1703,7 @@ nothing behind it.
 Motion says what came from where. Light runs down the tree's line to a worker
 that starts and up from one that is done; a question sends its light from its
 row to the island, which opens as the light comes in, and ends as the ring round
-the mark; the plate of the chosen row stretches and glides to the next one; a
+the mark; the plate of the chosen row goes to the next one; a
 thin rim of light lies round what is open in the island. No light has a step in
 it: one that runs is a bright head with a tail that fades evenly, and the rim is
 one pixel all the way round.
@@ -1712,9 +1713,18 @@ opens, then the light comes down to it, and only when it is there does the
 worker's mark spring in, with a ring that goes out from it. When a worker is
 done, its check springs in, a green light goes up to the session that got the
 result and ends there as a ring, and then the island says it. A start in a folded
-group has no light, and no light runs for what the tree shows at first. On the
-way of the plate the edge in front is on a faster spring than the one behind, so
-it is longest in the middle.
+group has no light, and no light runs for what the tree shows at first.
+
+The plate is one piece on one curve, with a soft start and a soft end, and it
+leaves when the button goes down, before the click changes the session. Where no
+click comes of the press, it goes back. In the mockup its front edge ran ahead of
+the one behind, so it stretched on the way; in the window the Operator found that
+unnatural, the plate too bright, and its way not smooth. The way was drawn by the
+page, at 31 pictures a second, and stood still while the page changed the
+terminal. WebKit moves a layer without the page, at about 48 on the same screen,
+but only a transform along a cubic-bezier that stands on the keyframe: a curve of
+the kind `linear()` is left to the page, and one in the options of `animate()` is
+dropped.
 
 All of it is one movement that ends. Only the mark of a working session moves
 without end. WebKitGTK on GTK 3 draws the whole window for each change of the
