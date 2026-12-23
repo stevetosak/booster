@@ -10,12 +10,10 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/stevetosak/booster/internal/glass"
 )
@@ -24,27 +22,20 @@ import (
 // frameState. The page asks for the first one at /frame.json.
 const frameEvent = "booster:frame"
 
-// framePace is the least time between two frameEvents: a window that moves
-// changes with each refresh of the screen, and the page draws no faster.
-const framePace = 8 * time.Millisecond
-
 // frameState is what the page draws of the window's frame where booster draws
-// it itself (Own), and what its glass is made from.
+// it itself (Own).
 type frameState struct {
 	// N counts the changes: of two states, the page keeps the newer one.
 	N int `json:"n"`
 	// Own is false where the system draws the frame. Nothing else counts then.
 	Own bool `json:"own"`
+	// Glass says that the window draws what lies behind it below the page, whose
+	// ground is clear then.
+	Glass bool `json:"glass"`
 	// Round says that the page rounds its corners: the window has room round it,
 	// and what lies behind shows through them.
 	Round     bool `json:"round"`
 	Maximized bool `json:"maximized"`
-	// At is where the page begins on the desktop, in px; nil where the system tells no window.
-	At *point `json:"at,omitempty"`
-	// Picture is the glass; nil until there is one.
-	Picture *picture `json:"picture,omitempty"`
-	// Plain is the desktop's own colour, for what no picture covers.
-	Plain *plain `json:"plain,omitempty"`
 	// Left and Right are the window's buttons at each end: "minimize", "maximize" and "close".
 	Left  []string `json:"left,omitempty"`
 	Right []string `json:"right,omitempty"`
@@ -52,42 +43,16 @@ type frameState struct {
 	DoubleClick string `json:"doubleClick,omitempty"`
 }
 
-type point struct {
-	X int `json:"x"`
-	Y int `json:"y"`
-}
+type point struct{ X, Y int }
 
-type box struct {
-	X      int `json:"x"`
-	Y      int `json:"y"`
-	Width  int `json:"width"`
-	Height int `json:"height"`
-}
+type box struct{ X, Y, Width, Height int }
 
-// picture is what lies behind the window as glass: the paths of its px for each
-// ground a theme can have, how many px a row has, and the part of the desktop
-// that they show.
-type picture struct {
-	Dark    string `json:"dark"`
-	Light   string `json:"light"`
-	Columns int    `json:"columns"`
-	box
-}
-
-type plain struct {
-	Dark  string `json:"dark"`
-	Light string `json:"light"`
-}
-
-// frame holds the state of the window's frame for the page, and the glass that
-// the page draws on it.
+// frame holds the state of the window's frame for the page.
 type frame struct {
 	emit func(frameState)
 
 	mu      sync.Mutex
 	state   frameState
-	glass   *glass.Glass // of state.Picture
-	count   int          // the pictures so far: each has paths of its own
 	changed chan struct{}
 }
 
@@ -110,16 +75,6 @@ func (f *frame) change(edit func(*frameState)) {
 	}
 }
 
-// show takes a new piece of glass, which shows a part of the desktop.
-func (f *frame) show(g *glass.Glass, of box) {
-	f.change(func(s *frameState) {
-		f.glass = g
-		f.count++
-		at := fmt.Sprintf("/glass/%d/", f.count)
-		s.Picture = &picture{Dark: at + "dark", Light: at + "light", Columns: g.Columns(), box: of}
-	})
-}
-
 // send gives each change to the page, the newest state at each time.
 func (f *frame) send() {
 	for range f.changed {
@@ -127,7 +82,6 @@ func (f *frame) send() {
 		s := f.state
 		f.mu.Unlock()
 		f.emit(s)
-		time.Sleep(framePace)
 	}
 }
 
@@ -139,23 +93,6 @@ func (f *frame) serveState(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(s)
-}
-
-// serveGlass serves the px of the picture that shows, on the ground that the
-// path ends with. An older path gives the newest one too: the page asks for
-// that one next. Only here a ground is made, so none is for a page that nobody sees.
-func (f *frame) serveGlass(w http.ResponseWriter, r *http.Request) {
-	f.mu.Lock()
-	made := f.glass
-	f.mu.Unlock()
-	on := map[string]*glass.Ground{"dark": glass.Dark, "light": glass.Light}[path.Base(r.URL.Path)]
-	if made == nil || on == nil {
-		http.NotFound(w, r)
-		return
-	}
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Type", "application/octet-stream")
-	_, _ = w.Write(made.On(on))
 }
 
 // buttonsOf reads GNOME's button-layout: "close,minimize:maximize" has two
@@ -257,5 +194,3 @@ func colourOf(s string) color.Color {
 	}
 	return color.RGBA{part[0], part[1], part[2], 255}
 }
-
-func hex(c color.RGBA) string { return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B) }

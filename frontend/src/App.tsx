@@ -69,7 +69,7 @@ import { orderSessionClass, type Writes } from "./WrittenOrder";
 import { valueOf, valueText } from "./settingDefs";
 import { SettingsFile } from "./SettingsFile";
 import { SettingsPlace } from "./SettingsPlace";
-import { applyTheme, chosenTheme } from "./theme/apply";
+import { applyTheme, chosenTheme, glassTone } from "./theme/apply";
 import { hueOf } from "./theme/oklch";
 import { themeEditor } from "./editor/theme";
 import { BottomPanel, Side, useSlotDrag, ViewKeys, type FrameOf, type SlotPlace, type ViewCommands } from "./Slots";
@@ -103,7 +103,7 @@ import { heldOf } from "./waiting";
 
 const params = readParams();
 const core = new Core(params.address, wails.locateCore);
-/** The window's frame, which a move of the window changes many times a second. */
+/** The window's frame. */
 const frame = new WindowFrame();
 
 /** Where the page keeps the selected group, for the next window. */
@@ -375,6 +375,7 @@ export function App() {
   const mark = room && !past ? projectMarks.get((crew.agent ? projectOfAgent(crew.agent) : ownProject) ?? "") : undefined;
   const hue = mark ? hueOf(colourOf(mark).ground) : null;
   useLayoutEffect(() => applyTheme(document.documentElement, theme, hue), [theme, hue]);
+  useEffect(() => wails.tone(glassTone(theme, hue)), [theme, hue]);
   useLayoutEffect(() => {
     themeEditor().catch((e: unknown) => setError(`The editor cannot take the theme ${theme?.name ?? ""}: ${e instanceof Error ? e.message : String(e)}`));
   }, [theme]);
@@ -1421,7 +1422,7 @@ export function App() {
   return (
     <ProjectMarks.Provider value={projectMarks}>
       <div className={onBoard ? "window on-board" : "window"} {...slotDrag.handlers}>
-        <Glass frame={frame} light={theme?.ground === "light"} />
+        <Glass frame={frame} />
         <Region name="The strip" line frame={(view) => <header className="window-strip">{view}</header>}>
           <Strip
             frame={frame}

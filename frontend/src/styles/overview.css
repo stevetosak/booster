@@ -10,13 +10,14 @@
 .filter input::placeholder { color: var(--color-faint); }
 .filter input:focus-visible { outline: none; }
 .filter svg { color: var(--color-muted); }
-.overview-scroll { container: overview / inline-size; flex: 1; min-height: 0; overflow: auto; padding-bottom: var(--space-xl); }
+.overview-table { container: overview / inline-size; display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.overview-scroll { flex: 1; min-height: 0; overflow: hidden auto; padding-bottom: var(--space-xl); }
+.overview-heads, .overview-scroll { scrollbar-gutter: stable; } /* where a scroll bar takes room, the columns still stand below their headings */
 
 .overview-cols { display: grid; grid-template-columns: 148px minmax(0, 0.95fr) minmax(0, 1.2fr) minmax(0, 1.15fr); }
 .overview-cols > * { min-width: 0; padding-inline: var(--space-md); }
 
-/* The headings stay while the Projects scroll. */
-.overview-heads { position: sticky; top: 0; z-index: var(--z-raised); box-shadow: 0 1px 0 var(--color-rule-strong); }
+.overview-heads { flex: none; overflow: hidden; border-bottom: 1px solid var(--color-rule-strong); }
 .overview-head { display: flex; flex-direction: column; padding-block: var(--space-xs); }
 .overview-head.now { background: var(--color-paper-2); }
 .overview-head h3 { color: var(--color-ink); font-size: var(--text-md); font-weight: 600; }

@@ -2,6 +2,7 @@ package theme
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -134,7 +135,7 @@ func TestAnOwnThemeChangesItsFromAndTheTerminalFollowsTheRoles(t *testing.T) {
 	if th.Glass["ink"] != "#eeeeee" || th.Glass["tint"] != plum.Glass["tint"] || th.Ground != "dark" {
 		t.Errorf("glass: ink %s, tint %s (plum %s), ground %s", th.Glass["ink"], th.Glass["tint"], plum.Glass["tint"], th.Ground)
 	}
-	if want := "color-mix(in oklab, " + plum.Colors["paper-deep"] + " 40%, transparent)"; th.Glass["well"] != want {
+	if want := fmt.Sprintf("color-mix(in oklab, %s %d%%, transparent)", plum.Colors["paper-deep"], wellStrength); th.Glass["well"] != want {
 		t.Errorf("the well is %s, want %s", th.Glass["well"], want)
 	}
 	if th.Terminal["red"] != "#ff0000" || th.Terminal["blue"] != "#0000ff" {

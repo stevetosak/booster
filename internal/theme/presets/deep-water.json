@@ -29,15 +29,15 @@
     "git-untracked": "oklch(0.78 0.11 48)"
   },
   "glass": {
-    "tint": "oklch(0.255 0.078 246 / 0.36)",
+    "tint": "oklch(0.255 0.078 246 / 0.5)",
     "light-a": "oklch(0.66 0.14 212 / 0.2)",
     "light-b": "oklch(0.5 0.18 280 / 0.24)",
     "ink": "rgb(255 255 255 / 0.96)",
     "ink-2": "rgb(255 255 255 / 0.86)",
-    "muted": "rgb(255 255 255 / 0.76)",
-    "faint": "rgb(255 255 255 / 0.68)",
+    "muted": "rgb(255 255 255 / 0.77)",
+    "faint": "rgb(255 255 255 / 0.71)",
     "hover": "rgb(255 255 255 / 0.07)",
-    "on": "rgb(255 255 255 / 0.12)",
+    "on": "rgb(255 255 255 / 0.105)",
     "line": "rgb(255 255 255 / 0.22)",
     "edge": "rgb(255 255 255 / 0.5)",
     "card": "rgb(255 255 255 / 0.075)",
@@ -46,13 +46,13 @@
     "accent-ink": "oklch(0.18 0.03 220)",
     "working": "oklch(0.82 0.11 225)",
     "waiting": "oklch(0.83 0.15 78)",
-    "waiting-text": "oklch(0.875 0.13 80)",
+    "waiting-text": "oklch(0.89 0.12 82)",
     "waiting-ink": "oklch(0.2 0.04 70)",
     "idle": "rgb(255 255 255 / 0.5)",
-    "ok": "oklch(0.86 0.13 157)",
-    "stop": "oklch(0.885 0.07 22)",
-    "git-modified": "oklch(0.87 0.075 245)",
-    "git-untracked": "oklch(0.88 0.075 55)"
+    "ok": "oklch(0.875 0.12 157)",
+    "stop": "oklch(0.9 0.062 22)",
+    "git-modified": "oklch(0.885 0.066 245)",
+    "git-untracked": "oklch(0.895 0.066 55)"
   },
   "syntax": {
     "keyword": "oklch(0.8 0.13 305)",

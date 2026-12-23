@@ -1,23 +1,16 @@
-import { useEffect, useRef } from "react";
 import type { WindowFrame } from "./frame";
-import { Pane } from "./pane";
 import { useLook } from "./useLook";
 
 /**
- * The ground of the window: what lies behind it, blurred, with the theme's tint
- * and lights over it, a fine grain, and the bright rim.
+ * The ground of the window: the theme's lights, a fine grain and the bright rim
+ * over the glass. The window draws the glass itself below the page
+ * (internal/window/glass_gtk3.c); where it has none, the ground is the theme's.
  */
-export function Glass({ frame, light }: { frame: WindowFrame; light: boolean }) {
-  const { plain } = useLook(frame);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const pane = new Pane(canvas.current!, frame, light);
-    return () => pane.end();
-  }, [frame, light]);
+export function Glass({ frame }: { frame: WindowFrame }) {
+  const { glass } = useLook(frame);
   return (
-    <div className="glass" aria-hidden="true" style={plain && { backgroundColor: light ? plain.light : plain.dark }}>
-      <canvas className="behind" ref={canvas} width={1} height={1} />
-      <i className="tone" />
+    <div className={glass ? "glass" : "glass plain"} aria-hidden="true">
+      <i className="lights" />
       <i className="grain" />
       <i className="rim" />
     </div>

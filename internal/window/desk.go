@@ -18,11 +18,11 @@ const (
 	// settle is how long the desk waits after a change of the desktop's
 	// settings: GNOME writes a new picture as several of them.
 	settle = 150 * time.Millisecond
-	// slowestGlass is the most time between two looks at what lies behind while
-	// it changes, and glassRest how long nothing changes before the next change
+	// slowestLook is the most time between two looks at what lies behind while
+	// it changes, and lookRest how long nothing changes before the next change
 	// counts as a new one.
-	slowestGlass = 500 * time.Millisecond
-	glassRest    = time.Second
+	slowestLook = 500 * time.Millisecond
+	lookRest    = time.Second
 )
 
 // desktop is how the desktop looks, and how it wants its windows. Its places
@@ -64,12 +64,13 @@ func (unseen) Take(_, _, _ image.Rectangle, _ int) (*image.RGBA, error) {
 	return new(image.RGBA), nil
 }
 
-// desk keeps the frame's glass like what lies behind the window: the desktop's
-// picture and the windows on it. Of a window that fills its screen nobody sees
-// what lies behind, so its glass shows the picture alone: it stays calm, and
-// costs nothing.
+// desk keeps the pane like what lies behind the window: the desktop's picture
+// and the windows on it. Of a window that fills its screen nobody sees what
+// lies behind. Its glass has the light of the picture alone, so it is the same
+// each time and costs nothing.
 type desk struct {
 	frame *frame
+	pane  *pane
 	// ask reads how the desktop looks, and picture a file with its true size.
 	ask     func() desktop
 	picture func(path string) (image.Image, image.Point, error)
@@ -81,12 +82,13 @@ type desk struct {
 	ground *image.RGBA // the desktop with no window on it, small
 	place  place
 	seen   []byte // what the glass that shows was made from
+	soft   int    // how soft it is
 	shown  *glass.Glass
 	fault  string // the last one, which is told once
 }
 
-func newDesk(f *frame, ask func() desktop, picture func(string) (image.Image, image.Point, error)) *desk {
-	return &desk{frame: f, ask: ask, picture: picture, restyled: make(chan struct{}, 1), stood: make(chan place, 1)}
+func newDesk(f *frame, p *pane, ask func() desktop, picture func(string) (image.Image, image.Point, error)) *desk {
+	return &desk{frame: f, pane: p, ask: ask, picture: picture, restyled: make(chan struct{}, 1), stood: make(chan place, 1)}
 }
 
 // restyle tells that the desktop has other settings or monitors.
@@ -130,7 +132,7 @@ func (d *desk) follow(ctx context.Context, windows others) {
 		case <-moved:
 		case <-drawn:
 		}
-		if time.Since(looked) > glassRest {
+		if time.Since(looked) > lookRest {
 			looks = 0
 		}
 		time.Sleep(time.Until(looked.Add(paceOf(looks))))
@@ -145,7 +147,7 @@ func (d *desk) follow(ctx context.Context, windows others) {
 // rest shows at once; what never stops, such as a film behind the window, shows
 // less and less often, since each new piece of glass has the window drawn again.
 func paceOf(looks int) time.Duration {
-	return min(slowestGlass, time.Duration(looks)*60*time.Millisecond)
+	return min(slowestLook, time.Duration(looks)*60*time.Millisecond)
 }
 
 // read asks the desktop how it looks, and tells the page.
@@ -157,7 +159,6 @@ func (d *desk) read() {
 	before := d.now
 	d.now = d.ask()
 	d.frame.change(func(s *frameState) {
-		s.Plain = &plain{Dark: hex(glass.Dark.Plain(d.now.colour)), Light: hex(glass.Light.Plain(d.now.colour))}
 		s.Left, s.Right = buttonsOf(d.now.buttons)
 		s.DoubleClick = doubleClickOf(d.now.doubleClick)
 	})
@@ -212,7 +213,7 @@ func (d *desk) screen(b box) image.Rectangle {
 func (d *desk) look(windows others) {
 	small := 1 << d.halvings()
 	area := image.Rectangle{Min: d.ground.Rect.Min.Mul(small), Max: d.ground.Rect.Max.Mul(small)}
-	all := &image.RGBA{Pix: slices.Clone(d.ground.Pix), Stride: d.ground.Stride, Rect: d.ground.Rect}
+	all, soft := &image.RGBA{Pix: slices.Clone(d.ground.Pix), Stride: d.ground.Stride, Rect: d.ground.Rect}, glass.Calm
 	if !d.place.filled {
 		page := d.screen(d.place.page)
 		taken, err := windows.Take(page, page.Inset(-glass.Reach*small), area, d.halvings())
@@ -224,18 +225,18 @@ func (d *desk) look(windows others) {
 			return
 		}
 		glass.Stand(all, taken)
+		soft = glass.Clear
 	}
-	if bytes.Equal(all.Pix, d.seen) {
+	if soft == d.soft && bytes.Equal(all.Pix, d.seen) {
 		return
 	}
-	d.seen = all.Pix
-	made := glass.Of(all)
-	if made.Like(d.shown) {
+	made := glass.Of(all, soft)
+	if soft == d.soft && made.Like(d.shown) {
 		return
 	}
-	d.shown = made
+	d.seen, d.soft, d.shown = all.Pix, soft, made
 	at, size := area.Min.Div(d.now.density), area.Size().Div(d.now.density)
-	d.frame.show(made, box{X: at.X, Y: at.Y, Width: size.X, Height: size.Y})
+	d.pane.show(made, box{X: at.X, Y: at.Y, Width: size.X, Height: size.Y})
 }
 
 // tell logs a fault of the view once, however often it comes.

@@ -52,7 +52,7 @@ func TestAMonitorLeftOfTheFirstHasItsPlace(t *testing.T) {
 	}
 }
 
-func TestTheDesktopsLightComesThroughItsWindows(t *testing.T) {
+func TestAWindowCoversTheDesktop(t *testing.T) {
 	ground := image.NewRGBA(image.Rect(-2, 0, 4, 1))
 	for x := -2; x < 4; x++ {
 		ground.SetRGBA(x, 0, color.RGBA{100, 200, 0, 255})
@@ -64,10 +64,12 @@ func TestTheDesktopsLightComesThroughItsWindows(t *testing.T) {
 	Stand(ground, windows)
 	for x, want := range map[int]color.RGBA{
 		-2: {100, 200, 0, 255}, -1: {100, 200, 0, 255}, // no window
-		0: {255, 255, 255, 255}, 1: {45, 90, 0, 255}, 2: {178, 228, 128, 255},
+		0: {255, 255, 255, 255}, 1: {0, 0, 0, 255}, 2: {178, 228, 128, 255},
 	} {
-		if got := ground.RGBAAt(x, 0); got != want {
+		if got := ground.RGBAAt(x, 0); far(got.R, want.R) || far(got.G, want.G) || far(got.B, want.B) || got.A != 255 {
 			t.Errorf("at %d: %v, want %v", x, got, want)
 		}
 	}
 }
+
+func far(a, b uint8) bool { return max(a, b)-min(a, b) > 1 }

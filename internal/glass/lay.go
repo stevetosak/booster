@@ -86,24 +86,11 @@ func (p Paper) on(out *image.RGBA, m image.Rectangle, scale int) {
 	}
 }
 
-// through is how much of the desktop's light comes through the windows on it.
-const through = 0.45
-
 // Stand puts windows on the desktop's ground, where both show a part of the
-// desktop. The ground's light adds to theirs, so a white window stays white,
-// and the glass over a black one is not dead.
+// desktop.
 func Stand(ground, windows *image.RGBA) {
 	at := ground.Rect.Intersect(windows.Rect)
-	for y := at.Min.Y; y < at.Max.Y; y++ {
-		to, w := ground.Pix[ground.PixOffset(at.Min.X, y):][:4*at.Dx()], windows.Pix[windows.PixOffset(at.Min.X, y):][:4*at.Dx()]
-		for i := 0; i < len(to); i += 4 {
-			alpha := float32(w[i+3])
-			for part := range 3 {
-				own := float32(w[i+part])
-				to[i+part] = uint8(own + float32(to[i+part])*(255-alpha+through*(alpha-own))/255 + 0.5)
-			}
-		}
-	}
+	draw.Draw(ground, at, windows, at.Min, draw.Over)
 }
 
 // small is the part of a small picture that stands for a part of the desktop.

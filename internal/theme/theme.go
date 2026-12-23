@@ -71,7 +71,7 @@ var presets = func() map[string]file {
 
 // wellStrength is how much of paper-deep the well has, in %, when a theme does
 // not name its well.
-const wellStrength = 40
+const wellStrength = 54
 
 // terminalRoles are the roles that the terminal's colours follow when a
 // theme does not name them.

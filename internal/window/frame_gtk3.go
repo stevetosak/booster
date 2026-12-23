@@ -7,6 +7,7 @@ package window
 #include <stdlib.h>
 #include <glib.h>
 #include "frame_gtk3.h"
+#include "glass_gtk3.h"
 */
 import "C"
 
@@ -46,34 +47,48 @@ const (
 	titleBarSchema   = "org.gnome.desktop.wm.preferences"
 )
 
-// ownFrame has the page draw the window's frame, with round corners and glass,
-// and leaves the shadow and the edges to GTK. The window stays unseen until the
-// page has drawn itself: before that it is a hole with a shadow round it.
+// ownFrame has the page draw the window's frame with round corners, puts glass
+// below it, and leaves the shadow and the edges to GTK. The window stays unseen
+// until the page has drawn itself: before that it is bare glass.
 func ownFrame(app *application.App, f *frame, options *application.WebviewWindowOptions, at *point) func(*application.WebviewWindow) {
 	options.Hidden = true // the title bar can go only before the window has a surface
 	options.BackgroundType = application.BackgroundTypeTransparent
 	options.BackgroundColour = application.NewRGBA(0, 0, 0, 0)
 	return func(win *application.WebviewWindow) {
+		p := newPane(drawGlass(win))
 		reveal := sync.OnceFunc(func() {
 			application.InvokeSync(func() { C.frame_reveal(win.NativeWindow(), 1) })
+			p.shows()
 		})
 		app.Event.On(drawnEvent, func(*application.CustomEvent) { reveal() })
+		app.Event.On(toneEvent, func(e *application.CustomEvent) {
+			if tone, err := toneOf(e.Data); err != nil {
+				log.Printf("the glass keeps its tone: %v", err)
+			} else {
+				p.in(tone)
+			}
+		})
 		app.Event.On(windowMenuEvent, func(*application.CustomEvent) {
 			application.InvokeSync(func() { C.frame_menu(win.NativeWindow()) })
 		})
 		app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
-			d := newDesk(f, askDesktop, readPicture)
+			d := newDesk(f, p, askDesktop, readPicture)
 			theDesk.Store(d)
-			own := false
+			own, through := false, seeThrough()
 			application.InvokeSync(func() {
-				own = C.frame_dress(win.NativeWindow(), C.int(seeThrough())) != 0
+				own = C.frame_dress(win.NativeWindow(), C.int(through)) != 0
 				C.frame_reveal(win.NativeWindow(), 0)
 			})
-			f.change(func(s *frameState) { s.Own = own })
+			f.change(func(s *frameState) { s.Own, s.Glass = own, own && through != 0 })
 			win.Show()
 			if own {
 				watchDesktop()
-				go d.follow(app.Context(), othersOf(win))
+				windows := others(unseen{})
+				if through != 0 {
+					windows = othersOf(win)
+					go p.run(app.Context())
+				}
+				go d.follow(app.Context(), windows)
 			}
 			to := cmp.Or(at, &point{X: -1})
 			application.InvokeSync(func() { C.frame_place(win.NativeWindow(), C.int(to.X), C.int(to.Y)) })
@@ -83,8 +98,8 @@ func ownFrame(app *application.App, f *frame, options *application.WebviewWindow
 }
 
 // seeThrough is 0 where WebKit's DMA-BUF renderer is off: its other one paints
-// the page's ground black. Wails turns it off where an NVIDIA GPU draws on X11
-// (internal/webviewgpu).
+// the page's ground black, so no glass can lie below it. Wails turns it off
+// where an NVIDIA GPU draws on X11 (internal/webviewgpu).
 func seeThrough() int {
 	if v := os.Getenv("WEBKIT_DISABLE_DMABUF_RENDERER"); v != "" && v != "0" {
 		return 0
@@ -96,15 +111,9 @@ func seeThrough() int {
 var theDesk atomic.Pointer[desk]
 
 //export boosterPlaced
-func boosterPlaced(x, y, width, height, known, filled, round, maximized C.int) {
+func boosterPlaced(x, y, width, height, filled, round, maximized C.int) {
 	d := theDesk.Load()
-	d.frame.change(func(s *frameState) {
-		s.At = nil
-		if known != 0 {
-			s.At = &point{X: int(x), Y: int(y)}
-		}
-		s.Round, s.Maximized = round != 0, maximized != 0
-	})
+	d.frame.change(func(s *frameState) { s.Round, s.Maximized = round != 0, maximized != 0 })
 	d.stands(place{page: box{X: int(x), Y: int(y), Width: int(width), Height: int(height)}, filled: filled != 0})
 }
 

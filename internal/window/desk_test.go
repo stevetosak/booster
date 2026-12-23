@@ -42,7 +42,7 @@ type aDesk struct {
 func newADesk(t *testing.T) *aDesk {
 	d := &aDesk{behind: filled(image.Rect(0, 0, 100, 50), white), moved: make(chan struct{}, 1), drawn: make(chan struct{}, 1)}
 	d.now = desktop{monitors: []box{{Width: 800, Height: 400}}, density: 1, colour: black}
-	d.desk = newDesk(newFrame(func(frameState) {}), func() desktop { return d.now }, nil)
+	d.desk = newDesk(newFrame(func(frameState) {}), newPane(nil), func() desktop { return d.now }, nil)
 	t.Cleanup(func() { close(d.frame.changed) })
 	return d
 }
@@ -56,14 +56,13 @@ func (d *aDesk) Take(_, near, area image.Rectangle, halvings int) (*image.RGBA, 
 }
 
 // shows is how bright the glass is in its middle, from 0 to 255, and which piece it is.
-func (d *aDesk) shows() (light float32, piece string) {
-	d.frame.mu.Lock()
-	defer d.frame.mu.Unlock()
-	if d.frame.state.Picture == nil {
-		return -1, ""
+func (d *aDesk) shows() (light float32, piece *glass.Glass) {
+	piece = d.pane.next.glass
+	if piece == nil {
+		return -1, nil
 	}
-	px := d.shown.On(glass.Dark)
-	return float32(px[len(px)/2/4*4]), d.frame.state.Picture.Dark
+	px := piece.In(glass.NewTone(false, color.NRGBA{}))
+	return px[len(px)/2/3*3], piece
 }
 
 func TestTheGlassShowsTheWindowsBehind(t *testing.T) {
@@ -72,8 +71,8 @@ func TestTheGlassShowsTheWindowsBehind(t *testing.T) {
 	d.read()
 	d.look(d)
 	bright, first := d.shows()
-	if first != "/glass/1/dark" || *d.frame.state.Picture != (picture{Dark: first, Light: "/glass/1/light", Columns: 100, box: box{Width: 800, Height: 400}}) {
-		t.Fatalf("the picture is %+v", d.frame.state.Picture)
+	if first == nil || first.Columns() != 100 || d.pane.next.at != (box{Width: 800, Height: 400}) {
+		t.Fatalf("the glass is %+v", d.pane.next)
 	}
 	if want := image.Rect(100, 40, 500, 240).Inset(-8 * glass.Reach); d.near != want || d.area != image.Rect(0, 0, 800, 400) || d.halvings != 3 {
 		t.Errorf("it looked near %v in %v, halved %d times; want near %v", d.near, d.area, d.halvings, want)
@@ -84,8 +83,8 @@ func TestTheGlassShowsTheWindowsBehind(t *testing.T) {
 	}
 	d.behind = new(image.RGBA) // the window went
 	d.look(d)
-	if dark, piece := d.shows(); dark >= bright || piece != "/glass/2/dark" {
-		t.Errorf("with no window behind the glass is %v (%s), with a white one %v", dark, piece, bright)
+	if dark, piece := d.shows(); dark >= bright || piece == first {
+		t.Errorf("with no window behind the glass is %v, with a white one %v", dark, bright)
 	}
 }
 
@@ -98,8 +97,8 @@ func TestADenseScreenHasTheSameGlass(t *testing.T) {
 	if d.halvings != 4 || d.area != image.Rect(0, 0, 1600, 800) || d.near != image.Rect(200, 80, 1000, 480).Inset(-16*glass.Reach) {
 		t.Errorf("it looked near %v in %v, halved %d times", d.near, d.area, d.halvings)
 	}
-	if p := d.frame.state.Picture; p.Columns != 100 || p.box != (box{Width: 800, Height: 400}) {
-		t.Errorf("the picture is %+v", p)
+	if l := d.pane.next; l.glass.Columns() != 100 || l.at != (box{Width: 800, Height: 400}) {
+		t.Errorf("the glass is %+v", l)
 	}
 }
 
@@ -118,8 +117,8 @@ func TestAFaultOfTheViewLeavesTheDesktop(t *testing.T) {
 	d.fault = errors.New("the X server is gone")
 	d.read()
 	d.look(d)
-	if light, piece := d.shows(); light > 40 || piece == "" {
-		t.Errorf("the glass is %v (%s)", light, piece)
+	if light, piece := d.shows(); light > 40 || piece == nil {
+		t.Errorf("the glass is %v", light)
 	}
 }
 
@@ -128,8 +127,8 @@ func TestNobodySeesThePage(t *testing.T) {
 	d.behind = nil
 	d.read()
 	d.look(d)
-	if _, piece := d.shows(); piece != "" {
-		t.Errorf("a page that nobody sees got %s", piece)
+	if _, piece := d.shows(); piece != nil {
+		t.Error("a page that nobody sees got glass")
 	}
 }
 

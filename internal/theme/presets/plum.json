@@ -19,13 +19,13 @@
     "idle": "oklch(0.62 0.025 310)"
   },
   "glass": {
-    "tint": "oklch(0.255 0.105 312 / 0.36)",
+    "tint": "oklch(0.255 0.105 312 / 0.5)",
     "light-a": "oklch(0.62 0.19 335 / 0.2)",
     "light-b": "oklch(0.52 0.2 285 / 0.24)",
-    "accent": "oklch(0.85 0.1 308)",
+    "accent": "oklch(0.875 0.08 308)",
     "accent-ink": "oklch(0.19 0.05 308)"
   },
   "syntax": {
-    "comment": "oklch(0.675 0.025 310)"
+    "comment": "oklch(0.685 0.025 310)"
   }
 }

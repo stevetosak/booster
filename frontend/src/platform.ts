@@ -2,6 +2,8 @@ import { Browser, Clipboard, Events, Window } from "@wailsio/runtime";
 import type { Address } from "./core";
 import type { FrameState } from "./frame";
 import { shellKeys, type ShellKey } from "./shellKeys";
+import type { GlassTone } from "./theme/apply";
+import { cssHex } from "./theme/colors";
 
 /** What the page needs from the shell it runs in. */
 export interface Platform {
@@ -22,6 +24,8 @@ export interface Platform {
   onClosing(save: () => Promise<void>): () => void;
   /** Hands on the window's frame as it is now, and then each change of it. */
   onFrame(take: (state: FrameState) => void): () => void;
+  /** Tells the window the tone of its glass. */
+  tone(tone: GlassTone): void;
   /** Says that the page has drawn itself; the window shows from then on. */
   drawn(): void;
   minimize(): void;
@@ -41,8 +45,9 @@ export const menuEvent = "booster:menu";
 /** The window asks for the saves before it closes, and the page answers when they end (internal/window). */
 export const closingEvent = "booster:closing";
 export const savedEvent = "booster:saved";
-/** A change of the window's frame, the page's first drawing, and the wish for the window manager's menu (internal/window). */
+/** A change of the window's frame, the tone of its glass, the page's first drawing, and the wish for the window manager's menu (internal/window). */
 export const frameEvent = "booster:frame";
+export const toneEvent = "booster:tone";
 export const drawnEvent = "booster:drawn";
 export const windowMenuEvent = "booster:window-menu";
 
@@ -80,6 +85,7 @@ export const wails: Platform = {
       .catch(() => {}); // a browser has no window that answers
     return stop;
   },
+  tone: ({ light, tint }) => void Events.Emit(toneEvent, { light, tint: cssHex(tint, "#00000000") }),
   drawn: () => void Events.Emit(drawnEvent),
   minimize: () => void Window.Minimise(),
   toggleMaximize: () => void Window.ToggleMaximise(),

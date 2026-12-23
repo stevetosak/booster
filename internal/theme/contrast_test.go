@@ -70,8 +70,8 @@ func contrast(a, b [3]float64) float64 {
 }
 
 // grounds are what can lie behind a word on the glass of a theme: every kind
-// of desktop picture, under the tint, with each light at its brightest and
-// away, and under the grain, whose mean is a grey of 1.6 %.
+// of light behind it in the theme's tone, with each light of the theme at its
+// brightest and away, and under the grain, whose mean is a grey of 1.6 %.
 func grounds(t *testing.T, th Theme, turn float64) [][3]float64 {
 	t.Helper()
 	of := func(role string) paint {
@@ -80,14 +80,16 @@ func grounds(t *testing.T, th Theme, turn float64) [][3]float64 {
 		}
 		return read(t, th.Glass[role], 0)
 	}
-	held := map[string]*glass.Ground{"dark": glass.Dark, "light": glass.Light}[th.Ground]
+	tint := of("tint")
+	part := func(v float64) uint8 { return uint8(math.Round(255 * v)) }
+	tone := glass.NewTone(th.Ground == "light", color.NRGBA{part(tint.rgb[0]), part(tint.rgb[1]), part(tint.rgb[2]), part(tint.alpha)})
 	grain := paint{rgb: [3]float64{0.5, 0.5, 0.5}, alpha: 0.016}
 	var out [][3]float64
 	for i := range 27 {
 		part := func(n int) uint8 { return []uint8{0, 128, 255}[n%3] }
-		c := held.Plain(color.RGBA{part(i), part(i / 3), part(i / 9), 255})
-		tinted := of("tint").over([3]float64{float64(c.R) / 255, float64(c.G) / 255, float64(c.B) / 255})
-		for _, ground := range [][3]float64{tinted, of("light-a").over(tinted), of("light-b").over(tinted)} {
+		c := tone.Of(color.RGBA{part(i), part(i / 3), part(i / 9), 255})
+		held := [3]float64{float64(c.R) / 255, float64(c.G) / 255, float64(c.B) / 255}
+		for _, ground := range [][3]float64{held, of("light-a").over(held), of("light-b").over(held)} {
 			out = append(out, grain.over(ground))
 		}
 	}

@@ -15,7 +15,7 @@ const html = (node: ReactElement) => renderToStaticMarkup(node);
 const titles = (markup: string) => [...markup.matchAll(/ title="([^"]*)"/g)].map((m) => m[1].replace(/&#x27;/g, "'"));
 const frame = (more: Partial<FrameState>) => {
   const f = new WindowFrame();
-  f.take({ n: 1, own: true, round: true, maximized: false, ...more });
+  f.take({ n: 1, own: true, glass: true, round: true, maximized: false, ...more });
   return f;
 };
 
@@ -102,9 +102,8 @@ describe("the views' buttons and the sides", () => {
   });
 });
 
-test("the glass has the desktop's own colour for the theme's ground until its picture comes", () => {
-  const f = frame({ plain: { dark: "#101820", light: "#e8eef4" } });
-  expect(html(<Glass frame={f} light={false} />)).toMatch(/background-color:#101820.*<canvas/);
-  expect(html(<Glass frame={f} light />)).toMatch(/background-color:#e8eef4.*<canvas/);
-  expect(html(<Glass frame={new WindowFrame()} light={false} />)).not.toContain("background-color");
+test("the ground is clear where the window draws the glass, and the theme's own elsewhere", () => {
+  expect(html(<Glass frame={frame({})} />)).toContain('class="glass"');
+  expect(html(<Glass frame={frame({ glass: false })} />)).toContain('class="glass plain"');
+  expect(html(<Glass frame={new WindowFrame()} />)).toContain('class="glass plain"');
 });

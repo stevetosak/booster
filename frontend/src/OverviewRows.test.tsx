@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { overviewOf, cardOf, rowKey } from "./overview";
 import { OverviewCard } from "./OverviewCard";
-import { OverviewRows } from "./OverviewRows";
+import { OverviewHeads, OverviewRows } from "./OverviewRows";
 import type { Overview, OverviewProject } from "./core";
 import { agent, overviewTask as task, node, project as feedProject, session, tree } from "./fixtures";
 import { groupsOf } from "./model";
@@ -37,7 +37,7 @@ const between = (html: string, from: string, to: string) => html.slice(html.inde
 
 describe("the Overview's rows", () => {
   test("the headings count each column", () => {
-    expect(says(between(drawn(), "overview-heads", "<section"))).toEqual(expect.arrayContaining(["Done", "3 Tasks since 29 Nov", "Now", "1 Plan under way, 2 open Tasks", "Next", "1 Plan not begun, 2 deferred"]));
+    expect(says(renderToStaticMarkup(<OverviewHeads view={overviewOf(overview, groups, agents, "app", now, "")} />))).toEqual(expect.arrayContaining(["Done", "3 Tasks since 29 Nov", "Now", "1 Plan under way, 2 open Tasks", "Next", "1 Plan not begun, 2 deferred"]));
   });
 
   test("a folded row: the pace, what ended, one line per thing under way, and what comes next", () => {

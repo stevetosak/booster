@@ -19,7 +19,7 @@
     "idle": "oklch(0.62 0.008 250)"
   },
   "glass": {
-    "tint": "oklch(0.225 0.006 250 / 0.26)",
+    "tint": "oklch(0.225 0.006 250 / 0.5)",
     "light-a": "oklch(1 0 0 / 0.08)",
     "light-b": "oklch(1 0 0 / 0.04)",
     "accent": "oklch(0.97 0 0)",

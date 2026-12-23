@@ -119,7 +119,7 @@
 @container setup (max-width: 860px) {
   .setup-page { display: block; }
   .setup-page > header { margin-bottom: var(--space-xs); padding-inline: 0; }
-  .setup-index { top: 0; z-index: var(--z-raised); margin-inline: calc(-1 * var(--space-lg)); padding: var(--space-xs) var(--space-lg); background: var(--color-over); backdrop-filter: blur(14px); }
+  .setup-index { top: 0; z-index: var(--z-raised); margin-inline: calc(-1 * var(--space-lg)); padding: var(--space-xs) var(--space-lg); background: var(--color-over); }
   .setup-index ol { flex-direction: row; }
   .setup-index button { display: flex; align-items: center; width: auto; min-height: 32px; white-space: nowrap; }
   .setup-index svg { margin-top: 0; }

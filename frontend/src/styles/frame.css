@@ -13,8 +13,8 @@
 }
 .window:not(:has(> .glass-side.right)) > .well { margin-right: var(--gap-well); }
 
-/* What stays while a list scrolls under it is a strip of glass, in which the rows melt away. A live blur costs by its area, so only strips have one. */
-.overview-heads, .past-list h3, .board-group.open > .board-row { background: var(--color-over); backdrop-filter: blur(14px); }
+/* What stays while a list scrolls under it is solid. The page has no picture of what lies behind the window, so a blur in it cannot hide the rows. */
+.past-list h3, .board-group.open > .board-row { background: var(--color-over); }
 
 /* A side of the glass: the open views of its two slots, split by a line that drags; its inner edge drags to its width. */
 .glass-side { grid-row: 2; position: relative; display: flex; flex-direction: column; min-width: 0; max-width: 42vw; min-height: 0; color: var(--color-ink); scrollbar-color: var(--color-rule) transparent; }

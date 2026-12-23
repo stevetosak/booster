@@ -21,6 +21,19 @@ export function themeTokens(theme: Theme, hue: number | null = null): [string, s
   return [...named("color", theme.colors), ...named("glass", { ...theme.glass, ...agent }), ...named("syn", theme.syntax)];
 }
 
+/** What the window needs of a theme for its glass. */
+export interface GlassTone {
+  light: boolean;
+  /** The glass' own colour, as CSS; its alpha is its strength. */
+  tint: string;
+}
+
+/** The tone of a theme's glass, with the colour of the Agent on the screen; before the first theme that of tokens.css. */
+export function glassTone(theme: Theme | null, hue: number | null = null): GlassTone {
+  const tint = theme ? Object.fromEntries(themeTokens(theme, hue))["--glass-tint"] : getComputedStyle(document.documentElement).getPropertyValue("--glass-tint");
+  return { light: theme?.ground === "light", tint };
+}
+
 /** The theme the settings name; Deep water when it is no theme or one with a fault; null before the core sent any. */
 export function chosenTheme(themes: readonly Theme[], id: string): Theme | null {
   return themes.find((t) => t.id === id) ?? themes.find((t) => t.id === baseTheme) ?? null;

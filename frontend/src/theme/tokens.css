@@ -47,33 +47,33 @@
   --color-git-untracked: oklch(0.78 0.11 48);
 
   /* What lies on the glass round the well. */
-  --glass-tint: oklch(0.255 0.078 246 / 0.36);
+  --glass-tint: oklch(0.255 0.078 246 / 0.5);
   --glass-light-a: oklch(0.66 0.14 212 / 0.2);
   --glass-light-b: oklch(0.5 0.18 280 / 0.24);
 
   --glass-ink: rgb(255 255 255 / 0.96);
   --glass-ink-2: rgb(255 255 255 / 0.86);
-  --glass-muted: rgb(255 255 255 / 0.76);
-  --glass-faint: rgb(255 255 255 / 0.68);
+  --glass-muted: rgb(255 255 255 / 0.77);
+  --glass-faint: rgb(255 255 255 / 0.71);
   --glass-hover: rgb(255 255 255 / 0.07);
-  --glass-on: rgb(255 255 255 / 0.12);
+  --glass-on: rgb(255 255 255 / 0.105);
   --glass-line: rgb(255 255 255 / 0.22);
   --glass-edge: rgb(255 255 255 / 0.5);
   --glass-card: rgb(255 255 255 / 0.075);
   --glass-sink: rgb(0 0 0 / 0.3);
-  --glass-well: color-mix(in oklab, var(--color-paper-deep) 40%, transparent);
+  --glass-well: color-mix(in oklab, var(--color-paper-deep) 54%, transparent);
 
   --glass-accent: oklch(0.88 0.11 180);
   --glass-accent-ink: oklch(0.18 0.03 220);
   --glass-working: oklch(0.82 0.11 225);
   --glass-waiting: oklch(0.83 0.15 78);
-  --glass-waiting-text: oklch(0.875 0.13 80);
+  --glass-waiting-text: oklch(0.89 0.12 82);
   --glass-waiting-ink: oklch(0.2 0.04 70);
   --glass-idle: rgb(255 255 255 / 0.5);
-  --glass-ok: oklch(0.86 0.13 157);
-  --glass-stop: oklch(0.885 0.07 22);
-  --glass-git-modified: oklch(0.87 0.075 245);
-  --glass-git-untracked: oklch(0.88 0.075 55);
+  --glass-ok: oklch(0.875 0.12 157);
+  --glass-stop: oklch(0.9 0.062 22);
+  --glass-git-modified: oklch(0.885 0.066 245);
+  --glass-git-untracked: oklch(0.895 0.066 55);
 
   /* Code. */
   --syn-keyword: oklch(0.8 0.13 305);
@@ -129,6 +129,7 @@
   --solid-4: var(--color-paper-4);
   --solid-rule: var(--color-rule);
   --solid-rule-strong: var(--color-rule-strong);
+  --color-over: var(--solid-2); /* of what stays in the well while a list scrolls under it */
 
   --z-raised: 10; --z-dropdown: 100; --z-modal: 400; --z-toast: 500;
 }
@@ -195,7 +196,6 @@
   --color-accent-soft: color-mix(in oklab, var(--color-accent) 16%, transparent);
   --color-waiting-soft: color-mix(in oklab, var(--color-waiting) 17%, transparent);
   --color-git-added: var(--color-ok);
-  --color-over: color-mix(in oklab, var(--color-paper-deep) 30%, transparent);
   /* A changed line's band stays light, so its syntax colours stay readable; its
      changed words and the bar beside it carry the colour. */
   --color-diff-add: color-mix(in oklab, var(--color-ok) 8%, transparent);

@@ -2,7 +2,6 @@ package window
 
 import (
 	"encoding/json"
-	"image"
 	"image/color"
 	"net/http"
 	"os"
@@ -69,7 +68,7 @@ func TestThePicturesFile(t *testing.T) {
 	}
 }
 
-func TestThePageGetsTheFrameAndItsGlass(t *testing.T) {
+func TestThePageGetsTheFrame(t *testing.T) {
 	f := newFrame(func(frameState) {})
 	h := assets(Options{Locate: func() (core.Info, error) { return core.Info{}, nil }}, f, http.NotFoundHandler())
 	state := func() (s frameState) {
@@ -83,43 +82,29 @@ func TestThePageGetsTheFrameAndItsGlass(t *testing.T) {
 	if s := state(); s.Own || s.N != 0 {
 		t.Errorf("before anything: %+v, want a frame that is the system's", s)
 	}
-	f.change(func(s *frameState) { s.Own, s.At = true, &point{X: 40, Y: 60} })
-	if w := get(t, h, http.MethodGet, "/glass/1/dark"); w.Code != http.StatusNotFound {
-		t.Errorf("a glass before there is one: %d", w.Code)
-	}
-	at := box{X: -16, Width: 80, Height: 48}
-	f.show(glass.Of(image.NewRGBA(image.Rect(0, 0, 10, 6))), at)
-	s := state()
-	if !s.Own || s.N != 2 || *s.At != (point{40, 60}) || *s.Picture != (picture{Dark: "/glass/1/dark", Light: "/glass/1/light", Columns: 10, box: at}) {
-		t.Errorf("then: %+v with %+v", s, s.Picture)
-	}
-	dark, light := get(t, h, http.MethodGet, s.Picture.Dark), get(t, h, http.MethodGet, s.Picture.Light)
-	if dark.Body.Len() != 4*10*6 || light.Body.Len() != 4*10*6 || dark.Body.Bytes()[0] >= light.Body.Bytes()[0] || dark.Header().Get("Cache-Control") != "no-store" {
-		t.Errorf("the px: %d dark from %d, %d light from %d", dark.Body.Len(), dark.Body.Bytes()[0], light.Body.Len(), light.Body.Bytes()[0])
-	}
-	f.show(glass.Of(image.NewRGBA(image.Rect(0, 0, 2, 1))), at)
-	if w := get(t, h, http.MethodGet, "/glass/1/dark"); w.Body.Len() != 4*2 {
-		t.Errorf("an older path gives %d bytes, want the newest glass", w.Body.Len())
-	}
-	if w := get(t, h, http.MethodGet, "/glass/2/blue"); w.Code != http.StatusNotFound {
-		t.Errorf("a ground that is none: %d", w.Code)
+	f.change(func(s *frameState) { s.Own, s.Glass, s.Right = true, true, []string{"close"} })
+	if s := state(); !reflect.DeepEqual(s, frameState{N: 1, Own: true, Glass: true, Right: []string{"close"}}) {
+		t.Errorf("then: %+v", s)
 	}
 }
 
-// A window that moves changes hundreds of times a second. The page gets few of
-// those states, and always the last.
-func TestThePageGetsTheNewestStateAtItsPace(t *testing.T) {
+// A window that grows changes hundreds of times a second. The page gets as many
+// of those states as it takes, and always the last.
+func TestThePageGetsTheNewestState(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var got []int
-		f := newFrame(func(s frameState) { got = append(got, s.At.X) })
-		for x := range 100 {
-			f.change(func(s *frameState) { s.At = &point{X: x} })
+		f := newFrame(func(s frameState) {
+			time.Sleep(10 * time.Millisecond)
+			got = append(got, s.N)
+		})
+		for range 100 {
+			f.change(func(*frameState) {})
 			time.Sleep(time.Millisecond)
 		}
 		time.Sleep(time.Second)
 		synctest.Wait()
-		if len(got) > 15 || got[len(got)-1] != 99 {
-			t.Errorf("the page got %d states of 100 in 100 ms, the last %d", len(got), got[len(got)-1])
+		if len(got) > 15 || got[len(got)-1] != 100 {
+			t.Errorf("the page got %d states of 100, the last %d", len(got), got[len(got)-1])
 		}
 		close(f.changed)
 	})
@@ -130,9 +115,6 @@ func TestTheDesktopsOwnColour(t *testing.T) {
 		if got := colourOf(s); got != want {
 			t.Errorf("%q: %v, want %v", s, got, want)
 		}
-	}
-	if got := hex(color.RGBA{1, 0xab, 0xff, 255}); got != "#01abff" {
-		t.Errorf("hex gives %s", got)
 	}
 }
 

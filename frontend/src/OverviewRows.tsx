@@ -20,22 +20,28 @@ const words = (...names: (string | false | undefined)[]) => names.filter(Boolean
 /** A value of a style's own property. */
 const own = (name: string, value: string | number) => ({ [name]: value }) as CSSProperties;
 
+/** The headings of the Overview's columns, which stay above the rows. */
+export function OverviewHeads({ view }: { view: OverviewView }) {
+  const { done, plans, tasks, later, deferred } = view.totals;
+  return (
+    <div className="overview-cols overview-heads">
+      <div className="overview-head name" />
+      <Head of="done" title="Done" note={`${plural(done, "Task", "Tasks")} since ${view.days[0]}`} />
+      <Head of="now" title="Now" note={`${plural(plans, "Plan", "Plans")} under way, ${plural(tasks, "open Task", "open Tasks")}`} />
+      <Head of="next" title="Next" note={`${plural(later, "Plan", "Plans")} not begun, ${deferred} deferred`} />
+    </div>
+  );
+}
+
 /**
  * The Overview's rows, with time from left to right: what each Project did in the
  * last days, what is under way, and what comes next. Now is lit down the whole
- * Overview, and the headings stay at the top.
+ * Overview.
  */
 export function OverviewRows(p: Props) {
   const { view } = p;
-  const { done, plans, tasks, later, deferred } = view.totals;
   return (
     <>
-      <div className="overview-cols overview-heads">
-        <div className="overview-head name" />
-        <Head of="done" title="Done" note={`${plural(done, "Task", "Tasks")} since ${view.days[0]}`} />
-        <Head of="now" title="Now" note={`${plural(plans, "Plan", "Plans")} under way, ${plural(tasks, "open Task", "open Tasks")}`} />
-        <Head of="next" title="Next" note={`${plural(later, "Plan", "Plans")} not begun, ${deferred} deferred`} />
-      </div>
       {view.rows.map((r) => (
         <ProjectRow key={r.project.name} row={r} {...p} />
       ))}

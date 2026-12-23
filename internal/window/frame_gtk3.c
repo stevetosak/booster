@@ -6,6 +6,7 @@
 #include <gtk/gtk.h>
 
 #include "_cgo_export.h"
+#include "glass_gtk3.h"
 
 // The shadow, round the corners that the page draws (frontend/src/styles/frame.css).
 // The margin is how far from the window a drag still resizes it; a click
@@ -28,17 +29,47 @@ static int page_in(GtkWidget *window, GdkRectangle *at) {
 	return gtk_widget_translate_coordinates(page, window, 0, 0, &at->x, &at->y);
 }
 
-// placed tells where the page begins and how the window stands.
+// told is what the window said of itself last, but for its place.
+static struct {
+	GdkRectangle page;
+	int filled, round, maximized;
+} told;
+
+static guint rest; // the timer that waits for the end of a move
+
+// tell says where the page is and how the window stands.
+static void tell(GtkWidget *window) {
+	GdkWindow *surface = gtk_widget_get_window(window);
+	int x = 0, y = 0;
+	if (surface == NULL) return; // it was closed
+	if (GDK_IS_X11_WINDOW(surface)) gdk_window_get_origin(surface, &x, &y); // Wayland tells no window its place
+	boosterPlaced(x + told.page.x, y + told.page.y, told.page.width, told.page.height, told.filled, told.round, told.maximized);
+}
+
+static gboolean on_rest(gpointer window) {
+	rest = 0;
+	tell(window);
+	return G_SOURCE_REMOVE;
+}
+
+// placed takes each event of a window that moves, grows or changes its state.
+// The glass follows a move by itself, so booster hears of it once it has ended.
 static void placed(GtkWidget *window) {
 	GdkWindow *surface = gtk_widget_get_window(window);
 	GdkRectangle page;
 	if (surface == NULL || !page_in(window, &page)) return;
 	GdkWindowState state = gdk_window_get_state(surface);
-	int x = 0, y = 0;
-	int known = GDK_IS_X11_WINDOW(surface); // Wayland tells no window its place
-	if (known) gdk_window_get_position(surface, &x, &y);
 	int filled = (state & (GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN | GDK_WINDOW_STATE_TILED)) != 0;
-	boosterPlaced(x + page.x, y + page.y, page.width, page.height, known, filled, shows_behind && !filled, (state & GDK_WINDOW_STATE_MAXIMIZED) != 0);
+	int round = shows_behind && !filled, maximized = (state & GDK_WINDOW_STATE_MAXIMIZED) != 0;
+	if (gdk_rectangle_equal(&page, &told.page) && filled == told.filled && round == told.round && maximized == told.maximized) {
+		glass_moves(window);
+		if (rest != 0) g_source_remove(rest);
+		rest = g_timeout_add_full(G_PRIORITY_DEFAULT, 150, on_rest, g_object_ref(window), g_object_unref);
+		return;
+	}
+	told.page = page, told.filled = filled, told.round = round, told.maximized = maximized;
+	glass_lies(window, &page, round);
+	tell(window);
 }
 
 static gboolean on_event(GtkWidget *window, GdkEvent *event, gpointer data) {
@@ -69,6 +100,7 @@ int frame_dress(void *w, int see_through) {
 	g_signal_connect(window, "configure-event", G_CALLBACK(on_event), NULL);
 	g_signal_connect(window, "window-state-event", G_CALLBACK(on_event), NULL);
 	g_signal_connect_after(window, "size-allocate", G_CALLBACK(on_allocate), NULL);
+	if (see_through) glass_under(window);
 	return 1;
 }
 

@@ -12,12 +12,25 @@ export function tokenColor(token: string, fallback: string, alpha = 1): string {
 
 /** A CSS colour, such as a theme's oklch(), as rgb() or rgba(). */
 export function cssColor(value: string, fallback: string, alpha = 1): string {
+  const px = painted(value, fallback);
+  if (!px) return fallback;
+  const [r, g, b] = px;
+  return alpha < 1 ? `rgba(${r}, ${g}, ${b}, ${alpha})` : `rgb(${r}, ${g}, ${b})`;
+}
+
+/** A CSS colour as "#rrggbbaa", with its own alpha. */
+export function cssHex(value: string, fallback: string): string {
+  const px = painted(value, fallback);
+  return px ? "#" + Array.from(px, (v) => v.toString(16).padStart(2, "0")).join("") : fallback;
+}
+
+/** Red, green, blue and alpha of a CSS colour, from 0 to 255; null where there is no canvas. */
+function painted(value: string, fallback: string): Uint8ClampedArray | null {
   pixel ??= document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-  if (!pixel) return fallback;
+  if (!pixel) return null;
   pixel.clearRect(0, 0, 1, 1);
   pixel.fillStyle = fallback;
   if (value) pixel.fillStyle = value; // a value the canvas cannot read leaves the fallback
   pixel.fillRect(0, 0, 1, 1);
-  const [r, g, b] = pixel.getImageData(0, 0, 1, 1).data;
-  return alpha < 1 ? `rgba(${r}, ${g}, ${b}, ${alpha})` : `rgb(${r}, ${g}, ${b})`;
+  return pixel.getImageData(0, 0, 1, 1).data;
 }

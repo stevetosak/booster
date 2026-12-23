@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Theme } from "../core";
-import { applyTheme, chosenTheme, themeTokens } from "./apply";
+import { applyTheme, chosenTheme, glassTone, themeTokens } from "./apply";
 
 const theme = (id: string, colors: Record<string, string> = {}): Theme => ({ id, name: id, own: false, ground: "dark", colors, glass: {}, terminal: {}, syntax: {} });
 
@@ -18,6 +18,8 @@ test("the glass takes the Agent's hue in a theme that says so, and only while th
   expect(new Map(themeTokens(light, 180)).get("--glass-ink")).toBe("#fff");
   expect(new Map(themeTokens(light)).get("--glass-tint")).toBe("#222");
   expect(new Map(themeTokens({ ...light, agent: undefined }, 180)).get("--glass-tint")).toBe("#222");
+  expect(glassTone(light, 180)).toEqual({ light: false, tint: "oklch(0.25 0.08 180 / 0.6)" });
+  expect(glassTone({ ...light, ground: "light" })).toEqual({ light: true, tint: "#222" });
 });
 
 test("the theme the settings name, else Deep water, else none", () => {
