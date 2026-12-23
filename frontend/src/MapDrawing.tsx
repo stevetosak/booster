@@ -4,7 +4,7 @@ import type { TreeAgent } from "./core";
 import { FinishedMark } from "./FinishedMark";
 import { Leaves } from "./Leaves";
 import type { Letter } from "./mapLife";
-import { sessionOf, wordsOf, type HeadNode, type MapNode, type MapScene, type MapWords, type ThreadNode } from "./mapNodes";
+import { boxesOf, sessionOf, wordsOf, type HeadNode, type MapNode, type MapScene, type MapWords, type ThreadNode } from "./mapNodes";
 import type { MapPlaces } from "./mapPlaces";
 import { arrowPath, branchPath, threadWays } from "./mapWays";
 import { tabTitle } from "./model";
@@ -39,7 +39,8 @@ interface Props {
 /**
  * The drawing of the map, in planes over each other: the glass of the boxes,
  * the light on it, the lines, the lights that go along them, the words, the
- * names and the letters. The planes of lights are empty here (mapLife.ts).
+ * names and the letters. The planes of lights are empty here (mapLife.ts). Tab
+ * stops at one box, and the arrows go on from there.
  */
 export function MapDrawing({ scene, places, lines, kin, current, home, now, noneOf, wayOf, onMenu, card }: Props) {
   const isHere = (n: MapNode) => !!current && sessionOf(n)?.id === current;
@@ -50,6 +51,7 @@ export function MapDrawing({ scene, places, lines, kin, current, home, now, none
     return { id: n.id, className, place: { left: x, top: y, width, height } };
   };
   const nodes = [...scene.nodes.values()].map((n) => ({ n, box: boxOf(n) }));
+  const stop = (current && boxesOf(scene).get(current)) ?? nodes[0]?.n.id;
   return (
     <>
       <div className="map-boxes">{nodes.map(({ n, box }) => !isQuiet(n) && <MapBox key={n.id} {...box} />)}</div>
@@ -58,7 +60,9 @@ export function MapDrawing({ scene, places, lines, kin, current, home, now, none
         <Lines scene={scene} lines={lines} kin={kin} />
       </div>
       <div className="map-lights" />
-      <div className="map-words">{places.roomy && nodes.map(({ n, box }) => n.kind !== "head" && <Says key={n.id} {...box} words={wordsOf(n, home, now)} />)}</div>
+      <div className="map-words" aria-hidden="true">
+        {places.roomy && nodes.map(({ n, box }) => n.kind !== "head" && <Says key={n.id} {...box} words={wordsOf(n, home, now)} />)}
+      </div>
       <div className="map-names">
         {nodes.map(({ n, box }) => {
           const [go, key] = [wayOf(n), cardKey(n)];
@@ -66,6 +70,7 @@ export function MapDrawing({ scene, places, lines, kin, current, home, now, none
             <Leaves key={n.id} by={fades}>
               <button
                 type="button"
+                tabIndex={n.id === stop ? 0 : -1}
                 className={words("map-name", box.className)}
                 style={box.place}
                 data-id={n.id}

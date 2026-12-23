@@ -59,6 +59,10 @@ describe("the drawing of the map", () => {
     expect(part(h, "box", "s:crates")!.is).toContain("here");
     expect(h.match(/aria-current/g)).toHaveLength(1);
   });
+  test("Tab stops at one box: that of the session on the screen, else the first one", () => {
+    const stops = (h: string) => [...h.matchAll(/tabindex="0"[^>]*data-id="([^"]*)"/g)].map((m) => m[1]);
+    expect([stops(html({ current: "ink" })), stops(html())]).toEqual([["s:ink"], ["a:quay"]]);
+  });
   test("a branch has the light of what it leads to, and a thread an arrow", () => {
     const h = html();
     expect(h).toMatch(/<path class="branch waiting" d="M/);

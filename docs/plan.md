@@ -301,7 +301,7 @@ installed after each. `make demo` shows a step before that, with stand-in agents
 - [ ] The Mac: the system's glass behind the page with the window's three buttons on it. First the proof that the page can be seen through there. Seen on the Operator's Mac.
 - [x] The island opens: a question with its answer, the search, a note, a new session, and a word when work is done, each in a form of its own. Seen when an agent asks (2026-12-23, PR #118).
 - [x] The Agents tree and Activity as in the mockup: marks, the plate that glides, and the light along the branch. Seen when a worker starts and ends (2026-12-23, PR #119).
-- [ ] The map: the tree unfolds into every Agent with its sessions and threads, and folds again. Seen with one key.
+- [x] The map: the tree unfolds into every Agent with its sessions and threads, and folds again. Seen with one key (2026-12-24, PR #120).
 - [ ] The Board, the Overview, Settings, the dialogs and the code room in the new look, light in Frost. Seen place by place.
 - [ ] The icon in the launcher and in the app, the opening, and the end of what only the old look used. Seen at a start.
 
