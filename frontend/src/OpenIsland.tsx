@@ -1,0 +1,135 @@
+import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import { keepFocus } from "./input";
+import { openShape, pillShape, type Shape } from "./islandPlace";
+import { fadeOut } from "./motion";
+
+/** What is open in the island. */
+export interface Open {
+  /** Another one takes the place of this one. */
+  key: string;
+  face: ReactNode;
+  /** It is the Operator's and has the keys: the window under it goes dim, and a click there dismisses it. */
+  modal?: { onDismiss(): void };
+  /** It came by itself, and leaves after so many ms in which the window has the focus and the pointer is not on it. */
+  leaves?: { after: number; onLeave(): void };
+}
+
+interface Props {
+  /** The island at rest, which the open one grows from and becomes again. */
+  pill: RefObject<HTMLElement>;
+  /** Where the lights run that come to it. */
+  lights: RefObject<SVGSVGElement>;
+  /** None while it is at rest. */
+  open: Open | null;
+}
+
+/** After the pointer went from it, what came by itself stays this long, in ms. */
+const afterPointer = 1200;
+
+/**
+ * The open island: the black pill grows into what it asks or what the Operator
+ * asks of it, and becomes the pill again. It lies over the window, so nothing
+ * in the strip moves for it, and the pill stays in its place below.
+ */
+export function OpenIsland({ pill, lights, open }: Props) {
+  const shape = useRef<HTMLDivElement>(null);
+  const face = useRef<HTMLDivElement>(null);
+  const gone = useRef<HTMLDivElement>(null);
+  const atRest = useRef(true);
+  const key = open?.key ?? null;
+
+  useLayoutEffect(() => {
+    const el = shape.current!;
+    const from = () => pill.current?.getBoundingClientRect() ?? new DOMRect(innerWidth / 2, 9, 0, 36);
+    /** The bead goes along with the island's end. */
+    const place = (s: Shape) => {
+      Object.assign(el.style, { left: `${s.x}px`, top: `${s.y}px`, width: `${s.width}px`, height: `${s.height}px`, borderRadius: `${s.radius}px` });
+      pill.current?.parentElement?.style.setProperty("--bead-shift", `${Math.max(0, s.x + s.width - from().right)}px`);
+    };
+    if (key === null) {
+      if (!atRest.current) place(pillShape(from()));
+      atRest.current = true;
+      return;
+    }
+    if (atRest.current && getComputedStyle(el).opacity === "0") {
+      // It begins as the pill of now, with no way from where it was last; one that still closes turns round where it is.
+      el.style.transition = "none";
+      place(pillShape(from()));
+      void el.offsetWidth;
+      el.style.transition = "";
+    }
+    atRest.current = false;
+    const box = face.current!;
+    const fit = () => place(openShape(from(), { width: box.offsetWidth, height: box.offsetHeight }, innerWidth));
+    fit();
+    const sizes = new ResizeObserver(fit);
+    sizes.observe(box);
+    sizes.observe(document.documentElement);
+    return () => sizes.disconnect();
+  }, [key, pill]);
+
+  useLeaving(shape, key, open?.leaves);
+
+  return (
+    <div className="island-layer">
+      <div
+        className={open?.modal ? "scrim on" : "scrim"}
+        onMouseDown={(ev) => {
+          keepFocus(ev);
+          open?.modal?.onDismiss();
+        }}
+      />
+      <svg ref={lights} className="lights" aria-hidden="true" />
+      <div ref={shape} className={["open-island", open && "on", open?.modal && "has-keys"].filter(Boolean).join(" ")} role={open && !open.modal ? "status" : undefined}>
+        {open && (
+          <Face key={open.key} box={face} gone={gone}>
+            {open.face}
+          </Face>
+        )}
+        <div ref={gone} className="gone" aria-hidden="true" />
+      </div>
+    </div>
+  );
+}
+
+/** One thing that is open. When it goes, a picture of it fades, since the shape still shrinks then. */
+function Face({ box, gone, children }: { box: RefObject<HTMLDivElement>; gone: RefObject<HTMLDivElement>; children: ReactNode }) {
+  useLayoutEffect(() => {
+    const el = box.current!;
+    return () => fadeOut(el, gone.current);
+  }, [box, gone]);
+  return (
+    <div ref={box} className="face">
+      {children}
+    </div>
+  );
+}
+
+/** Lets what came by itself leave. In a window without the focus nobody has seen it, so its time begins with the focus. */
+function useLeaving(shape: RefObject<HTMLElement>, key: string | null, leaves: Open["leaves"]): void {
+  const now = useRef(leaves);
+  now.current = leaves;
+  const after = leaves?.after;
+  useEffect(() => {
+    if (after === undefined) return;
+    let timer = 0;
+    const wait = (ms: number) => {
+      clearTimeout(timer);
+      timer = window.setTimeout(end, ms);
+    };
+    const end = () => {
+      if (shape.current?.matches(":hover, :focus-within")) wait(afterPointer);
+      else now.current?.onLeave();
+    };
+    const start = () => wait(after);
+    const stop = () => clearTimeout(timer);
+    if (document.hasFocus()) start();
+    window.addEventListener("focus", start);
+    window.addEventListener("blur", stop);
+    return () => {
+      stop();
+      window.removeEventListener("focus", start);
+      window.removeEventListener("blur", stop);
+    };
+  }, [shape, key, after]);
+}

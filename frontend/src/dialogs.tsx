@@ -1,13 +1,14 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Session, ShellCommand } from "./core";
+import { keepFocus } from "./input";
 import { isKey, keyOf } from "./keys";
 import { kindNames, sessionState, shortDir, statusText, tabTitle } from "./model";
 import { isWritten } from "./newNote";
-import { moved, Overlay } from "./popup";
+import { KeyBox, moved, Overlay } from "./popup";
 import { ProjectPicker } from "./ProjectPicker";
 import { StateMark } from "./StateMark";
 
-/** A small box over the window: End, a note and Send. */
+/** A small box over the window: End and Send. */
 function Dialog(props: { label: string; onDismiss(): void; onKeyDown?(ev: KeyboardEvent): void; children: ReactNode }) {
   return <Overlay className="dialog" {...props} />;
 }
@@ -123,7 +124,11 @@ interface NoteProps {
   onDismiss(): void;
 }
 
-/** Writes a note, which becomes a card of Inbox; its title may stay empty. The key "submit" saves; Esc closes, and the draft stays. */
+/**
+ * Writes a note in the island, which becomes a card of Inbox. The words have the
+ * keys; a title is a line above them that may stay empty. The key "submit"
+ * saves; Esc closes, and the draft stays.
+ */
 export function NoteDialog({ initial, projects, onChange, onSave, onDismiss }: NoteProps) {
   const [draft, setDraft] = useState(initial);
   const words = useRef<HTMLTextAreaElement>(null);
@@ -134,27 +139,29 @@ export function NoteDialog({ initial, projects, onChange, onSave, onDismiss }: N
   const ready = isWritten(draft) && draft.project !== "";
   const save = () => ready && onSave(draft);
   return (
-    <Dialog
+    <KeyBox
       label="New note"
+      className="note-face"
       onDismiss={onDismiss}
       onKeyDown={(ev) => {
         if (isKey(ev, "submit")) save();
         else if (ev.key === "Enter" && ev.target instanceof HTMLInputElement) words.current?.focus(); // from the title on to the words
       }}
     >
-      <h3 className="note-head">
-        New note for
+      <h2>
+        Write a note for
         <ProjectPicker project={draft.project} projects={projects} title="The Project the note is for" onChoose={(project) => change({ ...draft, project })} />
-      </h3>
-      <input value={draft.title} maxLength={200} spellCheck autoComplete="off" aria-label="Title" placeholder="Title, if you have one: an agent writes it otherwise" onChange={(ev) => change({ ...draft, title: ev.target.value })} />
-      <textarea ref={words} className="note-input" data-first value={draft.text} rows={8} spellCheck aria-label="The note" placeholder="Write the idea as it comes." onChange={(ev) => change({ ...draft, text: ev.target.value })} />
-      <div className="note-line">
-        <span className="hint">{projects.length === 0 ? "A note needs a Project; booster has none yet." : `It lands in Inbox. ${keyOf("submit")} saves; Esc closes, and the draft stays.`}</span>
-        <button tabIndex={-1} className="btn primary" type="button" disabled={!ready} onClick={save}>
-          Save
+      </h2>
+      <input value={draft.title} maxLength={200} spellCheck autoComplete="off" aria-label="Title" placeholder="Title, if you have one" onChange={(ev) => change({ ...draft, title: ev.target.value })} />
+      <textarea ref={words} data-first value={draft.text} rows={4} spellCheck aria-label="The note" placeholder="What should not get lost?" onChange={(ev) => change({ ...draft, text: ev.target.value })} />
+      <footer>
+        <span className="hint">{projects.length === 0 ? "A note needs a Project; booster has none yet." : "It goes to Inbox. Esc closes, and the draft stays."}</span>
+        <button tabIndex={-1} className="act first" type="button" disabled={!ready} onMouseDown={keepFocus} onClick={save}>
+          Keep the note
+          <kbd>{keyOf("submit")}</kbd>
         </button>
-      </div>
-    </Dialog>
+      </footer>
+    </KeyBox>
   );
 }
 

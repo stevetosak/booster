@@ -4,7 +4,7 @@ import type { FoundSymbol } from "./codeRoom";
 import type { OutputFound } from "./core";
 import { listKey, scopeNames, scopesOf, sectionsOf, symbolMark, type Row, type Scope, type SettingHit, type Sources } from "./everywhere";
 import { keepFocus, takeKey } from "./input";
-import { Marked, moved, Overlay, useSelectedInView } from "./popup";
+import { KeyBox, Marked, moved, useSelectedInView } from "./popup";
 import { ProjectMark } from "./ProjectMark";
 import { StateMark } from "./StateMark";
 
@@ -85,7 +85,7 @@ interface Props {
   onDismiss(): void;
 }
 
-/** Search Everywhere: the Projects, the current Project's files, the sessions, the cards, the settings, the actions and what the sessions said. */
+/** Search Everywhere, in the island: the Projects, the current Project's files, the sessions, the cards, the settings, the actions and what the sessions said. */
 export function SearchEverywhere({ sources, files, symbols, output, now, onChoose, onDismiss }: Props) {
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<Scope>("all");
@@ -130,9 +130,9 @@ export function SearchEverywhere({ sources, files, symbols, output, now, onChoos
   };
   let index = 0;
   return (
-    <Overlay
+    <KeyBox
       label="Search Everywhere"
-      className="popup"
+      className="popup search-face"
       onDismiss={onDismiss}
       onKeyDown={(ev) => {
         const next = moved(ev, sel, rows.length, "ArrowUp", "ArrowDown");
@@ -194,7 +194,7 @@ export function SearchEverywhere({ sources, files, symbols, output, now, onChoos
         <span>Tab changes the scope</span>
         <span>Esc closes</span>
       </footer>
-    </Overlay>
+    </KeyBox>
   );
 }
 

@@ -14,40 +14,48 @@ interface OverlayProps {
 }
 
 /**
- * A box over the window: the dialogs and the popups. Esc or a click beside it
- * dismisses it; its first field gets the keys, or the one with data-first.
+ * A box that has the keys: Esc dismisses it, and its first field gets them, or
+ * the one with data-first. It says nothing of where it is: over the window
+ * (Overlay), or in the open island.
  */
-export function Overlay({ label, className, onDismiss, onKeyDown, children }: OverlayProps) {
+export function KeyBox({ label, className, onDismiss, onKeyDown, children }: OverlayProps) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const field = box.current?.querySelector<HTMLElement>("[data-first]") ?? box.current?.querySelector<HTMLElement>("[autofocus], input, textarea");
-    (field ?? box.current)?.focus();
+    (field ?? box.current)?.focus({ preventScroll: true });
   }, []);
+  return (
+    <div
+      ref={box}
+      className={className}
+      role="dialog"
+      aria-label={label}
+      tabIndex={-1}
+      onMouseDown={(ev) => ev.stopPropagation()}
+      onKeyDown={(ev) => {
+        // Enter is a new line in a text box; the box's own keys save it.
+        const newLine = ev.target instanceof HTMLTextAreaElement && !isKey(ev, "submit");
+        if (ev.key === "Escape" || (ev.key === "Enter" && !newLine)) takeKey(ev);
+        if (ev.key === "Escape") onDismiss();
+        else onKeyDown?.(ev);
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** A box over the window: the dialogs and the popups. A click beside it dismisses it too. */
+export function Overlay(props: OverlayProps) {
   return (
     <div
       className="modal-overlay"
       onMouseDown={(ev) => {
         keepFocus(ev);
-        onDismiss();
+        props.onDismiss();
       }}
     >
-      <div
-        ref={box}
-        className={className}
-        role="dialog"
-        aria-label={label}
-        tabIndex={-1}
-        onMouseDown={(ev) => ev.stopPropagation()}
-        onKeyDown={(ev) => {
-          // Enter is a new line in a text box; the box's own keys save it.
-          const newLine = ev.target instanceof HTMLTextAreaElement && !isKey(ev, "submit");
-          if (ev.key === "Escape" || (ev.key === "Enter" && !newLine)) takeKey(ev);
-          if (ev.key === "Escape") onDismiss();
-          else onKeyDown?.(ev);
-        }}
-      >
-        {children}
-      </div>
+      <KeyBox {...props} />
     </div>
   );
 }
@@ -84,8 +92,8 @@ export function menuPlace(at: Point, size: Size, room: Size, margin = 4): Point 
 
 interface AnchoredProps {
   label: string;
-  /** The point it drops from; none puts it at the top of the window, in the middle. */
-  at?: Point;
+  /** The point it drops from. */
+  at: Point;
   role?: string;
   className: string;
   /** Its text can be selected, so a press in it takes the keys from its controls. */
@@ -104,11 +112,10 @@ export function Anchored({ label, at, role = "dialog", className, selectable, on
   const box = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState(at);
   // A new point moves it; the same point in a new object does not.
-  const x = at?.x;
-  const y = at?.y;
+  const { x, y } = at;
   useLayoutEffect(() => {
     const b = box.current;
-    if (!b || x === undefined || y === undefined) return;
+    if (!b) return;
     setPlace(menuPlace({ x, y }, { width: b.offsetWidth, height: b.offsetHeight }, { width: window.innerWidth, height: window.innerHeight }));
   }, [x, y]);
   useEffect(() => {
@@ -128,11 +135,11 @@ export function Anchored({ label, at, role = "dialog", className, selectable, on
     >
       <div
         ref={box}
-        className={place ? `anchored ${className}` : `anchored centered ${className}`}
+        className={`anchored ${className}`}
         role={role}
         aria-label={label}
         tabIndex={-1}
-        style={place ? { left: place.x, top: place.y } : undefined}
+        style={{ left: place.x, top: place.y }}
         onMouseDown={(ev) => {
           ev.stopPropagation();
           // A field keeps its own clicks; elsewhere the keys stay where they are.

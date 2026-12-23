@@ -65,9 +65,81 @@
 .bead {
   position: absolute; left: calc(100% + 8px); top: 0; min-width: 36px; height: 36px; padding-inline: 8px; border-radius: 18px; background: var(--color-waiting); color: var(--color-waiting-ink);
   font-size: 14px; font-weight: 700; line-height: 36px; text-align: center; font-variant-numeric: tabular-nums; box-shadow: 0 6px 20px rgb(0 0 0 / 0.3); animation: bead-comes 520ms var(--ease-spring);
+  translate: var(--bead-shift, 0); transition: translate 520ms var(--ease-spring);
 }
 .bead:hover { filter: brightness(1.08); }
 @keyframes bead-comes { from { transform: translateX(-26px) scale(0.2); } }
+
+/* The open island (OpenIsland.tsx): the shape over the pill, which grows to what is open in it and goes back. The
+   measures are those of design/mockup/whole-ui. It lies over the window and its open card. */
+.island-layer { position: fixed; inset: 0; z-index: var(--z-modal); pointer-events: none; }
+.island-layer > .scrim { position: absolute; inset: 0; background: rgb(4 8 12 / 0.46); opacity: 0; transition: opacity 260ms; }
+.island-layer > .scrim.on { opacity: 1; pointer-events: auto; }
+:root[data-frame="round"] .island-layer > .scrim { border-radius: var(--radius-window); }
+/* The light of a question, on its way from the row to the island. */
+.island-layer > .lights { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--color-waiting); stroke-linecap: round; }
+.open-island {
+  --rim: 0 0 0 1px rgb(255 255 255 / 0.09);
+  position: absolute; display: flex; justify-content: center; overflow: clip; background: #050608; color: var(--color-ink); box-shadow: var(--rim), 0 10px 34px rgb(0 0 0 / 0.38); opacity: 0;
+  transition: left 520ms var(--ease-spring), top 520ms var(--ease-spring), width 520ms var(--ease-spring), height 520ms var(--ease-spring), border-radius 520ms var(--ease-out), box-shadow 260ms, opacity 140ms linear 230ms;
+}
+.open-island.on { opacity: 1; pointer-events: auto; transition-delay: 0s; }
+/* A thin rim of light lies round what hears the keys, brightest at the top. */
+.open-island::after {
+  content: ""; position: absolute; inset: 0; padding: 1.5px; border-radius: inherit; background: radial-gradient(circle 760px at 50% 0, var(--color-accent), color-mix(in oklab, var(--color-accent) 42%, transparent) 42%, color-mix(in oklab, var(--color-accent) 10%, transparent));
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); opacity: 0; transition: opacity 260ms; pointer-events: none;
+}
+.open-island.has-keys::after { opacity: 1; }
+.open-island.has-keys { --rim: 0 0 0 4px color-mix(in oklab, var(--color-accent) 9%, transparent); }
+.open-island > .face { flex: none; align-self: flex-start; animation: face-comes 420ms var(--ease-glide); }
+.open-island > .gone { position: absolute; inset: 0 0 auto; display: flex; justify-content: center; pointer-events: none; }
+.open-island > .gone > .face { flex: none; animation: none; }
+@keyframes face-comes { from { opacity: 0; filter: blur(7px); transform: scale(0.95); } }
+
+/* On the island's black what rises is a plate of light, in every theme. */
+.open-island {
+  --color-paper-deep: color-mix(in oklab, var(--color-ink) 5%, transparent);
+  --color-paper-3: color-mix(in oklab, var(--color-ink) 8%, transparent);
+  --color-paper-4: color-mix(in oklab, var(--color-ink) 14%, transparent);
+  --color-rule: color-mix(in oklab, var(--color-ink) 13%, transparent);
+  --color-rule-strong: color-mix(in oklab, var(--color-ink) 22%, transparent);
+}
+/* A list that drops from it is a popup as everywhere. */
+.open-island .anchored { --color-paper-deep: var(--solid-deep); --color-paper-3: var(--solid-3); --color-paper-4: var(--solid-4); --color-rule: var(--solid-rule); --color-rule-strong: var(--solid-rule-strong); }
+
+.open-island :is(.face-ask, .note-face, .new-session) { width: min(540px, calc(100vw - 24px)); padding: 18px 20px 18px 22px; outline: none; }
+.open-island h2 { display: flex; align-items: center; gap: 11px; min-width: 0; font-size: 13.5px; font-weight: 640; color: var(--color-ink); }
+.open-island h2 .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.open-island h2 .of { flex: none; color: var(--color-muted); font-weight: 450; }
+.open-island h2 .state.waiting { margin-left: 2px; }
+.open-island .asked { margin: 9px 0 5px; font-size: 16px; line-height: 23px; letter-spacing: -0.008em; color: var(--color-ink); overflow-wrap: anywhere; }
+.open-island .face-ask > code {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; margin: 8px 0 2px; padding: 9px 12px; border-radius: 10px; overflow: hidden;
+  background: var(--color-paper-3); color: var(--color-ink); font-size: 13px; line-height: 18px; overflow-wrap: anywhere;
+}
+.open-island :is(.face-ask, .note-face, .new-session) > footer { display: flex; align-items: center; gap: 8px; margin-top: 15px; color: var(--color-muted); font-size: 12.5px; }
+.open-island footer > :is(.fill, .hint) { flex: 1; min-width: 0; }
+.open-island .act {
+  display: inline-flex; flex: none; align-items: center; gap: 8px; height: 32px; padding: 0 15px; border-radius: 16px; background: var(--color-paper-4); color: var(--color-ink);
+  font-size: 13px; font-weight: 600; white-space: nowrap; transition: background-color 140ms;
+}
+.open-island .act:hover { background: color-mix(in oklab, var(--color-ink) 22%, transparent); }
+.open-island .act kbd { color: inherit; opacity: 0.75; font-weight: 500; }
+.open-island .act:is(.first, [aria-current="true"]) { background: var(--color-accent); color: var(--color-accent-ink); }
+.open-island .act:is(.first, [aria-current="true"]):hover:not(:disabled) { background: color-mix(in oklab, var(--color-accent) 86%, white); }
+.open-island .act.asks { background: var(--color-waiting); color: var(--color-waiting-ink); }
+.open-island .act.asks:hover { background: color-mix(in oklab, var(--color-waiting) 86%, white); }
+
+.open-island .face-done { display: flex; align-items: center; gap: 12px; max-width: min(560px, calc(100vw - 24px)); height: 48px; padding: 0 22px 0 17px; white-space: nowrap; }
+.open-island .face-done svg { color: var(--color-ok); }
+.open-island .face-done strong { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 640; }
+.open-island .face-done span { flex: 1 1 0; min-width: 120px; overflow: hidden; text-overflow: ellipsis; color: var(--color-muted); }
+
+/* What is written in the island has no box of its own: the island is the box. */
+.open-island :is(.note-face, .new-session) > textarea, .note-face > input { display: block; width: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--color-ink); }
+.open-island :is(.note-face, .new-session) > textarea { min-height: 72px; max-height: 44dvh; margin-top: 9px; resize: none; field-sizing: content; font-size: 16px; line-height: 24px; }
+.note-face > input { margin-top: 11px; font-size: 14px; font-weight: 600; line-height: 20px; }
+.open-island ::placeholder { color: var(--color-faint); }
 
 /* A desktop window that is narrow keeps every button and drops words. */
 @media (max-width: 68rem) {

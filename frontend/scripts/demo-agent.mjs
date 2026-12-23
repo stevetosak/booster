@@ -1,6 +1,7 @@
 /**
  * Stands in for Claude Code in the demonstration (demo.mjs). It shows the talk that was written for its session, tells
- * booster its state as Claude Code does, and works for some seconds on what is typed.
+ * booster its state as Claude Code does, and works for some seconds on what is typed. Of itself, or after the words ask,
+ * run and done, it asks something, wants a yes for a command, or ends its work.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -61,7 +62,10 @@ function workOn(prompt) {
   Object.assign(talk, { title: talk.title || prompt.slice(0, 40), state: "working", does: "Reading the code", since: Date.now() });
   showTitle();
   hook("UserPromptSubmit", { prompt });
-  steps = [setTimeout(test, 1500), setTimeout(finish, 6000)];
+  steps.forEach(clearTimeout);
+  const later = typedWords[prompt.toLowerCase()];
+  if (later) return doLater({ after: 5, ...later });
+  steps = [setTimeout(test, 1500), setTimeout(() => finish(), 6000)];
 }
 
 function test() {
@@ -69,8 +73,39 @@ function test() {
   hook("PreToolUse", { tool_name: "Bash", tool_use_id: "test", tool_input: { command: "npm test" } });
 }
 
-function finish() {
-  const text = "That works now, and a test shows it.";
+/** What it does some seconds from now, whatever the Operator does then. */
+function doLater({ after, asks, runs, why, done }) {
+  Object.assign(talk, { state: "working", since: Date.now() });
+  steps = [setTimeout(() => (done ? close(done) : asks ? ask(asks) : askToRun(runs, why)), after * 1000)];
+}
+
+const typedWords = {
+  ask: { asks: "Both ways work. Do I take the short one?" },
+  run: { runs: "npm install --save-dev playwright", why: "I want to see the page in a browser." },
+  done: { done: "It works, and a test shows it. PR #44 is merged." },
+};
+
+function ask(text) {
+  talk.lines.push({ kind: "say", text });
+  talk.state = "idle";
+  showTitle();
+  hook("Stop", { last_assistant_message: text });
+}
+
+function askToRun(command, why) {
+  talk.lines.push({ kind: "say", text: why }, { kind: "tool", name: "Bash", input: command, output: "waits for you" }, { kind: "question", text: "Do you want to proceed?", options: ["Yes", "No, and tell Claude what to do instead"] });
+  talk.state = "waiting";
+  showTitle();
+  hook("PreToolUse", { tool_name: "Bash", tool_use_id: command, tool_input: { command } });
+  hook("PermissionRequest", { tool_name: "Bash", tool_input: { command } });
+}
+
+function close(text) {
+  spawnSync(join(folder, "bin/booster"), ["close", "-idle", "-finished", "demo", id, text], { stdio: "ignore" });
+  finish(text);
+}
+
+function finish(text = "That works now, and a test shows it.") {
   talk.lines.push({ kind: "tool", name: "Bash", input: "npm test", output: "34 passed" }, { kind: "say", text });
   talk.state = "idle";
   showTitle();
@@ -154,3 +189,7 @@ process.stdin.on("end", () => process.exit());
 draw();
 tellState();
 setInterval(() => works() && draw(), 200);
+if (talk.later) {
+  while (!existsSync(join(folder, "opened"))) await wait(250);
+  doLater(talk.later);
+}

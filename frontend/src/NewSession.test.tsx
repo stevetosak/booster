@@ -33,12 +33,12 @@ test("in a Project that no Agent owns its checkouts are chips, the preferred one
   expect(html).toContain('<span class="name">Claude Code</span><span class="end"><kbd class="key">1</kbd>');
   expect(html).toContain('<span class="name">pi</span><span class="end"><kbd class="key">2</kbd>');
   expect(html).not.toContain('<kbd class="key">3</kbd>'); // a shell is opened in the Shells view
-  expect(html).toContain("Left and Right pick the checkout");
+  expect(html).toContain("Tab picks the checkout");
 });
 
-test("it stands at the top of the window and says whose checkouts they are", () => {
+test("it asks what the session should do, and says whose checkouts they are", () => {
   const html = draw("p", []);
-  expect(html).toContain('class="anchored centered new-session"');
+  expect(html).toContain('placeholder="What should it do?"');
   expect(html).toContain("New session in <strong>p</strong></span>");
 });
 
@@ -68,6 +68,7 @@ test("for cards it says that they are the first prompt", () => {
   expect(title(1)).toContain("New session in <strong>p</strong>, with the card as its first prompt");
   expect(title(3)).toContain("New session in <strong>p</strong>, with 3 cards as its first prompt");
   expect(title(0)).toContain("New session in <strong>p</strong></span>");
+  expect(title(1)).not.toContain("What should it do?");
 });
 
 test("in Folders a folder field takes the chips' place, and the digits are the field's", () => {
