@@ -1,5 +1,5 @@
 /* The presets tosak Dusk and tosak Contrast as tokens, from internal/theme/presets/*.json, whose names each
-   preset gives only where it differs from tosak Dark, the values of frontend/src/theme/tokens.css. */
+   preset gives only where it differs from tosak Dark, the values of page-before/tokens.css. */
 :root[data-theme="tosak-dusk"] {
   --color-paper-deep: oklch(0.17 0.012 60); --color-paper: oklch(0.2 0.012 60); --color-paper-2: oklch(0.23 0.012 60); --color-paper-3: oklch(0.28 0.013 60);
   --color-paper-4: oklch(0.325 0.014 60); --color-ink: oklch(0.93 0.008 70); --color-ink-2: oklch(0.84 0.01 70); --color-muted: oklch(0.71 0.014 65);

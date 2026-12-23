@@ -11,11 +11,9 @@ several Projects at once, and the Operator moves between watching them,
 answering them and reading their code. The design was shaped in three rounds
 of a clickable mockup with the Operator (2026-12-01 and 2026-12-02); the
 mockup in [`design/mockup/`](../design/mockup/index.html) is the reference for
-everything this page names, and
-[`frontend/src/theme/tokens.css`](../frontend/src/theme/tokens.css), which the
-mockup and the page share, holds the values of the theme. It shows real material: the Operator's Projects, booster's own
-sessions, Tasks and notes. Part 5's layout, Sessions, notes, settings and
-themes were shaped in a fourth round (2026-12-04), drawn in
+the places this page names. It shows real material: the Operator's Projects,
+booster's own sessions, Tasks and notes. Part 5's layout, Sessions, notes,
+settings and themes were shaped in a fourth round (2026-12-04), drawn in
 [`design/mockup/part5.html`](../design/mockup/part5.html) with the page's own
 styles. The Agents tree, the agents' room with its Activity feed and the
 Shells panel were shaped in a fifth round (2026-12-12), drawn in
@@ -27,7 +25,10 @@ The Board of cards has a mockup of its own, shaped in two rounds
 [`design/mockup/board-cards.html`](../design/mockup/board-cards.html). The look
 of the whole window came last, in two rounds on 2026-12-22, and is told in
 [The look](#the-look). For the places the older mockups still hold; their
-colours and their bars do not.
+colours and their bars do not, so they keep the styles they were drawn with, in
+[`design/mockup/page-before`](../design/mockup/page-before/tokens.css). The
+values of today's themes begin in
+[`frontend/src/theme/tokens.css`](../frontend/src/theme/tokens.css).
 
 ## The places
 

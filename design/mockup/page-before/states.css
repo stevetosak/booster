@@ -1,0 +1,39 @@
+/* Loading, empty and the core lost. */
+.empty-state { display: flex; flex-direction: column; gap: var(--space-xs); padding: var(--space-md) var(--space-xs); color: var(--color-muted); }
+.empty-state strong { color: var(--color-ink-2); font-weight: 600; }
+.empty-state.whole { align-items: center; text-align: center; max-width: 440px; margin: 12dvh auto 0; }
+.skeleton { display: flex; flex-direction: column; gap: var(--space-xs); padding: var(--space-xs); }
+.skeleton i { display: block; height: 12px; border-radius: var(--radius-ctl); background: var(--color-paper-3); animation: breathe 1.4s var(--ease-out) infinite; }
+.skeleton i:nth-child(3n) { width: 60%; }
+.skeleton i:nth-child(3n+1) { width: 85%; }
+.skeleton i:nth-child(3n+2) { width: 72%; }
+.banner { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-xs) var(--space-md); background: var(--color-stop-ground); color: var(--color-ink); flex: none; overflow-wrap: anywhere; }
+.banner svg { flex: none; color: var(--color-stop); }
+.banner > span { flex: 1; min-width: 0; }
+.banner .btn { margin-left: auto; height: 28px; }
+/* A fault of the settings file names each place on a line of its own. */
+.banner.settings-fault { display: block; white-space: pre-line; }
+.banner.settings-fault .btn { height: 24px; margin-left: var(--space-xs); vertical-align: baseline; }
+.lost-note { position: absolute; right: var(--space-sm); top: var(--space-sm); z-index: var(--z-raised); padding: var(--space-2xs) var(--space-sm); border-radius: var(--radius-ctl); background: var(--color-paper-3); color: var(--color-ink-2); }
+
+/* A part of the window that failed to draw: what failed, Try again and Reload the window. */
+.fault {
+  display: flex; flex-direction: column; align-items: center; gap: var(--space-xs); width: 100%; max-width: 520px; min-height: 0; overflow-y: auto;
+  margin: 12dvh auto 0; padding: 0 var(--space-md) var(--space-md); text-align: center; color: var(--color-muted);
+}
+.fault > svg.lucide { width: 22px; height: 22px; color: var(--color-stop); }
+.fault strong { color: var(--color-ink); font-weight: 600; }
+.fault .message { color: var(--color-ink-2); overflow-wrap: anywhere; }
+.fault .actions { display: flex; gap: var(--space-xs); margin-top: var(--space-xs); }
+.fault details { align-self: stretch; margin-top: var(--space-xs); text-align: left; }
+.fault summary { width: max-content; margin-inline: auto; cursor: pointer; font-size: var(--text-xs); }
+.fault pre {
+  max-height: 30dvh; overflow: auto; margin: var(--space-xs) 0 0; padding: var(--space-xs); border-radius: var(--radius-ctl);
+  background: var(--color-paper-deep); color: var(--color-ink-2); font-family: var(--font-code); font-size: var(--text-xs);
+  white-space: pre-wrap; overflow-wrap: anywhere; user-select: text;
+}
+.dialog .fault { margin: 0; max-width: none; padding: var(--space-xs) 0 0; }
+.fault.line { flex: 1; flex-direction: row; max-width: none; margin: 0; padding: 0 var(--space-xs); overflow: hidden; text-align: left; color: var(--color-ink-2); }
+.fault.line > svg.lucide { width: 16px; height: 16px; }
+.fault.line > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.statusbar .fault.line .btn.sm { height: 22px; }
