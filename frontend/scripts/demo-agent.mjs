@@ -56,9 +56,15 @@ function tellState() {
   if (!talk.title) return;
   hook("UserPromptSubmit", { prompt: talk.title });
   if (works()) hook("PreToolUse", { tool_name: "Bash", tool_use_id: "first", tool_input: { command: "npm test -- calendar" } });
-  else if (talk.state === "waiting") hook("PermissionRequest", { tool_name: asked().text.startsWith("Which") ? "AskUserQuestion" : "Bash", tool_input: { command: "npm install --save-dev vitest" } });
+  else if (talk.state === "waiting") askWith(asked().text.startsWith("Which") ? { tool_name: "AskUserQuestion", tool_input: { questions: [{ question: asked().text }] } } : { tool_name: "Bash", tool_input: { command: "npm install --save-dev vitest" } });
   else if (talk.state === "background") hook("Stop", { last_assistant_message: "The page prints on white.", background_tasks: [{ id: "preview", type: "shell", description: "the preview server", command: "npm run dev" }] });
   else hook("Stop", { last_assistant_message: `${talk.title}: done.` });
+}
+
+/** The tool's report has the text of what it asks. */
+function askWith(tool) {
+  hook("PreToolUse", { ...tool, tool_use_id: "asks" });
+  hook("PermissionRequest", tool);
 }
 
 function workOn(prompt) {
@@ -101,8 +107,7 @@ function askToRun(command, why) {
   talk.lines.push({ kind: "say", text: why }, { kind: "tool", name: "Bash", input: command, output: "waits for you" }, { kind: "question", text: "Do you want to proceed?", options: ["Yes", "No, and tell Claude what to do instead"] });
   talk.state = "waiting";
   showTitle();
-  hook("PreToolUse", { tool_name: "Bash", tool_use_id: command, tool_input: { command } });
-  hook("PermissionRequest", { tool_name: "Bash", tool_input: { command } });
+  askWith({ tool_name: "Bash", tool_input: { command } });
 }
 
 /** Starts the next worker of its Agent, under itself. */
