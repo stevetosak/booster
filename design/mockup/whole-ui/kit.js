@@ -109,21 +109,6 @@
     }
   };
 
-  B.flip = (nodes, change, { ms = 460, ease = B.ease.glide } = {}) => {
-    const before = new Map(nodes().map((n) => [n, n.getBoundingClientRect()]));
-    change();
-    if (B.calm) return;
-    for (const node of nodes()) {
-      const was = before.get(node);
-      if (!was) continue;
-      const is = node.getBoundingClientRect();
-      const dx = was.left - is.left;
-      const dy = was.top - is.top;
-      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
-      B.play(node, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: ms, easing: ease });
-    }
-  };
-
   B.text = (node, text) => {
     if (node.textContent !== text) node.textContent = text;
   };

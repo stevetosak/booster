@@ -177,7 +177,6 @@
     const d = s.does[s.now % (s.does.length || 1)];
     return d ? `${d[0]} ${d[1]}` : "Starts";
   };
-  B.doingParts = (s) => (s.state === "working" && s.does.length ? s.does[s.now % s.does.length] : [B.doing(s), ""]);
 
   B.rows = (agent) => {
     const own = B.of(agent.id);
@@ -454,9 +453,7 @@
       B.tell("doing", { s });
     }, 1900);
     setInterval(() => {
-      if (document.hidden || !B.run.on) return;
-      B.now += 1;
-      B.tell("minute");
+      if (!document.hidden && B.run.on) B.now += 1;
     }, 9000);
     (async () => {
       await whenRunning(6500);
