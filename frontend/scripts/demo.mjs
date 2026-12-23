@@ -26,7 +26,9 @@ if (!given) {
   process.exit();
 }
 
-const { at, env } = scratchHome(resolve(given), "demo");
+const instance = `demo-${process.pid}`; // two of one name share one window
+const { at, env } = scratchHome(resolve(given), instance);
+const coreFile = at(`run/booster-${instance}/core.json`);
 Object.assign(env, {
   BOOSTER_DEMO: at(),
   SHELL: "/bin/bash",
@@ -117,7 +119,7 @@ function agentsAtWork() {
 }
 
 async function cards() {
-  const { addr, token } = JSON.parse(readFileSync(at("run/booster-demo/core.json"), "utf8"));
+  const { addr, token } = JSON.parse(readFileSync(coreFile, "utf8"));
   const post = async (path, body) => (await fetch(`http://${addr}/api/cards${path}`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(body) })).json();
   for (const { project, title, text, result } of notes) {
     const { id } = await post("", { project, title, text, context: "", of: project });
@@ -134,7 +136,7 @@ async function show() {
   repositories();
   answersOfKalfa(() => "");
   core = start(["core"], "core.log");
-  for (let i = 0; !existsSync(at("run/booster-demo/core.json")); i++) {
+  for (let i = 0; !existsSync(coreFile); i++) {
     if (i > 100) throw new Error(`the core did not start:\n${readFileSync(at("core.log"), "utf8")}`);
     await wait(100);
   }
