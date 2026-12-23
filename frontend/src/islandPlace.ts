@@ -16,10 +16,14 @@ const roundest = 28;
 /** The shape at rest, which is the pill. Its fields go one by one, since a spread takes none from a DOMRect. */
 export const pillShape = ({ x, y, width, height }: Box): Shape => ({ x, y, width, height, radius: height / 2 });
 
-/** The shape round what is open in it: it hangs from the pill's top, about its middle, and moves in where the window ends. */
+/**
+ * The shape round what is open in it: it hangs from the pill's top, about its
+ * middle, and moves in where the window ends. It stands on whole pixels, since
+ * its edge is a line of one.
+ */
 export function openShape(pill: Box, face: Size, room: number): Shape {
   const middle = pill.x + pill.width / 2;
-  const x = Math.max(margin, Math.min(middle - face.width / 2, room - margin - face.width));
+  const x = Math.round(Math.max(margin, Math.min(middle - face.width / 2, room - margin - face.width)));
   return { x, y: pill.y, width: face.width, height: face.height, radius: Math.min(roundest, face.height / 2) };
 }
 

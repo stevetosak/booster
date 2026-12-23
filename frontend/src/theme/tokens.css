@@ -39,6 +39,9 @@
   --color-stop: oklch(0.785 0.135 25);
   --color-stop-ground: oklch(0.27 0.07 22);
 
+  /* The island, which is the same black in every theme. */
+  --black-island: #050608;
+
   /* An open file's edits that are not saved yet: a hue that no other mark uses. */
   --color-unsaved: oklch(0.775 0.135 300);
 

@@ -88,12 +88,20 @@
 .menu [role^="menuitem"].rule { position: relative; margin-top: calc(var(--space-3xs) * 2 + 1px); }
 .menu [role^="menuitem"].rule::before { content: ""; position: absolute; inset: auto 0 calc(100% + var(--space-3xs)); height: 1px; background: var(--color-rule); }
 
-/* Search Everywhere fills the island: no box of its own, and its field is a line of text. */
-.popup.search-face { width: min(680px, calc(100vw - 24px)); border-radius: 0; background: none; box-shadow: none; }
-.search-face .seg { padding: 12px 12px 0; }
-.search-face .field { height: 48px; margin: 0 var(--space-xs); padding-inline: 12px; background: none; box-shadow: none; }
+/* Search Everywhere fills the island: no box of its own, and its field is a line of text. The list goes in under the
+   field and the keys with a short fade, and a row that the arrows choose stops before it. A small window gives it all
+   its height. */
+.popup.search-face { width: min(680px, calc(100vw - 24px)); max-height: max(66dvh, min(440px, 100dvh - 30px)); border-radius: 0; background: none; box-shadow: none; }
+.search-face .seg { padding: var(--pad-view) var(--pad-view) 0; }
+.search-face .seg button { border-radius: 14px; }
+@media (max-width: 704px) { .search-face .seg kbd { display: none; } } /* there it would take a line of its own */
+.search-face .field { position: relative; height: 52px; margin: 0 var(--pad-view); padding-inline: var(--space-xs); background: none; box-shadow: none; }
 .search-face .field input { font-size: 17px; }
-.search-face .results .row { min-height: 32px; border-radius: 12px; }
+.search-face .results { margin-right: 4px; padding: 0 calc(var(--pad-view) - 4px) 34px var(--pad-view); scroll-padding: 29px 0 34px; } /* a heading's height, and the fade's; the scroll bar keeps off the edge */
+.search-face .results .row { min-height: 34px; border-radius: 12px; }
+.search-face footer { position: relative; padding: 14px var(--at-text) 18px; border: 0; }
+.search-face .field::after { content: ""; position: absolute; inset: 100% 0 auto; height: 8px; background: linear-gradient(var(--black-island), transparent); pointer-events: none; }
+.search-face footer::before { content: ""; position: absolute; inset: auto 0 100%; height: 34px; background: linear-gradient(transparent, var(--black-island)); pointer-events: none; }
 
 /* New session in the island: what it should do, the checkouts as chips, then what runs. */
 .new-session h2 strong { font-weight: inherit; }

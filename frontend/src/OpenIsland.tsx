@@ -43,7 +43,8 @@ export function OpenIsland({ pill, lights, open }: Props) {
     const from = () => pill.current?.getBoundingClientRect() ?? new DOMRect(innerWidth / 2, 9, 0, 36);
     /** The bead goes along with the island's end. */
     const place = (s: Shape) => {
-      Object.assign(el.style, { left: `${s.x}px`, top: `${s.y}px`, width: `${s.width}px`, height: `${s.height}px`, borderRadius: `${s.radius}px` });
+      Object.assign(el.style, { left: `${s.x}px`, top: `${s.y}px`, width: `${s.width}px`, height: `${s.height}px` });
+      el.style.setProperty("--round", `${s.radius}px`);
       pill.current?.parentElement?.style.setProperty("--bead-shift", `${Math.max(0, s.x + s.width - from().right)}px`);
     };
     if (key === null) {
@@ -81,12 +82,14 @@ export function OpenIsland({ pill, lights, open }: Props) {
       />
       <svg ref={lights} className="lights" aria-hidden="true" />
       <div ref={shape} className={["open-island", open && "on", open?.modal && "has-keys"].filter(Boolean).join(" ")} role={open && !open.modal ? "status" : undefined}>
-        {open && (
-          <Face key={open.key} box={face} gone={gone}>
-            {open.face}
-          </Face>
-        )}
-        <div ref={gone} className="gone" aria-hidden="true" />
+        <div className="inside">
+          {open && (
+            <Face key={open.key} box={face} gone={gone}>
+              {open.face}
+            </Face>
+          )}
+          <div ref={gone} className="gone" aria-hidden="true" />
+        </div>
       </div>
     </div>
   );

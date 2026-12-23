@@ -42,3 +42,13 @@ test("no bare class rule of booster's styles names a class of the editor's", () 
   expect(theirs.has("suggest-widget")).toBe(true);
   expect([...bareClasses(booster)].filter((c) => theirs.has(c) && !shared.has(c)).sort()).toEqual([]);
 });
+
+/**
+ * While a custom property of an element moves, WebKit shows what else moves on
+ * it at its end: the island once jumped open instead of growing.
+ */
+test("no transition moves a custom property beside another one", () => {
+  const lists = booster.flatMap((css) => [...css.matchAll(/transition:([^;}]+)/g)].map((m) => m[1].replace(/\([^()]*\)/g, "").split(",").map((t) => t.trim())));
+  expect(lists.length).toBeGreaterThan(20);
+  expect(lists.filter((l) => l.some((t) => t.startsWith("--")) && l.some((t) => !t.startsWith("--")))).toEqual([]);
+});

@@ -18,6 +18,10 @@ test("the open island hangs from the pill, about its middle", () => {
   expect(openShape(pill, { width: 300, height: 48 }, 1400).radius).toBe(24);
 });
 
+test("it stands on whole pixels, also under a pill that does not", () => {
+  expect(openShape({ ...pill, x: 603.6, width: 192.77 }, { width: 680, height: 594 }, 1400).x).toBe(360);
+});
+
 test("it moves in where the window ends", () => {
   expect(openShape({ ...pill, x: 100 }, { width: 540, height: 130 }, 1000).x).toBe(12);
   expect(openShape({ ...pill, x: 700 }, { width: 540, height: 130 }, 1000).x).toBe(448);

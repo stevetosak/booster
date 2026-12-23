@@ -1525,7 +1525,9 @@ empty the digits and the arrows choose as they did in the menu before, so the
 usual start is still Ctrl+Shift+T and 1.
 
 The pill grows into what it holds, and the open island lies over the window, so
-nothing in the strip moves for it.
+nothing in the strip moves for it. A box in it stands 14 px from its edge, where
+the round corners of both run side by side, and its lines begin at 22 px, so
+what takes the place of another stands on the same lines.
 
 The tree unfolds into the **map**: each Agent with its sessions and the threads
 between the Agents, all at once on the glass of the whole window. A click on one
@@ -1649,14 +1651,16 @@ nothing behind it.
 
 Motion says what came from where. Light runs down the tree's line to a worker
 that starts and up from one that is done; a question sends its light from its
-row to the island, which then opens; the plate of the chosen row stretches and
-glides to the next one; a thin rim of light lies round what hears the keys. All
-of it is one movement that ends. Only the mark of a working session moves
-without end. WebKitGTK draws the whole window for each change of the smallest
-dot, so the mark breathes in small steps, rests between two breaths, and all
-marks keep one clock: ten that each kept their own had the window drawn 19
-times a second, and on one clock it is 7. With reduced motion set in the system,
-things change place with no movement.
+row to the island, which opens as the light comes in; the plate of the chosen
+row stretches and glides to the next one; a thin rim of light lies round what
+hears the keys. No light has a step in it: one that runs is a bright head with a
+tail that fades evenly, and the rim is one pixel all the way round. All of it is
+one movement that ends. Only the mark of a working session moves without end.
+WebKitGTK draws the whole window for each change of the smallest dot, so the
+mark breathes in small steps, rests between two breaths, and all marks keep one
+clock: ten that each kept their own had the window drawn 19 times a second, and
+on one clock it is 7. With reduced motion set in the system, things change place
+with no movement.
 
 ### What was rejected
 
