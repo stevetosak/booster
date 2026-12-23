@@ -299,7 +299,7 @@ installed after each. `make demo` shows a step before that, with stand-in agents
 
 - [x] The window: glass with round corners on Linux, the well, the island at rest, the views' buttons on the glass in place of the bars, and the six themes. Seen by changing the theme and dragging the window (2026-12-23, PR #116).
 - [ ] The Mac: the system's glass behind the page with the window's three buttons on it. First the proof that the page can be seen through there. Seen on the Operator's Mac.
-- [ ] The island opens: a question with its answer, the search, a note, a new session, and a word when work is done. Seen when an agent asks.
+- [x] The island opens: a question with its answer, the search, a note, a new session, and a word when work is done, each in a form of its own. Seen when an agent asks (2026-12-23, PR #118).
 - [ ] The Agents tree and Activity as in the mockup: marks, the plate that glides, and the light along the branch. Seen when a worker starts and ends.
 - [ ] The map: the tree unfolds into every Agent with its sessions and threads, and folds again. Seen with one key.
 - [ ] The Board, the Overview, Settings, the dialogs and the code room in the new look, light in Frost. Seen place by place.
