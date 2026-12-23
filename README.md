@@ -23,7 +23,7 @@ rest works.
 make            # bin/booster, the dev instance: the page built and embedded, the GTK3 window
 make install    # ~/.local/bin/booster, the main instance: the daily booster, with its desktop entry (on macOS also an app)
 make check      # gofmt, go vet, the race tests and the page's tests (Vitest)
-make demo       # the window with stand-in agents at invented work, beside the daily booster; some ask or finish by themselves, and it all ends when the window closes
+make demo       # the window with stand-in agents at invented work, beside the daily booster; they ask, start a worker and finish by themselves, or on a typed word, and it all ends when the window closes
 ```
 
 One binary has every role. `booster` opens the window and starts the core
@@ -141,18 +141,19 @@ filters the Overview, and what kalfa could not read stands in red under its
 Project.
 
 On the left the Agents tree (Ctrl+Shift+1) has one group for each kalfa Agent.
-Its header is the Agent's main session, with the count of its sessions that
-wait, work or are idle. An Agent where nothing runs is one grey line, and a click
-on it starts its main session ([below](#main-sessions)). A line runs through
-the sessions it started and branches off to each orchestrator, with its workers
+Its header is the Agent's main session, and the Agent's mark in it folds the
+group, whose header then counts the sessions that wait, work or are idle. An
+Agent where nothing runs is one grey line, and a click
+on it starts its main session ([below](#main-sessions)). Lines run from the mark to
+the sessions it started and branch off to each orchestrator, with its workers
 and a line for each request thread it sent, to each request thread the Agent
 received, with that thread's workers, and to Yours, the sessions the Operator
 started. A row names its repository when that is not the Agent's store, and a
 worker or an orchestrator that closed its Task dims. One that finished and
 ended keeps its row, with a check, what came of it and when, until the Operator
 has seen its result ([below](#finished-sessions)). An Agent has one Project,
-the repository that is its store; the mark at its header's end opens the
-main checkout in the code room. Then comes each Project that no Agent owns, under
+the repository that is its store; a button at its header's end, there with the
+pointer and the keys, opens the main checkout in the code room. Then comes each Project that no Agent owns, under
 "Projects with no Agent", with its sessions; it is there as soon as you add it. A
 click on its name shows it, and opens New session when it has no session; the + at
 its end does so always, and the button before it makes the Project an Agent
@@ -166,8 +167,9 @@ else by the program's title:
 Ctrl+Shift+R makes its name a field (Enter or a click beside it keeps the name,
 Esc the old one, and an empty one gives it back to booster), and a right click opens its menu: Rename, Close (asked about
 when the agent works or waits, or a prompt waits in it) and New session in the
-same checkout. "prompt waits" at a row's end says that a prompt is held back by
-text the Operator has not sent there, or by an open menu. A card beside a row
+same checkout. "asks" at a row's end is an agent that waits for you, and "prompt
+waits" says that a prompt is held back by text the Operator has not sent there, or
+by an open menu. A card beside a row
 says the rest, on hover and on focus: who started the session, its checkout, its
 Task and last Section, what it does now, its changes, its model, effort and
 context, and its subagents. pi reports only its state and the files it writes.
@@ -218,8 +220,8 @@ takes its place, and the bar over it, which says where a session runs, leads bac
 ends, the main session returns. Activity lists what the Agent's sessions did,
 the newest first: the starts, the closed Sections and Tasks, and the moves of
 its request threads, each with its time. What waits for the Operator stands on
-top, with the question, until it is answered; chips narrow the list to one
-kind, and a click opens the session while it lives. Where no Agent owns the
+top, with the question, until it is answered; a button in its head narrows the
+list to one kind, and a click opens the session while it lives. Where no Agent owns the
 Project or the folder, the room shows its sessions one at a time, the same keys
 move between them, and Activity lists what the sessions of that Project, or of
 Folders, did.
