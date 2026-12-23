@@ -82,6 +82,8 @@ export class MapLife {
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
   private readonly over = new AbortController();
   private readonly rounds = new Rounds();
+  /** The boxes that are not open yet: no light falls on them. */
+  private readonly coming = new Set<string>();
   private touched = performance.now();
 
   /** root is the map, with its boxes, their names and words, and the places of its lights. */
@@ -119,6 +121,8 @@ export class MapLife {
   begins(id: string, delay: number): void {
     const way = this.net?.branches.get(id);
     const time = way ? this.timeOf(way) : 0;
+    this.coming.add(id);
+    this.after(delay + time * 0.9, () => this.coming.delete(id));
     for (const el of [this.partOf("box", id), this.partOf("now", id), this.partOf("name", id)]) {
       el?.animate([{ transform: "scale(0.72)", opacity: 0, easing: comes }, { transform: "none", opacity: 1 }], { duration: isCalm() ? 0 : 380, delay: isCalm() ? 0 : delay + time * 0.9, fill: "backwards" });
     }
@@ -127,8 +131,9 @@ export class MapLife {
     this.after(delay + time * 0.95, () => this.comesTo(id, light.working));
   }
 
-  /** It goes on with something else. */
+  /** It goes on with something else, which happens so often that it lights up only for somebody. */
   worksOn(id: string): void {
+    if (!this.isAttended()) return;
     this.flare(id, light.working);
     this.blink(id);
   }
@@ -208,12 +213,13 @@ export class MapLife {
     if (thread) this.send(id, letterOf(thread));
   }
 
+  /** The Operator is at the window. */
+  private isAttended = (): boolean => document.hasFocus() && performance.now() - this.touched < staysFor;
+
   private goRound(): void {
     const scene = this.net?.scene;
     if (!scene || isCalm() || document.hidden) return;
-    const now = performance.now();
-    const attended = document.hasFocus() && now - this.touched < staysFor;
-    for (const id of this.rounds.next(now, { agents: scene.trees.map((t) => t.id), threads: scene.threads.map((t) => t.id) }, attended)) {
+    for (const id of this.rounds.next(performance.now(), { agents: scene.trees.map((t) => t.id), threads: scene.threads.map((t) => t.id) }, this.isAttended())) {
       const node = scene.nodes.get(id)!;
       if (node.kind === "thread") this.sayTurn(id);
       else node.kids.filter((k) => atWork(k) || k.kids.some(atWork)).forEach((k, i) => this.after(i * 130, () => this.goOut(k.id)));
@@ -252,7 +258,7 @@ export class MapLife {
   /** Lays something over the glass of a box. */
   private layOver(id: string, className: string): HTMLElement | undefined {
     const [place, box] = [this.place("flares"), this.net?.boxes.get(id)];
-    if (isCalm() || !place || !box) return undefined;
+    if (isCalm() || !place || !box || this.coming.has(id)) return undefined;
     const el = document.createElement("i");
     el.className = className;
     el.style.cssText = `left:${box.x}px;top:${box.y}px;width:${box.width}px;height:${box.height}px`;

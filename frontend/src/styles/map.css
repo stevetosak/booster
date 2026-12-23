@@ -49,7 +49,7 @@
 .map-room, .map-boxes, .map-flares, .map-lines, .map-lights, .map-words, .map-names, .map-letters, .map-sky { position: absolute; inset: 0; pointer-events: none; }
 .map-ground { position: relative; min-height: 100%; }
 /* More boxes than room: it scrolls between the title and the dock. */
-.map.scrolls .map-room { bottom: calc(var(--h-dock) + 8px); overflow: hidden auto; pointer-events: auto; mask: linear-gradient(transparent 28px, black 44px); }
+.map.scrolls .map-room { bottom: calc(var(--h-dock) + 8px); overflow: hidden auto; pointer-events: auto; mask: linear-gradient(transparent 28px, black 44px, black calc(100% - 18px), transparent); }
 
 /* A box: glass in the light of its state, which falls from its mark. */
 .map-box, .map-now, .map-name { position: absolute; border-radius: 15px; transform-origin: 0 50%; transition: opacity 200ms; }
@@ -130,7 +130,7 @@
 .map-spark { background: radial-gradient(circle, white 0 10%, var(--light) 26%, color-mix(in oklab, var(--light) 34%, transparent) 46%, transparent 70%); }
 .map-streak { background: radial-gradient(50% 50% at 50% 50%, color-mix(in oklab, var(--light) 82%, white), color-mix(in oklab, var(--light) 62%, transparent) 42%, transparent); }
 .map-letter {
-  display: grid; place-items: center; width: 28px; height: 28px; background: var(--black-island); color: var(--light);
+  display: grid; place-items: center; width: 28px; height: 28px; background: var(--black-island); color: color-mix(in oklab, var(--light) 72%, white);
   box-shadow: 0 0 0 1px color-mix(in oklab, var(--light) 65%, transparent), 0 0 26px 3px color-mix(in oklab, var(--light) 55%, transparent);
 }
 .map-letter svg { width: 14px; height: 14px; }

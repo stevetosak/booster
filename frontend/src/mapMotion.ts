@@ -91,14 +91,16 @@ export class Unfolding {
   async out(scene: MapScene, boxes: ReadonlyMap<string, Box>): Promise<void> {
     if (isCalm()) return;
     const [share, now] = [sharesOf(scene, boxes), this.onTheirWay()];
-    await this.fly(this.ways(scene), (id) => (now ? 0 : out.later * (1 - share(id))), out.time, (way, el) => [{ ...(now?.get(el) ?? way), easing: curve }, there], "backwards");
+    await landed(this.fly(this.ways(scene), (id) => (now ? 0 : out.later * (1 - share(id))), out.time, (way, el) => [{ ...(now?.get(el) ?? way), easing: curve }, there], "backwards"));
   }
 
   /** Lets the names go back into the tree, also from where they are on their way out. They stay over their rows until stop, so that no picture shows them on the map again. */
   async back(scene: MapScene, boxes: ReadonlyMap<string, Box>): Promise<void> {
     if (isCalm()) return;
     const [share, now] = [sharesOf(scene, boxes), this.onTheirWay()];
-    await this.fly(this.ways(scene), (id) => back.wait + back.later * share(id), back.time, (way, el) => [{ ...(now?.get(el) ?? there), easing: curve }, way], "both");
+    const flights = this.fly(this.ways(scene), (id) => back.wait + back.later * share(id), back.time, (way, el) => [{ ...(now?.get(el) ?? there), easing: curve }, way], "both");
+    await landed(flights);
+    if (flights !== this.flights) return; // they turned round, and the rows are theirs again
     this.showRows();
     await new Promise((go) => setTimeout(go, lies));
   }
@@ -135,11 +137,13 @@ export class Unfolding {
     });
   }
 
-  private async fly(names: (Name & { way: Keyframe })[], delay: (id: string) => number, duration: number, steps: (way: Keyframe, el: HTMLElement) => Keyframe[], fill: FillMode): Promise<void> {
-    this.flights = names.map(({ el, node, way }) => el.animate(steps(way, el), { duration, delay: delay(node.id), fill }));
-    await Promise.allSettled(this.flights.map((f) => f.finished));
+  private fly(names: (Name & { way: Keyframe })[], delay: (id: string) => number, duration: number, steps: (way: Keyframe, el: HTMLElement) => Keyframe[], fill: FillMode): Animation[] {
+    return (this.flights = names.map(({ el, node, way }) => el.animate(steps(way, el), { duration, delay: delay(node.id), fill })));
   }
 }
+
+/** Also when they are broken off. */
+const landed = (flights: readonly Animation[]) => Promise.allSettled(flights.map((f) => f.finished));
 
 const there: Keyframe = { transform: "none", opacity: 1 };
 

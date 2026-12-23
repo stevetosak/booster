@@ -1581,8 +1581,26 @@ the round corners of both run side by side, and its lines begin at 22 px, so
 what takes the place of another stands on the same lines.
 
 The tree unfolds into the **map**: each Agent with its sessions and the threads
-between the Agents, all at once on the glass of the whole window. A click on one
-goes to it, and the map folds back into the tree.
+between the Agents, all at once on the glass of the whole window. Ctrl+Shift+M
+opens it from any place, as does Map beside the title of the tree. Only the strip
+and the dock stay. Lines branch off from an Agent to its sessions, and from an
+orchestrator on to its workers; a thread hangs in the tree of the Agent that was
+asked, and a line of dots comes to it from the one that asks. An Agent with no
+session is a name at the foot, and a Project that no Agent owns stands there only
+while it has one.
+
+A box is clear glass in the light of its session's state, which falls from its
+mark; the one that waits for the Operator is amber as a whole. Under its name
+stands what the session does now. The box under the pointer keeps its light, with
+its branch and the other ends of its threads, while the rest steps back; a moment
+later its card opens, as in the tree. The glass near the pointer shines.
+
+A click on a box goes where a click on its row goes, and the map folds back into
+the tree. So does every other way to a place: a view's key, its button in the dock,
+the search. Esc and the key fold it with nothing changed. The arrows go from box
+to box, Enter opens one, and the right button has the menu of the row. In a larger
+window the boxes get wider before they stand in more columns; in a low one each
+has a single line, and then the map scrolls.
 
 ### The themes
 
@@ -1726,8 +1744,28 @@ but only a transform along a cubic-bezier that stands on the keyframe: a curve o
 the kind `linear()` is left to the page, and one in the options of `animate()` is
 dropped.
 
-All of it is one movement that ends. Only the mark of a working session moves
-without end. WebKitGTK on GTK 3 draws the whole window for each change of the
+The names go the way from the tree to the map: each leaves its row and comes to its
+box, those with the longest way first, while all else fades. The boxes and the
+lines come when the names are nearly there. The way back is the same and shorter,
+and it can turn round at any moment.
+
+The map moves more than any other place, since it is there to be looked at. Each
+light on it still says something. Work goes out from an Agent along the branch,
+around the box and on to the workers of an orchestrator. A message is a letter,
+which leaves the box of one Agent and is taken in by that of the other: a request,
+a question or an answer. A question sends its light up to the bead that counts the
+ones that wait, and finished work goes home in green. When a session starts, the
+others make room, and its box opens where the light arrives. Beside what happens,
+each Agent sends out its work again every few seconds, and each thread shows whose
+turn it is; with nobody at the window all of them go together, once in 20 s.
+
+What moves on the map has a layer of its own from the start. Where a movement makes
+or drops one, WebKitGTK shows nothing in its place for one or two pictures, and the
+same holds for the well, whose layer therefore stays too. Each box fades alone: a
+fade of all as one group held the page for 120 ms.
+
+In the rest of the window all of it is one movement that ends. Only the mark of a
+working session moves without end. WebKitGTK on GTK 3 draws the whole window for each change of the
 smallest dot, so what counts is how often one changes. A breath goes down and up
 in 1.2 s along an even curve, in 56 steps that are too small to see, and then
 rests for 1.6 s, and all marks keep one clock. The window is so drawn 14 times a
@@ -1739,6 +1777,10 @@ movement.
 
 ### What was rejected
 
+- **The tree laid open** as the map, each Agent with its rows on a plate, and **the
+  Agents side by side**, with their threads as arcs over them.
+- **Plain plates, dark glass, and glass in the Agent's colour** for the boxes of the
+  map. The plates were too dull.
 - **One line**, a flat and dense window in which one line of light joined the
   tree, the session and the feed. Some of its motion lives on in the island.
 - **The working model**, sessions as blocks on their Agent's slab. It drew on
@@ -1811,12 +1853,13 @@ Cmd where Linux has Ctrl (decision 41 in [plan.md](plan.md)); the
 | Ctrl+Shift+E | Recent; again moves down the list |
 | Ctrl+Shift+F | search here: the scrollback in a terminal, find in files in the code room, the filter on the Board and over the past sessions |
 | Ctrl+Shift+Y | ask about the selected code |
+| Ctrl+Shift+M | unfold the Agents tree into the map, and fold it again |
 | Ctrl+Shift+1 to 5 | the views Agents, Files, Changes, Activity and Cards |
 | Ctrl+Shift+` | Shells |
 | Ctrl+, | Settings, GNOME's key for Preferences |
 | Ctrl+Shift+C, Ctrl+Shift+V | copy and paste in a terminal |
 | Shift Shift | Search Everywhere |
-| Esc | close the overlay or the menu, then leave a transcript, the past sessions or Settings; outside a terminal, back to the main session |
+| Esc | close the overlay or the menu, then fold the map, then leave a transcript, the past sessions or Settings; outside a terminal, back to the main session |
 | Alt+Shift+Up, Alt+Shift+Down | move the focused rail row |
 
 | Keys, on the Board | Command |
