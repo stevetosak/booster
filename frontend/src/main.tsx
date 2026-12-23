@@ -9,6 +9,7 @@ import "./styles/frame.css";
 import "./styles/island.css";
 import "./styles/rail.css";
 import "./styles/tree.css";
+import "./styles/map.css";
 import "./styles/tabs.css";
 import "./styles/room.css";
 import "./styles/activity.css";

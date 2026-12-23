@@ -111,6 +111,8 @@ export interface UI {
   transcript: TranscriptAt | null;
   /** The past sessions that cover the main area, until the Operator goes to a place. What they cover stays as it was, and so do the views beside it. */
   past: PastAt | null;
+  /** The map of every Agent covers all but the strip and the dock, until the Operator folds it or goes to a place. What it covers stays as it was. */
+  map: boolean;
   dialog: Dialog | null;
   /** A session to show as soon as the feed has it. */
   wanted: string;
@@ -151,12 +153,14 @@ export type Action =
   | { type: "pastSession"; id: string }
   /** One step back: from a past session to the list that it was opened from, else to what the past sessions cover. */
   | { type: "leavePast" }
+  /** Unfolds the map of every Agent, or folds it; without open, the other way. */
+  | { type: "map"; open?: boolean }
   /** With only, it changes the dialog only while one of that kind is open. */
   | { type: "dialog"; dialog: Dialog | null; only?: Dialog["kind"] };
 
 /** The window's state before the first feed: the Board, or the wanted session. */
 export function initial(group: string, wanted: string): UI {
-  return { feed: null, shells: [], shell: null, group, chosen: {}, view: wanted ? "sessions" : "board", back: "board", setting: null, room: "agents", at: null, board: firstBoard, search: false, transcript: null, past: null, dialog: null, wanted, main: "" };
+  return { feed: null, shells: [], shell: null, group, chosen: {}, view: wanted ? "sessions" : "board", back: "board", setting: null, room: "agents", at: null, board: firstBoard, search: false, transcript: null, past: null, map: false, dialog: null, wanted, main: "" };
 }
 
 export function groups(ui: UI): Group[] {
@@ -247,8 +251,9 @@ export function codePlace(ui: UI): ProjectPlace | null {
   return roomOf(ui) === "code" ? projectPlace(ui) : null;
 }
 
-/** What Esc does outside a terminal and a field: it leaves the past sessions by a step, or the transcript, else it goes back to the Agent's main session. Null where the room has neither. */
+/** What Esc does outside a terminal and a field: it folds the map, leaves the past sessions by a step, or the transcript, else it goes back to the Agent's main session. Null where the room has neither. */
 export function escapeOf(ui: UI): Action | null {
+  if (ui.map) return { type: "map", open: false };
   if (ui.past) return { type: "leavePast" };
   if (ui.view === "setup") return { type: "setup", open: false };
   if (roomOf(ui) !== "agents") return null;
@@ -256,12 +261,12 @@ export function escapeOf(ui: UI): Action | null {
   return ui.main ? { type: "session", id: ui.main } : null;
 }
 
-/** The actions that go to a place, which the past sessions then cover no more; a session does it once it shows. */
+/** The actions that go to a place, which the past sessions and the map then cover no more; a session does it once it shows. */
 const toPlace: readonly Action["type"][] = ["group", "view", "card", "settings", "setup", "room", "code"];
 
 export function reduce(ui: UI, a: Action): UI {
   const went = change(ui, a);
-  const changed = withoutCard(ui, a, went !== ui && toPlace.includes(a.type) ? { ...went, past: null } : went);
+  const changed = withoutCard(ui, a, went !== ui && toPlace.includes(a.type) ? { ...went, past: null, map: false } : went);
   const next = changed.transcript && shownSession(changed)?.id !== changed.transcript.session ? { ...changed, transcript: null } : changed;
   // The Board, the Overview and Settings cover the code room, which stays as it was.
   const left = next.at !== null && next.view === "sessions" && (roomOf(next) !== "code" || next.group !== next.at.group);
@@ -292,7 +297,7 @@ function change(ui: UI, a: Action): UI {
       return id ? show(ui, id) : ui;
     }
     case "view": {
-      const open = a.open ?? (ui.past !== null || ui.view !== a.view);
+      const open = a.open ?? (ui.past !== null || ui.map || ui.view !== a.view);
       return { ...ui, view: open ? a.view : "sessions", search: false, dialog: null };
     }
     case "card": {
@@ -302,7 +307,7 @@ function change(ui: UI, a: Action): UI {
     case "board":
       return { ...ui, board: changeBoard(ui.board, a.change, sourceOf(ui)) };
     case "settings": {
-      const here = ui.view === "settings" && !ui.past;
+      const here = ui.view === "settings" && !ui.past && !ui.map;
       if (a.open ?? !here) {
         const back = ui.view === "settings" ? ui.back : ui.view;
         return { ...ui, view: "settings", back, setting: a.setting ? { key: a.setting } : null, search: false, dialog: null };
@@ -338,13 +343,15 @@ function change(ui: UI, a: Action): UI {
     case "transcript":
       return a.at ? { ...show(ui, a.at.session), transcript: a.at, search: false } : { ...ui, transcript: null };
     case "past":
-      return { ...ui, past: { text: "", agent: a.agent ?? "", session: null, listed: true }, search: false, dialog: null };
+      return { ...ui, past: { text: "", agent: a.agent ?? "", session: null, listed: true }, map: false, search: false, dialog: null };
     case "narrowPast":
       return ui.past ? { ...ui, past: { ...ui.past, ...a.to } } : ui;
     case "pastSession":
-      return { ...ui, past: { ...(ui.past ?? { text: "", agent: "", listed: false }), session: a.id }, search: false, dialog: null };
+      return { ...ui, past: { ...(ui.past ?? { text: "", agent: "", listed: false }), session: a.id }, map: false, search: false, dialog: null };
     case "leavePast":
       return { ...ui, past: ui.past?.session && ui.past.listed ? { ...ui.past, session: null } : null };
+    case "map":
+      return { ...ui, map: a.open ?? !ui.map, search: false };
     case "dialog": {
       if (a.only && ui.dialog?.kind !== a.only) return ui;
       return { ...ui, dialog: ui.feed ? keepDialog(a.dialog, ui.feed, ui.shells) : a.dialog };
@@ -354,11 +361,11 @@ function change(ui: UI, a: Action): UI {
 
 /** Shows a session, or a shell in the Shells view, at once or as soon as the feed has it. */
 function show(ui: UI, id: string): UI {
-  if (ui.shells.some((s) => s.id === id)) return { ...ui, shell: { id }, dialog: null, wanted: "" };
+  if (ui.shells.some((s) => s.id === id)) return { ...ui, shell: { id }, map: false, dialog: null, wanted: "" };
   const s = ui.feed?.sessions.find((s) => s.id === id);
   if (!s) return { ...ui, wanted: id };
   const search = ui.search && shownSession(ui)?.id === id;
-  return { ...ui, ...chosenIn(ui, s), view: "sessions", room: "agents", search, transcript: null, past: null, dialog: null, wanted: "" };
+  return { ...ui, ...chosenIn(ui, s), view: "sessions", room: "agents", search, transcript: null, past: null, map: false, dialog: null, wanted: "" };
 }
 
 /** A session's group, with the session chosen in it. */

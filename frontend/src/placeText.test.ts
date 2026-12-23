@@ -23,3 +23,8 @@ test("a place of its own has no session and no Project to switch from", () => {
   expect(placeText("board", { only: "boats" }).what).toBe("boats");
   expect(placeText("settings")).toEqual({ name: "Settings", what: "", switches: false });
 });
+
+test("the map is every Agent, and says how many of them are at work", () => {
+  expect(placeText("map", { working: 9 })).toEqual({ name: "Every Agent", what: "9 at work", switches: false });
+  expect(placeText("map").what).toBe("none at work");
+});

@@ -2,7 +2,7 @@ import { CircleExclamationPoint, NotebookPen, Plus, Search, Settings as Settings
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { actionsAt } from "./actions";
 import { ActivityTool } from "./ActivityTool";
-import { AgentsTool, foldersGroup, hasRow } from "./AgentsTool";
+import { AgentsTool, hasRow } from "./AgentsTool";
 import { agentsOf, AskWatch, draftOf, noteOf, turnKey } from "./ask";
 import { AskDrawer } from "./AskDrawer";
 import { plural } from "./overview";
@@ -75,7 +75,7 @@ import { SettingsPlace } from "./SettingsPlace";
 import { applyTheme, chosenTheme, glassTone, standardThrough } from "./theme/apply";
 import { hueOf } from "./theme/oklch";
 import { themeEditor } from "./editor/theme";
-import { BottomPanel, Side, useSlotDrag, ViewKeys, type FrameOf, type SlotPlace, type ViewCommands } from "./Slots";
+import { BottomPanel, Side, under, useSlotDrag, ViewKeys, type FrameOf, type SlotPlace, type ViewCommands } from "./Slots";
 import { SetupPage } from "./SetupPage";
 import { Strip } from "./Strip";
 import { SwitchProject } from "./SwitchProject";
@@ -93,12 +93,13 @@ import { setCurrentLook, terminalTheme, type AttachedTerminal, type AttachState,
 import { PastPage, type FocusPast } from "./PastPage";
 import { PastSessionPage } from "./PastSessionPage";
 import { Transcript } from "./Transcript";
-import { liveIn, ownerOf, projectOfAgent, treeView } from "./tree";
+import { foldersGroup, liveIn, ownerOf, projectOfAgent, treeView } from "./tree";
 import { agentsGroup, agentsSession, codePlace, boardSource, currentGroup, currentSession, escapeOf, followedPlace, groups, initial, placeIn, projectPlace, reduce, roomOf, shownSession, viewPlace, type ProjectPlace } from "./ui";
 import { useAgentsTree } from "./useAgentsTree";
 import { useBoard, type NewNote } from "./useBoard";
 import { useConfigRoom } from "./useConfigRoom";
 import { useIslandNews } from "./useIslandNews";
+import { MapView } from "./MapView";
 import type { Rising } from "./useTreeMotion";
 import { useLook } from "./useLook";
 import { useSetup } from "./useSetup";
@@ -217,6 +218,8 @@ export function App() {
   }, []);
 
   const shown = shownSession(ui);
+  /** The session that the Operator sees and that has the keys: the map covers the one that is shown. */
+  const seen = ui.map ? null : shown;
   const group = currentGroup(ui);
   const room = roomOf(ui);
   /** The past sessions that cover the place; the views beside it stay the place's. */
@@ -261,7 +264,7 @@ export function App() {
   const [recentPast, setRecentPast] = useState(() => stored(recentPastKey) === "1");
   useEffect(() => store(recentPastKey, recentPast ? "1" : ""), [recentPast]);
   /** The core's Agents tree, which the Agents and Activity views, the agents' room, the Overview and Switch Project share. */
-  const agents = useAgentsTree(core, prefs.ready && (room === "agents" || onOverview || onSetup || shows("agents") || shows("activity") || ui.dialog?.kind === "switch"), connected, ui.feed, recentPast);
+  const agents = useAgentsTree(core, prefs.ready && (ui.map || room === "agents" || onOverview || onSetup || shows("agents") || shows("activity") || ui.dialog?.kind === "switch"), connected, ui.feed, recentPast);
   const tree = useMemo(() => agents.tree && treeView(agents.tree, sessions, finished, ui.feed?.projects), [agents.tree, sessions, finished, ui.feed?.projects]);
   /** The Overview read kalfa again, so the core has the tree's part of it too. */
   const readTree = useCallback(() => agents.read(false), [agents.read]);
@@ -326,6 +329,9 @@ export function App() {
   const transcript = ui.transcript;
   /** The transcript's turns, which take the keys in the terminal's place. */
   const transcriptList = useRef<HTMLDivElement>(null);
+  /** Gives the keys to the map, while it stands. */
+  const mapFocus = useRef<(() => void) | null>(null);
+  const foldMap = useCallback(() => dispatch({ type: "map", open: false }), []);
   /** Gives the keys to the past sessions on the screen: to the list or to the open one, which say how. */
   const pastFocus = useRef<FocusPast>(undefined);
   const pastShown = past && (past.session ?? "the list");
@@ -379,7 +385,7 @@ export function App() {
   }, [round]);
 
   // The theme on the page, then in the editor and the terminals, which read it from the page. The glass alone takes the colour of the Agent.
-  const mark = room && !past ? projectMarks.get((crew.agent ? projectOfAgent(crew.agent) : ownProject) ?? "") : undefined;
+  const mark = room && !past && !ui.map ? projectMarks.get((crew.agent ? projectOfAgent(crew.agent) : ownProject) ?? "") : undefined;
   const hue = mark ? hueOf(colourOf(mark).ground) : null;
   useLayoutEffect(() => applyTheme(document.documentElement, theme, hue, through), [theme, hue, through]);
   useEffect(() => wails.tone(glassTone(theme, hue, through)), [theme, hue, through]);
@@ -444,7 +450,7 @@ export function App() {
   useEffect(() => {
     const onFocus = (ev: FocusEvent) => {
       const at = ev.target instanceof Element ? ev.target : null;
-      if (at?.closest(".window")) inShells.current = at.closest(".shells-tool") !== null;
+      if (at?.closest(".window") && !at.closest(".map")) inShells.current = at.closest(".shells-tool") !== null;
     };
     window.addEventListener("focusin", onFocus);
     return () => window.removeEventListener("focusin", onFocus);
@@ -517,7 +523,7 @@ export function App() {
 
   // The core does not notify about the session that the Operator looks at.
   useEffect(() => {
-    const tell = () => events.current?.focus(document.hasFocus() ? (shown?.id ?? "") : "");
+    const tell = () => events.current?.focus(document.hasFocus() ? (seen?.id ?? "") : "");
     const back = () => {
       tell();
       events.current?.refresh();
@@ -529,7 +535,7 @@ export function App() {
       window.removeEventListener("focus", back);
       window.removeEventListener("blur", tell);
     };
-  }, [shown?.id]);
+  }, [seen?.id]);
 
   // A search of usages, which the editor starts, shows its popup.
   const usagesId = codeState.usages?.id;
@@ -537,23 +543,24 @@ export function App() {
     if (usagesId !== undefined) dispatch({ type: "dialog", dialog: { kind: "usages" } });
   }, [usagesId]);
 
-  /** Gives the keys to the place: to its session's program, to the editor, or to the Board. */
+  /** Gives the keys to the place: to the map over it, to its session's program, to the editor, or to the Board. */
   const keysToRoom = useCallback(() => {
-    if (pastShown) pastFocus.current?.();
+    if (ui.map) mapFocus.current?.();
+    else if (pastShown) pastFocus.current?.();
     else if (inCode) code.focus();
     else if (onBoard) board.focus();
     else if (onSetup) setupFocus.current?.();
     else if (editingConfig) config.room.focus();
     else if (transcript) transcriptList.current?.focus();
     else pool.current?.shown()?.focus();
-  }, [pastShown, inCode, code, onBoard, board.focus, onSetup, editingConfig, config.room, transcript]);
+  }, [ui.map, pastShown, inCode, code, onBoard, board.focus, onSetup, editingConfig, config.room, transcript]);
   /** Gives the keys back to what had them: the open card, the shell, or the room. */
   const keysBack = useCallback(() => {
     if (board.sheet.current) board.focus();
-    else if (!inShells.current || !shellTerminals.focus()) keysToRoom();
-  }, [shellTerminals, keysToRoom, board.sheet, board.focus]);
+    else if (ui.map || !inShells.current || !shellTerminals.focus()) keysToRoom();
+  }, [ui.map, shellTerminals, keysToRoom, board.sheet, board.focus]);
 
-  // A dialog, the search or a transcript that closes gives the keys back, and a transcript that opens takes them.
+  // A dialog, the search, the map or a transcript that closes gives the keys back, and a map or a transcript that opens takes them.
   useEffect(() => {
     if (!ui.dialog && !ui.search) keysBack();
   }, [ui.dialog, ui.search, shown?.id, keysBack]);
@@ -589,12 +596,13 @@ export function App() {
     },
     [layout, settings, writeSetting],
   );
-  /** Opens a view in the place on the screen, or folds it; without shown, the other way. */
+  /** Opens a view in the place on the screen, or folds it; without shown, the other way. From the map, which covers the views, the way leads to the view. */
   const toggleView = useCallback(
-    (id: ViewId, shown?: boolean) => {
+    (id: ViewId, shown: boolean | undefined = ui.map || undefined) => {
       if (serves(id, !!projectAt)) changeLayout(toggle(layout, slotPlace, id, shown));
+      dispatch({ type: "map", open: false });
     },
-    [layout, slotPlace, projectAt, changeLayout],
+    [layout, slotPlace, projectAt, changeLayout, ui.map],
   );
   const resetLayout = useCallback(() => writeSetting(settings.remove("layout")), [settings, writeSetting]);
   /** Edits a file of the config folder in Settings, over whatever the window shows. */
@@ -711,6 +719,7 @@ export function App() {
         return attempt(bringBack(s.id));
       case "rename":
         if (s.kind !== "shell" && !inTree(s.id)) dispatch({ type: "session", id: s.id }); // the bar has the field
+        dispatch({ type: "map", open: false });
         return dispatch({ type: "dialog", dialog: { kind: "rename", session: s.id } });
       case "close":
         return close(s);
@@ -726,15 +735,15 @@ export function App() {
   /** Writes a new note: the draft as it was, or a new one about what the window shows now. */
   const openNote = useCallback(() => {
     if (ui.dialog?.kind === "note") return;
-    const place = codePlace(ui);
+    const place = ui.map ? null : codePlace(ui);
     const path = place && code.checkout()?.active;
     const file = place && path ? { path, dir: place.dir } : undefined;
     if (!isWritten(draft.current!)) {
       const about = (ui.view === "board" && ui.board.project) || ui.group;
-      keepDraft({ ...noDraft, project: projectFor(about, stored(noteProjectKey), ui.feed?.projects ?? []), context: contextOf(ui.view, shownSession(ui), params.home, file), of: (file ? place?.project : shownSession(ui)?.project) ?? "" });
+      keepDraft({ ...noDraft, project: projectFor(about, stored(noteProjectKey), ui.feed?.projects ?? []), context: contextOf(ui.view, seen, params.home, file), of: (file ? place?.project : seen?.project) ?? "" });
     }
     dispatch({ type: "dialog", dialog: { kind: "note" } });
-  }, [ui, code, keepDraft]);
+  }, [ui, seen, code, keepDraft]);
 
   /** Closes a file's tab once its edits are saved; one whose edits cannot be saved asks first. */
   const closeFile = useCallback(
@@ -937,7 +946,9 @@ export function App() {
   const pill = useRef<HTMLDivElement>(null);
   const lights = useRef<SVGSVGElement>(null);
   const rising = useRef<Rising>(new Map());
-  const news = useIslandNews({ feed: ui.feed, shown: shown?.id ?? null, busy: ui.dialog !== null, lights, pill, rising: rising.current });
+  /** The lights of questions on their way up on the map. */
+  const mapAsks = useRef<Rising>(new Map());
+  const news = useIslandNews({ feed: ui.feed, shown: seen?.id ?? null, busy: ui.dialog !== null, onMap: ui.map, lights, pill, rising: rising.current, asking: mapAsks.current });
   const askedNow = news.ask?.session;
   /** Goes to the next agent that waits; to the one whose question stands in the island first. */
   const nextWaiting = useCallback(() => dispatch(askedNow ? { type: "session", id: askedNow } : { type: "nextWaiting" }), [askedNow]);
@@ -962,29 +973,32 @@ export function App() {
         case "new":
           return openNew(ui.group, projectPlace(ui)?.dir);
         case "rename": {
-          const named = shell === undefined ? shown : shell;
+          const named = shell === undefined ? seen : shell;
           return named && dispatch({ type: "dialog", dialog: { kind: "rename", session: named.id } });
         }
         case "close":
           if (shell !== undefined) return shell && close(shell);
+          if (ui.map) return dispatch({ type: "map", open: false });
           if (editingConfig) return void config.back();
           if (pastShown) return dispatch({ type: "leavePast" });
           if (reading) return dispatch({ type: "transcript", at: null });
           return inCode ? closeFile(code.checkout()?.active ?? null) : shown && close(shown);
         case "copy":
-          return void (reading ? document.execCommand("copy") : terminal?.copy());
+          return void (reading ? document.execCommand("copy") : ui.map || terminal?.copy());
         case "paste":
-          return void (reading || terminal?.paste());
+          return void (reading || ui.map || terminal?.paste());
         case "tab":
-          return inCode ? code.tab(c.index) : toSession(seatOf(crew, c.index)?.id);
+          return inCode && !ui.map ? code.tab(c.index) : toSession(seatOf(crew, c.index)?.id);
         case "step":
-          return inCode ? code.step(c.step) : toSession(neighbor(members.map((s) => s.id), currentSession(ui)?.id ?? null, c.step));
+          return inCode && !ui.map ? code.step(c.step) : toSession(neighbor(members.map((s) => s.id), currentSession(ui)?.id ?? null, c.step));
         case "travel":
           return code.travel(c.step);
         case "save":
           return void (inCode ? code : config.room).saveAll();
         case "room":
           return dispatch({ type: "room" });
+        case "map":
+          return dispatch({ type: "map" });
         case "view":
           return c.view === "ask" ? askAbout() : c.view === "agents" ? agentsKey() : c.view === "shells" ? shellsKey() : toggleView(c.view);
         case "shell":
@@ -1044,18 +1058,19 @@ export function App() {
         case "search":
           // The scrollback of the shell with the keys; the Board's filter; find in files in the code room; in the agents' room, the terminal's scrollback.
           if (shell !== undefined) return setShellSearch(shell !== null && !shellSearch);
+          if (ui.map) return;
           if (pastShown) return pastFocus.current?.("filter");
           if (onBoard) return board.root.current?.querySelector<HTMLElement>(".board-filter input")?.focus();
           return inCode ? dispatch({ type: "dialog", dialog: { kind: "find" } }) : dispatch({ type: "search" });
         case "nextWaiting":
           return nextWaiting();
         case "deliver":
-          return shown && heldOf(shown)?.deliverable && deliver(shown.id);
+          return seen && heldOf(seen)?.deliverable && deliver(seen.id);
         case "noAnswer":
-          return shown && questionIn(shown) && dropQuestion(shown.id);
+          return seen && questionIn(seen) && dropQuestion(seen.id);
       }
     },
-    [ui, shown, crew, members, close, deliver, dropQuestion, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, followShells, transcript, pastShown, switchOrder, onBoard, onSetup, openAdd, openNewAgent, openImport, openOffers, board.root, sendCards, startCards, openArchive, attempt, nextWaiting],
+    [ui, seen, shown, crew, members, close, deliver, dropQuestion, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, followShells, transcript, pastShown, switchOrder, onBoard, onSetup, openAdd, openNewAgent, openImport, openOffers, board.root, sendCards, startCards, openArchive, attempt, nextWaiting],
   );
 
   useEffect(() => {
@@ -1063,7 +1078,7 @@ export function App() {
       const key = windowKey(ev);
       if (!key) return;
       // The editor has the keys, or a terminal: the room's, or a shell over either room.
-      const editor = (inCode || editingConfig) && !keysInShells();
+      const editor = (inCode || editingConfig) && !ui.map && !keysInShells();
       if (leaves(key, { dialog: ui.dialog?.kind ?? null, editor, file: inCode && editor, review: code.reviewing(), text: textHasKeys() })) return;
       const c = commandFor(key);
       ev.preventDefault();
@@ -1072,12 +1087,12 @@ export function App() {
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [run, ui.dialog, inCode, editingConfig, code]);
+  }, [run, ui.dialog, ui.map, inCode, editingConfig, code]);
   useEffect(() => wails.onMenu((command) => run({ do: command })), [run]);
 
   // Esc leaves the file that Settings edits, then Settings; a field, a menu and the editor take their own Esc first.
   useEffect(() => {
-    if (!onSettings || ui.dialog) return;
+    if (!onSettings || ui.map || ui.dialog) return;
     const onKey = (ev: KeyboardEvent) => {
       if (ev.key !== "Escape" || ev.defaultPrevented) return;
       takeKey(ev); // an Esc in the terminal would stop the agent's turn
@@ -1086,9 +1101,9 @@ export function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onSettings, ui.dialog, editingConfig, config.back]);
+  }, [onSettings, ui.map, ui.dialog, editingConfig, config.back]);
 
-  // Esc outside the terminal leaves the transcript, then goes back to the main session; a field, a view and the terminal take their own Esc first.
+  // Esc outside the terminal folds the map or leaves the transcript, then goes back to the main session; a field, a view and the terminal take their own Esc first.
   const leave = useMemo(() => escapeOf(ui), [ui]);
   useEffect(() => {
     if (!leave || ui.dialog) return;
@@ -1214,6 +1229,30 @@ export function App() {
   /** The agents' writes, as Files and Changes show them. */
   const writes: Writes = { last: written?.last, ordered, order, onOrdered: switchOrder, onSessions: openWriters };
 
+  /** What the Agents tree and the map show, and where a click on a session leads in both. */
+  const ofTheTree = {
+    core,
+    tree: agents.tree,
+    view: tree,
+    error: agents.error,
+    rising: rising.current,
+    live: everySession,
+    results: ui.feed?.results ?? noResults,
+    home: params.home,
+    current: shown?.id ?? null,
+    offers,
+    onOffer: openOffers,
+    opening,
+    onOpenAgent: openAgent,
+    onSession: openSession,
+    onFinished: openFinished,
+    onProject: showProject,
+    onNewAgent: openNewAgent,
+    onMenu: (id: string, at: Point) => dispatch({ type: "dialog", dialog: { kind: "sessionMenu", session: id, ...at } }),
+    onFinishedMenu: (id: string, at: Point) => dispatch({ type: "dialog", dialog: { kind: "finishedMenu", finished: id, ...at } }),
+    onAgentMenu: (agent: string, at: Point) => dispatch({ type: "dialog", dialog: { kind: "agentMenu", agent, ...at } }),
+  };
+
   /** A view in its slot, in a region of its own. */
   const slotView = (id: ViewId, slot: Slot): ReactNode => {
     const frame: FrameOf = {
@@ -1231,46 +1270,29 @@ export function App() {
           <Region name="Agents" onReload={reload}>
             <AgentsTool
               frame={frame}
-              core={core}
-              tree={agents.tree}
-              view={tree}
-              error={agents.error}
-              rising={rising.current}
-              live={everySession}
-              results={ui.feed?.results ?? noResults}
-              home={params.home}
+              {...ofTheTree}
               {...placeRows}
-              current={shown?.id ?? null}
+              covered={ui.map}
+              onMap={() => dispatch({ type: "map", open: true })}
               onScreen={room && !past ? ui.group : null}
               folded={folded}
               onFolded={setFolded}
               wantsKeys={treeKeys}
               onKeysTaken={treeKeysTaken}
               onLeave={keysBack}
-              onSession={openSession}
-              onFinished={openFinished}
               onTakeAway={takeAway}
               past={recentPast}
               onPast={setRecentPast}
               pastSession={past?.session ?? null}
               onPastSession={(id) => dispatch({ type: "pastSession", id })}
               onAllPast={(agent) => dispatch({ type: "past", agent })}
-              onOpenAgent={openAgent}
-              offers={offers}
-              onOffer={openOffers}
-              opening={opening}
               renaming={renamedInTree ? renaming : null}
               onRenamed={renamed}
-              onMenu={(id, at) => dispatch({ type: "dialog", dialog: { kind: "sessionMenu", session: id, x: at.x, y: at.y } })}
-              onFinishedMenu={(id, at) => dispatch({ type: "dialog", dialog: { kind: "finishedMenu", finished: id, x: at.x, y: at.y } })}
               onRepository={(project) => {
                 dispatch({ type: "code", group: project, dir: ui.feed?.projects.find((p) => p.name === project)?.dir });
                 code.focus();
               }}
-              onAgentMenu={(agent, at) => dispatch({ type: "dialog", dialog: { kind: "agentMenu", agent, x: at.x, y: at.y } })}
-              onNewAgent={openNewAgent}
               onMakeAgent={(project) => dispatch({ type: "dialog", dialog: { kind: "makeAgent", project } })}
-              onProject={showProject}
               onNewIn={(project) => openNew(project)}
               onProjects={() => toggleView("projects", true)}
               onRefresh={() => agents.read(true)}
@@ -1424,7 +1446,7 @@ export function App() {
   /** What the main area shows: another place draws it again after a fault. */
   const mainPlace = [past ? `past ${past.session}` : "", room ? ui.group : ui.view, ui.room, shown?.id ?? "", transcript ? "transcript" : "", inCode ? (checkout.active ?? "") : (config.file?.path ?? "")].join("\n");
   /** What the island says of the place, and what more its tip has. */
-  const said = placeText(past ? "past" : ui.view === "sessions" ? (group ?? "board") : ui.view, { agent: crew.agent?.name, session: agentsSession(ui), code: inCode ? place.branch || undefined : undefined, only: ui.board.project });
+  const said = placeText(ui.map ? "map" : past ? "past" : ui.view === "sessions" ? (group ?? "board") : ui.view, { agent: crew.agent?.name, session: agentsSession(ui), code: inCode ? place.branch || undefined : undefined, only: ui.board.project, working: counts.working });
   const placeTip = [
     said.switches ? [place.branch, shortHome(place.dir)].filter(Boolean).join(", ") : ui.feed ? `${plural(ui.feed.projects.length, "Project", "Projects")}, ${plural(sessions.length, "session", "sessions")}` : "",
     counts.working > 0 ? workingText(counts) : "",
@@ -1447,7 +1469,7 @@ export function App() {
               sessions: everySession,
               cards: [...cardSource.cards, ...(board.archive ?? [])],
               settings: settingHits,
-              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode, session: !!shown, prompt: !!shown && !!heldOf(shown)?.deliverable, question: !!shown && !!questionIn(shown), transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept, offers: offers.length > 0, owner: !groupProject || !agents.tree ? undefined : groupOwner ? "agent" : "none", agents: agentsOnly(sessions).length > 0 }),
+              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode && !ui.map, session: !!seen, prompt: !!seen && !!heldOf(seen)?.deliverable, question: !!seen && !!questionIn(seen), transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept, offers: offers.length > 0, owner: !groupProject || !agents.tree ? undefined : groupOwner ? "agent" : "none", agents: agentsOnly(sessions).length > 0 }),
             }}
             files={projectAt ? { project: projectAt.project, load: () => core.paths(projectAt.project, projectAt.dir) } : null}
             symbols={
@@ -1528,7 +1550,7 @@ export function App() {
 
   return (
     <ProjectMarks.Provider value={projectMarks}>
-      <div className={onBoard ? "window on-board" : "window"} {...slotDrag.handlers}>
+      <div className={["window", onBoard && "on-board", ui.map && "on-map"].filter(Boolean).join(" ")} {...slotDrag.handlers}>
         <Glass frame={frame} />
         <Region name="The strip" line frame={(view) => <header className="window-strip">{view}</header>}>
           <Strip
@@ -1541,7 +1563,7 @@ export function App() {
                 tip={placeTip}
                 onSwitch={said.switches ? () => dispatch({ type: "dialog", dialog: { kind: "switch" } }) : undefined}
                 rooms={
-                  room && group?.project && !past
+                  room && group?.project && !past && !ui.map
                     ? { room: ui.room, waiting: stateCounts(members).waiting, changed: changeTotals?.files ?? 0, onRoom: (room) => dispatch({ type: "room", room }) }
                     : null
                 }
@@ -1552,7 +1574,7 @@ export function App() {
               />
             }
           >
-            <ViewKeys of={["rightTop", "rightBottom"]} at={slotsAt} badges={badges} commands={viewCommands} drag={slotDrag} />
+            <ViewKeys of={["rightTop", "rightBottom"]} at={slotsAt} badges={badges} commands={viewCommands} drag={slotDrag} covered={ui.map} />
             <i className="gap" />
             <GlassKey title="Search Everywhere" keys="Shift Shift" icon={<Search />} onClick={() => dispatch({ type: "dialog", dialog: { kind: "everywhere" } })} />
             <GlassKey title="Write a note" keys={keyOf("note")} icon={<NotebookPen />} onClick={openNote} />
@@ -1564,6 +1586,7 @@ export function App() {
           side="left"
           at={slotsAt}
           view={slotView}
+          covered={ui.map}
           foot={
             <Dock
               limits={ui.feed?.limits}
@@ -1576,7 +1599,7 @@ export function App() {
             </Dock>
           }
         />
-        <div className="well">
+        <div {...under(ui.map)} className="well">
           <main className="main-area">
             <Region name="The main area" place={mainPlace} onAgain={keysBack} onReload={reload}>
               {!connected && <CoreLost retryAt={retryAt} why={unreachable} onTryNow={() => events.current?.retryNow()} />}
@@ -1736,7 +1759,10 @@ export function App() {
           </main>
           <BottomPanel at={slotsAt} view={slotView} />
         </div>
-        <Side side="right" at={slotsAt} view={slotView} />
+        <Side side="right" at={slotsAt} view={slotView} covered={ui.map} />
+        <Region name="The map" place={String(ui.map)} frame={(view) => ui.map && <section className="map on-glass open">{view}</section>} onAgain={keysBack} onReload={reload}>
+          <MapView {...ofTheTree} open={ui.map} onFold={foldMap} asking={mapAsks.current} focus={mapFocus} />
+        </Region>
       </div>
       <Region
         name="The card"

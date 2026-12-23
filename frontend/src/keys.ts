@@ -9,7 +9,7 @@ import { system, type System } from "./system";
 import type { ViewId } from "./views";
 
 export type Command =
-  | { do: "switch" | "new" | "close" | "overview" | "search" | "nextWaiting" | "copy" | "paste" | "rename" | "deliver" | "noAnswer" | "note" | "board" | "room" | "save" | "recent" | "everywhere" | "addProject" | "newAgent" | "setup" | "resetLayout" | "settings" | "settingsFile" | "past" | "recentPast" | "makeAgent" | "removeAgent" | "restart" }
+  | { do: "switch" | "new" | "close" | "overview" | "search" | "nextWaiting" | "map" | "copy" | "paste" | "rename" | "deliver" | "noAnswer" | "note" | "board" | "room" | "save" | "recent" | "everywhere" | "addProject" | "newAgent" | "setup" | "resetLayout" | "settings" | "settingsFile" | "past" | "recentPast" | "makeAgent" | "removeAgent" | "restart" }
   /** Opens a popup that brings repositories in; onDone runs once when it closes, with the Projects that came. */
   | { do: "importProjects" | "offers"; onDone?: BringingDone }
   /** In the Shells view: opens the shell of the checkout on the screen, or sets the view to follow the session again. */
@@ -55,6 +55,7 @@ const commands = {
   deliver: { do: "deliver" },
   board: { do: "board" },
   overview: { do: "overview" },
+  map: { do: "map" },
   agents: { do: "view", view: "agents" },
   files: { do: "view", view: "files" },
   changes: { do: "view", view: "changes" },
@@ -101,6 +102,7 @@ const linux: Record<KeyName, Chords> = {
   deliver: ["Ctrl+Shift+D"],
   board: ["Ctrl+Shift+B"],
   overview: ["Ctrl+Shift+O"],
+  map: ["Ctrl+Shift+M"],
   agents: ["Ctrl+Shift+1"],
   files: ["Ctrl+Shift+2"],
   changes: ["Ctrl+Shift+3"],
@@ -163,6 +165,7 @@ const macos: Record<KeyName, Chords> = {
   deliver: ["Cmd+Shift+D"],
   board: ["Cmd+Shift+B"],
   overview: ["Cmd+Shift+O"],
+  map: ["Cmd+Shift+M"],
   agents: ["Cmd+Option+1"],
   files: ["Cmd+Option+2"],
   changes: ["Cmd+Option+3"],
