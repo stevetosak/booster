@@ -5,7 +5,7 @@ import type { ActivityActor, ActivityEvent, AgentRole, AgentsTree, Session, Thre
 import { kindNames, questionIn, sessionState, shownOf, tabTitle } from "./model";
 import { isHeld, toolText } from "./tree";
 
-/** What the chips narrow the feed to. A start shows only under all. */
+/** What the feed can be narrowed to. A start shows only under all. */
 export const filters = [
   { id: "all", label: "All" },
   { id: "waiting", label: "Waits for you" },
@@ -15,18 +15,24 @@ export const filters = [
 ] as const;
 export type Filter = (typeof filters)[number]["id"];
 
-/** One line: who did it, the words, then what it is about, as a name or as code. */
+/** The sign of an event: a start has another one for an orchestrator, and a thread's move for what the Agent did itself. */
+export type Sign = "start" | "lead" | "section" | "task" | "sent" | "got";
+
+/** One line: what happened, then who did it. */
 export interface Line {
+  /** The same as long as the event is in the feed. */
   key: string;
   kind: "waiting" | ActivityEvent["kind"];
+  /** None for what waits: that has the mark of its state. */
+  sign?: Sign;
   /** "14:05"; "" when no one knows the time. */
   time: string;
-  who: string;
-  words: string;
-  what?: string;
+  title: string;
+  /** Who did it, or what the one that waits asks; "" when no one knows. */
+  by: string;
   code?: string;
-  /** The rest, for the tip. */
-  more?: string;
+  /** All of it as a sentence, since the line ends where its place does. */
+  tip: string;
   /** The live session that a click opens. */
   session?: string;
 }
@@ -56,21 +62,29 @@ export function activityOf(tree: AgentsTree | null, agent: string | undefined, m
     .flatMap((a) => a.threads)
     .filter((t) => own && isHeld(t) && (t.to === own.name || t.from.agent === own.name))
     .map((t): Line => {
-      const on = t.session && byId.has(t.session) ? t.session : own?.main;
+      const by = `waits for your release to ask ${t.to}: ${t.summary}`;
       return {
-        key: `held ${t.id}`, kind: "waiting", time: clockOf(t.last.at, now), who: t.from.agent, words: `waits for your release to ask ${t.to}:`, what: t.summary,
-        more: t.release, session: on,
+        key: `held ${t.id}`, kind: "waiting", time: clockOf(t.last.at, now), title: t.from.agent, by, tip: tipOf(`${t.from.agent} ${by}`, t.release),
+        session: t.session && byId.has(t.session) ? t.session : own?.main,
       };
     });
   const events = (agent === undefined ? tree?.activity.filter((e) => e.project === project) : own?.activity) ?? [];
   const days: Day[] = [];
-  for (const [i, e] of events.entries()) {
+  const keys = new Map<string, number>();
+  for (const e of events) {
     const name = dayName(e, now);
     if (days[days.length - 1]?.name !== name) days.push({ name, lines: [] });
-    days[days.length - 1].lines.push(lineOf(agent, e, i, byId));
+    const key = keyOf(e);
+    keys.set(key, (keys.get(key) ?? 0) + 1);
+    days[days.length - 1].lines.push({ key: `${key} ${keys.get(key)}`, kind: e.kind, time: e.at ? clockText(new Date(e.at)) : "", ...lineOf(agent, e, byId) });
   }
   return { waiting: [...questions, ...held], days };
 }
+
+/** What tells one event from the others; two that are alike in all of it are counted. */
+const keyOf = (e: ActivityEvent): string => [e.kind, e.at ?? e.day, e.session?.id, e.section ?? e.task ?? (e.thread && `${e.thread.id} ${e.thread.verb}`)].join(" ");
+
+const tipOf = (...lines: (string | false | undefined)[]): string => lines.filter(Boolean).join("\n");
 
 /** The feed narrowed to one kind. */
 export function narrowed(a: Activity, filter: Filter): Activity {
@@ -83,7 +97,11 @@ export function narrowed(a: Activity, filter: Filter): Activity {
 const notStarted = "start";
 
 /** What an agent asks: the words, then what they are about, as a text or as code. */
-export type Question = Pick<Line, "words" | "what" | "code">;
+export interface Question {
+  words: string;
+  what?: string;
+  code?: string;
+}
 
 /** What an agent asks, as it reported it: its question, the one in its last text, or the tool that it wants a yes for. */
 export function askedIn(s: Session, home: string): Question {
@@ -101,7 +119,12 @@ export function askedIn(s: Session, home: string): Question {
 }
 
 function questionOf(agent: string | undefined, s: Session, home: string, now: Date): Line {
-  return { key: `waits ${s.id}`, kind: "waiting", time: clockOf(shownOf(s)!.since, now), who: whoOf(agent, undefined, s), session: s.id, ...askedIn(s, home) };
+  const { words, what, code } = askedIn(s, home);
+  const said = [words, what].filter(Boolean).join(" ");
+  return {
+    key: `waits ${s.id}`, kind: "waiting", time: clockOf(shownOf(s)!.since, now), title: byOf(agent, undefined, s), by: words === "asks:" && what ? what : said, code,
+    tip: [whoOf(agent, undefined, s), said, code].filter(Boolean).join(" "), session: s.id,
+  };
 }
 
 /**
@@ -124,50 +147,55 @@ function nameOf(actor: ActivityActor | undefined, live: Session | undefined): st
   return actor?.name || (actor?.kind ? kindNames[actor.kind] : "a session");
 }
 
-function lineOf(agent: string | undefined, e: ActivityEvent, i: number, live: Map<string, Session>): Line {
+/** The same in a line, which has less room than its tip: an orchestrator by its name alone, and nobody where none is known. */
+function byOf(agent: string | undefined, actor: ActivityActor | undefined, live: Session | undefined): string {
+  if (!actor && !live) return "";
+  return (live?.kalfaRole ?? actor?.role) === "orchestrator" ? nameOf(actor, live) : whoOf(agent, actor, live);
+}
+
+/** What a line says of an event, beside when it was. */
+type Said = Pick<Line, "sign" | "title" | "by" | "tip" | "session">;
+
+function lineOf(agent: string | undefined, e: ActivityEvent, live: Map<string, Session>): Said {
   const session = e.session && live.get(e.session.id);
-  const line = { key: `${i} ${e.kind}`, kind: e.kind, time: e.at ? clockText(new Date(e.at)) : "", session: session?.id };
+  const own = { by: byOf(agent, e.session, session), session: session?.id };
+  const gone = !session && "Its session ended";
   switch (e.kind) {
     case "start":
-      return { ...line, ...startOf(agent, e, session, live) };
+      return { ...own, ...startOf(agent, e, session, live, gone) };
     case "section":
-      return { ...line, who: whoOf(agent, e.session, session), words: "closed the Section", what: e.section, more: e.task && `Task: ${e.task}` };
+      return { ...own, sign: "section", title: e.section ?? "", tip: tipOf(`${whoOf(agent, e.session, session)} closed the Section ${e.section}`, e.task && `Task: ${e.task}`, gone) };
     case "task":
-      return { ...line, who: whoOf(agent, e.session, session), words: "closed its Task:", what: e.task };
+      return { ...own, sign: "task", title: e.task ?? "", tip: tipOf(`${whoOf(agent, e.session, session)} closed its Task: ${e.task}`, gone) };
     case "thread":
-      return { ...line, ...moveOf(e.thread!) };
+      return { ...own, ...moveOf(agent, e.thread!, gone) };
   }
 }
 
-const startedAs: Record<AgentRole, string> = { main: "a main session", orchestrator: "an orchestrator", request: "a request session", worker: "a worker" };
+const roles: Record<AgentRole, string> = { main: "main session", orchestrator: "orchestrator", request: "request session", worker: "worker" };
+const oneOf = (what: string) => `${/^[aeiou]/.test(what) ? "an" : "a"} ${what}`;
 
 /** A start, by the session that started it; one started from a shell is the Operator's. */
-function startOf(agent: string | undefined, e: ActivityEvent, session: Session | undefined, live: Map<string, Session>): Pick<Line, "who" | "words" | "what"> {
+function startOf(agent: string | undefined, e: ActivityEvent, session: Session | undefined, live: Map<string, Session>, gone: string | false): Omit<Said, "session"> {
   const role = session?.kalfaRole ?? e.session?.role;
-  const what = nameOf(e.session, session);
+  const title = nameOf(e.session, session);
   const place = e.place ? ` in ${e.place}` : "";
-  if (role === "main") return { who: agent === undefined ? "a main session" : "main", words: `started${place}:`, what };
-  const words = `started ${role ? startedAs[role] : "a session"}${place}:`;
-  const by = e.by && live.get(e.by.id);
-  if (e.by && (by?.kind ?? e.by.kind) !== "shell") return { who: whoOf(agent, e.by, by), words, what };
-  return { who: role ? "kalfa" : "you", words, what };
+  if (role === "main") return { sign: "start", title, by: roles.main, tip: tipOf(`${agent === undefined ? "a main session" : "main"} started${place}: ${title}`, gone) };
+  const starter = e.by && live.get(e.by.id);
+  const ofAgent = e.by && (starter?.kind ?? e.by.kind) !== "shell";
+  const [who, by] = ofAgent ? [whoOf(agent, e.by, starter), byOf(agent, e.by, starter)] : role ? ["kalfa", "kalfa"] : ["you", "you"];
+  const what = role ? roles[role] : "session";
+  return { sign: role === "orchestrator" ? "lead" : "start", title, by: `${what}, started by ${by}`, tip: tipOf(`${who} started ${oneOf(what)}${place}: ${title}`, gone) };
 }
 
 /** What a move of a thread says; kalfa may have a verb that is not here. */
-const verbs: Record<string, (t: ThreadEvent) => string> = {
-  request: (t) => `asked ${t.to}:`,
-  take: (t) => `took the request of ${t.from}:`,
-  ask: (t) => `asked ${t.from} back:`,
-  reply: () => "replied:",
-  note: () => "wrote a note:",
-  answer: (t) => `answered ${t.from}:`,
-  release: () => "released the request:",
-  done: () => "closed the request:",
-  drop: () => "dropped the request:",
+const verbs: Record<string, string> = {
+  take: "took the request", ask: "asked back", reply: "replied", note: "wrote a note", answer: "answered", release: "released the request", done: "closed the request", drop: "dropped the request",
 };
 
-function moveOf(t: ThreadEvent): Pick<Line, "who" | "words" | "what" | "more"> {
-  return { who: t.by === "operator" ? "you" : t.by, words: verbs[t.verb]?.(t) ?? `${t.verb}:`, what: t.summary, more: `${t.from} → ${t.to}` };
+function moveOf(agent: string | undefined, t: ThreadEvent, gone: string | false): Omit<Said, "session"> {
+  const title = `${t.by === "operator" ? "you" : t.by} ${t.verb === "request" ? `asked ${t.to}` : (verbs[t.verb] ?? t.verb)}`;
+  return { sign: t.by === agent || t.by === "operator" ? "sent" : "got", title, by: t.summary, tip: tipOf(`${title}: ${t.summary}`, `${t.from} → ${t.to}`, gone) };
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
