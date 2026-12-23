@@ -23,6 +23,7 @@ rest works.
 make            # bin/booster, the dev instance: the page built and embedded, the GTK3 window
 make install    # ~/.local/bin/booster, the main instance: the daily booster, with its desktop entry (on macOS also an app)
 make check      # gofmt, go vet, the race tests and the page's tests (Vitest)
+make demo       # the window with stand-in agents at invented work, beside the daily booster; it all ends when the window closes
 ```
 
 One binary has every role. `booster` opens the window and starts the core

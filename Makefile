@@ -10,10 +10,14 @@ PREFIX ?= $(HOME)/.local
 # build is the dev instance, with its own core and folders (internal/instance).
 STAMP_MAIN := -ldflags '-X github.com/stevetosak/booster/internal/instance.stamped=main'
 
-.PHONY: build install page check test-page fmt vet test-go clean
+.PHONY: build demo install page check test-page fmt vet test-go clean
 
 build: page
 	go build -tags '$(TAGS),production' -trimpath -o $(BIN) .
+
+# The window with stand-in agents, for a look at it beside the daily booster.
+demo: build
+	node frontend/scripts/demo.mjs
 
 include packaging/$(shell uname -s).mk
 
