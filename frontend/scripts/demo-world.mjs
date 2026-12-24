@@ -1,4 +1,5 @@
-/** What the demonstration (demo.mjs) shows: invented Agents at invented work. Real names stay out, since the repository is public. */
+/** What the demonstration (demo.mjs) shows: invented Agents at invented work. Real names stay out, since the repository is public. The cards and the Plans are in demo-board.mjs. */
+import { closedTasksOf, closes, deferredOf, planOfTask, plansOf } from "./demo-board.mjs";
 
 const you = (text) => ({ kind: "you", text });
 const say = (text) => ({ kind: "say", text });
@@ -117,16 +118,6 @@ export function aboutOf({ name, state, asks, goal, prompts, said }) {
   return { task: first(typed || goal || name), status: asks || (state === "works" ? "It works on that now" : first(said.at(-1))) };
 }
 
-/** The cards on the Board; `result` is how a closed one ended. */
-export const notes = [
-  { project: "harbor", title: "The calendar for the winter", text: "Guests ask in October when the winter berths open. The page shows the months of this year only." },
-  { project: "harbor", title: "A sign at the gate", text: "The code of the gate changes on Mondays. Say it in the mail, or put it on the page?" },
-  { project: "ledger", title: "The bank's new file", text: "The bank sends CSV with another order of columns from January on." },
-  { project: "fieldnotes", title: "", text: "Photos lose their place when they come from the phone." },
-  { project: "harbor", title: "Prices with the tax", text: "The price on the berth's page is without the tax.", result: "Guests see the price that they pay." },
-  { project: "tally", title: "The week starts on Monday", text: "", result: "It does, in every view." },
-];
-
 /** The files of every Project's repository. */
 export const filesOf = (project) => ({
   ".gitignore": "node_modules\n",
@@ -215,7 +206,7 @@ export function taskOf(session, hostOf) {
   const name = (branch ?? title.toLowerCase()).replace(/[/ ]/g, "-");
   return {
     id: name, goal: title, doneWhen: "it works, and a test shows it", next: "The second part", record: `/none/${name}.md`,
-    status: "open", started: today(), startedAt: ago(minutes), updated: ago(3), sectionTitles: sections, sectionTimes: agesOf(session).map(ago),
+    status: "open", started: today(), startedAt: ago(minutes), updated: ago(3), sectionTitles: sections, sectionTimes: agesOf(session).map(ago), ...(planOfTask[name] && { plan: planOfTask[name] }),
     ...(branch ? { branch } : { session: hostOf(id) }), ...(parent && { starter: hostOf(parent) }), ...(thread && { thread }),
     ...(closed && closedFor(24)),
   };
@@ -230,7 +221,7 @@ const requestOf = ({ minutes, by, taker, ...request }, hostOf) => ({
 export function kalfaAnswers(idOf) {
   const hostOf = (session) => ({ host: "booster", id: idOf(session) });
   const key = (name) => `github.com/acme/${name}`;
-  const tasksOf = (project) => sessions.filter((s) => s.agent === project && (s.role === "worker" || s.role === "orchestrator")).map((s) => taskOf(s, hostOf));
+  const tasksOf = (project) => sessions.filter((s) => s.agent === project && (s.role === "worker" || s.role === "orchestrator")).map((s) => taskOf(s, hostOf)).concat(closedTasksOf(project));
   return {
     "agents-list": { schema: 1, problems: [], agents: agents.map((name) => ({ name, store: key(name), repositories: [key(name)], systems: [] })) },
     "agents-request-list": {
@@ -245,11 +236,9 @@ export function kalfaAnswers(idOf) {
     "defer-list": { schema: 1, items: [], problems: [] },
     "planner-note-list": { schema: 1, machine: "desk", notes: [], topics: [] },
     "planner-plan-list": { schema: 1, plans: [], problems: [] },
-    "harbor/planner-plan-list": {
-      schema: 1,
-      problems: [],
-      plans: [{ path: "docs/plan.md", title: "The harbor, version 2", status: "active", progress: { done: 9, total: 14 }, next: { label: "Reminders for guests", line: 4 } }],
-    },
+    ...Object.fromEntries(Object.entries(plansOf).map(([p, plans]) => [`${p}/planner-plan-list`, { schema: 1, plans, problems: [] }])),
+    ...Object.fromEntries(Object.entries(deferredOf).map(([p, items]) => [`${p}/defer-list---layer`, { schema: 1, items, problems: [] }])),
+    ...Object.fromEntries(Object.entries(closes).map(([p, close]) => [`${p}/planner-task-show`, { schema: 1, task: { close } }])),
     "planner-task-list": { schema: 1, tasks: [] },
     ...Object.fromEntries(projects.map((p) => [`${p}/planner-task-list`, { schema: 1, tasks: tasksOf(p) }])),
   };
