@@ -160,10 +160,11 @@
 .atree .empty-state .btn { align-self: flex-start; }
 
 /* The card at a row, or at a box of the map: the window says what the work is for, then where it stands. So it is black as the
-   island is, with a thin light round it in the colour of the state. New words come up where the old ones stood. */
+   island is, with a thin light round it in the colour of the state, and a line of that light goes to its row (cardPlace.ts). It
+   is small, since it opens over what the Operator reads. New words come up where the old ones stood. */
 .tree-card {
   --state: color-mix(in oklab, var(--color-ink) 34%, var(--black-island)); --says: var(--color-ink-2); --glow: transparent;
-  position: fixed; z-index: var(--z-dropdown); width: 316px; padding: 14px 17px 14px 16px; border-radius: var(--radius-pop); background: var(--black-island); color: var(--color-ink);
+  position: fixed; z-index: var(--z-dropdown); width: 236px; padding: 9px 13px 10px 12px; border-radius: 12px; background: var(--black-island); color: var(--color-ink);
   box-shadow: 0 0 0 1px color-mix(in oklab, var(--state) 62%, var(--black-island)), 0 16px 44px rgb(0 0 0 / 0.5), 0 0 30px -4px color-mix(in oklab, var(--glow) 38%, transparent);
   text-wrap: pretty; pointer-events: none;
 }
@@ -171,11 +172,18 @@
 .tree-card:is(.working, .background) { --state: var(--color-working); }
 .tree-card.finished { --state: var(--color-ok); }
 .tree-card:is(.waiting, .working, .background, .finished) { --glow: var(--state); --says: color-mix(in oklab, var(--state) 70%, white); }
+.tree-card::before { content: ""; position: absolute; background: color-mix(in oklab, var(--state) 80%, transparent); }
+.tree-card:is([data-side="right"], [data-side="left"])::before { top: calc(var(--line) - 0.75px); width: 13px; height: 1.5px; }
+.tree-card:is([data-side="below"], [data-side="above"])::before { left: calc(var(--line) - 0.75px); width: 1.5px; height: 13px; }
+.tree-card[data-side="right"]::before { right: 100%; }
+.tree-card[data-side="left"]::before { left: 100%; }
+.tree-card[data-side="below"]::before { bottom: 100%; }
+.tree-card[data-side="above"]::before { top: 100%; }
 .tree-card p { margin: 0; overflow-wrap: anywhere; }
-.tree-card > p { font-size: 14px; line-height: 1.42; font-weight: 600; }
-.tree-card > div { display: grid; grid-template-columns: 8px minmax(0, 1fr); gap: 10px; margin-top: 10px; color: var(--says); font-size: 13px; line-height: 1.45; }
-.tree-card > div > .state { margin-top: 5.5px; animation: none; }
-.tree-card > div > .gdone { margin: 4.5px 0 0 -1px; color: var(--state); }
+.tree-card > p { font-size: 12.5px; line-height: 1.36; font-weight: 600; }
+.tree-card > div { display: grid; grid-template-columns: 8px minmax(0, 1fr); gap: 8px; margin-top: 5px; color: var(--says); font-size: var(--text-xs); line-height: 1.4; }
+.tree-card > div > .state { margin-top: 4.5px; animation: none; }
+.tree-card > div > .gdone { margin: 3.5px 0 0 -1px; color: var(--state); }
 .tree-card > div > p { will-change: opacity; transition: opacity var(--dur-micro) var(--ease-out); }
 .tree-card.comes > div > p { opacity: 0.55; }
 .tree-card i { color: var(--color-muted); font-style: normal; white-space: nowrap; }

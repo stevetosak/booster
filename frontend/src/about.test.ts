@@ -114,5 +114,5 @@ test.each([
   ["Take a map, e.g. the one of the harbor", "Take a map, e.g. the one of the harbor"],
   ["- Read 2.5 pages\nof it", "Read 2.5 pages of it"],
   ["", ""],
-  [`${"harbor ".repeat(30)}`, `${"harbor ".repeat(19)}harbor…`],
+  [`${"harbor ".repeat(30)}`, `${"harbor ".repeat(11)}harbor…`],
 ])("the first sentence of %j is %j", (text, want) => expect(firstOf(text)).toBe(want));

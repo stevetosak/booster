@@ -169,7 +169,7 @@ Esc the old one, and an empty one gives it back to booster), and a right click o
 when the agent works or waits, or a prompt waits in it) and New session in the
 same checkout. "asks" at a row's end is an agent that waits for you, and "prompt
 waits" says that a prompt is held back by text the Operator has not sent there, or
-by an open menu. A card beside a row says, on hover and on focus, what the work of
+by an open menu. A small card beside a row says, on hover and on focus, what the work of
 the session is for and where it stands ([below](#what-a-session-is-about)).
 Ctrl+Shift+1 gives the tree the keys (Up, Down, Home and End move, Left and
 Right fold and open a group, Right again goes to the buttons at its end, Enter opens,
@@ -1031,7 +1031,7 @@ program's `title`.
 
 ### What a session is about
 
-The card on a session, in the Agents tree and on the map, has two sentences: what
+The card on a session, in the Agents tree and on the map, has two short sentences: what
 its work is for, and where that stands, in the colour of its state and with how
 long it has been so. Claude Code's `haiku` writes them, in a run with no tool, when
 a turn ends, when the agent asks something, and once in the first turn, a minute

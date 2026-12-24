@@ -456,8 +456,8 @@ closed its Task dims until its session closes; then it stays as a finished one
 Claude Code gives them only to its status line command, so booster puts a tap in
 front of the Operator's own command, whose line shows as before.
 
-What a row leaves out is on the **card** beside the side bar, on hover and on
-focus: what the work is for, in one sentence, and below it
+What a row leaves out is on its **card**, on hover and on focus: what the work is
+for, in one short sentence, and below it
 [where that stands](#what-a-session-is-about) in another, with the mark and in the
 colour of the state. The card is black with a thin light round it, as the open
 island is, since here too the window speaks for itself. It has nothing else. The
@@ -472,6 +472,18 @@ other forms were tried beside it over the window: where the work stands as the
 headline, with the task small below it, which answers before it says what it is
 about; and the way so far, with what is done, where it stands and what comes next,
 which is more than a glance takes.
+
+The card opens over what the Operator reads, so it is small: 236 px wide, with two
+to four short lines. It stands beside its row and level with it, and a short line in
+the colour of the state goes from the one to the other. So it hides no row, and the
+pointer can go down the tree while the card answers for each. On the map it looks
+like one more branch, and opens under the box where the sessions that this one
+started, or the window's edge, take that side. The Operator chose the place and the
+size from pictures over the window, after a first build that was a third wider, with
+longer sentences, and too large for them. Under its row, and as wide as it, the card
+was nearest to the pointer, but it hid the next three or four rows. In the island's
+place it hid nothing, but it was far from the pointer, and the island is in use
+while an agent asks something.
 
 **Lines** hold each group together. They run from the Agent's mark down to each
 session that the main one started, and an orchestrator, a thread and Yours branch
@@ -671,7 +683,9 @@ what the agent asks at this moment, and the recap that Claude Code writes of a
 conversation that is left alone. It also gets the sentence on the task that the card
 has, and gives that back word for word while it fits, since a card that words the
 same work in a new way each time is hard to know again. The second sentence begins
-with what the Operator has to do, where there is such a thing.
+with what the Operator has to do, where there is such a thing. The first may have
+eight words and the second ten, so that each fits in two lines of the card. With the
+same limit in characters the model at times said "the owner" to the Operator.
 
 What is older than the agent's last words misleads the model: it took the Next of a
 Task for what was left to do, also after the agent had said that it was done, and a
@@ -693,9 +707,10 @@ session.
 
 The sentences were judged on the 17 live sessions, against the last words of each
 agent. Fifteen said where the work stood; one told the Operator to try what a worker
-was still building, and one left out a decision that was theirs. In a second run all
-17 kept the sentence on the task. A run took 4 seconds and 3,100 tokens. On a mean day
-116 turns end, so the runs take some 0.04 % of what the sessions use.
+was still building, and one left out a decision that was theirs. In two more runs
+the sentence on the task stayed the same 33 times out of 34. A run took 4 seconds
+and 3,100 tokens. On a mean day 116 turns end, so the runs take some 0.04 % of what
+the sessions use.
 
 Rejected as the only source: Claude Code's recap, which 13 of 19 sessions had and
 which comes minutes after a turn and never while an agent works; a field that the

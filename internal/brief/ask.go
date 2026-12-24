@@ -166,8 +166,9 @@ type sentences struct {
 }
 
 // maxSentence is how many characters a sentence may have. The run is asked for
-// 90; the box has room for some more, and a longer one is cut there.
-const maxSentence = 160
+// ten words, which are some 60; the box has room for some more, and a longer one
+// is cut there.
+const maxSentence = 100
 
 // sentencesIn takes the sentences from an answer; ok is false when it does not
 // say where the work stands. A small model sometimes writes something round the

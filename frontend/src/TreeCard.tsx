@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { aboutOf } from "./about";
+import { cardPlace, type Side } from "./cardPlace";
 import { useNow } from "./clock";
 import type { Core, Session } from "./core";
 import { FinishedMark } from "./FinishedMark";
@@ -10,16 +11,11 @@ import type { CardOf } from "./treeCards";
 interface Props {
   id: string;
   of: CardOf;
-  /** The row that it stands beside, or a box of the map; below that one with data-beside="below". */
+  /** The row that it stands beside, or a box of the map, which says in data-sides where it may stand. */
   at: HTMLElement;
   core: Core;
   home: string;
 }
-
-/** The room between the card and the side bar, and the window's edges, in px. */
-const gap = 8;
-/** How much higher than its row it begins, so that its first line stands beside the row's, in px. */
-const rise = 6;
 
 /**
  * The card at a row of the Agents tree or at a box of the map: what the work is
@@ -32,18 +28,16 @@ export function TreeCard({ id, of, at, core, home }: Props) {
   const { task, status, state, age } = aboutOf(of, home, now);
   const comes = useNewWords(core, of.row?.finished ? undefined : of.row?.session);
 
-  // Beside the view's box, on the side with room; as high as its row, and whole on the screen.
+  // At each render, since the row can move and the words can change.
   useLayoutEffect(() => {
     const el = card.current;
     if (!el) return;
-    const row = at.getBoundingClientRect();
-    const box = at.closest(".slot-box")?.getBoundingClientRect() ?? row;
-    const [width, height] = [el.offsetWidth, el.offsetHeight];
-    const [roomRight, roomBelow] = [window.innerWidth - gap - width, window.innerHeight - gap - height];
-    const isBelow = at.dataset.beside === "below";
-    const [right, below] = [box.right + gap, row.bottom + gap];
-    el.style.left = `${isBelow ? Math.min(row.left, roomRight) : right <= roomRight ? right : Math.max(gap, box.left - gap - width)}px`;
-    el.style.top = `${isBelow ? (below <= roomBelow ? below : Math.max(gap, row.top - gap - height)) : Math.max(gap, Math.min(row.top - rise, roomBelow))}px`;
+    const sides = (at.dataset.sides ?? "right left").split(" ") as Side[];
+    const place = cardPlace(at.getBoundingClientRect(), { width: el.offsetWidth, height: el.offsetHeight }, { width: window.innerWidth, height: window.innerHeight }, sides);
+    el.dataset.side = place.side;
+    el.style.left = `${place.left}px`;
+    el.style.top = `${place.top}px`;
+    el.style.setProperty("--line", `${place.line}px`);
   });
 
   return (

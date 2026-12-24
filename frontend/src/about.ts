@@ -123,8 +123,8 @@ export function firstOf(text = ""): string {
   return cut((/^.+?[.!?](?=\s+[^\s\p{Ll}])/u.exec(line)?.[0] ?? line).replace(/\.$/, ""));
 }
 
-/** How many characters of a sentence the box has room for. */
-const room = 140;
+/** How many characters of a sentence the box has room for: three lines. */
+const room = 90;
 
 /** As many words as there is room for. */
 const cut = (text: string) => (text.length <= room ? text : `${text.slice(0, room).replace(/\W+\w*$/, "")}…`);
