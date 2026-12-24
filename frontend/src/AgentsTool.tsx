@@ -611,8 +611,8 @@ export function AgentsTool(p: AgentsToolProps) {
           </p>
         )}
         <svg ref={lights} className="tree-lights" aria-hidden="true" />
-        {/* It stands over the well, whose colours it has, so it is no part of the glass. */}
-        {shown && createPortal(<TreeCard id={cardId} of={shown} at={card.at!.row} core={p.core} tree={tree} live={live} results={results} home={p.home} />, document.getElementById("root")!)}
+        {/* It stands over the well, and is black in every theme, so it is no part of the glass. */}
+        {shown && createPortal(<TreeCard id={cardId} of={shown} at={card.at!.row} core={p.core} home={p.home} />, document.getElementById("root")!)}
       </div>
     </ViewFrame>
   );

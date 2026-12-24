@@ -4,9 +4,9 @@
 // short run of a small model (package headless) writes them: from what kalfa
 // says of the work, and from the end of the agent's conversation.
 //
-// A run starts when a turn ends, and when the agent asks the Operator in the
-// middle of one. A long turn has neither, so there the words get old, and a look
-// at them (Briefer.Look) brings new ones.
+// A run starts when a turn ends, when the agent asks the Operator in the middle
+// of one, and once in the first turn, which can be the whole work. Else the words
+// get old in a long turn, and a look at them (Briefer.Look) brings new ones.
 //
 // What a run reads is the Operator's private text, and what it writes comes from
 // that, so neither goes to the log, to an error or to a run's arguments.
@@ -30,6 +30,9 @@ const (
 	// lookAgain is how old the words on an agent that works may get before a look
 	// at them brings new ones.
 	lookAgain = 2 * time.Minute
+	// first is how long after its first prompt a session gets its first words: by
+	// then kalfa has its Task and the agent has read what its work is.
+	first = time.Minute
 	// timeout ends a run that hangs; one takes some 4 s.
 	timeout = 45 * time.Second
 )
@@ -55,9 +58,10 @@ type Options struct {
 	Env []string
 	// Dir is an empty folder of the core's, where the runs stand.
 	Dir string
-	// Timeout ends a run that hangs; 0 for the default.
-	Timeout time.Duration
-	Now     func() time.Time // the clock; time.Now when nil
+	// Timeout ends a run that hangs, and First is the time from a session's first
+	// prompt to its first words; 0 for the defaults.
+	Timeout, First time.Duration
+	Now            func() time.Time // the clock; time.Now when nil
 }
 
 // Briefer writes the briefs while Run runs, with one run of the model at a time.
@@ -67,6 +71,7 @@ type Briefer struct {
 
 	mu   sync.Mutex
 	line []session.Info // those that wait for a run, as they were then; the next one first
+	runs string         // the session whose run goes on; "" for none
 	// began is when the last run of a session began, also of one that failed.
 	began map[string]time.Time
 	// last is the text with which an agent ended its last turn: the transcript can
@@ -89,6 +94,9 @@ func New(opts Options) *Briefer {
 	}
 	if opts.Timeout == 0 {
 		opts.Timeout = timeout
+	}
+	if opts.First == 0 {
+		opts.First = first
 	}
 	if opts.Now == nil {
 		opts.Now = time.Now
@@ -119,6 +127,10 @@ func (b *Briefer) Heard(id string, r agentstate.Report) {
 		b.mu.Lock()
 		delete(b.last, id)
 		b.mu.Unlock()
+	case agentstate.Prompted:
+		if s, ok := b.live(id); ok && s.Brief == nil {
+			time.AfterFunc(b.opts.First, func() { b.first(id) })
+		}
 	case agentstate.Finished, agentstate.Asked:
 		s, ok := b.live(id)
 		if !ok {
@@ -134,23 +146,40 @@ func (b *Briefer) Heard(id string, r agentstate.Report) {
 	}
 }
 
-// Look says that the Operator rests on a session's row. When its words are old,
-// new ones come, before those of the sessions that nobody looks at.
-func (b *Briefer) Look(id string) {
+// first gives a session its first words, unless a run began for it already.
+func (b *Briefer) first(id string) {
 	s, ok := b.live(id)
-	if !ok || s.Status == nil {
+	if !ok || s.Brief != nil {
 		return
 	}
 	b.mu.Lock()
-	old := b.isOld(s)
-	if old {
-		b.put(s, true)
-	}
-	b.mu.Unlock()
-	if old {
+	defer b.mu.Unlock()
+	if b.began[id].IsZero() {
+		b.put(s, false)
 		b.woken()
 	}
 }
+
+// Look says that the Operator rests on a session's row, and tells whether new
+// words come. They do when those that stand there are old, before the words of
+// the sessions that nobody looks at.
+func (b *Briefer) Look(id string) (come bool) {
+	s, ok := b.live(id)
+	if !ok || s.Status == nil || !b.mayRun() {
+		return false
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	waits := slices.ContainsFunc(b.line, func(w session.Info) bool { return w.ID == id })
+	if !waits && !b.isOld(s) {
+		return b.runs == id
+	}
+	b.put(s, true)
+	b.woken()
+	return true
+}
+
+func (b *Briefer) mayRun() bool { return b.opts.On() && !b.opts.Limits().NearlyUsed() }
 
 // isOld says that the agent went on since the last run; the lock is held.
 func (b *Briefer) isOld(s session.Info) bool {
@@ -207,10 +236,10 @@ func (b *Briefer) Run(ctx context.Context) {
 // next is the session for which a run starts now; ok is false for none. While no
 // run may start those in the line wait.
 func (b *Briefer) next() (s session.Info, ok bool) {
-	sessions, on := b.opts.Sessions(), b.opts.On()
-	mayRun := on && !b.opts.Limits().NearlyUsed()
+	sessions, on, mayRun := b.opts.Sessions(), b.opts.On(), b.mayRun()
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	b.runs = ""
 	if !on {
 		b.line, b.all = nil, true // those with none get one once it is on again
 		b.takeAway(sessions)
@@ -232,7 +261,7 @@ func (b *Briefer) next() (s session.Info, ok bool) {
 	if i := slices.IndexFunc(sessions, func(l session.Info) bool { return l.ID == s.ID }); i >= 0 {
 		s = sessions[i] // it went on while it waited
 	}
-	b.began[s.ID] = b.opts.Now()
+	b.began[s.ID], b.runs = b.opts.Now(), s.ID
 	return s, true
 }
 

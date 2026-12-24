@@ -15,9 +15,10 @@ import (
 	"github.com/stevetosak/booster/internal/transcript"
 )
 
-// model is the smallest one, and it does this well: of the sentences that it
-// wrote on 17 sessions of the Operator's, 16 said where the work really stood,
-// and one left something out.
+// model is the smallest one, and it does this well: on 17 sessions of the
+// Operator's it wrote both sentences each time. Nine on the state were held
+// against the end of what the agent had said, and were right, though one left out
+// that two checks were still open.
 var model = headless.Choice{Model: "haiku", Effort: "low"}
 
 // instruction is the run's whole system prompt.

@@ -37,6 +37,8 @@ export interface SessionInfo {
   name?: string;
   /** What the core calls it by the work that it does now. */
   workName?: string;
+  /** What it is about; none while the core has no words for it. Read it through aboutOf (about.ts). */
+  brief?: Brief;
   /** What the program calls itself. */
   title: string;
   size: Size;
@@ -65,6 +67,13 @@ export interface SessionInfo {
   restart?: RestartHold;
   /** Its agent's program ended and it keeps its place; why says why it did not start again. None while the program runs. */
   stopped?: { at: string; why?: string };
+}
+
+/** What the work of a session is for and where it stands, each a sentence that a small model wrote at a moment. */
+export interface Brief {
+  task?: string;
+  status?: string;
+  at: string;
 }
 
 /** What a restart of a session waits for. */
@@ -727,6 +736,8 @@ export interface PastSession {
   task?: { id: string; goal: string; status: "open" | "closed" };
   /** The request thread that a request session worked on. */
   thread?: { id: string; summary: string; from: string; to: string; status: string };
+  /** The last that was said of what it is about. */
+  brief?: Brief;
   /** How its Task answered its Done when, and the proof or why not, where that is known. */
   verdict?: Verdict;
   result?: string;
@@ -1497,12 +1508,17 @@ export class Core {
     return `${this.socketURL(`/api/projects/${encodeURIComponent(project)}/ask`)}&${new URLSearchParams({ dir })}`;
   }
 
-  /** Types the first prompt that waits in a session now; the Operator's unsent text stays in the input. */
   /** Says that what a session's agent asks in its last text needs no answer. */
   dropQuestion(id: string): Promise<void> {
     return this.call("DELETE", `/api/sessions/${id}/question`);
   }
 
+  /** Says that the Operator looks at what a session is about; whether new words come, since those there are old. */
+  async look(id: string): Promise<boolean> {
+    return (await this.call<{ come: boolean }>("POST", `/api/sessions/${id}/brief`)).come;
+  }
+
+  /** Types the first prompt that waits in a session now; the Operator's unsent text stays in the input. */
   deliverNow(id: string): Promise<void> {
     return this.call("POST", `/api/sessions/${id}/deliver`);
   }
@@ -1656,11 +1672,6 @@ export class Core {
 
   pastSession(id: string, signal?: AbortSignal): Promise<PastDetail> {
     return this.call("GET", `/api/past/${id}`, undefined, signal);
-  }
-
-  /** A checkout's changes, read once. */
-  changesOf(project: string, dir: string, signal?: AbortSignal): Promise<Changes> {
-    return this.call("GET", `/api/projects/${encodeURIComponent(project)}/changes?${new URLSearchParams({ dir })}`, undefined, signal);
   }
 
   attachURL(id: string): string {

@@ -1,8 +1,8 @@
 /** The Agents tree, worked out from the core's answer and the feed: what each group, row and card says. No DOM, no React. */
 
-import { lastSection, plural } from "./overview";
-import type { AgentsTree, Changes, FinishedSession, PastSession, Project, Session, Subagent, ToolNow, TreeAgent, TreeNode, TreeRepository, TreeTask, TreeThread } from "./core";
-import { baseName, questionIn, sessionState, shortDir, shownOf, stateCounts, tabTitle } from "./model";
+import { plural } from "./overview";
+import type { AgentsTree, FinishedSession, PastSession, Project, Session, ToolNow, TreeAgent, TreeNode, TreeRepository, TreeThread } from "./core";
+import { baseName, questionIn, sessionState, shortDir, shownOf, stateCounts } from "./model";
 
 /** One session, as a station on its Agent's line. */
 export interface TreeRow {
@@ -220,42 +220,6 @@ export function noMain(agent: TreeAgent, { offered, starts }: { offered: boolean
 /** The thread waits for the Operator's release. */
 export const isHeld = (t: TreeThread) => t.waits === "operator";
 
-/** Who started a session or got its result, and what names that one: its title, or the thread it works on. */
-export interface Starter {
-  who: string;
-  what?: string;
-}
-
-/** Who started a session, as its card says it; live has the shells too. */
-export function starterOf(row: TreeRow, tree: AgentsTree, live: readonly Session[]): Starter {
-  const { session, node } = row;
-  const threads = tree.agents.flatMap((a) => a.threads);
-  if (node.role === "main" && !session.startedBy) return { who: "booster", what: "it keeps the main session of an Agent you opened" };
-  if (node.role === "request") {
-    const t = threads.find((t) => t.session === session.id || t.id === node.thread);
-    if (t) return { who: `the thread from ${t.from.agent} to ${t.to}`, what: t.summary };
-  }
-  if (!session.startedBy) return { who: node.role === "worker" || node.role === "orchestrator" ? "kalfa" : "you" };
-  const starter = live.find((s) => s.id === session.startedBy);
-  if (!starter) return { who: "a session that ended" };
-  return starter.kind === "shell" ? { who: "you", what: "from a shell" } : nameIn(tree, starter);
-}
-
-/** Who got the result of a finished session, as its card says it; null while its Agent has no session for it. */
-export function receiverOf(f: FinishedSession, tree: AgentsTree, live: readonly Session[]): Starter | null {
-  const receiver = live.find((s) => s.id === f.for);
-  return receiver ? nameIn(tree, receiver) : null;
-}
-
-/** An agent's live session by what it is in the tree. */
-function nameIn(tree: AgentsTree, s: Session): Starter {
-  const thread = tree.agents.flatMap((a) => a.threads).find((t) => t.session === s.id);
-  if (thread && s.kalfaRole === "request") return { who: `${thread.to}'s request session`, what: thread.summary };
-  if (s.kalfaRole === "main") return { who: `${s.kalfaAgent}'s main session`, what: tabTitle(s) };
-  if (s.kalfaRole === "orchestrator") return { who: `${s.kalfaAgent}'s orchestrator`, what: tabTitle(s) };
-  return { who: "the session", what: tabTitle(s) };
-}
-
 /** What a session does now: words, then what they are about, as code or as text, and since when. */
 export interface Now {
   words: string;
@@ -301,62 +265,12 @@ export function toolText(t: ToolNow, dir: string, home: string): { words: string
   return { words: t.name, code: t.detail.startsWith(`${dir}/`) ? t.detail.slice(dir.length + 1) : shortDir(t.detail, home) };
 }
 
-/** A context's size, as "104k tokens". */
-export function tokensText(tokens: number): string {
-  if (tokens < 1000) return `${tokens} tokens`;
-  if (tokens < 999_500) return `${Math.round(tokens / 1000)}k tokens`;
-  return `${(tokens / 1_000_000).toFixed(1)}M tokens`;
-}
-
-/** What a checkout changed, as "4 files +133 -12", and since what. */
-export function changesText(c: Changes): { text: string; since: string } {
-  if (c.error) return { text: "cannot be read", since: "" };
-  if (c.files.length === 0) return { text: "none", since: "" };
-  const sum = (key: "added" | "removed") => c.files.reduce((n, f) => n + f[key], 0);
-  return { text: `${plural(c.files.length, "file", "files")} +${sum("added")} -${sum("removed")}`, since: c.since ? `since ${c.since}` : "not committed" };
-}
-
-/** A subagent's line in the card. */
-export interface SubagentLine {
-  id: string;
-  running: boolean;
-  type: string;
-  task: string;
-  /** How long it runs, or how long ago it ended. */
-  age: string;
-}
-
-/** How many ended subagents the card names. */
-const endedShown = 3;
-
-/** The running subagents, then the last ones that ended, the newest first, and how many more ended. */
-export function subagentLines(all: readonly Subagent[] | undefined, now: Date): { lines: SubagentLine[]; more: number } {
-  const line = (s: Subagent): SubagentLine => ({
-    id: s.id, running: !s.ended, type: s.type ?? "subagent", task: s.task ?? "", age: s.ended ? endedAge(s.ended, now) : s.started ? ageOf(s.started, now) : "",
-  });
-  const running = (all ?? []).filter((s) => !s.ended);
-  const ended = (all ?? []).filter((s) => s.ended).sort((a, b) => Date.parse(b.ended!) - Date.parse(a.ended!));
-  return { lines: [...running, ...ended.slice(0, endedShown)].map(line), more: Math.max(0, ended.length - endedShown) };
-}
-
-function endedAge(iso: string, now: Date): string {
-  const age = ageOf(iso, now);
-  return age === "now" ? "just ended" : `ended ${age} ago`;
-}
-
-/** A Task in the card: its goal, and its last Section or that it is closed. */
-export function taskText(t: TreeTask): { goal: string; note: string } {
-  const section = lastSection(t);
-  return { goal: t.goal, note: [t.status === "closed" ? "closed" : "", section ? `last Section: ${section}` : ""].filter(Boolean).join("; ") };
-}
-
-/** A thread in its card: its status, and what happened last with whose move it is. */
-export function threadText(t: TreeThread, now: Date): { status: string; last: string } {
-  const hop = t.hops > 1 ? `, hop ${t.hops}` : "";
-  if (isHeld(t)) return { status: `waits for you${hop}`, last: t.release ?? "" };
+/** What happened last on a thread and whose move it is, or that it waits for the Operator's release. */
+export function threadText(t: TreeThread, now: Date): string {
+  if (isHeld(t)) return ["waits for your release", t.release].filter(Boolean).join(": ");
   const mover = t.status === "question" || t.status === "answered" ? t.from.agent : t.to;
   const age = ageOf(t.last.at, now);
-  return { status: `${t.status}${hop}`, last: `${lastMove(t)}${age && age !== "now" ? ` ${age} ago` : ""}; ${mover}'s move` };
+  return `${lastMove(t)}${age && age !== "now" ? ` ${age} ago` : ""}; ${mover}'s move`;
 }
 
 const moves: Record<string, string> = {

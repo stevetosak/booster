@@ -132,7 +132,7 @@ async function show() {
   home();
   repositories();
   answersOfKalfa(() => "");
-  core = start(["core"], "core.log");
+  core = start(["core", "-brief-sessions"], "core.log"); // its small model is a stand-in too
   for (let i = 0; !existsSync(coreFile); i++) {
     if (i > 100) throw new Error(`the core did not start:\n${readFileSync(at("core.log"), "utf8")}`);
     await wait(100);

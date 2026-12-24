@@ -300,6 +300,23 @@ func TestTheFirstOnes(t *testing.T) {
 	}
 }
 
+// TestInTheFirstTurn: the first words come while it still goes on, once.
+func TestInTheFirstTurn(t *testing.T) {
+	w := newWorld(t)
+	w.opts.First = time.Millisecond
+	w.run()
+	w.change(func() {
+		w.sessions = []session.Info{agent("new", agentstate.Working), with(agent("known", agentstate.Working), known)}
+		w.ends["new"], w.ends["known"] = turns("draw the harbor"), turns("draw the harbor")
+	})
+	for _, id := range []string{"new", "known", "gone", "new"} {
+		w.Heard(id, agentstate.Report{Event: agentstate.Prompted})
+	}
+	w.until("its first words", func() bool { return w.brief("new").Task != "" })
+	w.Heard("new", agentstate.Report{Event: agentstate.Prompted})
+	w.stays(1)
+}
+
 // TestLook: words that are old for what the agent did since are written again,
 // and others are not.
 func TestLook(t *testing.T) {
@@ -320,8 +337,9 @@ func TestLook(t *testing.T) {
 			w.ends["s"] = turns("draw the harbor")
 			w.now = noon.Add(c.at)
 			w.run()
-			w.Look("s")
-			w.Look("gone")
+			if come := w.Look("s"); come != c.want || w.Look("gone") {
+				t.Errorf("it says that new words come: %v", come)
+			}
 			if !c.want {
 				w.stays(0)
 				return
@@ -382,7 +400,11 @@ func TestTheLine(t *testing.T) {
 		w.Heard(id, agentstate.Report{Event: agentstate.Finished})
 	}
 	w.change(func() { w.sessions[3] = in(w.sessions[3], agentstate.Working, noon.Add(time.Second)) })
-	w.Look("d")
+	for id, want := range map[string]bool{"a": true, "d": true, "gone": false} { // its run goes on; it waits; there is none
+		if got := w.Look(id); got != want {
+			t.Errorf("new words come for %s: %v", id, got)
+		}
+	}
 	w.stays(1)
 	w.says(good)
 	w.until("four runs", func() bool { return len(w.runs()) == 4 })
@@ -423,6 +445,9 @@ func TestTheSwitch(t *testing.T) {
 	w.stays(0)
 	w.change(func() { w.off, w.limits = false, &agentwork.Limits{SevenDay: &agentwork.Window{Percent: 96}} })
 	w.Changed()
+	if w.Look("map") {
+		t.Error("near the limit it says that new words come")
+	}
 	w.stays(0)
 	w.change(func() { w.limits = nil })
 	w.Changed()

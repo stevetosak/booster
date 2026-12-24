@@ -219,7 +219,7 @@ function OpenMap(p: MapViewProps & { onFolded(): void }) {
       </div>
       <div className="map-sky" />
       <Letters />
-      {shown && createPortal(<TreeCard id={cardId} of={shown} at={card.at!.row} core={p.core} tree={p.tree!} live={live} results={p.results} home={home} />, document.getElementById("root")!)}
+      {shown && createPortal(<TreeCard id={cardId} of={shown} at={card.at!.row} core={p.core} home={home} />, document.getElementById("root")!)}
     </section>
   );
 }

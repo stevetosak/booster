@@ -107,6 +107,11 @@ type Config struct {
 	Briefs *brief.Briefer
 }
 
+// looked is the answer to a look at what a session is about.
+type looked struct {
+	Come bool `json:"come"` // new words are on their way, since those there are old
+}
+
 // Server serves the API on both listeners.
 type Server struct {
 	backend  session.Backend
@@ -273,10 +278,7 @@ func (s *Server) routes() http.Handler {
 	}))
 	// The Operator rests on its row, where it says what it is about.
 	mux.HandleFunc("POST /api/sessions/{id}/brief", s.operatorOnly(func(w http.ResponseWriter, r *http.Request) {
-		if s.briefs != nil {
-			s.briefs.Look(r.PathValue("id"))
-		}
-		s.reply(w, nil, nil)
+		s.reply(w, nil, looked{Come: s.briefs != nil && s.briefs.Look(r.PathValue("id"))})
 	}))
 	mux.HandleFunc("POST /api/sessions/{id}/agent", s.handleReport)
 	mux.HandleFunc("POST /api/sessions/{id}/draft", s.handleDraft)
