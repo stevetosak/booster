@@ -92,11 +92,11 @@ await run(async () => {
   install("2.0.0");
   await openRestart();
   await until("the plan", says("Claude Code 2.0.0 and pi 2.0.0", "[role=dialog]"));
-  await until("what holds five of them", says("Later, so that nothing is lost · 5", "[role=dialog]"));
-  for (const words of ["works when its turn ends", "asks after your answer", "draft after you send or clear its text", "task after its background tasks", "wake after its planned wakeup", "At once · 3"]) isTrue(`before the yes the window says ${words}`, await evaluate(says(words, "[role=dialog]")));
+  await until("what holds five of them", says("Later, so that nothing is lost 5", "[role=dialog]"));
+  for (const words of ["works when its turn ends", "asks after your answer", "draft after you send or clear its text", "task after its background tasks", "wake after its planned wakeup", "At once 3"]) isTrue(`before the yes the window says ${words}`, await evaluate(says(words, "[role=dialog]")));
   await shot("1-question");
   isTrue("nothing restarts before the yes", (await list()).every((s) => !s.restart));
-  await click("Restart (Enter)");
+  await click("Restart Enter");
 
   for (const s of [cart, mole, fresh]) await comes(`${s.name} on 2.0.0`, runs(s, "2.0.0"));
   isTrue("the idle ones came back in their conversations on 2.0.0, Claude Code and pi, and the one with no conversation started new", (await screen(cart.id)).includes("2.0.0, resumed") && !(await screen(fresh.id)).includes("resumed"));

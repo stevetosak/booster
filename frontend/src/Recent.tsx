@@ -1,12 +1,11 @@
-import { FileCode } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { dayTime } from "./overview";
-import { StatusIcon, statusNames } from "./ChangesTool";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { statusNames } from "./ChangesTool";
 import type { Core, Project, RecentList, Session, TouchedFile } from "./core";
 import { keepFocus, takeKey } from "./input";
 import { commandOf, keyOf } from "./keys";
-import { kindNames, sessionState, tabTitle } from "./model";
-import { moved, Overlay, useSelectedInView } from "./popup";
+import { sessionState, tabTitle } from "./model";
+import { ageText } from "./overview";
+import { KeyBox, moved, useSelectedInView } from "./popup";
 import { ProjectMark } from "./ProjectMark";
 import { changedRows, recentRows, startAt, type Here } from "./recentRows";
 import { StateMark } from "./StateMark";
@@ -33,9 +32,10 @@ interface Props {
 }
 
 /**
- * Recent: the sessions and files the Operator used last, the one before the
- * current one selected; its Changed view lists the files the agents changed
- * last. Ctrl+Shift+E (Ctrl+E in the editor) again moves down; Tab changes the view.
+ * Recent: the sessions and files the Operator used last, on one line from now
+ * into the past, lit as far as the chosen one, which is at first the one before
+ * the current one. Its Changed view has the files the agents changed last.
+ * Ctrl+Shift+E (Ctrl+E in the editor) again goes further back; Tab changes the view.
  */
 export function Recent({ core, sessions, projects, here, now, onSession, onFile, onDismiss }: Props) {
   const [view, setView] = useState<View>("recent");
@@ -59,7 +59,9 @@ export function Recent({ core, sessions, projects, here, now, onSession, onFile,
   const recent = list ? recentRows(list, sessions, projects) : [];
   const touched = changed ? changedRows(changed, projects) : [];
   const n = view === "recent" ? recent.length : touched.length;
-  const sel = Math.min(at ?? (view === "recent" ? startAt(recent, here) : 0), n - 1);
+  /** The first row is what the window shows: then the way back begins at it. */
+  const first = view === "recent" ? startAt(recent, here) : 0;
+  const sel = Math.min(at ?? first, n - 1);
   useSelectedInView(box, sel);
   const open = (i: number) => {
     if (view === "changed") {
@@ -75,13 +77,14 @@ export function Recent({ core, sessions, projects, here, now, onSession, onFile,
     setView(view === "recent" ? "changed" : "recent");
     setAt(null);
   };
+  const stop = (i: number) => ({ type: "button" as const, tabIndex: -1, className: "row", "aria-current": i === sel, onMouseMove: () => i !== sel && setAt(i), onClick: () => open(i) });
   const loading = view === "recent" ? !list : !changed;
   const error = errors[view];
 
   return (
-    <Overlay
+    <KeyBox
       label="Recent"
-      className="popup narrow"
+      className="recent-face"
       onDismiss={onDismiss}
       onKeyDown={(ev) => {
         const next = moved(ev, sel, n, "ArrowUp", "ArrowDown");
@@ -104,54 +107,37 @@ export function Recent({ core, sessions, projects, here, now, onSession, onFile,
         <button type="button" tabIndex={-1} aria-pressed={view === "changed"} onClick={() => view !== "changed" && switchView()}>
           Changed
         </button>
-        <kbd>{keyOf("recent")}</kbd>
+        <kbd>{keyOf("recent")} again goes further back</kbd>
       </div>
-      <div className="results" ref={box} onMouseDown={keepFocus}>
+      <div className="results way-back" ref={box} onMouseDown={keepFocus}>
         {view === "recent" &&
           recent.map((row, i) => (
-            <button key={row.id} type="button" tabIndex={-1} className="row" aria-current={i === sel} onMouseMove={() => setAt(i)} onClick={() => open(i)}>
+            <button key={row.id} {...stop(i)} title={row.kind === "file" ? row.path : undefined}>
               {row.kind === "session" ? (
                 <>
-                  <StateMark state={sessionState(row.session)} />
-                  <span className="name">{tabTitle(row.session)}</span>
-                  <span className="where end">
-                    <ProjectMark project={row.session.project} named />
-                    {row.session.project ?? "Folders"}, {kindNames[row.session.kind]}
+                  <span className="stop">
+                    <StateMark state={sessionState(row.session)} bare />
                   </span>
+                  <span className="name">{tabTitle(row.session)}</span>
+                  <Where project={row.session.project}>{row.session.project ?? "Folders"}</Where>
                 </>
               ) : (
                 <>
-                  <FileCode />
-                  <span className="name" title={row.path}>
-                    {row.path.slice(row.path.lastIndexOf("/") + 1)}
-                  </span>
-                  <span className="where end">
-                    <ProjectMark project={row.project} named />
-                    {row.where}
-                  </span>
+                  <span className="stop" />
+                  <span className="name">{nameIn(row.path)}</span>
+                  <Where project={row.project}>{row.where}</Where>
                 </>
               )}
+              <span className="end">{i < first ? "now" : ageText(row.at, now)}</span>
             </button>
           ))}
         {view === "changed" &&
           touched.map(({ id, file, where }, i) => (
-            <button
-              key={id}
-              type="button"
-              tabIndex={-1}
-              className="row change"
-              aria-current={i === sel}
-              title={`${file.path}\n${statusNames[file.status]}`}
-              onMouseMove={() => setAt(i)}
-              onClick={() => open(i)}
-            >
-              <StatusIcon status={file.status} />
-              <span className={`name ${file.status}`}>{file.path.slice(file.path.lastIndexOf("/") + 1)}</span>
-              <span className="where">
-                <ProjectMark project={file.project} named />
-                {where}
-              </span>
-              <span className="end">{dayTime(file.at, now)}</span>
+            <button key={id} {...stop(i)} title={`${file.path}\n${statusNames[file.status]}`}>
+              <span className={`stop ${file.status}`} />
+              <span className={`name ${file.status}`}>{nameIn(file.path)}</span>
+              <Where project={file.project}>{where}</Where>
+              <span className="end">{ageText(file.at, now)}</span>
             </button>
           ))}
         {error && <p className="nothing error">{view === "recent" ? "Recent" : "The changes"} cannot be read: {error}</p>}
@@ -160,12 +146,22 @@ export function Recent({ core, sessions, projects, here, now, onSession, onFile,
           <p className="nothing">{view === "recent" ? "Nothing yet: the sessions and files you look at come here." : "No checkout with a session has a change."}</p>
         )}
       </div>
-      <footer>
-        {view === "recent" ? <span>{keyOf("recent")} again moves down</span> : <span>Enter opens the review</span>}
-        <span>Tab shows {view === "recent" ? "Changed" : "Recent"}</span>
-        {view === "recent" && <span>Enter opens</span>}
-        <span>Esc closes</span>
+      <footer className="foot">
+        <span>{view === "recent" ? "Tab shows what the agents changed." : "Tab shows what you looked at."}</span>
+        <kbd>{view === "recent" ? "Enter opens it" : "Enter opens its review"}</kbd>
       </footer>
-    </Overlay>
+    </KeyBox>
   );
 }
+
+/** Where it is: the mark of its Project, and the words. */
+function Where({ project, children }: { project?: string; children: ReactNode }) {
+  return (
+    <span className="where">
+      <ProjectMark project={project} named />
+      {children}
+    </span>
+  );
+}
+
+const nameIn = (path: string) => path.slice(path.lastIndexOf("/") + 1);

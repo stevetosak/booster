@@ -12,9 +12,11 @@ export interface Here {
   file?: { dir: string; path: string };
 }
 
-export type RecentRow =
-  | { kind: "session"; id: string; session: Session }
-  | { kind: "file"; id: string; project: string; dir: string; path: string; where: string };
+export type RecentRow = {
+  id: string;
+  /** When it was used last. */
+  at: string;
+} & ({ kind: "session"; session: Session } | { kind: "file"; project: string; dir: string; path: string; where: string });
 
 export interface ChangedRow {
   id: string;
@@ -28,18 +30,18 @@ export interface ChangedRow {
  */
 export function recentRows(list: RecentList, sessions: Session[], projects: Project[]): RecentRow[] {
   const live = new Map(sessions.map((s) => [s.id, s]));
-  const rows: { at: number; row: RecentRow }[] = [];
+  const rows: RecentRow[] = [];
   for (const e of list.sessions) {
     const s = live.get(e.id);
-    if (s) rows.push({ at: time(e.at), row: { kind: "session", id: `session:${s.id}`, session: s } });
+    if (s) rows.push({ kind: "session", id: `session:${s.id}`, at: e.at, session: s });
   }
   for (const f of list.files) {
     const project = projects.find((p) => p.name === f.project);
     if (!project || !isCheckout(project, f.dir)) continue;
-    rows.push({ at: time(f.at), row: { kind: "file", id: `file:${f.dir}:${f.path}`, project: f.project, dir: f.dir, path: f.path, where: fileWhere(project, f.dir, f.path) } });
+    rows.push({ kind: "file", id: `file:${f.dir}:${f.path}`, at: f.at, project: f.project, dir: f.dir, path: f.path, where: fileWhere(project, f.dir, f.path) });
   }
   // The sort is stable: rows of the same time keep the core's order.
-  return rows.sort((a, b) => b.at - a.at).map((r) => r.row);
+  return rows.sort((a, b) => time(b.at) - time(a.at));
 }
 
 /** The row selected first: the second one when the first is what the window shows, so that Enter goes back. */

@@ -82,7 +82,7 @@ describe("the question", () => {
   const textOf = (s: Share) => renderToStaticMarkup(<ShareDialog share={s} onAnswer={() => {}} />).replace(/<[^>]*>/g, "|").replace(/\|+/g, "|");
   test("shows all the text and what stays", () => {
     const text = textOf(share("y", { leftOut: ["its topic “Mail”", "the link to its Task", "its topic “Mail”"] }));
-    expect(text).toContain("Send “Faster reads” to your other machines?");
+    expect(text).toContain("Send this card to your other machines?");
     expect(text).toContain("The cards of quay go there");
     expect(text).toContain("|Title|Faster reads|Note of 1 Dec 2026 15:00|reads are slow\nin the morning|");
     expect(text).toContain("Stays on this machine: its topic “Mail”; the link to its Task.");
@@ -90,7 +90,7 @@ describe("the question", () => {
   test("names each of several cards, and says nothing of what stays where nothing does", () => {
     const two = share("y");
     const text = textOf({ ...two, cards: [...two.cards, { name: "Second", says: [] }] });
-    expect(text).toContain("Send 2 cards to your other machines?");
+    expect(text).toContain("Send these 2 cards to your other machines?");
     expect(text).toContain("|Second|");
     expect(text).not.toContain("Stays on this machine");
   });

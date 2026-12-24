@@ -539,6 +539,15 @@ export function dayTime(iso: string, now = new Date()): string {
   return day === "today" ? timeOf(t) : day === "yesterday" ? `yesterday ${timeOf(t)}` : day;
 }
 
+/** How long ago a time was, as short as it can be said: "now", "12 min", "3 h", "yesterday", "12 Dec"; with onlyDay never in minutes or hours. */
+export function ageText(iso: string, now: Date, onlyDay = false): string {
+  const at = new Date(iso);
+  const day = dayOf(at, now);
+  if (day !== "today" || onlyDay) return day;
+  const minutes = Math.max(0, Math.floor((now.getTime() - at.getTime()) / 60_000));
+  return minutes < 1 ? "now" : minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h`;
+}
+
 /** A day with its time: "today 18:20", "2 Dec 16:31". */
 export function dayAndTime(iso: string, now: Date): string {
   const t = new Date(iso);

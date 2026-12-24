@@ -5,14 +5,13 @@ import { beside, type Arrow } from "./boardNav";
 import { ageEvery } from "./BoardPage";
 import { cardMenu, groupMenu, type Offer } from "./cardCommands";
 import { CardSheet } from "./CardSheet";
-import { cardsText, nameOf, sentence } from "./cards";
+import { cardsText, nameOf } from "./cards";
 import { useNow } from "./clock";
 import type { Session } from "./core";
 import { keepFocus, takeKey } from "./input";
 import { keyOf } from "./keys";
 import { Anchored, Menu, moved, useSelectedInView, type MenuItem, type Point } from "./popup";
 import { ProjectList } from "./ProjectPicker";
-import { ShareDialog } from "./ShareDialog";
 import type { Dialog } from "./ui";
 import { onScreen, type BoardWays, type Word } from "./useBoard";
 
@@ -150,31 +149,6 @@ function BoardDialog({ board, projects, dialog, onDismiss }: { board: BoardWays;
             board.change({ do: "narrow", project });
           }}
         />
-      );
-    case "share":
-      return <ShareDialog share={dialog.share} onAnswer={board.answerShare} />;
-    case "cardProblems":
-      return (
-        <Anchored className="board-problems" label="Where the cards lie" at={dialog} selectable onDismiss={onDismiss}>
-          <h3>Where the cards lie</h3>
-          <ul>
-            {source.problems.map((text) => (
-              <li key={text}>{sentence(text)}</li>
-            ))}
-            {source.problems.length === 0 && <li>Nothing is wrong now.</li>}
-          </ul>
-          {source.topics.filter((t) => t.mayGo).map((t) => (
-            <div key={t.id} className="board-go">
-              <p>
-                <b>{t.name}</b>
-                {t.about && `: ${t.about}`}
-              </p>
-              <button className="btn" type="button" onClick={() => board.letTopicGo(t)}>
-                Let these words go to your other machines
-              </button>
-            </div>
-          ))}
-        </Anchored>
       );
     default:
       return null;

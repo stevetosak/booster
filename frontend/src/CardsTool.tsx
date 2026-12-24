@@ -2,7 +2,7 @@ import { ChevronRight, Combine, Copy, Inbox, ListChecks, PackageCheck, Plus, Squ
 import { useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { inboxGroups, inColumn, noFilter, type BoardSource, type CardGroup } from "./board";
 import { ageEvery } from "./BoardPage";
-import { cardAge, columnTitle, doingOf, isRaw, movedAt, movedOnADay, nameOf, sessionOf } from "./cards";
+import { columnTitle, doingOf, isRaw, movedAt, movedOnADay, nameOf, sessionOf } from "./cards";
 import { asksMenu } from "./cardCommands";
 import { CardGlance } from "./CardSheet";
 import { useNow } from "./clock";
@@ -10,6 +10,7 @@ import type { Card, Session } from "./core";
 import { takeKey } from "./input";
 import { isPlan, joinedText, progressText } from "./joined";
 import { keyOf } from "./keys";
+import { ageText } from "./overview";
 import { ProjectMark } from "./ProjectMark";
 import { ViewFrame, type FrameOf } from "./Slots";
 import { StateMark } from "./StateMark";
@@ -130,7 +131,7 @@ export function CardsTool({ frame, board, project, sessions, shown, home, covere
 
 /** One card on one line: where it stands, its name, what an agent found, whose it is, and its age. */
 function Line({ card, turn, owner, session, here, open, home, now }: { card: Card; turn: number; owner: boolean; session: Session | undefined; here: boolean; open: boolean; home: string; now: Date }) {
-  const age = card.column === "ready" ? "" : card.column === "work" ? doingOf(card, session, home, now).age : cardAge(movedAt(card), now, movedOnADay(card));
+  const age = card.column === "ready" ? "" : card.column === "work" ? doingOf(card, session, home, now).age : ageText(movedAt(card), now, movedOnADay(card));
   return (
     <button className={["cards-line", isRaw(card) && "raw", open && "open"].filter(Boolean).join(" ")} type="button" data-key={card.id} data-card={card.id} aria-current={here || undefined} title={[joinedText(card), progressText(card)].filter(Boolean).join(", ") || undefined}>
       {card.column !== "inbox" && (

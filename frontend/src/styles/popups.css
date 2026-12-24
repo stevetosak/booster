@@ -53,22 +53,6 @@
 .popup footer { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-md); padding: var(--space-xs) var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-xs); color: var(--color-muted); flex: none; }
 .popup footer .count { margin-left: auto; }
 
-/* Find in files: the query with its options, the file mask, the hits, and the preview of the selected one. */
-.find .options { display: flex; gap: var(--space-3xs); }
-.find .options button {
-  min-width: 28px; height: 26px; padding-inline: var(--space-2xs); border-radius: var(--radius-ctl);
-  font-family: var(--font-code); font-size: var(--text-xs); color: var(--color-muted);
-}
-.find .options button:hover { color: var(--color-ink); background: var(--color-paper-3); }
-.find .options button[aria-pressed="true"] { color: var(--color-accent-ink); background: var(--color-accent); }
-.find .hits { flex: 1 1 45%; }
-.find .hit .text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; font-family: var(--font-code); font-size: var(--text-code); }
-.find .hit .where { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; }
-.find .preview { flex: 1 1 55%; min-height: 120px; border-top: var(--rule-hair) solid var(--color-rule); }
-.find .preview-title { padding: var(--space-2xs) var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-xs); color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
-.find-line { background: var(--color-paper-3); }
-.find-hit { background: var(--color-accent-soft); box-shadow: 0 0 0 1px var(--color-accent); border-radius: 2px; }
-
 /* A box that drops from a point, as the menu of a session or of a view: a small sheet of the window's glass (glass.css). The corners of
    its rows run side by side with its own. Its overlay only catches the click beside it. */
 .menu-overlay { position: fixed; inset: 0; z-index: var(--z-modal); }

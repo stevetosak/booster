@@ -149,7 +149,7 @@ export function SearchEverywhere({ sources, files, symbols, output, now, onChoos
         else choose(does.scope);
       }}
     >
-      <label className="field lit">
+      <label className="field lit falls">
         <Search />
         <span className="visually-hidden">Search</span>
         <input

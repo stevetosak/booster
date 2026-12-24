@@ -11,6 +11,9 @@ const question = (text, ...options) => ({ kind: "question", text, options });
 export const agents = ["harbor", "ledger", "tally", "lighthouse", "slipway", "fieldnotes", "atlas", "shop-net", "tide-table", "ropewalk"];
 export const projects = [...agents, "orchard"];
 
+/** The files that the Operator looked at before the window opened, for Recent: the Project, the path and how many minutes ago. */
+export const filesSeen = [["harbor", "src/session/guests.ts", 6], ["harbor", "src/types.ts", 26], ["ledger", "src/calendar/Month.tsx", 74], ["harbor", "docs/plan.md", 190], ["lighthouse", "README.md", 1510], ["harbor", "src/mail/reminder.ts", 1720]];
+
 /** The sessions in the order in which they start. `parent` is the session that started one, `minutes` its age, `sections` what it closed, `next` what its Task does after them, `does` what it does
  * now, and `tools` with what, one after the other and around again; `later` is what happens so many seconds after the window opened: a question in its last text, a command that it wants a yes for,
  * a worker that it starts, or the end of its work. */

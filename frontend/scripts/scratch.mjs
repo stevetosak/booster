@@ -108,7 +108,11 @@ export async function openPage({ at, env }) {
   await send("Page.enable");
   await send("Emulation.setFocusEmulationEnabled", { enabled: true });
 
-  const shot = async (name) => writeFileSync(at("shots", `${name}.png`), Buffer.from((await send("Page.captureScreenshot")).data, "base64"));
+  /** A picture of the page, once what opened in the island is at rest. */
+  const shot = async (name) => {
+    await wait(700);
+    writeFileSync(at("shots", `${name}.png`), Buffer.from((await send("Page.captureScreenshot")).data, "base64"));
+  };
   async function until(what, expression, limit = 8_000) {
     const end = Date.now() + limit;
     for (;;) {
@@ -122,9 +126,21 @@ export async function openPage({ at, env }) {
     }
   }
   const find = (name, within = "body") => `[...document.querySelectorAll(${JSON.stringify(within)} + " :is(button, input, summary, [role=switch])")].filter((e) => e.offsetParent !== null && !e.disabled).find((e) => (e.getAttribute("aria-label") ?? e.innerText).trim().replace(/\\s+/g, " ").startsWith(${JSON.stringify(name)}))`;
+  /** Where to click it, once it stands still under the pointer: what opens in the island moves at first. */
+  async function atRest(name, within) {
+    const place = `(() => { const e = ${find(name, within)}; if (!e) return null; e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); const p = { x: r.x + Math.min(r.width / 2, 60), y: r.y + r.height / 2 }; return e.contains(document.elementFromPoint(p.x, p.y)) ? p : null; })()`;
+    for (let last = null, i = 0; i < 60; i++) {
+      const now = await evaluate(place);
+      if (now && last && now.x === last.x && now.y === last.y) return now;
+      last = now;
+      await wait(60);
+    }
+    await shot("failed");
+    throw new Error(`does not stand still where a click reaches it: ${name}`);
+  }
   async function click(name, { within, button = "left" } = {}) {
     await until(`${name}${within ? ` in ${within}` : ""}`, `!!${find(name, within)}`);
-    const p = await evaluate(`(() => { const e = ${find(name, within)}; e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); return { x: r.x + Math.min(r.width / 2, 60), y: r.y + r.height / 2 }; })()`);
+    const p = await atRest(name, within);
     for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, ...p, button: type === "mouseMoved" ? "none" : button, clickCount: type === "mouseMoved" ? 0 : 1 });
   }
   async function key(name, code = name) {

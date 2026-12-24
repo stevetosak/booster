@@ -38,7 +38,8 @@ test("the question restarts nothing by itself and waits for the core's look", ()
   const restartAgents = vi.fn(never);
   const html = renderToStaticMarkup(<RestartDialog core={{ restartPlan: never, restartAgents, keepAgents: never }} sessions={[session("cart"), session("pier"), session("sh", { kind: "shell" })]} onDismiss={nothing} />);
   expect(html).toContain("Restart 2 Agent sessions?");
-  expect(html).toMatch(/<button[^>]* disabled=""[^>]*>Restart \(Enter\)/);
+  expect(html).toMatch(/<button[^>]* disabled=""[^>]*>Restart<kbd>Enter/);
+  expect(html.match(/<path /g)).toHaveLength(2);
   expect(html).not.toContain("Restart all now");
   expect(restartAgents).not.toHaveBeenCalled();
 });
@@ -49,7 +50,7 @@ test("while sessions wait, the dialog says which and why, and can leave them", (
   const html = renderToStaticMarkup(<RestartDialog core={{ restartPlan: never, restartAgents: never, keepAgents: never }} sessions={sessions} onDismiss={nothing} />);
   expect(html).toContain("2 sessions still wait for the restart");
   expect(html).toContain('<span class="name">pier</span><span class="when">after you send or clear its text</span>');
-  expect(html).toContain("Later, so that nothing is lost · 2");
+  expect(html).toContain("Later, so that nothing is lost <span>2</span>");
   expect(html).not.toContain("At once");
   expect(html).toContain("Leave them as they are");
   expect(html).toContain("Restart them now");
