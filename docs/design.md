@@ -459,19 +459,17 @@ front of the Operator's own command, whose line shows as before.
 What a row leaves out is on its **card**, on hover and on focus: what the work is
 for, in one short sentence, and below it
 [where that stands](#what-a-session-is-about) in another, with the mark and in the
-colour of the state. The card is black with a thin light round it, as the open
-island is, since here too the window speaks for itself. It has nothing else. The
-first card had a row for each fact: who started the session, the checkout, the
-Task, the changes, the model, the context, the subagents. The Operator hardly ever
-opened it, since it began with the whole goal of the Task and left it to the reader
-to find out how the work went. What is left out has its own place where it is
-needed: the lines of the tree, the bar over the session, the changes, the agent's
-own status line. A finished and a past session, a thread, an Agent with no session
-and a Project with no Agent have the same card, so it is read in one way. Two
-other forms were tried beside it over the window: where the work stands as the
-headline, with the task small below it, which answers before it says what it is
-about; and the way so far, with what is done, where it stands and what comes next,
-which is more than a glance takes.
+colour of the state. It has nothing else. The first card had a row for each fact:
+who started the session, the checkout, the Task, the changes, the model, the
+context, the subagents. The Operator hardly ever opened it, since it began with the
+whole goal of the Task and left it to the reader to find out how the work went. What
+is left out has its own place where it is needed: the lines of the tree, the bar
+over the session, the changes, the agent's own status line. A finished and a past
+session, a thread, an Agent with no session and a Project with no Agent have the
+same card, so it is read in one way. Two other forms were tried beside it over the
+window: where the work stands as the headline, with the task small below it, which
+answers before it says what it is about; and the way so far, with what is done,
+where it stands and what comes next, which is more than a glance takes.
 
 The card opens over what the Operator reads, so it is small: 236 px wide, with two
 to four short lines. It stands beside its row and level with it, and a short line in
@@ -484,6 +482,13 @@ longer sentences, and too large for them. Under its row, and as wide as it, the 
 was nearest to the pointer, but it hid the next three or four rows. In the island's
 place it hid nothing, but it was far from the pointer, and the island is in use
 while an agent asks something.
+
+The card is a piece of the window's own [glass](#the-glass), a little lighter than
+what is round it and in the light of the state, as a box of the map is. So it has
+the tone of its place, and still hides the words that it lies on. It was black at
+first, as the island is, and did not fit the rest of the window. In the colour of
+the state the card was loud, and in the theme's solid colour, as a menu, it was cold
+over a warm part of the desktop.
 
 **Lines** hold each group together. They run from the Agent's mark down to each
 session that the main one started, and an orchestrator, a thread and Yours branch
@@ -1593,12 +1598,13 @@ at the left, Activity and its neighbours at the right, and the buttons of them
 all. What is read for long lies in the **well**, the sheet in the middle. It is
 smoked glass, darker and calmer than the rest: the first well was solid, and with
 so large a part of it closed, the window did not look like glass to the Operator.
-What floats over the well, such as a menu, a card or the search, is solid. There
-is no title bar, no top bar and no status bar. What these said went to where it is
-looked for: the place to the island, the cursor and the language server to the
-foot of the code, and the account's limits to two rings at the foot of the left
-side, whose tip has the numbers. A fault that lasts, such as notifications that
-the system holds back, is a button beside the rings for as long as it lasts.
+What floats over the well, such as a menu or the search, is solid, and the card on
+hover is glass that hides what it lies on. There is no title bar, no top bar and no
+status bar. What these said went to where it is looked for: the place to the
+island, the cursor and the language server to the foot of the code, and the
+account's limits to two rings at the foot of the left side, whose tip has the
+numbers. A fault that lasts, such as notifications that the system holds back, is a
+button beside the rings for as long as it lasts.
 
 **The island** at rest names the place and the session on the screen, with its
 state, and holds the switch between the agent and the code. An agent's question
@@ -1783,6 +1789,15 @@ The page has no picture of what lies behind the window, so a blur in the page
 (`backdrop-filter`) cannot hide what scrolls below a heading. A heading that
 stays while its list scrolls is solid for that reason, and those of the Overview
 stand above the list.
+
+The card on hover is glass and hides the words below it all the same. As it opens,
+the page asks the window for the small picture of the glass that it lies on
+(`/glass.png`), and lays it in the card where the glass itself is. The answer takes
+10 to 30 ms. Only the first card waits for it, since a later one has the last
+picture until then. It is a picture of one moment, and what changes behind the
+window while the card is open does not show in it. The card has light of its own, so
+the window darkens the picture where the desktop is bright, and the words keep their
+4:1 there too. In a window with no glass the card has the plain ground.
 
 The window on Linux has no frame of the system, and is still a window like any
 other. It is given an empty title bar, so GTK goes on drawing its shadow and

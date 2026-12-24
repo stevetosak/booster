@@ -29,6 +29,7 @@ import { useHoverCard } from "./useHoverCard";
 import { usePlate } from "./usePlate";
 import { useTreeMotion, type Rising } from "./useTreeMotion";
 import { heldOf } from "./waiting";
+import type { WindowGlass } from "./windowGlass";
 
 /** The session has a row or a header on the screen, where its name can be a field; one on a thread has only the thread's heading. */
 export function hasRow(view: TreeView | null, folded: ReadonlySet<string>, id: string): boolean {
@@ -41,6 +42,8 @@ export function hasRow(view: TreeView | null, folded: ReadonlySet<string>, id: s
 export interface AgentsToolProps extends PlaceRowsProps, OfferLineProps {
   frame: FrameOf;
   core: Core;
+  /** The glass of the window, for the card. */
+  glass: WindowGlass;
   /** The core's tree; none before its first answer. */
   tree: AgentsTree | null;
   /** The tree with what the feed says of its sessions. */
@@ -611,8 +614,8 @@ export function AgentsTool(p: AgentsToolProps) {
           </p>
         )}
         <svg ref={lights} className="tree-lights" aria-hidden="true" />
-        {/* It stands over the well, and is black in every theme, so it is no part of the glass. */}
-        {shown && createPortal(<TreeCard id={cardId} of={shown} at={card.at!.row} core={p.core} home={p.home} />, document.getElementById("root")!)}
+        {/* It stands over the well too, so it is no part of the tree. */}
+        {shown && createPortal(<TreeCard id={cardId} of={shown} at={card.at!.row} core={p.core} glass={p.glass} home={p.home} />, document.getElementById("root")!)}
       </div>
     </ViewFrame>
   );

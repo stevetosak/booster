@@ -27,6 +27,8 @@ export interface Platform {
   onFrame(take: (state: FrameState) => void): () => void;
   /** Tells the window the tone of its glass. */
   tone(tone: GlassTone): void;
+  /** The address of a picture of the glass that the page lies on, small and as it is now, ready to be drawn; it fails where the window draws none. */
+  glass(): Promise<string>;
   /** Says that the page has drawn itself; the window shows from then on. */
   drawn(): void;
   minimize(): void;
@@ -92,6 +94,12 @@ export const wails: Platform = {
     return stop;
   },
   tone: (tone) => void sendTone(tone).catch(noWindow),
+  glass: async () => {
+    const picture = new Image();
+    picture.src = `/glass.png?${Date.now()}`; // another address each time, or WebKit would give the last picture again
+    await picture.decode();
+    return picture.src;
+  },
   drawn: () => void Events.Emit(drawnEvent).catch(noWindow),
   minimize: () => void Window.Minimise(),
   toggleMaximize: () => void Window.ToggleMaximise(),

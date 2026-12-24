@@ -21,7 +21,7 @@ import type { Rising } from "./useTreeMotion";
 /** What the map has in common with the tree that unfolds into it. */
 type OfTheTree = Pick<
   AgentsToolProps,
-  "core" | "tree" | "view" | "error" | "rising" | "live" | "results" | "home" | "current" | "onSession" | "onFinished" | "onOpenAgent" | "opening" | "onMenu" | "onFinishedMenu" | "onAgentMenu" | "onProject" | "offers" | "onOffer" | "onNewAgent"
+  "core" | "glass" | "tree" | "view" | "error" | "rising" | "live" | "results" | "home" | "current" | "onSession" | "onFinished" | "onOpenAgent" | "opening" | "onMenu" | "onFinishedMenu" | "onAgentMenu" | "onProject" | "offers" | "onOffer" | "onNewAgent"
 >;
 
 export interface MapViewProps extends OfTheTree {
@@ -219,7 +219,7 @@ function OpenMap(p: MapViewProps & { onFolded(): void }) {
       </div>
       <div className="map-sky" />
       <Letters />
-      {shown && createPortal(<TreeCard id={cardId} of={shown} at={card.at!.row} core={p.core} home={home} />, document.getElementById("root")!)}
+      {shown && createPortal(<TreeCard id={cardId} of={shown} at={card.at!.row} core={p.core} glass={p.glass} home={home} />, document.getElementById("root")!)}
     </section>
   );
 }

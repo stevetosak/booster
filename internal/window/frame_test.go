@@ -2,7 +2,9 @@ package window
 
 import (
 	"encoding/json"
+	"image"
 	"image/color"
+	"image/png"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -85,6 +87,31 @@ func TestThePageGetsTheFrame(t *testing.T) {
 	f.change(func(s *frameState) { s.Own, s.Glass, s.Right = true, true, []string{"close"} })
 	if s := state(); !reflect.DeepEqual(s, frameState{N: 1, Own: true, Glass: true, Right: []string{"close"}}) {
 		t.Errorf("then: %+v", s)
+	}
+}
+
+// What floats over the page can be a piece of the window's glass only with a
+// picture of it.
+func TestThePageGetsTheGlassBelowIt(t *testing.T) {
+	f := newFrame(func(frameState) {})
+	h := assets(Options{Locate: func() (core.Info, error) { return core.Info{}, nil }}, f, http.NotFoundHandler())
+	if w := get(t, h, http.MethodGet, "/glass.png"); w.Code != http.StatusNotFound {
+		t.Errorf("of a window that draws no glass: %d", w.Code)
+	}
+	var glass *image.RGBA
+	f.liesOn(func() *image.RGBA { return glass })
+	if w := get(t, h, http.MethodGet, "/glass.png"); w.Code != http.StatusNotFound {
+		t.Errorf("before the first glass: %d", w.Code)
+	}
+	glass = image.NewRGBA(image.Rect(0, 0, 3, 2))
+	glass.SetRGBA(2, 1, color.RGBA{10, 20, 30, 255})
+	w := get(t, h, http.MethodGet, "/glass.png?1")
+	img, err := png.Decode(w.Body)
+	if err != nil || w.Header().Get("Content-Type") != "image/png" {
+		t.Fatalf("glass.png: %v, %v", err, w.Header())
+	}
+	if got := color.RGBAModel.Convert(img.At(2, 1)); img.Bounds() != glass.Bounds() || got != glass.At(2, 1) {
+		t.Errorf("glass.png: %v with %v in its corner", img.Bounds(), got)
 	}
 }
 

@@ -3,9 +3,11 @@ import { describe, expect, test } from "vitest";
 import { AgentsTool, hasRow } from "./AgentsTool";
 import type { AgentsTree, Core, FinishedSession, Offer, Project, Session, WaitingResult } from "./core";
 import { agent, finished, past, project, result, session, shell, tree as shown } from "./fixtures";
+import { WindowFrame } from "./frame";
 import type { FrameOf } from "./Slots";
 import { ProjectMarks } from "./ProjectMark";
 import { foldersGroup, treeView } from "./tree";
+import { WindowGlass } from "./windowGlass";
 
 const frame: FrameOf = { side: "left", onFold() {}, onMove() {} } as unknown as FrameOf;
 const core = {} as Core;
@@ -33,7 +35,7 @@ type More = { live?: Session[]; finished?: FinishedSession[]; results?: WaitingR
 const html = (...of: Parameters<typeof tool>) => renderToStaticMarkup(tool(...of));
 const tool = (t: AgentsTree | null, folded: string[] = [], current: string | null = null, error = "", more: More = {}) => (
   <AgentsTool
-    frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live, more.finished, more.projects)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} forYou={2} onPlace={nothing} current={current} folded={new Set(folded)} onFolded={nothing} rising={new Map()} covered={false} onMap={nothing}
+    frame={frame} core={core} glass={new WindowGlass(new WindowFrame(), async () => "")} tree={t} view={t && treeView(t, more.live ?? live, more.finished, more.projects)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} forYou={2} onPlace={nothing} current={current} folded={new Set(folded)} onFolded={nothing} rising={new Map()} covered={false} onMap={nothing}
     wantsKeys={false} onKeysTaken={nothing} onLeave={nothing} onSession={nothing} onFinished={nothing} onTakeAway={nothing} onOpenAgent={nothing} opening={new Set(more.opening)}
     renaming={more.renaming ?? null} onRenamed={nothing} onMenu={nothing} onFinishedMenu={nothing} onAgentMenu={nothing} onNewAgent={nothing} onMakeAgent={nothing} past={more.past ?? false} onPast={nothing} pastSession={more.pastSession ?? null} onPastSession={nothing} onAllPast={nothing} onRepository={nothing} offers={more.offers ?? []} onOffer={nothing} onProjects={nothing} onProject={nothing} onNewIn={nothing} onScreen={more.onScreen ?? null} onRefresh={nothing}
   />

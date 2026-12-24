@@ -5,7 +5,9 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"image"
 	"image/color"
+	"image/png"
 	"io"
 	"net/http"
 	"net/url"
@@ -51,8 +53,11 @@ type box struct{ X, Y, Width, Height int }
 type frame struct {
 	emit func(frameState)
 
-	mu      sync.Mutex
-	state   frameState
+	mu    sync.Mutex
+	state frameState
+	// under gives the glass that the page lies on, small and fit to lie below a
+	// card; nil where the window draws none.
+	under   func() *image.RGBA
 	changed chan struct{}
 }
 
@@ -93,6 +98,34 @@ func (f *frame) serveState(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(s)
+}
+
+// liesOn tells what gives the glass that the page lies on.
+func (f *frame) liesOn(under func() *image.RGBA) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.under = under
+}
+
+// serveGlass is /glass.png: the glass that the page lies on, small and as it is
+// now. The window draws it below the page, which has no picture of it, and a card
+// that floats over the page's words can be a piece of that glass only with one.
+// The page asks with another query each time and draws the answer more than once.
+func (f *frame) serveGlass(w http.ResponseWriter, _ *http.Request) {
+	f.mu.Lock()
+	under := f.under
+	f.mu.Unlock()
+	var glass *image.RGBA
+	if under != nil {
+		glass = under()
+	}
+	if glass == nil {
+		http.Error(w, "the window draws no glass", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Cache-Control", "max-age=60")
+	w.Header().Set("Content-Type", "image/png")
+	_ = (&png.Encoder{CompressionLevel: png.BestSpeed}).Encode(w, glass)
 }
 
 // buttonsOf reads GNOME's button-layout: "close,minimize:maximize" has two

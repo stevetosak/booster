@@ -89,6 +89,8 @@ func ownFrame(app *application.App, f *frame, options *application.WebviewWindow
 				windows := others(unseen{})
 				if through != 0 {
 					windows = othersOf(win)
+					under := glassUnder(win)
+					f.liesOn(func() *image.RGBA { return p.underCard(under()) })
 					go p.run(app.Context())
 				}
 				go d.follow(app.Context(), windows)

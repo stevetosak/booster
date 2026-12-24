@@ -106,11 +106,13 @@ import { useSetup } from "./useSetup";
 import { UsagesPopup } from "./UsagesPopup";
 import { slotNames, slots, titled, viewOf, type Slot, type ViewId } from "./views";
 import { heldOf } from "./waiting";
+import { WindowGlass } from "./windowGlass";
 
 const params = readParams();
 const core = new Core(params.address, wails.locateCore);
-/** The window's frame. */
+/** The window's frame, and the glass that it draws below the page. */
 const frame = new WindowFrame();
+const windowGlass = new WindowGlass(frame, wails.glass);
 
 /** Where the page keeps the selected group, for the next window. */
 const groupKey = "booster.group";
@@ -1232,6 +1234,7 @@ export function App() {
   /** What the Agents tree and the map show, and where a click on a session leads in both. */
   const ofTheTree = {
     core,
+    glass: windowGlass,
     tree: agents.tree,
     view: tree,
     error: agents.error,
