@@ -105,8 +105,8 @@ state; its tip has the branch, the folder and how many agents work, and a click
 on it changes the Project. The amber bead beside it counts the agents that wait,
 and a click on it goes to the next one. The island opens when an agent asks, with
 the question and the way to it, and for a moment when a worker's work is done. What the
-Operator opens is in it too: the search, a new note, a new session, Switch Project, and in
-red each question whose yes cannot be taken back. At the top right are the buttons of the
+Operator opens is in it too, from the search and a new note to the questions in red, whose
+yes cannot be taken back. At the top right are the buttons of the
 views at the right, then the search, a new note, a new session and Settings; the
 buttons of the other views are at the foot of the left side. A drag of a view's
 button moves the view to another slot, and a right click has the slots in a menu.
@@ -308,8 +308,8 @@ Alt+W, Alt+X) and a file mask such as `*.go, !*_test.go`, lists at most 1000
 lines, and previews the selected one in its file; Enter opens the file at the
 match, and the next Ctrl+Shift+F shows the last search. Both leave out what git
 ignores. Recent (Ctrl+Shift+E, Ctrl+E in the editor) lists the sessions and files
-shown last with the one before the current one selected, and the same key moves
-down the list; its Changed view lists the files the agents changed last in every
+shown last, each with its time, the one before the current one selected, and the same
+key goes further back; its Changed view lists the files the agents changed last in every
 checkout with a session, and Enter there opens the file's review. A file of
 another checkout opens with that checkout in the code room. The core keeps the
 recent list in `$XDG_STATE_HOME/booster/recent.json`: the last 30 sessions, 50
@@ -369,7 +369,7 @@ this document names the keys of Linux.
 | Ctrl+, | Cmd+, | Settings, and back |
 | Ctrl+Shift+F | Cmd+Shift+F | Search the scrollback; in the code room, find in files; on the Board and over the past sessions, the filter |
 | Alt+C, Alt+W, Alt+X | Cmd+Option+C, Cmd+Option+W, Cmd+Option+X | Match case, Words and Regex, in Find in files |
-| Ctrl+Shift+E | Cmd+Shift+E | Recent, and again to move down the list |
+| Ctrl+Shift+E | Cmd+Shift+E | Recent, and again to go further back |
 | Shift, Shift | Shift, Shift | Search Everywhere |
 | Ctrl+Shift+C, Ctrl+Shift+V | Cmd+C, Cmd+V | Copy, paste |
 | F7, Shift+F7 | F7, Shift+F7 | The next change of a review, the one before |
@@ -486,8 +486,8 @@ restart`, brings every session back in its conversation on the version that is
 installed now. Shells run no harness and stay as they are, and booster installs no
 update itself.
 
-The dialog first names the versions and gives each session a row: first those that
-something holds, with what they wait for, then those that restart at once. A
+The question names the versions and gives each session a row: those that restart at
+once, and beside them those that something holds, with what they wait for. A
 session restarts once nothing in it would be lost: its turn has ended, it asks
 nothing, no text stands unsent in its input, no menu is open, no background task
 runs and it planned no wakeup of its own. The others wait, and a button at the

@@ -6,7 +6,7 @@ import { reselect, spotOf, summaryOf, type FindOption, type FindState } from "./
 import { HitList, HitPreview } from "./Hits";
 import { keepFocus, takeKey } from "./input";
 import { isKey, keyOf, type PlaceKey } from "./keys";
-import { moved, Overlay } from "./popup";
+import { KeyBox, moved } from "./popup";
 
 /** How long the typing pauses before the search runs, in ms. */
 const typingPause = 150;
@@ -32,7 +32,7 @@ interface Props {
 
 /**
  * Find in files, as in JetBrains: the text with its options and a file mask,
- * the matching lines, and the selected one in a read-only preview. Enter opens
+ * the matching lines, and the code of the selected one below them. Enter opens
  * the file at the match.
  */
 export function FindInFiles({ core, room, place, last, onKeep, onOpen, onDismiss }: Props) {
@@ -90,9 +90,9 @@ export function FindInFiles({ core, room, place, last, onKeep, onOpen, onDismiss
   const open = (i: number) => hits[i] && onOpen(hits[i].path, spotOf(hits[i]));
 
   return (
-    <Overlay
+    <KeyBox
       label="Find in files"
-      className="popup wide find"
+      className={query.text ? "find-face" : "find-face bare"}
       onDismiss={onDismiss}
       onKeyDown={(ev) => {
         const option = options.find((o) => isKey(ev, o.key))?.option;
@@ -104,11 +104,7 @@ export function FindInFiles({ core, room, place, last, onKeep, onOpen, onDismiss
         else if (ev.key === "Enter") open(sel);
       }}
     >
-      <div className="head">
-        <strong>Find in files</strong>
-        <span>in {place.where}</span>
-      </div>
-      <div className="field">
+      <div className="field lit falls">
         <Search />
         <input ref={input} aria-label="Text to find" placeholder="Text to find" value={query.text} spellCheck={false} autoComplete="off" onChange={(ev) => change({ text: ev.target.value })} />
         <div className="options" role="group" aria-label="Options" onMouseDown={keepFocus}>
@@ -119,23 +115,23 @@ export function FindInFiles({ core, room, place, last, onKeep, onOpen, onDismiss
           ))}
         </div>
       </div>
-      <label className="field small">
-        <Filter />
-        <span className="visually-hidden">File mask</span>
-        <input placeholder="File mask, as *.go, !*_test.go" value={query.mask} spellCheck={false} autoComplete="off" onChange={(ev) => change({ mask: ev.target.value })} />
-      </label>
+      <div className="where-in">
+        <label className="field small">
+          <Filter />
+          <span className="visually-hidden">File mask</span>
+          <input placeholder="File mask, as *.go, !*_test.go" value={query.mask} spellCheck={false} autoComplete="off" onChange={(ev) => change({ mask: ev.target.value })} />
+        </label>
+        <span>in {place.where}</span>
+      </div>
       <HitList hits={hits} selected={sel} onSelect={setAt} onOpen={open}>
         {error && <p className="nothing error">{error}</p>}
         {!error && !busy && found && hits.length === 0 && <p className="nothing">No line holds this text.</p>}
-        {!query.text && <p className="nothing">Type the text to find in the files of {place.where}.</p>}
       </HitList>
       <HitPreview room={room} dir={place.dir} hit={hit} read={read} />
-      <footer>
-        <span>Enter opens the file at the match</span>
-        <span>{options.map((o) => keyOf(o.key)).join(", ")}: the options</span>
-        <span>Esc closes</span>
-        <span className="count">{busy ? "Searching…" : found ? summaryOf(found) : ""}</span>
+      <footer className="foot">
+        <span>{busy ? "Searching…" : found ? summaryOf(found) : "Each line that holds the text, with its code."}</span>
+        <kbd>Enter opens the file there</kbd>
       </footer>
-    </Overlay>
+    </KeyBox>
   );
 }

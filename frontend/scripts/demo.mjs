@@ -13,7 +13,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkoutOf, codeOf, startSession } from "./demo-session.mjs";
 import { besideCards, cardFiles } from "./demo-board.mjs";
-import { filesOf, kalfaAnswers, projects, sessions, unsaved } from "./demo-world.mjs";
+import { filesOf, filesSeen, kalfaAnswers, projects, sessions, unsaved } from "./demo-world.mjs";
 import { root, scratchHome, wait } from "./scratch.mjs";
 
 const me = fileURLToPath(import.meta.url);
@@ -123,11 +123,13 @@ function agentsAtWork() {
   answersOfKalfa((id) => ids[id]);
 }
 
-/** The cards lie as files where the core looks for them at its start. */
-function cards() {
+/** The cards, and what the Operator looked at, lie as files where the core looks for them at its start. */
+function fromBefore() {
   const state = at(`home/.local/state/booster-${instance}`);
   for (const [name, doc] of Object.entries(besideCards("desk"))) write(join(state, name), JSON.stringify(doc));
   for (const [name, doc] of Object.entries(cardFiles("desk"))) write(join(state, "cards", name), JSON.stringify(doc));
+  const files = filesSeen.map(([project, path, minutes]) => ({ project, dir: code(project), path, at: new Date(Date.now() - minutes * 60_000).toISOString() }));
+  write(join(state, "recent.json"), JSON.stringify({ sessions: [], files, folders: [] }));
 }
 
 let core, win;
@@ -138,7 +140,7 @@ async function show() {
   home();
   repositories();
   answersOfKalfa(() => "");
-  cards();
+  fromBefore();
   core = start(["core", "-brief-sessions"], "core.log"); // its small model is a stand-in too
   for (let i = 0; !existsSync(coreFile); i++) {
     if (i > 100) throw new Error(`the core did not start:\n${readFileSync(at("core.log"), "utf8")}`);

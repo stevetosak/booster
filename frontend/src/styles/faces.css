@@ -6,12 +6,14 @@
 /* The light of an action: its rim, its glow, its caret and its first button have it. That of the search is the theme's; a note
    has the cream of paper, the Projects the hue of the chosen one's mark (--light, OpenIsland.tsx), and the others the colours
    of the states, which are the same in every theme. */
-[data-action="note"] { --color-accent: oklch(0.95 0.028 95); --color-accent-ink: oklch(0.24 0.02 80); }
-[data-action="session"] { --color-accent: var(--color-working); --color-accent-ink: oklch(0.18 0.04 235); }
+:is([data-action="note"], [data-action="share"]) { --color-accent: var(--paper); --color-accent-ink: oklch(0.24 0.02 80); }
+:is([data-action="session"], [data-action="send"], [data-action="restart"]) { --color-accent: var(--color-working); --color-accent-ink: oklch(0.18 0.04 235); }
 [data-action="question"] { --color-accent: var(--color-waiting); --color-accent-ink: var(--color-waiting-ink); }
 [data-action="done"] { --color-accent: var(--color-ok); --color-accent-ink: oklch(0.18 0.04 160); }
 [data-action="end"] { --color-accent: var(--color-stop); --color-accent-ink: oklch(0.2 0.05 25); }
 [data-action="project"] { --color-accent: var(--light); --color-accent-ink: oklch(0.18 0.03 250); }
+[data-action="recent"] { --color-accent: oklch(0.88 0.05 230); --color-accent-ink: oklch(0.2 0.03 235); }
+.island-layer { --paper: oklch(0.95 0.028 95); }
 .island-layer [data-action] { --color-focus: var(--color-accent); --color-accent-soft: color-mix(in oklab, var(--color-accent) 16%, transparent); caret-color: var(--color-accent); }
 
 /* What they share. What is written in the island has no box of its own: the island is the box. */
@@ -36,6 +38,32 @@
 .field.lit input::placeholder { font-size: 17px; font-weight: 450; letter-spacing: -0.006em; }
 .field.lit::before { content: ""; position: absolute; inset: auto 0 0; height: 1px; background: linear-gradient(90deg, transparent, var(--color-accent) 24% 58%, transparent); animation: line-comes 520ms var(--ease-glide); }
 @keyframes line-comes { from { transform: scaleX(0.2); opacity: 0; } }
+/* In a search the light falls from that line on what it found. */
+.field.lit.falls::after {
+  content: ""; position: absolute; inset: 100% 0 auto; height: 230px; pointer-events: none; transform-origin: 41% 0; animation: light-falls 620ms var(--ease-glide);
+  background: radial-gradient(64% 100% at 41% 0, color-mix(in oklab, var(--color-accent) 24%, transparent), color-mix(in oklab, var(--color-accent) 11%, transparent) 42%, transparent);
+}
+@keyframes light-falls { from { transform: scaleY(0.2); opacity: 0; } }
+/* The rows of a list; the chosen one is a plate of the light. */
+.open-island .results .row { min-height: 34px; border-radius: 12px; }
+.open-island .results .row .name { color: var(--color-ink-2); }
+.open-island .results .row[aria-current="true"] { background: color-mix(in oklab, var(--color-accent) 17%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-accent) 34%, transparent); }
+.open-island .results .row[aria-current="true"] .name { color: var(--color-ink); }
+/* A choice of two or three at the top of it. */
+.open-island .seg { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3xs); padding: 11px var(--pad-view) 4px; }
+.open-island .seg button { height: 28px; padding-inline: var(--space-xs); border-radius: 14px; color: var(--color-muted); }
+.open-island .seg button:hover { background: var(--color-paper-3); color: var(--color-ink); }
+.open-island .seg button[aria-pressed="true"] { background: color-mix(in oklab, var(--color-accent) 20%, transparent); color: var(--color-accent); }
+.open-island .seg kbd { margin-left: auto; padding-right: 8px; }
+/* A card of the Board, in the cream of paper. */
+.paper { padding: 15px 17px 13px; border-radius: 14px; background: color-mix(in oklab, var(--paper) 11%, transparent); box-shadow: inset 0 1px 0 color-mix(in oklab, var(--paper) 24%, transparent); }
+.paper h3 { font-size: 15px; font-weight: 650; line-height: 21px; letter-spacing: -0.006em; overflow-wrap: anywhere; }
+/* What a question says beside its buttons, at the foot. */
+.open-island footer.take { display: flex; align-items: center; gap: 8px; padding: 13px var(--pad-view) var(--pad-view) var(--at-text); }
+.open-island footer.take > span { flex: 1; min-width: 0; padding-right: 14px; color: var(--color-muted); font-size: 12px; line-height: 17px; overflow-wrap: anywhere; }
+.open-island footer.take > .fault { max-height: 30dvh; overflow-y: auto; color: var(--color-stop); font-size: 12.5px; white-space: pre-line; }
+.open-island .act.red { background: none; color: var(--color-stop); }
+.open-island .act.red:hover:not(:disabled) { background: color-mix(in oklab, var(--color-stop) 16%, transparent); }
 /* One line at the foot: what is chosen, and what Enter does. */
 .open-island .foot { display: flex; align-items: center; gap: 10px; padding: 6px var(--at-text) 18px; color: var(--color-muted); font-size: 12.5px; white-space: nowrap; }
 .foot > strong { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--color-ink); font-weight: 640; }
@@ -46,20 +74,9 @@
    goes in under the scopes and over the keys with a short fade, and a row that the arrows choose stops before it. A small
    window gives it all its height. */
 .popup.search-face { width: min(680px, calc(100vw - 24px)); max-height: max(66dvh, min(440px, 100dvh - 30px)); border-radius: 0; background: none; box-shadow: none; }
-.search-face .field::after {
-  content: ""; position: absolute; inset: 100% 0 auto; height: 230px; pointer-events: none; transform-origin: 41% 0; animation: light-falls 620ms var(--ease-glide);
-  background: radial-gradient(64% 100% at 41% 0, color-mix(in oklab, var(--color-accent) 24%, transparent), color-mix(in oklab, var(--color-accent) 11%, transparent) 42%, transparent);
-}
-@keyframes light-falls { from { transform: scaleY(0.2); opacity: 0; } }
-.search-face .seg { position: relative; padding: 11px var(--pad-view) 4px; }
-.search-face .seg button { border-radius: 14px; }
-.search-face .seg button[aria-pressed="true"] { background: color-mix(in oklab, var(--color-accent) 20%, transparent); color: var(--color-accent); }
+.search-face .seg { position: relative; }
 @media (max-width: 704px) { .search-face .seg kbd { display: none; } } /* there it would take a line of its own */
 .search-face .results { position: relative; margin-right: 4px; padding: 0 calc(var(--pad-view) - 4px) 34px var(--pad-view); scroll-padding: 29px 0 34px; mask-image: linear-gradient(transparent, black 8px); } /* a heading's height, and the fade's; the scroll bar keeps off the edge */
-.search-face .results .row { min-height: 34px; border-radius: 12px; }
-.search-face .results .row .name { color: var(--color-ink-2); }
-.search-face .results .row[aria-current="true"] { background: color-mix(in oklab, var(--color-accent) 17%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-accent) 34%, transparent); }
-.search-face .results .row[aria-current="true"] .name { color: var(--color-ink); }
 .search-face footer { position: relative; padding: 14px var(--at-text) 18px; border: 0; background: var(--black-island); } /* the light ends above it, also when the list is short */
 .search-face footer::before { content: ""; position: absolute; inset: auto 0 100%; height: 34px; background: linear-gradient(transparent, var(--black-island)); pointer-events: none; }
 
@@ -89,8 +106,9 @@
 /* From one row's middle to the next, with the bend of the way into it. */
 .starts > button::before { content: ""; position: absolute; left: -14px; bottom: 50%; width: 14px; height: calc(var(--h-place) + 9px); border: solid var(--color-rule-strong); border-width: 0 0 1.25px 1.25px; border-bottom-left-radius: 9px; pointer-events: none; }
 .starts > button:first-child::before { height: 22px; }
-.branches > .way { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; pointer-events: none; }
-.way path { stroke: var(--color-accent); stroke-width: 1.75; stroke-dasharray: 1; }
+.way { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; pointer-events: none; }
+.way path { stroke-width: 1.75; stroke-dasharray: 1; }
+.branches > .way path { stroke: var(--color-accent); }
 .way path:last-child { animation: way-goes 300ms var(--ease-glide); }
 @keyframes way-goes { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .branches > .begins { display: flex; flex-direction: column; min-width: 0; padding: 52px var(--pad-view) var(--pad-view) 28px; }

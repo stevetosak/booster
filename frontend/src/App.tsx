@@ -27,7 +27,7 @@ import { CardsTool } from "./CardsTool";
 import { closeQuestion } from "./closing";
 import { agentToOpen, checkoutsOf, crewOf, membersOf, seatOf, startPlaces } from "./crew";
 import { Core, CoreError, readParams, type AgentChange, type AgentKind, type AskQuote, type FinishedSession, type Offer, type Overview, type Project, type Session, type ThemesState, type WaitingResult } from "./core";
-import { CloseDialog, CloseFileDialog, NoteDialog, SendDialog } from "./dialogs";
+import { CloseDialog, CloseFileDialog, NoteDialog } from "./dialogs";
 import { Dock } from "./Dock";
 import { hasOpenTask, isEnded } from "./ended";
 import { EndedStrip } from "./EndedStrip";
@@ -83,12 +83,15 @@ import { SwitchProject } from "./SwitchProject";
 import { AddProject } from "./AddProject";
 import { MakeAgent, RemoveAgent } from "./AgentDialogs";
 import { DeleteCard } from "./DeleteCard";
+import { Paper } from "./CardWays";
 import { Bringing, type BringingDone } from "./bringing";
 import { EmptyRoom } from "./EmptyRoom";
 import { ImportProjects } from "./ImportProjects";
 import { addProjectText } from "./folders";
 import { agentsOnly, restartsDue } from "./restart";
 import { RestartDialog } from "./RestartDialog";
+import { SendDialog } from "./SendDialog";
+import { ShareDialog } from "./ShareDialog";
 import { RoomBar } from "./RoomBar";
 import { agentMenu, beside, finishedMenu, sessionMenu, type SessionCommand } from "./sessionMenu";
 import { setCurrentLook, terminalTheme, type AttachedTerminal, type AttachState, type TerminalLook } from "./terminal";
@@ -1473,6 +1476,11 @@ function WindowPage() {
   /** Reloads the page once the files with edits are saved, or after a short wait. */
   const reload = () => void savedOrLate(saveBoth(code, config.room)).finally(() => location.reload());
 
+  const openHit = (path: string, at: Spot) => {
+    dismiss();
+    void code.open(path, at);
+  };
+
   /** What the Operator opened in the island: it has the keys until they dismiss it. */
   const own = (action: IslandAction, face: ReactNode): Open => ({ key: dialog!.kind, action, face, modal: { onDismiss: dismiss } });
   const inIsland = (): Open | null => {
@@ -1580,6 +1588,83 @@ function WindowPage() {
             onDismiss={dismiss}
           />,
         );
+      case "send": {
+        if (sending.length === 0) return null;
+        const one = sending.length === 1 ? sending[0] : undefined;
+        const ids = sending.map((c) => c.id);
+        return own(
+          "send",
+          <SendDialog
+            what={theCards(sending.length)}
+            paper={
+              <Paper name={one ? one.title : theCards(sending.length)} projects={[...new Set(sending.map((c) => c.project))]}>
+                {one ? one.goal || one.notes.map((n) => n.text).join("\n\n") : sending.map((c, i) => `${i + 1}. ${nameOf(c)}`).join("\n")}
+              </Paper>
+            }
+            as="prompt"
+            sessions={agentsFor(sending, sessions)}
+            home={params.home}
+            onSend={(id) => {
+              dismiss();
+              attempt(core.sendCards(ids, id).then(() => dispatch({ type: "session", id })));
+            }}
+            onNew={() => startCards(ids)}
+            onDismiss={dismiss}
+          />,
+        );
+      }
+      case "sendAnswer": {
+        if (!answer || !askAt || !askState.thread) return null;
+        const draft = draftOf(askState.thread, answer);
+        return own(
+          "send",
+          <SendDialog
+            what="the answer"
+            paper={
+              <Paper name="The answer" projects={[askAt.project]}>
+                {draft}
+              </Paper>
+            }
+            as="draft"
+            sessions={agentsOf(askAt.dir, sessions)}
+            home={params.home}
+            onSend={(id) => {
+              dismiss();
+              attempt(core.prompt(id, draft, false).then(() => dispatch({ type: "session", id })));
+            }}
+            onDismiss={dismiss}
+          />,
+        );
+      }
+      case "share":
+        return { ...own("share", <ShareDialog share={dialog.share} onAnswer={board.answerShare} />), modal: { onDismiss: () => board.answerShare(false) } };
+      case "restart":
+        return own("restart", <RestartDialog core={core} sessions={sessions} onDismiss={dismiss} />);
+      case "recent":
+        return own(
+          "recent",
+          <Recent
+            core={core}
+            sessions={sessions}
+            projects={ui.feed?.projects ?? []}
+            here={{ session: shown?.id, file: codeAt && checkout.active ? { dir: codeAt.dir, path: checkout.active } : undefined }}
+            now={now}
+            onSession={(id) => dispatch({ type: "session", id })}
+            onFile={(f, review) => openFile(f, { review })}
+            onDismiss={dismiss}
+          />,
+        );
+      case "find":
+        if (!codeAt) return null;
+        return own(
+          "find",
+          <FindInFiles core={core} room={code} place={{ project: codeAt.project, dir: codeAt.dir, where: codeWhere }} last={lastFind.current} onKeep={keepFind} onOpen={openHit} onDismiss={dismiss} />,
+        );
+      case "usages": {
+        const { usages } = codeState;
+        if (!codeAt || usages?.dir !== codeAt.dir) return null;
+        return own("find", <UsagesPopup key={usages.id} usages={usages} core={core} room={code} project={codeAt.project} where={codeWhere} onOpen={openHit} onDismiss={dismiss} />);
+      }
       case "deleteCard": {
         const card = board.find(dialog.card);
         return card ? own("end", <DeleteCard card={card} onDelete={() => board.remove(card)} onDismiss={dismiss} />) : null;
@@ -1925,7 +2010,6 @@ function WindowPage() {
             onDismiss={dismiss}
           />
         )}
-        {dialog?.kind === "restart" && <RestartDialog core={core} sessions={sessions} onDismiss={dismiss} />}
         {dialog?.kind === "agentMenu" && (
           <Menu
             label={`The Agent ${dialog.agent}`}
@@ -1942,79 +2026,6 @@ function WindowPage() {
           />
         )}
         {dialog?.kind === "offers" && <OffersPopup core={core} home={params.home} offers={offers} first={dialog.key} onDismiss={dismiss} />}
-        {dialog?.kind === "recent" && (
-          <Recent
-            core={core}
-            sessions={sessions}
-            projects={ui.feed?.projects ?? []}
-            here={{ session: shown?.id, file: codeAt && checkout.active ? { dir: codeAt.dir, path: checkout.active } : undefined }}
-            now={now}
-            onSession={(id) => dispatch({ type: "session", id })}
-            onFile={(f, review) => openFile(f, { review })}
-            onDismiss={dismiss}
-          />
-        )}
-        {dialog?.kind === "find" && codeAt && (
-          <FindInFiles
-            core={core}
-            room={code}
-            place={{ project: codeAt.project, dir: codeAt.dir, where: codeWhere }}
-            last={lastFind.current}
-            onKeep={keepFind}
-            onOpen={(path, at) => {
-              dismiss();
-              void code.open(path, at);
-            }}
-            onDismiss={dismiss}
-          />
-        )}
-        {dialog?.kind === "usages" && codeAt && codeState.usages?.dir === codeAt.dir && (
-          <UsagesPopup
-            key={codeState.usages.id}
-            usages={codeState.usages}
-            core={core}
-            room={code}
-            project={codeAt.project}
-            where={codeWhere}
-            onOpen={(path, at) => {
-              dismiss();
-              void code.open(path, at);
-            }}
-            onDismiss={dismiss}
-          />
-        )}
-        {sending.length > 0 && (
-          <SendDialog
-            what={theCards(sending.length)}
-            to={`an agent of ${[...new Set(sending.map((n) => n.project))].join(" or ")}`}
-            text={sending.length === 1 ? sending[0].notes.map((n) => n.text).join("\n\n") : sending.map((c, i) => `${i + 1}. ${nameOf(c)}`).join("\n")}
-            sessions={agentsFor(sending, sessions)}
-            home={params.home}
-            verb="send"
-            onSend={(id) => {
-              dismiss();
-              attempt(core.sendCards(sending.map((n) => n.id), id).then(() => dispatch({ type: "session", id })));
-            }}
-            onNew={() => startCards(sending.map((c) => c.id))}
-            onDismiss={dismiss}
-          />
-        )}
-        {answer && askAt && askState.thread && (
-          <SendDialog
-            what="the answer"
-            to={`an agent in ${codeWhere}`}
-            text={draftOf(askState.thread, answer)}
-            sessions={agentsOf(askAt.dir, sessions)}
-            home={params.home}
-            verb="paste it as a draft"
-            onSend={(id) => {
-              const draft = draftOf(askState.thread!, answer);
-              dismiss();
-              attempt(core.prompt(id, draft, false).then(() => dispatch({ type: "session", id })));
-            }}
-            onDismiss={dismiss}
-          />
-        )}
         {dialog?.kind === "checkout" && codeAt && group?.project && (
           <CheckoutPicker
             at={{ x: dialog.x, y: dialog.y }}

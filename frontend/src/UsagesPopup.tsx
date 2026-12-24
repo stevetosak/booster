@@ -1,10 +1,11 @@
+import { Waypoints } from "lucide-react";
 import { useCallback, useState } from "react";
 import { isOutside } from "./code";
 import type { CodeRoom, Spot, Usages } from "./codeRoom";
 import type { Core } from "./core";
 import { spotOf, usagesSummary } from "./find";
 import { HitList, HitPreview } from "./Hits";
-import { moved, Overlay } from "./popup";
+import { KeyBox, moved } from "./popup";
 
 interface Props {
   usages: Usages;
@@ -20,7 +21,7 @@ interface Props {
 
 /**
  * The usages of a symbol, as JetBrains shows them, in find in files' list: a
- * line per usage, the selected one in a read-only preview. Enter opens the
+ * line per usage, and the code of the selected one below them. Enter opens the
  * file at the usage.
  */
 export function UsagesPopup({ usages, core, room, project, where, onOpen, onDismiss }: Props) {
@@ -34,9 +35,9 @@ export function UsagesPopup({ usages, core, room, project, where, onOpen, onDism
   const open = (i: number) => hits[i] && onOpen(hits[i].path, spotOf(hits[i]));
 
   return (
-    <Overlay
+    <KeyBox
       label={`Usages of ${usages.name}`}
-      className="popup wide find usages"
+      className="find-face"
       onDismiss={onDismiss}
       onKeyDown={(ev) => {
         const next = moved(ev, sel, hits.length, "ArrowUp", "ArrowDown");
@@ -44,21 +45,21 @@ export function UsagesPopup({ usages, core, room, project, where, onOpen, onDism
         else if (ev.key === "Enter") open(sel);
       }}
     >
-      <div className="head">
-        <strong>Usages of {usages.name}</strong>
-        <span>in {where}</span>
-      </div>
+      <header className="field lit falls">
+        <Waypoints />
+        <h2>{usages.name}</h2>
+        <span>its usages in {where}</span>
+      </header>
       <HitList hits={hits} selected={sel} onSelect={setAt} onOpen={open}>
         {usages.hits === null && <p className="nothing">Finding the usages of {usages.name}…</p>}
         {usages.error && <p className="nothing error">{usages.error}</p>}
         {usages.hits?.length === 0 && !usages.error && <p className="nothing">{usages.name} has no usages.</p>}
       </HitList>
       <HitPreview room={room} dir={usages.dir} hit={hits[sel]} read={read} />
-      <footer>
-        <span>Enter opens the file at the usage</span>
-        <span>Esc closes</span>
-        <span className="count">{usages.hits === null ? "Searching…" : usagesSummary(usages.hits)}</span>
+      <footer className="foot">
+        <span>{usages.hits === null ? "Searching…" : usagesSummary(usages.hits)}</span>
+        <kbd>Enter opens the file there</kbd>
       </footer>
-    </Overlay>
+    </KeyBox>
   );
 }

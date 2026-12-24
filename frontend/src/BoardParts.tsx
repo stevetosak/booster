@@ -2,13 +2,13 @@ import { Archive, ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { aboutColumn, archiveGroup, archiveShelves, doneGroups, inboxGroups, inColumn, isFiltered, isOpen, projectsOf, rowKey, shelfGroup, topicGroup, type BoardState, type CardGroup } from "./board";
 import { fitting } from "./boardNav";
-import { cardAge, columns, projectName, sessionOf } from "./cards";
+import { columns, projectName, sessionOf } from "./cards";
 import { CardTile, Marks, tileProps, type TileOf } from "./CardTile";
 import type { Card, Column } from "./core";
 import { keyOf } from "./keys";
 import { stateCounts } from "./model";
 import { NameField } from "./NameField";
-import { plural } from "./overview";
+import { ageText, plural } from "./overview";
 import type { Point } from "./popup";
 import { ProjectMark } from "./ProjectMark";
 import type { BoardWays } from "./useBoard";
@@ -170,7 +170,7 @@ function Group({ g, of }: { g: CardGroup; of: BoardOf }) {
     ) : g.kind === "topic" ? (
       <span className="board-side">
         {!state.project && <Marks projects={projectsOf(g.cards)} />}
-        <span className="board-age">{cardAge(new Date(g.newest).toISOString(), of.now, g.newestDay)}</span>
+        <span className="board-age">{ageText(new Date(g.newest).toISOString(), of.now, g.newestDay)}</span>
       </span>
     ) : null;
   return (

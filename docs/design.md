@@ -322,7 +322,7 @@ The selected Agent fills the window with one of two rooms, one key apart:
   formatting), since the agents write the code. A definition outside the
   checkout, in the module cache or the standard library, opens in a
   read-only tab that the same server follows. The usages of a symbol show
-  in find in files' popup, its list and its preview. Back and forward walk
+  as find in files does, in lines with their code below. Back and forward walk
   the checkout's jumps, to a definition, a usage, a hit or another file, as
   the cursor was when it left.
 
@@ -335,9 +335,9 @@ the code names the cursor, the language and the language server. A server that i
 not installed shows so, and a click copies the command that installs it; one
 that ended shows why, and the next file of its language starts it again.
 
-Overlays open over any place: **Search Everywhere**, the **note box** and
-**Switch Project** in the [island](#the-look), and **Recent** (sessions and files
-together, with a Changed view) as a popup. Search Everywhere has JetBrains' tabs (All, Projects, Files, Symbols,
+Over any place the [island](#the-look) opens for **Search Everywhere**, the
+**note box**, **Switch Project** and **Recent** (sessions and files
+together, with a Changed view). Search Everywhere has JetBrains' tabs (All, Projects, Files, Symbols,
 Sessions, Cards, Settings, Actions and Output), Tab moves to the next, and each
 place shows only the tabs it has: its Files are those of the checkout on the
 screen, so the Overview and Folders have none. Every group matches with VS
@@ -352,10 +352,10 @@ the transcript read-only at the hit. The place's sessions are those of the Agent
 whose room it is, and every agent's on the Overview; the hits show only in their
 own tab, the last said first. Prefixes in the field were rejected for the tabs.
 The Changed view is what the agents touched last: the changed files of every
-checkout with a session, newest first. **Find in files** is a popup as in
-JetBrains: the text with Match case, Words, Regex and a file mask, the hits as
-file and line with the match marked, and a preview of the selected one; Enter
-opens the file at the match, and the next Ctrl+Shift+F shows the last search.
+checkout with a session, newest first. **Find in files** is JetBrains': the text
+with Match case, Words, Regex and a file mask, each line that holds it with the
+match marked, its file and its number, and the code of the selected one below them;
+Enter opens the file at the match, and the next Ctrl+Shift+F shows the last search.
 
 **Ask about code** answers in its view, at the right by default and narrow,
 since it is used less than the others. Ctrl+Shift+Y on a selection opens it with
@@ -1632,10 +1632,9 @@ button beside the rings for as long as it lasts.
 
 **The island** at rest names the place and the session on the screen, with its
 state, and holds the switch between the agent and the code. An agent's question
-opens it, with the answer one click away. What the Operator opens is in it too:
-the search, a new note, a new session, Switch Project, and each question whose yes
-cannot be taken back. A word that work is done passes through it; then it
-is the pill again. An amber bead beside it counts the agents that wait, and a
+opens it, with the answer one click away. What the Operator opens is in it too,
+from the search and a new note to the questions whose yes cannot be taken back.
+A word that work is done passes through it; then it is the pill again. An amber bead beside it counts the agents that wait, and a
 click goes to the next one. Amber means only that.
 
 Each action has a form of its own, tied to what it does, and a light of its own,
@@ -1660,6 +1659,16 @@ so that it is known before a word of it is read:
 - **Switch Project** is the Projects' [marks](#project-marks), large, each with the
   state of its agents, in the light of the chosen one's mark. A line at the foot
   says what runs in it.
+- **Send** is the card itself with a line to each agent that can take it, the lit one
+  to who does, from the cream of the card to the blue of work. Where the text of a
+  card would go to the Operator's other machines, the same line leads out to them,
+  and all of that text stands on the card.
+- **Recent** is one line from now into the past, lit as far as the chosen session or
+  file, each with its time. The key that opened it goes further back.
+- **Find in files** is the light of the search on lines of code, with the code of the
+  chosen one below them. The usages of a symbol have the same form.
+- **The restart of the agents** is a ring with one part for each session, lit for
+  those that restart at once. What waits, and what for, stands beside them.
 
 The island stays black and the light is a thin rim, so the colour is a sign and
 no ground; blue, amber, green and red are those of the states and the same in every
@@ -1987,7 +1996,7 @@ Cmd where Linux has Ctrl (decision 41 in [plan.md](plan.md)); the
 | Ctrl+Shift+J | the next waiting agent, also one that asks in its last text |
 | Ctrl+Shift+D | deliver the waiting prompt now, the text in the input kept |
 | Ctrl+Shift+N | write a note (Ctrl+Enter saves, Esc keeps the draft) |
-| Ctrl+Shift+E | Recent; again moves down the list |
+| Ctrl+Shift+E | Recent; again goes further back |
 | Ctrl+Shift+F | search here: the scrollback in a terminal, find in files in the code room, the filter on the Board and over the past sessions |
 | Ctrl+Shift+Y | ask about the selected code |
 | Ctrl+Shift+M | unfold the Agents tree into the map, and fold it again |

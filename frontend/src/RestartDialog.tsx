@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { Core, RestartPlan, Session } from "./core";
+import { keepFocus } from "./input";
 import { plural } from "./overview";
-import { Overlay } from "./popup";
+import { KeyBox } from "./popup";
 import { agentsOnly, harnessFault, harnessText, heldNow, rowsOf, type RestartRow } from "./restart";
+import { ringParts } from "./ring";
 import { StateMark } from "./StateMark";
 import { messageOf } from "./usePlan";
 
@@ -34,86 +36,94 @@ function Question({ core, sessions, onDismiss }: Props) {
   const ready = !!plan && !busy && !wrong && count > 0;
   const start = (now: boolean) => ready && run(core.restartAgents(now), onDismiss);
   return (
-    <Overlay label="Restart all Agent sessions" className="dialog" onDismiss={onDismiss} onKeyDown={(ev) => ev.key === "Enter" && (ev.preventDefault(), start(false))}>
-      <h3>Restart {plural(count, "Agent session", "Agent sessions")}?</h3>
-      <div className="restart-plan" role="status" aria-busy={!plan}>
-        {plan && !wrong && (
-          <>
-            <p>
-              Each comes back in its conversation on {harnessText(plan)}. Shells stay as they are.
-            </p>
-            <Rows held={held} ready={free} />
-          </>
-        )}
-        {!plan && !wrong && <p>booster looks at the sessions and at what is installed.</p>}
-      </div>
-      {wrong && (
-        <p className="fault" role="alert">
-          {wrong}
-        </p>
-      )}
-      <div className="dialog-actions">
-        <button tabIndex={-1} className="btn" onClick={onDismiss}>
-          Cancel (Esc)
+    <KeyBox label="Restart all Agent sessions" className="restart-face" onDismiss={onDismiss} onKeyDown={(ev) => ev.key === "Enter" && start(false)}>
+      <Head count={count} now={free.length} title={`Restart ${plural(count, "Agent session", "Agent sessions")}?`} busy={!plan}>
+        {!wrong && (plan ? `Each comes back in its conversation on ${harnessText(plan)}. Shells stay as they are.` : "booster looks at the sessions and at what is installed.")}
+      </Head>
+      {!wrong && <Rows held={held} ready={free} />}
+      <Foot fault={wrong} held={held.length > 0}>
+        <button tabIndex={-1} className="act" type="button" onClick={onDismiss}>
+          Not now
+          <kbd>Esc</kbd>
         </button>
         {held.length > 0 && (
-          <button tabIndex={-1} className="btn danger" disabled={!ready} onClick={() => start(true)}>
+          <button tabIndex={-1} className="act red" type="button" disabled={!ready} onClick={() => start(true)}>
             Restart all now
           </button>
         )}
-        <button tabIndex={-1} className="btn primary" disabled={!ready} onClick={() => start(false)}>
-          Restart (Enter)
+        <button tabIndex={-1} className="act first" type="button" disabled={!ready} onClick={() => start(false)}>
+          Restart
+          <kbd>Enter</kbd>
         </button>
-      </div>
-    </Overlay>
+      </Foot>
+    </KeyBox>
   );
 }
 
 function Due({ core, due, onDismiss }: { core: Props["core"]; due: RestartRow[]; onDismiss(): void }) {
   const { failed, busy, run } = useRun();
   return (
-    <Overlay label="The restart of the Agent sessions" className="dialog" onDismiss={onDismiss} onKeyDown={(ev) => ev.key === "Enter" && (ev.preventDefault(), onDismiss())}>
-      <h3>{plural(due.length, "session still waits", "sessions still wait")} for the restart</h3>
+    <KeyBox label="The restart of the Agent sessions" className="restart-face" onDismiss={onDismiss} onKeyDown={(ev) => ev.key === "Enter" && onDismiss()}>
+      <Head count={due.length} now={0} title={`${plural(due.length, "session still waits", "sessions still wait")} for the restart`}>
+        Each comes back in its conversation, once it can.
+      </Head>
       <Rows held={due} ready={[]} />
-      {failed && (
-        <p className="fault" role="alert">
-          {failed}
-        </p>
-      )}
-      <div className="dialog-actions">
-        <button tabIndex={-1} className="btn" disabled={busy} onClick={() => run(core.keepAgents(), onDismiss)}>
+      <Foot fault={failed} held>
+        <button tabIndex={-1} className="act" type="button" disabled={busy} onClick={() => run(core.keepAgents(), onDismiss)}>
           Leave them as they are
         </button>
-        <button tabIndex={-1} className="btn danger" disabled={busy} onClick={() => run(core.restartAgents(true))}>
+        <button tabIndex={-1} className="act red" type="button" disabled={busy} onClick={() => run(core.restartAgents(true))}>
           Restart them now
         </button>
-        <button tabIndex={-1} className="btn" onClick={onDismiss}>
-          Close (Esc)
+        <button tabIndex={-1} className="act first" type="button" onClick={onDismiss}>
+          Close
+          <kbd>Esc</kbd>
         </button>
+      </Foot>
+    </KeyBox>
+  );
+}
+
+const ringSize = 84;
+const ringLine = 5;
+
+/** The question beside a ring with a part for each session: lit for one that restarts at once. */
+function Head({ count, now, title, busy, children }: { count: number; now: number; title: string; busy?: boolean; children: ReactNode }) {
+  return (
+    <header>
+      <span className="ring" aria-hidden="true">
+        <svg viewBox={`0 0 ${ringSize} ${ringSize}`}>
+          {ringParts(count, ringSize, ringLine).map((d, i) => (
+            <path key={i} d={d} className={i < now ? "now" : undefined} style={{ transitionDelay: `${i * 24}ms` }} />
+          ))}
+        </svg>
+        <b>{count}</b>
+      </span>
+      <div role="status" aria-busy={busy}>
+        <h2>{title}</h2>
+        <p>{children}</p>
       </div>
-    </Overlay>
+    </header>
   );
 }
 
 function Rows({ held, ready }: { held: RestartRow[]; ready: RestartRow[] }) {
+  if (held.length + ready.length === 0) return null;
   return (
-    <>
-      <div className="restart-rows">
-        <Group title="Later, so that nothing is lost" rows={held} />
-        <Group title="At once" rows={ready} />
-      </div>
-      {held.length > 0 && <p className="hint">A restart now cuts off a turn where it is, ends background tasks and planned wakeups, and loses text that is not sent. Prompts that wait are kept.</p>}
-    </>
+    <div className="restart-rows">
+      <Group title="At once" rows={ready} />
+      <Group title="Later, so that nothing is lost" rows={held} />
+    </div>
   );
 }
 
 function Group({ title, rows }: { title: string; rows: RestartRow[] }) {
   if (rows.length === 0) return null;
   return (
-    <>
-      <h4>
-        {title} · {rows.length}
-      </h4>
+    <section>
+      <h3>
+        {title} <span>{rows.length}</span>
+      </h3>
       <ul>
         {rows.map((r) => (
           <li key={r.id}>
@@ -123,7 +133,23 @@ function Group({ title, rows }: { title: string; rows: RestartRow[] }) {
           </li>
         ))}
       </ul>
-    </>
+    </section>
+  );
+}
+
+/** What went wrong, or what a restart of all of them now costs, and the ways on. */
+function Foot({ fault, held, children }: { fault: string; held: boolean; children: ReactNode }) {
+  return (
+    <footer className="take" onMouseDown={keepFocus}>
+      {fault ? (
+        <span className="fault" role="alert">
+          {fault}
+        </span>
+      ) : (
+        <span>{held && "A restart now cuts off a turn where it is, ends background tasks and planned wakeups, and loses text that is not sent. Prompts that wait are kept."}</span>
+      )}
+      {children}
+    </footer>
   );
 }
 

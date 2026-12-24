@@ -1,10 +1,11 @@
 import { Ban, Check, Combine, Copy, Inbox, ListChecks, PackageCheck, SendHorizontal, SquareTerminal } from "lucide-react";
 import { memo, type ReactNode } from "react";
-import { cardAge, closedVerdict, doingOf, endText, isRaw, markText, movedAt, movedOnADay, nameOf, newestNote, oneLine, projectName, sessionOf, startStuck, startText, verdictText, type Doing } from "./cards";
+import { closedVerdict, doingOf, endText, isRaw, markText, movedAt, movedOnADay, nameOf, newestNote, oneLine, projectName, sessionOf, startStuck, startText, verdictText, type Doing } from "./cards";
 import type { Card, Session } from "./core";
 import { isPlan, isTopic, joinedText, partsOf, progressText, projectsIn } from "./joined";
 import { Meter } from "./Meter";
 import { keyOf } from "./keys";
+import { ageText } from "./overview";
 import { ProjectMark } from "./ProjectMark";
 import { StateMark } from "./StateMark";
 
@@ -43,7 +44,7 @@ export function tileProps(card: Card, t: TileOf, turn?: number): Props {
   return {
     card,
     owner: !t.project,
-    age: cardAge(movedAt(card), t.now, movedOnADay(card)),
+    age: ageText(movedAt(card), t.now, movedOnADay(card)),
     aside: card.column === "done" ? endText(card, t.cards) : card.column === "ready" ? startText(card, t.sessions) : markText(card, t.cards),
     doing: card.column === "work" ? doingOf(card, sessionOf(card, t.sessions), t.home, t.now) : null,
     turn,

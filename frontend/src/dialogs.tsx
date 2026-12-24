@@ -1,22 +1,16 @@
 import { FilePen, Inbox, Square, SquareTerminal, X } from "lucide-react";
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useRef, useState } from "react";
 import { endAsks } from "./closing";
 import type { Session, ShellCommand } from "./core";
 import { islandQuestion } from "./IslandFaces";
 import { keepFocus } from "./input";
 import { isKey, keyOf } from "./keys";
 import { fileFields } from "./match";
-import { sessionState, shortDir, statusText, tabTitle } from "./model";
+import { tabTitle } from "./model";
 import { isWritten } from "./newNote";
-import { KeyBox, moved, Overlay } from "./popup";
+import { KeyBox } from "./popup";
 import { ProjectPicker } from "./ProjectPicker";
 import { RedQuestion } from "./RedQuestion";
-import { StateMark } from "./StateMark";
-
-/** A small box over the window: Send. */
-function Dialog(props: { label: string; onDismiss(): void; onKeyDown?(ev: KeyboardEvent): void; children: ReactNode }) {
-  return <Overlay className="dialog" {...props} />;
-}
 
 interface CloseProps {
   session: Session;
@@ -153,63 +147,5 @@ export function NoteDialog({ initial, projects, onChange, onSave, onDismiss }: N
         </button>
       </footer>
     </KeyBox>
-  );
-}
-
-interface SendProps {
-  /** What is sent, as the dialog's label says it: "the card". */
-  what: string;
-  /** To whom, as the heading says it: "an agent of booster". */
-  to: string;
-  text: string;
-  /** The agent sessions that can take it. */
-  sessions: Session[];
-  home: string;
-  /** What Enter does with it: "send". */
-  verb: string;
-  onSend(session: string): void;
-  /** Starts a new session for it; none for text that only an agent at work takes. */
-  onNew?(): void;
-  onDismiss(): void;
-}
-
-/** Sends cards or an answer to an agent session, or to a new one. */
-export function SendDialog({ what, to, text, sessions, home, verb, onSend, onNew, onDismiss }: SendProps) {
-  const [at, setAt] = useState(0);
-  const count = sessions.length + (onNew ? 1 : 0);
-  const choose = (i: number) => (i < sessions.length ? onSend(sessions[i].id) : onNew?.());
-  return (
-    <Dialog
-      label={`Send ${what}`}
-      onDismiss={onDismiss}
-      onKeyDown={(ev) => {
-        const next = moved(ev, at, count, "ArrowUp", "ArrowDown");
-        if (next !== null) setAt(next);
-        else if (ev.key === "Enter") choose(at);
-      }}
-    >
-      <h3>
-        Send {what} to {to}
-      </h3>
-      <p className="note-quote">{text}</p>
-      <ul className="choices">
-        {sessions.map((s, i) => (
-          <li key={s.id} className={i === at ? "selected" : ""} onMouseEnter={() => setAt(i)} onClick={() => choose(i)}>
-            <StateMark state={sessionState(s)} />
-            <span className="name">{tabTitle(s)}</span>
-            <span className="muted">{statusText(s)}</span>
-            <span className="path">
-              <bdi>{shortDir(s.worktree ?? s.dir, home)}</bdi>
-            </span>
-          </li>
-        ))}
-        {onNew && (
-          <li className={at === sessions.length ? "selected" : ""} onMouseEnter={() => setAt(sessions.length)} onClick={() => choose(sessions.length)}>
-            <span className="name">New session…</span>
-          </li>
-        )}
-      </ul>
-      <p className="hint">↑ ↓: the session. Enter: {verb}. Esc: cancel.</p>
-    </Dialog>
   );
 }

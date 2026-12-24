@@ -14,7 +14,7 @@ interface ListProps {
   children?: ReactNode;
 }
 
-/** The lines of a search's hits, as find in files lists them: the line with its matches marked, then its file and line. */
+/** The lines of a search's hits, one row for each: the line with its matches marked, then its file and line. */
 export function HitList({ hits, selected, onSelect, onOpen, children }: ListProps) {
   const list = useRef<HTMLDivElement>(null);
   useSelectedInView(list, selected);
@@ -23,7 +23,7 @@ export function HitList({ hits, selected, onSelect, onOpen, children }: ListProp
       {hits.map((h, i) => {
         const line = shownLine(h);
         return (
-          <button key={`${h.path}:${h.line}`} type="button" tabIndex={-1} className="row hit" aria-current={i === selected} title={`${h.path}:${h.line}`} onClick={() => onSelect(i)} onDoubleClick={() => onOpen(i)}>
+          <button key={`${h.path}:${h.line}`} type="button" tabIndex={-1} className="row found" aria-current={i === selected} title={`${h.path}:${h.line}`} onClick={() => onSelect(i)} onDoubleClick={() => onOpen(i)}>
             <span className="text">
               <Marked text={line.text} marks={line.marks} />
             </span>
