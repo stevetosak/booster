@@ -1,11 +1,12 @@
 import { ChevronsDownUp, ChevronsUpDown, RotateCw, Search } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { allOpen, overviewOf, cardOf, flipped, flippedAll, isEmpty, readAgo, type CardOf } from "./overview";
 import { OverviewCard } from "./OverviewCard";
 import { OverviewHeads, OverviewRows } from "./OverviewRows";
 import { useNow } from "./clock";
 import type { AgentsTree, Overview, Core } from "./core";
 import type { Group } from "./model";
+import { runIn } from "./motion";
 import type { Point } from "./popup";
 import { Skeleton } from "./Skeleton";
 
@@ -20,7 +21,9 @@ interface Props {
   tree: AgentsTree | null;
   /** The group the Operator came from. */
   current: string;
-  /** The open rows and lists, which the window keeps while the Overview is away. */
+  /** What kalfa told last, which the window keeps while the Overview is away, so that it opens with that and not empty. */
+  last: MutableRefObject<Overview | null>;
+  /** The open rows and lists, which the window keeps too. */
   unfolded: ReadonlySet<string>;
   onUnfolded(next: ReadonlySet<string>): void;
   onShow(session: string): void;
@@ -37,14 +40,15 @@ interface Props {
  * the threads are in the Agents tree, and the Operator's notes in Notes.
  */
 export function OverviewPage(p: Props) {
-  const { core, tree, current, unfolded, onUnfolded, onReadAgain } = p;
-  const [overview, setOverview] = useState<Overview | null>(null);
+  const { core, tree, current, last, unfolded, onUnfolded, onReadAgain } = p;
+  const [overview, setOverview] = useState(last.current);
   const [error, setError] = useState("");
   const [reading, setReading] = useState(false);
   const [query, setQuery] = useState("");
   const [card, setCard] = useState<{ of: CardOf; at: Point } | null>(null);
   /** The line whose card shows, which gets the keys back. */
   const opener = useRef<HTMLElement | null>(null);
+  const table = useRef<HTMLDivElement>(null);
   const now = useNow(60_000);
 
   const read = useCallback(
@@ -54,6 +58,7 @@ export function OverviewPage(p: Props) {
         .overview(refresh)
         .then(
           (b) => {
+            last.current = b;
             setOverview(b);
             setError("");
             if (refresh) onReadAgain();
@@ -62,7 +67,7 @@ export function OverviewPage(p: Props) {
         )
         .finally(() => setReading(false));
     },
-    [core, onReadAgain],
+    [core, last, onReadAgain],
   );
 
   useEffect(() => {
@@ -70,6 +75,12 @@ export function OverviewPage(p: Props) {
     const t = setInterval(() => read(false), readEvery);
     return () => clearInterval(t);
   }, [read]);
+
+  // The light runs into the bars of the Plans when they come, and once only: a filter or an open row draws them again.
+  const isRead = overview !== null;
+  useLayoutEffect(() => {
+    if (isRead) table.current!.querySelectorAll(".overview-meter > i").forEach(runIn);
+  }, [isRead]);
 
   const groups = useMemo(() => p.groups ?? [], [p.groups]);
   const live = useMemo(() => groups.flatMap((g) => g.sessions), [groups]);
@@ -102,7 +113,7 @@ export function OverviewPage(p: Props) {
         </button>
       </div>
       {error && <p className="banner">The Overview cannot be read: {error}</p>}
-      <div className="overview-table">
+      <div className="overview-table" ref={table}>
         {overview && !isEmpty(view) && <OverviewHeads view={view} />}
         <div className="overview-scroll">
           {overview === null && !error && <Skeleton rows={8} />}

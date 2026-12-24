@@ -26,7 +26,7 @@ import { agentsFor, beforeWork, nameOf, theCards } from "./cards";
 import { CardsTool } from "./CardsTool";
 import { closeQuestion } from "./closing";
 import { agentToOpen, checkoutsOf, crewOf, membersOf, seatOf, startPlaces } from "./crew";
-import { Core, CoreError, readParams, type AgentChange, type AgentKind, type AskQuote, type FinishedSession, type Offer, type Project, type Session, type ThemesState, type WaitingResult } from "./core";
+import { Core, CoreError, readParams, type AgentChange, type AgentKind, type AskQuote, type FinishedSession, type Offer, type Overview, type Project, type Session, type ThemesState, type WaitingResult } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog, SendDialog } from "./dialogs";
 import { Dock } from "./Dock";
 import { hasOpenTask, isEnded } from "./ended";
@@ -308,6 +308,7 @@ function WindowPage() {
   }, [ui.feed, isNew]);
   /** What is unfolded on the Overview, while the window runs. */
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set());
+  const lastOverview = useRef<Overview | null>(null);
   /** The sessions of the Agent whose room it is, which stays the same on the Overview and in the code room. */
   const crew = useMemo(() => crewOf(tree, agentsGroup(ui), agentsSession(ui)), [tree, ui]);
   const members = useMemo(() => membersOf(crew), [crew]);
@@ -1654,6 +1655,7 @@ function WindowPage() {
                   groups={ui.feed ? all : null}
                   tree={agents.tree}
                   current={ui.group}
+                  last={lastOverview}
                   unfolded={unfolded}
                   onUnfolded={setUnfolded}
                   onShow={(id) => dispatch({ type: "session", id })}

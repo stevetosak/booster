@@ -273,7 +273,7 @@ func noteLeast(least map[string]float64, what string, word paint, behind [3]floa
 }
 
 // In a light theme a page of the well is a light sheet, whose words are those of
-// the glass below it (.page in frame.css and tokens.css): the page, the plates on
+// the glass below it (.page in frame.css and glass.css): the page, the plates on
 // it, and a row under the pointer and the chosen one.
 func TestALightPageIsReadableOverAnyDesktop(t *testing.T) {
 	s, _ := open(t)
@@ -308,7 +308,7 @@ func TestALightPageIsReadableOverAnyDesktop(t *testing.T) {
 	}
 }
 
-// A card of the Board that asks is amber as a whole (--plate-asks in tokens.css),
+// A card of the Board that asks is amber as a whole (--plate-asks in glass.css),
 // and all its words have one of two inks.
 func TestAPlateThatAsksIsReadable(t *testing.T) {
 	s, _ := open(t)
@@ -332,6 +332,44 @@ func TestAPlateThatAsksIsReadable(t *testing.T) {
 			for role, got := range least {
 				if got < 4.5 {
 					t.Errorf("%s, %v through: %s on what asks has %.2f:1, want 4.5:1", th.ID, share.through, role, got)
+				}
+			}
+		}
+	}
+}
+
+// A Plan on the Overview is a bar of light, whose words can stand on the
+// brightest part of its light, also under the pointer (.overview-plan). They are
+// quieter where no agent is on the Plan, and the light is dim there.
+func TestAPlanIsReadableOnItsLight(t *testing.T) {
+	s, _ := open(t)
+	lights := map[string]struct {
+		strength float64
+		words    []string
+	}{"working": {0.34, []string{"ink"}}, "waiting": {0.34, []string{"ink"}}, "ink-2": {0.2, []string{"ink", "ink-2"}}}
+	for _, th := range s.State().Themes {
+		for _, share := range shares[:3] {
+			least := map[string]float64{}
+			for _, ground := range grounds(t, th, 0, share.through) {
+				colours, page := th.Colors, well(t, th, share.through).over(ground)
+				ink := read(t, colours["ink"], 0).rgb
+				bars := map[string]paint{"a bar": {ink, 0.075}, "a bar under the pointer": {ink, 0.12}}
+				if th.Ground == "light" {
+					colours, page = th.Glass, white(0.42).over(ground)
+					bars = map[string]paint{"a bar": white(0.72), "a bar under the pointer": white(0.95)}
+				}
+				for where, bar := range bars {
+					for role, light := range lights {
+						lit := paint{read(t, colours[role], 0).rgb, light.strength}.over(bar.over(page))
+						for _, word := range light.words {
+							noteLeast(least, word+" on the "+role+" of "+where, read(t, colours[word], 0), lit)
+						}
+					}
+				}
+			}
+			for what, got := range least {
+				if got < share.lit {
+					t.Errorf("%s, %v through: %s has %.2f:1, want %.1f:1", th.ID, share.through, what, got, share.lit)
 				}
 			}
 		}
