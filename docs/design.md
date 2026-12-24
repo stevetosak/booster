@@ -1290,6 +1290,16 @@ you** and **Done**. In a narrow window Inbox keeps its side and the others stand
 under each other beside it, For you first, since that is what waits for the
 Operator.
 
+Only what needs the Operator's hand is a **card**: a note to sort, a card in its
+turn, a question, a result. Work that goes on is a line as in the Agents tree, with
+its agent's state before the name and below it what the agent does now, and what is
+done is a line too. For you has a little more room than the others. A card has three
+parts wherever it stands: its name, the words, and a foot with the Project's mark,
+the age and what can be done with it. That stands there as words, which get a ground
+only under the pointer, and a question's plate is a quiet amber. The first cards of
+For you were larger, in a strong amber and with a filled button, and stood out too
+much; the same button on a smaller card looked cluttered (2026-12-24).
+
 Inbox does not grow into a list to scroll through, which is how the notes piled
 up before. It is in **groups**, each one row that opens in place, one at a time:
 **New**, with when the next sort comes, a way to sort now and in quiet words why
@@ -1330,10 +1340,12 @@ the Operator's other machines, the window shows that text and
 [asks first](#the-cards-on-more-than-one-machine), and the list of topics has only
 those that the card may join.
 
-Every move goes by drag, by the card's menu and by a key, and a line at the foot
+Every move goes by drag, by the card's menu and by a key, and a word at the foot
 says what it did, with Undo. After a key the next card has the focus, so that
 several can be judged in a row. Several cards can be picked, and moved together or
-[made one](#cards-that-become-one).
+[made one](#cards-that-become-one): what they offer together stands in a small
+island at the foot. A card that changes its column by itself glides there, as when
+its agent asks: its old place closes and the new one opens.
 What the Operator places is theirs: the open card says that agents leave it
 there. Deleting for good is only in the menu of a closed card, and asks first.
 
@@ -1350,7 +1362,9 @@ stay open all day. Rejected: in Inbox a group per Project
 (most cards can be of one) and one by age (it only hides), lanes per Project
 (they hide For you in a narrow window), a card in a popup or in a side panel (both
 cover columns), and a list of the closed cards that hides what is older than some
-number (the groups say how old they are).
+number (the groups say how old they are). Rejected for the look: five columns of the
+same cards, in which a question is one among many, and what waits laid out on top
+with the way of the rest below it, which moves the whole Board when an agent asks.
 
 ## Views in slots
 
@@ -1598,8 +1612,9 @@ at the left, Activity and its neighbours at the right, and the buttons of them
 all. What is read for long lies in the **well**, the sheet in the middle. It is
 smoked glass, darker and calmer than the rest: the first well was solid, and with
 so large a part of it closed, the window did not look like glass to the Operator.
-What floats over the well, such as a menu or the search, is solid, and the card on
-hover is glass that hides what it lies on. There is no title bar, no top bar and no
+What floats over both is a piece of the window's own glass that hides what it lies
+on: the card on hover, an open card of the Board, a menu and every other list that
+drops from a button. There is no title bar, no top bar and no
 status bar. What these said went to where it is looked for: the place to the
 island, the cursor and the language server to the foot of the code, and the
 account's limits to two rings at the foot of the left side, whose tip has the
@@ -1693,9 +1708,11 @@ light. **Agent light** takes the colour of the Agent on the screen, so the place
 is known before a word is read; the Board, the Overview and the map belong to no
 Agent, and there it has no hue. **Smoke** has no colour of its own, **Plum** is
 violet and **Ember** warm. **Frost** is light glass for a bright room, in which
-the pages of the well are light too, while the terminal, the code and the island
-stay dark in every theme; its well is nearly solid, since bright glass under it
-would make it grey. The six took the place of tosak Dark, Dusk and
+the pages of the well are light too: the Board, the Overview, Settings, the past
+sessions and the setup. Such a page is a light sheet on the glass, and its words are
+the glass' own. The terminal, the code and the island stay dark in every theme; the
+well of Frost is nearly solid for them, since bright glass under it would make it
+grey. The six took the place of tosak Dark, Dusk and
 Contrast; a settings file or a theme that names one of those gets Deep water.
 
 A theme is a file with the colours of two grounds, since a word needs another
@@ -1790,14 +1807,15 @@ The page has no picture of what lies behind the window, so a blur in the page
 stays while its list scrolls is solid for that reason, and those of the Overview
 stand above the list.
 
-The card on hover is glass and hides the words below it all the same. As it opens,
-the page asks the window for the small picture of the glass that it lies on
-(`/glass.png`), and lays it in the card where the glass itself is. The answer takes
-5 ms. Only the first card waits for it, since a later one has the last picture until
-then. It is a picture of one moment, and what changes behind the window while the
-card is open does not show in it. The card has light of its own, so the window
-darkens the picture where the desktop is bright, and the words keep their 4:1 there
-too. In a window with no glass the card has the plain ground.
+What floats over the page is glass and hides the words below it all the same. As a
+card or a menu opens, the page asks the window for the small picture of the glass
+that it lies on (`/glass.png`), and lays it in the box where the glass itself is. The
+answer takes 5 ms. Only the first box waits for it, since a later one has the last
+picture until then. It is a picture of one moment, and what changes behind the
+window while the box is open does not show in it. The box has light of its own, less
+of it where it is read for longer, so the window darkens the picture where the
+desktop is bright, and the words keep their 4:1 there too. In a window with no glass
+it has the plain ground.
 
 The window on Linux has no frame of the system, and is still a window like any
 other. It is given an empty title bar, so GTK goes on drawing its shadow and
@@ -1840,7 +1858,9 @@ dropped.
 The names go the way from the tree to the map: each leaves its row and comes to its
 box, those with the longest way first, while all else fades. The boxes and the
 lines come when the names are nearly there. The way back is the same and shorter,
-and it can turn round at any moment.
+and it can turn round at any moment. A card of the Board that changes its column goes
+as a picture of itself over the others, for 0.6 s, while its old place closes and the
+new one opens under it.
 
 The map moves more than any other place, since it is there to be looked at. Each
 light on it still says something. Work goes out from an Agent along the branch,
