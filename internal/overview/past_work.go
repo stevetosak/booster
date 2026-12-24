@@ -22,7 +22,7 @@ const worktreesEnd = ".worktrees"
 func (k known) past(one past.Session) (PastSession, int, *kalfa.Task) {
 	s := PastSession{
 		ID: one.ID, Kind: one.Kind, Dir: one.Dir, Role: one.KalfaRole, StartedBy: one.StartedBy, Started: one.Started, Ended: one.Ended,
-		Project: one.Project, Branch: one.Branch, Verdict: one.Verdict, Result: one.Result, Agent: one.KalfaAgent,
+		Project: one.Project, Branch: one.Branch, Brief: one.Brief, Verdict: one.Verdict, Result: one.Result, Agent: one.KalfaAgent,
 	}
 	i := k.pastProject(one)
 	if i >= 0 {

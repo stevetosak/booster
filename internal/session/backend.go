@@ -61,10 +61,13 @@ type Info struct {
 	Title string `json:"title"`           // what the program calls itself, an agent's without its state glyph
 	// WorkName is what booster calls an agent's session by the work that it does
 	// now (see package naming); none while booster has no name for it.
-	WorkName string    `json:"workName,omitempty"`
-	Size     Size      `json:"size"`
-	Started  time.Time `json:"started"`
-	Clients  int       `json:"clients"`
+	WorkName string `json:"workName,omitempty"`
+	// Brief says in two sentences what an agent's work is for and where it
+	// stands (see package brief); nil while booster has none.
+	Brief   *Brief    `json:"brief,omitempty"`
+	Size    Size      `json:"size"`
+	Started time.Time `json:"started"`
+	Clients int       `json:"clients"`
 	// KalfaAgent and KalfaRole are the kalfa Agent and role the session was
 	// started with (see Spec); `agent` already holds the agent's session id.
 	KalfaAgent string `json:"kalfaAgent,omitempty"`
@@ -106,6 +109,15 @@ type Info struct {
 	// place, for the Operator to bring it back or to close it; nil while the
 	// program runs.
 	Stopped *Stop `json:"stopped,omitempty"`
+}
+
+// Brief is what a session is about, for whoever rests on its row.
+type Brief struct {
+	Task   string `json:"task,omitempty"`   // what the work is for
+	Status string `json:"status,omitempty"` // where it stands
+	// At is the moment that it speaks of: what the session did later it does not
+	// know.
+	At time.Time `json:"at"`
 }
 
 // Stop is the end of an agent's program in a session that keeps its place.

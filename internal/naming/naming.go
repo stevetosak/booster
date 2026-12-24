@@ -17,7 +17,6 @@ package naming
 import (
 	"context"
 	"log"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -41,13 +40,11 @@ const (
 	// maxPrompt is how many characters of a prompt are kept, and maxAnswer how
 	// many of the end of the agent's last text, where its question stands.
 	maxPrompt = 400
+	promptEnd = 150 // of them, from the end of a long one
 	maxAnswer = 600
 	// maxGiven is how many characters of a card's title, or of what a thread
 	// asks, name a session; the thread's is a whole sentence.
 	maxGiven = 60
-	// nearlyUsed is the percentage of one of the account's limits from which on
-	// no run starts: what is left is the Operator's.
-	nearlyUsed = 95
 	// timeout ends a run that hangs; one takes some 3 s.
 	timeout = 45 * time.Second
 )
@@ -134,7 +131,7 @@ func (n *Namer) Heard(id string, r agentstate.Report, own bool) {
 			return
 		}
 		t := n.talk(id)
-		t.prompts = append(t.prompts, middleCut(words, maxPrompt))
+		t.prompts = append(t.prompts, oneline.Ends(words, maxPrompt-promptEnd, promptEnd))
 		t.prompts = t.prompts[max(0, len(t.prompts)-maxPrompts):]
 		t.fresh = true
 		n.Changed()
@@ -201,7 +198,7 @@ func (n *Namer) give(sessions []session.Info, names map[string]string) {
 // next is the session for which a run starts now, with its question; ok is false
 // for none. A session that waits is looked at again with the next view.
 func (n *Namer) next(sessions []session.Info, names map[string]string, projects []project.Detail) (id string, q question, ok bool) {
-	mayRun := n.opts.On() && !nearLimit(n.opts.Limits())
+	mayRun := n.opts.On() && !n.opts.Limits().NearlyUsed()
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	live := map[string]bool{}
@@ -226,14 +223,6 @@ func (n *Namer) next(sessions []session.Info, names map[string]string, projects 
 // prompts say what it works on.
 func byPrompts(s session.Info) bool {
 	return s.Kind != session.KindShell && (s.KalfaRole == "" || s.KalfaRole == kalfa.RoleMain)
-}
-
-func nearLimit(l *agentwork.Limits) bool {
-	if l == nil {
-		return false
-	}
-	near := func(w *agentwork.Window) bool { return w != nil && w.Percent >= nearlyUsed }
-	return near(l.FiveHour) || near(l.SevenDay)
 }
 
 // name runs the model for a session and gives it the name that it found. A run
@@ -262,13 +251,4 @@ func (n *Namer) name(ctx context.Context, id string, q question) {
 		}
 	}
 	log.Printf("names: session %s %s (%.1f s, %d tokens in, %d out)", id, says, time.Since(began).Seconds(), a.Usage.In, a.Usage.Out)
-}
-
-// repositoryOf is what stands beside the name already: the Project, else the
-// folder.
-func repositoryOf(s session.Info, projects []project.Detail) string {
-	if i, _ := project.Locate(s.Dir, projects); i >= 0 {
-		return projects[i].Name
-	}
-	return filepath.Base(s.Dir)
 }

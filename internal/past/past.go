@@ -47,6 +47,8 @@ type Session struct {
 	StartedBy  string    `json:"startedBy,omitempty"`
 	Started    time.Time `json:"started"`
 	Ended      time.Time `json:"ended"`
+	// Brief is the last that was said of what it was about.
+	Brief *session.Brief `json:"brief,omitempty"`
 	Place
 	// Verdict is how the close of its Task answered the finish line, and Result
 	// its proof, or why not, on one line. Both are empty until that is known: for
@@ -76,7 +78,7 @@ func (p Place) Or(known Place) Place {
 func Of(s session.Info, ended time.Time) Session {
 	out := Session{
 		ID: s.ID, Kind: s.Kind, Dir: s.Dir, Agent: s.Agent, Name: s.Name, Title: s.Title, WorkName: s.WorkName,
-		KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, StartedBy: s.StartedBy, Started: s.Started, Ended: ended,
+		KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, StartedBy: s.StartedBy, Started: s.Started, Ended: ended, Brief: s.Brief,
 	}
 	if s.Finished != nil {
 		out.Task, out.Verdict, out.Result = s.Finished.Task, kalfa.Holds, s.Finished.Text
@@ -188,6 +190,11 @@ func (s *Store) Placed(id string, at Place) {
 		at.Task = cmp.Or(one.Task, at.Task)
 		one.Place = at
 	})
+}
+
+// SetBrief keeps what a session that ended before was about.
+func (s *Store) SetBrief(id string, b *session.Brief) {
+	s.change(id, func(one *Session) { one.Brief = b })
 }
 
 // Settle keeps what came of the work of a session that ended before.

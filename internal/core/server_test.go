@@ -486,6 +486,19 @@ func TestAQuestionThatNeedsNoAnswer(t *testing.T) {
 	}
 }
 
+// TestALookAtWhatASessionIsAbout is the window's alone: an agent could spend the
+// Operator's Claude plan with it.
+func TestALookAtWhatASessionIsAbout(t *testing.T) {
+	p, srv, _ := startCore(t)
+	path := "/api/sessions/" + createIn(t, srv, "agent", t.TempDir()).ID + "/brief"
+	if code := call(t, p, "POST", path, nil, nil); code != http.StatusForbidden {
+		t.Errorf("an agent looks: %d, want 403", code)
+	}
+	if code := callAsWindow(t, p, "POST", path, nil, nil); code != http.StatusOK {
+		t.Errorf("the window looks: %d", code)
+	}
+}
+
 // TestAPromptThatWaits: the API says that a prompt waits and why, delivers it
 // on the window's word, and refuses that with a clear answer while text that is
 // not sent stands in the input.

@@ -39,8 +39,9 @@ type question struct {
 func questionOf(s session.Info, t *talk, projects []project.Detail) question {
 	last := len(t.prompts) - 1
 	return question{
-		Repository: repositoryOf(s, projects), Present: s.WorkName,
-		Before: append([]string{}, t.prompts[:last]...), Agent: t.answer, Prompt: t.prompts[last],
+		Repository: project.NameAt(s.Dir, projects), // it stands beside the name already
+		Present:    s.WorkName,
+		Before:     append([]string{}, t.prompts[:last]...), Agent: t.answer, Prompt: t.prompts[last],
 	}
 }
 
@@ -95,17 +96,6 @@ var command = regexp.MustCompile(`^/[\w:-]+(\s+|$)`)
 // begins with.
 func wordsOf(prompt string) string {
 	return strings.Join(strings.Fields(command.ReplaceAllString(strings.TrimSpace(prompt), "")), " ")
-}
-
-// middleCut leaves the beginning and the end of a long text: what is asked stands
-// before a pasted text or after it.
-func middleCut(text string, max int) string {
-	r := []rune(text)
-	if len(r) <= max {
-		return text
-	}
-	const end = 150
-	return string(r[:max-end]) + " … " + string(r[len(r)-end:])
 }
 
 // endOf is the end of a text, with at most max characters.

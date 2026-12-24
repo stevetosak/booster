@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/session"
@@ -90,5 +91,33 @@ func TestTheWorkNameOutlivesTheCore(t *testing.T) {
 	}
 	if got := called(); got != "Ferry times" {
 		t.Errorf("with the Operator's name emptied it is called %q", got)
+	}
+}
+
+// TestTheBriefOutlivesTheCore, and one of a session that ended has no place here.
+func TestTheBriefOutlivesTheCore(t *testing.T) {
+	o := restoreOptions(t)
+	changes := 0
+	o.OnChange = func() { changes++ }
+	first := New(o)
+	a := create(t, first, kindAgent, t.TempDir())
+	before := changes
+	b := session.Brief{Task: "Draw a map of the harbor", Status: "The piers come next", At: time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)}
+	if !first.SetBrief(a.ID, &b) || first.SetBrief("gone", &b) || changes != before+1 {
+		t.Errorf("%d changes told of one brief", changes-before)
+	}
+	first.Shutdown()
+
+	next := New(o)
+	defer next.Shutdown()
+	if _, errs := next.Restore(); len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	if got := infoOf(t, next, a.ID).Brief; got == nil || *got != b {
+		t.Errorf("after the restart it has %+v", got)
+	}
+	next.SetBrief(a.ID, nil)
+	if got := infoOf(t, next, a.ID).Brief; got != nil {
+		t.Errorf("taken away, it has %+v", got)
 	}
 }

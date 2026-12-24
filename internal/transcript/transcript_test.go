@@ -37,6 +37,10 @@ var claudeLines = []string{
 	`{"type":"user","message":{"role":"user","content":"<local-command-stdout>settings file</local-command-stdout>"}}`,
 	`{"type":"user","message":{"role":"user","content":"<bash-input>ls docs</bash-input>"},"timestamp":"2026-12-12T09:01:01.000Z"}`,
 	`{"type":"user","isCompactSummary":true,"message":{"role":"user","content":"a summary that names the settings file"}}`,
+	`{"type":"system","subtype":"away_summary","content":"We plan the settings file.","timestamp":"2026-12-12T09:01:30.000Z"}`,
+	`{"type":"system","subtype":"away_summary","content":"We plan the settings file (its schema first). Next, write it. (turn off recaps in /config)","timestamp":"2026-12-12T09:02:00.000Z"}`,
+	`{"type":"system","subtype":"away_summary","content":["settings file"]}`,
+	`{"type":"system","subtype":"informational","content":"settings file"}`,
 	`{"type": "user", "message": {"role": "user", "content": [{"type": "text", "text": "<b>Why</b> there?"}, {"type": "image", "source": {}}, 7]}, "timestamp": "yesterday"}`,
 	`{"type":"user","message":"settings file"}`,
 	`{"type":"user","message":{"content":{"text":"settings file"}}}`,
@@ -191,6 +195,37 @@ func TestTheNewestOfTwoTranscriptsCounts(t *testing.T) {
 	}
 	if got := read(t, s, session.KindClaude, claudeID); len(got) != len(claudeTurns) {
 		t.Errorf("%d turns, want those of the file written last", len(got))
+	}
+}
+
+// TestEnd: the end of a long conversation has its last turns and the last recap,
+// and the line that the read begins in tells nothing.
+func TestEnd(t *testing.T) {
+	s, home := store(t)
+	end := func(kind session.Kind, id string) End {
+		t.Helper()
+		e, err := s.End(context.Background(), kind, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return e
+	}
+	if got, want := end(session.KindClaude, claudeID), (End{claudeTurns, "We plan the settings file (its schema first). Next, write it."}); !reflect.DeepEqual(got, want) {
+		t.Errorf("a short one:\n got %+v\nwant %+v", got, want)
+	}
+	if got := end(session.KindPi, piID); len(got.Turns) != len(piTurns) || got.Recap != "" {
+		t.Errorf("one of pi: %+v", got)
+	}
+	const id = "2b2b2b2b-0000-4000-8000-000000000000"
+	said := func(text string) string {
+		return `{"type":"assistant","message":{"content":[{"type":"text","text":"` + text + `"}]}}`
+	}
+	write(t, filepath.Join(home, ".claude", "projects", "-src-app", id+".jsonl"), said("the beginning"), said(strings.Repeat("x", endBytes)), said("the end"))
+	if got := end(session.KindClaude, id); len(got.Turns) != 1 || got.Turns[0].Text != "the end" {
+		t.Errorf("a long one has %d turns", len(got.Turns))
+	}
+	if _, err := s.End(context.Background(), session.KindClaude, "3c3c3c3c-0000-4000-8000-000000000000"); !errors.Is(err, ErrNone) {
+		t.Errorf("one that is not there: %v", err)
 	}
 }
 

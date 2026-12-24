@@ -131,8 +131,19 @@ func TestARowOutlivesTheCoreButNotAWeek(t *testing.T) {
 		l.Ended(finished(shop(id, kalfa.RoleWorker, "m")))
 	}
 	l.TakeAway("seen")
+	changes := 0
+	l.OnChange = func() { changes++ }
+	last := session.Brief{Task: "Draw the shop", Status: "All is drawn", At: noon} // its last words come after its end
+	l.SetBrief("w", &last)
+	l.SetBrief("none", &last)
+	if changes != 1 {
+		t.Errorf("%d changes told of one brief", changes)
+	}
 	l = open(t, path)
 	check(t, "the next core", rows(l, shopMain), "w→m ")
+	if got := l.Finished([]session.Info{shopMain})[0].Brief; got == nil || *got != last {
+		t.Errorf("its row says %+v", got)
+	}
 	later(l, keepRow-time.Second)
 	check(t, "in the week", rows(l, shopMain), "w→m ")
 	later(l, time.Second)
