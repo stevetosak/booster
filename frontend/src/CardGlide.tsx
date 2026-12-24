@@ -17,6 +17,8 @@ export interface LetGo {
   ids: readonly string[];
   box: Box;
   at: number;
+  /** Takes away what the hand held: it stands there until the core has moved the cards. */
+  clear(): void;
 }
 
 /** How long after it the cards still come from there, in ms: later they go by themselves. */
@@ -26,6 +28,8 @@ const letGoCounts = 2000;
 interface Start {
   id: string;
   box: Box;
+  /** The hand let go of it there. */
+  fromHand: boolean;
 }
 
 interface Props {
@@ -53,18 +57,20 @@ export class CardGlide extends Component<Props, object, Start[] | null> {
     return ids.flatMap((id) => {
       const tile = tileOf(root.current!, id);
       if (!tile || !isSeen(tile)) return [];
-      const box = hand?.ids.includes(id) ? hand.box : tile.getBoundingClientRect();
+      const held = hand?.ids.includes(id) ? hand.box : null;
+      const box = held ?? tile.getBoundingClientRect();
       shrinkAway(tile);
-      return [{ id, box }];
+      return [{ id, box, fromHand: held !== null }];
     });
   }
 
-  componentDidUpdate(_was: Props, _state: object, starts: Start[] | null): void {
+  componentDidUpdate(was: Props, _state: object, starts: Start[] | null): void {
+    if (was.cards !== this.props.cards) this.props.letGo.current?.clear();
     const root = this.props.root.current;
     if (!root || !starts) return;
-    for (const { id, box } of starts) {
+    for (const { id, box, fromHand } of starts) {
       const tile = tileOf(root, id);
-      if (tile && isSeen(tile)) glideIn(tile, box, root);
+      if (tile && isSeen(tile)) glideIn(tile, box, root, fromHand);
     }
   }
 

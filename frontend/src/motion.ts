@@ -44,9 +44,10 @@ export function growIn(el: HTMLElement): void {
 /**
  * Lets what stands in a list now come from where it stood before: its place
  * opens, and a picture of it, which .glides, goes there over all else. It is
- * itself there again before the picture fades, so nobody sees the change.
+ * itself there again before the picture fades, so nobody sees the change. A
+ * picture that the hand let go was there all the time, so it does not come in.
  */
-export function glideIn(el: HTMLElement, from: Box, over: HTMLElement): void {
+export function glideIn(el: HTMLElement, from: Box, over: HTMLElement, fromHand: boolean): void {
   if (isCalm()) return;
   const to = el.getBoundingClientRect();
   const picture = pictureOf(el);
@@ -59,7 +60,7 @@ export function glideIn(el: HTMLElement, from: Box, over: HTMLElement): void {
   picture.animate([{ transform: `translate(${from.x - to.x}px, ${from.y - to.y}px)`, easing: "cubic-bezier(0.5, 0, 0.1, 1)" }, { transform: "none" }], { duration: glides });
   const all = glides + clears;
   const end = () => picture.remove();
-  picture.animate([{ opacity: 0 }, { opacity: 1, offset: 90 / all }, { opacity: 1, offset: (glides + 60) / all }, { opacity: 0 }], { duration: all, fill: "forwards" }).finished.then(end, end);
+  picture.animate([{ opacity: fromHand ? 1 : 0 }, { opacity: 1, offset: 90 / all }, { opacity: 1, offset: (glides + 60) / all }, { opacity: 0 }], { duration: all, fill: "forwards" }).finished.then(end, end);
 }
 /** How long the way to another list takes, in ms, and then the end of the picture that went it. */
 const glides = 620;
