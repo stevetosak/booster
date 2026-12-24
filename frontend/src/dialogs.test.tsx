@@ -6,7 +6,7 @@ import type { Session, ShellCommand } from "./core";
 import { DeleteCard } from "./DeleteCard";
 import { CloseDialog, CloseFileDialog, NoteDialog } from "./dialogs";
 import { card, session, shell } from "./fixtures";
-import { RedQuestion } from "./RedQuestion";
+import { Question } from "./Question";
 
 const noop = () => {};
 
@@ -68,7 +68,7 @@ test("a card that goes for good says how much goes with it", () => {
 });
 
 test("a yes that cannot be given yet is off", () => {
-  const ask = (ready?: boolean) => renderToStaticMarkup(<RedQuestion label="Remove" sign={Minus} name="pier" asks="Remove it?" yes="Remove it" ready={ready} onYes={noop} onDismiss={noop} />);
+  const ask = (ready?: boolean) => renderToStaticMarkup(<Question label="Remove" sign={Minus} name="pier" asks="Remove it?" yes="Remove it" ready={ready} onYes={noop} onDismiss={noop} />);
   expect(ask()).not.toContain("disabled");
   expect(ask(false)).toMatch(/<button class="act first"[^>]* disabled=""/);
 });

@@ -1,7 +1,7 @@
 /**
  * The search of a symbol's usages: the language servers' references at the
- * cursor, without the declaration, as find in files' hits for the code room's
- * popup. Each search has its own id and tells the code room as it starts and
+ * cursor, without the declaration, as find in files' hits for the island.
+ * Each search has its own id and tells the code room as it starts and
  * as it ends; a new search cancels the one before.
  */
 

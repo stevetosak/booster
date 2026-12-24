@@ -38,6 +38,13 @@ export const markColours: readonly Colour[] = [
 /** A mark's colour; one of a later core, which has more of them, takes one of these. */
 export const colourOf = (m: Mark): Colour => markColours[m.colour % markColours.length];
 
+/** The letters that a name gets first in the core (lettersOf in internal/project/marks.go): of its two first words, else its first two. */
+export function lettersOf(name: string): string {
+  const words = name.replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? ["?"];
+  const [first, second] = words.map((w) => [...w]);
+  return second ? first[0] + second[0] : first.slice(0, 2).join("");
+}
+
 /** The Projects' marks by name; a core older than the marks gives none. */
 export function marksOf(projects: readonly Project[]): ReadonlyMap<string, Mark> {
   return new Map(projects.flatMap((p) => (p.mark ? [[p.name, p.mark]] : [])));

@@ -1,16 +1,20 @@
-import { CloudDownload, Folder, FolderGit2, Square, SquareCheck, TriangleAlert } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Check, CloudDownload, Folder, FolderGit2, X } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import type { Core, Offer, OfferPlan, Reach } from "./core";
 import { shortPaths } from "./AddProject";
+import { Fault } from "./AgentDialogs";
 import { typingPause } from "./FolderField";
 import { startDir } from "./folders";
 import { toggled } from "./importRepositories";
 import { keepFocus, takeKey } from "./input";
 import { isKey, keyOf } from "./keys";
+import { MarkTile, MarkTiles, movedInTiles } from "./MarkTiles";
 import { shortDir } from "./model";
-import { bringAll, bringLabel, canBring, hostOf, isCloning, noEdits, offerMore, offerName, offerSays, offerState, type OfferEdits } from "./offers";
+import { bringAll, bringLabel, canBring, clonedPart, hostOf, isCloning, noEdits, offerName, offerOwners, offerSays, type OfferEdits } from "./offers";
 import { plural } from "./overview";
-import { moved, Overlay, useSelectedInView } from "./popup";
+import { KeyBox } from "./popup";
+import { MarkOf } from "./ProjectMark";
+import { messageOf } from "./usePlan";
 
 interface Props {
   core: Pick<Core, "offerPlan" | "takeOffer" | "stopClone" | "putOfferAway">;
@@ -28,15 +32,15 @@ const ways: { reach: Reach; name: string }[] = [
 ];
 
 /**
- * The repositories of kalfa's Agents that are no Project on this machine. For
- * the chosen one a line says what the yes does, as the core plans it: add the
- * checkout that is there, or clone, from which address and to which folder. A
- * Several that are ticked come in one yes, each with its plan in its row. A
- * clone runs in the core, so it goes on when the popup closes.
+ * The repositories of kalfa's Agents that are no Project on this machine, each
+ * as a mark with no colour yet. Below the marks stands what the yes does with
+ * the chosen one, as the core plans it: add the checkout that is there, or
+ * clone, from which address and to which folder. Several that are ticked come
+ * in one yes. A clone fills its mark from the bottom; it runs in the core, so it
+ * goes on when the island closes.
  */
-export function OffersPopup({ core, home, offers, first, onDismiss }: Props) {
+export function OffersDialog({ core, home, offers, first, onDismiss }: Props) {
   const rows = [...offers.filter((o) => !o.away), ...offers.filter((o) => o.away)];
-  const firstAway = rows.findIndex((o) => o.away);
   const [chosen, setChosen] = useState(first ?? rows[0]?.key);
   const [edits, setEdits] = useState<OfferEdits>(noEdits);
   const [failed, setFailed] = useState<Record<string, string>>({});
@@ -44,16 +48,13 @@ export function OffersPopup({ core, home, offers, first, onDismiss }: Props) {
   const [bringing, setBringing] = useState(false);
   /** The offer that the core was asked to change, until it answers. */
   const [asked, setAsked] = useState("");
-  const list = useRef<HTMLDivElement>(null);
-  const field = useRef<HTMLInputElement>(null);
+  const tiles = useRef<HTMLDivElement>(null);
   // When the chosen one becomes a Project none is chosen, so that one more Enter does not take the next.
   const at = rows.findIndex((o) => o.key === chosen);
-  useSelectedInView(list, at);
   const came = useCame(offers);
-  // The field has the keys, or the list while no offer is chosen. A button that goes while it has them would take them from the popup.
+  // The marks have the keys, and the folder's field once it is clicked or Tab goes there. A button that goes while it has them would take them from the island.
   useEffect(() => {
-    const on = document.activeElement;
-    if (on === document.body || on === list.current) (field.current ?? list.current)?.focus();
+    if (document.activeElement === document.body) tiles.current?.focus({ preventScroll: true });
   });
   const offer: Offer | undefined = rows[at];
   const key = offer?.key ?? "";
@@ -61,7 +62,10 @@ export function OffersPopup({ core, home, offers, first, onDismiss }: Props) {
 
   const typed = edits.dirs[key];
   const dir = typed === undefined ? "" : /^[~/]/.test(typed.trim()) ? startDir(typed.trim(), home) : null;
-  const { plan, error, current } = usePlan(core, key, dir, edits.reach[hostOf(key)], cloning);
+  const { plan: last, error, current } = usePlan(core, key, dir, edits.reach[hostOf(key)], cloning);
+  const plan = last?.key === key ? last : undefined;
+  /** Until its own plan is read the one before stands there, dim, so that nothing flashes. */
+  const shown = plan ?? last;
   const ticks = rows.filter((o) => canBring(o) && ticked.includes(o.key)).map((o) => o.key);
   const open = rows.filter(canBring).map((o) => o.key);
   const all = open.length > 0 && ticks.length === open.length;
@@ -96,14 +100,15 @@ export function OffersPopup({ core, home, offers, first, onDismiss }: Props) {
   const take = () => ready && ask(core.takeOffer({ key, way: plan.way, dir: plan.dir, reach: plan.reach }));
   const choose = (i: number) => setChosen(rows[i].key);
   const onKeyDown = (ev: KeyboardEvent) => {
-    const next = moved(ev, at < 0 && ev.key === "ArrowUp" ? 0 : at, rows.length, "ArrowUp", "ArrowDown");
+    const inText = ev.target instanceof HTMLInputElement && (ev.key === "ArrowLeft" || ev.key === "ArrowRight");
+    const next = inText ? null : movedInTiles(ev, tiles.current, at);
     if (next !== null) return choose(next);
     if (isKey(ev, "tick")) {
       takeKey(ev);
       return tick(offer);
     }
     if (ev.key !== "Enter" || ev.repeat) return;
-    // The popup takes Enter before the control that has the focus gets it.
+    // The island takes Enter before the control that has the focus gets it.
     const button = ev.target instanceof HTMLElement && ev.target.closest("button");
     if (button) button.click();
     else if (ticks.length > 0) bring();
@@ -111,133 +116,128 @@ export function OffersPopup({ core, home, offers, first, onDismiss }: Props) {
   };
 
   const why = failed[key] ?? error ?? plan?.refused ?? offer?.clone?.failed;
+  /** The yes does nothing with a ticked one that is refused, and did nothing with one that failed. */
+  const isRefused = (o: Offer) => !!(ticks.includes(o.key) ? (plans[o.key]?.error ?? plans[o.key]?.plan?.refused) : (failed[o.key] ?? o.clone?.failed));
   return (
-    <Overlay label="Clone or add missing repositories" className="popup narrow offers" onDismiss={onDismiss} onKeyDown={onKeyDown}>
-      <div className="head">
+    <KeyBox label="Clone or add missing repositories" className="marks-face offers-face" onDismiss={onDismiss} onKeyDown={onKeyDown}>
+      <header className="field lit">
         <CloudDownload />
-        <strong>Clone or add missing repositories</strong>
+        <h2>Your Agents own these</h2>
+        <span role="status">{came.length > 0 ? `${came.join(", ")} ${came.length === 1 ? "is" : "are"} here now.` : "and this machine has no Project for them"}</span>
         {open.length > 1 && (
-          <button type="button" className="btn sm offer-all" disabled={bringing} onMouseDown={keepFocus} onClick={() => setTicked(all ? [] : open)}>
+          <button type="button" className="act" disabled={bringing} onMouseDown={keepFocus} onClick={() => setTicked(all ? [] : open)}>
             {all ? "Untick all" : `Tick all ${open.length}`}
           </button>
         )}
-      </div>
-      <p className="offer-lead" role="status">
-        {came.length > 0 ? `${came.join(", ")} ${came.length === 1 ? "is" : "are"} here now.` : "Your Agents own them, and this machine has no Project for them. Pick one, or tick several to bring them together."}
-      </p>
-      <div className="results" ref={list} tabIndex={-1} onMouseDown={keepFocus}>
-        {rows.length === 0 && <p className="nothing">Every repository of your Agents is here.</p>}
+      </header>
+      <MarkTiles tiles={tiles} at={at} haveKeys>
         {rows.map((o, i) => (
-          <div key={o.key}>
-            {i === firstAway && <h3>Put away</h3>}
-            <button type="button" tabIndex={-1} className="row" aria-current={i === at} title={o.key} onClick={() => choose(i)}>
-              {canBring(o) ? (
-                <span
-                  className="offer-tick"
-                  role="checkbox"
-                  aria-checked={ticks.includes(o.key)}
-                  aria-label={`Bring ${offerName(o.key)}`}
-                  onClick={(ev) => {
-                    ev.stopPropagation();
-                    tick(o);
-                  }}
-                >
-                  {ticks.includes(o.key) ? <SquareCheck /> : <Square />}
-                </span>
-              ) : (
-                <FolderGit2 />
-              )}
-              <span className="name">{offerName(o.key)}</span>
-              <span className="where">{o.key.slice(0, o.key.lastIndexOf("/"))}</span>
-              <span className={o.clone?.failed ? "where end offer-failed" : "where end"}>{offerState(o)}</span>
-            </button>
-            {i !== at && <More offer={o} ticked={ticks.includes(o.key)} plan={plans[o.key]?.plan} error={failed[o.key] ?? plans[o.key]?.error} home={home} />}
-          </div>
+          <MarkTile
+            key={o.key}
+            mark={<MarkOf name={offerName(o.key)} plain={FolderGit2} />}
+            sign={isCloning(o) ? <i className="fill" style={{ "--p": `${clonedPart(o)}%` } as CSSProperties} /> : canBring(o) && <TickBox on={ticks.includes(o.key)} not={isRefused(o)} label={`Bring ${offerName(o.key)}`} onTick={() => tick(o)} />}
+            name={offerName(o.key)}
+            small={isCloning(o) ? `${clonedPart(o)}%` : o.away ? "put away" : undefined}
+            chosen={i === at}
+            look={ticks.includes(o.key) ? "ticked" : o.away && !isCloning(o) ? "away" : undefined}
+            title={o.key}
+            aria-label={offerName(o.key)}
+            onChoose={() => choose(i)}
+          />
         ))}
-      </div>
+      </MarkTiles>
+      {rows.length === 0 && <p className="says">Every repository of your Agents is here.</p>}
       {offer && (
-        <section className="offer-chosen" aria-label={offerName(key)}>
-          <label className="field small">
-            <Folder />
-            <span className="visually-hidden">The folder for {offerName(key)}</span>
-            <input
-              ref={field}
-              value={cloning ? shortDir(offer.clone!.dir, home) : (typed ?? (plan && plan.key === key ? shortDir(plan.dir, home) : ""))}
-              readOnly={cloning}
-              spellCheck={false}
-              autoComplete="off"
-              placeholder="A folder, as ~/Projects/app"
-              onChange={(ev) => {
-                forget([key]);
-                setEdits((e) => ({ ...e, dirs: { ...e.dirs, [key]: ev.target.value } }));
-              }}
-            />
-          </label>
-          <div className={current || cloning ? "offer-says" : "offer-says stale"} role="status">
-            {cloning ? (
-              <>
-                <p>
-                  Clones <code>{offer.clone!.address}</code>
-                </p>
-                <p className="offer-progress">{offer.clone!.progress || "Waits for the host"}</p>
-              </>
-            ) : (
-              <>
-                {dir === null ? <p>A folder starts with / or ~.</p> : plan && !plan.refused && <Says plan={plan} home={home} />}
-                {why && dir !== null && (
-                  <p className="offer-why">
-                    <TriangleAlert />
-                    <span>{shortPaths(why, home)}</span>
-                  </p>
-                )}
-              </>
-            )}
-          </div>
-          <div className="offer-acts" onMouseDown={keepFocus}>
-            {!cloning && plan?.reach && plan.way === "clone" && (
-              <span className="offer-reach" role="group" aria-label={`How git reaches ${hostOf(key)}`}>
+        <section className="one plan" aria-label={offerName(key)}>
+          <div className="place" onMouseDown={(ev) => !(ev.target instanceof HTMLInputElement) && keepFocus(ev)}>
+            <label className="field small">
+              <Folder />
+              <span className="visually-hidden">The folder for {offerName(key)}</span>
+              <input
+                value={cloning ? shortDir(offer.clone!.dir, home) : (typed ?? (plan ? shortDir(plan.dir, home) : ""))}
+                readOnly={cloning}
+                spellCheck={false}
+                autoComplete="off"
+                placeholder={current ? "A folder, as ~/Projects/app" : ""}
+                onChange={(ev) => {
+                  forget([key]);
+                  setEdits((e) => ({ ...e, dirs: { ...e.dirs, [key]: ev.target.value } }));
+                }}
+              />
+            </label>
+            {!cloning && shown?.reach && shown.way === "clone" && (
+              <span className="ways" role="group" aria-label={`How git reaches ${hostOf(key)}`}>
                 {ways.map((w) => (
-                  <button key={w.reach} type="button" aria-pressed={plan.reach === w.reach} onClick={() => setEdits((e) => ({ ...e, reach: { ...e.reach, [hostOf(key)]: w.reach } }))}>
+                  <button key={w.reach} type="button" aria-pressed={shown.reach === w.reach} onClick={() => setEdits((e) => ({ ...e, reach: { ...e.reach, [hostOf(key)]: w.reach } }))}>
                     {w.name}
                   </button>
                 ))}
               </span>
             )}
-            {cloning ? (
-              <button type="button" className="btn" disabled={asked === key} onClick={() => ask(core.stopClone(key))}>
+            {cloning && (
+              <button type="button" className="act" disabled={asked === key} onClick={() => ask(core.stopClone(key))}>
                 Stop
               </button>
+            )}
+          </div>
+          <div className={current || cloning ? undefined : "stale"} role="status">
+            {cloning ? (
+              <>
+                <p>
+                  Clones <code>{offer.clone!.address}</code>
+                </p>
+                <p className="progress">{offer.clone!.progress || "Waits for the host"}</p>
+              </>
             ) : (
               <>
-                <button type="button" className="btn" disabled={asked === key} title={offer.away ? "Offer it again" : "Offer it no more on this machine"} onClick={() => ask(core.putOfferAway(key, !offer.away))}>
-                  {offer.away ? "Take back" : "Put away"}
-                </button>
-                {ticks.length === 0 && (
-                  <button type="button" className="btn primary" disabled={!ready} onClick={take}>
-                    {plan?.way === "add" ? "Add" : offer.clone?.failed ? "Clone again" : "Clone"}
-                  </button>
-                )}
+                {dir === null ? <p>A folder starts with / or ~.</p> : shown && !shown.refused && <Says plan={shown} home={home} />}
+                {why && dir !== null ? <Fault>{shortPaths(why, home)}</Fault> : <p className="owners">{offerOwners(offer)}</p>}
               </>
             )}
           </div>
         </section>
       )}
-      {ticks.length > 0 && (
-        <div className="offer-acts offer-batch" onMouseDown={keepFocus}>
-          <span>{plural(ticks.length, "repository", "repositories")} ticked</span>
-          <button type="button" className="btn primary" disabled={!canAll} onClick={bring}>
-            {planned.length > 0 ? bringLabel(planned) : "Clone or add"}
+      <footer className="take" onMouseDown={keepFocus}>
+        <span>{ticks.length > 0 ? `${plural(ticks.length, "repository", "repositories")} ticked` : `${open.length > 1 ? `${keyOf("tick")} ticks several. ` : ""}A clone goes on when this closes.`}</span>
+        {offer && !cloning && ticks.length === 0 && (
+          <button type="button" className="act" disabled={asked === key} title={offer.away ? "Offer it again" : "Offer it no more on this machine"} onClick={() => ask(core.putOfferAway(key, !offer.away))}>
+            {offer.away ? "Take back" : "Put away"}
           </button>
-        </div>
-      )}
-      <footer>
-        {ready && <span>{plan.way === "add" ? "Enter adds" : "Enter clones"}</span>}
-        {canAll && <span>Enter brings the ticked ones</span>}
-        {offer && canBring(offer) && <span>{keyOf("tick")} ticks</span>}
-        <span>Up and Down pick a repository</span>
-        <span>{cloning ? "Esc closes, the clone goes on" : "Esc closes"}</span>
+        )}
+        {ticks.length > 0 ? (
+          <button type="button" className="act first" disabled={!canAll} onClick={bring}>
+            {planned.length > 0 ? bringLabel(planned) : "Clone or add"}
+            <kbd>Enter</kbd>
+          </button>
+        ) : (
+          offer &&
+          !cloning && (
+            <button type="button" className="act first" disabled={!ready} onClick={take}>
+              {plan?.way === "add" ? "Add" : offer.clone?.failed ? "Clone again" : "Clone"}
+              <kbd>Enter</kbd>
+            </button>
+          )
+        )}
       </footer>
-    </Overlay>
+    </KeyBox>
+  );
+}
+
+/** The corner of a mark that several can be ticked with: a ring once the pointer comes, a tick, or a cross for one that the yes does not or did not bring. */
+function TickBox({ on, not, label, onTick }: { on: boolean; not: boolean; label: string; onTick(): void }) {
+  return (
+    <span
+      role="checkbox"
+      aria-checked={on}
+      aria-label={label}
+      className={not ? "tick no" : on ? "tick" : "tick box"}
+      onClick={(ev) => {
+        ev.stopPropagation();
+        onTick();
+      }}
+    >
+      {not ? <X /> : on && <Check />}
+    </span>
   );
 }
 
@@ -258,12 +258,7 @@ function Says({ plan, home }: { plan: OfferPlan; home: string }) {
   );
 }
 
-function More({ offer, ticked, plan, error, home }: { offer: Offer; ticked: boolean; plan?: OfferPlan; error?: string; home: string }) {
-  const more = offerMore(offer, ticked, plan, error, home);
-  return more && <p className={more.failed ? "row-more failed" : "row-more"}>{shortPaths(more.text, home)}</p>;
-}
-
-/** The names of the offers that became Projects while the popup is open. */
+/** The names of the offers that became Projects while the island is open. */
 function useCame(offers: readonly Offer[]): string[] {
   const before = useRef(offers);
   const [came, setCame] = useState<string[]>([]);
@@ -277,7 +272,7 @@ function useCame(offers: readonly Offer[]): string[] {
 
 /**
  * The core's plan for an offer, read after a pause in the typing; current while
- * it is the plan of what stands in the popup. An empty folder has the core
+ * it is the plan of what stands in the island. An empty folder has the core
  * propose one, and null is no folder yet. A clone that ends changes the plan.
  */
 function usePlan(core: Props["core"], key: string, dir: string | null, reach: Reach | undefined, cloning: boolean): { plan?: OfferPlan; error?: string; current: boolean } {
@@ -285,7 +280,7 @@ function usePlan(core: Props["core"], key: string, dir: string | null, reach: Re
   const of = key && dir !== null && !cloning ? JSON.stringify([key, dir, reach]) : "";
   useEffect(() => {
     if (!of) return;
-    setGot((g) => (g?.key === key ? { ...g, of: "" } : null));
+    setGot((g) => g && { ...g, of: "" });
     const stop = new AbortController();
     const timer = setTimeout(
       () => {
@@ -301,7 +296,7 @@ function usePlan(core: Props["core"], key: string, dir: string | null, reach: Re
       stop.abort();
     };
   }, [core, of]);
-  return { plan: got?.plan, error: got?.error, current: !!of && got?.of === of };
+  return { plan: got?.plan, error: got?.key === key ? got.error : undefined, current: !!of && got?.of === of };
 }
 
 interface Planned {
@@ -344,5 +339,3 @@ function usePlans(core: Props["core"], keys: readonly string[], edits: OfferEdit
   }, [core, wanted]);
   return Object.fromEntries(asks.map(({ key, of }) => [key, { ...got[key], of, current: got[key]?.of === of }]));
 }
-
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));

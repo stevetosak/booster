@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Offer, OfferClone } from "./core";
-import { hostOf, isCloning, offerFor, offerName, offerSays, offersLine, offerState } from "./offers";
+import { clonedPart, hostOf, isCloning, offerFor, offerName, offerOwners, offerSays, offersLine } from "./offers";
 
 const offer = (name: string, more: Partial<Offer> = {}): Offer => ({ key: `git.example/harbour/${name}`, agents: ["harbour"], ...more });
 const clone = (more: Partial<OfferClone> = {}): OfferClone => ({ address: "git@git.example:harbour/x.git", dir: "/home/op/x", started: "", ...more });
@@ -36,11 +36,14 @@ test("Switch Project names the offer that has what was typed, also one put away"
   expect(offerFor("dock", all)).toBeNull();
 });
 
-test("a row says how its clone stands", () => {
-  const state = (c?: OfferClone) => offerState(offer("pier", { clone: c }));
-  expect([state(), state(clone()), state(clone({ progress: "Receiving objects:  42% (21/50)" })), state(clone({ failed: "stopped" }))]).toEqual(["Agent harbour", "cloning", "cloning, 42%", "not cloned"]);
-  expect([offerState(offer("pier", { agents: ["pier"] })), offerState(offer("pier", { agents: ["pier", "quay"] }))]).toEqual(["", "Agents pier, quay"]);
+test("a clone has come as far as git received it, and never goes back while git puts it in its place", () => {
+  const part = (progress?: string) => clonedPart(offer("pier", { clone: clone({ progress }) }));
+  expect([part(), part("remote: Counting objects:  80% (40/50)"), part("Receiving objects:  42% (21/50), 1.20 MiB | 2.40 MiB/s"), part("Resolving deltas:   3% (1/33)"), part("Updating files:  12% (6/50)")]).toEqual([0, 0, 42, 100, 100]);
   expect([isCloning(offer("pier")), isCloning(offer("pier", { clone: clone() })), isCloning(offer("pier", { clone: clone({ failed: "x" }) }))]).toEqual([false, true, false]);
+});
+
+test("the Agents that own it are named where its own name does not say so", () => {
+  expect([offerOwners(offer("pier", { agents: ["pier"] })), offerOwners(offer("pier")), offerOwners(offer("pier", { agents: ["pier", "quay"] }))]).toEqual(["", "The Agent harbour owns it.", "The Agents pier, quay own it."]);
 });
 
 test("the yes is told before it is said: what is cloned and where it goes, or which checkout is added", () => {

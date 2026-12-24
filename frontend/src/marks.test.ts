@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { describe, expect, test } from "vitest";
 import { cssToHex } from "./editor/color";
-import { colourOf, markColours, marksOf } from "./marks";
+import { colourOf, lettersOf, markColours, marksOf } from "./marks";
 import { project } from "./fixtures";
 
 /** The themes that ship, as their files name their colours. */
@@ -48,4 +48,8 @@ test("a colour that the page does not know yet takes one that it has", () => {
 test("the marks by the Projects' names, without those that have none", () => {
   const mark = { letters: "ap", colour: 3 };
   expect([...marksOf([{ ...project("app"), mark }, project("lib")])]).toEqual([["app", mark]]);
+});
+
+test("a name has the letters that the core gives it first (TestLettersOfAName)", () => {
+  expect(["harbor", "sky-atlas", "skyAtlas", "HTTP", "shop.example", "Čamec", "2048", "--"].map(lettersOf)).toEqual(["ha", "sa", "sa", "ht", "se", "ča", "20", "?"]);
 });

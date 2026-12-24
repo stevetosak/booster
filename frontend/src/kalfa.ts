@@ -1,7 +1,7 @@
 import type { AgentChange, AgentsTree, Harness, KalfaModule, KalfaRefusal, Project } from "./core";
 import { plural } from "./overview";
 
-export const agentGives = "An Agent is the keeper of a repository: one main session that you talk to, which starts others for the work. kalfa keeps the list of them.";
+export const agentGives = "An Agent is the keeper of a repository: one main session that you talk to, which starts others for the work.";
 
 export const agentName = /^[a-z][a-z0-9-]*$/;
 export const agentNameForm = "A name starts with a letter and has lower-case letters, digits and dashes.";

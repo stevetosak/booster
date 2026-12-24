@@ -115,7 +115,7 @@ export interface Selected {
   language: string;
 }
 
-/** The usages of a symbol, as their popup lists them: find in files' hits; null while the servers find them. */
+/** The usages of a symbol, as the island lists them: find in files' hits; null while the servers find them. */
 export interface Usages {
   /** Each search of usages has its own. */
   id: number;

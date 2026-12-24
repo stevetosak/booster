@@ -142,7 +142,7 @@ function Foot({ fault, held, children }: { fault: string; held: boolean; childre
   return (
     <footer className="take" onMouseDown={keepFocus}>
       {fault ? (
-        <span className="fault" role="alert">
+        <span className="not" role="alert">
           {fault}
         </span>
       ) : (

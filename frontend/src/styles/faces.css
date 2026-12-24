@@ -1,11 +1,13 @@
 /* What opens in the island. Each action has a light and a form of its own, tied to what it does, so that it is known before
    a word of it is read: the search is a light that looks, a note the card that it becomes, a new session the branch that it
    becomes, an agent's question a call, the end of something the same call in red, work that is done the mark with a tick,
-   and the Projects are their marks. The black shape round them is in island.css. */
+   the Projects are their marks, and what becomes one is a mark with no colour yet. The black shape round them is in
+   island.css. */
 
 /* The light of an action: its rim, its glow, its caret and its first button have it. That of the search is the theme's; a note
-   has the cream of paper, the Projects the hue of the chosen one's mark (--light, OpenIsland.tsx), and the others the colours
-   of the states, which are the same in every theme. */
+   has the cream of paper, the Projects the hue of the chosen one's mark (--light, OpenIsland.tsx), what becomes a Project a
+   green of the sea, what becomes an Agent violet, and the others have the colours of the states, which are the same in every
+   theme. */
 :is([data-action="note"], [data-action="share"]) { --color-accent: var(--paper); --color-accent-ink: oklch(0.24 0.02 80); }
 :is([data-action="session"], [data-action="send"], [data-action="restart"]) { --color-accent: var(--color-working); --color-accent-ink: oklch(0.18 0.04 235); }
 [data-action="question"] { --color-accent: var(--color-waiting); --color-accent-ink: var(--color-waiting-ink); }
@@ -13,6 +15,8 @@
 [data-action="end"] { --color-accent: var(--color-stop); --color-accent-ink: oklch(0.2 0.05 25); }
 [data-action="project"] { --color-accent: var(--light); --color-accent-ink: oklch(0.18 0.03 250); }
 [data-action="recent"] { --color-accent: oklch(0.88 0.05 230); --color-accent-ink: oklch(0.2 0.03 235); }
+[data-action="add"] { --color-accent: oklch(0.86 0.13 178); --color-accent-ink: oklch(0.2 0.04 180); }
+[data-action="agent"] { --color-accent: oklch(0.78 0.13 320); --color-accent-ink: oklch(0.18 0.05 320); }
 .island-layer { --paper: oklch(0.95 0.028 95); }
 .island-layer [data-action] { --color-focus: var(--color-accent); --color-accent-soft: color-mix(in oklab, var(--color-accent) 16%, transparent); caret-color: var(--color-accent); }
 
@@ -36,6 +40,9 @@
 .field.lit > svg { width: 21px; height: 21px; color: var(--color-accent); }
 .field.lit input { font-size: 21px; font-weight: 560; letter-spacing: -0.012em; }
 .field.lit input::placeholder { font-size: 17px; font-weight: 450; letter-spacing: -0.006em; }
+.field.lit h2 { flex: none; font-size: 21px; font-weight: 600; letter-spacing: -0.012em; }
+.field.lit > span:not(.visually-hidden) { flex: 1; min-width: 0; overflow: hidden; color: var(--color-muted); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.field.lit > .act { margin-right: -4px; }
 .field.lit::before { content: ""; position: absolute; inset: auto 0 0; height: 1px; background: linear-gradient(90deg, transparent, var(--color-accent) 24% 58%, transparent); animation: line-comes 520ms var(--ease-glide); }
 @keyframes line-comes { from { transform: scaleX(0.2); opacity: 0; } }
 /* In a search the light falls from that line on what it found. */
@@ -49,6 +56,20 @@
 .open-island .results .row .name { color: var(--color-ink-2); }
 .open-island .results .row[aria-current="true"] { background: color-mix(in oklab, var(--color-accent) 17%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-accent) 34%, transparent); }
 .open-island .results .row[aria-current="true"] .name { color: var(--color-ink); }
+/* A choice between two ways, small, in what it is about. */
+.ways { display: flex; flex: none; gap: 2px; padding: 3px; border-radius: 16px; background: color-mix(in oklab, var(--color-ink) 8%, transparent); }
+.ways button { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 12px; border-radius: 13px; color: var(--color-muted); font-size: 12.5px; white-space: nowrap; }
+.ways button:hover:not(:disabled) { color: var(--color-ink); }
+.ways button[aria-pressed="true"] { background: color-mix(in oklab, var(--color-ink) 18%, transparent); color: var(--color-ink); }
+.ways svg { width: 14px; height: 14px; }
+/* A switch with its words. */
+.switch-line { display: inline-flex; align-items: center; gap: 10px; min-width: 0; color: var(--color-ink-2); font-size: 12.5px; line-height: 17px; }
+.switch-line > .switch { flex: none; }
+.switch-line:has(:disabled) { color: var(--color-muted); }
+/* What cannot be done, and why; and what is still of the last answer while the next one is read. */
+.fault-line { display: flex; gap: 8px; margin: 0; color: var(--color-stop); font-size: 13px; line-height: 19px; white-space: pre-line; overflow-wrap: anywhere; }
+.fault-line svg { flex: none; width: 15px; height: 15px; margin-top: 2px; }
+.open-island .stale { opacity: 0.55; }
 /* A choice of two or three at the top of it. */
 .open-island .seg { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3xs); padding: 11px var(--pad-view) 4px; }
 .open-island .seg button { height: 28px; padding-inline: var(--space-xs); border-radius: 14px; color: var(--color-muted); }
@@ -61,7 +82,7 @@
 /* What a question says beside its buttons, at the foot. */
 .open-island footer.take { display: flex; align-items: center; gap: 8px; padding: 13px var(--pad-view) var(--pad-view) var(--at-text); }
 .open-island footer.take > span { flex: 1; min-width: 0; padding-right: 14px; color: var(--color-muted); font-size: 12px; line-height: 17px; overflow-wrap: anywhere; }
-.open-island footer.take > .fault { max-height: 30dvh; overflow-y: auto; color: var(--color-stop); font-size: 12.5px; white-space: pre-line; }
+.open-island footer.take > .not { max-height: 30dvh; overflow-y: auto; color: var(--color-stop); font-size: 12.5px; white-space: pre-line; }
 .open-island .act.red { background: none; color: var(--color-stop); }
 .open-island .act.red:hover:not(:disabled) { background: color-mix(in oklab, var(--color-stop) 16%, transparent); }
 /* One line at the foot: what is chosen, and what Enter does. */
@@ -73,11 +94,11 @@
 /* The search, a light that looks: it falls from the line under the words on the list, and what fits them is lit. The list
    goes in under the scopes and over the keys with a short fade, and a row that the arrows choose stops before it. A small
    window gives it all its height. */
-.popup.search-face { width: min(680px, calc(100vw - 24px)); max-height: max(66dvh, min(440px, 100dvh - 30px)); border-radius: 0; background: none; box-shadow: none; }
+.search-face { display: flex; flex-direction: column; width: min(680px, calc(100vw - 24px)); max-height: max(66dvh, min(440px, 100dvh - 30px)); }
 .search-face .seg { position: relative; }
 @media (max-width: 704px) { .search-face .seg kbd { display: none; } } /* there it would take a line of its own */
 .search-face .results { position: relative; margin-right: 4px; padding: 0 calc(var(--pad-view) - 4px) 34px var(--pad-view); scroll-padding: 29px 0 34px; mask-image: linear-gradient(transparent, black 8px); } /* a heading's height, and the fade's; the scroll bar keeps off the edge */
-.search-face footer { position: relative; padding: 14px var(--at-text) 18px; border: 0; background: var(--black-island); } /* the light ends above it, also when the list is short */
+.search-face footer { position: relative; display: flex; flex: none; flex-wrap: wrap; gap: 4px 16px; padding: 14px var(--at-text) 18px; background: var(--black-island); color: var(--color-muted); font-size: 12px; } /* the light ends above it, also when the list is short */
 .search-face footer::before { content: ""; position: absolute; inset: auto 0 100%; height: 34px; background: linear-gradient(transparent, var(--black-island)); pointer-events: none; }
 
 /* A note, on the card that it becomes in Inbox, with its Project at the foot of the card. */
@@ -146,6 +167,20 @@
 .mark-tile > .name { max-width: 100%; font-size: 12.5px; font-weight: 500; line-height: 16px; transition: color 140ms; }
 .mark-tile[aria-current="true"] > .name { color: var(--color-ink); font-weight: 640; }
 .mark-tile mark { background: none; color: var(--color-accent); }
+.mark-tile small { color: var(--color-muted); font-size: 11.5px; font-weight: 450; }
+/* What is no Project yet has its letters and no colour. One that gets the yes too is lit; one that gets none stands back. */
+.pmark.blank { background: color-mix(in oklab, var(--color-ink) 7%, transparent); box-shadow: inset 0 0 0 1.25px color-mix(in oklab, var(--color-ink) 26%, transparent); color: var(--color-ink-2); transition: background-color 180ms, box-shadow 180ms, color 180ms; }
+.mark-tile.ticked .pmark.blank { background: color-mix(in oklab, var(--color-accent) 24%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--color-accent) 70%, transparent), 0 0 22px color-mix(in oklab, var(--color-accent) 24%, transparent); color: var(--color-ink); }
+.mark-tile.away > :is(.m, .name) { opacity: 0.55; }
+.mark-tile .tick { --under: var(--black-island); position: absolute; right: -7px; bottom: -6px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--color-accent); color: var(--color-accent-ink); box-shadow: 0 0 0 3px var(--under); animation: tick-comes 320ms var(--ease-spring); }
+.mark-tile[aria-current="true"] .tick { --under: color-mix(in oklab, var(--color-accent) 19%, var(--black-island)); }
+.mark-tile .tick svg { width: 12px; height: 12px; stroke-width: 3.5; }
+.mark-tile .tick.no { background: color-mix(in oklab, var(--color-stop) 30%, black); color: var(--color-stop); }
+.mark-tile .tick.box { background: var(--under); box-shadow: inset 0 0 0 1.5px var(--color-muted), 0 0 0 3px var(--under); opacity: 0; animation: none; transition: opacity 140ms; }
+.mark-tile:is(:hover, [aria-current="true"]) .tick.box { opacity: 1; }
+/* A clone fills its mark from the bottom. */
+.mark-tile .fill { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
+.mark-tile .fill::before { content: ""; position: absolute; inset: auto 0 0; height: var(--p); border-top: 1px solid var(--color-accent); background: linear-gradient(color-mix(in oklab, var(--color-accent) 55%, transparent), color-mix(in oklab, var(--color-accent) 34%, transparent)); transition: height 480ms var(--ease-glide); }
 .mark-tile > .plate { position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: color-mix(in oklab, var(--color-accent) 19%, var(--black-island)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-accent) 36%, transparent); pointer-events: none; }
 .mark-tile > .plate::before { content: ""; position: absolute; z-index: -1; inset: -64px -96px; background: radial-gradient(closest-side, color-mix(in oklab, var(--color-accent) 26%, transparent), transparent); }
 

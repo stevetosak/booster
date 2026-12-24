@@ -1,19 +1,4 @@
-/* The popups over the window: Switch Project, Recent and find in files. Search Everywhere, which opens in the island, is made of the same parts (faces.css). */
-.popup {
-  width: min(680px, calc(100% - 2 * var(--space-lg))); max-height: 66dvh; display: flex; flex-direction: column;
-  border-radius: var(--radius-pop); background: var(--color-paper-2); box-shadow: inset 0 0 0 1px var(--color-rule-strong); overflow: hidden; outline: none;
-}
-.popup.narrow { width: min(560px, calc(100% - 2 * var(--space-lg))); }
-.popup.wide { width: min(920px, calc(100% - 2 * var(--space-lg))); height: 76dvh; max-height: none; }
-.popup .head { display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-xs) var(--space-xs) 0 var(--space-sm); color: var(--color-muted); }
-.popup .head strong { color: var(--color-ink); font-weight: 600; }
-.popup .seg { display: flex; flex-wrap: wrap; gap: var(--space-3xs); padding: var(--space-xs) var(--space-xs) 0; }
-.popup .seg button { height: 28px; padding-inline: var(--space-xs); border-radius: var(--radius-ctl); color: var(--color-muted); }
-.popup .seg button:hover { color: var(--color-ink); background: var(--color-paper-3); }
-.popup .seg button:active { background: var(--color-paper-4); }
-.popup .seg button[aria-pressed="true"] { color: var(--color-ink); background: var(--color-paper-4); }
-.popup .seg kbd { margin-left: auto; align-self: center; padding-right: var(--space-xs); }
-
+/* The fields and the lists, in the island and in what drops from a button, and the menus. */
 .field {
   display: flex; align-items: center; gap: var(--space-xs); margin: var(--space-xs); padding-inline: var(--space-sm); height: 38px; flex: none;
   border-radius: var(--radius-ctl); background: var(--color-paper-deep); box-shadow: inset 0 0 0 1px var(--color-edge);
@@ -34,8 +19,6 @@
 .results .row .where.end { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; } /* the name gives way first */
 .results .row mark { background: none; color: var(--color-accent); font-weight: 600; }
 .results .row kbd { margin-left: var(--space-xs); }
-.results .row.folders, .results .row.add { margin-top: var(--space-2xs); box-shadow: 0 -1px 0 var(--color-rule); }
-.results .row.add > svg { color: var(--color-muted); }
 .results .row .value { display: inline-flex; align-items: center; gap: var(--space-xs); flex: none; min-width: 96px; justify-content: flex-end; color: var(--color-ink-2); font-size: var(--text-xs); }
 .results .row .path { direction: rtl; } /* a long path keeps its end */
 .results .row .where:not(.end) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -49,9 +32,6 @@
 .results .row.change .name.added { color: var(--color-git-added); }
 .results .row.change .name.untracked { color: var(--color-git-untracked); }
 .results .row.change .name.removed { color: var(--color-faint); text-decoration: line-through; }
-
-.popup footer { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-md); padding: var(--space-xs) var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-xs); color: var(--color-muted); flex: none; }
-.popup footer .count { margin-left: auto; }
 
 /* A box that drops from a point, as the menu of a session or of a view: a small sheet of the window's glass (glass.css). The corners of
    its rows run side by side with its own. Its overlay only catches the click beside it. */
@@ -97,34 +77,3 @@
 .project-list .results { max-height: min(336px, 50dvh); padding: 0; }
 .project-list .row .end { display: inline-flex; }
 .project-list .row .end svg { width: 14px; height: 14px; color: var(--color-accent); }
-
-/* Add Project: the path field, then the line that says what Enter does, from the core's plan. */
-.add-project .head svg { width: 15px; height: 15px; }
-.add-project .plan {
-  display: flex; align-items: flex-start; gap: var(--space-xs); min-height: 1.5em; margin: 0 var(--space-xs) var(--space-xs); padding-inline: var(--space-sm);
-  color: var(--color-ink-2); font-size: var(--text-sm); overflow-wrap: anywhere; transition: opacity var(--dur-micro) var(--ease-out);
-}
-.add-project .plan svg { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--color-accent); }
-.add-project .plan strong { color: var(--color-ink); font-weight: 600; }
-.add-project .plan.refused, .add-project .plan.refused svg { color: var(--color-stop); }
-.add-project .plan.stale { opacity: 0.55; }
-
-.import-projects .head svg { width: 15px; height: 15px; }
-.import-projects .import-says { margin: 0 var(--space-xs) var(--space-2xs); padding-inline: var(--space-sm); color: var(--color-ink-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
-.import-projects .import-why { display: flex; gap: var(--space-xs); margin: 0 var(--space-xs) var(--space-2xs); padding-inline: var(--space-sm); color: var(--color-stop); font-size: var(--text-sm); overflow-wrap: anywhere; }
-.import-projects .import-why svg { flex: none; width: 15px; height: 15px; margin-top: 2px; }
-.import-projects .results.stale { opacity: 0.6; }
-.import-projects .import-title { display: flex; align-items: center; justify-content: space-between; }
-.import-projects .row[aria-disabled="true"] .name { color: var(--color-muted); }
-.import-projects .import-acts { display: flex; justify-content: flex-end; flex: none; padding: var(--space-xs) var(--space-sm) var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); }
-
-.import-projects .with-agent { padding-left: calc(var(--space-sm) + 15px + var(--space-xs)); }
-.import-projects .with-agent .name { color: var(--color-ink-2); }
-.import-projects .import-hint { flex: none; margin: 0; padding: var(--space-2xs) var(--space-md); color: var(--color-muted); font-size: var(--text-xs); }
-.add-project .with-agent { display: flex; align-items: flex-start; gap: var(--space-xs); margin: 0 var(--space-xs) var(--space-xs); padding: var(--space-2xs) var(--space-sm); border-radius: var(--radius-ctl); color: var(--color-ink-2); font-size: var(--text-sm); text-align: left; }
-.add-project .with-agent:hover { background: var(--color-paper-3); }
-.add-project .with-agent svg { flex: none; width: 15px; height: 15px; margin-top: 2px; }
-.add-project .with-agent[aria-checked="true"] svg { color: var(--color-accent); }
-.add-project .with-agent i { display: block; color: var(--color-muted); font-size: var(--text-xs); font-style: normal; }
-.add-project .plan span, .import-projects .import-why span { white-space: pre-line; }
-.add-project .add-acts { display: flex; justify-content: flex-end; padding: var(--space-xs) var(--space-sm) var(--space-sm); }

@@ -4,7 +4,7 @@ import { Bringing } from "./bringing";
 import type { Core, ImportPlan } from "./core";
 import { EmptyRoom } from "./EmptyRoom";
 import { ImportProjects } from "./ImportProjects";
-import { importRows, noResult, pickedIn, resultText, toggled, withAgent, withReport } from "./importRepositories";
+import { hereAlready, importRows, noResult, pickedIn, resultText, toggled, withAgent, withReport } from "./importRepositories";
 
 const nothing = () => {};
 const at = (name: string) => `/home/op/code/${name}`;
@@ -32,10 +32,11 @@ describe("the picked repositories", () => {
     expect(toggled(["a", "b"], "a")).toEqual(["b"]);
   });
 
-  test("the repositories come before the folders to go into, which are no repositories", () => {
+  test("what can be chosen: the repositories that are no Project yet, then the folders to go into", () => {
     const folder = (dir: string, repo: boolean) => ({ dir, label: dir, marks: [], repo });
     const rows = importRows(plan, [folder(at("buoy"), true), folder(at("old"), false)]);
-    expect(rows.map((r) => (r.kind === "folder" ? r.folder.dir : r.repository.name))).toEqual(["buoy", "crane", "dock", "pier", "quay", at("old")]);
+    expect(rows.map((r) => (r.kind === "folder" ? r.folder.dir : r.repository.name))).toEqual(["buoy", "dock", "pier", "quay", at("old")]);
+    expect(hereAlready(plan)).toEqual(["crane"]);
   });
 
   test("the result names what was added and counts what was not", () => {
@@ -47,29 +48,21 @@ describe("the picked repositories", () => {
   });
 });
 
-test("the popup opens on its folder with nothing to add yet", () => {
+test("it opens on its folder with nothing to add yet", () => {
   const core = { folders: () => new Promise(nothing), recent: () => new Promise(nothing), importPlan: () => new Promise(nothing), kalfa: () => new Promise(nothing) } as unknown as Core;
   const html = renderToStaticMarkup(<ImportProjects core={core} home="/home/op" first="~/code/" onAdded={nothing} onAgent={nothing} onDismiss={nothing} />);
   expect(html).toContain('value="~/code/"');
   expect(html).toContain("Nothing is added before you say so.");
-  expect(html).toMatch(/<button type="button" class="btn primary" disabled="">Add Projects<\/button>/);
+  expect(html).toMatch(/<button type="button" class="act first" disabled="">Add Projects/);
 });
 
-describe("the Agent of an imported repository", () => {
-  test("only a ticked repository asks for one, right under its row", () => {
-    const rows = importRows(plan, [], [at("pier")]);
-    expect(rows.map((r) => (r.kind === "folder" ? "" : `${r.kind} ${r.repository.name}`))).toEqual(["repository buoy", "repository crane", "repository dock", "repository pier", "agent pier", "repository quay"]);
-    expect(importRows(plan, []).some((r) => r.kind === "agent")).toBe(false);
-  });
-
-  test("the result names the Agents, and a refusal leaves the Project and says why", () => {
-    const added = withReport(noResult, { added: [{ name: "buoy", dir: at("buoy") }, { name: "pier", dir: at("pier") }], skipped: [] });
-    const made = withAgent(added, "buoy", { written: true, agent: { name: "buoy", store: "git.example/a/buoy", systems: [] }, shared: false, notes: [] });
-    const both = withAgent(made, "pier", { written: false, agent: { name: "", systems: null }, shared: false, notes: [], refused: { reason: "owned", message: "it has an owner already" } });
-    expect(resultText(both)).toBe("2 Projects added: buoy, pier. 1 Agent made: buoy.");
-    expect(both.said).toEqual(["pier is a Project and has no Agent: it has an owner already"]);
-    expect(withAgent(added, "pier", "kalfa did not answer").said).toEqual(["pier is a Project and has no Agent: kalfa did not answer"]);
-  });
+test("the result names the Agents, and a refusal leaves the Project and says why", () => {
+  const added = withReport(noResult, { added: [{ name: "buoy", dir: at("buoy") }, { name: "pier", dir: at("pier") }], skipped: [] });
+  const made = withAgent(added, "buoy", { written: true, agent: { name: "buoy", store: "git.example/a/buoy", systems: [] }, shared: false, notes: [] });
+  const both = withAgent(made, "pier", { written: false, agent: { name: "", systems: null }, shared: false, notes: [], refused: { reason: "owned", message: "it has an owner already" } });
+  expect(resultText(both)).toBe("2 Projects added: buoy, pier. 1 Agent made: buoy.");
+  expect(both.said).toEqual(["pier is a Project and has no Agent: it has an owner already"]);
+  expect(withAgent(added, "pier", "kalfa did not answer").said).toEqual(["pier is a Project and has no Agent: kalfa did not answer"]);
 });
 
 describe("the empty room", () => {

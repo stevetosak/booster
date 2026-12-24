@@ -23,7 +23,7 @@ interface Props extends PlaceRowsProps, OfferLineProps {
   onSelect(key: string): void;
   /** Puts a Project at a place in the list, 0 the first. */
   onMove(name: string, to: number): void;
-  /** Opens Add Project. */
+  /** Opens Add a Project. */
   onAdd(): void;
   onImport(): void;
 }

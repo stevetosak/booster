@@ -8,7 +8,7 @@ import { KeyBox, Marked, moved, useSelectedInView } from "./popup";
 import { ProjectMark } from "./ProjectMark";
 import { StateMark } from "./StateMark";
 
-/** The current Project's files, read once the popup opens. */
+/** The current Project's files, read once the search opens. */
 export interface FileSource {
   project: string;
   load(): Promise<string[]>;
@@ -137,7 +137,7 @@ export function SearchEverywhere({ sources, files, symbols, output, now, onChoos
   return (
     <KeyBox
       label="Search Everywhere"
-      className="popup search-face"
+      className="search-face"
       onDismiss={onDismiss}
       onKeyDown={(ev) => {
         const next = moved(ev, sel, rows.length, "ArrowUp", "ArrowDown");

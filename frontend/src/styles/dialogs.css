@@ -35,8 +35,8 @@
 .share-face .machines span { position: absolute; top: calc(100% + 9px); color: var(--color-ink); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
 
 /* The restart of the agents: a ring with one part for each session, lit for one that restarts at once. */
-.restart-face { width: min(780px, calc(100vw - 24px)); }
-.restart-face > header { display: flex; align-items: center; gap: 22px; padding: 20px 22px 12px; background: radial-gradient(300px 190px at 62px 46%, color-mix(in oklab, var(--color-accent) 20%, transparent), transparent); }
+.restart-face { width: min(780px, calc(100vw - 24px)); background: radial-gradient(310px 210px at 62px 60px, color-mix(in oklab, var(--color-accent) 20%, transparent), transparent); }
+.restart-face > header { display: flex; align-items: center; gap: 22px; padding: 20px 22px 12px; }
 .restart-face .ring { position: relative; display: grid; flex: none; place-items: center; width: 84px; height: 84px; }
 .restart-face .ring svg { position: absolute; inset: 0; fill: none; overflow: visible; }
 .restart-face .ring path { stroke: color-mix(in oklab, var(--color-ink) 20%, transparent); stroke-width: 5; stroke-linecap: round; transition: stroke 260ms; }
@@ -83,8 +83,6 @@
 .find-face.bare { height: auto; }
 .find-face.bare :is(.preview, .preview-title, .hits) { display: none; }
 .find-face .field.lit { flex: none; padding-right: 18px; }
-.find-face .field.lit h2 { font-size: 21px; font-weight: 600; letter-spacing: -0.012em; }
-.find-face .field.lit > span:not(.visually-hidden) { color: var(--color-muted); font-size: 13px; }
 .find-face .options { display: flex; gap: 2px; }
 .find-face .options button { min-width: 34px; height: 28px; padding-inline: 8px; border-radius: 14px; color: var(--color-muted); font-family: var(--font-code); font-size: 12px; }
 .find-face .options button:hover { background: var(--color-paper-3); color: var(--color-ink); }
@@ -105,69 +103,130 @@
 .find-line { background: var(--color-paper-3); }
 .find-hit { border-radius: 2px; background: var(--color-accent-soft); box-shadow: 0 0 0 1px var(--color-accent); }
 
-/* A small box over the window. The popups share its overlay. */
+/* What becomes a Project or an Agent: its mark, large, and beside it its place or its name, as it is typed. */
+.becomes { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 20px; padding: 20px 22px 16px; }
+:is(.becomes-face, .new-agent) { background: radial-gradient(330px 210px at 54px 50px, color-mix(in oklab, var(--color-accent) 25%, transparent), transparent); }
+.becomes > .big { width: 64px; height: 64px; border-radius: 19px; box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-ink) 12%, transparent), 0 0 40px color-mix(in oklab, var(--color-accent) 40%, transparent); }
+.becomes > .big > :is(.pmark, svg) { display: grid; place-items: center; width: 100%; height: 100%; border-radius: inherit; }
+.becomes > .big > .pmark { background-image: linear-gradient(rgb(255 255 255 / 0.16), transparent); font-size: 23px; font-weight: 700; letter-spacing: -0.01em; }
+.becomes > .big > svg { padding: 18px; stroke-width: 1.6; }
+.becomes > .big > :is(svg, .blank) { background-color: color-mix(in oklab, var(--color-accent) 24%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--color-accent) 60%, transparent); color: var(--color-ink); }
+[data-action="agent"] .becomes > .big > :is(svg, .blank) { background-color: color-mix(in oklab, var(--color-accent) 54%, black); box-shadow: none; }
+.becomes h2 { color: var(--color-muted); font-size: 12.5px; font-weight: 500; }
+.becomes > .ways { align-self: start; }
+.becomes .says { margin: 1px 0 0; color: var(--color-muted); font-size: 12.5px; line-height: 19px; overflow-wrap: anywhere; }
+.says :is(strong, input) { color: var(--color-ink-2); font-weight: 600; }
+.says .not { color: var(--color-stop); white-space: pre-line; }
+/* It has two colours, so its text stands a second time over the field's own, which shows only the caret and what is selected. */
+.way-input { position: relative; display: block; height: 31px; font-size: 22px; font-weight: 600; line-height: 31px; letter-spacing: -0.014em; }
+.way-input > input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; outline: none; background: none; color: transparent; font: inherit; letter-spacing: inherit; }
+.way-input > input::placeholder { color: var(--color-faint); font-weight: 450; }
+.way-input > span { position: absolute; inset: 0; overflow: hidden; color: var(--color-ink); white-space: pre; pointer-events: none; }
+.way-input i { color: var(--color-muted); font-style: normal; }
+.way-input > input[aria-invalid="true"] + span { color: var(--color-stop); }
+.way-input.long > input { color: var(--color-ink); }
+.way-input.long > span { visibility: hidden; }
+.word-input { display: inline-grid; max-width: 100%; vertical-align: bottom; }
+.word-input > * { grid-area: 1 / 1; min-width: 0; padding: 0; overflow: hidden; font: inherit; font-weight: 600; white-space: pre; }
+.word-input > i { padding-right: 2px; visibility: hidden; font-style: normal; }
+.word-input > input { width: 0; min-width: 100%; border: 0; outline: none; background: none; box-shadow: 0 1px 0 var(--color-rule-strong); }
+.word-input > input:focus { box-shadow: 0 1px 0 var(--color-accent); color: var(--color-ink); }
+.word-input > input:read-only { box-shadow: none; }
+.word-input > input[aria-invalid="true"] { box-shadow: 0 1px 0 var(--color-stop); color: var(--color-stop); }
+
+/* Add a Project and Make an Agent: the folders to pick from, or what an Agent is, below it. */
+.becomes-face { width: min(660px, calc(100vw - 24px)); }
+.becomes-face .results { max-height: min(46dvh, 340px); padding: 0 var(--pad-view); }
+.becomes-face > footer.take > span { padding-right: 0; }
+.becomes-face .words { display: grid; gap: 6px; padding: 2px var(--at-text) 0; color: var(--color-ink-2); font-size: 13.5px; line-height: 20px; }
+.becomes-face .words > div { min-height: 40px; color: var(--color-muted); font-size: 13px; }
+.becomes-face .words strong { color: var(--color-ink-2); font-weight: 600; }
+
+/* New Agent: what it is for, and beside that what the yes does, as the way to it. The folders stand where the words go while
+   its place has the keys. */
+.new-agent { display: flex; flex-direction: column; width: min(860px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
+.new-agent > .becomes { gap: 0 22px; padding: 22px 22px 18px; }
+.new-agent .big { width: 72px; height: 72px; border-radius: 21px; }
+.new-agent .big > .pmark { font-size: 26px; }
+.new-agent > :is(header, footer) { flex: none; }
+.new-agent-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 26px; min-height: 0; padding: 4px 22px 0; overflow-y: auto; }
+.new-agent .for { position: relative; min-height: 236px; border-radius: 16px; background: color-mix(in oklab, var(--color-ink) 6%, transparent); overflow: hidden; }
+.for > label { display: flex; flex-direction: column; height: 100%; padding: 13px 15px; color: var(--color-muted); font-size: 12.5px; line-height: 17px; }
+.for > p { padding: 13px 15px; color: var(--color-muted); font-size: 13px; }
+.for textarea { flex: 1; min-height: 120px; margin: 7px 0 0; padding: 0; border: 0; outline: none; background: none; color: var(--color-ink); font-size: 15px; line-height: 23px; resize: none; }
+.folder-rows.results { position: absolute; inset: 0; padding: 4px 6px 8px; background: color-mix(in oklab, var(--color-ink) 6%, var(--black-island)); opacity: 0; visibility: hidden; transition: opacity 180ms, visibility 180ms; }
+.new-agent:has(.way-input > input:focus) .folder-rows { opacity: 1; visibility: visible; }
+.new-agent .does { max-height: min(52dvh, 420px); padding: 7px 0 0; overflow-y: auto; font-size: 13px; line-height: 19px; }
+.does > p:not(.fault-line) { margin: 0 0 8px; color: var(--color-ink-2); }
+.does > .hint { color: var(--color-muted); }
+.does > .fault-line { margin-bottom: 9px; }
+.steps { margin: 0; padding: 0; list-style: none; }
+.steps li { position: relative; padding: 0 0 11px 25px; color: var(--color-ink-2); line-height: 18px; overflow-wrap: anywhere; }
+.steps li::before { content: ""; position: absolute; z-index: 1; left: 5px; top: 4.5px; width: 9px; height: 9px; border-radius: 50%; background: var(--black-island); box-shadow: inset 0 0 0 1.75px var(--color-accent); }
+.steps li:not(:last-child)::after { content: ""; position: absolute; left: 9px; top: 14px; bottom: -4px; width: 1.25px; background: color-mix(in oklab, var(--color-accent) 40%, transparent); }
+.steps li:last-child { padding-bottom: 6px; color: var(--color-ink); font-weight: 600; }
+.steps:not(:has(.runs)) li:last-child::before, .steps .runs::before { background: var(--color-accent); box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-accent) 22%, transparent), 0 0 18px color-mix(in oklab, var(--color-accent) 55%, transparent); }
+.steps .runs { color: var(--color-ink); font-weight: 600; }
+.steps .runs::before { animation: breathe 1.2s var(--ease-out) infinite; }
+.steps li.done { color: var(--color-muted); font-weight: 450; }
+.steps li.done::before { background: var(--color-accent); box-shadow: none; }
+.steps li.done::after { background: var(--color-accent); }
+.steps li.failed::before { background: var(--color-stop); box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-stop) 22%, transparent); }
+.steps :is(i, b, strong) { display: block; font-size: 12px; font-style: normal; font-weight: 450; line-height: 17px; white-space: pre-line; }
+.steps i { color: var(--color-muted); }
+.steps b { display: flex; gap: 6px; color: var(--color-waiting); }
+.steps b svg { flex: none; width: 13px; height: 13px; margin-top: 2px; }
+.steps strong { color: var(--color-stop); font-size: 12.5px; }
+.new-agent .gh { flex: 1; min-width: 0; padding-right: 14px; }
+.gh-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+.gh-line > .says { color: var(--color-muted); font-size: 12.5px; line-height: 19px; }
+.gh > p { margin: 3px 0 0 46px; color: var(--color-muted); font-size: 12px; line-height: 17px; white-space: pre-line; overflow-wrap: anywhere; }
+.gh > .again { margin: 3px 0 0 46px; color: var(--color-accent); font-size: 12px; font-weight: 600; }
+.gh > .again:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 780px) {
+  .new-agent-body { grid-template-columns: minmax(0, 1fr); }
+  .new-agent .for { min-height: 150px; }
+  .new-agent .does { max-height: none; }
+  .becomes > .ways { grid-column: 2 / -1; justify-self: start; margin-top: 8px; }
+}
+
+/* Import Projects and the missing repositories: marks that wait for their colour, and one place below them for what belongs
+   to the chosen one. */
+.marks-face { width: min(720px, calc(100vw - 24px)); }
+.marks-face .mark-tiles { max-height: min(46dvh, 350px); }
+.marks-face .mark-tiles > div { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); padding-bottom: 6px; outline: none; background: radial-gradient(420px 170px at 40% 0, color-mix(in oklab, var(--color-accent) 17%, transparent), transparent); }
+.marks-face .mark-tiles > div:empty { padding: 0; }
+.marks-face .line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; padding: 6px var(--at-text) 4px; color: var(--color-muted); font-size: 12.5px; }
+.marks-face .line .pmark { width: 22px; height: 18px; border-radius: 5px; }
+.marks-face .line > span { display: inline-grid; }
+.marks-face .line > .came { animation: tick-comes 620ms var(--ease-spring); }
+.marks-face .chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 13px; background: color-mix(in oklab, var(--color-ink) 7%, transparent); color: var(--color-ink-2); font-size: 12.5px; }
+.marks-face .chip:hover { background: color-mix(in oklab, var(--color-ink) 12%, transparent); color: var(--color-ink); }
+.marks-face .chip[aria-current="true"] { background: color-mix(in oklab, var(--color-accent) 19%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-accent) 36%, transparent); color: var(--color-ink); }
+.marks-face .chip svg { width: 13px; height: 13px; color: var(--color-muted); }
+.marks-face > :is(.says, .fault-line) { margin: 0; padding: 10px var(--at-text) 2px; font-size: 13px; }
+.marks-face > .says { color: var(--color-muted); }
+.one { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 8px var(--pad-view) 0; padding: 7px 14px 7px 16px; border-radius: 16px; background: color-mix(in oklab, var(--color-ink) 6%, transparent); font-size: 13px; }
+.one > b { flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; font-weight: 640; }
+.one > span { flex: 1; min-width: 0; color: var(--color-muted); overflow-wrap: anywhere; }
+.one > .not { color: var(--color-stop); }
+.one.plan { display: block; padding: 12px 14px 13px 16px; color: var(--color-ink-2); line-height: 20px; }
+.one > .place { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.one .field.small { flex: 1; height: 34px; margin: 0 0 0 -2px; padding-inline: 12px; border-radius: 12px; background: color-mix(in oklab, var(--color-ink) 7%, transparent); box-shadow: none; }
+.one .field.small:focus-within { box-shadow: inset 0 0 0 1px var(--color-accent); }
+.one .field.small input { font-size: 14px; }
+.one .field.small input:read-only { color: var(--color-muted); }
+.one .field.small svg { width: 14px; height: 14px; }
+.one > [role="status"] { min-height: 57px; max-height: 24dvh; overflow-y: auto; overflow-wrap: anywhere; } /* its height stays while the next plan is read, so that no button moves under the pointer */
+.one p { margin: 0; }
+.one code { color: var(--color-ink); font-size: 12.5px; font-variant-ligatures: none; } /* an address, not code */
+.one strong { color: var(--color-ink); font-weight: 640; }
+.one :is(.owners, .progress) { color: var(--color-muted); font-size: 12.5px; }
+.one .progress { font-family: var(--font-code); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* The box over the window that says that a part of it failed (Region.tsx); all else of its kind opens in the island. */
 .modal-overlay { position: fixed; inset: 0; z-index: var(--z-modal); display: flex; justify-content: center; align-items: flex-start; padding-top: 12dvh; background: var(--color-scrim); }
 .dialog {
   width: min(560px, calc(100% - 2 * var(--space-lg))); max-height: 66dvh; display: flex; flex-direction: column; gap: var(--space-xs);
   padding: var(--space-sm); border-radius: var(--radius-pop); background: var(--color-paper-2); box-shadow: inset 0 0 0 1px var(--color-rule-strong); outline: none;
 }
-.dialog h3 { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); overflow-wrap: anywhere; }
-.dialog input, .dialog textarea {
-  border: 0; border-radius: var(--radius-ctl); background: var(--color-paper-deep); box-shadow: inset 0 0 0 1px var(--color-edge); color: var(--color-ink);
-}
-.dialog input { height: 38px; padding-inline: var(--space-sm); font-size: var(--text-md); }
-.dialog input:focus-visible, .dialog textarea:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--color-accent); }
-.dialog input::placeholder, .dialog textarea::placeholder { color: var(--color-faint); }
-.dialog-actions { display: flex; justify-content: flex-end; gap: var(--space-xs); }
-.dialog .hint { color: var(--color-muted); font-size: var(--text-xs); }
-.agent-dialog p { color: var(--color-ink-2); overflow-wrap: anywhere; }
-.agent-dialog label { display: flex; flex-direction: column; gap: var(--space-2xs); color: var(--color-muted); font-size: var(--text-xs); }
-.agent-dialog label input { color: var(--color-ink); }
-.agent-plan { display: flex; flex-direction: column; gap: var(--space-2xs); min-height: 3em; transition: opacity var(--dur-micro) var(--ease-out); }
-.agent-plan.stale { opacity: 0.55; }
-.agent-plan strong { color: var(--color-ink); font-weight: 600; }
-.agent-dialog .agent-fault, .agent-fault { display: flex; gap: var(--space-xs); color: var(--color-stop); white-space: pre-line; }
-.agent-fault svg { flex: none; width: 15px; height: 15px; margin-top: 2px; }
-
-.new-agent { width: min(640px, calc(100% - 2 * var(--space-lg))); max-height: 80dvh; padding: var(--space-md); gap: var(--space-sm); }
-.new-agent:has(.new-agent-body) { width: min(980px, calc(100% - 2 * var(--space-lg))); }
-.new-agent-body { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--space-lg); min-height: 0; overflow-y: auto; scrollbar-gutter: stable; margin-right: calc(-1 * var(--space-sm)); padding-right: var(--space-2xs); }
-.new-agent-fields { display: flex; flex-direction: column; gap: var(--space-sm); }
-.new-agent-plan { min-height: 300px; padding-left: var(--space-lg); border-left: var(--rule-hair) solid var(--color-rule); }
-.new-agent-plan h4 { margin: 0 0 var(--space-2xs); color: var(--color-muted); font-size: var(--text-xs); font-weight: 400; }
-@media (max-width: 860px) {
-  .new-agent-body { grid-template-columns: minmax(0, 1fr); gap: var(--space-sm); }
-  .new-agent-plan { min-height: 0; padding-left: 0; border-left: 0; }
-}
-.new-agent h3 { font-size: var(--text-md); }
-.new-agent textarea { padding: var(--space-xs) var(--space-sm); color: var(--color-ink); font-size: var(--text-md); line-height: 1.5; resize: vertical; }
-.new-agent input:read-only { color: var(--color-muted); }
-.folder-field { position: relative; }
-.folder-rows {
-  display: none; position: absolute; z-index: 1; inset: calc(100% + var(--space-3xs)) 0 auto; max-height: calc(7 * var(--h-row)); overflow-y: auto;
-  border-radius: var(--radius-ctl); background: var(--color-paper-3); box-shadow: inset 0 0 0 1px var(--color-rule-strong), var(--shadow-pop, 0 8px 24px var(--color-scrim));
-}
-.folder-rows.results { padding: var(--space-3xs); }
-.folder-field:focus-within .folder-rows { display: block; }
-.new-steps { display: flex; flex-direction: column; gap: var(--space-2xs); margin: 0; padding: 0; list-style: none; color: var(--color-ink); }
-.new-steps li { display: flex; gap: var(--space-xs); overflow-wrap: anywhere; }
-.new-steps svg { flex: none; width: 13px; height: 13px; margin-top: 3px; color: var(--color-accent); }
-.new-steps i, .new-steps strong { display: block; color: var(--color-muted); font-size: var(--text-xs); font-style: normal; font-weight: 400; white-space: pre-line; }
-.new-steps .done, .new-steps .done svg { color: var(--color-muted); }
-.new-steps .failed svg, .new-steps .failed strong { color: var(--color-stop); }
-.new-steps li > span { min-width: 0; }
-.new-steps b { display: flex; gap: var(--space-2xs); color: var(--color-waiting); font-size: var(--text-xs); font-weight: 400; }
-.new-steps li b svg { margin-top: 2px; color: inherit; }
-.new-ways { display: flex; align-self: flex-start; gap: var(--space-3xs); padding: var(--space-3xs); border-radius: var(--radius-ctl); background: var(--color-paper-deep); box-shadow: inset 0 0 0 1px var(--color-rule); }
-.new-ways button { display: flex; align-items: center; gap: var(--space-2xs); }
-.new-ways svg, .new-github svg { flex: none; width: 15px; height: 15px; }
-.new-github { display: flex; flex-direction: column; gap: var(--space-2xs); }
-.new-github > div { display: flex; align-items: center; gap: var(--space-xs); color: var(--color-ink); }
-.new-github > div svg { color: var(--color-muted); }
-.new-github .switch { flex: none; margin-left: auto; }
-.new-github .switch:disabled { opacity: 0.45; }
-.new-github.off > div { color: var(--color-muted); }
-.new-github p { margin: 0; color: var(--color-muted); font-size: var(--text-xs); }
-.agent-dialog .new-github label { flex-direction: row; align-items: center; gap: var(--space-xs); font-size: var(--text-sm); }
-.new-github label input { flex: 1; min-width: 0; }
-.new-steps.busy .runs svg { animation: breathe 1.2s var(--ease-out) infinite; }

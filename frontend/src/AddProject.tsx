@@ -1,12 +1,18 @@
-import { Folder, FolderGit2, FolderPlus, LayoutGrid, Square, SquareCheck, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Check, FolderGit2, FolderPlus } from "lucide-react";
 import { useRef, useState } from "react";
+import { Fault } from "./AgentDialogs";
+import { Becomes, WayInput } from "./Becomes";
 import type { AgentChange, Core, ProjectPlan } from "./core";
-import { FolderLine, useFolders } from "./FolderField";
-import { parentOf, startDir } from "./folders";
+import { FolderRows, useFolders } from "./FolderField";
+import { startDir } from "./folders";
 import { noResult, withAgent } from "./importRepositories";
 import { keepFocus } from "./input";
+import { agentGives } from "./kalfa";
 import { shortDir } from "./model";
-import { Overlay, useSelectedInView } from "./popup";
+import { KeyBox, useSelectedInView } from "./popup";
+import { MarkOf } from "./ProjectMark";
+import { Question } from "./Question";
+import { Switch } from "./Switch";
 import { useKalfa } from "./useKalfa";
 import { messageOf, usePlan } from "./usePlan";
 
@@ -26,23 +32,22 @@ interface Props {
 
 /** What the line under the field says Enter will do: the text, then the Project's name, then the rest. */
 export interface PlanLine {
-  icon: LucideIcon;
   text: string;
   name: string;
-  tail: string;
+  tail?: string;
 }
 
-/** The line for a plan the core gave; null for one it refused. */
-export function planLine(plan: ProjectPlan, home: string): PlanLine | null {
+/** The line for a plan the core gave for a folder; null for one it refused. */
+export function planLine(plan: ProjectPlan, folder: string, home: string): PlanLine | null {
   switch (plan.way) {
     case "make":
-      return { icon: FolderPlus, text: "Enter makes the folder and a repository in it, and adds the Project", name: plan.name, tail: "." };
+      return { text: "Enter makes the folder and a repository in it, and adds the Project", name: plan.name };
     case "init":
-      return { icon: FolderGit2, text: "Enter makes a repository in this folder and adds the Project", name: plan.name, tail: "." };
+      return { text: "Enter makes a repository in this folder and adds the Project", name: plan.name };
     case "add":
-      return { icon: FolderGit2, text: `Enter adds the repository ${shortDir(plan.dir, home)} as the Project`, name: plan.name, tail: "." };
+      return { text: `Enter adds ${plan.dir === folder ? "this repository" : `the repository ${shortDir(plan.dir, home)}`} as the Project`, name: plan.name };
     case "open":
-      return { icon: LayoutGrid, text: "This folder is in the Project", name: plan.name, tail: ". Enter opens it." };
+      return { text: "This folder is in the Project", name: plan.name, tail: ". Enter opens it." };
     default:
       return null;
   }
@@ -54,7 +59,7 @@ export function shortPaths(text: string, home: string): string {
 }
 
 /**
- * Adds a Project from a folder: a path field with the folder completion of
+ * Adds a Project from a folder: its path, large, with the folder completion of
  * New session, and a line that says what Enter does before anything changes,
  * as the core tells it: add the repository, make a repository, make the
  * folder and a repository, or open the Project the folder is in.
@@ -64,12 +69,15 @@ export function AddProject({ core, home, first, now, onOpen, onAdded, onAgent, o
   const list = useRef<HTMLDivElement>(null);
   useSelectedInView(list, folders.at);
   const typed = folders.text.trim();
-  const target = /^[~/]/.test(typed) ? startDir(typed, home) : "";
+  const isPath = /^[~/]/.test(typed);
+  /** The folder that it opens on is only the way to one. */
+  const isAsked = !(typed === first && first.endsWith("/"));
+  const target = isPath && isAsked ? startDir(typed, home) : "";
   const plan = usePlan(target || null, (signal) => core.projectPlan(target, signal));
   const [failed, setFailed] = useState<{ dir: string; error: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const error = failed?.dir === target ? failed.error : plan.current ? plan.error : undefined;
-  const line = plan.plan && planLine(plan.plan, home);
+  const line = plan.plan && planLine(plan.plan, target, home);
 
   const kalfa = useKalfa(core);
   const [asks, setAsks] = useState(false);
@@ -84,10 +92,10 @@ export function AddProject({ core, home, first, now, onOpen, onAdded, onAgent, o
     setBusy(false);
     setDone({ name, said });
   };
+  const ready = !busy && plan.current && !!plan.plan?.way;
   const act = () => {
-    if (done) return onAdded(done.name);
     const p = plan.plan;
-    if (busy || !plan.current || !p?.way) return;
+    if (!ready || !p) return;
     if (p.way === "open") return onOpen(p.name);
     setBusy(true);
     (p.way === "add" ? core.addProject(target) : core.createProject(target)).then(
@@ -99,87 +107,63 @@ export function AddProject({ core, home, first, now, onOpen, onAdded, onAgent, o
     );
   };
 
+  if (done) {
+    const goOn = () => onAdded(done.name);
+    return (
+      <Question label="The Project is added" project={done.name} plain={FolderGit2} sign={Check} name={done.name} asks="It is a Project now" yes="Go on" no={null} onYes={goOn} onDismiss={goOn}>
+        {done.said.map((text) => (
+          <Fault key={text}>{shortPaths(text, home)}</Fault>
+        ))}
+      </Question>
+    );
+  }
   const refused = error ?? (plan.plan && !line ? plan.plan.refused : undefined);
   // While the next plan is read, the last one shows dimmed and Enter waits.
-  const stale = !plan.current && failed?.dir !== target;
-  if (done)
-    return (
-      <Overlay label="The Project is added" className="popup narrow add-project" onDismiss={act} onKeyDown={(ev) => ev.key === "Enter" && act()}>
-        <div className="head">
-          <FolderPlus />
-          <strong>{done.name} is a Project now</strong>
-        </div>
-        {done.said.map((text) => (
-          <p key={text} className="plan refused" role="alert">
-            <TriangleAlert />
-            <span>{shortPaths(text, home)}</span>
-          </p>
-        ))}
-        <div className="add-acts">
-          <button type="button" className="btn primary" onClick={act}>
-            Go on (Enter)
-          </button>
-        </div>
-      </Overlay>
-    );
-  const Box = asks ? SquareCheck : Square;
+  const stale = !!target && !plan.current && failed?.dir !== target;
+  const opens = plan.plan?.way === "open";
   return (
-    <Overlay label="Add a Project" className="popup narrow add-project" onDismiss={onDismiss} onKeyDown={(ev) => (ev.key === "Enter" ? act() : folders.key(ev))}>
-      <div className="head">
-        <FolderPlus />
-        <strong>Add a Project</strong>
-      </div>
-      <label className="field">
-        <Folder />
-        <span className="visually-hidden">Folder</span>
-        <input value={folders.text} spellCheck={false} autoComplete="off" placeholder="A folder, as ~/Projects/app" onChange={(ev) => folders.type(ev.target.value)} />
-      </label>
-      <p className={["plan", refused ? "refused" : "", stale ? "stale" : ""].filter(Boolean).join(" ")} role="status" aria-busy={busy}>
-        {!target ? (
-          <span>A folder starts with / or ~.</span>
-        ) : refused ? (
-          <>
-            <TriangleAlert />
-            <span>{shortPaths(refused, home)}</span>
-          </>
-        ) : (
-          line && (
-            <>
-              <line.icon />
-              <span>
+    <KeyBox label="Add a Project" className="becomes-face" onDismiss={onDismiss} onKeyDown={(ev) => (ev.key === "Enter" ? !ev.repeat && act() : folders.key(ev))}>
+      <Becomes
+        mark={<MarkOf name={target ? (plan.plan?.name ?? "") : ""} plain={FolderPlus} />}
+        title="Add a Project"
+        field={<WayInput aria-label="Its folder" value={folders.text} readOnly={busy} placeholder="A folder, as ~/Projects/app" onChange={(ev) => folders.type(ev.target.value)} />}
+      >
+        <p className={stale ? "says stale" : "says"} role="status" aria-busy={busy}>
+          {!isPath ? (
+            "A folder starts with / or ~."
+          ) : !target ? (
+            "Type the name of a new folder, or pick one with Up and Down."
+          ) : refused ? (
+            <span className="not">{shortPaths(refused, home)}</span>
+          ) : (
+            line && (
+              <>
                 {line.text} <strong>{line.name}</strong>
                 {line.tail}
-              </span>
-            </>
-          )
-        )}
-      </p>
-      {kalfa?.stand === "ready" && line && plan.plan?.way !== "open" && (
-        <button type="button" className="with-agent" role="checkbox" aria-checked={asks} disabled={busy} onClick={() => setAsks(!asks)}>
-          <Box />
-          <span>
-            Make it an Agent too
-            <i>An Agent keeps one repository: a main session that you talk to. With kalfa's sync on, your other machines get it too.</i>
-          </span>
-        </button>
-      )}
+              </>
+            )
+          )}
+        </p>
+      </Becomes>
       <div className="results" ref={list} onMouseDown={keepFocus}>
-        {folders.error && <p className="nothing error">The folders cannot be read: {folders.error}</p>}
-        {folders.found.length > 0 && <h3>In {shortDir(parentOf(folders.typed, home), home)}</h3>}
-        {folders.found.map((r, i) => (
-          <FolderLine key={r.dir} row={r} selected={i === folders.at} now={now} onSelect={() => folders.select(i)} />
-        ))}
-        {folders.used.length > 0 && <h3>Used before</h3>}
-        {folders.used.map((r, i) => {
-          const n = folders.found.length + i;
-          return <FolderLine key={r.dir} row={r} selected={n === folders.at} now={now} onSelect={() => folders.select(n)} />;
-        })}
+        <FolderRows folders={folders} home={home} now={now} />
       </div>
-      <footer>
-        <span>{plan.plan?.way === "open" ? "Enter opens" : "Enter adds"}</span>
-        <span>Up and Down pick a folder</span>
-        <span>Esc closes</span>
+      <footer className="take" onMouseDown={keepFocus}>
+        <span>
+          {kalfa?.stand === "ready" && !!target && !!line && !opens && (
+            <Switch on={asks} disabled={busy} onSwitch={setAsks}>
+              <span title={`${agentGives} With kalfa's sync on, your other machines get it too.`}>Make it an Agent too, with a main session that you talk to</span>
+            </Switch>
+          )}
+        </span>
+        <button type="button" className="act" tabIndex={-1} onClick={onDismiss}>
+          Not now<kbd>Esc</kbd>
+        </button>
+        <button type="button" className="act first" tabIndex={-1} disabled={!ready} onClick={act}>
+          {opens ? "Open it" : "Add it"}
+          <kbd>Enter</kbd>
+        </button>
       </footer>
-    </Overlay>
+    </KeyBox>
   );
 }

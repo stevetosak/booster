@@ -66,7 +66,7 @@ await run(async () => {
   await send("Emulation.clearDeviceMetricsOverride");
   for (const [name, answer] of [["Not Good", "A name starts with a letter"], ["pier", "Adds the Agent pier"]]) {
     await type("input[name=name]", name);
-    await until(`the answer to the name ${name}`, `${says(answer, dialog)} && document.querySelector("${dialog} .primary").disabled === ${name !== "pier"}`);
+    await until(`the answer to the name ${name}`, `${says(answer, dialog)} && document.querySelector("${dialog} .act.first").disabled === ${name !== "pier"}`);
   }
 
   const before = Date.now();

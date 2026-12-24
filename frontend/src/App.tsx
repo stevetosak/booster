@@ -7,7 +7,7 @@ import { agentsOf, AskWatch, draftOf, noteOf, turnKey } from "./ask";
 import { AskDrawer } from "./AskDrawer";
 import { plural } from "./overview";
 import { OverviewPage } from "./OverviewPage";
-import { OffersPopup } from "./OffersPopup";
+import { OffersDialog } from "./OffersDialog";
 import { OpenIsland, type IslandAction, type Open } from "./OpenIsland";
 import { agentsIn, changesAt, firstToReview, totals } from "./changes";
 import { ChangesTool } from "./ChangesTool";
@@ -109,7 +109,7 @@ import { MapView } from "./MapView";
 import type { Rising } from "./useTreeMotion";
 import { useLook } from "./useLook";
 import { useSetup } from "./useSetup";
-import { UsagesPopup } from "./UsagesPopup";
+import { UsagesDialog } from "./UsagesDialog";
 import { slotNames, slots, titled, viewOf, type Slot, type ViewId } from "./views";
 import { heldOf } from "./waiting";
 import { WindowGlass } from "./windowGlass";
@@ -330,7 +330,7 @@ function WindowPage() {
   /** The checkout whose files the window shows: the code room's, or the one of a Files or Changes view in the agents' room. */
   const treeAt = inCode || shows("files") || shows("changes") ? projectAt : null;
   const checkout = treeAt ? checkoutOf(codeState.code, treeAt.dir) : emptyCheckout;
-  /** How the popups and Ask about code name the checkout of the Project on the screen. */
+  /** How the island and Ask about code name the checkout of the Project on the screen. */
   const codeWhere = projectAt ? whereOf(projectAt) : "";
   const watching = treeAt ? watchedFolders(checkout).join("\n") : "";
   const changes = changesAt(codeState.changes, projectAt?.dir);
@@ -557,7 +557,7 @@ function WindowPage() {
     };
   }, [seen?.id]);
 
-  // A search of usages, which the editor starts, shows its popup.
+  // A search of usages, which the editor starts, opens the island.
   const usagesId = codeState.usages?.id;
   useEffect(() => {
     if (usagesId !== undefined) dispatch({ type: "dialog", dialog: { kind: "usages" } });
@@ -651,7 +651,7 @@ function WindowPage() {
     dispatch({ type: "dialog", dialog: { kind: "new", group: groupName, dir } });
   }, []);
 
-  /** Opens Add Project, its field on a typed name or path. */
+  /** Opens Add a Project, its field on a typed name or path. */
   const openAdd = useCallback(
     (typed = "") => dispatch({ type: "dialog", dialog: { kind: "addProject", first: addProjectText(typed, ui.feed?.projects.map((p) => p.dir) ?? [], params.home) } }),
     [ui.feed, params.home],
@@ -1186,7 +1186,7 @@ function WindowPage() {
 
   /** Opens what Search Everywhere found. */
   const choose = (row: Row) => {
-    // A switch flips where it is found: the popup stays, and shows its new state.
+    // A switch flips where it is found: the search stays, and shows its new state.
     if (row.kind === "setting" && row.setting.on !== undefined) return writeSetting(settings.set(row.setting.def.key, !row.setting.on));
     dismiss();
     switch (row.kind) {
@@ -1481,6 +1481,11 @@ function WindowPage() {
     void code.open(path, at);
   };
 
+  const toSetup = () => {
+    dismiss();
+    dispatch({ type: "setup", open: true });
+  };
+
   /** What the Operator opened in the island: it has the keys until they dismiss it. */
   const own = (action: IslandAction, face: ReactNode): Open => ({ key: dialog!.kind, action, face, modal: { onDismiss: dismiss } });
   const inIsland = (): Open | null => {
@@ -1663,7 +1668,7 @@ function WindowPage() {
       case "usages": {
         const { usages } = codeState;
         if (!codeAt || usages?.dir !== codeAt.dir) return null;
-        return own("find", <UsagesPopup key={usages.id} usages={usages} core={core} room={code} project={codeAt.project} where={codeWhere} onOpen={openHit} onDismiss={dismiss} />);
+        return own("find", <UsagesDialog key={usages.id} usages={usages} core={core} room={code} project={codeAt.project} where={codeWhere} onOpen={openHit} onDismiss={dismiss} />);
       }
       case "deleteCard": {
         const card = board.find(dialog.card);
@@ -1680,6 +1685,60 @@ function WindowPage() {
               dismiss();
               agentChanged(change, true);
             }}
+            onDismiss={dismiss}
+          />,
+        );
+      case "addProject":
+        return own(
+          "add",
+          <AddProject
+            core={core}
+            home={params.home}
+            first={dialog.first}
+            now={now}
+            onOpen={(key) => dispatch({ type: "group", key })}
+            onAdded={(name) => {
+              dismiss();
+              if (!onSetup) setAdded(name);
+            }}
+            onAgent={agentCame}
+            onDismiss={dismiss}
+          />,
+        );
+      case "importProjects":
+        return own("add", <ImportProjects core={core} home={params.home} first={dialog.first} onAdded={(names) => bringing.current.added(names)} onAgent={agentCame} onDismiss={dismiss} />);
+      case "offers":
+        return own("add", <OffersDialog core={core} home={params.home} offers={offers} first={dialog.key} onDismiss={dismiss} />);
+      case "makeAgent":
+        return own(
+          "agent",
+          <MakeAgent
+            core={core}
+            project={dialog.project}
+            home={params.home}
+            onMade={(change) => {
+              dismiss();
+              agentCame(change);
+            }}
+            onSetup={toSetup}
+            onDismiss={dismiss}
+          />,
+        );
+      case "newAgent":
+        return own(
+          "agent",
+          <NewAgent
+            core={core}
+            home={params.home}
+            first={dialog.first}
+            now={now}
+            size={() => pool.current!.measure()}
+            onAgent={agentCame}
+            onMade={(session) => {
+              dismiss();
+              setMade(session.id);
+            }}
+            onSetup={toSetup}
             onDismiss={dismiss}
           />,
         );
@@ -1923,7 +1982,6 @@ function WindowPage() {
         place={ui.board.open ?? dialog?.kind}
         frame={(view) => (
           <Overlay
-            className="dialog"
             label="The card cannot be shown"
             onDismiss={() => {
               board.change({ do: "card", card: null });
@@ -1941,7 +1999,7 @@ function WindowPage() {
         name="The island"
         place={open?.key}
         frame={(view) => (
-          <Overlay className="dialog" label="The island cannot open" onDismiss={dismiss}>
+          <Overlay label="The island cannot open" onDismiss={dismiss}>
             {view}
           </Overlay>
         )}
@@ -1950,66 +2008,15 @@ function WindowPage() {
         <OpenIsland pill={pill} lights={lights} open={open} />
       </Region>
       <Region
-        name="The dialog"
+        name="The menu"
         place={dialog?.kind}
         frame={(view) => (
-          <Overlay className="dialog" label="The dialog cannot be shown" onDismiss={dismiss}>
+          <Overlay label="The menu cannot be shown" onDismiss={dismiss}>
             {view}
           </Overlay>
         )}
         onReload={reload}
       >
-        {dialog?.kind === "addProject" && (
-          <AddProject
-            core={core}
-            home={params.home}
-            first={dialog.first}
-            now={now}
-            onOpen={(key) => dispatch({ type: "group", key })}
-            onAdded={(name) => {
-              dismiss();
-              if (!onSetup) setAdded(name);
-            }}
-            onAgent={agentCame}
-            onDismiss={dismiss}
-          />
-        )}
-        {dialog?.kind === "importProjects" && <ImportProjects core={core} home={params.home} first={dialog.first} onAdded={(names) => bringing.current.added(names)} onAgent={agentCame} onDismiss={dismiss} />}
-        {dialog?.kind === "makeAgent" && (
-          <MakeAgent
-            core={core}
-            project={dialog.project}
-            home={params.home}
-            onMade={(change) => {
-              dismiss();
-              agentCame(change);
-            }}
-            onSetup={() => {
-              dismiss();
-              dispatch({ type: "setup", open: true });
-            }}
-            onDismiss={dismiss}
-          />
-        )}
-        {dialog?.kind === "newAgent" && (
-          <NewAgent
-            core={core}
-            home={params.home}
-            first={dialog.first}
-            now={now}
-            size={() => pool.current!.measure()}
-            onAgent={agentCame}
-            onMade={(session) => {
-              dismiss();
-              setMade(session.id);
-            }}
-            onSetup={() => {
-              dismiss();
-              dispatch({ type: "setup", open: true });
-            }}
-            onDismiss={dismiss}
-          />
-        )}
         {dialog?.kind === "agentMenu" && (
           <Menu
             label={`The Agent ${dialog.agent}`}
@@ -2025,7 +2032,6 @@ function WindowPage() {
             onDismiss={dismiss}
           />
         )}
-        {dialog?.kind === "offers" && <OffersPopup core={core} home={params.home} offers={offers} first={dialog.key} onDismiss={dismiss} />}
         {dialog?.kind === "checkout" && codeAt && group?.project && (
           <CheckoutPicker
             at={{ x: dialog.x, y: dialog.y }}
@@ -2094,7 +2100,7 @@ const wordStays = 3400;
 /** Whose session it is, for a name that does not say so: its Agent's, else its Project's. */
 const ownerName = (s: Session) => s.kalfaAgent ?? s.project;
 
-/** The setup stays on the screen when a popup that it opened brought Projects in. */
+/** The setup stays on the screen when what it opened brought Projects in. */
 const staysHere: BringingDone = () => {};
 
 /** How long the window waits for the saves before it reloads. */

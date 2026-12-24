@@ -14,7 +14,7 @@ interface Props {
   /** The Projects in the Operator's order, then Folders. */
   groups: Group[];
   onSelect(key: string): void;
-  /** Opens Add Project with what was typed. */
+  /** Opens Add a Project with what was typed. */
   onAdd(typed: string): void;
   /** The repositories of kalfa's Agents that are no Project here. */
   offers: readonly Offer[];
@@ -77,7 +77,7 @@ export function SwitchProject({ groups, offers, onSelect, onOffer, onAdd, onDism
       className="projects"
       onDismiss={onDismiss}
       onKeyDown={(ev) => {
-        const next = movedInTiles(ev, tiles.current, sel, choices.length);
+        const next = movedInTiles(ev, tiles.current, sel);
         if (next !== null) setAt(next);
         else if (ev.key === "Enter") chosen.run();
       }}
