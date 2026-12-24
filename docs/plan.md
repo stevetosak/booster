@@ -303,7 +303,7 @@ installed after each. `make demo` shows a step before that, with stand-in agents
 - [x] The Agents tree and Activity as in the mockup: marks, the plate that glides, and the light along the branch. Seen when a worker starts and ends (2026-12-23, PR #119).
 - [x] The map: the tree unfolds into every Agent with its sessions and threads, and folds again. Seen with one key (2026-12-24, PR #120).
 - [x] The card on hover: what the work of a session is for and where it stands, in two sentences of a small model. Seen on a row of the tree and on the map (2026-12-24, PR #121).
-- [ ] The Board, the Overview, Settings, the dialogs and the code room in the new look, light in Frost. Seen place by place.
+- [x] The Board, the Overview, Settings, the dialogs and the code room in the new look, light in Frost. Seen place by place (2026-12-24, PRs #122 to #129).
 - [ ] The icon in the launcher and in the app, the opening, and the end of what only the old look used. Seen at a start.
 
 ## Later parts
