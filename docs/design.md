@@ -1747,7 +1747,8 @@ Agent, and there it has no hue. **Smoke** has no colour of its own, **Plum** is
 violet and **Ember** warm. **Frost** is light glass for a bright room, in which
 the pages of the well are light too: the Board, the Overview, Settings, the past
 sessions and the setup. Such a page is a light sheet on the glass, and its words are
-the glass' own. The terminal, the code and the island stay dark in every theme; the
+the glass' own. The terminal, the code and the island, with
+what drops from a button in it, stay dark in every theme; the
 well of Frost is nearly solid for them, since bright glass under it would make it
 grey. The six took the place of tosak Dark, Dusk and
 Contrast; a settings file or a theme that names one of those gets Deep water.
