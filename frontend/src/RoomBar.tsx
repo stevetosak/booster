@@ -46,7 +46,7 @@ export function RoomBar({ crew, session, results, home, renaming, onRenamed, onM
   return (
     <div className="session-bar" onMouseDown={keepFocus} title={[kindNames[session.kind], session.dir, statusText(session)].filter(Boolean).join("\n")}>
       {main && main.id !== session.id && (
-        <button className="back" type="button" title={`Back to ${agent!.name}'s main session (${keyOf("tab1")})`} onClick={onMain}>
+        <button className="btn sm back" type="button" title={`Back to ${agent!.name}'s main session (${keyOf("tab1")})`} onClick={onMain}>
           <ArrowLeft />
           main
           <kbd>{keyOf("tab1")}</kbd>
@@ -70,7 +70,7 @@ export function RoomBar({ crew, session, results, home, renaming, onRenamed, onM
         <span className="held-prompt yours asks" role="status" title={asks}>
           <MessageCircleQuestionMark />
           <span>{asks}</span>
-          <button type="button" title="Take its mark off; an answer does so too" onClick={onNoAnswer}>
+          <button className="btn sm" type="button" title="Take its mark off; an answer does so too" onClick={onNoAnswer}>
             Needs no answer
           </button>
         </span>
@@ -88,14 +88,14 @@ export function RoomBar({ crew, session, results, home, renaming, onRenamed, onM
           <Hourglass />
           <span>{held.text}</span>
           {held.deliverable && (
-            <button type="button" title={`Deliver it now (${keyOf("deliver")}); your unsent text stays in the input\n${held.first}`} onClick={onDeliver}>
+            <button className="btn sm" type="button" title={`Deliver it now (${keyOf("deliver")}); your unsent text stays in the input\n${held.first}`} onClick={onDeliver}>
               Deliver now
             </button>
           )}
         </span>
       )}
       {changes && changes.files > 0 && (
-        <button className="handoff" type="button" title="Review the changes in the code room" onClick={onReview}>
+        <button className="btn sm handoff" type="button" title="Review the changes in the code room" onClick={onReview}>
           <GitCompare />
           {changes.files === 1 ? "1 file" : `${changes.files} files`}
           {changes.added > 0 && <span className="add">+{changes.added}</span>}

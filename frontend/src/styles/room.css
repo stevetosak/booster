@@ -7,13 +7,7 @@
 .session-bar .dir { flex: 0 2 auto; }
 .session-bar .fill { flex: 1; }
 .session-bar kbd { flex: none; }
-.session-bar .back {
-  display: inline-flex; align-items: center; gap: var(--space-2xs); flex: none; height: 26px; padding-inline: var(--space-xs);
-  border-radius: var(--radius-ctl); color: var(--color-ink-2); background: var(--color-paper-2); transition: background-color var(--dur-micro) var(--ease-out);
-}
-.session-bar .back:hover { background: var(--color-paper-3); }
-.session-bar .back:active { background: var(--color-paper-4); }
-.session-bar .back svg { width: 14px; height: 14px; }
+.session-bar .btn { flex: none; }
 .session-bar .name-field { width: 280px; }
 
 /* A session's name as a field, in the tree and in the bar. */
@@ -25,15 +19,8 @@
 .name-field::placeholder { color: var(--color-faint); }
 
 /* The changes of the checkout on the screen, which open their review. */
-.handoff {
-  align-self: center; flex: none; display: inline-flex; align-items: center; gap: var(--space-xs);
-  height: 26px; margin-inline: var(--space-xs); padding-inline: var(--space-xs); border-radius: var(--radius-ctl);
-  color: var(--color-ink-2); box-shadow: inset 0 0 0 1px var(--color-rule-strong); white-space: nowrap; font-variant-numeric: tabular-nums;
-  transition: background-color var(--dur-micro) var(--ease-out);
-}
-.handoff:hover { background: var(--color-paper-3); }
-.handoff:active { background: var(--color-paper-4); }
-.handoff svg { width: 15px; height: 15px; color: var(--color-git-modified); }
+.handoff { margin-inline: var(--space-xs); font-variant-numeric: tabular-nums; }
+.handoff svg { color: var(--color-git-modified); }
 .handoff .add { color: var(--color-ok); }
 .handoff .del { color: var(--color-stop); }
 
@@ -45,12 +32,7 @@
 .held-prompt.asks { max-width: 50%; } /* a question can be long, and the session keeps its name */
 .held-prompt svg { flex: none; width: 13px; height: 13px; }
 .held-prompt > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.held-prompt button {
-  flex: none; height: 26px; margin-left: var(--space-2xs); padding-inline: var(--space-xs); border-radius: var(--radius-ctl);
-  color: var(--color-ink-2); box-shadow: inset 0 0 0 1px var(--color-rule-strong); transition: background-color var(--dur-micro) var(--ease-out);
-}
-.held-prompt button:hover { background: var(--color-paper-3); }
-.held-prompt button:active { background: var(--color-paper-4); }
+.held-prompt .btn { margin-left: var(--space-2xs); }
 
 /* The terminals live here; each one fills it with a margin of the room's ground. */
 .stage { flex: 1; min-height: 0; position: relative; }

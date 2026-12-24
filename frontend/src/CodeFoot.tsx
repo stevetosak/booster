@@ -1,20 +1,33 @@
 import { CircleAlert } from "lucide-react";
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import type { CodeRoom } from "./codeRoom";
 import type { ServerState } from "./editor/servers";
 import { keepFocus } from "./input";
 
+interface Props {
+  code: Pick<CodeRoom, "subscribeCursor" | "cursor">;
+  /** Puts a server's install command on the clipboard. */
+  onCopy(text: string): void;
+  /** What the line begins with: the file's place. */
+  children?: ReactNode;
+}
+
 /** The line under the editor: the cursor's place, the file's language and its language server; it renders alone at each move. */
-export function CodeFoot({ code, onCopy }: { code: Pick<CodeRoom, "subscribeCursor" | "cursor">; /** Puts a server's install command on the clipboard. */ onCopy(text: string): void }) {
-  const cursor = useSyncExternalStore(code.subscribeCursor, code.cursor);
-  if (!cursor) return null;
+export function CodeFoot({ code, onCopy, children }: Props) {
+  const cursor = useSyncExternalStore(code.subscribeCursor, code.cursor, code.cursor);
+  if (!cursor && !children) return null;
   return (
     <footer className="code-foot" onMouseDown={keepFocus}>
-      <span>
-        {cursor.line}:{cursor.column}
-      </span>
-      <span>{cursor.language}</span>
-      {cursor.server && <Server state={cursor.server} onCopy={onCopy} />}
+      {children}
+      {cursor && (
+        <>
+          <span>
+            {cursor.line}:{cursor.column}
+          </span>
+          <span>{cursor.language}</span>
+          {cursor.server && <Server state={cursor.server} onCopy={onCopy} />}
+        </>
+      )}
     </footer>
   );
 }

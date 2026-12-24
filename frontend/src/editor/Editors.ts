@@ -11,6 +11,7 @@
  */
 
 import { getService, ILanguageFeaturesService, ILanguageService, IModelService } from "@codingame/monaco-vscode-api/services";
+import type { IDiffEditor } from "@codingame/monaco-vscode-api/vscode/vs/editor/browser/editorBrowser";
 import type { ITextEditorOptions } from "@codingame/monaco-vscode-api/vscode/vs/platform/editor/common/editor";
 import * as monaco from "monaco-editor";
 import type { Cursor, FoundSymbol, Look, Place, Preview, Selected, Spot, Stepped, Target, TextEvents, Texts } from "../codeRoom";
@@ -106,7 +107,7 @@ export async function createEditors(host: HTMLElement, events: TextEvents, core:
 
 export class Editors implements Texts {
   private readonly editor: monaco.editor.IStandaloneCodeEditor;
-  private readonly diff: monaco.editor.IStandaloneDiffEditor;
+  private readonly diff: monaco.editor.IStandaloneDiffEditor & Pick<IDiffEditor, "resetWidthBasedLayout">;
   private readonly panes: { editor: HTMLElement; diff: HTMLElement };
   private readonly open = new Map<string, Open>();
   /** The text at the base of each review, by the key of its file. */
@@ -165,7 +166,7 @@ export class Editors implements Texts {
       renderMarginRevertIcon: false,
       renderGutterMenu: false,
       renderOverviewRuler: false,
-    });
+    }) as typeof this.diff;
     // The two sides scroll together, so the left one needs no scrollbar of its own.
     this.diff.getOriginalEditor().updateOptions({ scrollbar: { vertical: "hidden", verticalScrollbarSize: 0 } });
     const modified = this.diff.getModifiedEditor();
@@ -263,10 +264,15 @@ export class Editors implements Texts {
     const next = key === null ? undefined : this.open.get(key);
     const base = key === null ? undefined : this.bases.get(key);
     const mode: Mode = next && look.review && base ? (look.side ?? "split") : "editor";
-    // A removed file's review shows its base, which is never edited.
-    const readOnly = { readOnly: look.readOnly || mode === "removed", readOnlyMessage: { value: readOnlyWhy(mode, path) } };
+    const options = {
+      // A removed file's review shows its base, which is never edited.
+      readOnly: look.readOnly || mode === "removed",
+      readOnlyMessage: { value: readOnlyWhy(mode, path) },
+      // The way through a review lies over the last lines on the screen (styles/code.css): the cursor stops above it.
+      cursorSurroundingLines: mode === "editor" ? 0 : 4,
+    };
     if (key === this.shown && mode === this.mode) {
-      (mode === "split" ? this.diff : this.editor).updateOptions(readOnly);
+      (mode === "split" ? this.diff : this.editor).updateOptions(options);
       return;
     }
     // A new model makes a new view, whose text area does not have the keys: they stay in the
@@ -277,11 +283,11 @@ export class Editors implements Texts {
     const kept = key === this.shown && this.mode !== "editor" && mode === "editor" ? this.reviewSpot() : null;
     this.leave();
     if (key && next && mode === "split" && base) {
-      this.diff.updateOptions(readOnly);
+      this.diff.updateOptions(options);
       this.diff.setModel({ original: base, modified: next.model });
       if (next.reviewView) this.diff.restoreViewState(next.reviewView);
     } else if (next) {
-      this.editor.updateOptions(readOnly);
+      this.editor.updateOptions(options);
       this.editor.setModel(mode === "removed" && base ? base : next.model);
       if (next.view) this.editor.restoreViewState(next.view);
     }
@@ -296,6 +302,9 @@ export class Editors implements Texts {
     this.panes.diff.hidden = mode !== "split";
     // A pane that was hidden has no size yet: a spot would be put in a view of no lines.
     (mode === "split" ? this.diff : this.editor).layout();
+    // The press on its tab still holds, so a review that grows from no width looks to the editor like one whose edge is pulled:
+    // it would keep one column.
+    if (mode === "split") this.diff.resetWidthBasedLayout();
     this.shown = next ? key : null;
     this.mode = next ? mode : "editor";
     this.mark();
