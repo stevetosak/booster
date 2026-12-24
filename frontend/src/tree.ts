@@ -77,6 +77,10 @@ export interface TreeView {
   faults: string[];
 }
 
+/** The key of the Folders group among the folded ones; an Agent has its name, which has no space. */
+export const foldersGroup = " folders";
+export const projectGroup = (project: string): string => `project ${project}`;
+
 /** What the agents have done, as their programs' states with their starts: it stays the same while all rest. A background task writes nothing of kalfa's. */
 export function agentMoves(live: readonly Session[]): string {
   return live.map((s) => `${s.id} ${s.status?.state} ${s.status?.since}`).join("\n");

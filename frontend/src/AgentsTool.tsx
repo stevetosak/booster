@@ -1,4 +1,4 @@
-import { ArrowUpRight, BotMessageSquare, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CloudDownload, CornerDownRight, Folder, FolderGit2, History, Inbox, Plus, RotateCw } from "lucide-react";
+import { ArrowUpRight, BotMessageSquare, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CloudDownload, CornerDownRight, Folder, FolderGit2, History, Inbox, Maximize2, Plus, RotateCw } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { clockOf } from "./activity";
@@ -7,6 +7,7 @@ import type { AgentsTree, Core, FinishedSession, PastSession, Session, TreeAgent
 import { isEnded } from "./ended";
 import { FinishedMark } from "./FinishedMark";
 import { keepFocus, takeKey } from "./input";
+import { keyOf } from "./keys";
 import { Leaves } from "./Leaves";
 import { sessionState, shownOf, tabTitle } from "./model";
 import { SessionNameField } from "./NameField";
@@ -16,21 +17,18 @@ import { cameOf } from "./past";
 import { PastMark } from "./PastMark";
 import { PlaceRows, type PlaceRowsProps } from "./PlaceRows";
 import type { Point } from "./popup";
-import { ProjectMark } from "./ProjectMark";
 import { newIn, newOf, type Results } from "./results";
 import { Skeleton } from "./Skeleton";
 import { ViewFrame, type FrameOf } from "./Slots";
 import { StateMark } from "./StateMark";
-import { footOf, isHeld, listedProjects, liveIn, noMain, onlyRepository, projectOfAgent, repositoryName, rowsOf, type Count, type ProjectGroup, type ThreadLine, type TreeBranch, type TreeGroup, type TreeRow, type TreeView } from "./tree";
-import { TreeCard, type CardOf } from "./TreeCard";
+import { foldersGroup, footOf, isHeld, listedProjects, noMain, onlyRepository, projectGroup, projectOfAgent, repositoryName, rowsOf, type Count, type ProjectGroup, type ThreadLine, type TreeBranch, type TreeGroup, type TreeRow, type TreeView } from "./tree";
+import { Tile } from "./Tile";
+import { TreeCard } from "./TreeCard";
+import { cardOf } from "./treeCards";
 import { useHoverCard } from "./useHoverCard";
 import { usePlate } from "./usePlate";
 import { useTreeMotion, type Rising } from "./useTreeMotion";
 import { heldOf } from "./waiting";
-
-/** The key of the Folders group among the folded ones; an Agent's name has no space. */
-export const foldersGroup = " folders";
-const projectGroup = (project: string) => `project ${project}`;
 
 /** The session has a row or a header on the screen, where its name can be a field; one on a thread has only the thread's heading. */
 export function hasRow(view: TreeView | null, folded: ReadonlySet<string>, id: string): boolean {
@@ -40,7 +38,7 @@ export function hasRow(view: TreeView | null, folded: ReadonlySet<string>, id: s
   return !!view && (view.groups.some(inGroup) || view.projects.some(inProject) || (!folded.has(foldersGroup) && among(view.folders.rows)));
 }
 
-interface Props extends PlaceRowsProps, OfferLineProps {
+export interface AgentsToolProps extends PlaceRowsProps, OfferLineProps {
   frame: FrameOf;
   core: Core;
   /** The core's tree; none before its first answer. */
@@ -51,6 +49,10 @@ interface Props extends PlaceRowsProps, OfferLineProps {
   error: string;
   /** The lights of finished sessions on their way up in the tree, for what tells of their work after them. */
   rising: Rising;
+  /** The map lies over it and shows what happens. */
+  covered: boolean;
+  /** Unfolds it into the map. */
+  onMap(): void;
   live: Session[];
   /** The results that wait for a session. */
   results: readonly WaitingResult[];
@@ -123,12 +125,12 @@ interface Props extends PlaceRowsProps, OfferLineProps {
  * that finished its work keeps its row after it ended: a click on it goes to
  * the session that got its result, and Delete takes it away.
  */
-export function AgentsTool(p: Props) {
+export function AgentsTool(p: AgentsToolProps) {
   const { frame, tree, view, live, results, current, onScreen, folded, renaming } = p;
   const root = useRef<HTMLDivElement>(null);
   const lights = useRef<SVGSVGElement>(null);
   const onPress = usePlate(root);
-  useTreeMotion(root, lights, view, p.rising);
+  useTreeMotion(root, lights, view, p.rising, p.covered);
   const cardId = useId();
   const card = useHoverCard(root);
   const today = useToday();
@@ -207,34 +209,7 @@ export function AgentsTool(p: Props) {
   const isOffered = (key: string | undefined) => p.offers.some((o) => o.key === key);
   const none = (agent: TreeAgent) => noMain(agent, { offered: isOffered(agent.store), starts: p.opening.has(agent.name) });
 
-  /** What the card of a row says; none once its session is gone. */
-  const cardOf = (key: string): CardOf | null => {
-    const [kind, id] = [key.slice(0, 1), key.slice(2)];
-    if (kind === "t") {
-      const lines = view?.groups.flatMap((g) => g.branches).flatMap((b) => [b, ...b.sent]);
-      const thread = lines?.find((l) => l.key === id)?.thread;
-      if (!thread) return null;
-      const session = thread.session ? live.find((s) => s.id === thread.session) : undefined;
-      return { thread, row: session && { session, node: { id: session.id, role: session.kalfaRole, started: [] }, end: "", done: false } };
-    }
-    const groups = view?.groups ?? [];
-    if (kind === "p") {
-      const past = groups.flatMap((g) => [...(g.past?.rows ?? []), ...g.branches.flatMap((b) => b.past)]).find((s) => s.id === id);
-      return past ? { past } : null;
-    }
-    if (kind === "a") {
-      const g = groups.find((g) => g.agent.name === id && !g.main);
-      return g ? { agent: g.agent, none: none(g.agent) } : null;
-    }
-    if (kind === "g") {
-      const g = view?.projects.find((g) => g.project.name === id);
-      return g ? { project: g.project, starts: liveIn(g.rows).length === 0 } : null;
-    }
-    const agent = groups.find((g) => g.main?.session.id === id);
-    const row = agent?.main ?? [...groups.flatMap((g) => [...g.line, ...g.branches.flatMap(rowsOf)]), ...(view?.projects.flatMap((g) => g.rows) ?? []), ...(view?.folders.rows ?? [])].find((r) => r.session.id === id);
-    return row ? { agent: agent?.agent, row } : null;
-  };
-  const shown = card.at && tree && cardOf(card.at.key);
+  const shown = card.at && tree && cardOf(card.at.key, view, live, none);
 
   const menu = (id: string | undefined, open = p.onMenu) => (ev: MouseEvent) => {
     if (!id) return;
@@ -563,6 +538,14 @@ export function AgentsTool(p: Props) {
       view="agents"
       frame={frame}
       className="agents-tool"
+      strip={
+        keys.length > 0 && (
+          <button className="map-key" type="button" title={`The map: every Agent at once (${keyOf("map")})`} onClick={p.onMap}>
+            <Maximize2 />
+            Map
+          </button>
+        )
+      }
       acts={
         <>
           <button className="icon-btn" type="button" title="New Agent" onClick={p.onNewAgent}>
@@ -648,16 +631,6 @@ function endWord(s: Session): ReactNode {
   const state = sessionState(s);
   if (state === "waiting") return yours("asks");
   return state === "background" ? <span className="end">{plural(shownOf(s)!.background!, "task", "tasks")}</span> : null;
-}
-
-/** The mark of an Agent or a Project, with the state of its main session in the corner that it leaves free. */
-function Tile({ name, project, state }: { name: string; project?: string; state?: string }) {
-  return (
-    <span className={state ? "tile lit" : "tile"}>
-      <ProjectMark project={project} named={project === name} plain={name} />
-      {state && <StateMark state={state} bare />}
-    </span>
-  );
 }
 
 /** Results that the Operator has not seen, with their number when there are more. */

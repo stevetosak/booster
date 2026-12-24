@@ -25,6 +25,7 @@ test.each([
   ["Cmd+Shift+D", { do: "deliver" }],
   ["Cmd+Shift+N", { do: "note" }],
   ["Cmd+Shift+Y", { do: "view", view: "ask" }],
+  ["Cmd+Shift+M", { do: "map" }],
   ["Cmd+Option+1", { do: "view", view: "agents" }],
   ["Cmd+Option+4", { do: "view", view: "activity" }],
   ["Cmd+Option+5", { do: "view", view: "cards" }],

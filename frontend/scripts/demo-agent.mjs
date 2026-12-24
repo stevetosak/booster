@@ -37,6 +37,7 @@ async function written() {
 
 const talk = { typed: "", choice: 0, since: Date.now() - 72_000, does: "Working", ...(await written()) };
 let steps = [];
+let round = 0;
 /** The first prompt stands after the options, each of which has a value. */
 const firstPrompt = args.length % 2 ? args.at(-1) : undefined;
 const asked = () => (talk.lines.at(-1)?.kind === "question" ? talk.lines.at(-1) : undefined);
@@ -55,10 +56,23 @@ function tellState() {
   });
   if (!talk.title) return;
   hook("UserPromptSubmit", { prompt: talk.title });
-  if (works()) hook("PreToolUse", { tool_name: "Bash", tool_use_id: "first", tool_input: { command: "npm test -- calendar" } });
+  if (works()) void goThroughTools(talk.tools ?? [["Bash", "npm test"]]);
   else if (talk.state === "waiting") askWith(asked().text.startsWith("Which") ? { tool_name: "AskUserQuestion", tool_input: { questions: [{ question: asked().text }] } } : { tool_name: "Bash", tool_input: { command: "npm install --save-dev vitest" } });
   else if (talk.state === "background") hook("Stop", { last_assistant_message: "The page prints on white.", background_tasks: [{ id: "preview", type: "shell", description: "the preview server", command: "npm run dev" }] });
   else hook("Stop", { last_assistant_message: `${talk.title}: done.` });
+}
+
+/** Goes from one tool to the next and thinks between them, until its work ends or the Operator has other work for it. */
+async function goThroughTools(tools) {
+  const mine = ++round;
+  for (let i = 0; works() && round === mine; i++) {
+    const [name, on] = tools[i % tools.length];
+    const report = { tool_name: name, tool_use_id: `round ${i}`, tool_input: name === "Bash" ? { command: on } : { file_path: join(process.cwd(), on) } };
+    hook("PreToolUse", report);
+    await wait(3000 + 4000 * Math.random());
+    if (works() && round === mine) hook("PostToolUse", report);
+    await wait(800 + 1500 * Math.random());
+  }
 }
 
 /** The tool's report has the text of what it asks. */
@@ -68,6 +82,7 @@ function askWith(tool) {
 }
 
 function workOn(prompt) {
+  round++;
   talk.lines.push({ kind: "you", text: prompt });
   Object.assign(talk, { title: talk.title || prompt.slice(0, 40), state: "working", does: "Reading the code", since: Date.now() });
   showTitle();

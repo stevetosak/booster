@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FocusEvent, type PointerEvent, type RefObject } from "react";
 
-/** How long the pointer rests on a row before its card opens, in ms; from one card to the next there is no wait. */
-const restFor = 350;
+/** How long the pointer rests on a row of a list before its card opens, in ms; from one card to the next there is no wait. */
+const restInList = 350;
 
 /** The row whose card shows: its key, and the row itself, which moves when one above it comes or goes. */
 export interface CardAt {
@@ -14,7 +14,7 @@ export interface CardAt {
  * it rests there, or the one that the keyboard focuses. A press, a scroll and
  * the end of the hover or the focus close it. Rows carry their key in data-card.
  */
-export function useHoverCard(root: RefObject<HTMLElement | null>) {
+export function useHoverCard(root: RefObject<HTMLElement | null>, restFor = restInList) {
   const [at, setAt] = useState<CardAt | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   /** The row under the pointer, also while its card is not open. */

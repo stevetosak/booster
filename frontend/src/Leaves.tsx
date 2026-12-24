@@ -1,9 +1,11 @@
 import { cloneElement, useLayoutEffect, useRef, type ReactElement } from "react";
 import { shrinkAway } from "./motion";
 
-/** What stands in a list, whose place closes with a movement when it goes and the list stays. */
-export function Leaves({ children }: { children: ReactElement }) {
+/** What goes with a movement while what it stood in stays: in a list its place closes, unless by says how else. */
+export function Leaves({ children, by = shrinkAway }: { children: ReactElement; by?(el: HTMLElement): void }) {
   const el = useRef<HTMLElement>(null);
-  useLayoutEffect(() => () => void (el.current && shrinkAway(el.current)), []);
+  const goes = useRef(by);
+  goes.current = by;
+  useLayoutEffect(() => () => void (el.current && goes.current(el.current)), []);
   return cloneElement(children, { ref: el });
 }

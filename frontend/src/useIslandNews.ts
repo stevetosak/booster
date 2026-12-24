@@ -23,6 +23,9 @@ interface At {
   /** Where the lights run. */
   lights: RefObject<SVGSVGElement>;
   pill: RefObject<HTMLElement>;
+  /** The map covers the window: a question's light runs on it, from its box to the bead. */
+  onMap: boolean;
+  asking: Rising;
   /** The lights of finished sessions on their way up in the tree. */
   rising: Rising;
 }
@@ -37,7 +40,7 @@ const change = (n: News, c: Change): News => (c.do === "leave" ? leaveNews(n) : 
  * its end; that of finished work goes up in the tree first. One with no row on
  * the screen opens it at once.
  */
-export function useIslandNews({ feed, shown, busy, lights, pill, rising }: At): IslandNews {
+export function useIslandNews({ feed, shown, busy, onMap, lights, pill, rising, asking }: At): IslandNews {
   const [news, dispatch] = useReducer(change, noNews);
   const first = useRef(true);
   useEffect(() => {
@@ -55,7 +58,8 @@ export function useIslandNews({ feed, shown, busy, lights, pill, rising }: At): 
   useEffect(() => {
     if (!waits) return;
     let alive = true;
-    const light = front ? lightOf(front.session, lights.current, pill.current) : (rising.get(key) ?? Promise.resolve());
+    const onItsWay = (front ? asking.get(front.session) : rising.get(key)) ?? Promise.resolve();
+    const light = front && !onMap ? lightOf(front.session, lights.current, pill.current) : onItsWay;
     void light.finally(() => alive && setCome(key));
     return () => {
       alive = false;

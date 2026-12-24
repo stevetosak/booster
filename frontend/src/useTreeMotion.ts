@@ -24,9 +24,10 @@ type Play = () => void | Promise<void>;
  * the session that started another one, whose row opens and whose mark springs
  * in when the light is there; from one that finished, a light goes up to the
  * session that got its result. A mark that changes springs, and one that waits
- * for the Operator sends out a ring. What the tree shows at first is no news.
+ * for the Operator sends out a ring. What the tree shows at first is no news,
+ * and under something that covers it nothing moves.
  */
-export function useTreeMotion(list: RefObject<HTMLElement>, lights: RefObject<SVGSVGElement>, view: TreeView | null, rising: Rising): void {
+export function useTreeMotion(list: RefObject<HTMLElement>, lights: RefObject<SVGSVGElement>, view: TreeView | null, rising: Rising, covered: boolean): void {
   const was = useRef<Stations | null>(null);
   /** The sessions whose light is on its way down: their marks come with it, whatever their state does meanwhile. */
   const coming = useRef(new Set<string>());
@@ -35,7 +36,7 @@ export function useTreeMotion(list: RefObject<HTMLElement>, lights: RefObject<SV
     const now = stationsOf(view);
     const moves = was.current ? movesOf(was.current, now) : [];
     was.current = now;
-    if (!list.current || !lights.current || isCalm()) return;
+    if (!list.current || !lights.current || covered || isCalm()) return;
     const stage = new Stage(list.current, lights.current, coming.current);
     // Each is measured before the first one moves.
     const plays = moves.map((move): [Move, Play | null] => [move, stage.playOf(move)]);

@@ -29,7 +29,7 @@ export interface CardOf {
 interface Props {
   id: string;
   of: CardOf;
-  /** The row that it stands beside. */
+  /** The row that it stands beside, or a box of the map; below that one with data-beside="below". */
   at: HTMLElement;
   core: Core;
   tree: AgentsTree;
@@ -54,11 +54,15 @@ export function TreeCard({ id, of, at, core, tree, live, results, home }: Props)
   // Beside the view's box, on the side with room; as high as its row, and whole on the screen.
   useLayoutEffect(() => {
     const el = card.current;
-    const box = at.closest(".slot-box")?.getBoundingClientRect();
-    if (!el || !box) return;
-    const right = box.right + gap;
-    el.style.left = `${right + el.offsetWidth + gap <= window.innerWidth ? right : Math.max(gap, box.left - gap - el.offsetWidth)}px`;
-    el.style.top = `${Math.max(gap, Math.min(at.getBoundingClientRect().top, window.innerHeight - el.offsetHeight - gap))}px`;
+    if (!el) return;
+    const row = at.getBoundingClientRect();
+    const box = at.closest(".slot-box")?.getBoundingClientRect() ?? row;
+    const [width, height] = [el.offsetWidth, el.offsetHeight];
+    const [roomRight, roomBelow] = [window.innerWidth - gap - width, window.innerHeight - gap - height];
+    const isBelow = at.dataset.beside === "below";
+    const [right, below] = [box.right + gap, row.bottom + gap];
+    el.style.left = `${isBelow ? Math.min(row.left, roomRight) : right <= roomRight ? right : Math.max(gap, box.left - gap - width)}px`;
+    el.style.top = `${isBelow ? (below <= roomBelow ? below : Math.max(gap, row.top - gap - height)) : Math.max(gap, Math.min(row.top, roomBelow))}px`;
   });
 
   const { agent, none, thread, row, past, project } = of;

@@ -180,6 +180,15 @@ Delete takes a finished row away, P shows or hides the recent
 much of the Claude account's 5-hour limit (the outer one) and 7-day limit is used; their tip
 has the numbers and the resets.
 
+Ctrl+Shift+M, or Map beside the tree's title, unfolds the tree into the map: every
+Agent with its sessions and the threads between the Agents, over the whole window.
+Each box says what its session does now, in the colour of its state, and amber is one
+that waits for you. Lights go along the lines when an agent starts, asks, sends a
+message to another one or is done. The pointer on a box shows what belongs to it, and
+then the card of its row. A click goes where a click on the row goes, the arrows and
+Enter do the same, and a right click opens the row's menu. The map folds back when you
+go anywhere, with Esc, and with the key again.
+
 New Agent (the + in the view's header, or Search Everywhere) makes an Agent from a new
 folder or from one that is there. It asks for the folder, the name and what the Agent is
 for, and lists what it will do before you say yes: make the folder and the git
@@ -347,6 +356,7 @@ this document names the keys of Linux.
 | Ctrl+Shift+D | Cmd+Shift+D | Deliver the prompt that waits in the session now |
 | Ctrl+Shift+B | Cmd+Shift+B | The Board, and back to the Project |
 | Ctrl+Shift+O | Cmd+Shift+O | The Overview, and back to the Project |
+| Ctrl+Shift+M | Cmd+Shift+M | The map: the tree unfolds into every Agent with its sessions and threads, and folds again |
 | Ctrl+Shift+1 | Cmd+Option+1 | The Agents tree: opens it with the keys, and folds it from there |
 | Ctrl+Shift+2 to 5 | Cmd+Option+2 to 5 | Show or hide Files, Changes, Activity, Cards |
 | Ctrl+Shift+` | Cmd+Option+0 | Shells: opens them with the keys, and folds them from there |

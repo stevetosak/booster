@@ -461,6 +461,37 @@ describe("the past sessions", () => {
   });
 });
 
+describe("the map", () => {
+  const map: Action = { type: "map" };
+  const open = run(start("a@p", "b@q"), { type: "session", id: "a" }, map);
+
+  test("covers the place, which is there again when it folds", () => {
+    expect([open.map, at(open)]).toEqual([true, "p/a"]);
+    expect([run(open, map).map, at(run(open, map))]).toEqual([false, "p/a"]);
+    expect(run(open, { type: "map", open: true }).map).toBe(true);
+    expect(escapeOf(open)).toEqual({ type: "map", open: false });
+  });
+  test("lies over the past sessions, which are there again after it", () => {
+    const ui = run(start("a@p"), { type: "past", agent: "p" }, map);
+    expect([ui.map, ui.past?.agent]).toEqual([true, "p"]);
+    expect(run(ui, escapeOf(ui)!).past?.agent).toBe("p");
+  });
+  test("folds when the Operator goes to a place, also to the one that it covers", () => {
+    const board = run(start("a@p"), { type: "view", view: "board", open: true }, map);
+    const goes: [UI, Action][] = [[open, { type: "session", id: "a" }], [open, { type: "session", id: "b" }], [open, { type: "group", key: "q" }], [open, { type: "past" }], [open, { type: "pastSession", id: "x" }], [open, { type: "settings" }], [board, { type: "view", view: "board" }]];
+    for (const [ui, go] of goes) expect(run(ui, go).map, JSON.stringify(go)).toBe(false);
+    expect(run(board, { type: "view", view: "board" }).view).toBe("board");
+    expect(run(open, { type: "settings" }).view).toBe("settings");
+  });
+  test("stays over a change of the feed and over a dialog, and a session that starts shows once the feed has it", () => {
+    expect(run(open, feed("a@p", "b@q", "c@q"), { type: "dialog", dialog: { kind: "note" } }).map).toBe(true);
+    const wanted = run(open, { type: "session", id: "n" });
+    expect(wanted.map).toBe(true);
+    const there = run(wanted, feed("a@p", "b@q", "n@q"));
+    expect([there.map, at(there)]).toEqual([false, "q/n"]);
+  });
+});
+
 describe("a transcript", () => {
   const hit = (session: string): Action => ({ type: "transcript", at: { session, turn: 2, query: "settings file" } });
   const open = run(start("a@p", "b@p", "c@q"), { type: "main", id: "a" }, { type: "dialog", dialog: { kind: "everywhere" } }, hit("b"));

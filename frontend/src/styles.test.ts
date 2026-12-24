@@ -13,14 +13,17 @@ const editor = raw(
   import.meta.glob("/node_modules/@codingame/monaco-vscode-api/vscode/src/vs/{base,editor,platform}/**/*.css", { query: "?raw", import: "default", eager: true }),
 );
 
-/** The classes that begin a selector of a rule, with nothing before them that scopes it. */
+/** The classes that begin a selector of a rule, alone or in a list of :is(), with nothing before them that scopes it. */
 function bareClasses(sheets: string[]): Set<string> {
   const out = new Set<string>();
   for (const css of sheets) {
     for (const [, selectors] of css.matchAll(/([^{}@]+)\{/g)) {
-      for (const sel of selectors.split(",")) {
-        const m = /^\.([\w-]+)/.exec(sel.trim());
-        if (m) out.add(m[1]);
+      for (const sel of selectors.split(/,(?![^()]*\))/)) {
+        const list = /^:is\(([^()]*)\)/.exec(sel.trim());
+        for (const first of list ? list[1].split(",") : [sel]) {
+          const m = /^\.([\w-]+)/.exec(first.trim());
+          if (m) out.add(m[1]);
+        }
       }
     }
   }

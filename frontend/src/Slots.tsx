@@ -91,14 +91,17 @@ export function ViewFrame({
   );
 }
 
+/** For what lies under the map: it is not seen, takes no key and no click, and stays drawn, so that it is there at once when the map folds. */
+export const under = (covered?: boolean): object => (covered ? { inert: "" } : {});
+
 /**
  * The buttons of some slots' views, a group for each slot. A click opens or
  * folds the view, a drag moves its button to another slot's group, and a right
  * click opens the menu that moves it too.
  */
-export function ViewKeys({ of, at, badges, commands, drag }: { of: readonly Slot[]; at: SlotPlace | null; badges: Partial<Record<ViewId, number>>; commands: ViewCommands; drag: SlotDrag }) {
+export function ViewKeys({ of, at, badges, commands, drag, covered }: { of: readonly Slot[]; at: SlotPlace | null; badges: Partial<Record<ViewId, number>>; commands: ViewCommands; drag: SlotDrag; covered?: boolean }) {
   return of.map((slot) => (
-    <div key={slot} className="view-keys" data-drop={slot} role="group" aria-label={slotNames[slot]}>
+    <div key={slot} {...under(covered)} className="view-keys" data-drop={slot} role="group" aria-label={slotNames[slot]}>
       {at?.layout.slots[slot]
         .filter((id) => serves(id, at.project))
         .map((id) => {
@@ -133,9 +136,10 @@ export function ViewKeys({ of, at, badges, commands, drag }: { of: readonly Slot
 /**
  * A side of the glass: the open views of its two slots, split by a line that
  * drags, and its inner edge, which drags to its width. With a foot it stays when
- * neither slot shows a view, as narrow as the foot; without one it goes.
+ * neither slot shows a view, as narrow as the foot; without one it goes. The
+ * map covers all of it but the foot.
  */
-export function Side({ side, at, view, foot }: { side: "left" | "right"; at: SlotPlace | null; view(id: ViewId, slot: Slot): ReactNode; foot?: ReactNode }) {
+export function Side({ side, at, view, foot, covered }: { side: "left" | "right"; at: SlotPlace | null; view(id: ViewId, slot: Slot): ReactNode; foot?: ReactNode; covered?: boolean }) {
   const [a, b] = side === "left" ? (["leftTop", "leftBottom"] as const) : (["rightTop", "rightBottom"] as const);
   const top = at && openIn(at.layout, at.place, a, at.project);
   const bottom = at && openIn(at.layout, at.place, b, at.project);
@@ -143,7 +147,7 @@ export function Side({ side, at, view, foot }: { side: "left" | "right"; at: Slo
   const share = at.layout.size[side === "left" ? "leftSplit" : "rightSplit"];
   return (
     <aside className={`glass-side on-glass ${side}`} data-side={side} style={{ width: at.layout.size[side] }}>
-      <div className="slot-boxes">
+      <div {...under(covered)} className="slot-boxes">
         {top && (
           <div className="slot-box" style={{ flexGrow: bottom ? share : 1 }}>
             {view(top, a)}

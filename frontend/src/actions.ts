@@ -73,6 +73,7 @@ const entries: Entry[] = [
   { name: "Go to the next waiting agent", keys: keyOf("nextWaiting"), command: { do: "nextWaiting" } },
   { name: "New session", keys: keyOf("new"), command: { do: "new" }, when: (p) => p.group },
   { name: "Switch the room", keys: keyOf("room"), command: { do: "room" }, when: (p) => p.project },
+  { name: "The map of every Agent", keys: keyOf("map"), command: { do: "map" } },
   { name: "Agents view", keys: keyOf("agents"), command: { do: "view", view: "agents" } },
   { name: "Projects view", keys: "", command: { do: "view", view: "projects" } },
   { name: "Files view", keys: keyOf("files"), command: { do: "view", view: "files" }, when: (p) => p.project },
