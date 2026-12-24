@@ -1679,7 +1679,9 @@ so that it is known before a word of it is read:
   is there. An Agent's steps hang on a line of light that ends at its session.
 - **Import Projects and the missing repositories** are such marks side by side, as in
   Switch Project, with a tick at the corner of the ones that are wanted and one place
-  below them for what belongs to the chosen one.
+  below them for what belongs to the chosen one. What came gets its colour where it
+  stands and stays until the island closes, so no mark moves under the hand while
+  others still come.
 
 The island stays black and the light is a thin rim, so the colour is a sign and
 no ground; blue, amber, green and red are those of the states and the same in every

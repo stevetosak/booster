@@ -8,13 +8,14 @@ export type ImportRow = { kind: "repository"; repository: Importable } | { kind:
 
 export const canTick = (r: Importable): boolean => !r.project && !r.refused;
 
-export const importRows = (plan: ImportPlan | undefined, found: readonly FolderRow[]): ImportRow[] => [
-  ...(plan?.repositories ?? []).filter((r) => !r.project).map((repository): ImportRow => ({ kind: "repository", repository })),
+/** Those that were added while the island is open keep their places. */
+export const importRows = (plan: ImportPlan | undefined, found: readonly FolderRow[], added: readonly string[]): ImportRow[] => [
+  ...(plan?.repositories ?? []).filter((r) => !r.project || added.includes(r.project)).map((repository): ImportRow => ({ kind: "repository", repository })),
   ...found.filter((f) => !f.repo).map((folder): ImportRow => ({ kind: "folder", folder })),
 ];
 
-/** The Projects whose repositories lie in the folder. */
-export const hereAlready = (plan: ImportPlan | undefined): string[] => (plan?.repositories ?? []).flatMap((r) => r.project ?? []);
+/** The Projects whose repositories lay in the folder before. */
+export const hereAlready = (plan: ImportPlan | undefined, added: readonly string[]): string[] => (plan?.repositories ?? []).flatMap((r) => (r.project && !added.includes(r.project) ? r.project : []));
 
 export function toggled(ticked: readonly string[], id: string): string[] {
   return ticked.includes(id) ? ticked.filter((x) => x !== id) : [...ticked, id];

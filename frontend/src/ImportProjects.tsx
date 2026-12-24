@@ -52,10 +52,10 @@ export function ImportProjects({ core, home, first, onAdded, onAgent, onDismiss 
   const { plan, error, current } = useImportPlan(core, target, reads);
 
   const picked = pickedIn(plan, ticked);
-  const rows = importRows(plan, folders.found);
+  const rows = importRows(plan, folders.found, result.added);
   const sel = Math.min(at, rows.length - 1);
   const chosen: ImportRow | undefined = rows[sel];
-  const here = hereAlready(plan);
+  const here = hereAlready(plan, result.added);
   const open = (plan?.repositories ?? []).filter(canTick).map((r) => r.dir);
   const all = open.length > 0 && picked.length === open.length;
   const ready = current && !busy && picked.length > 0;
@@ -131,7 +131,7 @@ export function ImportProjects({ core, home, first, onAdded, onAgent, onDismiss 
           <p className="line">
             Here already
             {here.map((name) => (
-              <span key={name} className={result.added.includes(name) ? "came" : undefined}>
+              <span key={name}>
                 <ProjectMark project={name} />
               </span>
             ))}
@@ -159,9 +159,9 @@ export function ImportProjects({ core, home, first, onAdded, onAgent, onDismiss 
       {[fault, ...result.said].filter(Boolean).map((text) => (
         <Fault key={text}>{shortPaths(text, home)}</Fault>
       ))}
-      {open.length > 0 && (
+      {rows.some((r) => r.kind === "repository") && (
         <div className="one" onMouseDown={keepFocus}>
-          {!chosen && <span>Tick the repositories that become Projects.</span>}
+          {!chosen && <span>{open.length > 0 ? "Tick the repositories that become Projects." : result.added.length > 0 ? "Nothing is left to add here." : "None of these can become a Project."}</span>}
           {chosen?.kind === "folder" && (
             <>
               <b>{chosen.folder.label}</b>
@@ -213,14 +213,14 @@ interface RepositoryProps {
 function Repository({ repository: r, chosen, ticked, failed, onChoose }: RepositoryProps) {
   return (
     <MarkTile
-      mark={<MarkOf name={r.name} plain={FolderGit2} />}
+      mark={<MarkOf name={r.project ?? r.name} plain={FolderGit2} />}
       sign={ticked ? <Tick /> : (failed || r.refused) && <No />}
       name={r.name}
       chosen={chosen}
-      look={ticked ? "ticked" : r.refused ? "away" : undefined}
+      look={r.project ? "here" : ticked ? "ticked" : r.refused ? "away" : undefined}
       title={r.dir}
       role="checkbox"
-      aria-label={r.name}
+      aria-label={r.project ? `${r.name}, added` : r.name}
       aria-checked={ticked}
       aria-disabled={!canTick(r) || undefined}
       onChoose={onChoose}

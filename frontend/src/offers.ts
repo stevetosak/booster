@@ -13,6 +13,26 @@ export const hostOf = (key: string): string => key.slice(0, key.indexOf("/"));
 /** A clone of it runs now. */
 export const isCloning = (o: Offer): boolean => !!o.clone && !o.clone.failed;
 
+/** An offer in the open island. One that became a Project stays there, as it was last. */
+export interface OfferRow {
+  offer: Offer;
+  isHere: boolean;
+}
+
+/**
+ * The offers in the order in which the island opened with them, the ones put
+ * away last, and then what is new, so that no mark moves under the hand while
+ * others come. One that is gone from the offers became a Project.
+ */
+export function offerRows(before: readonly OfferRow[], offers: readonly Offer[]): OfferRow[] {
+  const kept = before.map(({ offer }): OfferRow => {
+    const now = offers.find((o) => o.key === offer.key);
+    return { offer: now ?? offer, isHere: !now };
+  });
+  const more = offers.filter((o) => !before.some((r) => r.offer.key === o.key));
+  return [...kept, ...[...more.filter((o) => !o.away), ...more.filter((o) => o.away)].map((offer) => ({ offer, isHere: false }))];
+}
+
 /** What the quiet line in the Agents and the Projects views says, and the offer that it leads to. */
 export interface OffersLine {
   text: string;

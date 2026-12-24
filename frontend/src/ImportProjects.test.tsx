@@ -34,9 +34,12 @@ describe("the picked repositories", () => {
 
   test("what can be chosen: the repositories that are no Project yet, then the folders to go into", () => {
     const folder = (dir: string, repo: boolean) => ({ dir, label: dir, marks: [], repo });
-    const rows = importRows(plan, [folder(at("buoy"), true), folder(at("old"), false)]);
-    expect(rows.map((r) => (r.kind === "folder" ? r.folder.dir : r.repository.name))).toEqual(["buoy", "dock", "pier", "quay", at("old")]);
-    expect(hereAlready(plan)).toEqual(["crane"]);
+    const names = (added: string[]) => importRows(plan, [folder(at("buoy"), true), folder(at("old"), false)], added).map((r) => (r.kind === "folder" ? r.folder.dir : r.repository.name));
+    expect(names([])).toEqual(["buoy", "dock", "pier", "quay", at("old")]);
+    expect(hereAlready(plan, [])).toEqual(["crane"]);
+    // One that was added a moment ago keeps its place.
+    expect(names(["crane"])).toEqual(["buoy", "crane", "dock", "pier", "quay", at("old")]);
+    expect(hereAlready(plan, ["crane"])).toEqual([]);
   });
 
   test("the result names what was added and counts what was not", () => {

@@ -1,12 +1,22 @@
 import { describe, expect, test } from "vitest";
 import type { Offer, OfferClone } from "./core";
-import { clonedPart, hostOf, isCloning, offerFor, offerName, offerOwners, offerSays, offersLine } from "./offers";
+import { clonedPart, hostOf, isCloning, offerFor, offerName, offerOwners, offerRows, offerSays, offersLine } from "./offers";
 
 const offer = (name: string, more: Partial<Offer> = {}): Offer => ({ key: `git.example/harbour/${name}`, agents: ["harbour"], ...more });
 const clone = (more: Partial<OfferClone> = {}): OfferClone => ({ address: "git@git.example:harbour/x.git", dir: "/home/op/x", started: "", ...more });
 
 test("a key has a name and a host", () => {
   expect([offerName("git.example/harbour/pier"), hostOf("git.example/harbour/pier")]).toEqual(["pier", "git.example"]);
+});
+
+test("no mark moves in the open island: one that came or was put away keeps its place, and what is new comes after them", () => {
+  const names = (rows: ReturnType<typeof offerRows>) => rows.map((r) => offerName(r.offer.key) + (r.isHere ? " here" : r.offer.away ? " away" : ""));
+  const first = offerRows([], [offer("dock", { away: true }), offer("pier", { clone: clone() }), offer("quay")]);
+  expect(names(first)).toEqual(["pier", "quay", "dock away"]);
+  const next = offerRows(first, [offer("buoy"), offer("dock", { away: true }), offer("quay", { away: true })]);
+  expect(names(next)).toEqual(["pier here", "quay away", "dock away", "buoy"]);
+  expect(next[0].offer.clone?.dir).toBe("/home/op/x"); // where it lies now
+  expect(names(offerRows(next, [offer("buoy"), offer("pier")]))).toEqual(["pier", "quay here", "dock here", "buoy"]);
 });
 
 describe("the quiet line", () => {

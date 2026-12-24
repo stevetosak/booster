@@ -14,8 +14,8 @@ interface TileProps {
   /** A word beside the name, quieter. */
   small?: string;
   chosen: boolean;
-  /** It is lit as one that gets the yes too, or stands back as one that gets none now. */
-  look?: "ticked" | "away";
+  /** It is lit as one that gets the yes too, stands back as one that gets none now, or has its colour since the yes. */
+  look?: "ticked" | "away" | "here";
   title?: string;
   /** For one that is a box to tick: what a screen reader says of it. */
   role?: AriaRole;
