@@ -8,6 +8,7 @@ import { groupOnScreen, groupsOf, isSet, matches, parseNumber, parseText, stepNu
 import { viewIcons } from "./Slots";
 import { slotNames, views, type ViewId } from "./views";
 import { turned } from "./theme/oklch";
+import { usePlate } from "./usePlate";
 
 interface Props {
   defs: readonly SettingDef[];
@@ -46,6 +47,8 @@ export function SettingsPlace(p: Props) {
   const groups = groupsOf(shown);
   const groupOf = (key: string) => defs.find((d) => d.key === key)?.group;
   const [group, setGroup] = useState(() => (at && groupOf(at.key)) ?? groupsOf(defs)[0] ?? "");
+  const nav = useRef<HTMLElement>(null);
+  const onPress = usePlate(nav);
   const list = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
 
@@ -77,12 +80,13 @@ export function SettingsPlace(p: Props) {
 
   return (
     <div className="settings">
-      <nav className="set-nav" aria-label="The groups of the settings">
+      <nav className="set-nav" aria-label="The groups of the settings" ref={nav} onPointerDown={onPress}>
         {groups.map((g) => (
           <button
             key={g}
             className="row"
             type="button"
+            data-nav
             aria-current={g === group}
             onClick={() => {
               setGroup(g);
@@ -95,7 +99,7 @@ export function SettingsPlace(p: Props) {
       </nav>
       <div className="set-main">
         <div className="set-head">
-          <label className="field small">
+          <label className="filter">
             <Search />
             <span className="visually-hidden">Search the settings</span>
             <input
@@ -124,13 +128,15 @@ export function SettingsPlace(p: Props) {
           {groups.map((g) => (
             <section key={g} className="set-group" data-group={g} aria-label={g}>
               <h2>{g}</h2>
-              {shown
-                .filter((d) => d.group === g)
-                .map((d) => (
-                  <SettingRow key={d.key} def={d} found={d.key === at?.key} settings={settings} onDefault={p.onDefault}>
-                    <SettingControl def={d} place={p} />
-                  </SettingRow>
-                ))}
+              <div className="sheet">
+                {shown
+                  .filter((d) => d.group === g)
+                  .map((d) => (
+                    <SettingRow key={d.key} def={d} found={d.key === at?.key} settings={settings} onDefault={p.onDefault}>
+                      <SettingControl def={d} place={p} />
+                    </SettingRow>
+                  ))}
+              </div>
             </section>
           ))}
         </div>
@@ -357,7 +363,7 @@ function ThemeCard({ theme, chosen, onChoose, onEdit }: { theme: Theme; chosen: 
           </i>
         </span>
         <span className="nm">{theme.name}</span>
-        <span className="ds">{theme.own ? `${theme.id}.json` : "Ships with booster"}</span>
+        {theme.own && <span className="ds">{theme.id}.json</span>}
       </button>
       {theme.own && (
         <button className="icon-btn edit" type="button" title={`Edit ${theme.id}.json`} onClick={onEdit}>

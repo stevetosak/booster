@@ -169,11 +169,13 @@ export interface GroupTop {
 }
 
 /**
- * The group that the list shows, for its navigation: the one before while its
- * heading is on the screen, since the last groups cannot reach the top; else
- * the first whose heading is; else the one whose settings fill the screen.
+ * The group that the list shows, for its navigation: the first at the start of
+ * the list; the one before while its heading is on the screen, since the last
+ * groups cannot reach the top; else the first whose heading is; else the one
+ * whose settings fill the screen.
  */
 export function groupOnScreen(before: string, tops: readonly GroupTop[], from: number, height: number): string {
+  if (tops.length > 0 && tops[0].top >= from) return tops[0].group;
   const visible = tops.filter((t) => t.top >= from && t.top < from + height).map((t) => t.group);
   if (visible.includes(before)) return before;
   const above = tops.filter((t) => t.top < from);

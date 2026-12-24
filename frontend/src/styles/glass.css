@@ -41,10 +41,12 @@
   --color-over: oklch(0.905 0.004 245);
 }
 
-/* What lies on a page as a thing of its own is a plate of light: a card of the Board, a sheet of Settings. One that asks the Operator
-   is amber as a whole. */
+/* What lies on a page as a thing of its own is a plate of light, as a card of the Board; one that asks the Operator is amber as a whole.
+   A sheet holds several things, such as a group of Settings, so it is calmer, with a line between them. */
 .page {
   --plate: color-mix(in oklab, var(--color-ink) 7.5%, transparent);
+  --sheet: color-mix(in oklab, var(--color-ink) 5.5%, transparent);
+  --sheet-line: color-mix(in oklab, var(--color-ink) 9%, transparent);
   --plate-lit: color-mix(in oklab, var(--color-ink) 12%, transparent);
   --plate-edge: inset 0 1px 0 rgb(255 255 255 / 0.09), 0 1px 2px rgb(0 0 0 / 0.16);
   --plate-asks: linear-gradient(color-mix(in oklab, var(--color-waiting) 15%, transparent), color-mix(in oklab, var(--color-waiting) 9%, transparent));
@@ -52,11 +54,15 @@
 }
 :root[data-ground="light"] .page {
   --plate: rgb(255 255 255 / 0.72);
+  --sheet: rgb(255 255 255 / 0.66);
+  --sheet-line: rgb(16 24 36 / 0.09);
   --plate-lit: rgb(255 255 255 / 0.95);
   --plate-edge: 0 0 0 0.5px rgb(16 24 36 / 0.1), 0 1px 3px rgb(16 24 36 / 0.1);
   --plate-asks: linear-gradient(rgb(255 243 220 / 0.92), rgb(255 235 200 / 0.86));
   --plate-asks-edge: 0 0 0 0.5px rgb(150 90 0 / 0.22), 0 1px 3px rgb(120 70 0 / 0.1);
 }
+
+.sheet { border-radius: 18px; overflow: clip; background: var(--sheet); box-shadow: var(--plate-edge); }
 
 /* The ground of the window, one pane from edge to edge (Glass.tsx). It is clear: the window draws the glass below it. */
 .glass, .glass > * { position: absolute; inset: 0; }
