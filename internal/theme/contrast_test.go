@@ -1,6 +1,7 @@
 package theme
 
 import (
+	"image"
 	"image/color"
 	"math"
 	"regexp"
@@ -79,8 +80,9 @@ var shares = []struct{ through, word, lit float64 }{
 
 // grounds are what can lie behind a word on the glass of a theme: every kind
 // of light behind it in the theme's tone, with each light of the theme at its
-// brightest and away, and under the grain, whose mean is a grey of 1.6 %.
-func grounds(t *testing.T, th Theme, turn, through float64) [][3]float64 {
+// brightest and away, and under the grain, whose mean is a grey of 1.6 %. made
+// is what else is made of the tone's glass.
+func grounds(t *testing.T, th Theme, turn, through float64, made ...func(*glass.Tone, *image.RGBA)) [][3]float64 {
 	t.Helper()
 	of := func(role string) paint {
 		if css, ok := th.Agent[role]; ok {
@@ -95,7 +97,12 @@ func grounds(t *testing.T, th Theme, turn, through float64) [][3]float64 {
 	var out [][3]float64
 	for i := range 27 {
 		part := func(n int) uint8 { return []uint8{0, 128, 255}[n%3] }
-		c := tone.Of(color.RGBA{part(i), part(i / 3), part(i / 9), 255})
+		px := image.NewRGBA(image.Rect(0, 0, 1, 1))
+		px.SetRGBA(0, 0, tone.Of(color.RGBA{part(i), part(i / 3), part(i / 9), 255}))
+		for _, make := range made {
+			make(tone, px)
+		}
+		c := px.RGBAAt(0, 0)
 		held := [3]float64{float64(c.R) / 255, float64(c.G) / 255, float64(c.B) / 255}
 		for _, ground := range [][3]float64{held, of("light-a").over(held), of("light-b").over(held)} {
 			out = append(out, grain.over(ground))
@@ -110,19 +117,24 @@ var (
 	glassMarks = []string{"working", "waiting", "idle", "edge"}
 )
 
+// turns are the hues of the Agents, where the theme takes them.
+func turns(th Theme) []float64 {
+	out := []float64{0}
+	if len(th.Agent) > 0 {
+		for h := 15.0; h < 360; h += 15 {
+			out = append(out, h)
+		}
+	}
+	return out
+}
+
 // onTheGlass is the least contrast of each word and mark on the glass of a
 // theme, over any desktop and for each Agent's colour. A word has it on the
 // row under the pointer and on the chosen one too.
 func onTheGlass(t *testing.T, th Theme, through float64) map[string]float64 {
 	t.Helper()
-	turns := []float64{0}
-	if len(th.Agent) > 0 {
-		for h := 15.0; h < 360; h += 15 {
-			turns = append(turns, h)
-		}
-	}
 	least := map[string]float64{}
-	for _, turn := range turns {
+	for _, turn := range turns(th) {
 		for _, ground := range grounds(t, th, turn, through) {
 			note := func(role, on string, behind [3]float64) {
 				p := read(t, th.Glass[role], 0)
@@ -171,6 +183,55 @@ func TestTheGlassIsReadableOverAnyDesktop(t *testing.T) {
 					continue // amber that is dark enough for white glass is brown, so its mark has a ring in waiting-text there
 				}
 				hold(role, "", 3)
+			}
+		}
+	}
+}
+
+// The card on hover is a piece of the glass with light of its own (.tree-card in
+// frontend/src/styles/tree.css): that of clear glass above and below, where its
+// words have the least contrast (--clear in glass.css), and that of the state
+// round its mark. The words on the state have some of the state's colour.
+const (
+	cardLight = 0.18
+	cardWord  = 0.45
+)
+
+var clearGlass = map[string]struct{ above, below float64 }{"dark": {0.2, 0.12}, "light": {0.5, 0.5}}
+
+// A card is readable over any desktop picture too, and however much shows through.
+func TestACardOfGlassIsReadableOverAnyDesktop(t *testing.T) {
+	s, _ := open(t)
+	for _, th := range s.State().Themes {
+		role := func(name string) paint { return read(t, th.Glass[name], 0) }
+		white := func(alpha float64, ground [3]float64) [3]float64 {
+			return paint{rgb: [3]float64{1, 1, 1}, alpha: alpha}.over(ground)
+		}
+		clear := clearGlass[th.Ground]
+		least := map[string]float64{}
+		note := func(what string, word paint, behind [3]float64) {
+			if v, seen := least[what]; !seen || contrast(word.over(behind), behind) < v {
+				least[what] = contrast(word.over(behind), behind)
+			}
+		}
+		for _, share := range shares {
+			for _, turn := range turns(th) {
+				for _, ground := range grounds(t, th, turn, share.through, (*glass.Tone).UnderCard) {
+					above, below := white(clear.above, ground), white(clear.below, ground)
+					note("the task", role("ink"), above)
+					note("the words at rest", role("ink-2"), below)
+					note("the age", role("muted"), below)
+					for _, state := range []string{"waiting", "working", "ok"} {
+						colour := role(state).rgb
+						words := paint{rgb: paint{rgb: colour, alpha: cardWord}.over(role("ink").rgb), alpha: 1}
+						note("the words on "+state, words, paint{rgb: colour, alpha: cardLight}.over(below))
+					}
+				}
+			}
+		}
+		for what, got := range least {
+			if got < 4 {
+				t.Errorf("%s: %s on a card have %.2f:1, want 4:1", th.ID, what, got)
 			}
 		}
 	}

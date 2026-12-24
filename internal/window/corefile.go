@@ -49,6 +49,7 @@ func assets(opts Options, f *frame, page http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /core.json", coreFile(opts.Locate, opts.Core))
 	mux.HandleFunc("GET /frame.json", f.serveState)
+	mux.HandleFunc("GET /glass.png", f.serveGlass)
 	mux.Handle("/", page)
 	return mux
 }

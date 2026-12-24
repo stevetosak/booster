@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"image"
 	"image/color"
 	"math"
 	"sync"
@@ -101,6 +102,17 @@ func (p *pane) change(edit func(*light)) {
 	case p.news <- struct{}{}:
 	default: // the one that waits takes this change too
 	}
+}
+
+// underCard makes a piece of this glass fit to lie below a card of the page; nil stays nil.
+func (p *pane) underCard(piece *image.RGBA) *image.RGBA {
+	if piece != nil {
+		p.mu.Lock()
+		tone := p.next.tone
+		p.mu.Unlock()
+		tone.UnderCard(piece)
+	}
+	return piece
 }
 
 // run draws the glass until ctx ends. It does nothing while nothing changes.

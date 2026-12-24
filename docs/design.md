@@ -394,8 +394,8 @@ of more than one.
 An Agent has a main session from when the Operator opens the Agent until they
 close it. Before that the Agent is one line, its name in the grey of things that
 are off, and a click starts the session and shows it; so does the row of its
-Project in Switch Project. The card beside that line says what the line stands
-for: no main session runs, what a click does about it, and what the Agent owns.
+Project in Switch Project. The card beside that line says what the Agent keeps,
+that no main session runs, and what a click does about it.
 A word at the line's end names only what is out of the ordinary: that the
 session starts now, that the Agent has no store, or that its repository is not
 on this machine. In that last case the header leads to [its offer](#the-places),
@@ -422,7 +422,7 @@ code room, is a small button at the header's lower end, which comes with the
 pointer and the keys; an Agent with several has their names on one line at the
 group's foot instead. A thread shows only under
 the Agent that received it, with one exception below, and a running subagent
-only in its session's card.
+has no row.
 
 An **orchestrator** holds one piece of work with several parts together: workers
 of its own Agent, and requests to others. Its row is a heading of its own,
@@ -452,15 +452,43 @@ A row holds a mark, a name and at most one word at its end: that it asks, that a
 prompt waits for the Operator, how many tasks it has in the background, or the
 repository, when it is not the Agent's store. A worker or an orchestrator that
 closed its Task dims until its session closes; then it stays as a finished one
-(below). The rest opens in a card beside the side bar on hover or focus: who
-started the session, its checkout, its Task and last Section, what it does now
-(the tool it runs, or what it waits for), its changes, its model and effort, its
-context in tokens, its subagents running and finished, and the results that wait
-for it. Claude Code gives the model, effort, context and the account's limits
-only to its status line command, so booster puts a tap in front of the
-Operator's own command, whose line shows as before; the subagents and the files
-written come from the hooks booster already adds. The limits sit once, as two
-rings at the foot of the left side.
+(below). The account's limits sit once, as two rings at the foot of the left side.
+Claude Code gives them only to its status line command, so booster puts a tap in
+front of the Operator's own command, whose line shows as before.
+
+What a row leaves out is on its **card**, on hover and on focus: what the work is
+for, in one short sentence, and below it
+[where that stands](#what-a-session-is-about) in another, with the mark and in the
+colour of the state. It has nothing else. The first card had a row for each fact:
+who started the session, the checkout, the Task, the changes, the model, the
+context, the subagents. The Operator hardly ever opened it, since it began with the
+whole goal of the Task and left it to the reader to find out how the work went. What
+is left out has its own place where it is needed: the lines of the tree, the bar
+over the session, the changes, the agent's own status line. A finished and a past
+session, a thread, an Agent with no session and a Project with no Agent have the
+same card, so it is read in one way. Two other forms were tried beside it over the
+window: where the work stands as the headline, with the task small below it, which
+answers before it says what it is about; and the way so far, with what is done,
+where it stands and what comes next, which is more than a glance takes.
+
+The card opens over what the Operator reads, so it is small: 236 px wide, with two
+to four short lines. It stands beside its row and level with it, and a short line in
+the colour of the state goes from the one to the other. So it hides no row, and the
+pointer can go down the tree while the card answers for each. On the map it looks
+like one more branch, and opens under the box where the sessions that this one
+started, or the window's edge, take that side. The Operator chose the place and the
+size from pictures over the window, after a first build that was a third wider, with
+longer sentences, and too large for them. Under its row, and as wide as it, the card
+was nearest to the pointer, but it hid the next three or four rows. In the island's
+place it hid nothing, but it was far from the pointer, and the island is in use
+while an agent asks something.
+
+The card is a piece of the window's own [glass](#the-glass), a little lighter than
+what is round it and in the light of the state, as a box of the map is. So it has
+the tone of its place, and still hides the words that it lies on. It was black at
+first, as the island is, and did not fit the rest of the window. In the colour of
+the state the card was loud, and in the theme's solid colour, as a menu, it was cold
+over a warm part of the desktop.
 
 **Lines** hold each group together. They run from the Agent's mark down to each
 session that the main one started, and an orchestrator, a thread and Yours branch
@@ -490,8 +518,8 @@ name; at first its sessions stood in Folders, where nobody looked. The page make
 these groups from the feed, so they do not wait for a read of kalfa, and without
 kalfa the tree is the list of the Projects. A small heading over them, "Projects
 with no Agent", says once what they have in common, and the card on hover says
-what an Agent is and that a Project works without one: some have none on purpose,
-so nothing here looks like a fault. A click on the name shows the Project, and
+that its sessions work without one: some have none on purpose, so nothing here
+looks like a fault. A click on the name shows the Project, and
 opens New session where it has none, as a click on a quiet Agent starts its main
 session. The header ends with Make it an Agent, New session and the way into the code
 room, and Right goes from one to the next. An action on the Project gets its place there.
@@ -546,7 +574,8 @@ amber only when the Operator alone can let the prompt go on, by sending or
 clearing their text or by closing a menu; a prompt that waits for the end of a
 turn is grey in the bar and has no word in the tree, since it needs nobody.
 Deliver now keeps the text: the agent sets it aside for the prompt and puts it
-back. The card beside the row has how the first prompt starts.
+back. The tip on the bar has how the first prompt starts, and the card beside the
+row says that it waits and why.
 
 A **finished** worker or orchestrator keeps its row. kalfa ends the session of
 one that did its Task, and a row that is simply gone tells the Operator neither
@@ -643,6 +672,60 @@ a time, and none from 95 % of one of the account's limits on: the prompt waits
 until there is room again. A run that fails leaves the name as it is and says
 nothing, since the next prompt brings the next one. The names are made from the
 Operator's prompts, so the core's log has neither.
+
+### What a session is about
+
+The card on a session says in one sentence what its work is for, and in another
+where that stands. Nothing that the core holds says it so. The goal of a Task is a
+page of rules: 996 characters on average over 193 Tasks, and 5,555 in the longest.
+Eight of the Operator's 17 live sessions had nothing at all that named their work,
+and what an agent said last tells what it did, not how far the work is. So the
+smallest model writes both, in a run with no tool, as it does the name.
+
+The run reads what kalfa says of the work (the goal, what the thread asks, the
+closed Sections), the last prompts, the last answers with most of the newest one,
+what the agent asks at this moment, and the recap that Claude Code writes of a
+conversation that is left alone. It also gets the sentence on the task that the card
+has, and gives that back word for word while it fits, since a card that words the
+same work in a new way each time is hard to know again. The second sentence begins
+with what the Operator has to do, where there is such a thing. The first may have
+eight words and the second ten, so that each fits in two lines of the card. With the
+same limit in characters the model at times said "the owner" to the Operator.
+
+What is older than the agent's last words misleads the model: it took the Next of a
+Task for what was left to do, also after the agent had said that it was done, and a
+recap for the state of an hour later. So the Next goes along only while nothing was
+said yet, and an older recap only as what the work is for. The run has medium effort
+too, since at the low one the model at times did not think at all.
+
+A run starts when a turn ends and when the agent asks something in the middle of
+one, and once in the first turn, which is often all that a worker has. That is not
+enough: three quarters of the time that the agents work is in turns longer than ten
+minutes. So the card asks for new words when it opens on old ones: older than the
+state of the agent, or than two minutes while it works. That run goes before those
+that wait. Until its words are there, the card has the old ones in a weaker light.
+Where the state changed since, or ten minutes of work went by, they could be false,
+and the card says what the agent does in the words of its program: that it runs a
+command, or asks for a yes to one. The same stands there for good while the switch
+is off or a limit is near, below the first sentence of the goal or the name of the
+session.
+
+The sentences were judged on the 17 live sessions, against the last words of each
+agent. Fifteen said where the work stood; one told the Operator to try what a worker
+was still building, and one left out a decision that was theirs. In two more runs
+the sentence on the task stayed the same 33 times out of 34. A run took 4 seconds
+and 3,100 tokens. On a mean day 116 turns end, so the runs take some 0.04 % of what
+the sessions use.
+
+Rejected as the only source: Claude Code's recap, which 13 of 19 sessions had and
+which comes minutes after a turn and never while an agent works; a field that the
+agents write through kalfa, since only a session with a Task has a record; and no
+model at all, which leaves the goal's first sentence and the name of a command.
+
+A brief stays with its session over a restart of the core, and with a finished and
+a past one. A run that began before the session ended still gives it its last words,
+which are what the Operator reads on the row with the check. It is made from what
+the Operator and the agents said, so the core's log has none of it.
 
 ## The past sessions
 
@@ -1515,12 +1598,13 @@ at the left, Activity and its neighbours at the right, and the buttons of them
 all. What is read for long lies in the **well**, the sheet in the middle. It is
 smoked glass, darker and calmer than the rest: the first well was solid, and with
 so large a part of it closed, the window did not look like glass to the Operator.
-What floats over the well, such as a menu, a card or the search, is solid. There
-is no title bar, no top bar and no status bar. What these said went to where it is
-looked for: the place to the island, the cursor and the language server to the
-foot of the code, and the account's limits to two rings at the foot of the left
-side, whose tip has the numbers. A fault that lasts, such as notifications that
-the system holds back, is a button beside the rings for as long as it lasts.
+What floats over the well, such as a menu or the search, is solid, and the card on
+hover is glass that hides what it lies on. There is no title bar, no top bar and no
+status bar. What these said went to where it is looked for: the place to the
+island, the cursor and the language server to the foot of the code, and the
+account's limits to two rings at the foot of the left side, whose tip has the
+numbers. A fault that lasts, such as notifications that the system holds back, is a
+button beside the rings for as long as it lasts.
 
 **The island** at rest names the place and the session on the screen, with its
 state, and holds the switch between the agent and the code. An agent's question
@@ -1705,6 +1789,15 @@ The page has no picture of what lies behind the window, so a blur in the page
 (`backdrop-filter`) cannot hide what scrolls below a heading. A heading that
 stays while its list scrolls is solid for that reason, and those of the Overview
 stand above the list.
+
+The card on hover is glass and hides the words below it all the same. As it opens,
+the page asks the window for the small picture of the glass that it lies on
+(`/glass.png`), and lays it in the card where the glass itself is. The answer takes
+5 ms. Only the first card waits for it, since a later one has the last picture until
+then. It is a picture of one moment, and what changes behind the window while the
+card is open does not show in it. The card has light of its own, so the window
+darkens the picture where the desktop is bright, and the words keep their 4:1 there
+too. In a window with no glass the card has the plain ground.
 
 The window on Linux has no frame of the system, and is still a window like any
 other. It is given an empty title bar, so GTK goes on drawing its shadow and

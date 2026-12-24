@@ -6,6 +6,24 @@ import (
 	"time"
 )
 
+func TestNearlyUsed(t *testing.T) {
+	w := func(percent float64) *Window { return &Window{Percent: percent} }
+	for _, c := range []struct {
+		name string
+		l    *Limits
+		want bool
+	}{
+		{"no limit known", nil, false},
+		{"room in both", &Limits{FiveHour: w(94), SevenDay: w(50)}, false},
+		{"the five hours", &Limits{FiveHour: w(95)}, true},
+		{"the week", &Limits{FiveHour: w(1), SevenDay: w(100)}, true},
+	} {
+		if got := c.l.NearlyUsed(); got != c.want {
+			t.Errorf("%s: %v", c.name, got)
+		}
+	}
+}
+
 func TestTheNewestLimitsWin(t *testing.T) {
 	early, late := noon.Add(time.Hour), noon.Add(6*time.Hour)
 	w := func(percent float64, resets time.Time) *Window { return &Window{Percent: percent, ResetsAt: resets} }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
-import type { OverviewTask, Session, TreeAgent, TreeNode } from "./core";
-import { agent, finished, node, orchestrator, overviewTask, past, project, session, shell, thread, tree } from "./fixtures";
-import { ageOf, agentMoves, changesText, footOf, lastMove, nowOf, readDue, receiverOf, repositoryName, rowsOf, starterOf, subagentLines, taskText, threadText, tokensText, toolText, treeView, type TreeRow } from "./tree";
+import type { OverviewTask, Session, TreeAgent } from "./core";
+import { agent, finished, node, orchestrator, overviewTask, past, project, session, thread, tree } from "./fixtures";
+import { ageOf, agentMoves, footOf, lastMove, nowOf, readDue, repositoryName, rowsOf, threadText, toolText, treeView, type TreeRow } from "./tree";
 
 const now = new Date("2026-12-12T11:00:00Z");
 const task = (goal: string, more: Partial<OverviewTask> = {}): OverviewTask => overviewTask(goal, { goal, updated: "", ...more });
@@ -175,17 +175,6 @@ describe("a session that finished its work", () => {
     const { folders } = treeView(tree([], [node("w")]), live, [finished("w")]);
     expect([marks(folders.rows), folders.count]).toEqual([["w: result of w"], null]);
   });
-
-  test("names who got its result", () => {
-    const t = tree([agent("infra", { main: "m", threads: [thread("r1", { session: "a" })] })]);
-    const all: Session[] = live.map((s) => ({ ...s, kalfaAgent: "infra", title: `title ${s.id}`, kalfaRole: ({ m: "main", o: "orchestrator", a: "request" } as const)[s.id] }));
-    const got = (id?: string) => receiverOf(finished("w@infra", { for: id }), t, all);
-    expect(got("m")).toEqual({ who: "infra's main session", what: "title m" });
-    expect(got("o")).toEqual({ who: "infra's orchestrator", what: "title o" });
-    expect(got("a")).toEqual({ who: "infra's request session", what: "summary r1" });
-    expect(got("c")).toEqual({ who: "the session", what: "title c" });
-    expect([got(), got("gone")]).toEqual([null, null]);
-  });
 });
 
 describe("a Project that no Agent owns", () => {
@@ -215,39 +204,6 @@ test("the tree is read again while an agent works, after one did, and rarely at 
   expect(readDue(["a@p:working"].map(session), at(100_000, 80_000), 160_000)).toBe(true);
   expect(readDue(["a@p:background", "b@p:asks"].map(session), at(100_000, 80_000), 160_000)).toBe(false); // a read costs, and a server can run for days
   expect(agentMoves(rest)).not.toBe(agentMoves(["a@p:idle", "b@p:idle"].map(session)));
-});
-
-describe("who started a session", () => {
-  const live: Session[] = [
-    { ...session("m@infra:idle"), kalfaAgent: "infra", kalfaRole: "main", title: "Mail reports" },
-    { ...session("q@infra:idle"), kalfaAgent: "infra", kalfaRole: "request", startedBy: "wm" },
-    { ...session("orc@infra:idle"), kalfaAgent: "infra", kalfaRole: "orchestrator", title: "Move the mail" },
-    { ...shell("sh@infra"), title: "zsh" },
-    { ...session("o@doma:idle"), title: "Other work" },
-  ];
-  const answer = tree([agent("infra", { main: "m", threads: [thread("r1", { session: "q" })] }), agent("work")]);
-  const who = (startedBy: string | undefined, n: TreeNode = node("x")) => {
-    const s = starterOf({ session: { ...session("x@infra:idle"), startedBy }, node: n, end: "", done: false }, answer, live);
-    return [s.who, s.what].filter(Boolean).join(": ");
-  };
-
-  test("is another session, the Operator, kalfa, or booster for a main session", () => {
-    expect(who("m")).toBe("infra's main session: Mail reports");
-    expect(who("q")).toBe("infra's request session: summary r1");
-    expect(who("orc")).toBe("infra's orchestrator: Move the mail");
-    expect(who("o")).toBe("the session: Other work");
-    expect(who("sh")).toBe("you: from a shell");
-    expect(who("gone")).toBe("a session that ended");
-    expect(who(undefined)).toBe("you");
-    expect(who(undefined, node("x", { role: "worker" }))).toBe("kalfa");
-    expect(who(undefined, orchestrator("x"))).toBe("kalfa");
-    expect(who("m", orchestrator("x"))).toBe("infra's main session: Mail reports");
-    expect(who(undefined, node("x", { role: "main" }))).toBe("booster: it keeps the main session of an Agent you opened");
-  });
-
-  test("is the thread for a request session, on either side of it", () => {
-    expect(who("wm", node("x", { role: "request", thread: "r1" }))).toBe("the thread from work to infra: summary r1");
-  });
 });
 
 describe("what a session does now", () => {
@@ -297,36 +253,10 @@ describe("what a session does now", () => {
   });
 });
 
-test("a context in tokens", () => {
-  expect([0, 999, 104_300, 999_499, 999_500, 1_240_000].map(tokensText)).toEqual(["0 tokens", "999 tokens", "104k tokens", "999k tokens", "1.0M tokens", "1.2M tokens"]);
-});
-
-test("a checkout's changes", () => {
-  const file = (added: number, removed: number) => ({ path: "a", status: "modified" as const, added, removed });
-  expect(changesText({ dir: "", since: "main", files: [file(3, 1), file(4, 0)] })).toEqual({ text: "2 files +7 -1", since: "since main" });
-  expect(changesText({ dir: "", files: [file(1, 0)] })).toEqual({ text: "1 file +1 -0", since: "not committed" });
-  expect(changesText({ dir: "", since: "main", files: [] })).toEqual({ text: "none", since: "" });
-  expect(changesText({ dir: "", files: [], error: "no git" }).text).toBe("cannot be read");
-});
-
-test("the running subagents first, then the last ended ones, and how many more", () => {
-  const ended = (id: string, minute: number) => ({ id, type: "Explore", started: "2026-12-12T10:00:00Z", ended: `2026-12-12T10:${minute}:00Z` });
-  const { lines, more } = subagentLines([ended("a", 10), ended("b", 50), ended("c", 30), ended("d", 40), { id: "r", type: "Plan", task: "plans it", started: "2026-12-12T10:58:00Z" }], now);
-  expect(lines.map((l) => `${l.id} ${l.running ? "runs" : "-"} ${l.type} ${l.age}`)).toEqual(["r runs Plan 2 min", "b - Explore ended 10 min ago", "d - Explore ended 20 min ago", "c - Explore ended 30 min ago"]);
-  expect(more).toBe(1);
-  expect(subagentLines(undefined, now)).toEqual({ lines: [], more: 0 });
-});
-
-test("a Task with its last Section", () => {
-  expect(taskText(task("g", { sectionTitles: ["one", "two"] }))).toEqual({ goal: "g", note: "last Section: two" });
-  expect(taskText(task("g", { status: "closed", sectionTitles: ["one"] })).note).toBe("closed; last Section: one");
-  expect(taskText(task("g")).note).toBe("");
-});
-
-test("a thread's status and whose move it is", () => {
-  expect(threadText(thread("r"), now)).toEqual({ status: "taken", last: "infra took it 40 min ago; infra's move" });
-  expect(threadText(thread("r", { status: "question", hops: 2, last: { verb: "ask", by: "infra", at: "2026-12-12T10:59:50Z" } }), now)).toEqual({ status: "question, hop 2", last: "infra asked back; work's move" });
-  expect(threadText(thread("r", { waits: "operator", release: "kalfa request release r", hops: 4 }), now)).toEqual({ status: "waits for you, hop 4", last: "kalfa request release r" });
+test("what happened last on a thread and whose move it is, or that it waits for the Operator", () => {
+  expect(threadText(thread("r"), now)).toBe("infra took it 40 min ago; infra's move");
+  expect(threadText(thread("r", { status: "question", hops: 2, last: { verb: "ask", by: "infra", at: "2026-12-12T10:59:50Z" } }), now)).toBe("infra asked back; work's move");
+  expect(threadText(thread("r", { waits: "operator", release: "kalfa request release r", hops: 4 }), now)).toBe("waits for your release: kalfa request release r");
 });
 
 test("the foot names three repositories and counts the rest, but never only one", () => {

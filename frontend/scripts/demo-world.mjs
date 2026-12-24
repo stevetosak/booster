@@ -81,6 +81,42 @@ const talks = {
 /** What stands in a session's terminal. */
 export const talkOf = ({ id, title }) => talks[id] ?? [say(`${title}: the first part is done. I look at the second one now.`), tool("Bash", "npm test", "34 passed")];
 
+/** What the small model says of a session by its title: what the work is for, then where it stands; the state in which that is another sentence has its own. */
+const words = {
+  "What the harbor needs this week": { task: "Take the calls about berths off the phone", status: "The workers build the plan; their questions wait for you" },
+  "Photos of the berths": { task: "Show guests a sharp photo of each berth", status: "Finished: all photos are in" },
+  "Reminders for guests": { task: "Remind guests a day before they arrive", status: "Pick what a reminder says: the day, or the berth too" },
+  "The calendar on a phone": { task: "Let guests pick their days on a phone", works: "The month fits a phone; its tests run now", status: "Finished: the calendar fits a phone, also a long month" },
+  "Sign out after an hour": { task: "Sign guests out after an hour", waits: "Say if typing counts as doing something", status: "The clock is built; what it counts comes next" },
+  "A sign at the gate": { task: "Put the gate's code in the first mail", works: "The code is in; the hours come next", status: "Finished: the mail has the code and the hours" },
+  "The berths of the winter": { task: "Let guests book a berth in winter", works: "The calendar goes past December; the berths come next", status: "Finished: the page shows the winter from October on" },
+  "Prices with the tax": { task: "Show guests the whole price that they pay", works: "The sum has the tax; the mail comes next", status: "Finished: the page and the mail say the whole price" },
+  "Photos keep their place": { task: "Keep a photo where it was taken", works: "The place is read from the photo; its test runs", status: "Finished: a photo stays where it was taken" },
+  "The booking page at night": { task: "Give the booking page dark colours at night", status: "Two of five parts are done" },
+  "Colours for the dark": { task: "Find dark colours that are easy to read", waits: "Allow a real browser for the test", status: "The text is done; the buttons come next" },
+  "A print view with no dark": { task: "Print a booking on one page", status: "The page fits; a server for its preview still runs" },
+  "The books of this year": { task: "Close the books of this year", status: "One worker writes the report; nothing waits for you" },
+  "The year on two pages": { task: "Show the sums of a year on one page", status: "The table is done; its columns come next" },
+  "Rounding of sums": { task: "Find out why two months are one cent off", status: "Found: both are rounded twice. Say if I repair it" },
+  "Tally, its next week": { task: "Choose what Tally gets next week", status: "Two ideas are ready; a worker measures the start first" },
+  "A faster start": { task: "Show Tally's first number within a second", status: "Allow npm install for the measuring tool" },
+  "The lamp and its hours": { task: "Let the lamp follow the sun all year", status: "One worker makes the dusk softer" },
+  "A lamp that dims": { task: "Let the lamp get bright slowly at dusk", status: "The curve is drawn; the winter hours come next" },
+  "Which boat goes out first": { task: "Decide which boat goes out first", status: "Three rules are written; it tries them on last week" },
+  "Notes from the walk": { task: "Turn the notes of a walk into a map", status: "The notes are read; the map waits for tiles" },
+  "Tiles for the coast": { task: "Draw the tiles of the coast", status: "The south is done; fieldnotes asked for the north" },
+};
+
+/** Answers what the core asks about a session (internal/brief), as the small model would: with the words above, and once the Operator typed something, with what was said since. */
+export function aboutOf({ name, state, asks, goal, prompts, said }) {
+  const last = prompts.at(-1);
+  const typed = last && !Object.values(talks).flat().some((line) => line.text === last) ? last : "";
+  const known = words[goal || name]; // the goal of a Task is the title here
+  if (known && !typed) return { task: known.task, status: known[state] ?? known.status };
+  const first = (text = "") => text.split(/(?<=[.!?])\s/)[0].replace(/\.$/, "");
+  return { task: first(typed || goal || name), status: asks || (state === "works" ? "It works on that now" : first(said.at(-1))) };
+}
+
 /** The cards on the Board; `result` is how a closed one ended. */
 export const notes = [
   { project: "harbor", title: "The calendar for the winter", text: "Guests ask in October when the winter berths open. The page shows the months of this year only." },

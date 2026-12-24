@@ -3,10 +3,11 @@ import { describe, expect, test } from "vitest";
 import { AgentsTool, hasRow } from "./AgentsTool";
 import type { AgentsTree, Core, FinishedSession, Offer, Project, Session, WaitingResult } from "./core";
 import { agent, finished, past, project, result, session, shell, tree as shown } from "./fixtures";
+import { WindowFrame } from "./frame";
 import type { FrameOf } from "./Slots";
 import { ProjectMarks } from "./ProjectMark";
-import { foldersGroup, noMain, treeView } from "./tree";
-import { TreeCard, type CardOf } from "./TreeCard";
+import { foldersGroup, treeView } from "./tree";
+import { WindowGlass } from "./windowGlass";
 
 const frame: FrameOf = { side: "left", onFold() {}, onMove() {} } as unknown as FrameOf;
 const core = {} as Core;
@@ -34,7 +35,7 @@ type More = { live?: Session[]; finished?: FinishedSession[]; results?: WaitingR
 const html = (...of: Parameters<typeof tool>) => renderToStaticMarkup(tool(...of));
 const tool = (t: AgentsTree | null, folded: string[] = [], current: string | null = null, error = "", more: More = {}) => (
   <AgentsTool
-    frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live, more.finished, more.projects)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} forYou={2} onPlace={nothing} current={current} folded={new Set(folded)} onFolded={nothing} rising={new Map()} covered={false} onMap={nothing}
+    frame={frame} core={core} glass={new WindowGlass(new WindowFrame(), async () => "")} tree={t} view={t && treeView(t, more.live ?? live, more.finished, more.projects)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} forYou={2} onPlace={nothing} current={current} folded={new Set(folded)} onFolded={nothing} rising={new Map()} covered={false} onMap={nothing}
     wantsKeys={false} onKeysTaken={nothing} onLeave={nothing} onSession={nothing} onFinished={nothing} onTakeAway={nothing} onOpenAgent={nothing} opening={new Set(more.opening)}
     renaming={more.renaming ?? null} onRenamed={nothing} onMenu={nothing} onFinishedMenu={nothing} onAgentMenu={nothing} onNewAgent={nothing} onMakeAgent={nothing} past={more.past ?? false} onPast={nothing} pastSession={more.pastSession ?? null} onPastSession={nothing} onAllPast={nothing} onRepository={nothing} offers={more.offers ?? []} onOffer={nothing} onProjects={nothing} onProject={nothing} onNewIn={nothing} onScreen={more.onScreen ?? null} onRefresh={nothing}
   />
@@ -90,12 +91,6 @@ describe("the Agents tree", () => {
     };
     expect(head([])).toBe("no main session runs");
     expect(head(["infra"])).toBe("its main session starts");
-    const card = (agent: AgentsTree["agents"][number], of: Parameters<typeof noMain>[1]) =>
-      says(renderToStaticMarkup(<TreeCard id="c" of={{ agent, none: noMain(agent, of) }} at={{} as HTMLElement} core={core} tree={tree} live={none} results={[]} home="/home/me" />)).join(" ");
-    expect(card(tree.agents[0], { offered: false, starts: false })).toBe("infra Agent Main no main session runs ; a click starts one Owns infra, charts ; live systems: kluster");
-    expect(card(tree.agents[0], { offered: true, starts: false })).toContain("its repository is not here ; a click clones or adds it");
-    expect(card(tree.agents[0], { offered: false, starts: true })).toContain("Main its main session starts Owns");
-    expect(card(tree.agents[1], { offered: false, starts: false })).toContain("Main no store, so no main session Owns no repository");
   });
 
   describe("the recent past sessions", () => {
@@ -117,11 +112,6 @@ describe("the Agents tree", () => {
       const off = says(html(shown([agent("quay")]), [], null, "", { live: [] }));
       expect(off).not.toContain("All past sessions");
       expect(off).not.toContain("Past");
-    });
-    test("have a card with the Task, what came of it and how long it ran", () => {
-      const of = { past: past("a@quay", { label: "Count the crates", result: "all counted", verdict: "holds", task: { id: "t", goal: "Count every crate", status: "closed" } }) };
-      const text = says(renderToStaticMarkup(<TreeCard id="c" of={of} at={{} as HTMLElement} core={core} tree={tree} live={[]} results={[]} home="/home/me" />)).join(" ");
-      expect(text).toMatch(/^Count the crates quay, worker Result all counted Ran .* \(1 h\) Checkout \/p\/quay Task Count every crate$/);
     });
   });
 
@@ -368,12 +358,6 @@ describe("the Agents tree", () => {
       expect(names(withPier({ projects: many.slice(2) }))).toBe("c d e f g pier h");
       expect(names(withPier({ projects: many }, [], { ...tree, agents: [] }))).toBe("a b c d e f g pier h");
     });
-
-    test("has a card that says what an Agent is, and no action", () => {
-      const card = (starts: boolean) => says(renderToStaticMarkup(<TreeCard id="c" of={{ project: lone[1], starts }} at={{} as HTMLElement} core={core} tree={tree} live={[]} results={[]} home="/p" />)).join(" ");
-      expect(card(true)).toMatch(/^pier Project Checkout ~\/pier , main Sessions none runs ; a click starts one Agent none, and it works without one An Agent is the keeper of a repository/);
-      expect(card(false)).not.toContain("Sessions");
-    });
   });
 
   test("with no Agents and no Projects it says so, and leads to the Projects view", () => {
@@ -407,42 +391,4 @@ describe("the Agents tree", () => {
   });
 
   test("says why there is no tree", () => expect(says(html(null, [], null, "core gone"))).toContain("The Agents cannot be read: core gone"));
-});
-
-test("the card says how many prompts wait, why, and how the first one starts", () => {
-  const row = { session: { ...live[0], waiting: { count: 2, reason: "draft" as const, first: "kalfa worker result" } }, node: { id: "m", started: [] }, end: "", done: false };
-  const text = says(renderToStaticMarkup(<TreeCard id="c" of={{ row }} at={{} as HTMLElement} core={core} tree={tree} live={live} results={[]} home="/home/me" />)).join(" ");
-  expect(text).toContain("Prompts 2 prompts wait: your text is not sent kalfa worker result");
-});
-
-test("the card names the results that wait for the session, as text", () => {
-  const row = { session: live[0], node: { id: "m", started: [] }, end: "", done: false };
-  const results = [result("a@infra:m", { text: "<b>dmarc</b> closed" }), result("b@infra:m", { seen: true }), result("c@infra:y")];
-  const h = renderToStaticMarkup(<TreeCard id="c" of={{ row }} at={{} as HTMLElement} core={core} tree={tree} live={live} results={results} home="/home/me" />);
-  expect(h).toContain("&lt;b&gt;dmarc&lt;/b&gt; closed\nresult b</span>");
-  expect(says(h).join(" ")).toContain("Results 2 results wait: your next prompt brings them");
-});
-
-test("the card of a worker names who started it, what it does and what it used", () => {
-  const worker: Session = {
-    ...live[1], usage: { model: "Opus 5.5", effort: "high", context: { tokens: 104_000, size: 1_000_000, percent: 13 } }, filesWritten: 2,
-    status: { state: "waiting", since: "", detail: "Bash" }, tool: { name: "Bash", detail: "make check", since: "" }, subagents: [{ id: "s", type: "Explore", task: "reads", started: "" }],
-  };
-  const of: CardOf = { row: { session: worker, node: { id: "w", role: "worker", started: [], task: { id: "t", goal: "read the reports", status: "open", record: "/r/t.md", updated: "", sectionTitles: ["the mailbox"] } }, end: "", done: false } };
-  const h = renderToStaticMarkup(<TreeCard id="c" of={of} at={{} as HTMLElement} core={core} tree={tree} live={live} results={[]} home="/home/me" />);
-  const text = says(h).join(" ");
-  for (const part of ["Started by infra's main session : Mail reports", "Checkout /p/infra , main", "Task read the reports last Section: the mailbox", "Now waits for you: Bash make check", "Changes …", "it wrote 2 files", "Model Opus 5.5 , high effort", "Context 104k tokens , 13%", "Subagents Explore: reads"]) expect(text).toContain(part);
-});
-
-test("the card of a finished worker says what came of it, when, and where the result is", () => {
-  const card = (more: Partial<FinishedSession>, task?: string) => {
-    const f = finished("w@infra", { title: "DMARC reports", kalfaAgent: "infra", startedBy: "m", for: "m", ended: new Date(Date.now() - 6 * 60_000).toISOString(), finished: { task: "dmarc", text: "merged" }, ...more });
-    const node = { id: "w", role: "worker" as const, started: [], ...(task ? { task: { id: "dmarc", goal: task, status: "closed" as const, record: "/r/t.md", updated: "" } } : {}) };
-    return says(renderToStaticMarkup(<TreeCard id="c" of={{ row: { session: f, node, end: "", done: false, finished: f } }} at={{} as HTMLElement} core={core} tree={tree} live={live} results={[]} home="/home/me" />)).join(" ");
-  };
-  const text = card({}, "read the reports");
-  expect(text).toMatch(/Result merged Finished .+ , 6 min ago Result is in infra's main session : Mail reports Checkout \/p\/infra , main Task read the reports$/);
-  expect(card({})).toContain("Task dmarc");
-  expect(card({ startedBy: "gone" })).toContain("Started by a session that ended");
-  expect(card({ for: undefined })).toContain("Result is in no session now; a click starts infra's main session");
 });

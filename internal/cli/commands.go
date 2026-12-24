@@ -23,6 +23,7 @@ import (
 	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/ask"
 	"github.com/stevetosak/booster/internal/attention"
+	"github.com/stevetosak/booster/internal/brief"
 	"github.com/stevetosak/booster/internal/bringback"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
@@ -97,6 +98,7 @@ func runCore(e env, args []string) error {
 	nudge := flags.Bool("nudge", e.inst.Name == instance.Main, "nudge the kalfa Agents that have not taken a request when the Overview is read (default: in the main instance only)")
 	sortAfter := flags.Duration("sort-after", sortAfter(e.inst), "how long after the last new note an agent sorts Inbox by itself, 0 for never (default: 5m in the main instance, never in any other, since each sort takes some of the Operator's Claude plan)")
 	nameSessions := flags.Bool("name-sessions", e.inst.Name == instance.Main, "name the main sessions by the Operator's prompts, with a run of a small model (default: in the main instance only, since each run takes a little of the Operator's Claude plan)")
+	briefSessions := flags.Bool("brief-sessions", e.inst.Name == instance.Main, "say what each session is about, with a run of a small model after each turn of an agent (default: in the main instance only, since each run takes a little of the Operator's Claude plan)")
 	cardPlaces := flags.Bool("kalfa-places", e.inst.Name == instance.Main, "keep the cards at the places that kalfa names for their Projects (default: in the main instance only, since any other one would write to the Operator's memory)")
 	if err := parse(flags, args); err != nil {
 		return err
@@ -127,6 +129,7 @@ func runCore(e env, args []string) error {
 	var sorts *sorter.Sorter
 	var gives *cardwork.Giver
 	var names *naming.Namer
+	var briefs *brief.Briefer
 	var notifications *desktop.Notifications
 	kalfaCLI := &kalfa.Client{Env: gitcli.WithoutRepoEnv(environ)}
 	var places cards.Places // none: the cards stay in the state folder
@@ -228,6 +231,26 @@ func runCore(e env, args []string) error {
 		Env:       environ,
 		Dir:       e.paths().Names,
 	})
+	briefs = brief.New(brief.Options{
+		Sessions: live,
+		Work: func(s session.Info) brief.Work {
+			all, _ := projects.Overview() // with none known the folder names the repository
+			return brief.WorkIn(tasks.Tasks(live(), all.Projects), all.Projects, s)
+		},
+		Said: func(ctx context.Context, s session.Info) (transcript.End, error) {
+			return transcripts.End(ctx, s.Kind, s.Agent)
+		},
+		Set: func(id string, b *session.Brief) {
+			if !host.SetBrief(id, b) { // it ended meanwhile
+				did.SetBrief(id, b)
+				ended.SetBrief(id, b)
+			}
+		},
+		On:     func() bool { return *briefSessions && settings.Get[bool](prefs, "sessions.briefs") },
+		Limits: func() *agentwork.Limits { return host.Limits() },
+		Env:    environ,
+		Dir:    e.paths().Names,
+	})
 	var keep *keeper.Keeper // set before the first program starts
 	var srv *core.Server    // set before the first click
 	show := func(id string) {
@@ -268,7 +291,10 @@ func runCore(e env, args []string) error {
 				log.Printf("results: those given to session %s: %v", id, err)
 			}
 		},
-		OnReport: names.Heard,
+		OnReport: func(id string, r agentstate.Report, own bool) {
+			names.Heard(id, r, own)
+			briefs.Heard(id, r)
+		},
 	})
 	keep = keeper.New(keeper.Sources{
 		Agents:   registry(kalfaCLI),
@@ -336,6 +362,7 @@ func runCore(e env, args []string) error {
 			return headless.Choice{Model: settings.Get[string](prefs, "ask.model"), Effort: settings.Get[string](prefs, "ask.effort")}
 		}}),
 		Transcripts: transcripts,
+		Briefs:      briefs,
 		BeforeStop:  gives.Stop,
 		Harnesses:   tools.Harnesses,
 	})
@@ -390,9 +417,15 @@ func runCore(e env, args []string) error {
 		defer close(named)
 		names.Run(ctx, toName)
 	}()
+	briefed := make(chan struct{})
+	go func() {
+		defer close(briefed)
+		briefs.Run(ctx) // after Restore: a session with no brief gets one
+	}()
 	go follow(ctx, prefs, func() {
 		sorts.Changed()
 		names.Changed()
+		briefs.Changed()
 	})
 	go notifications.Run(ctx)
 	sig := make(chan os.Signal, 1)
@@ -402,7 +435,8 @@ func runCore(e env, args []string) error {
 	desktop.Main(srv.Serve)
 	stop()
 	<-sorted // a sort that runs ends with the core
-	<-named  // and so does a run for a name
+	<-named  // and so do a run for a name
+	<-briefed
 	log.Printf("core %d stopped", os.Getpid())
 	return nil
 }

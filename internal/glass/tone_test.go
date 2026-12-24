@@ -141,3 +141,28 @@ func TestAClearerGlassIsSharper(t *testing.T) {
 		}
 	}
 }
+
+// Below a card the glass is no lighter than its words can take, and keeps its
+// hue; what is dark enough stays as it is, and so does all glass of a light theme.
+func TestTheGlassUnderACard(t *testing.T) {
+	dim, lit := color.RGBA{0, 44, 60, 255}, color.RGBA{96, 72, 30, 255}
+	under := func(bright bool) (color.RGBA, color.RGBA) {
+		img := image.NewRGBA(image.Rect(0, 0, 2, 1))
+		img.SetRGBA(0, 0, dim)
+		img.SetRGBA(1, 0, lit)
+		NewTone(bright, color.NRGBA{}, Standard).UnderCard(img)
+		return img.RGBAAt(0, 0), img.RGBAAt(1, 0)
+	}
+	if a, b := under(true); a != dim || b != lit {
+		t.Errorf("of a light theme: %v and %v", a, b)
+	}
+	a, b := under(false)
+	if a != dim {
+		t.Errorf("the dark one became %v", a)
+	}
+	was, is := oklab.From(linear(lit)), oklab.From(linear(b))
+	hue := func(c oklab.Lab) float64 { return math.Atan2(c.B, c.A) }
+	if math.Abs(is.L-underCard) > 0.005 || math.Abs(hue(is)-hue(was)) > 0.05 {
+		t.Errorf("the light one became %v: lightness %.3f, hue %.2f from %.2f", b, is.L, hue(is), hue(was))
+	}
+}

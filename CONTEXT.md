@@ -102,6 +102,10 @@ _Avoid_: terminal (the widget that draws a session), session
 What booster calls an Agent session by the work that it does now: the title of its Card, the name of its kalfa Task or what its request thread asks, else a name that a small model makes from the Operator's last prompts. A name that the Operator gave the session stands before it, and the program's title after it.
 _Avoid_: title (the program's own), label
 
+**Brief**:
+Two sentences that booster says of an Agent session on its card: what its work is for, and where that stands. A small model writes them when a turn ends or the agent asks something, and when the Operator looks at old ones.
+_Avoid_: summary, recap (Claude Code's own words on a conversation), status (the agent's state)
+
 **Core**:
 The headless booster service that owns Projects, Agent sessions, Actions, agentic config, analytics, the Cards and the Overview; every UI talks to it.
 _Avoid_: backend, server, daemon

@@ -1,13 +1,14 @@
 /**
  * Stands in for Claude Code in the demonstration (demo.mjs). It shows the talk that was written for its session, tells
  * booster its state as Claude Code does, and works for some seconds on what is typed. Of itself, or after the words ask,
- * run, start and done, it asks something, wants a yes for a command, starts a worker, or ends its work.
+ * run, start and done, it asks something, wants a yes for a command, starts a worker, or ends its work. Run as claude -p,
+ * it says what a session is about.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { checkoutOf, closeTask, startWorker } from "./demo-session.mjs";
-import { workerToCome } from "./demo-world.mjs";
+import { aboutOf, workerToCome } from "./demo-world.mjs";
 import { wait } from "./scratch.mjs";
 
 const args = process.argv.slice(2);
@@ -16,8 +17,14 @@ if (args.includes("--version")) {
   process.exit();
 }
 if (args.includes("-p") || args.includes("--print")) {
-  console.error("the stand-in answers in its terminal only");
-  process.exit(1);
+  const about = readFileSync(0, "utf8");
+  if (!about.startsWith('{"name":')) {
+    console.error("the stand-in says only what a session is about");
+    process.exit(1);
+  }
+  await wait(about.includes('"present":""') ? 200 : 1800); // the words that are there show for a moment, as with the real one
+  console.log(JSON.stringify({ type: "result", subtype: "success", result: JSON.stringify(aboutOf(JSON.parse(about))) }));
+  process.exit();
 }
 
 const { BOOSTER_SESSION_ID: id, BOOSTER_DEMO: folder } = process.env;
@@ -26,7 +33,18 @@ const PROMPT = "\x1b[48;5;237m";
 const SPINNER = [..."·✢✳✶✻✽✻✶✳✢"];
 
 const tell = (command, message) => spawnSync(join(folder, "bin/booster"), [command, "claude"], { input: JSON.stringify(message), stdio: ["pipe", "ignore", "ignore"] });
-const hook = (name, more = {}) => tell("hook", { hook_event_name: name, ...more });
+const hook = (name, more = {}) => {
+  keepTalk();
+  tell("hook", { hook_event_name: name, ...more });
+};
+
+/** Writes down what was said as Claude Code does, since booster reads it there. */
+function keepTalk() {
+  const file = join(process.env.HOME, ".claude/projects/stand-in", `stand-in-${id}.jsonl`);
+  const who = { you: "user", say: "assistant" };
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, talk.lines.filter((line) => who[line.kind]).map((line) => `${JSON.stringify({ type: who[line.kind], message: { content: [{ type: "text", text: line.text }] } })}\n`).join(""));
+}
 
 /** The talk of this session. demo.mjs writes it once booster has named the session, so it can come a moment late, and for a session of the Operator's there is none. */
 async function written() {

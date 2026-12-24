@@ -1,6 +1,7 @@
 package glass
 
 import (
+	"image"
 	"image/color"
 	"math"
 	"sync"
@@ -93,6 +94,39 @@ func (t *Tone) Of(c color.Color) color.RGBA {
 	r := t.of(linear(c))
 	part := func(v float64) uint8 { return uint8(math.Round(255 * oklab.Encoded(v))) }
 	return color.RGBA{part(r[0]), part(r[1]), part(r[2]), 255}
+}
+
+// underCard is how light a dark theme's glass may be below a card, in OKLab. A
+// card of clear glass has light of its own, and over a bright desktop its words
+// would lose their contrast (internal/theme holds them to it). Most of a dark
+// desktop is darker.
+const underCard = 0.3
+
+// linears has each part of a colour in linear light.
+var linears = sync.OnceValue(func() (out [256]float64) {
+	for i := range out {
+		out[i] = oklab.Linear(float64(i) / 255)
+	}
+	return out
+})
+
+// UnderCard darkens the glass of img, which has this tone, where it is too light to lie below a card.
+func (t *Tone) UnderCard(img *image.RGBA) {
+	if t.theme.bright {
+		return // the words are dark
+	}
+	linear := linears()
+	for i := 0; i < len(img.Pix); i += 4 {
+		px := img.Pix[i:][:3]
+		c := oklab.RGB{linear[px[0]], linear[px[1]], linear[px[2]]}
+		k := underCard / oklab.From(c).L
+		if k >= 1 {
+			continue
+		}
+		for j, light := range c {
+			px[j] = uint8(math.Round(255 * oklab.Encoded(light*k*k*k)))
+		}
+	}
 }
 
 func (t *Tone) of(c oklab.RGB) oklab.RGB {

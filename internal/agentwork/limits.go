@@ -41,6 +41,17 @@ func newer(a, b *Window) *Window {
 	return b
 }
 
+// nearlyUsed is the percentage of a limit from which on booster starts no run of
+// a model by itself: what is left is the Operator's.
+const nearlyUsed = 95
+
+// NearlyUsed says that so little of one of the limits is left; false for an
+// account of which no limit is known, as for nil.
+func (l *Limits) NearlyUsed() bool {
+	near := func(w *Window) bool { return w != nil && w.Percent >= nearlyUsed }
+	return l != nil && (near(l.FiveHour) || near(l.SevenDay))
+}
+
 // At is the limits at one moment: a window past its reset says nothing until
 // an agent reports the next one. It is nil when no window is left.
 func (l Limits) At(now time.Time) *Limits {

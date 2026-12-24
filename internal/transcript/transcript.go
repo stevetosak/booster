@@ -123,32 +123,66 @@ func expand(path, home string) string {
 // Read gives the turns of the conversation that an agent of a kind keeps under
 // its own session id; ErrNone when there is none.
 func (s *Store) Read(ctx context.Context, kind session.Kind, id string) ([]Turn, error) {
+	c, err := s.read(ctx, kind, id, 0)
+	return c.turns, err
+}
+
+// End is how a conversation goes on until now.
+type End struct {
+	Turns []Turn // the last ones, the first of them perhaps without its beginning
+	// Recap is what the agent itself wrote last to sum the conversation up for
+	// the Operator; "" for none. IsOld says that more was said after it.
+	Recap string
+	IsOld bool
+}
+
+// endBytes is how much of a transcript its End is read from. A tool's result can
+// take megabytes, and the last words stand before it.
+const endBytes = 4 << 20
+
+// End gives the end of a conversation without the time that a read of all of it
+// takes: days of work are a hundred megabytes. ErrNone when there is none.
+func (s *Store) End(ctx context.Context, kind session.Kind, id string) (End, error) {
+	c, err := s.read(ctx, kind, id, endBytes)
+	return End{Turns: c.turns, Recap: c.recap, IsOld: c.recap != "" && len(c.turns) > c.summed}, err
+}
+
+// read reads a transcript, or its last bytes when last is not 0. The line that
+// this cuts is broken, so it tells nothing.
+func (s *Store) read(ctx context.Context, kind session.Kind, id string, last int64) (conversation, error) {
 	f, ok := s.formats[kind]
 	if !ok || !isID(id) {
-		return nil, ErrNone
+		return conversation{}, ErrNone
 	}
 	path := newest(f.files(id))
 	if path == "" {
-		return nil, ErrNone
+		return conversation{}, ErrNone
 	}
 	select {
 	case s.gate <- struct{}{}:
 		defer func() { <-s.gate }()
 	case <-ctx.Done():
-		return nil, ctx.Err()
+		return conversation{}, ctx.Err()
 	}
 	file, err := os.Open(path)
 	if err != nil {
-		return nil, err
+		return conversation{}, err
 	}
 	defer file.Close()
+	if last > 0 {
+		if st, err := file.Stat(); err != nil {
+			return conversation{}, err
+		} else if _, err := file.Seek(max(0, st.Size()-last), io.SeekStart); err != nil {
+			return conversation{}, err
+		}
+	}
 	c := conversation{turns: []Turn{}}
 	err = eachLine(ctx, file, func(line []byte) {
 		if f.mayTell(line) {
 			f.take(&c, line)
 		}
 	})
-	return c.turns, err
+	return c, err
 }
 
 func (s *Store) Has(kind session.Kind, id string) bool {
@@ -223,8 +257,10 @@ func eachLine(ctx context.Context, r io.Reader, do func(line []byte)) error {
 
 // conversation gathers the turns of a transcript.
 type conversation struct {
-	turns []Turn
-	dir   string // where the agent runs, to which a tool's path is relative
+	turns  []Turn
+	recap  string // the last one
+	summed int    // how many turns there were then
+	dir    string // where the agent runs, to which a tool's path is relative
 }
 
 func (c *conversation) say(who Who, text string, at time.Time) {

@@ -19,4 +19,8 @@ void glass_moves(GtkWidget *window);
 // for each by each px there.
 void glass_show(void *window, const guint32 *px, int columns, int rows, int x, int y, int each);
 
+// glass_piece gives the glass that the page lies on now, as small as it is
+// kept, for the caller to destroy; NULL while there is none.
+cairo_surface_t *glass_piece(void *window);
+
 #endif

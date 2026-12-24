@@ -616,6 +616,19 @@ func (h *Host) SetWorkName(id, name string) {
 	h.save()
 }
 
+// SetBrief gives a session what it is about, nil to take that away; the next
+// core has it too. It says false for a session that has ended.
+func (h *Host) SetBrief(id string, b *session.Brief) bool {
+	s, err := h.get(id)
+	if err != nil {
+		return false
+	}
+	s.setBrief(b)
+	h.opts.OnChange()
+	h.save()
+	return true
+}
+
 func (h *Host) Close(id string) error {
 	return h.on(id, func(s *ptySession) error {
 		if s.down.Load() {

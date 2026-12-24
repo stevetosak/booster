@@ -75,7 +75,7 @@ export function MapDrawing({ scene, places, lines, kin, current, home, now, none
                 style={box.place}
                 data-id={n.id}
                 data-card={key}
-                data-beside={n.kids.length > 0 ? "below" : undefined}
+                data-sides={n.kids.length > 0 ? "below above" : "right below above"}
                 aria-current={isHere(n) || undefined}
                 aria-disabled={go ? undefined : true}
                 aria-describedby={card && card.key === key ? card.id : undefined}

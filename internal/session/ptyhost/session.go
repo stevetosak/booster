@@ -136,6 +136,13 @@ func (s *ptySession) setWorkName(name string) bool {
 	return changed
 }
 
+// setBrief gives the session what it is about.
+func (s *ptySession) setBrief(b *session.Brief) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.info.Brief = b
+}
+
 // readOutput copies the program's output into the emulator and to the
 // clients until the program ends, then calls onEnd with its exit error.
 func (s *ptySession) readOutput(onEnd func(error)) {

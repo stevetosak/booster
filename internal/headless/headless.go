@@ -64,11 +64,19 @@ var paid = []string{
 	"CLAUDE_CODE_USE_",
 }
 
+// thinks names the variables that Claude Code takes before a run's own --effort:
+// with a high one in the Operator's shell a run of 3 seconds takes 25.
+var thinks = []string{
+	"CLAUDE_CODE_EFFORT_LEVEL=",
+	"MAX_THINKING_TOKENS=",
+}
+
 // Env is the environment of a run: environ without what ties it to the session
-// that the core was started from, and without what would make it a paid one.
+// that the core was started from, without what would make it a paid one, and
+// without another effort than its own.
 func Env(environ []string) []string {
 	return slices.DeleteFunc(shellenv.WithoutIdentity(environ), func(kv string) bool {
-		return slices.ContainsFunc(paid, func(prefix string) bool { return strings.HasPrefix(kv, prefix) })
+		return slices.ContainsFunc(slices.Concat(paid, thinks), func(prefix string) bool { return strings.HasPrefix(kv, prefix) })
 	})
 }
 

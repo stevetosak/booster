@@ -23,6 +23,7 @@ import (
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/ask"
+	"github.com/stevetosak/booster/internal/brief"
 	"github.com/stevetosak/booster/internal/bringback"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
@@ -102,6 +103,13 @@ type Config struct {
 	// Transcripts reads what the agents' sessions said; nil for the transcripts
 	// of the agents that run in the core's own environment.
 	Transcripts *transcript.Store
+	// Briefs writes what the sessions are about; nil for nobody.
+	Briefs *brief.Briefer
+}
+
+// looked is the answer to a look at what a session is about.
+type looked struct {
+	Come bool `json:"come"` // new words are on their way, since those there are old
 }
 
 // Server serves the API on both listeners.
@@ -133,6 +141,7 @@ type Server struct {
 	harnesses func(ctx context.Context, renew bool) []setup.Tool
 	// transcripts are the agents' own, which the core only reads.
 	transcripts *transcript.Store
+	briefs      *brief.Briefer
 	// busyEvery is how often the changes of a checkout in which an agent
 	// works are read again.
 	busyEvery time.Duration
@@ -197,7 +206,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 	}
 	s := &Server{
 		backend: cfg.Backend, projects: cfg.Projects, offers: cfg.Offers, setup: cfg.Setup, kalfa: cfg.Kalfa, newAgent: cfg.NewAgent, overview: cfg.Overview, keeper: cfg.Keeper, feed: cfg.Feed, cards: cfg.Cards, sorter: cfg.Sorter, results: cfg.Results, activity: cmp.Or(cfg.Activity, &activity.Log{}), past: cfg.Past, returns: cfg.Returns, recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p, beforeStop: cfg.BeforeStop, harnesses: cfg.Harnesses,
-		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})), transcripts: cmp.Or(cfg.Transcripts, transcript.New(os.Environ())),
+		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})), transcripts: cmp.Or(cfg.Transcripts, transcript.New(os.Environ())), briefs: cfg.Briefs,
 		token: hex.EncodeToString(tok), lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
 	}
 	if err := writeInfo(p, Info{Addr: tcp.Addr().String(), Token: s.token, PID: os.Getpid()}); err != nil {
@@ -266,6 +275,10 @@ func (s *Server) routes() http.Handler {
 	// Only the Operator can say it: an agent could hide what it asks.
 	mux.HandleFunc("DELETE /api/sessions/{id}/question", s.operatorOnly(func(w http.ResponseWriter, r *http.Request) {
 		s.reply(w, s.backend.DropQuestion(r.PathValue("id")), nil)
+	}))
+	// The Operator rests on its row, where it says what it is about.
+	mux.HandleFunc("POST /api/sessions/{id}/brief", s.operatorOnly(func(w http.ResponseWriter, r *http.Request) {
+		s.reply(w, nil, looked{Come: s.briefs != nil && s.briefs.Look(r.PathValue("id"))})
 	}))
 	mux.HandleFunc("POST /api/sessions/{id}/agent", s.handleReport)
 	mux.HandleFunc("POST /api/sessions/{id}/draft", s.handleDraft)

@@ -155,8 +155,13 @@ func TestTheLastEndOfASessionCounts(t *testing.T) {
 	end("m", "c1", 0)             // told late
 	s.Settle("w", kalfa.NotMet, "no review yet")
 	s.Settle("none", kalfa.Holds, "")
+	last := session.Brief{Task: "Draw the shop", Status: "The review comes next", At: noon}
+	s.SetBrief("w", &last)
 	for _, s := range []*Store{s, Open(path)} {
 		check(t, "the sessions", ids(s), "w:c2 m:c3")
+		if one, _ := s.Find("w"); one.Brief == nil || *one.Brief != last {
+			t.Errorf("what it was about: %+v", one.Brief)
+		}
 		if one, _ := s.Find("w"); one.Verdict != kalfa.NotMet || one.Result != "no review yet" {
 			t.Errorf("what came of it: %+v", one)
 		}

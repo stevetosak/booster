@@ -67,6 +67,13 @@
       "default": true,
       "x-group": "Agents"
     },
+    "sessions.briefs": {
+      "title": "Say what each session is about",
+      "description": "Rest on an agent's row, and a small box says in two sentences what its work is for and where it stands. A small model writes them after each turn of an agent, from its Task and its last words, for very little of your Claude plan; none runs while a limit of the plan is nearly used. Off: the box has the first words of the Task, and what the agent does or asks.",
+      "type": "boolean",
+      "default": true,
+      "x-group": "Agents"
+    },
     "ask.model": {
       "title": "Model",
       "description": "The model of Ask about code's read-only run, as Claude Code's --model names it.",

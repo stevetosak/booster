@@ -2,15 +2,17 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import type { Core } from "./core";
 import { agent, tree } from "./fixtures";
+import { WindowFrame } from "./frame";
 import { MapView, type MapViewProps } from "./MapView";
 import { treeView } from "./tree";
+import { WindowGlass } from "./windowGlass";
 
 const nothing = () => {};
 const html = (more: Partial<MapViewProps> = {}) => {
   const of = tree([agent("quay")]);
   return renderToStaticMarkup(
     <MapView
-      core={{} as Core} tree={of} view={treeView(of, [])} error="" live={[]} results={[]} home="/home/me" current={null} offers={[]} opening={new Set()} rising={new Map()} asking={new Map()} focus={{ current: null }} open
+      core={{} as Core} glass={new WindowGlass(new WindowFrame(), async () => "")} tree={of} view={treeView(of, [])} error="" live={[]} results={[]} home="/home/me" current={null} offers={[]} opening={new Set()} rising={new Map()} asking={new Map()} focus={{ current: null }} open
       onFold={nothing} onSession={nothing} onFinished={nothing} onOpenAgent={nothing} onOffer={nothing} onProject={nothing} onNewAgent={nothing} onMenu={nothing} onFinishedMenu={nothing} onAgentMenu={nothing} {...more}
     />,
   );

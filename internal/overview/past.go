@@ -57,6 +57,9 @@ type PastSession struct {
 	Task *PastTask `json:"task,omitempty"`
 	// Thread is the request thread that a request session worked on.
 	Thread *PastThread `json:"thread,omitempty"`
+	// Brief is what it was about, by a small model; nil for one that ended
+	// before booster asked for that.
+	Brief *session.Brief `json:"brief,omitempty"`
 	// Verdict and Result are what came of its work, where that is known.
 	Verdict kalfa.Verdict `json:"verdict,omitempty"`
 	Result  string        `json:"result,omitempty"`

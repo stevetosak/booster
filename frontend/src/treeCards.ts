@@ -1,8 +1,20 @@
 /** What the card of a row is of, by the key that the row carries in data-card. No DOM, no React. */
 
-import type { Session, TreeAgent } from "./core";
-import type { CardOf } from "./TreeCard";
-import { liveIn, rowsOf, type NoMain, type TreeView } from "./tree";
+import type { PastSession, Project, Session, TreeAgent, TreeThread } from "./core";
+import { liveIn, rowsOf, type NoMain, type TreeRow, type TreeView } from "./tree";
+
+/** A session, with its Agent when it is the main one, an Agent with no main session, a Project that no Agent owns, a thread with the session on it, or a past session. */
+export interface CardOf {
+  agent?: TreeAgent;
+  /** Why the Agent has no main session. */
+  none?: NoMain;
+  thread?: TreeThread;
+  row?: TreeRow;
+  past?: PastSession;
+  project?: Project;
+  /** A click on the Project's header starts a session. */
+  starts?: boolean;
+}
 
 /** None once its session is gone. none says why an Agent has no main session. */
 export function cardOf(key: string, view: TreeView | null, live: readonly Session[], none: (agent: TreeAgent) => NoMain): CardOf | null {

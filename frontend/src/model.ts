@@ -54,15 +54,6 @@ export function tabTitle(s: Session): string {
   return s.name || s.workName || (prompt ? baseName(prompt[1]) : s.title) || kindNames[s.kind];
 }
 
-/**
- * The title that Claude Code gave a conversation by its first prompt, while the
- * session goes by a later piece of work: the Operator may remember it by that
- * one. "" for a session that kalfa gave its work, whose title only repeats it.
- */
-export function firstTitle(s: Session): string {
-  return s.kind === "claude" && s.workName && (!s.kalfaRole || s.kalfaRole === "main") && s.title !== tabTitle(s) ? s.title : "";
-}
-
 export function statusText(s: Session): string {
   const shown = shownOf(s);
   if (!shown) return "";

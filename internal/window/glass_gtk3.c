@@ -62,6 +62,20 @@ static void lies_on(GtkWidget *window, int *x, int *y) {
 	*y += page.box.y - picture.y;
 }
 
+// glass_of gives the picture as the page lies on it, in px of the page.
+static cairo_pattern_t *glass_of(GtkWidget *window) {
+	int x, y;
+	lies_on(window, &x, &y);
+	cairo_pattern_t *glass = cairo_pattern_create_for_surface(picture.px);
+	cairo_matrix_t small;
+	cairo_matrix_init_scale(&small, 1.0 / picture.each, 1.0 / picture.each);
+	cairo_matrix_translate(&small, x, y);
+	cairo_pattern_set_matrix(glass, &small);
+	cairo_pattern_set_filter(glass, CAIRO_FILTER_BILINEAR);
+	cairo_pattern_set_extend(glass, CAIRO_EXTEND_PAD);
+	return glass;
+}
+
 static void quarter(cairo_t *cr, double x, double y, double from) {
 	cairo_move_to(cr, x, y);
 	cairo_arc(cr, x, y, corner, from, from + G_PI / 2);
@@ -72,15 +86,8 @@ static void quarter(cairo_t *cr, double x, double y, double from) {
 // on_draw draws the glass before GTK draws the shadow and the page over it.
 static gboolean on_draw(GtkWidget *window, cairo_t *cr, gpointer data) {
 	if (picture.px == NULL) return FALSE;
-	int x, y, w = page.box.width, h = page.box.height, r = page.round ? corner : 0;
-	lies_on(window, &x, &y);
-	cairo_pattern_t *glass = cairo_pattern_create_for_surface(picture.px);
-	cairo_matrix_t small;
-	cairo_matrix_init_scale(&small, 1.0 / picture.each, 1.0 / picture.each);
-	cairo_matrix_translate(&small, x, y);
-	cairo_pattern_set_matrix(glass, &small);
-	cairo_pattern_set_filter(glass, CAIRO_FILTER_BILINEAR);
-	cairo_pattern_set_extend(glass, CAIRO_EXTEND_PAD);
+	int w = page.box.width, h = page.box.height, r = page.round ? corner : 0;
+	cairo_pattern_t *glass = glass_of(window);
 
 	cairo_save(cr);
 	cairo_translate(cr, page.box.x, page.box.y);
@@ -200,4 +207,20 @@ void glass_show(void *window, const guint32 *px, int columns, int rows, int x, i
 	cairo_surface_destroy(read);
 	keep_page();
 	draw_again(GTK_WIDGET(window));
+}
+
+cairo_surface_t *glass_piece(void *window) {
+	int w = page.box.width, h = page.box.height;
+	if (picture.px == NULL || w == 0 || h == 0 || gtk_widget_get_window(GTK_WIDGET(window)) == NULL) return NULL;
+	int columns = (w + picture.each - 1) / picture.each, rows = (h + picture.each - 1) / picture.each;
+	cairo_surface_t *piece = cairo_image_surface_create(CAIRO_FORMAT_RGB24, columns, rows);
+	cairo_pattern_t *glass = glass_of(GTK_WIDGET(window));
+	cairo_t *cr = cairo_create(piece);
+	cairo_scale(cr, (double)columns / w, (double)rows / h); // the whole page, and no more
+	cairo_set_source(cr, glass);
+	cairo_paint(cr);
+	cairo_destroy(cr);
+	cairo_pattern_destroy(glass);
+	cairo_surface_flush(piece); // its px are read next
+	return piece;
 }
