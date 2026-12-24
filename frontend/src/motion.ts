@@ -32,6 +32,9 @@ function noRoom({ parentElement: list }: HTMLElement): Keyframe {
   return { height: 0, minHeight: 0, paddingBlock: 0, marginBlock: `0px ${-gap}px`, opacity: 0 };
 }
 
+/** The way of what goes a longer way: a soft start and a soft end. It stands in the keyframe: beside the duration, WebKit leaves out a cubic-bezier of what the graphics card moves. */
+const glideCurve = "cubic-bezier(0.5, 0, 0.1, 1)";
+
 /** How long a place takes to open, in ms. */
 const opens = 460;
 
@@ -56,13 +59,12 @@ export function glideIn(el: HTMLElement, from: Box, over: HTMLElement, fromHand:
   over.append(picture);
   const [none, room] = [noRoom(el), roomOf(el)];
   el.animate([{ ...none, easing: easing("--ease-glide") }, { ...room, opacity: 0, offset: opens / glides }, { ...room, opacity: 0, offset: 0.999 }, room], { duration: glides });
-  // The easing stands in the keyframe: beside the duration, WebKit leaves out a cubic-bezier of what the graphics card moves.
-  picture.animate([{ transform: `translate(${from.x - to.x}px, ${from.y - to.y}px)`, easing: "cubic-bezier(0.5, 0, 0.1, 1)" }, { transform: "none" }], { duration: glides });
+  picture.animate([{ transform: `translate(${from.x - to.x}px, ${from.y - to.y}px)`, easing: glideCurve }, { transform: "none" }], { duration: glides });
   const all = glides + clears;
   const end = () => picture.remove();
   picture.animate([{ opacity: fromHand ? 1 : 0 }, { opacity: 1, offset: 90 / all }, { opacity: 1, offset: (glides + 60) / all }, { opacity: 0 }], { duration: all, fill: "forwards" }).finished.then(end, end);
 }
-/** How long the way to another list takes, in ms, and then the end of the picture that went it. */
+/** How long such a way takes, in ms, and then the end of the picture that went it. */
 const glides = 620;
 const clears = 220;
 
@@ -82,6 +84,13 @@ export function shrinkAway(el: HTMLElement): void {
   el.before(picture);
   const end = () => picture.remove();
   picture.animate([room, none], { duration: 280, easing: "ease-in-out", fill: "forwards" }).finished.then(end, end);
+}
+
+/** Lets a bar of light, which its place cuts off, run in from the left end of the place to where it stands. */
+export function runIn(bar: Element): void {
+  if (isCalm()) return;
+  const { transform } = getComputedStyle(bar);
+  bar.animate([{ transform: "translateX(-100%)", easing: glideCurve }, { transform }], { duration: glides });
 }
 
 /** Lets a mark spring in. The caller can hold it, which keeps the mark out of sight. */

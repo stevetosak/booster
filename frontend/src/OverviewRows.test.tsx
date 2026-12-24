@@ -46,12 +46,13 @@ describe("the Overview's rows", () => {
     expect(html).toContain('aria-label="app" aria-current="true"');
     expect(row).toContain('<button class="overview-fold" type="button" aria-expanded="false" title="Show all of app">');
     expect(says(row).slice(1)).toEqual([
-      "app", "today", "Done", "3 done", "The meter", "Plan finished", "Restart", "yesterday",
+      "ap", "app", "today", "Done", "3 done", "The meter", "Plan finished", "Restart", "yesterday",
       "Layout", "30/33", "The narrow window",
       "Tab arrows", "still since 3 Dec",
       "Not begun", "A light theme", "1 deferred", "kalfa defer list: no",
     ]);
-    // The Plan's one line carries the mark of its Task; the other Task of the branch has none.
+    // The Plan's bar has the mark of its Task and its light; the other Task of the branch has none.
+    expect(row).toContain('<button class="overview-plan waiting moves" type="button" aria-expanded="false" title="Layout: two of them\nSecond layout: waits for you"><span class="overview-meter" style="--p:91%">');
     expect(row.match(/class="state waiting"/g)).toHaveLength(1);
     expect(row.match(/class="overview-dot"/g)).toHaveLength(1);
     expect(row).toContain('<p class="overview-fault">kalfa defer list: no</p>');
@@ -64,7 +65,7 @@ describe("the Overview's rows", () => {
     const row = (open: string[]) => between(renderToStaticMarkup(<OverviewRows view={view} filtered={false} unfolded={new Set(open)} onFlip={nothing} onProject={nothing} onCard={nothing} />), 'aria-label="app"', "</section>");
 
     const folded = row([]);
-    expect(says(folded).slice(5, 11)).toEqual(["Layout", "30/33", "The narrow window", "3 Tasks: Tab arrows, Index, Slots", "waits for you", "Try it on two screens"]);
+    expect(says(folded).slice(6, 12)).toEqual(["Layout", "30/33", "The narrow window", "3 Tasks: Tab arrows, Index, Slots", "waits for you", "Try it on two screens"]);
     expect(folded).toContain('title="Tab arrows: waits for you\nIndex: today 09:00\nSlots: yesterday"><span class="state waiting" role="img" aria-label="waits for you">');
     expect(folded).toContain('title="Tab arrows: Try it on two screens"');
     expect(folded).not.toContain("What this Task is about");
@@ -92,7 +93,8 @@ describe("the Overview's rows", () => {
     const row = between(drawn([rowKey("app")]), 'aria-label="app"', "</section>");
     expect(says(row)).toEqual(expect.arrayContaining(["Restart", "Index", "Slots", "Layout", "Second layout", "waits for you", "Draw the narrow one"]));
     expect(row).toContain('aria-expanded="true" title="Show less of app"');
-    expect(row).toContain('class="overview-plan moves"');
+    expect(row).toContain('class="overview-plan waiting moves" type="button" aria-expanded="true"');
+    expect(row).toContain('<div class="overview-now under">');
   });
 
   test("a filter opens what it finds, with nothing to fold", () => {

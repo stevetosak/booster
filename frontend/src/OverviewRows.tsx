@@ -1,8 +1,9 @@
-import { Check, ChevronDown, ChevronRight } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, UserRound } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { deferredKey, doneDays, doneKey, doneLines, hiddenPlans, linesOf, newDays, plural, quietText, rowKey, type OverviewView, type CardOf, type Line, type OpenTask, type Row } from "./overview";
 import type { OverviewDeferred, OverviewTask } from "./core";
 import { StateMark } from "./StateMark";
+import { Tile } from "./Tile";
 
 interface Props {
   view: OverviewView;
@@ -35,8 +36,8 @@ export function OverviewHeads({ view }: { view: OverviewView }) {
 
 /**
  * The Overview's rows, with time from left to right: what each Project did in the
- * last days, what is under way, and what comes next. Now is lit down the whole
- * Overview.
+ * last days, what is under way, and what comes next. What is under way is lit:
+ * each Plan is a bar of light, filled as far as the Plan is.
  */
 export function OverviewRows(p: Props) {
   const { view } = p;
@@ -74,9 +75,10 @@ function ProjectRow({ row, view, filtered, unfolded, onFlip, onProject, onCard }
     <section className={words("overview-cols overview-row", open && "open")} style={own("--lines", count)} aria-label={name} aria-current={row.current}>
       <div className="overview-name">
         {filtered ? (
-          <span className="overview-fold" />
+          <Tile name={name} project={name} />
         ) : (
           <button className="overview-fold" type="button" aria-expanded={open} title={`${open ? "Show less of" : "Show all of"} ${name}`} onClick={flip}>
+            <Tile name={name} project={name} />
             <Chevron />
           </button>
         )}
@@ -91,8 +93,8 @@ function ProjectRow({ row, view, filtered, unfolded, onFlip, onProject, onCard }
       {lines.map((l, i) => (
         <Pair
           key={l.key}
-          className={words(l.first && "first", i === 0 && "start", i === count - 1 && "end")}
-          now={<NowLine line={l} onCard={card} onOpen={open ? undefined : flip} />}
+          className={words(l.first && "first", l.under && "under", i === 0 && "start", i === count - 1 && "end")}
+          now={<NowLine line={l} open={open} onCard={card} onFlip={filtered ? undefined : flip} />}
           next={
             l.step && (
               <p className={words("overview-step", l.under && "under")} title={l.tip}>
@@ -149,7 +151,9 @@ function PersonalRow({ view, filtered, unfolded, onFlip }: Props) {
   return (
     <section className="overview-cols overview-row" style={own("--lines", 1)} aria-label="Personal">
       <div className="overview-name">
-        <span className="overview-fold" />
+        <span className="tile">
+          <UserRound />
+        </span>
         <div>
           <strong>Personal</strong>
         </div>
@@ -234,11 +238,11 @@ function DoneCell({ row, view, open, all, filtered, onMore, onTask }: DoneProps)
   );
 }
 
-/** A Plan, a Task, or the Tasks that share a line: a click on one Task opens its card, and one on what a folded row cut short opens the row. */
-function NowLine({ line, onCard, onOpen }: { line: Line; onCard(task: OverviewTask): (from: HTMLElement) => void; onOpen?(): void }) {
+/** A Plan, a Task, or the Tasks that share a line: a click on one Task opens its card, and one on a Plan or on what a folded row cut short opens the row or folds it. */
+function NowLine({ line, open, onCard, onFlip }: { line: Line; open: boolean; onCard(task: OverviewTask): (from: HTMLElement) => void; onFlip?(): void }) {
   const { task, shared, tasks } = line;
-  if (!task) return <PlanLine line={line} onClick={onOpen} />;
-  if (shared) return <TaskLine task={task} text={shared} tip={tasks.join("\n")} onClick={() => onOpen?.()} />;
+  if (!task) return <PlanLine line={line} open={open} onClick={onFlip} />;
+  if (shared) return <TaskLine task={task} text={shared} tip={tasks.join("\n")} onClick={() => onFlip?.()} />;
   return <TaskLine task={task} text={task.name} tip="What this Task is about" onClick={onCard(task.task)} />;
 }
 
@@ -253,34 +257,35 @@ function TaskLine({ task, text, tip, onClick }: { task: OpenTask; text: string; 
   );
 }
 
-/** A Plan with how far it is, in bold while one of its Tasks moves; folded, a click opens the row. */
-function PlanLine({ line, onClick }: { line: Line; onClick?(): void }) {
+/** A Plan as a bar of light in the colour of its agent's state, filled as far as the Plan is, with a bold name while one of its Tasks moves. */
+function PlanLine({ line, open, onClick }: { line: Line; open: boolean; onClick?(): void }) {
   const { plan, moves, mark, still, tasks } = line;
   if (!plan) return null;
   const tip = [plan.title, ...tasks].join("\n");
+  const looks = words("overview-plan", mark !== "none" && mark, moves && "moves");
   const body = (
     <>
+      {plan.total > 0 && (
+        <span className="overview-meter" style={own("--p", `${Math.round((100 * plan.done) / plan.total)}%`)}>
+          <i />
+        </span>
+      )}
       {mark !== "none" && <StateMark state={mark} bare />}
       <span className="text">{plan.name}</span>
       {still && <span className="end-word still">{still}</span>}
       {plan.total > 0 && (
-        <>
-          <span className="overview-meter" style={own("--p", `${Math.round((100 * plan.done) / plan.total)}%`)}>
-            <i />
-          </span>
-          <span className="count">
-            {plan.done}/{plan.total}
-          </span>
-        </>
+        <span className="count">
+          {plan.done}/{plan.total}
+        </span>
       )}
     </>
   );
   return onClick ? (
-    <button className={words("overview-line overview-plan", moves && "moves")} type="button" title={tip} onClick={onClick}>
+    <button className={looks} type="button" aria-expanded={open} title={tip} onClick={onClick}>
       {body}
     </button>
   ) : (
-    <p className={words("overview-plan", moves && "moves")} title={tip}>
+    <p className={looks} title={tip}>
       {body}
     </p>
   );

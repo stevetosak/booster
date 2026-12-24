@@ -2,7 +2,8 @@
 .empty-state { display: flex; flex-direction: column; gap: var(--space-xs); padding: var(--space-md) var(--space-xs); color: var(--color-muted); }
 .empty-state strong { color: var(--color-ink-2); font-weight: 600; }
 .empty-state.whole { align-items: center; text-align: center; max-width: 440px; margin: 12dvh auto 0; }
-.skeleton { display: flex; flex-direction: column; gap: var(--space-xs); padding: var(--space-xs); }
+.skeleton { display: flex; flex-direction: column; gap: var(--space-xs); padding: var(--space-xs); animation: skeleton-waits 200ms step-end; } /* what comes sooner needs none, and a flash of it is worse than nothing */
+@keyframes skeleton-waits { from { visibility: hidden; } }
 .skeleton i { display: block; height: 12px; border-radius: var(--radius-ctl); background: var(--color-paper-3); animation: breathe 1.4s var(--ease-out) infinite; }
 .skeleton i:nth-child(3n) { width: 60%; }
 .skeleton i:nth-child(3n+1) { width: 85%; }

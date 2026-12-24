@@ -138,7 +138,7 @@ export const closedTasksOf = (project) =>
   (closed[project] ?? []).map(([days, id, planOf, ...sectionTitles]) => {
     const minutes = days * DAY + (id.length % 7) * 40;
     return {
-      id, goal: `${id.replace(/^[a-z]+-/, "").replace(/-/g, " ")}, whole and with its tests`, doneWhen: "it works, and a test shows it", record: `/none/${project}-${id}.md`, status: "closed",
+      id, goal: sectionTitles[0], doneWhen: "it works, and a test shows it", record: `/none/${project}-${id}.md`, status: "closed",
       started: dayOf(minutes + 300), startedAt: ago(minutes + 300), closed: dayOf(minutes), closedAt: ago(minutes), updated: ago(minutes), sectionTitles, sectionTimes: sectionTitles.map(() => ago(minutes)), ...(planOf && { plan: `docs/${planOf}.md` }),
     };
   });
