@@ -11,8 +11,8 @@ export interface CardAt {
 
 /**
  * Which row of a tree or a list shows its card: the one under the pointer once
- * it rests there, or the one that the keyboard focuses. A press, a scroll and
- * the end of the hover or the focus close it. Rows carry their key in data-card.
+ * it rests there, or the one that the keyboard focuses. A press, a key, a scroll
+ * and the end of the hover or the focus close it. Rows carry their key in data-card.
  */
 export function useHoverCard(root: RefObject<HTMLElement | null>, restFor = restInList) {
   const [at, setAt] = useState<CardAt | null>(null);
@@ -27,16 +27,19 @@ export function useHoverCard(root: RefObject<HTMLElement | null>, restFor = rest
   }, []);
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  // The rows move under a card that stays, so a scroll closes it.
+  // The rows move under a card that stays, so a scroll closes it. So does a key: it
+  // can open something over the rows, and one that focuses another row opens its card.
   const showing = at !== null;
   useEffect(() => {
     const el = root.current;
     if (!el || !showing) return;
     el.addEventListener("scroll", close, { passive: true, capture: true }); // also of a list inside it
     window.addEventListener("blur", close);
+    window.addEventListener("keydown", close, true);
     return () => {
       el.removeEventListener("scroll", close, { capture: true });
       window.removeEventListener("blur", close);
+      window.removeEventListener("keydown", close, true);
     };
   }, [root, showing, close]);
 
