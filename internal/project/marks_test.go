@@ -225,7 +225,7 @@ func TestThePageHasEveryColour(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := strings.Count(string(ts), `{ ground: "`); n != markColours {
+	if n := strings.Count(string(ts), "\n  colour(\""); n != markColours {
 		t.Errorf("the page has %d colours, the core gives %d", n, markColours)
 	}
 }
