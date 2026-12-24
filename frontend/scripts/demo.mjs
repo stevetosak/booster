@@ -12,7 +12,8 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkoutOf, codeOf, startSession } from "./demo-session.mjs";
-import { filesOf, kalfaAnswers, notes, projects, sessions, unsaved } from "./demo-world.mjs";
+import { besideCards, cardFiles } from "./demo-board.mjs";
+import { filesOf, kalfaAnswers, projects, sessions, unsaved } from "./demo-world.mjs";
 import { root, scratchHome, wait } from "./scratch.mjs";
 
 const me = fileURLToPath(import.meta.url);
@@ -60,8 +61,15 @@ function standIns() {
   copyFileSync(built, at("bin/booster")); // the next build changes nothing here
   const programs = {
     claude: `exec node '${join(dirname(me), "demo-agent.mjs")}' "$@"`,
-    kalfa: `case "$*" in *--help*) echo "planner agents notes"; exit ;; esac
-for name in "\${PWD##*/}/$1-$2-$3" "$1-$2-$3" "$1-$2"; do
+    kalfa: `case "$*" in
+  *--help*) echo "planner agents notes"; exit ;;
+  "agents add "*) # what the yes to a new Agent would do; nothing is written
+    [ "$4" = --name ] && name=$5 || name=\${3##*/}
+    printf '{"schema":1,"written":false,"agent":{"name":"%s","store":"github.com/acme/%s","repositories":[]},"shared":false,"notes":[]}' "$name" "$name"
+    exit ;;
+  "setup init --dry-run") printf 'write kalfa.yaml (commit it):\\n  schema: 1\\nadd .kalfa/ to .gitignore (commit it)\\n'; exit ;;
+esac
+for name in "$1-$2-$3-$5" "\${PWD##*/}/$1-$2-$3" "$1-$2-$3" "$1-$2"; do
   [ -f "$BOOSTER_DEMO/kalfa/$name.json" ] && exec cat "$BOOSTER_DEMO/kalfa/$name.json"
 done
 echo "kalfa: unknown command $*" >&2
@@ -115,13 +123,11 @@ function agentsAtWork() {
   answersOfKalfa((id) => ids[id]);
 }
 
-async function cards() {
-  const { addr, token } = JSON.parse(readFileSync(coreFile, "utf8"));
-  const post = async (path, body) => (await fetch(`http://${addr}/api/cards${path}`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(body) })).json();
-  for (const { project, title, text, result } of notes) {
-    const { id } = await post("", { project, title, text, context: "", of: project });
-    if (result) await post(`/${id}/close`, { how: "", result });
-  }
+/** The cards lie as files where the core looks for them at its start. */
+function cards() {
+  const state = at(`home/.local/state/booster-${instance}`);
+  for (const [name, doc] of Object.entries(besideCards("desk"))) write(join(state, name), JSON.stringify(doc));
+  for (const [name, doc] of Object.entries(cardFiles("desk"))) write(join(state, "cards", name), JSON.stringify(doc));
 }
 
 let core, win;
@@ -132,6 +138,7 @@ async function show() {
   home();
   repositories();
   answersOfKalfa(() => "");
+  cards();
   core = start(["core", "-brief-sessions"], "core.log"); // its small model is a stand-in too
   for (let i = 0; !existsSync(coreFile); i++) {
     if (i > 100) throw new Error(`the core did not start:\n${readFileSync(at("core.log"), "utf8")}`);
@@ -139,7 +146,6 @@ async function show() {
   }
   for (const project of projects) booster(["project", "add", "-name", project, code(project)]);
   agentsAtWork();
-  await cards();
   booster(["overview", "-refresh"]);
   win = start(["window"], "window.log", ofTheDesktop());
   writeFileSync(at("opened"), "");

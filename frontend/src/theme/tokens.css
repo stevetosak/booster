@@ -125,14 +125,9 @@
   --dur-micro: 120ms;
   --dur-short: 220ms;
 
-  /* The solid surfaces under names that the well does not change. */
+  /* Solid surfaces under names that the well does not change: its own ground, and what stays in it while a list scrolls below. */
   --solid-deep: var(--color-paper-deep);
-  --solid-2: var(--color-paper-2);
-  --solid-3: var(--color-paper-3);
-  --solid-4: var(--color-paper-4);
-  --solid-rule: var(--color-rule);
-  --solid-rule-strong: var(--color-rule-strong);
-  --color-over: var(--solid-2); /* of what stays in the well while a list scrolls under it */
+  --color-over: var(--color-paper-2);
 
   --z-raised: 10; --z-dropdown: 100; --z-modal: 400; --z-toast: 500;
 }
@@ -155,18 +150,10 @@
   --color-rule: color-mix(in oklab, var(--color-ink) 13%, transparent);
   --color-rule-strong: color-mix(in oklab, var(--color-ink) 22%, transparent);
 }
-/* What floats over the well is solid, or its words would mix with those below. */
-.well :is(.anchored, .board-sheet, .board-ghost, .board-word) {
-  --color-paper-deep: var(--solid-deep);
-  --color-paper-2: var(--solid-2);
-  --color-paper-3: var(--solid-3);
-  --color-paper-4: var(--solid-4);
-  --color-rule: var(--solid-rule);
-  --color-rule-strong: var(--solid-rule-strong);
-}
 
-/* On the glass the roles have the glass' values, so a view looks right at a side and in the well alike. */
-.on-glass {
+/* On the glass the roles have the glass' values, so a view looks right at a side and in the well alike. In a light theme a page of the
+   well has them too: it is a light sheet on that glass, while the terminal, the code and the island are dark in every theme. */
+.on-glass, :root[data-ground="light"] .page {
   --color-paper-deep: var(--glass-sink);
   --color-paper: var(--glass-card);
   --color-paper-2: var(--glass-card);
@@ -192,10 +179,10 @@
   --color-git-untracked: var(--glass-git-untracked);
   --color-focus: var(--glass-accent);
 }
-:root[data-ground="light"] .on-glass { color-scheme: light; }
+:root[data-ground="light"] :is(.on-glass, .page) { color-scheme: light; }
 
 /* What follows from a role stands on each ground, or it would keep the well's. */
-:root, .on-glass {
+:root, .on-glass, .page {
   --color-accent-soft: color-mix(in oklab, var(--color-accent) 16%, transparent);
   --color-waiting-soft: color-mix(in oklab, var(--color-waiting) 17%, transparent);
   --color-git-added: var(--color-ok);

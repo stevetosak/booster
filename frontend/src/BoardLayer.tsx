@@ -263,7 +263,7 @@ function TopicList({ board, ids, at, onDismiss }: { board: BoardWays; ids: reado
 /** What a command did, at the foot of the window, with Undo where it can be taken back. */
 function WordAtFoot({ word, onUndo, raised }: { word: Word; onUndo(): void; raised: boolean }) {
   return (
-    <div className={raised ? "board-word raised" : "board-word"} role="status" onMouseDown={keepFocus}>
+    <div className={raised ? "foot-island board-word raised" : "foot-island board-word"} role="status" onMouseDown={keepFocus}>
       <span>{word.text}</span>
       {word.undo && (
         <button className="btn sm" type="button" title={`${keyOf("undo")} on the Board`} onClick={onUndo}>

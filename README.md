@@ -319,7 +319,8 @@ one changes nothing, and the window names its place. Open the file edits it in
 Settings, with completion and checks from its schema. Six themes ship,
 each for the window, the editor and the terminals: Deep water, which is on at
 first; Agent light, whose glass has the colour of the Agent on the screen; Smoke;
-Plum; Ember; and Frost, which has light glass. The slider Transparency below them
+Plum; Ember; and Frost, which has light glass and light pages, while its terminals
+and its code stay dark. The slider Transparency below them
 sets how much of what lies behind the window shows through it, in every theme: at 0
 the window is solid, 50 is the standard, and above that the glass gets clearer and
 sharper.
@@ -586,7 +587,7 @@ Each note is a card on the Board, which has five columns:
 |---|---|
 | Inbox | What was written down, in groups that open in place, one at a time: New, a row per topic, To close, Deferred, and the cards that belong to none |
 | Ready | What the Operator said yes to and an agent starts now, in the order in which the agents get it |
-| In work | What an agent works on now, with what its session does |
+| In work | What an agent works on now, one line each, with what its session does |
 | For you | A question of an agent, or a result to accept |
 | Done | What was closed in the last 14 days, and the archive at the foot |
 

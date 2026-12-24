@@ -14,6 +14,7 @@ import { ProjectMark } from "./ProjectMark";
 import { StateMark } from "./StateMark";
 import type { Point } from "./popup";
 import type { BoardWays } from "./useBoard";
+import { putOnGlass, seenWith, useGlass } from "./useGlass";
 
 /** What the sheet of a card is made from. */
 export interface SheetOf {
@@ -34,8 +35,9 @@ interface Props extends SheetOf {
 /** The room between the sheet and its card, and the window's edges, in px. */
 const gap = 8;
 
-/** Puts a sheet beside its card, on the side with room, whole inside the window. */
-function usePlace(sheet: RefObject<HTMLElement>, beside: () => HTMLElement | null) {
+/** Puts the sheet of a card beside it, on the side with room, whole inside the window. It gives the sheet's style. */
+function usePlace(sheet: RefObject<HTMLElement>, { card, beside }: Props) {
+  const picture = useGlass(card.id);
   useLayoutEffect(() => {
     const put = () => {
       const el = sheet.current;
@@ -45,20 +47,20 @@ function usePlace(sheet: RefObject<HTMLElement>, beside: () => HTMLElement | nul
       const left = r ? r.left - gap - el.offsetWidth : right;
       const x = right + el.offsetWidth + gap <= window.innerWidth || left < gap ? right : left;
       const keep = (at: number, size: number, room: number) => Math.max(gap, Math.min(at, room - size - gap));
-      el.style.left = `${keep(x, el.offsetWidth, window.innerWidth)}px`;
-      el.style.top = `${keep(r?.top ?? 96, el.offsetHeight, window.innerHeight)}px`;
+      putOnGlass(el, { left: keep(x, el.offsetWidth, window.innerWidth), top: keep(r?.top ?? 96, el.offsetHeight, window.innerHeight) }, picture);
     };
     put();
     window.addEventListener("resize", put);
     return () => window.removeEventListener("resize", put);
   });
+  return seenWith(picture);
 }
 
 /** A card whole while the pointer rests on it or the keys are on it; it takes no click. */
 export function CardGlance(p: Props & { sheet: RefObject<HTMLElement> }) {
-  usePlace(p.sheet, p.beside);
+  const style = usePlace(p.sheet, p);
   return (
-    <article className="board-sheet passing" role="tooltip" ref={p.sheet}>
+    <article className="board-sheet of-glass on-glass passing" role="tooltip" ref={p.sheet} style={style}>
       <Head {...p} />
       <Told {...p} />
       <p className="board-hint">Click, or Enter, keeps it open</p>
@@ -69,7 +71,7 @@ export function CardGlance(p: Props & { sheet: RefObject<HTMLElement> }) {
 /** A card that stays open beside its place, with the ways out of it. Esc closes it. */
 export function CardSheet(p: Props & { board: BoardWays; mode: CardMode; onNext(key: "ArrowUp" | "ArrowDown"): void }) {
   const { card, board, mode } = p;
-  usePlace(board.sheet, p.beside);
+  const style = usePlace(board.sheet, p);
   useEffect(() => {
     if (mode === "read") board.sheet.current?.focus({ preventScroll: true });
   }, [card.id, mode, board.sheet]);
@@ -106,7 +108,7 @@ export function CardSheet(p: Props & { board: BoardWays; mode: CardMode; onNext(
   };
 
   return (
-    <article className="board-sheet" role="dialog" aria-label={nameOf(card)} tabIndex={-1} ref={board.sheet} onKeyDown={onKeyDown}>
+    <article className="board-sheet of-glass on-glass" role="dialog" aria-label={nameOf(card)} tabIndex={-1} ref={board.sheet} style={style} onKeyDown={onKeyDown}>
       <Head {...p} board={board} onClose={close} />
       {mode === "edit" ? <EditForm card={card} board={board} now={p.now} /> : <Told {...p} onOther={() => run("other")}>{mode === "back" && <BackForm card={card} board={board} />}</Told>}
       {mode === "read" && (

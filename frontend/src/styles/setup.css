@@ -72,11 +72,11 @@
 .setup-lead + .setup-body > .setup-rows { margin-top: var(--space-sm); }
 .setup-rows > li > svg { margin-top: var(--space-3xs); color: var(--color-faint); }
 .setup-tools > .found > svg { color: var(--color-ok); }
-.setup-tools > .needed > svg { color: var(--color-waiting); }
+.setup-tools > .needed > svg { color: var(--color-waiting-text); }
 .setup-tool { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--space-xs); min-width: 0; }
 .setup-rows strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 .setup-tool span { color: var(--color-muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
-.setup-tools > .needed .setup-tool span { color: var(--color-waiting); }
+.setup-tools > .needed .setup-tool span { color: var(--color-waiting-text); }
 .setup-what { display: flex; flex-direction: column; gap: var(--space-3xs); min-width: 0; color: var(--color-muted); }
 .setup-rows > li > .setup-what:last-child { grid-column: 3 / -1; }
 

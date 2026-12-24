@@ -7,7 +7,7 @@ import { FinishedMark } from "./FinishedMark";
 import { shownOf } from "./model";
 import { StateMark } from "./StateMark";
 import type { CardOf } from "./treeCards";
-import type { WindowGlass } from "./windowGlass";
+import { putOnGlass, seenWith, useGlass } from "./useGlass";
 
 interface Props {
   id: string;
@@ -15,8 +15,6 @@ interface Props {
   /** The row that it stands beside, or a box of the map, which says in data-sides where it may stand. */
   at: HTMLElement;
   core: Core;
-  /** The glass of the window, which the card is a piece of. */
-  glass: WindowGlass;
   home: string;
 }
 
@@ -25,12 +23,12 @@ interface Props {
  * for, then where it stands. It only shows, so the pointer and the keys pass it
  * by. Its age counts on while it is open.
  */
-export function TreeCard({ id, of, at, core, glass, home }: Props) {
+export function TreeCard({ id, of, at, core, home }: Props) {
   const card = useRef<HTMLDivElement>(null);
   const now = useNow(10_000);
   const { task, status, state, age } = aboutOf(of, home, now);
   const comes = useNewWords(core, of.row?.finished ? undefined : of.row?.session);
-  const picture = useGlass(glass, at);
+  const picture = useGlass(at);
 
   // At each render, since the row can move and the words can change.
   useLayoutEffect(() => {
@@ -39,16 +37,12 @@ export function TreeCard({ id, of, at, core, glass, home }: Props) {
     const sides = (at.dataset.sides ?? "right left").split(" ") as Side[];
     const place = cardPlace(at.getBoundingClientRect(), { width: el.offsetWidth, height: el.offsetHeight }, { width: window.innerWidth, height: window.innerHeight }, sides);
     el.dataset.side = place.side;
-    el.style.left = `${place.left}px`;
-    el.style.top = `${place.top}px`;
     el.style.setProperty("--line", `${place.line}px`);
-    // The picture is of the whole window, and lies where the glass itself is.
-    el.style.setProperty("--at", `${-place.left}px ${-place.top}px`);
-    el.style.setProperty("--picture", picture ? `url("${picture}")` : "none");
+    putOnGlass(el, place, picture);
   });
 
   return (
-    <div className={`tree-card on-glass ${state}${comes ? " comes" : ""}`} id={id} role="tooltip" ref={card} style={picture === undefined ? { visibility: "hidden" } : undefined}>
+    <div className={`tree-card of-glass on-glass ${state}${comes ? " comes" : ""}`} id={id} role="tooltip" ref={card} style={seenWith(picture)}>
       <p>{task}</p>
       <div>
         {state === "finished" ? <FinishedMark /> : <StateMark state={state} bare />}
@@ -59,19 +53,6 @@ export function TreeCard({ id, of, at, core, glass, home }: Props) {
       </div>
     </div>
   );
-}
-
-/** The picture of the window's glass, asked for again at each row: what lies behind the window changes. None before the first answer, which takes some ms. */
-function useGlass(glass: WindowGlass, at: HTMLElement): string | undefined {
-  const [picture, setPicture] = useState(glass.picture);
-  useEffect(() => {
-    let isOver = false;
-    void glass.renew().then((newest) => isOver || setPicture(newest));
-    return () => {
-      isOver = true;
-    };
-  }, [glass, at]);
-  return picture;
 }
 
 /** How long new words may take, in ms; a run of the model that fails brings none. */

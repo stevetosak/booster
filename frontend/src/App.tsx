@@ -20,6 +20,7 @@ import { configPlace, settingsFile } from "./configFiles";
 import { CheckoutButton, CheckoutPicker, pickerClass } from "./CheckoutPicker";
 import { archiveGroup, forYou, groupOf, isOpen as isOpenGroup, openCounts, rowKey } from "./board";
 import { BoardLayer } from "./BoardLayer";
+import { PickBar } from "./PickBar";
 import { BoardPage } from "./BoardPage";
 import { agentsFor, beforeWork, nameOf, theCards } from "./cards";
 import { CardsTool } from "./CardsTool";
@@ -98,6 +99,7 @@ import { agentsGroup, agentsSession, codePlace, boardSource, currentGroup, curre
 import { useAgentsTree } from "./useAgentsTree";
 import { useBoard, type NewNote } from "./useBoard";
 import { useConfigRoom } from "./useConfigRoom";
+import { GlassOfWindow } from "./useGlass";
 import { useIslandNews } from "./useIslandNews";
 import { MapView } from "./MapView";
 import type { Rising } from "./useTreeMotion";
@@ -169,6 +171,15 @@ function keysInShells(): boolean {
   return !!document.activeElement?.closest(".shells-tool");
 }
 
+/** The page of the window, whose glass goes to all that floats over it. */
+export function App() {
+  return (
+    <GlassOfWindow.Provider value={windowGlass}>
+      <WindowPage />
+    </GlassOfWindow.Provider>
+  );
+}
+
 /**
  * The window: the strip with the island, the views in their slots on both sides
  * and in the bottom panel, and in the well the Board, the Overview of every
@@ -176,7 +187,7 @@ function keysInShells(): boolean {
  * session, or of the session in its place, or the code of that session's
  * checkout. Closing the window leaves the sessions running in the core.
  */
-export function App() {
+function WindowPage() {
   const [ui, dispatch] = useReducer(reduce, undefined, () => initial(stored(groupKey), params.session));
   const [connected, setConnected] = useState(true);
   const [retryAt, setRetryAt] = useState<number | null>(null);
@@ -248,6 +259,8 @@ export function App() {
   /** The files that Settings edits, and the one on the screen. */
   const config = useConfigRoom(core, onSettings, themes);
   const editingConfig = config.file !== null;
+  /** A page is in the well: it is light in a light theme, where the terminal and the code stay dark. */
+  const onPage = !!past || onOverview || onBoard || onSetup || (onSettings && !editingConfig);
   /** The checkout the code room shows, while it is on the screen. */
   const codeAt = codePlace(ui);
   /** The checkout of the Project on the screen, in either room, and its changes once the core sent them. */
@@ -1234,7 +1247,6 @@ export function App() {
   /** What the Agents tree and the map show, and where a click on a session leads in both. */
   const ofTheTree = {
     core,
-    glass: windowGlass,
     tree: agents.tree,
     view: tree,
     error: agents.error,
@@ -1603,7 +1615,7 @@ export function App() {
           }
         />
         <div {...under(ui.map)} className="well">
-          <main className="main-area">
+          <main className={onPage ? "main-area page" : "main-area"}>
             <Region name="The main area" place={mainPlace} onAgain={keysBack} onReload={reload}>
               {!connected && <CoreLost retryAt={retryAt} why={unreachable} onTryNow={() => events.current?.retryNow()} />}
               {ui.feed?.error && <p className="banner">The Projects cannot be read: {ui.feed.error}</p>}
@@ -1762,6 +1774,7 @@ export function App() {
           </main>
           <BottomPanel at={slotsAt} view={slotView} />
         </div>
+        {onBoard && <PickBar board={board} />}
         <Side side="right" at={slotsAt} view={slotView} covered={ui.map} />
         <Region name="The map" place={String(ui.map)} frame={(view) => ui.map && <section className="map on-glass open">{view}</section>} onAgain={keysBack} onReload={reload}>
           <MapView {...ofTheTree} open={ui.map} onFold={foldMap} asking={mapAsks.current} focus={mapFocus} />

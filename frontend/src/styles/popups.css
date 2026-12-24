@@ -69,15 +69,17 @@
 .find-line { background: var(--color-paper-3); }
 .find-hit { background: var(--color-accent-soft); box-shadow: 0 0 0 1px var(--color-accent); border-radius: 2px; }
 
-/* A box that drops from a point, as a menu: a menu of a session or a view. Its overlay only catches the click beside it. */
+/* A box that drops from a point, as the menu of a session or of a view: a small sheet of the window's glass (glass.css). The corners of
+   its rows run side by side with its own. Its overlay only catches the click beside it. */
 .menu-overlay { position: fixed; inset: 0; z-index: var(--z-modal); }
 .anchored {
-  position: fixed; display: flex; flex-direction: column; padding: var(--space-3xs); max-height: calc(100dvh - 2 * var(--space-lg));
-  border-radius: var(--radius-pop); background: var(--color-paper-2); box-shadow: inset 0 0 0 1px var(--color-rule-strong); outline: none;
+  --radius-ctl: 10px; --clear: var(--clear-sheet); --clear-shade: 0 1px 2px rgb(0 0 0 / 0.22), 0 18px 40px -12px rgb(0 0 0 / 0.6);
+  position: fixed; display: flex; flex-direction: column; padding: 5px; max-height: calc(100dvh - 2 * var(--space-lg));
+  border-radius: 15px; color: var(--color-ink); outline: none;
 }
 .menu { min-width: 232px; }
 .menu [role^="menuitem"] {
-  display: flex; align-items: center; gap: var(--space-md); height: var(--h-row); padding-inline: var(--space-xs);
+  display: flex; align-items: center; gap: var(--space-md); height: var(--h-row); padding-inline: 10px;
   border-radius: var(--radius-ctl); color: var(--color-ink-2); cursor: default; white-space: nowrap;
 }
 .menu [role^="menuitem"].selected { background: var(--color-paper-4); color: var(--color-ink); }

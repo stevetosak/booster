@@ -67,7 +67,7 @@ export const CardTile = memo(function CardTile(p: Props) {
   const raw = isRaw(card);
   return (
     <div
-      className={["board-card", card.column, raw ? "raw" : "shaped", card.joined?.how === "merge" && "stack", picked && "picked", open && "open", landed && "landed"].filter(Boolean).join(" ")}
+      className={["board-card", card.column, raw ? "raw" : "shaped", card.column === "you" && card.work?.question && "asks", card.joined?.how === "merge" && "stack", picked && "picked", open && "open", landed && "landed"].filter(Boolean).join(" ")}
       data-key={card.id}
       data-card={card.id}
       role="listitem"
@@ -114,15 +114,15 @@ export function Joined({ card }: { card: Card }) {
   );
 }
 
-/** How many steps of its Plan are done, with the meter; nothing while that is not known. */
-export function Progress({ card }: { card: Card }) {
+/** How many steps of its Plan are done, with the meter; nothing while that is not known. In a tile it is only the two numbers. */
+export function Progress({ card, short }: { card: Card; short?: boolean }) {
   const text = progressText(card);
   const plan = card.work?.plan;
   if (!text || !plan) return null;
   return (
-    <p className="board-steps" title={[plan.path, plan.part ?? plan.title].filter(Boolean).join(", ")}>
+    <p className="board-steps" title={[short && text, plan.path, plan.part ?? plan.title].filter(Boolean).join(", ")}>
       <Meter percent={(100 * plan.done) / plan.total} />
-      {text}
+      {short ? `${plan.done} of ${plan.total}` : text}
     </p>
   );
 }
@@ -213,28 +213,28 @@ function ReadyBody({ card, owner, turn, aside }: Props, raw: boolean) {
   );
 }
 
+/** Work that goes on is a line, as in the Agents tree: its agent's state, its name, and what the agent does now. */
 function WorkBody({ card, owner, doing }: Props) {
+  const goes = card.work?.session ? "Go to its session" : "Start a session for it";
   return (
-    <>
-      <p className="board-name">{nameOf(card)}</p>
-      {doing && (
+    <div className="board-top">
+      {doing && <StateMark state={doing.state} bare />}
+      <div className="board-text">
+        <div className="board-top">
+          <p className="board-name">{nameOf(card)}</p>
+          {owner && <Owner card={card} />}
+        </div>
         <p className="board-now" title={card.work?.problem}>
-          <StateMark state={doing.state} bare />
-          <span className="board-line">
-            <DoingText doing={doing} />
-          </span>
+          <span className="board-line">{doing && <DoingText doing={doing} />}</span>
+          {doing?.age && <span className="board-age">{doing.age}</span>}
+          <button className="icon-btn" type="button" tabIndex={-1} data-do="session" title={`${goes} (${keyOf("cardSession")})`}>
+            <SquareTerminal />
+            <span className="visually-hidden">{goes}</span>
+          </button>
         </p>
-      )}
-      <Progress card={card} />
-      <div className="board-foot">
-        {owner && <Owner card={card} />}
-        {doing?.age && <span className="board-age">for {doing.age}</span>}
-        <button className="icon-btn" type="button" tabIndex={-1} data-do="session" title={card.work?.session ? `Go to its session (${keyOf("cardSession")})` : `Start a session for it (${keyOf("cardSession")})`}>
-          <SquareTerminal />
-          <span className="visually-hidden">{card.work?.session ? "Go to its session" : "Start a session"}</span>
-        </button>
+        <Progress card={card} short />
       </div>
-    </>
+    </div>
   );
 }
 
@@ -254,6 +254,7 @@ export function DoingText({ doing }: { doing: Doing }) {
   );
 }
 
+/** What waits for the Operator, in the three parts of a card in Ready: its name, the question or what was done, and at the foot whose it is with the ways to answer it. */
 function ForYouBody({ card, owner, age }: Props) {
   const { question, result } = card.work ?? {};
   const verdict = result && verdictText(result.verdict);
@@ -263,41 +264,32 @@ function ForYouBody({ card, owner, age }: Props) {
         {question ? <StateMark state="waiting" bare /> : <Inbox />}
         <p className="board-name">{nameOf(card)}</p>
       </div>
-      {question && (
-        <>
-          <p className="board-says">
-            {question.words} {!question.code && question.what}
-          </p>
-          {question.code && question.what && <code className="board-code">{question.what}</code>}
-        </>
-      )}
+      {question && <p className="board-says">{question.code ? <>{question.words} <code>{question.what}</code></> : question.what || question.words}</p>}
       {result && verdict && (
         <p className="board-says">
           {!verdict.met && <b className="board-unmet">{verdict.text} </b>}
           {oneLine(result.done || result.proof || verdict.text)}
         </p>
       )}
-      <Progress card={card} />
-      <div className="board-acts">
+      <Progress card={card} short />
+      <div className="board-foot">
+        {owner && <Owner card={card} />}
+        <span className="board-age">{age}</span>
         {question && (
-          <button className="btn sm" type="button" tabIndex={-1} data-do="session" title={`Goes to its session, where the question is open (${keyOf("cardSession")})`}>
+          <button className="board-do asks" type="button" tabIndex={-1} data-do="session" title={`Goes to its session, where the question is open (${keyOf("cardSession")})`}>
             Answer
           </button>
         )}
         {result && (
           <>
-            <button className="btn sm" type="button" tabIndex={-1} data-do="accept" title={`The card goes to Done (${keyOf("moveRight")})`}>
-              Accept
-            </button>
-            <button className="btn sm" type="button" tabIndex={-1} data-do="sendBack" title="Say what is missing; the agent gets it as its next prompt">
+            <button className="board-do" type="button" tabIndex={-1} data-do="sendBack" title="Say what is missing; the agent gets it as its next prompt">
               Send back
+            </button>
+            <button className="board-do main" type="button" tabIndex={-1} data-do="accept" title={`The card goes to Done (${keyOf("moveRight")})`}>
+              Accept
             </button>
           </>
         )}
-        <span className="board-from">
-          {owner && <Owner card={card} />}
-          <span className="board-age">{age}</span>
-        </span>
       </div>
     </>
   );
