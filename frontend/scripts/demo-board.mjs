@@ -82,7 +82,7 @@ const ended = [
 /** What the core keeps beside the files of the cards: when an agent sorted Inbox last, before the three newest notes, and that a card of Ready waits for another. */
 export const besideCards = (machine) => ({
   "cards-here.json": { machine, sorted: ago(20) },
-  "cards-starts.json": { given: {}, waits: { cancelcard: { for: "calendarcard", reason: "both change the page of a booking", since: ago(50) } } },
+  "cards-starts.json": { given: {}, waits: { cancelcard: { for: "nightcard", reason: "both change the page of a booking", since: ago(50) } } },
 });
 
 /** Each card and topic as the file that the core reads at its start, by its name; `machine` is the one that the Operator said yes on. */

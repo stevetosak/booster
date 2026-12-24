@@ -61,7 +61,14 @@ function standIns() {
   copyFileSync(built, at("bin/booster")); // the next build changes nothing here
   const programs = {
     claude: `exec node '${join(dirname(me), "demo-agent.mjs")}' "$@"`,
-    kalfa: `case "$*" in *--help*) echo "planner agents notes"; exit ;; esac
+    kalfa: `case "$*" in
+  *--help*) echo "planner agents notes"; exit ;;
+  "agents add "*) # what the yes to a new Agent would do; nothing is written
+    [ "$4" = --name ] && name=$5 || name=\${3##*/}
+    printf '{"schema":1,"written":false,"agent":{"name":"%s","store":"github.com/acme/%s","repositories":[]},"shared":false,"notes":[]}' "$name" "$name"
+    exit ;;
+  "setup init --dry-run") printf 'write kalfa.yaml (commit it):\\n  schema: 1\\nadd .kalfa/ to .gitignore (commit it)\\n'; exit ;;
+esac
 for name in "\${PWD##*/}/$1-$2-$3" "$1-$2-$3" "$1-$2"; do
   [ -f "$BOOSTER_DEMO/kalfa/$name.json" ] && exec cat "$BOOSTER_DEMO/kalfa/$name.json"
 done

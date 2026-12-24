@@ -124,6 +124,7 @@ export const filesOf = (project) => ({
   "README.md": `# ${project}\n\nA small program of the marina.\n`,
   "docs/plan.md": "# The plan\n\n1. The calendar on a phone\n2. Reminders for guests\n",
   "package.json": `{\n  "name": "${project}",\n  "private": true,\n  "scripts": { "test": "vitest run" }\n}\n`,
+  "tsconfig.json": `{\n  "compilerOptions": { "target": "es2022", "module": "esnext", "moduleResolution": "bundler", "jsx": "preserve" }\n}\n`,
   "src/mail/reminder.ts": "export const reminder = (guest: string) => `Dear ${guest}, tomorrow is your day.`;\n",
   "src/types.ts": `export interface Berth {
   id: string;
@@ -241,5 +242,7 @@ export function kalfaAnswers(idOf) {
     ...Object.fromEntries(Object.entries(closes).map(([p, close]) => [`${p}/planner-task-show`, { schema: 1, task: { close } }])),
     "planner-task-list": { schema: 1, tasks: [] },
     ...Object.fromEntries(projects.map((p) => [`${p}/planner-task-list`, { schema: 1, tasks: tasksOf(p) }])),
+    "setup-modules": { schema: 1, modules: ["planner", "agents", "notes"].map((name) => ({ name, on: ["personal"], default: true })), unknown: [] },
+    "setup-doctor": { schema: 1, harnesses: [{ name: "claude-code", settings: "~/.claude/settings.json", installed: true, changes: [] }] },
   };
 }
