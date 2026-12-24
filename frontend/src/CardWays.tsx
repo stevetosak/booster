@@ -63,7 +63,7 @@ export function CardWays({ paper, head, at, children }: Props) {
       {paper}
       <div className="takers">
         {head}
-        <div onScroll={trace}>{children}</div>
+        <div onScrollCapture={trace}>{children}</div>
       </div>
       {ways && (
         <svg className="way" aria-hidden="true">
@@ -84,28 +84,28 @@ export function CardWays({ paper, head, at, children }: Props) {
 /** Reads the lines off the page; one that the list has scrolled away gets none. */
 function waysIn(box: HTMLElement): Ways {
   const paper = box.querySelector<HTMLElement>(".paper")!;
-  const list = box.querySelector<HTMLElement>(".takers > div:last-child")!;
   const corner = placeIn(paper, box);
   const from = { x: corner.x + paper.offsetWidth, y: corner.y + paper.offsetHeight / 2 };
-  const top = placeIn(list, box).y;
   const others: string[] = [];
   const ways: Ways = { lit: "", from: from.x, to: from.x, others: "" };
-  for (const el of list.querySelectorAll<HTMLElement>("[data-takes]")) {
+  for (const el of box.querySelectorAll<HTMLElement>("[data-takes]")) {
     const place = placeIn(el, box);
-    const to = { x: place.x, y: place.y - list.scrollTop + el.offsetHeight / 2 };
-    if (to.y < top || to.y > top + list.clientHeight) continue;
+    const to = { x: place.x, y: place.y + el.offsetHeight / 2 };
+    const list = el.closest<HTMLElement>(".results");
+    const below = list ? to.y - placeIn(list, box).y : 0;
+    if (below < 0 || below > (list?.clientHeight ?? 0)) continue;
     if (el.dataset.takes === "true") Object.assign(ways, { lit: cardWay(from, to), to: to.x });
     else others.push(cardWay(from, to));
   }
   return { ...ways, others: others.join("") };
 }
 
-/** Where an element stands in a box: by the layout and not by what the window shows, since the island still grows then. */
+/** Where an element stands in a box, with the lists between them scrolled as they are: by the layout and not by what the window shows, since the island still grows then. */
 function placeIn(el: HTMLElement, box: HTMLElement): Point {
-  const at = { x: 0, y: 0 };
-  for (let e: HTMLElement | null = el; e && e !== box; e = e.offsetParent as HTMLElement | null) {
+  const at = { x: el.offsetLeft, y: el.offsetTop };
+  for (let e = el.offsetParent as HTMLElement | null; e && e !== box; e = e.offsetParent as HTMLElement | null) {
     at.x += e.offsetLeft;
-    at.y += e.offsetTop;
+    at.y += e.offsetTop - e.scrollTop;
   }
   return at;
 }
