@@ -13,7 +13,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkoutOf, codeOf, startSession } from "./demo-session.mjs";
 import { besideCards, cardFiles } from "./demo-board.mjs";
-import { filesOf, filesSeen, kalfaAnswers, projects, sessions, unsaved } from "./demo-world.mjs";
+import { filesOf, filesSeen, kalfaAnswers, notYetProjects, projects, sessions, unsaved } from "./demo-world.mjs";
 import { root, scratchHome, wait } from "./scratch.mjs";
 
 const me = fileURLToPath(import.meta.url);
@@ -95,14 +95,17 @@ function home() {
 const code = (project) => codeOf(at(), project);
 const checkout = (session) => checkoutOf(at(), session);
 
+function repository(name, files) {
+  for (const [file, text] of Object.entries(files)) write(join(code(name), file), text);
+  git(code(name), "init", "-q");
+  git(code(name), "remote", "add", "origin", `https://github.com/acme/${name}.git`);
+  git(code(name), "add", ".");
+  git(code(name), "commit", "-qm", "The first files");
+}
+
 function repositories() {
-  for (const project of projects) {
-    for (const [file, text] of Object.entries(filesOf(project))) write(join(code(project), file), text);
-    git(code(project), "init", "-q");
-    git(code(project), "remote", "add", "origin", `https://github.com/acme/${project}.git`);
-    git(code(project), "add", ".");
-    git(code(project), "commit", "-qm", "The first files");
-  }
+  for (const project of projects) repository(project, filesOf(project));
+  for (const name of notYetProjects) repository(name, { "README.md": `# ${name}\n` });
   for (const session of sessions.filter((s) => s.branch)) {
     git(code(session.agent), "worktree", "add", "-q", "-b", session.branch, checkout(session));
     for (const { file, was, now } of unsaved[session.branch] ?? []) {
