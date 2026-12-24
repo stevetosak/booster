@@ -69,7 +69,7 @@ function standIns() {
     exit ;;
   "setup init --dry-run") printf 'write kalfa.yaml (commit it):\\n  schema: 1\\nadd .kalfa/ to .gitignore (commit it)\\n'; exit ;;
 esac
-for name in "\${PWD##*/}/$1-$2-$3" "$1-$2-$3" "$1-$2"; do
+for name in "$1-$2-$3-$5" "\${PWD##*/}/$1-$2-$3" "$1-$2-$3" "$1-$2"; do
   [ -f "$BOOSTER_DEMO/kalfa/$name.json" ] && exec cat "$BOOSTER_DEMO/kalfa/$name.json"
 done
 echo "kalfa: unknown command $*" >&2

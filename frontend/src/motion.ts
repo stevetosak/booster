@@ -20,30 +20,67 @@ export function fadeOut(el: HTMLElement, place: HTMLElement | null): void {
 /** An easing of the styles (theme/tokens.css), for a movement that is played from here. */
 const easing = (token: "--ease-spring" | "--ease-glide"): string => getComputedStyle(document.documentElement).getPropertyValue(token).trim();
 
-/** The room that an element takes in a list, and none of it. */
+/** The room that an element takes in a list. */
 function roomOf(el: HTMLElement): Keyframe {
   const height = `${el.offsetHeight}px`;
   const { paddingBlock, marginBlock } = getComputedStyle(el);
   return { height, minHeight: height, paddingBlock, marginBlock, opacity: 1 };
 }
-const noRoom: Keyframe = { height: 0, minHeight: 0, paddingBlock: 0, marginBlock: 0, opacity: 0 };
+/** None of it, nor of the gap that the list has beside each element. */
+function noRoom({ parentElement: list }: HTMLElement): Keyframe {
+  const gap = (list && parseFloat(getComputedStyle(list).rowGap)) || 0;
+  return { height: 0, minHeight: 0, paddingBlock: 0, marginBlock: `0px ${-gap}px`, opacity: 0 };
+}
+
+/** How long a place takes to open, in ms. */
+const opens = 460;
 
 /** Opens the place of what is new in a list. */
 export function growIn(el: HTMLElement): void {
   if (isCalm()) return;
-  el.animate([noRoom, roomOf(el)], { duration: 460, easing: easing("--ease-glide") });
+  el.animate([noRoom(el), roomOf(el)], { duration: opens, easing: easing("--ease-glide") });
+}
+
+/**
+ * Lets what stands in a list now come from where it stood before: its place
+ * opens, and a picture of it, which .glides, goes there over all else. It is
+ * itself there again before the picture fades, so nobody sees the change.
+ */
+export function glideIn(el: HTMLElement, from: Box, over: HTMLElement): void {
+  if (isCalm()) return;
+  const to = el.getBoundingClientRect();
+  const picture = pictureOf(el);
+  picture.classList.add("glides");
+  Object.assign(picture.style, { left: `${to.x}px`, top: `${to.y}px`, width: `${to.width}px`, height: `${to.height}px` });
+  over.append(picture);
+  const [none, room] = [noRoom(el), roomOf(el)];
+  el.animate([{ ...none, easing: easing("--ease-glide") }, { ...room, opacity: 0, offset: opens / glides }, { ...room, opacity: 0, offset: 0.999 }, room], { duration: glides });
+  // The easing stands in the keyframe: beside the duration, WebKit leaves out a cubic-bezier of what the graphics card moves.
+  picture.animate([{ transform: `translate(${from.x - to.x}px, ${from.y - to.y}px)`, easing: "cubic-bezier(0.5, 0, 0.1, 1)" }, { transform: "none" }], { duration: glides });
+  const all = glides + clears;
+  const end = () => picture.remove();
+  picture.animate([{ opacity: 0 }, { opacity: 1, offset: 90 / all }, { opacity: 1, offset: (glides + 60) / all }, { opacity: 0 }], { duration: all, fill: "forwards" }).finished.then(end, end);
+}
+/** How long the way to another list takes, in ms, and then the end of the picture that went it. */
+const glides = 620;
+const clears = 220;
+
+/** A picture of an element of a list, which nothing takes for the element. */
+function pictureOf(el: HTMLElement): HTMLElement {
+  const picture = el.cloneNode(true) as HTMLElement;
+  picture.inert = true;
+  for (const name of Object.keys(picture.dataset)) delete picture.dataset[name];
+  return picture;
 }
 
 /** Closes the place of what goes from a list, with a picture of it; it still stands there when this is called. */
 export function shrinkAway(el: HTMLElement): void {
   if (isCalm()) return;
-  const picture = el.cloneNode(true) as HTMLElement;
-  picture.inert = true;
-  for (const name of Object.keys(picture.dataset)) delete picture.dataset[name]; // nothing finds it as the one that went
-  const room = roomOf(el);
+  const picture = pictureOf(el);
+  const [room, none] = [roomOf(el), noRoom(el)];
   el.before(picture);
   const end = () => picture.remove();
-  picture.animate([room, noRoom], { duration: 280, easing: "ease-in-out", fill: "forwards" }).finished.then(end, end);
+  picture.animate([room, none], { duration: 280, easing: "ease-in-out", fill: "forwards" }).finished.then(end, end);
 }
 
 /** Lets a mark spring in. The caller can hold it, which keeps the mark out of sight. */

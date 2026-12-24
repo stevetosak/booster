@@ -1,16 +1,15 @@
-import { ArrowRight, CircleAlert, Combine, Folder, Hourglass, ListChecks, Search, SendHorizontal, SquarePlus, X } from "lucide-react";
+import { CircleAlert, Search } from "lucide-react";
 import { useCallback, useMemo, useRef, type KeyboardEvent, type MouseEvent } from "react";
 import { archiveGroup, chips, doneGroups, inboxGroups, isOpen, rowKey, shelfGroup, stopsOf, type CardGroup } from "./board";
 import { beside, isArrow, type Arrow, type Box } from "./boardNav";
 import { Chips, DoneColumn, InboxColumn, PlainColumn, type BoardOf } from "./BoardParts";
+import { CardGlide } from "./CardGlide";
 import { asksMenu, asksMove, cardKey, groupKey, groupMenu, type CardCommand, type GroupCommand } from "./cardCommands";
 import { CardGlance } from "./CardSheet";
-import { cardsText, mayPlace } from "./cards";
 import { useNow } from "./clock";
 import type { Session } from "./core";
-import { mergeWhy } from "./joined";
 import { takeKey } from "./input";
-import { hasClickModifier, keyOf } from "./keys";
+import { hasClickModifier } from "./keys";
 import { plural } from "./overview";
 import type { Point } from "./popup";
 import { onScreen, type BoardWays } from "./useBoard";
@@ -169,6 +168,7 @@ export function BoardPage({ board, sessions, home, covered, onNew, onProjects, o
   return (
     <section
       className="board-place"
+      data-picking={state.picked.length > 0 || undefined}
       aria-label="The Board"
       ref={root}
       tabIndex={-1}
@@ -219,88 +219,8 @@ export function BoardPage({ board, sessions, home, covered, onNew, onProjects, o
           </div>
         </div>
       </div>
-      {state.picked.length > 0 && <PickBar board={board} />}
+      <CardGlide cards={source.cards} root={root} letGo={drag.letGo} covered={covered} />
       {shown && <CardGlance card={shown} source={source} cards={cards} sessions={sessions} home={home} now={now} beside={() => onScreen(shown.id)} sheet={glance} />}
     </section>
   );
 }
-
-/** What the Operator can do with the picked cards together. */
-function PickBar({ board }: { board: BoardWays }) {
-  const { picked } = board.state;
-  const cards = picked.flatMap((id) => board.find(id) ?? []);
-  const [first] = cards;
-  if (!first) return null;
-  const marked = cards.every((c) => c.mark);
-  const places = cards.every(mayPlace);
-  const why = mergeWhy(cards);
-  /** Where the cards cannot become one the button stays, with the reason for a hand and for a screen reader. */
-  const join = (plan: boolean, title: string) => ({
-    type: "button" as const,
-    title: why || title,
-    "aria-disabled": why ? true : undefined,
-    "aria-describedby": why ? "board-why" : undefined,
-    onClick: () => !why && board.merge(picked, plan),
-  });
-  return (
-    <div className="board-picked" role="toolbar" aria-label="The picked cards">
-      <strong role="status">{cardsText(cards.length)} picked</strong>
-      {marked ? (
-        <button className="btn" type="button" title="Yes to each: they go to the archive, with your words" onClick={() => board.confirm(cards)}>
-          Close them
-        </button>
-      ) : (
-        <>
-          <button className="btn primary" {...join(false, "Every note stays, and an agent gives the card one title and goal")}>
-            <Combine />
-            Merge into one card
-          </button>
-          <button className="btn" {...join(true, "One card; an agent writes the Plan and its steps")}>
-            <ListChecks />
-            Make one Plan
-          </button>
-          {places && (
-            <button className="btn" type="button" title="They stand together in Inbox (T)" onClick={(ev) => board.run("topic", first, pointAbove(ev.currentTarget))}>
-              <Folder />
-              Move to a topic
-            </button>
-          )}
-          {cards.some((c) => c.column === "inbox") && (
-            <button className="btn" type="button" title={`Your yes to them: an agent starts them now (${keyOf("moveRight")})`} onClick={() => board.move(picked, "ready")}>
-              <ArrowRight />
-              Move to Ready
-            </button>
-          )}
-          {places && (
-            <button className="btn" type="button" title="Not for now: they go to the foot of Inbox (L)" onClick={() => board.run("later", first)}>
-              <Hourglass />
-              Defer
-            </button>
-          )}
-          <button className="btn board-short" type="button" aria-label="Send to a session…" title="Send to a session: an agent that runs gets them as one prompt" onClick={() => board.run("send", first)}>
-            <SendHorizontal />
-            <span>Send to a session…</span>
-          </button>
-          <button className="btn board-short" type="button" aria-label="New session with them…" title="New session with them: a new agent gets them as its first prompt" onClick={() => board.run("start", first)}>
-            <SquarePlus />
-            <span>New session with them…</span>
-          </button>
-          {why && (
-            <span className="board-why" id="board-why">
-              {why}
-            </span>
-          )}
-        </>
-      )}
-      <button className="btn" type="button" title="Esc" onClick={() => board.change({ do: "unpick" })}>
-        <X />
-        Clear
-      </button>
-    </div>
-  );
-}
-
-const pointAbove = (el: HTMLElement): Point => {
-  const r = el.getBoundingClientRect();
-  return { x: r.left, y: r.top - 8 };
-};

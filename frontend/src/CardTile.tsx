@@ -67,7 +67,7 @@ export const CardTile = memo(function CardTile(p: Props) {
   const raw = isRaw(card);
   return (
     <div
-      className={["board-card", card.column, raw ? "raw" : "shaped", card.joined?.how === "merge" && "stack", picked && "picked", open && "open", landed && "landed"].filter(Boolean).join(" ")}
+      className={["board-card", card.column, raw ? "raw" : "shaped", card.column === "you" && card.work?.question && "asks", card.joined?.how === "merge" && "stack", picked && "picked", open && "open", landed && "landed"].filter(Boolean).join(" ")}
       data-key={card.id}
       data-card={card.id}
       role="listitem"
@@ -114,15 +114,15 @@ export function Joined({ card }: { card: Card }) {
   );
 }
 
-/** How many steps of its Plan are done, with the meter; nothing while that is not known. */
-export function Progress({ card }: { card: Card }) {
+/** How many steps of its Plan are done, with the meter; nothing while that is not known. In a tile it is only the two numbers. */
+export function Progress({ card, short }: { card: Card; short?: boolean }) {
   const text = progressText(card);
   const plan = card.work?.plan;
   if (!text || !plan) return null;
   return (
-    <p className="board-steps" title={[plan.path, plan.part ?? plan.title].filter(Boolean).join(", ")}>
+    <p className="board-steps" title={[short && text, plan.path, plan.part ?? plan.title].filter(Boolean).join(", ")}>
       <Meter percent={(100 * plan.done) / plan.total} />
-      {text}
+      {short ? `${plan.done} of ${plan.total}` : text}
     </p>
   );
 }
@@ -213,28 +213,28 @@ function ReadyBody({ card, owner, turn, aside }: Props, raw: boolean) {
   );
 }
 
+/** Work that goes on is a line, as in the Agents tree: its agent's state, its name, and what the agent does now. */
 function WorkBody({ card, owner, doing }: Props) {
+  const goes = card.work?.session ? "Go to its session" : "Start a session for it";
   return (
-    <>
-      <p className="board-name">{nameOf(card)}</p>
-      {doing && (
+    <div className="board-top">
+      {doing && <StateMark state={doing.state} bare />}
+      <div className="board-text">
+        <div className="board-top">
+          <p className="board-name">{nameOf(card)}</p>
+          {owner && <Owner card={card} />}
+        </div>
         <p className="board-now" title={card.work?.problem}>
-          <StateMark state={doing.state} bare />
-          <span className="board-line">
-            <DoingText doing={doing} />
-          </span>
+          <span className="board-line">{doing && <DoingText doing={doing} />}</span>
+          {doing?.age && <span className="board-age">{doing.age}</span>}
+          <button className="icon-btn" type="button" tabIndex={-1} data-do="session" title={`${goes} (${keyOf("cardSession")})`}>
+            <SquareTerminal />
+            <span className="visually-hidden">{goes}</span>
+          </button>
         </p>
-      )}
-      <Progress card={card} />
-      <div className="board-foot">
-        {owner && <Owner card={card} />}
-        {doing?.age && <span className="board-age">for {doing.age}</span>}
-        <button className="icon-btn" type="button" tabIndex={-1} data-do="session" title={card.work?.session ? `Go to its session (${keyOf("cardSession")})` : `Start a session for it (${keyOf("cardSession")})`}>
-          <SquareTerminal />
-          <span className="visually-hidden">{card.work?.session ? "Go to its session" : "Start a session"}</span>
-        </button>
+        <Progress card={card} short />
       </div>
-    </>
+    </div>
   );
 }
 
@@ -280,7 +280,7 @@ function ForYouBody({ card, owner, age }: Props) {
       <Progress card={card} />
       <div className="board-acts">
         {question && (
-          <button className="btn sm" type="button" tabIndex={-1} data-do="session" title={`Goes to its session, where the question is open (${keyOf("cardSession")})`}>
+          <button className="btn sm asks" type="button" tabIndex={-1} data-do="session" title={`Goes to its session, where the question is open (${keyOf("cardSession")})`}>
             Answer
           </button>
         )}

@@ -116,8 +116,13 @@
   --color-rule: color-mix(in oklab, var(--color-ink) 13%, transparent);
   --color-rule-strong: color-mix(in oklab, var(--color-ink) 22%, transparent);
 }
-/* A list that drops from it is a popup as everywhere. */
-.open-island .anchored { --color-paper-deep: var(--solid-deep); --color-paper-3: var(--solid-3); --color-paper-4: var(--solid-4); --color-rule: var(--solid-rule); --color-rule-strong: var(--solid-rule-strong); }
+
+/* A small island at the foot of the window: what the page has to say or to offer for a while. */
+.foot-island {
+  display: flex; align-items: center; gap: var(--space-2xs); min-height: 42px; padding: 5px 6px 5px 18px; border-radius: 21px; background: var(--black-island); color: var(--color-ink);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.09), 0 10px 34px rgb(0 0 0 / 0.38); animation: foot-comes 420ms var(--ease-glide);
+}
+@keyframes foot-comes { from { opacity: 0; transform: translateY(14px); } }
 
 /* A desktop window that is narrow keeps every button and drops words. */
 @media (max-width: 68rem) {

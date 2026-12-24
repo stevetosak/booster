@@ -239,7 +239,7 @@ export function kalfaAnswers(idOf) {
     "planner-plan-list": { schema: 1, plans: [], problems: [] },
     ...Object.fromEntries(Object.entries(plansOf).map(([p, plans]) => [`${p}/planner-plan-list`, { schema: 1, plans, problems: [] }])),
     ...Object.fromEntries(Object.entries(deferredOf).map(([p, items]) => [`${p}/defer-list---layer`, { schema: 1, items, problems: [] }])),
-    ...Object.fromEntries(Object.entries(closes).map(([p, close]) => [`${p}/planner-task-show`, { schema: 1, task: { close } }])),
+    ...Object.fromEntries(Object.entries(closes).map(([task, close]) => [`planner-task-show-${task}`, { schema: 1, task: { close } }])),
     "planner-task-list": { schema: 1, tasks: [] },
     ...Object.fromEntries(projects.map((p) => [`${p}/planner-task-list`, { schema: 1, tasks: tasksOf(p) }])),
     "setup-modules": { schema: 1, modules: ["planner", "agents", "notes"].map((name) => ({ name, on: ["personal"], default: true })), unknown: [] },

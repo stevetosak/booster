@@ -12,6 +12,10 @@
   background: var(--glass-well); box-shadow: 0 1px 0 rgb(255 255 255 / 0.13), 0 0 0 0.5px rgb(0 0 0 / 0.35);
 }
 .window:not(:has(> .glass-side.right)) > .well { margin-right: var(--gap-well); }
+/* Under a page of a light theme the well is a light sheet, and the bottom panel keeps the smoked glass for its terminals. */
+:root[data-ground="light"] .well:has(> .page) { background: none; box-shadow: 0 1px 0 rgb(255 255 255 / 0.6), 0 0 0 0.5px rgb(16 24 36 / 0.16); }
+:root[data-ground="light"] .well > .page { background: rgb(255 255 255 / 0.42); }
+:root[data-ground="light"] .page ~ .bottom { background: var(--glass-well); }
 
 /* What stays while a list scrolls under it is solid. The page has no picture of what lies behind the window, so a blur in it cannot hide the rows. */
 .past-list h3, .board-group.open > .board-row { background: var(--color-over); }
@@ -62,7 +66,7 @@
 .rings .days circle.use { stroke: color-mix(in oklab, var(--color-ink) 58%, transparent); }
 
 /* The bottom panel lies in the well, under the main area. */
-.main-area { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
+.main-area { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; position: relative; color: var(--color-ink); }
 .slot-box.bottom { flex: none; }
 
 /* A view: the shared header with its title, its own buttons, Move and Fold; then its body. */

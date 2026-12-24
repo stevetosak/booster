@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import { keepFocus, takeKey } from "./input";
 import { isKey } from "./keys";
 import { parts, type Marks } from "./match";
+import { putOnGlass, seenWith, useGlass } from "./useGlass";
 
 interface OverlayProps {
   label: string;
@@ -104,20 +105,22 @@ interface AnchoredProps {
 }
 
 /**
- * A box that drops from a point, as a menu: nothing dims the window under it.
+ * A box that drops from a point, as a menu: a small sheet of the window's glass,
+ * and nothing dims the window under it.
  * Esc or a click beside it dismisses it, and its field, else the box, has the
  * keys. It moves in so that all of it stays in the window.
  */
 export function Anchored({ label, at, role = "dialog", className, selectable, onDismiss, onKeyDown, children }: AnchoredProps) {
   const box = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState(at);
+  const picture = useGlass(label);
   // A new point moves it; the same point in a new object does not.
   const { x, y } = at;
   useLayoutEffect(() => {
     const b = box.current;
     if (!b) return;
-    setPlace(menuPlace({ x, y }, { width: b.offsetWidth, height: b.offsetHeight }, { width: window.innerWidth, height: window.innerHeight }));
-  }, [x, y]);
+    const place = menuPlace({ x, y }, { width: b.offsetWidth, height: b.offsetHeight }, { width: window.innerWidth, height: window.innerHeight });
+    putOnGlass(b, { left: place.x, top: place.y }, picture);
+  }, [x, y, picture]);
   useEffect(() => {
     (box.current?.querySelector<HTMLElement>("[autofocus], input") ?? box.current)?.focus();
   }, []);
@@ -135,11 +138,11 @@ export function Anchored({ label, at, role = "dialog", className, selectable, on
     >
       <div
         ref={box}
-        className={`anchored ${className}`}
+        className={`anchored of-glass on-glass ${className}`}
         role={role}
         aria-label={label}
         tabIndex={-1}
-        style={{ left: place.x, top: place.y }}
+        style={seenWith(picture)}
         onMouseDown={(ev) => {
           ev.stopPropagation();
           // A field keeps its own clicks; elsewhere the keys stay where they are.

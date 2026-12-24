@@ -204,27 +204,19 @@ func TestACardOfGlassIsReadableOverAnyDesktop(t *testing.T) {
 	s, _ := open(t)
 	for _, th := range s.State().Themes {
 		role := func(name string) paint { return read(t, th.Glass[name], 0) }
-		white := func(alpha float64, ground [3]float64) [3]float64 {
-			return paint{rgb: [3]float64{1, 1, 1}, alpha: alpha}.over(ground)
-		}
 		clear := clearGlass[th.Ground]
 		least := map[string]float64{}
-		note := func(what string, word paint, behind [3]float64) {
-			if v, seen := least[what]; !seen || contrast(word.over(behind), behind) < v {
-				least[what] = contrast(word.over(behind), behind)
-			}
-		}
 		for _, share := range shares {
 			for _, turn := range turns(th) {
 				for _, ground := range grounds(t, th, turn, share.through, (*glass.Tone).UnderCard) {
-					above, below := white(clear.above, ground), white(clear.below, ground)
-					note("the task", role("ink"), above)
-					note("the words at rest", role("ink-2"), below)
-					note("the age", role("muted"), below)
+					above, below := white(clear.above).over(ground), white(clear.below).over(ground)
+					noteLeast(least, "the task", role("ink"), above)
+					noteLeast(least, "the words at rest", role("ink-2"), below)
+					noteLeast(least, "the age", role("muted"), below)
 					for _, state := range []string{"waiting", "working", "ok"} {
 						colour := role(state).rgb
 						words := paint{rgb: paint{rgb: colour, alpha: cardWord}.over(role("ink").rgb), alpha: 1}
-						note("the words on "+state, words, paint{rgb: colour, alpha: cardLight}.over(below))
+						noteLeast(least, "the words on "+state, words, paint{rgb: colour, alpha: cardLight}.over(below))
 					}
 				}
 			}
@@ -232,6 +224,115 @@ func TestACardOfGlassIsReadableOverAnyDesktop(t *testing.T) {
 		for what, got := range least {
 			if got < 4 {
 				t.Errorf("%s: %s on a card have %.2f:1, want 4:1", th.ID, what, got)
+			}
+		}
+	}
+}
+
+// The clear glass of a sheet that is read for longer: the open card of the Board
+// and what drops from a button (--clear-sheet in glass.css).
+var sheetGlass = map[string]struct{ above, below float64 }{"dark": {0.13, 0.08}, "light": {0.5, 0.5}}
+
+func TestASheetOfGlassIsReadableOverAnyDesktop(t *testing.T) {
+	s, _ := open(t)
+	for _, th := range s.State().Themes {
+		clear := sheetGlass[th.Ground]
+		least := map[string]float64{}
+		for _, share := range shares {
+			for _, turn := range turns(th) {
+				for _, ground := range grounds(t, th, turn, share.through, (*glass.Tone).UnderCard) {
+					above, below := white(clear.above).over(ground), white(clear.below).over(ground)
+					chosen := read(t, th.Glass["on"], 0).over(below)
+					for _, role := range glassWords {
+						word := read(t, th.Glass[role], 0)
+						noteLeast(least, role, word, above)
+						noteLeast(least, role, word, below)
+						if role != "faint" { // on a chosen row the page writes hints in muted
+							noteLeast(least, role+" chosen", word, chosen)
+						}
+					}
+				}
+			}
+		}
+		for what, got := range least {
+			if got < 4 {
+				t.Errorf("%s: %s on a sheet of glass has %.2f:1, want 4:1", th.ID, what, got)
+			}
+		}
+	}
+}
+
+// white is the light that a plate or a clear glass adds.
+func white(alpha float64) paint { return paint{rgb: [3]float64{1, 1, 1}, alpha: alpha} }
+
+// noteLeast keeps the least contrast of a word in each place that it stands in.
+func noteLeast(least map[string]float64, what string, word paint, behind [3]float64) {
+	if got := contrast(word.over(behind), behind); least[what] == 0 || got < least[what] {
+		least[what] = got
+	}
+}
+
+// In a light theme a page of the well is a light sheet, whose words are those of
+// the glass below it (.page in frame.css and tokens.css): the page, the plates on
+// it, and a row under the pointer and the chosen one.
+func TestALightPageIsReadableOverAnyDesktop(t *testing.T) {
+	s, _ := open(t)
+	for _, th := range s.State().Themes {
+		if th.Ground != "light" {
+			continue
+		}
+		shade := func(alpha float64) paint {
+			return paint{rgb: [3]float64{16. / 255, 24. / 255, 36. / 255}, alpha: alpha}
+		}
+		plates := map[string]paint{"": white(0), " on a card": white(0.72), " on a lit card": white(0.95), " under the pointer": shade(0.06), " chosen": shade(0.1)}
+		for _, share := range shares {
+			least := map[string]float64{}
+			for _, ground := range grounds(t, th, 0, share.through) {
+				page := white(0.42).over(ground)
+				for plate, light := range plates {
+					for _, role := range glassWords {
+						noteLeast(least, role+plate, read(t, th.Glass[role], 0), light.over(page))
+					}
+				}
+			}
+			for what, got := range least {
+				want := share.word
+				if strings.HasSuffix(what, "pointer") || strings.HasSuffix(what, "chosen") {
+					want = share.lit
+				}
+				if got < want {
+					t.Errorf("%s, %v through: %s on a page has %.2f:1, want %.1f:1", th.ID, share.through, what, got, want)
+				}
+			}
+		}
+	}
+}
+
+// A card of the Board that asks is amber as a whole (--plate-asks in tokens.css),
+// and all its words have one of two inks.
+func TestAPlateThatAsksIsReadable(t *testing.T) {
+	s, _ := open(t)
+	for _, th := range s.State().Themes {
+		for _, share := range shares[:3] {
+			least := map[string]float64{}
+			for _, ground := range grounds(t, th, 0, share.through) {
+				colours, page := th.Colors, well(t, th, share.through).over(ground)
+				amber := read(t, colours["waiting"], 0).rgb
+				plates := []paint{{amber, 0.27}, {amber, 0.17}}
+				if th.Ground == "light" {
+					colours, page = th.Glass, white(0.42).over(ground)
+					plates = []paint{{[3]float64{1, 226. / 255, 168. / 255}, 0.95}, {[3]float64{1, 214. / 255, 140. / 255}, 0.82}}
+				}
+				for _, plate := range plates {
+					for _, role := range []string{"ink", "ink-2"} {
+						noteLeast(least, role, read(t, colours[role], 0), plate.over(page))
+					}
+				}
+			}
+			for role, got := range least {
+				if got < 4.5 {
+					t.Errorf("%s, %v through: %s on what asks has %.2f:1, want 4.5:1", th.ID, share.through, role, got)
+				}
 			}
 		}
 	}

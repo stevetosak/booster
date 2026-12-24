@@ -39,7 +39,7 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 1.75; flex: none; }
 .state.background { background: none; box-shadow: inset 0 0 0 1.75px var(--color-working); } /* a ring in the colour of work, and still: it can run for days */
 .state.waiting { background: var(--color-waiting); box-shadow: 0 0 0 3.5px color-mix(in oklab, var(--color-waiting) 26%, transparent); }
 /* Amber that is bright enough to mean waiting is too pale for a light glass, so its mark has a dark ring there. */
-:root[data-ground="light"] .on-glass .state.waiting { box-shadow: 0 0 0 1.5px var(--color-waiting-text), 0 0 0 4px color-mix(in oklab, var(--color-waiting) 40%, transparent); }
+:root[data-ground="light"] :is(.on-glass, .page) .state.waiting { box-shadow: 0 0 0 1.5px var(--color-waiting-text), 0 0 0 4px color-mix(in oklab, var(--color-waiting) 40%, transparent); }
 .state.idle, .state.starting { background: none; box-shadow: inset 0 0 0 1.5px var(--color-idle); }
 .state.none { background: none; }
 .state.off { background: none; box-shadow: inset 0 0 0 1.5px var(--color-rule-strong); }
@@ -61,20 +61,31 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 1.75; flex: none; }
 /* In a line of text it stands before the name. */
 :is(h3, .where, .about) > .pmark { margin-right: var(--space-2xs); }
 
+/* A button is a round plate in the light of what it does: quiet, the one way on, the way to a question, or what cannot be taken back. */
 .btn {
-  display: inline-flex; align-items: center; gap: var(--space-xs); height: 32px; padding-inline: var(--space-sm);
-  border-radius: var(--radius-ctl); box-shadow: inset 0 0 0 1px var(--color-rule-strong); color: var(--color-ink); white-space: nowrap;
-  transition: background-color var(--dur-micro) var(--ease-out);
+  --tone: var(--color-ink);
+  display: inline-flex; align-items: center; gap: 7px; height: 32px; padding-inline: 14px; border-radius: var(--radius-pill);
+  background: color-mix(in oklab, var(--tone) 11%, transparent); color: var(--color-ink); font-weight: 550; white-space: nowrap; transition: background-color var(--dur-micro) var(--ease-out);
 }
-.btn:hover { background: var(--color-paper-3); }
-.btn:active { background: var(--color-paper-4); }
-.btn.primary { background: var(--color-accent); color: var(--color-accent-ink); box-shadow: none; font-weight: 600; }
-.btn.primary:hover { background: var(--color-focus); }
-.btn.primary:active { background: var(--color-accent); transform: translateY(1px); }
-.btn.danger { color: var(--color-stop); box-shadow: inset 0 0 0 1px var(--color-stop); }
-.btn.sm { height: 26px; padding-inline: var(--space-xs); gap: var(--space-2xs); font-size: var(--text-xs); }
-.btn.sm:not(.primary, .danger) { color: var(--color-ink-2); }
+.btn:hover { background: color-mix(in oklab, var(--tone) 17%, transparent); }
+.btn:active { background: color-mix(in oklab, var(--tone) 22%, transparent); }
+.btn.primary, .btn.asks { background: var(--tone); font-weight: 640; }
+.btn.primary { --tone: var(--color-accent); color: var(--color-accent-ink); }
+.btn.asks { --tone: var(--color-waiting); color: var(--color-waiting-ink); }
+.btn:is(.primary, .asks):hover { background: color-mix(in oklab, var(--tone) 90%, var(--color-ink)); }
+.btn:is(.primary, .asks):active { background: var(--tone); transform: translateY(1px); }
+.btn.danger { --tone: var(--color-stop); color: var(--color-stop); }
+.btn.sm { height: 26px; padding-inline: 11px; gap: 5px; font-size: var(--text-xs); }
 .btn.sm svg { width: 13px; height: 13px; }
+/* A field that narrows the page it stands on. */
+.filter { display: flex; align-items: center; gap: var(--space-xs); width: min(100%, 320px); height: 32px; padding-inline: 12px; border-radius: var(--radius-pill); background: color-mix(in oklab, var(--color-ink) 7%, transparent); transition: background-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out); }
+.filter:hover { background: color-mix(in oklab, var(--color-ink) 10%, transparent); }
+:root[data-ground="light"] :is(.on-glass, .page) .filter { background: rgb(255 255 255 / 0.6); }
+.filter:focus-within { box-shadow: inset 0 0 0 1px var(--color-accent); }
+.filter input { flex: 1; min-width: 0; border: 0; background: none; color: var(--color-ink); font-size: var(--text-sm); }
+.filter input::placeholder { color: var(--color-faint); }
+.filter input:focus-visible { outline: none; }
+.filter svg { width: 15px; height: 15px; color: var(--color-muted); }
 .icon-btn { display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--radius-ctl); color: var(--color-muted); transition: background-color var(--dur-micro) var(--ease-out); }
 .icon-btn:hover { background: var(--color-paper-3); color: var(--color-ink); }
 .icon-btn:active { background: var(--color-paper-4); }
@@ -90,5 +101,5 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 1.75; flex: none; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
-  .btn.primary:active { transform: none; }
+  .btn:is(.primary, .asks):active { transform: none; }
 }

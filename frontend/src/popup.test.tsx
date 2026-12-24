@@ -24,7 +24,6 @@ test("a menu names its commands, their keys and the groups", () => {
     />,
   );
   expect(html).toContain('role="menu" aria-label="The tab"');
-  expect(html).toContain("left:10px;top:20px");
   expect(html).toContain('role="menuitem" tabindex="-1"><span>Rename</span><kbd>Ctrl+Shift+R</kbd>');
   expect(html).toContain('aria-disabled="true" class="rule"><span>Close others</span>');
 });

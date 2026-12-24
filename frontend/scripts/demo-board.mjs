@@ -143,12 +143,15 @@ export const closedTasksOf = (project) =>
     };
   });
 
-/** How the Task was closed whose result waits for the Operator, by its Project. */
+const close = (done, pullRequest) => [
+  { name: "Done", text: done },
+  { name: "Done when", text: `holds — PR #${pullRequest} is merged, its checks passed` },
+];
+
+/** How each Task was closed whose result waits for the Operator, by its id. */
 export const closes = {
-  harbor: [
-    { name: "Done", text: "Each berth shows up to three photos, and the office adds one from a phone. Eleven berths have no photo of their power post yet." },
-    { name: "Done when", text: "holds — PR #61 is merged, its checks passed" },
-  ],
+  "feat-berth-photos": close("Each berth shows up to three photos, and the office adds one from a phone. Eleven berths have no photo of their power post yet.", 61),
+  "fix-phone-calendar": close("Under 480 px a month is a list of weeks, and a tap opens the day. A week with no guest folds to one line.", 58),
 };
 
 /** The Plan that an open Task works on, by the Task's name. */
