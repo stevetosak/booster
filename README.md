@@ -79,7 +79,7 @@ data folder its updater would point `~/.local/bin/claude` into that folder, and
 
 ```sh
 bin/booster                         # the window; -session <id> shows that session
-bin/booster core                    # the core in the foreground; -nudge nudges the kalfa Agents that have not taken a request (on in the main instance); -sort-after sets the wait before a sort of Inbox (5m in the main instance, 0 for never in any other); -kalfa-places keeps the cards in the folders that kalfa names (on in the main instance; see The files of the cards); -name-sessions names the main sessions by the Operator's prompts (on in the main instance, since each run takes a little of the Claude plan)
+bin/booster core                    # the core in the foreground; -nudge nudges the kalfa Agents that have not taken a request (on in the main instance); -sort-after sets the wait before a sort of Inbox (5m in the main instance, 0 for never in any other); -kalfa-places keeps the cards in the folders that kalfa names (on in the main instance; see The files of the cards); -name-sessions names the main sessions by the Operator's prompts, and -brief-sessions says what each session is about (both on in the main instance, since each run takes a little of the Claude plan)
 bin/booster list                    # the core's sessions
 bin/booster new -kind claude -dir ~/code/booster
 bin/booster new -kind claude -dir <store> -agent kalfa -role main -prompt 'text'   # a session of a kalfa Agent (KALFA_AGENT, KALFA_AGENT_ROLE: main, orchestrator, request or worker), with its first prompt
@@ -169,10 +169,8 @@ Esc the old one, and an empty one gives it back to booster), and a right click o
 when the agent works or waits, or a prompt waits in it) and New session in the
 same checkout. "asks" at a row's end is an agent that waits for you, and "prompt
 waits" says that a prompt is held back by text the Operator has not sent there, or
-by an open menu. A card beside a row
-says the rest, on hover and on focus: who started the session, its checkout, its
-Task and last Section, what it does now, its changes, its model, effort and
-context, and its subagents. pi reports only its state and the files it writes.
+by an open menu. A card beside a row says, on hover and on focus, what the work of
+the session is for and where it stands ([below](#what-a-session-is-about)).
 Ctrl+Shift+1 gives the tree the keys (Up, Down, Home and End move, Left and
 Right fold and open a group, Right again goes to the buttons at its end, Enter opens,
 Delete takes a finished row away, P shows or hides the recent
@@ -1029,8 +1027,28 @@ tokens and without the name.
 
 The name is the same after a restart of the core. `booster list` shows it, and
 `booster list -json` has it as `workName`, beside the Operator's `name` and the
-program's `title`. The card beside a row in the Agents tree still has the title
-that the conversation began with.
+program's `title`.
+
+### What a session is about
+
+The card on a session, in the Agents tree and on the map, has two sentences: what
+its work is for, and where that stands, in the colour of its state and with how
+long it has been so. Claude Code's `haiku` writes them, in a run with no tool, when
+a turn ends, when the agent asks something, and once in the first turn, a minute
+after it began. When the card opens on words that are older than the agent's state,
+or older than two minutes while it works, new ones come while you look, in some 3
+seconds.
+
+A run gets what kalfa says of the work, the end of the conversation and the present
+sentence on the task, which stays the same while it fits. It takes some 3,000 tokens
+of the Claude subscription, and none starts while the 5-hour or the 7-day limit of
+the account stands at 95 % or more. "Say what each session is about" in Settings
+turns it off (`sessions.briefs`). The card then has the first sentence of the Task's
+goal, or the session's name, and what the agent does at the moment. An instance other
+than the main one writes the sentences only with `booster core -brief-sessions`. The
+core's log has a line for each run, with its time and tokens and without the
+sentences. `booster list -json` has them as `brief`, and a finished and a past session
+keep the last ones.
 
 ### Prompts that wait
 
@@ -1243,6 +1261,7 @@ no Agent, `GET /api/past/<id>` one of them with how its Task was closed, and `GE
 | `internal/keeper` | Starts the main session of a kalfa Agent that the Operator opens, and starts a new one when it ended by itself with no conversation to go on with |
 | `internal/agentstate` | An agent's state, from its reports, its title or program status, and the Operator's Esc; the question in its last text, and what the Operator is shown; its activity (turns begun, the last thing it did) |
 | `internal/agentwork` | What an agent's work shows beside its state: its model and context, its subagents, the files it wrote, and the account's limits |
+| `internal/brief` | What the work of a session is for and where it stands, in two sentences that a small model writes |
 | `internal/transcript` | What the agents said and were told, read and searched in the transcripts that Claude Code and pi keep; which one is that of an old session |
 | `internal/agents` | What makes the agents report: Claude Code's hooks and the tap in front of its status line, pi's extension |
 | `internal/priority` | The lower priority of what booster starts for an agent |
