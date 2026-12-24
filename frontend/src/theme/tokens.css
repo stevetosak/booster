@@ -154,8 +154,9 @@
 }
 
 /* On the glass the roles have the glass' values, so a view looks right at a side and in the well alike. In a light theme a page of the
-   well has them too: it is a light sheet on that glass, while the terminal, the code and the island are dark in every theme. */
-.on-glass, :root[data-ground="light"] .page {
+   well has them too: it is a light sheet on that glass, while the terminal, the code and the island are dark in every theme, the island
+   with all that drops from a button in it. */
+.on-glass:where(:not(:root[data-ground="light"] .open-island *)), :root[data-ground="light"] .page {
   --color-paper-deep: var(--glass-sink);
   --color-paper: var(--glass-card);
   --color-paper-2: var(--glass-card);
@@ -181,7 +182,7 @@
   --color-git-untracked: var(--glass-git-untracked);
   --color-focus: var(--glass-accent);
 }
-:root[data-ground="light"] :is(.on-glass, .page) { color-scheme: light; }
+:root[data-ground="light"] :is(.on-glass, .page):where(:not(.open-island *)) { color-scheme: light; }
 
 /* What follows from a role stands on each ground, or it would keep the well's. */
 :root, .on-glass, .page {

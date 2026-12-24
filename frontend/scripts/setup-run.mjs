@@ -21,16 +21,17 @@ await run(async () => {
   isTrue("the setup page opens by itself on an empty home, with kalfa's two steps", await evaluate(`!!document.querySelector('${step("agents")}') && !!document.querySelector('${step("modules")}')`));
 
   await click("Import from a folder");
-  await until("the field", `!!document.querySelector(".import-projects input")`);
-  await evaluate(`document.querySelector(".import-projects input").select()`);
+  await until("the field", `!!document.querySelector(".import-face input")`);
+  await evaluate(`document.querySelector(".import-face input").select()`);
   await send("Input.insertText", { text: "~/code/" });
-  await click("harbour", { within: ".import-projects" });
-  await click("pier", { within: ".import-projects" });
+  await click("harbour", { within: ".import-face" });
   await click("Make harbour an Agent too");
-  await until("the tick", `document.querySelector('[aria-label="Make harbour an Agent too"]').ariaChecked === "true" && document.querySelector('[aria-label="Make pier an Agent too"]').ariaChecked === "false"`);
+  await until("harbour as an Agent too", `document.querySelector('[aria-label="Make harbour an Agent too"]').ariaChecked === "true"`);
+  await click("pier", { within: ".import-face" });
+  await until("both ticked, and pier with no Agent", `document.querySelectorAll('.import-face [role=checkbox][aria-checked="true"]').length === 2 && document.querySelector('[aria-label="Make pier an Agent too"]').ariaChecked === "false"`);
   await shot("1-import");
   await click("Add 2 Projects");
-  await until("the result", says("1 Agent made: harbour.", ".import-says"), 20_000);
+  await until("the result", says("1 Agent made: harbour.", ".import-face [role=status]"), 20_000);
   await click("Done");
   isTrue("two repositories are Projects, and only the ticked one has an Agent", JSON.stringify(agentsNow()) === JSON.stringify(["harbour git.example/fleet/harbour"]));
   await until("the step Agents is done", `document.querySelector('${step("agents")}').classList.contains("done")`);
@@ -78,16 +79,16 @@ await run(async () => {
   await until("pier among the Projects with no Agent", says("Projects with no Agent", ".atree"));
   await shot("6-tree-before");
   await click("Make pier an Agent", { within: ".atree" });
-  await until("the plan", says("kalfa writes pier for git.example/fleet/pier", ".agent-dialog"));
+  await until("the plan", says("kalfa writes pier for git.example/fleet/pier", ".becomes-face"));
   await shot("7-make-agent");
   for (const [name, answer] of [["harbour", "Another Agent has the name harbour"], ["Not Good", "A name starts with a letter"], ["pier", "kalfa writes pier for"]]) {
-    await evaluate(`document.querySelector(".agent-dialog input").select()`);
+    await evaluate(`document.querySelector(".becomes-face input").select()`);
     await send("Input.insertText", { text: name });
-    await until(`the answer to the name ${name}`, `${says(answer, ".agent-dialog")} && document.querySelector(".agent-dialog .primary").disabled === ${name !== "pier"}`);
+    await until(`the answer to the name ${name}`, `${says(answer, ".becomes-face")} && document.querySelector(".becomes-face .act.first").disabled === ${name !== "pier"}`);
   }
   isTrue("a name that is taken or malformed gets its reason and no yes", agentsNow().length === 1);
   const before = Date.now();
-  await click("Make it an Agent (Enter)");
+  await click("Make it an Agent", { within: ".becomes-face" });
   await until("both Agents", `!!document.querySelector('[aria-label="The Agent harbour"]') && !!document.querySelector('[aria-label="The Agent pier"]')`, 5_000);
   isTrue(`the tree has both Agents with no restart, ${Date.now() - before} ms after the yes`, true);
   isTrue("the repository that nobody ticked has no Agent and is no Project", JSON.stringify(agentsNow()) === JSON.stringify(["harbour git.example/fleet/harbour", "pier git.example/fleet/pier"]));
@@ -100,10 +101,10 @@ await run(async () => {
 
   await click("pi pier", { within: '[aria-label="The Agent pier"]', button: "right" });
   await click("Remove the Agent pier", { within: "[role=menu]" });
-  await until("what the removal does", says("Remove the Agent pier?", ".agent-dialog"));
-  await until("its plan", `!document.querySelector(".agent-dialog .danger").disabled`);
+  await until("what the removal does", says("Take it off the list of your Agents?", ".open-island"));
+  await until("its plan", `!document.querySelector(".open-island .act.first").disabled`);
   await shot("9-remove");
-  await click("Remove it (Enter)");
+  await click("Remove it", { within: ".open-island" });
   await until("pier with no Agent again", `!!document.querySelector('[aria-label="The Project pier, which has no Agent"]')`, 5_000);
   isTrue("an Agent goes away again, from its own menu", JSON.stringify(agentsNow()) === JSON.stringify(["harbour git.example/fleet/harbour"]));
 
@@ -121,9 +122,9 @@ await run(async () => {
     unlinkSync(at("bin/kalfa"));
     renameSync(at("bin/kalfa.next"), at("bin/kalfa"));
     await click("Make pier an Agent", { within: ".atree" });
-    await until("the words for an older kalfa", says("kalfa needs an update", ".agent-dialog"), 20_000);
+    await until("the words for an older kalfa", says("kalfa needs an update", ".open-island"), 20_000);
     await shot("10-older-kalfa");
-    await click("Set up booster (Enter)");
+    await click("Set up booster", { within: ".open-island" });
     await until("the setup page's words", says("kalfa needs an update", step("modules")), 20_000);
     const tree = await (await fetch(`${base}/api/agents?refresh=1`)).json();
     isTrue(`with an older kalfa the tree is as before, and its agents Module that is off is no fault`, tree.agents.map((a) => a.name).join() === "harbour" && tree.errors.length === 0);

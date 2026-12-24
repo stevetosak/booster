@@ -1,20 +1,35 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
 import { keepFocus } from "./input";
 import { openShape, pillShape, type Shape } from "./islandPlace";
 import { fadeOut } from "./motion";
 
 /** What the island opens for. Each has a light and a form of its own (styles/faces.css), so that it is known before a word of it is read. */
-export type IslandAction = "search" | "note" | "session" | "question" | "done" | "end" | "project" | "send" | "share" | "restart" | "recent" | "find";
+export type IslandAction = "search" | "note" | "session" | "question" | "done" | "end" | "project" | "send" | "share" | "restart" | "recent" | "find" | "add" | "agent";
 
-const IslandLight = createContext<(colour: string | null) => void>(() => {});
+/** What a face can ask of the island that it is in. */
+interface Asks {
+  light(colour: string | null): void;
+  hold(holds: boolean): void;
+}
+
+const IslandAsks = createContext<Asks>({ light() {}, hold() {} });
 
 /** Gives the open island the light of what is chosen in it, where that says the colour and not the action; none is a plain light. */
 export function useIslandLight(colour: string | null): void {
-  const setLight = useContext(IslandLight);
+  const { light } = useContext(IslandAsks);
   useLayoutEffect(() => {
-    setLight(colour);
-    return () => setLight(null);
-  }, [setLight, colour]);
+    light(colour);
+    return () => light(null);
+  }, [light, colour]);
+}
+
+/** Keeps the island open while what it does still runs: a click beside it dismisses nothing then. */
+export function useIslandHold(holds: boolean): void {
+  const { hold } = useContext(IslandAsks);
+  useLayoutEffect(() => {
+    hold(holds);
+    return () => hold(false);
+  }, [hold, holds]);
 }
 
 /** What is open in the island. */
@@ -87,7 +102,8 @@ export function OpenIsland({ pill, lights, open }: Props) {
 
   useLeaving(shape, key, open?.leaves);
 
-  const setLight = useCallback((colour: string | null) => layer.current?.style.setProperty("--light", colour), []);
+  const held = useRef(false);
+  const asks = useMemo<Asks>(() => ({ light: (colour) => layer.current?.style.setProperty("--light", colour), hold: (holds) => void (held.current = holds) }), []);
   /** What closes keeps its light on the shape until that is the pill again. */
   const light = useRef<IslandAction>();
   if (open) light.current = open.action;
@@ -98,7 +114,7 @@ export function OpenIsland({ pill, lights, open }: Props) {
         className={open?.modal ? "scrim on" : "scrim"}
         onMouseDown={(ev) => {
           keepFocus(ev);
-          open?.modal?.onDismiss();
+          if (!held.current) open?.modal?.onDismiss();
         }}
       />
       <svg ref={lights} className="lights" aria-hidden="true" />
@@ -106,7 +122,7 @@ export function OpenIsland({ pill, lights, open }: Props) {
         <div className="inside">
           {open && (
             <Face key={open.key} action={open.action} box={face} gone={gone}>
-              <IslandLight.Provider value={setLight}>{open.face}</IslandLight.Provider>
+              <IslandAsks.Provider value={asks}>{open.face}</IslandAsks.Provider>
             </Face>
           )}
           <div ref={gone} className="gone" aria-hidden="true" />

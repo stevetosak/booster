@@ -1,6 +1,6 @@
 /**
  * Find in files: the search the window keeps, where a hit opens, and what
- * the popup says of the hits. No DOM, no React.
+ * its foot says of the hits. No DOM, no React.
  */
 
 import type { Spot } from "./codeRoom";

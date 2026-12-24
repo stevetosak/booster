@@ -2,11 +2,11 @@ import { Bot, Folder, Pi, type LucideIcon } from "lucide-react";
 import type { StartPlaces } from "./crew";
 import { useRef, useState, type KeyboardEvent } from "react";
 import type { AgentKind, Core, Session } from "./core";
-import { FolderLine, useFolders } from "./FolderField";
-import { firstText, parentOf, startDir } from "./folders";
+import { FolderRows, useFolders } from "./FolderField";
+import { firstText, startDir } from "./folders";
 import { keepFocus, takeKey } from "./input";
 import { keyOf } from "./keys";
-import { kindNames, shortDir } from "./model";
+import { kindNames } from "./model";
 import { theCards } from "./cards";
 import { KeyBox, moved, useSelectedInView } from "./popup";
 import { StartBranches } from "./StartBranches";
@@ -130,16 +130,7 @@ export function NewSession({ core, from, sessions, preferred, home, cards = 0, f
             <input value={folders.text} spellCheck={false} autoComplete="off" placeholder="A folder, as ~/Projects/app" onChange={(ev) => folders.type(ev.target.value)} />
           </label>
           <div className="results" ref={list} onMouseDown={keepFocus}>
-            {folders.error && <p className="nothing error">The folders cannot be read: {folders.error}</p>}
-            {folders.found.length > 0 && <h3>In {shortDir(parentOf(folders.typed, home), home)}</h3>}
-            {folders.found.map((r, i) => (
-              <FolderLine key={r.dir} row={r} selected={i === folders.at} now={now} onSelect={() => folders.select(i)} onChoose={() => start(kind)} onAdd={() => folders.add(r)} />
-            ))}
-            {folders.used.length > 0 && <h3>Used before</h3>}
-            {folders.used.map((r, i) => {
-              const n = folders.found.length + i;
-              return <FolderLine key={r.dir} row={r} selected={n === folders.at} now={now} onSelect={() => folders.select(n)} onChoose={() => start(kind)} onAdd={() => folders.add(r)} />;
-            })}
+            <FolderRows folders={folders} home={home} now={now} onChoose={() => start(kind)} canAdd />
             {!folders.text.trim().match(/^[~/]/) && <p className="nothing">A folder starts with / or ~.</p>}
           </div>
           <footer>

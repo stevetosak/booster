@@ -24,7 +24,7 @@ interface Props {
  * line per usage, and the code of the selected one below them. Enter opens the
  * file at the usage.
  */
-export function UsagesPopup({ usages, core, room, project, where, onOpen, onDismiss }: Props) {
+export function UsagesDialog({ usages, core, room, project, where, onOpen, onDismiss }: Props) {
   const [at, setAt] = useState(0);
   const hits = usages.hits ?? [];
   const sel = Math.min(at, hits.length - 1);

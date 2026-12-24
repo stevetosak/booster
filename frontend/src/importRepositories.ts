@@ -3,16 +3,19 @@ import type { AgentChange, ImportPlan, ImportReport, Importable } from "./core";
 import { refusalText } from "./kalfa";
 import { plural } from "./overview";
 
-export type ImportRow = { kind: "repository"; repository: Importable } | { kind: "agent"; repository: Importable } | { kind: "folder"; folder: FolderRow };
+/** What can be chosen in the folder on the screen: a repository that is no Project yet, or a folder to go into. */
+export type ImportRow = { kind: "repository"; repository: Importable } | { kind: "folder"; folder: FolderRow };
 
 export const canTick = (r: Importable): boolean => !r.project && !r.refused;
 
-export function importRows(plan: ImportPlan | undefined, found: readonly FolderRow[], asks: readonly string[] = []): ImportRow[] {
-  return [
-    ...(plan?.repositories ?? []).flatMap((repository): ImportRow[] => [{ kind: "repository", repository }, ...(asks.includes(repository.dir) ? [{ kind: "agent" as const, repository }] : [])]),
-    ...found.filter((f) => !f.repo).map((folder): ImportRow => ({ kind: "folder", folder })),
-  ];
-}
+/** Those that were added while the island is open keep their places. */
+export const importRows = (plan: ImportPlan | undefined, found: readonly FolderRow[], added: readonly string[]): ImportRow[] => [
+  ...(plan?.repositories ?? []).filter((r) => !r.project || added.includes(r.project)).map((repository): ImportRow => ({ kind: "repository", repository })),
+  ...found.filter((f) => !f.repo).map((folder): ImportRow => ({ kind: "folder", folder })),
+];
+
+/** The Projects whose repositories lay in the folder before. */
+export const hereAlready = (plan: ImportPlan | undefined, added: readonly string[]): string[] => (plan?.repositories ?? []).flatMap((r) => (r.project && !added.includes(r.project) ? r.project : []));
 
 export function toggled(ticked: readonly string[], id: string): string[] {
   return ticked.includes(id) ? ticked.filter((x) => x !== id) : [...ticked, id];

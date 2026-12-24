@@ -1,16 +1,22 @@
-import { Bot, Folder, FolderGit2, FolderInput, Square, SquareCheck, TriangleAlert } from "lucide-react";
+import { Folder, FolderGit2 } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { shortPaths } from "./AddProject";
-import type { AgentChange, Core, ImportPlan } from "./core";
+import { Fault } from "./AgentDialogs";
+import type { AgentChange, Core, ImportPlan, Importable } from "./core";
 import { typingPause, useFolders } from "./FolderField";
 import { firstText, startDir } from "./folders";
-import { canTick, importRows, noResult, pickedIn, resultText, toggled, withAgent, withReport, type ImportRow } from "./importRepositories";
+import { canTick, hereAlready, importRows, noResult, pickedIn, resultText, toggled, withAgent, withReport, type ImportRow } from "./importRepositories";
 import { keepFocus, takeKey } from "./input";
+import { agentGives } from "./kalfa";
 import { isKey, keyOf } from "./keys";
+import { MarkTile, MarkTiles, movedInTiles, No, Tick } from "./MarkTiles";
 import { shortDir } from "./model";
 import { plural } from "./overview";
-import { moved, Overlay, useSelectedInView } from "./popup";
+import { KeyBox } from "./popup";
+import { MarkOf, ProjectMark } from "./ProjectMark";
+import { Switch } from "./Switch";
 import { useKalfa } from "./useKalfa";
+import { messageOf } from "./usePlan";
 
 interface Props {
   core: Pick<Core, "folders" | "recent" | "addProject" | "importPlan" | "importProjects" | "kalfa" | "makeAgent">;
@@ -21,6 +27,14 @@ interface Props {
   onDismiss(): void;
 }
 
+/**
+ * Adds several repositories of one folder as Projects: each is a mark with no
+ * colour yet, and a click or the key "tick" lights those that become one. Below
+ * the marks stand the Projects that lie there already, the other folders to go
+ * into, and one line for the chosen mark, with the switch that makes it an
+ * Agent too. The path above them has the keys, and the arrows go from it into
+ * the marks and back.
+ */
 export function ImportProjects({ core, home, first, onAdded, onAgent, onDismiss }: Props) {
   const folders = useFolders(core, home, first, true);
   const [at, setAt] = useState(-1);
@@ -31,18 +45,21 @@ export function ImportProjects({ core, home, first, onAdded, onAgent, onDismiss 
   const [fault, setFault] = useState("");
   const [busy, setBusy] = useState(false);
   const [reads, setReads] = useState(0);
-  const list = useRef<HTMLDivElement>(null);
+  const choices = useRef<HTMLDivElement>(null);
+  const tiles = useRef<HTMLDivElement>(null);
   const typed = folders.typed.trim();
   const target = /^[~/]/.test(typed) ? startDir(typed, home) : "";
   const { plan, error, current } = useImportPlan(core, target, reads);
 
   const picked = pickedIn(plan, ticked);
-  const rows = importRows(plan, folders.found, kalfa?.stand === "ready" ? picked : []);
+  const rows = importRows(plan, folders.found, result.added);
   const sel = Math.min(at, rows.length - 1);
-  useSelectedInView(list, sel);
+  const chosen: ImportRow | undefined = rows[sel];
+  const here = hereAlready(plan, result.added);
   const open = (plan?.repositories ?? []).filter(canTick).map((r) => r.dir);
   const all = open.length > 0 && picked.length === open.length;
   const ready = current && !busy && picked.length > 0;
+  const alsoAgents = kalfa?.stand === "ready" ? picked.filter((dir) => agents.includes(dir)) : [];
 
   const type = (text: string) => {
     folders.type(text);
@@ -52,8 +69,7 @@ export function ImportProjects({ core, home, first, onAdded, onAgent, onDismiss 
   const tick = (row: ImportRow | undefined) => {
     if (row?.kind === "repository" && canTick(row.repository) && !busy) setTicked((t) => toggled(t, row.repository.dir));
   };
-  const tickAgent = (dir: string) => !busy && setAgents((a) => toggled(a, dir));
-  const act = (row: ImportRow | undefined) => (row?.kind === "folder" ? type(firstText(row.folder.dir, home)) : row?.kind === "agent" ? tickAgent(row.repository.dir) : tick(row));
+  const act = (row: ImportRow) => (row.kind === "folder" ? type(firstText(row.folder.dir, home)) : tick(row));
   const add = async () => {
     if (!ready || !plan) return;
     setBusy(true);
@@ -62,9 +78,10 @@ export function ImportProjects({ core, home, first, onAdded, onAgent, onDismiss 
       const report = await core.importProjects(plan.dir, picked);
       setResult((r) => withReport(r, report));
       setTicked([]);
+      setAt(-1);
       setReads((n) => n + 1);
       if (report.added.length > 0) onAdded(report.added.map((p) => p.name));
-      for (const p of report.added.filter((p) => agents.includes(p.dir))) {
+      for (const p of report.added.filter((p) => alsoAgents.includes(p.dir))) {
         const answer = await core.makeAgent(p.name).catch(messageOf);
         setResult((r) => withAgent(r, p.name, answer));
         if (typeof answer !== "string" && answer.written) onAgent(answer);
@@ -76,135 +93,145 @@ export function ImportProjects({ core, home, first, onAdded, onAgent, onDismiss 
       setBusy(false);
     }
   };
+  const isOver = result.added.length > 0 && picked.length === 0;
   const onKeyDown = (ev: KeyboardEvent) => {
-    const next = moved(ev, sel + 1, rows.length + 1, "ArrowUp", "ArrowDown");
-    if (next !== null) return setAt(next - 1);
+    const next = movedInTiles(ev, choices.current, sel, true);
+    if (next !== null) return setAt(next);
     if (isKey(ev, "tick")) {
       takeKey(ev);
-      return rows[sel]?.kind === "agent" ? act(rows[sel]) : tick(rows[sel]);
+      return tick(chosen);
     }
     if (ev.key !== "Enter" || ev.repeat) return;
     const button = ev.target instanceof HTMLElement && ev.target.closest("button");
     if (button) button.click();
     else if (picked.length > 0) void add();
-    else if (rows[sel]) act(rows[sel]);
-    else if (result.added.length > 0) onDismiss();
+    else if (chosen) act(chosen);
+    else if (isOver) onDismiss();
   };
 
+  const names = (dirs: readonly string[]) => dirs.map((dir) => plan?.repositories.find((r) => r.dir === dir)?.name ?? dir);
   const said = resultText(result);
-  const firstFolder = rows.findIndex((r) => r.kind === "folder");
-  const none = current && plan?.repositories.length === 0;
   return (
-    <Overlay label="Import Projects" className="popup narrow import-projects" onDismiss={onDismiss} onKeyDown={onKeyDown}>
-      <div className="head">
-        <FolderInput />
-        <strong>Import Projects</strong>
-      </div>
-      <label className="field">
+    <KeyBox label="Import Projects" className="marks-face import-face" onDismiss={onDismiss} onKeyDown={onKeyDown}>
+      <label className="field lit">
         <Folder />
         <span className="visually-hidden">The folder that holds your repositories</span>
-        <input value={folders.typed} spellCheck={false} autoComplete="off" placeholder="The folder that holds your repositories, as ~/code" onChange={(ev) => type(ev.target.value)} />
+        <input value={folders.typed} spellCheck={false} autoComplete="off" placeholder="The folder that holds your repositories" onChange={(ev) => type(ev.target.value)} />
+        {open.length > 0 && (
+          <button type="button" className="act" disabled={busy} onMouseDown={keepFocus} onClick={() => setTicked(all ? [] : open)}>
+            {all ? "Untick all" : `Tick all ${open.length}`}
+          </button>
+        )}
       </label>
-      <p className="import-says" role="status" aria-busy={busy}>
-        {said || (target ? "Tick the repositories that become Projects. Nothing is added before you say so." : "A folder starts with / or ~.")}
-      </p>
-      {fault && (
-        <p className="import-why">
-          <TriangleAlert />
-          <span>{shortPaths(fault, home)}</span>
-        </p>
-      )}
-      {result.said.map((text) => (
-        <p key={text} className="import-why" role="status">
-          <TriangleAlert />
-          <span>{shortPaths(text, home)}</span>
-        </p>
-      ))}
-      <div className={current || !target ? "results" : "results stale"} ref={list} onMouseDown={keepFocus}>
-        {plan && plan.repositories.length > 0 && (
-          <div className="import-title">
-            <h3>Repositories in {shortDir(plan.dir, home)}</h3>
-            {open.length > 0 && (
-              <button type="button" className="btn sm" disabled={busy} onClick={() => setTicked(all ? [] : open)}>
-                {all ? "Untick all" : `Tick all ${open.length}`}
-              </button>
+      <div ref={choices} className={current || !target ? "choices" : "choices stale"}>
+        <MarkTiles tiles={tiles} at={sel}>
+          {rows.map((row, i) => row.kind === "repository" && <Repository key={row.repository.dir} repository={row.repository} chosen={i === sel} ticked={picked.includes(row.repository.dir)} failed={!!result.failed[row.repository.dir]} onChoose={() => (setAt(i), tick(row))} />)}
+        </MarkTiles>
+        {here.length > 0 && (
+          <p className="line">
+            Here already
+            {here.map((name) => (
+              <span key={name}>
+                <ProjectMark project={name} />
+              </span>
+            ))}
+          </p>
+        )}
+        {rows.some((r) => r.kind === "folder") && (
+          <div className="line" onMouseDown={keepFocus}>
+            Other folders
+            {rows.map(
+              (row, i) =>
+                row.kind === "folder" && (
+                  <button key={row.folder.dir} type="button" tabIndex={-1} className="chip" aria-current={i === sel} onClick={() => act(row)}>
+                    <Folder />
+                    {row.folder.label.slice(row.folder.label.lastIndexOf("/") + 1)}
+                  </button>
+                ),
             )}
           </div>
         )}
-        {none && <p className="nothing">No git repository lies directly in {shortDir(plan.dir, home)}. Pick the folder above your repositories.</p>}
-        {current && error && folders.found.length === 0 && <p className="nothing error">{shortPaths(error, home)}</p>}
-        {rows.map((row, i) =>
-          row.kind === "repository" ? (
-            <Repository key={row.repository.dir} row={row} selected={i === sel} ticked={picked.includes(row.repository.dir)} failed={result.failed[row.repository.dir]} home={home} onClick={() => (setAt(i), tick(row))} />
-          ) : row.kind === "agent" ? (
-            <WithAgent key={`agent ${row.repository.dir}`} name={row.repository.name} selected={i === sel} ticked={agents.includes(row.repository.dir)} onClick={() => (setAt(i), act(row))} />
-          ) : (
-            <div key={row.folder.dir}>
-              {i === firstFolder && <h3>Other folders</h3>}
-              <button type="button" tabIndex={-1} className="row" aria-current={i === sel} onClick={() => act(row)}>
-                <Folder />
-                <span className="name">{row.folder.label}</span>
-              </button>
-            </div>
-          ),
-        )}
       </div>
-      {rows.some((r) => r.kind === "agent") && <p className="import-hint">An Agent keeps one repository: a main session that you talk to. kalfa names it after the repository; with its sync on, your other machines get it too.</p>}
-      {kalfa?.stand === "old" && picked.length > 0 && <p className="import-hint">To make Agents here, kalfa needs an update: Set up booster says how.</p>}
-      <div className="import-acts" onMouseDown={keepFocus}>
-        {result.added.length > 0 && picked.length === 0 ? (
-          <button type="button" className="btn primary" onClick={onDismiss}>
-            Done
+      {current && error && folders.found.length === 0 && <Fault>{shortPaths(error, home)}</Fault>}
+      {current && plan && !rows.some((r) => r.kind === "repository") && (
+        <p className="says">{here.length > 0 ? `Every repository in ${shortDir(plan.dir, home)} is a Project already.` : `No git repository lies directly in ${shortDir(plan.dir, home)}. Pick the folder above your repositories.`}</p>
+      )}
+      {[fault, ...result.said].filter(Boolean).map((text) => (
+        <Fault key={text}>{shortPaths(text, home)}</Fault>
+      ))}
+      {rows.some((r) => r.kind === "repository") && (
+        <div className="one" onMouseDown={keepFocus}>
+          {!chosen && <span>{open.length > 0 ? "Tick the repositories that become Projects." : result.added.length > 0 ? "Nothing is left to add here." : "None of these can become a Project."}</span>}
+          {chosen?.kind === "folder" && (
+            <>
+              <b>{chosen.folder.label}</b>
+              <span>Enter opens the folder</span>
+            </>
+          )}
+          {chosen?.kind === "repository" && (
+            <>
+              <b>{chosen.repository.name}</b>
+              <Where repository={chosen.repository} failed={result.failed[chosen.repository.dir]} home={home} />
+              {picked.includes(chosen.repository.dir) && kalfa?.stand === "ready" && (
+                <Switch on={agents.includes(chosen.repository.dir)} disabled={busy} label={`Make ${chosen.repository.name} an Agent too`} onSwitch={() => setAgents((a) => toggled(a, chosen.repository.dir))}>
+                  <span title={agentGives}>Make it an Agent too</span>
+                </Switch>
+              )}
+            </>
+          )}
+        </div>
+      )}
+      <footer className="take" onMouseDown={keepFocus}>
+        <span role="status" aria-busy={busy}>
+          {!target ? "A folder starts with / or ~." : said || (alsoAgents.length > 0 ? `${names(alsoAgents).join(" and ")} ${alsoAgents.length === 1 ? "becomes an Agent" : "become Agents"} too. With kalfa's sync on, your other machines get ${alsoAgents.length === 1 ? "it" : "them"} too.` : `${keyOf("tick")} ticks. Nothing is added before you say so.`)}
+          {kalfa?.stand === "old" && picked.length > 0 && " To make Agents here, kalfa needs an update: Set up booster says how."}
+        </span>
+        {isOver ? (
+          <button type="button" className="act first" onClick={onDismiss}>
+            Done<kbd>Enter</kbd>
           </button>
         ) : (
-          <button type="button" className="btn primary" disabled={!ready} onClick={() => void add()}>
+          <button type="button" className="act first" disabled={!ready} onClick={() => void add()}>
             {picked.length > 0 ? `Add ${plural(picked.length, "Project", "Projects")}` : "Add Projects"}
+            <kbd>Enter</kbd>
           </button>
         )}
-      </div>
-      <footer>
-        {ready ? <span>Enter adds {picked.length}</span> : rows[sel]?.kind === "folder" ? <span>Enter opens the folder</span> : null}
-        <span>{keyOf("tick")} ticks</span>
-        <span>Up and Down pick a row</span>
-        <span>Esc closes</span>
       </footer>
-    </Overlay>
+    </KeyBox>
   );
 }
 
 interface RepositoryProps {
-  row: Extract<ImportRow, { kind: "repository" }>;
-  selected: boolean;
+  repository: Importable;
+  chosen: boolean;
   ticked: boolean;
-  failed?: string;
-  home: string;
-  onClick(): void;
+  /** It was not added at the last yes. */
+  failed: boolean;
+  onChoose(): void;
 }
 
-function Repository({ row: { repository: r }, selected, ticked, failed, home, onClick }: RepositoryProps) {
-  const why = failed ?? r.refused;
-  const Box = ticked ? SquareCheck : Square;
+function Repository({ repository: r, chosen, ticked, failed, onChoose }: RepositoryProps) {
   return (
-    <>
-      <button type="button" tabIndex={-1} className="row" role="checkbox" aria-checked={ticked} aria-disabled={!canTick(r) || undefined} aria-current={selected} title={r.dir} onClick={onClick}>
-        {canTick(r) ? <Box /> : <FolderGit2 />}
-        <span className="name">{r.name}</span>
-        <span className="where end">{r.project ? `the Project ${r.project} already` : why ? "not added" : ""}</span>
-      </button>
-      {why && !r.project && <p className="row-more failed">{shortPaths(why, home)}</p>}
-    </>
+    <MarkTile
+      mark={<MarkOf name={r.project ?? r.name} plain={FolderGit2} />}
+      sign={ticked ? <Tick /> : (failed || r.refused) && <No />}
+      name={r.name}
+      chosen={chosen}
+      look={r.project ? "here" : ticked ? "ticked" : r.refused ? "away" : undefined}
+      title={r.dir}
+      role="checkbox"
+      aria-label={r.project ? `${r.name}, added` : r.name}
+      aria-checked={ticked}
+      aria-disabled={!canTick(r) || undefined}
+      onChoose={onChoose}
+    />
   );
 }
 
-function WithAgent({ name, selected, ticked, onClick }: { name: string; selected: boolean; ticked: boolean; onClick(): void }) {
-  const Box = ticked ? SquareCheck : Square;
-  return (
-    <button type="button" tabIndex={-1} className="row with-agent" role="checkbox" aria-checked={ticked} aria-current={selected} aria-label={`Make ${name} an Agent too`} onClick={onClick}>
-      <Box />
-      <span className="name">Make it an Agent too</span>
-      <Bot />
-    </button>
-  );
+/** Where a repository lies, or why it is no Project. */
+function Where({ repository, failed, home }: { repository: Importable; failed?: string; home: string }) {
+  const why = failed ?? repository.refused;
+  return why ? <span className="not">Not added: {shortPaths(why, home)}</span> : <span>{shortDir(repository.dir, home)}</span>;
 }
 
 function useImportPlan(core: Props["core"], dir: string, reads: number): { plan?: ImportPlan; error?: string; current: boolean } {
@@ -226,5 +253,3 @@ function useImportPlan(core: Props["core"], dir: string, reads: number): { plan?
   }, [core, dir, of]);
   return { plan: got?.plan, error: got?.error, current: !!of && got?.of === of };
 }
-
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));

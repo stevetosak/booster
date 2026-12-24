@@ -210,8 +210,8 @@ strongest state of its agents (waiting, working, working in the background,
 idle) and its open cards, then
 Folders under a rule. A row moves by drag, or by Alt+Shift+Up and Down when it
 has the focus; the core keeps the order. Add a Project (the + in the rail's
-header, Add one… in Switch Project, or Search Everywhere) takes a folder in
-a path field with the folder completion of New session; a line under the field
+header, Add one… in Switch Project, or Search Everywhere) takes the path of a
+folder, with the folder completion of New session; a line under the path
 says what Enter does before anything changes: add the repository around the
 folder, make a repository in it (git init, with git's own default branch), make
 the folder and a repository, or open the Project it is already in. A name in
@@ -790,17 +790,19 @@ a step leaves it out.
 
 Import Projects adds several repositories of one folder. It is on the empty room
 and in the Projects view while there are no Projects, and in Search Everywhere at
-any time. The field starts at the folder that holds most of the Projects, else at
-the home folder, and the list has the git repositories that lie directly in it:
-main checkouts, not worktrees. One that is a Project already says so, and one that
-cannot be a Project says why. Nothing is ticked at first, and nothing is added
-before the button or Enter. One that cannot be added any more stops no other. `GET
+any time. The path starts at the folder that holds most of the Projects, else at
+the home folder, and the marks are the git repositories that lie directly in it:
+main checkouts, not worktrees. Those that are Projects already stand in a line below, as
+do the other folders, each one click away. The chosen mark says where it lies, and why
+when it cannot be a Project. The arrows go from mark to mark, a click or Alt+T ticks one,
+and nothing is added before the button or Enter. One that cannot be added any more stops
+no other. `GET
 /api/folders/repositories?dir=` gives the list and changes nothing, and `POST
 /api/projects/import` with `picked` adds the ones named there.
 
-A command opens both popups, `{ do: "importProjects" }` and `{ do: "offers" }`.
-Its `onDone` runs once, when the popup closes, with the names of the Projects that
-came while it was open, and with none when it was only closed. A clone that still
+A command opens it, `{ do: "importProjects" }`, and `{ do: "offers" }` opens the missing
+repositories. Its `onDone` runs once, when they close, with the names of the Projects that
+came while they were open, and with none when they were only closed. A clone that still
 runs then goes on, and the feed tells of its end.
 
 ### Agents and Modules from the window
@@ -808,8 +810,8 @@ runs then goes on, and the feed tells of its end.
 A Project becomes an Agent from its header in the Agents tree, from Search Everywhere
 and from the setup. The dialog runs `kalfa agents add --dry-run` and shows the name,
 which can be changed, whether the entry goes to the Operator's other machines, and
-kalfa's notes; the yes runs the command. Add Project and Import Projects have the same
-as an option for each repository, never ticked at first, and the repository becomes a
+kalfa's notes; the yes runs the command. Add a Project and Import Projects have the same
+as a switch for the chosen repository, never on at first, and the repository becomes a
 Project also when kalfa refuses the Agent. The way back is in the menu of the Agent's
 header or main session, and in the setup. kalfa refuses it while the Agent has live
 threads.
@@ -854,16 +856,16 @@ and the Project list does not. So on a second machine the Agents are there and
 their repositories are not, and a request to such an Agent waits. booster
 compares the registry as the core read it last with the kalfa keys of the
 Projects. While a repository of an Agent has no Project, the Agents tree and the
-Projects view end with a line, "Clone or add 2 missing repositories". It opens the list,
+Projects view end with a line, "Clone or add 2 missing repositories". It opens their marks,
 as does the Agent whose repository is missing, Switch Project for a name that only
 an offer has, the empty room while there are no Projects, and "Clone or add
 repositories of your Agents that are not here" in Search Everywhere. Without kalfa, with an older one that names no Agents or with an
 empty registry there is nothing to see.
 
-Up and Down pick a repository, and a line says what Enter does before anything
+The arrows pick a repository, and a line says what Enter does before anything
 changes. A checkout of it that lies beside the other Projects is added, whatever
 its folder is called. Otherwise `git clone` brings it: the line names the address
-and the folder, the field changes the folder, and SSH or HTTPS is at first the
+and the folder, the field above it (Tab goes there) changes the folder, and SSH or HTTPS is at first the
 way that the other Projects of that host are reached. The folder must be a new
 one. The clone runs in the core without a terminal, so git and ssh cannot ask for
 anything: a host that is not known yet, or a key with a passphrase that no agent
@@ -871,9 +873,9 @@ holds, ends it, and the window shows git's reason. Stop ends it too. Either way
 nothing of it is left. A repository that was brought is a Project like any other,
 so kalfa finds it at its next nudge and a request that waited goes on.
 
-Several come in one yes: tick them, or Tick all, and each row says what the yes
-does with its repository. Three clones run at one time and the others wait. A row
-shows how far its clone is, or why it failed, and one that fails stops no other.
+Several come in one yes: tick them with Alt+T or at the corner of the mark, or Tick all.
+Three clones run at one time and the others wait. A mark fills as its clone goes on, and
+one that failed has a cross and says why when it is chosen; it stops no other.
 
 Put away takes an offer out of the line on this machine, and Take back returns
 it; the ones put away are in `offers.json` in the state folder. Only the window

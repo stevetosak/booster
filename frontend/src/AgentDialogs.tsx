@@ -1,10 +1,12 @@
-import { Minus, TriangleAlert } from "lucide-react";
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { Bot, Minus, TriangleAlert, Wrench } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { shortPaths } from "./AddProject";
+import { Becomes, WayInput } from "./Becomes";
 import type { AgentChange, Core, KalfaState } from "./core";
 import { agentGives, agentName, agentNameForm, reachText, refusalText } from "./kalfa";
-import { Overlay } from "./popup";
-import { RedQuestion } from "./RedQuestion";
+import { KeyBox } from "./popup";
+import { MarkOf } from "./ProjectMark";
+import { Question } from "./Question";
 import { useKalfa } from "./useKalfa";
 import { messageOf, usePlan } from "./usePlan";
 
@@ -27,7 +29,7 @@ export function MakeAgent({ core, project, home, onMade, onSetup, onDismiss }: M
   const name = typed ?? plan?.agent.name ?? "";
   const refused = plan?.refused && refusalText(plan.refused, typed ?? "");
   const cannot = kalfa !== null && kalfa.stand !== "ready";
-  const ready = current && !busy && !cannot && !!plan && !refused && !wrong;
+  const ready = current && !busy && !!plan && !refused && !wrong;
 
   const make = () => {
     if (!ready) return;
@@ -42,47 +44,60 @@ export function MakeAgent({ core, project, home, onMade, onSetup, onDismiss }: M
       .finally(() => setBusy(false));
   };
 
+  const label = `Make ${project} an Agent`;
+  if (cannot) return <LacksKalfa label={label} project={project} kalfa={kalfa} onSetup={onSetup} onDismiss={onDismiss} />;
   const fault = wrong ? agentNameForm : failed || (current ? (refused ?? error) : "");
   return (
-    <Overlay label={`Make ${project} an Agent`} className="dialog agent-dialog" onDismiss={onDismiss} onKeyDown={(ev) => onEnter(ev, cannot ? onSetup : make)}>
-      <h3>Make {project} an Agent?</h3>
-      <p>{agentGives}</p>
-      {cannot ? (
-        <Fault>{kalfaLacks(kalfa)}</Fault>
-      ) : (
-        <>
-          <label>
-            <span>Its name</span>
-            <input value={name} spellCheck={false} autoComplete="off" aria-invalid={wrong} placeholder={plan || error ? "" : "kalfa looks at the repository"} onChange={(ev) => (setTyped(ev.target.value.trim()), setFailed(""))} />
-          </label>
-          <div className={current ? "agent-plan" : "agent-plan stale"} role="status" aria-busy={busy || !current}>
-            {plan && !plan.refused && !wrong && (
-              <>
-                <p>
-                  kalfa writes <strong>{name}</strong> for {plan.agent.store} in its list. {reachText(plan, "comes")}
-                </p>
-                <Notes of={plan} />
-              </>
-            )}
-            {fault && <Fault>{shortPaths(fault, home)}</Fault>}
-          </div>
-        </>
-      )}
-      <div className="dialog-actions">
-        <button type="button" className="btn" onClick={onDismiss}>
-          Not now (Esc)
-        </button>
-        {cannot ? (
-          <button type="button" className="btn primary" onClick={onSetup}>
-            Set up booster (Enter)
-          </button>
-        ) : (
-          <button type="button" className="btn primary" disabled={!ready} onClick={make}>
-            Make it an Agent (Enter)
-          </button>
-        )}
+    <KeyBox label={label} className="becomes-face" onDismiss={onDismiss} onKeyDown={(ev) => ev.key === "Enter" && !ev.repeat && make()}>
+      <Becomes
+        mark={<MarkOf name={project} plain={Bot} />}
+        title={label}
+        field={<WayInput aria-label="Its name" value={name} readOnly={busy} aria-invalid={wrong} placeholder={plan || error ? "" : "kalfa looks at the repository"} onChange={(ev) => (setTyped(ev.target.value.trim()), setFailed(""))} />}
+      >
+        <p className="says">The name that you call it by</p>
+      </Becomes>
+      <div className="words">
+        <p>{agentGives}</p>
+        <div className={current || wrong ? undefined : "stale"} role="status" aria-busy={busy || !current}>
+          {plan && !plan.refused && !wrong && (
+            <>
+              <p>
+                kalfa writes <strong>{name}</strong> for {plan.agent.store} in its list. {reachText(plan, "comes")}
+              </p>
+              <Notes of={plan} />
+            </>
+          )}
+          {fault && <Fault>{shortPaths(fault, home)}</Fault>}
+        </div>
       </div>
-    </Overlay>
+      <footer className="take">
+        <span />
+        <button type="button" className="act" tabIndex={-1} onClick={onDismiss}>
+          Not now<kbd>Esc</kbd>
+        </button>
+        <button type="button" className="act first" tabIndex={-1} disabled={!ready} onClick={make}>
+          Make it an Agent<kbd>Enter</kbd>
+        </button>
+      </footer>
+    </KeyBox>
+  );
+}
+
+interface LacksProps {
+  label: string;
+  project?: string;
+  kalfa: KalfaState;
+  onSetup(): void;
+  onDismiss(): void;
+}
+
+/** In the place of what makes an Agent, where kalfa is missing or too old for it: the way to the setup. */
+export function LacksKalfa({ label, project, kalfa, onSetup, onDismiss }: LacksProps) {
+  const isOld = kalfa.stand === "old";
+  return (
+    <Question label={label} project={project} sign={Wrench} name={label} asks={isOld ? "Update kalfa first?" : "Set up kalfa first?"} yes="Set up booster" no="Not now" onYes={onSetup} onDismiss={onDismiss}>
+      <p>{isOld ? "kalfa needs an update before booster can do this." : "kalfa is not installed, and it keeps the list of the Agents."} Set up booster says how.</p>
+    </Question>
   );
 }
 
@@ -114,7 +129,7 @@ export function RemoveAgent({ core, agent, project, onRemoved, onDismiss }: Remo
   };
   const fault = failed || refused || error;
   return (
-    <RedQuestion label={`Remove the Agent ${agent}`} project={project} sign={Minus} name={agent} of="Agent" asks="Take it off the list of your Agents?" yes="Remove it" ready={ready} onYes={remove} onDismiss={onDismiss}>
+    <Question label={`Remove the Agent ${agent}`} project={project} sign={Minus} name={agent} of="Agent" asks="Take it off the list of your Agents?" yes="Remove it" ready={ready} onYes={remove} onDismiss={onDismiss}>
       <div role="status" aria-busy={busy || (!plan && !error)}>
         <p>Its repository stays, and so do its sessions and what kalfa remembers of it.</p>
         {plan && !plan.refused && (
@@ -125,26 +140,18 @@ export function RemoveAgent({ core, agent, project, onRemoved, onDismiss }: Remo
         )}
         {fault && <Fault>{fault}</Fault>}
       </div>
-    </RedQuestion>
+    </Question>
   );
 }
 
-export const kalfaLacks = ({ stand }: KalfaState): string =>
-  `${stand === "old" ? "kalfa needs an update before booster can do this." : "kalfa is not installed, and it keeps the list of the Agents."} Set up booster says how.`;
-
 const Notes = ({ of }: { of: AgentChange }) => of.notes.map((n) => <p key={n}>{n}</p>);
 
+/** What cannot be done, or was not, and why. */
 export function Fault({ children }: { children: ReactNode }) {
   return (
-    <p className="agent-fault">
+    <p className="fault-line">
       <TriangleAlert />
       <span>{children}</span>
     </p>
   );
-}
-
-function onEnter(ev: KeyboardEvent, act: () => void) {
-  if (ev.key !== "Enter" || ev.repeat) return;
-  if (ev.target instanceof HTMLButtonElement) ev.target.click();
-  else act();
 }

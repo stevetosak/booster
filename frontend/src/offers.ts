@@ -13,6 +13,26 @@ export const hostOf = (key: string): string => key.slice(0, key.indexOf("/"));
 /** A clone of it runs now. */
 export const isCloning = (o: Offer): boolean => !!o.clone && !o.clone.failed;
 
+/** An offer in the open island. One that became a Project stays there, as it was last. */
+export interface OfferRow {
+  offer: Offer;
+  isHere: boolean;
+}
+
+/**
+ * The offers in the order in which the island opened with them, the ones put
+ * away last, and then what is new, so that no mark moves under the hand while
+ * others come. One that is gone from the offers became a Project.
+ */
+export function offerRows(before: readonly OfferRow[], offers: readonly Offer[]): OfferRow[] {
+  const kept = before.map(({ offer }): OfferRow => {
+    const now = offers.find((o) => o.key === offer.key);
+    return { offer: now ?? offer, isHere: !now };
+  });
+  const more = offers.filter((o) => !before.some((r) => r.offer.key === o.key));
+  return [...kept, ...[...more.filter((o) => !o.away), ...more.filter((o) => o.away)].map((offer) => ({ offer, isHere: false }))];
+}
+
 /** What the quiet line in the Agents and the Projects views says, and the offer that it leads to. */
 export interface OffersLine {
   text: string;
@@ -39,15 +59,17 @@ export function offerFor(query: string, offers: readonly Offer[]): OffersLine | 
   return o ? { text: `Clone or add ${offerName(o.key)}`, key: o.key, cloning: isCloning(o) } : null;
 }
 
-/** What stands at the end of an offer's row: how its clone stands, else the Agents that own it, where the repository's name does not say it. */
-export function offerState(o: Offer): string {
-  if (!o.clone) {
-    if (o.agents.length === 1 && o.agents[0] === offerName(o.key)) return "";
-    return `${o.agents.length === 1 ? "Agent" : "Agents"} ${o.agents.join(", ")}`;
-  }
-  if (o.clone.failed) return "not cloned";
-  const done = /(\d{1,3})%/.exec(o.clone.progress ?? "");
-  return done ? `cloning, ${done[1]}%` : "cloning";
+/** The Agents that own an offer, where the repository's name does not say it. */
+export function offerOwners({ key, agents }: Offer): string {
+  if (agents.length === 1 && agents[0] === offerName(key)) return "";
+  return agents.length === 1 ? `The Agent ${agents[0]} owns it.` : `The Agents ${agents.join(", ")} own it.`;
+}
+
+/** How much of a repository has come, in percent, from git's own words on it; 0 before it says so, and 100 while git puts what came in its place. */
+export function clonedPart(o: Offer): number {
+  const [, what, percent] = /^(?:remote: )?([^:]+):\s+(\d{1,3})%/.exec(o.clone?.progress ?? "") ?? [];
+  if (what === "Receiving objects") return Number(percent);
+  return what === "Resolving deltas" || what === "Updating files" ? 100 : 0;
 }
 
 /** What the yes does, before it is said, in the order of the sentence. */
@@ -98,22 +120,4 @@ export async function bringAll(core: Pick<Core, "takeOffer">, plans: readonly Of
     }
   }
   return refused;
-}
-
-export interface OfferMore {
-  text: string;
-  failed: boolean;
-}
-
-/** The line under an offer's row: how its clone goes, why it failed, or what the yes does with one that is ticked. */
-export function offerMore(o: Offer, ticked: boolean, plan: OfferPlan | undefined, error: string | undefined, home: string): OfferMore | null {
-  if (isCloning(o)) return { text: o.clone!.progress || "Waits for the host", failed: false };
-  if (error) return { text: error, failed: true };
-  if (ticked) {
-    if (plan?.refused) return { text: plan.refused, failed: true };
-    if (!plan) return { text: "", failed: false };
-    const says = offerSays(plan, home);
-    return { text: says.into ? `${says.text} ${says.what} into ${says.into}` : `${says.text} ${says.what}`, failed: false };
-  }
-  return o.clone?.failed ? { text: o.clone.failed, failed: true } : null;
 }

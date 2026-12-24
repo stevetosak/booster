@@ -109,7 +109,7 @@ end. Rows never move by themselves. Each row carries the strongest agent state
 of the Project, its [mark](#project-marks) and a count of its open cards. Switch
 Project and the Overview keep the same order, so there is one order to learn. A +
 in the rail's header, the last tile of Switch Project and a command of Search Everywhere
-open **Add a Project**: a path field with New session's folder completion and,
+open **Add a Project**: a path with New session's folder completion and,
 under it, a line that says what Enter does, from the core's plan before
 anything changes (add the repository, make a repository, make the folder and a
 repository, or open the Project the folder is in, or why it cannot be one).
@@ -132,8 +132,8 @@ or to confirm is a deep band from edge to edge of its section, so that nothing i
 box in a box. The page is at most 1360 px wide, which the longest command needs to
 stay on one line; below 860 px the index is a row of marks at the top.
 
-The other places, Search Everywhere and the popups work as ever over the setup, and a
-popup that it opened leads back to it. It has the open views of Settings, since an
+The other places and all that opens in the island work as ever over the setup, and what
+the setup opened leads back to it. It has the open views of Settings, since an
 older booster refuses a settings file that names a place it does not know. A tool that
 is missing has a command to copy and a shell one button away, and turns to found while
 the page is open. Rejected: a wizard, which hides what comes and holds the user at one
@@ -142,11 +142,14 @@ step of one button leaves most of its width empty; hints in each empty place, wh
 show no way through; ticks that are stored, which stay after the thing is gone; and an
 install by booster, which would run a script of others in the user's name.
 
-**Import Projects** is the way for several at once: a folder, the repositories
-that lie in it, a tick for each one that is wanted, and one yes. Nothing is ticked
-at first. With no Projects the empty room leads there, to Add a Project and to the
-missing repositories, and names no command to type. Rejected: ticking all at
-first, since a home folder also holds repositories that nobody works on.
+**Import Projects** is the way for several at once: a folder, the marks of the
+repositories that lie in it, a tick for each one that is wanted, and one yes. Nothing is
+ticked at first. A click ticks, and the pointer alone chooses nothing, since the way to
+the chosen one's switch leads over other marks. The folders beside the repositories stand
+below them, so that the next one is a click away. With no Projects the empty room leads
+there, to Add a Project and to the missing repositories, and names no command to type.
+Rejected: ticking all at first, since a home folder also holds repositories that nobody
+works on.
 
 **New Agent** is the way to an Agent from a folder, new or already there: the + in the
 header of the Agents view, and a command of Search Everywhere. Whoever wants an Agent
@@ -155,11 +158,13 @@ it needs, so one dialog holds them all. It asks for the folder, the name and wha
 Agent is for, and lists each step before the yes: the folder, the git repository,
 kalfa's setup, a commit of it, the Project, the private repository on GitHub with the
 push to it, the Agent in kalfa's list and its main session. The steps stand beside the
-fields, so that what is typed and what it leads to are seen together, and below them in a
-narrow window. What is in place already has a tick and is not done again. A repository that
-has an Agent leads to that Agent.
+words for the Agent, so that what is typed and what it leads to are seen together, and below
+them in a narrow window. While the path has the keys, the folders that complete it stand
+where the words go: each has the whole place in its turn, and nothing covers the steps. What
+is in place already has a full dot and is not done again. A repository that has an Agent
+leads to that Agent.
 
-A choice above the fields says where the Agent comes from: a folder, or a repository that
+A choice beside the path says where the Agent comes from: a folder, or a repository that
 is on GitHub. The second lists the repositories of the login, takes the address of any
 other, and puts the clone beside the other Projects unless another folder is typed. One
 that has a checkout here leads to that checkout. Rejected: one field for both, where
@@ -218,8 +223,8 @@ closes at the yes and reports later, since the next thing a person does is talk 
 new Agent.
 
 **Make it an Agent** stands where a person sees that a Project has none: in its
-header in the tree, in the setup, and as an option under each ticked repository of an
-import. It is never ticked for them, because many repositories need no Agent, such as
+header in the tree, in the setup, and as a switch for a repository that is added or
+imported. It is never on for them, because many repositories need no Agent, such as
 the code of an employer. What kalfa would write stands above the yes, and the Agent
 is in the tree at once. When kalfa refuses, the Project stays and the reason shows.
 Removing one is in the menu of the Agent, not in its header, since it is rare.
@@ -237,19 +242,19 @@ A repository that a kalfa Agent owns and that no Project has is an **offer**.
 On a second machine these are the first thing that is missing: the Agent registry
 comes with kalfa's memory, and the Project list stays behind, since its paths are
 per machine. The tree and the rail then end with one faint line, "Clone or add 2
-missing repositories", and with nothing missing there is no line. It opens a list of the
-offers. For the chosen one the core's plan says what a yes does before anything
+missing repositories", and with nothing missing there is no line. It opens the marks of
+the offers. For the chosen one the core's plan says what a yes does before anything
 changes: a checkout that already lies beside the other Projects, found by its
 kalfa key whatever its folder is called, is added; else the repository is cloned,
 from an address that is shown and into a folder that can be changed. The folder
 proposed is the one that holds most of the Projects, and the address follows the
 way the other Projects of that host are reached, with a switch between SSH and
-HTTPS for a machine where that is not known yet. A clone goes on when the list
-closes, the line tells of it, and it can be stopped. One that fails says so in
-git's own words. Several offers can be ticked and
-come in one yes, each with its plan, its progress and its failure in its own row.
+HTTPS for a machine where that is not known yet. A clone fills its mark from the
+bottom, goes on when the island closes, where the line tells of it, and can be
+stopped. One that fails has a cross, and says why in git's own words. Several offers
+can be ticked and come in one yes.
 An offer that was put away counts in the line no more, on this
-machine only, and stays in the list to be taken back. The list is also reached
+machine only, and stays among the marks to be taken back. They are also reached
 from the Agent whose repository is missing, from Switch Project, which names the
 offer where no Project has the typed name, and from Search Everywhere. Once the
 chosen offer is a Project no other is chosen, so one Enter too many takes
@@ -1669,6 +1674,14 @@ so that it is known before a word of it is read:
   chosen one below them. The usages of a symbol have the same form.
 - **The restart of the agents** is a ring with one part for each session, lit for
   those that restart at once. What waits, and what for, stands beside them.
+- **A new Project and a new Agent** are the mark that a path becomes: it stands beside the
+  path, takes the letters of the name as it is typed, and has no colour until the Project
+  is there. An Agent's steps hang on a line of light that ends at its session.
+- **Import Projects and the missing repositories** are such marks side by side, as in
+  Switch Project, with a tick at the corner of the ones that are wanted and one place
+  below them for what belongs to the chosen one. What came gets its colour where it
+  stands and stays until the island closes, so no mark moves under the hand while
+  others still come.
 
 The island stays black and the light is a thin rim, so the colour is a sign and
 no ground; blue, amber, green and red are those of the states and the same in every
@@ -1736,7 +1749,8 @@ Agent, and there it has no hue. **Smoke** has no colour of its own, **Plum** is
 violet and **Ember** warm. **Frost** is light glass for a bright room, in which
 the pages of the well are light too: the Board, the Overview, Settings, the past
 sessions and the setup. Such a page is a light sheet on the glass, and its words are
-the glass' own. The terminal, the code and the island stay dark in every theme; the
+the glass' own. The terminal, the code and the island, with
+what drops from a button in it, stay dark in every theme; the
 well of Frost is nearly solid for them, since bright glass under it would make it
 grey. The six took the place of tosak Dark, Dusk and
 Contrast; a settings file or a theme that names one of those gets Deep water.

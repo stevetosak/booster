@@ -78,7 +78,7 @@ export function projectsHome(dirs: readonly string[], home: string): string {
   return best;
 }
 
-/** What Add Project's field holds first: a typed path as it is, else the typed name in the folder of the most Projects. */
+/** What the field of Add a Project holds first: a typed path as it is, else the typed name in the folder of the most Projects. */
 export function addProjectText(typed: string, dirs: readonly string[], home: string): string {
   const t = typed.trim();
   return /^[~/]/.test(t) ? t : firstText(projectsHome(dirs, home), home) + t;

@@ -15,9 +15,12 @@ export interface Typed {
 
 const subjectOf = (t: Typed) => (t.way === "folder" ? t.dir : t.from);
 
+/** What it is made of stands whole: a folder, or a repository with its owner. */
+export const isWhole = (t: Typed): boolean => (t.way === "folder" ? t.dir !== "" : /[^/]\/[^/]/.test(t.from));
+
 export function placeOf(t: Typed): NewAgentPlace | null {
   const subject = subjectOf(t);
-  if (!subject || (t.way === "github" && !/[^/]\/[^/]/.test(subject))) return null;
+  if (!isWhole(t)) return null;
   return {
     dir: t.way === "folder" ? t.dir : t.into,
     from: t.way === "folder" ? "" : t.from,

@@ -1,6 +1,6 @@
 export type BringingDone = (projects: string[]) => void;
 
-/** Tells the opener of Import Projects or of the offers, once, which Projects came while the popup was open; none when it was only closed. */
+/** Tells the opener of Import Projects or of the offers, once, which Projects came while it was open; none when it was only closed. */
 export class Bringing {
   private open: { before: ReadonlySet<string>; named: string[]; done?: BringingDone } | null = null;
 

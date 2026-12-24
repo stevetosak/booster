@@ -64,7 +64,7 @@ await run(async () => {
   await planned("for github.com/sailor/pier");
   await type("[name=repository]", "lighthouse");
   await planned("sailor/lighthouse is on GitHub already");
-  isTrue("a name that is taken has no yes", await evaluate(`document.querySelector("${dialog} .primary").disabled`));
+  isTrue("a name that is taken has no yes", await evaluate(`document.querySelector("${dialog} .act.first").disabled`));
   await shot("2-name-taken");
   await type("[name=repository]", "pier-log");
   await planned("Makes the private repository sailor/pier-log on GitHub");
@@ -128,7 +128,7 @@ await run(async () => {
   await open();
   await type("input[name=folder]", "~/code/shoal");
   await planned("for local/shoal");
-  isTrue("without a login it goes on without GitHub, and says how to log in", (await isOn()) === "false" && (await has("gh auth login")) && !(await evaluate(`document.querySelector("${dialog} .primary").disabled`)));
+  isTrue("without a login it goes on without GitHub, and says how to log in", (await isOn()) === "false" && (await has("gh auth login")) && !(await evaluate(`document.querySelector("${dialog} .act.first").disabled`)));
   await shot("9-no-login");
   isTrue("there is a button to look again", await has("Look for GitHub again"));
   mood("gh", "");
@@ -139,7 +139,7 @@ await run(async () => {
   await click("Make the Agent");
   await until("the network that went away", says("turn the switch off to go on without GitHub", dialog), 30_000);
   await shot("10-network-gone");
-  isTrue("the yes is held, and no Agent is made without its push", (await evaluate(`document.querySelector("${dialog} .primary").disabled`)) && (await isOn()) === "true" && !agentsNow().join().includes("shoal"));
+  isTrue("the yes is held, and no Agent is made without its push", (await evaluate(`document.querySelector("${dialog} .act.first").disabled`)) && (await isOn()) === "true" && !agentsNow().join().includes("shoal"));
   mood("gh", "");
   mood("ssh", "");
   await click("Look for GitHub again");

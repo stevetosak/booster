@@ -5,9 +5,9 @@ import { isKey } from "./keys";
 import { parts, type Marks } from "./match";
 import { putOnGlass, seenWith, useGlass } from "./useGlass";
 
-interface OverlayProps {
+interface BoxProps {
   label: string;
-  /** The box's class: "dialog", or "popup" with its width. */
+  /** The class of its form. */
   className: string;
   onDismiss(): void;
   onKeyDown?(ev: KeyboardEvent): void;
@@ -16,10 +16,10 @@ interface OverlayProps {
 
 /**
  * A box that has the keys: Esc dismisses it, and its first field gets them, or
- * the one with data-first. It says nothing of where it is: over the window
- * (Overlay), or in the open island.
+ * the one with data-first. It says nothing of where it is: in the open island,
+ * or over the window (Overlay).
  */
-export function KeyBox({ label, className, onDismiss, onKeyDown, children }: OverlayProps) {
+export function KeyBox({ label, className, onDismiss, onKeyDown, children }: BoxProps) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const field = box.current?.querySelector<HTMLElement>("[data-first]") ?? box.current?.querySelector<HTMLElement>("[autofocus], input, textarea");
@@ -46,8 +46,8 @@ export function KeyBox({ label, className, onDismiss, onKeyDown, children }: Ove
   );
 }
 
-/** A box over the window: the dialogs and the popups. A click beside it dismisses it too. */
-export function Overlay(props: OverlayProps) {
+/** A box over the window, for what the island cannot show: a part of the window that failed. A click beside it dismisses it too. */
+export function Overlay(props: Omit<BoxProps, "className">) {
   return (
     <div
       className="modal-overlay"
@@ -56,7 +56,7 @@ export function Overlay(props: OverlayProps) {
         props.onDismiss();
       }}
     >
-      <KeyBox {...props} />
+      <KeyBox {...props} className="dialog" />
     </div>
   );
 }

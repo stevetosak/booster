@@ -10,6 +10,8 @@ const question = (text, ...options) => ({ kind: "question", text, options });
 /** Some have no session, as in daily life. */
 export const agents = ["harbor", "ledger", "tally", "lighthouse", "slipway", "fieldnotes", "atlas", "shop-net", "tide-table", "ropewalk"];
 export const projects = [...agents, "orchard"];
+/** Repositories beside them that are no Project yet, for Import Projects and what else brings one in. */
+export const notYetProjects = ["berth-map", "crew-list", "gate-camera", "mail-bridge", "tide-log", "wind-sensor"];
 
 /** The files that the Operator looked at before the window opened, for Recent: the Project, the path and how many minutes ago. */
 export const filesSeen = [["harbor", "src/session/guests.ts", 6], ["harbor", "src/types.ts", 26], ["ledger", "src/calendar/Month.tsx", 74], ["harbor", "docs/plan.md", 190], ["lighthouse", "README.md", 1510], ["harbor", "src/mail/reminder.ts", 1720]];

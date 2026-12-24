@@ -1,5 +1,5 @@
 /**
- * The usages of a symbol as the code room's popup lists them, in find in
+ * The usages of a symbol as the island lists them, in find in
  * files' terms: a hit per line with the symbol's columns on it, the
  * checkout's files first, each by path and line. A file of the checkout has
  * its path in it, one outside it its absolute path. No editor, no DOM.

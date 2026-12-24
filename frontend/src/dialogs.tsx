@@ -10,7 +10,7 @@ import { tabTitle } from "./model";
 import { isWritten } from "./newNote";
 import { KeyBox } from "./popup";
 import { ProjectPicker } from "./ProjectPicker";
-import { RedQuestion } from "./RedQuestion";
+import { Question } from "./Question";
 
 interface CloseProps {
   session: Session;
@@ -30,14 +30,14 @@ export function CloseDialog({ session, of, shell, commands, home, onClose, onDis
   const question = { label: "End the session", sign: Square, yes: "End it", onYes: onClose, onDismiss };
   if (session.kind === "shell")
     return (
-      <RedQuestion {...question} plain={SquareTerminal} name={shell ?? tabTitle(session)} of={of ? `shell in ${of}` : "shell"} asks={commands ? "End it and what runs in it?" : "End this shell?"}>
+      <Question {...question} plain={SquareTerminal} name={shell ?? tabTitle(session)} of={of ? `shell in ${of}` : "shell"} asks={commands ? "End it and what runs in it?" : "End this shell?"}>
         {commands ? <ShellCommands commands={commands} /> : <p>booster cannot tell whether a command runs in it.</p>}
-      </RedQuestion>
+      </Question>
     );
   const asked = session.status?.state === "waiting" && islandQuestion(session, home);
   const { waiting } = session;
   return (
-    <RedQuestion {...question} project={session.project} name={tabTitle(session)} of={of} asks={endAsks(session)}>
+    <Question {...question} project={session.project} name={tabTitle(session)} of={of} asks={endAsks(session)}>
       {(asked || waiting) && (
         <>
           {asked && (
@@ -48,7 +48,7 @@ export function CloseDialog({ session, of, shell, commands, home, onClose, onDis
           {waiting && <p>{waiting.count === 1 ? "The prompt that waits in it is" : `The ${waiting.count} prompts that wait in it are`} not delivered then.</p>}
         </>
       )}
-    </RedQuestion>
+    </Question>
   );
 }
 
@@ -81,9 +81,9 @@ function ShellCommands({ commands }: { commands: ShellCommand[] }) {
 export function CloseFileDialog({ path, why, onClose, onDismiss }: { path: string; why: string; onClose(): void; onDismiss(): void }) {
   const { label, description } = fileFields(path);
   return (
-    <RedQuestion label="Close the file" plain={FilePen} sign={X} name={label} of={description} asks="Close it and lose its edits?" yes="Lose them" onYes={onClose} onDismiss={onDismiss}>
+    <Question label="Close the file" plain={FilePen} sign={X} name={label} of={description} asks="Close it and lose its edits?" yes="Lose them" onYes={onClose} onDismiss={onDismiss}>
       <p>booster cannot save them: {why}</p>
-    </RedQuestion>
+    </Question>
   );
 }
 
