@@ -254,7 +254,8 @@ lists every checkout of the Agent's repository: the one picked there gives
 the files, the changes and the shell, also with no session in it, until the
 room switch goes back to the session. The code room's tool window is Files
 (Ctrl+Shift+2): every file on disk, folders first, the ones git ignores dimmed.
-A file opens as a tab in Monaco, with VS Code's grammars and the window's theme; each checkout
+A file opens as a tab in Monaco, with VS Code's grammars and the window's theme, and its path
+stands under the code, where a click on a folder shows it in Files; each checkout
 keeps its own tabs while the window runs, and the editor loads only when the
 code room first shows. Edits save on their own, as in JetBrains (a setting
 turns it off; then only Ctrl+S, a closing tab and a closing window save): when
@@ -278,7 +279,8 @@ of the first one. A review is a mode of the file's own tab: a split diff of the
 base against the disk, read-only, so a stray key changes nothing; F4 turns it
 into the file's editor at the same line. F7 and Shift+F7 go to the next change
 and the one before; past the last change of a file F7 goes on to the next file
-of the list, and binary files are passed over. A review opens in a preview
+of the list, and binary files are passed over. A small island over the last lines
+has the same as buttons and says which change the cursor is at. A review opens in a preview
 tab, its name in italics, which the next review takes, as in VS Code: the tab
 stays once the file is edited or the tab gets a double click. A file that is
 new or removed since the base has one side only, so its review shows that side

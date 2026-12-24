@@ -18,6 +18,10 @@
 .code-host .monaco .line-numbers.review-number { color: var(--color-ink-2); }
 .code-host .monaco .review-context { opacity: 0.6; }
 
+/* One line stands between the two sides, and it ends above the way through the review. */
+.code-host .monaco .side-by-side .editor.original { border-right-color: transparent; }
+.code-host .monaco .side-by-side .editor.modified { border-image: linear-gradient(var(--color-rule) calc(100% - 110px), transparent calc(100% - 60px)) 1; }
+
 /* A one-sided review: every line of a new file as added, of a removed one as removed. */
 .code-host .monaco .review-line.add { background: var(--color-diff-add); }
 .code-host .monaco .review-line.del { background: var(--color-diff-del); }

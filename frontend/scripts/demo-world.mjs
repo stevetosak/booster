@@ -126,6 +126,67 @@ export const filesOf = (project) => ({
   "package.json": `{\n  "name": "${project}",\n  "private": true,\n  "scripts": { "test": "vitest run" }\n}\n`,
   "tsconfig.json": `{\n  "compilerOptions": { "target": "es2022", "module": "esnext", "moduleResolution": "bundler", "jsx": "preserve" }\n}\n`,
   "src/mail/reminder.ts": "export const reminder = (guest: string) => `Dear ${guest}, tomorrow is your day.`;\n",
+  "src/session/guests.ts": `import type { Stay } from "../types";
+
+/** What the harbor knows of a guest who is signed in. */
+export interface Session {
+  guest: string;
+  /** The stay that the guest looked at last. */
+  stay: Stay | null;
+  language: string;
+  started: number;
+}
+
+const sessions = new Map<string, Session>();
+
+/** Signs a guest in. A second device gets a session of its own. */
+export function signIn(id: string, guest: string, language = "en"): Session {
+  const session: Session = { guest, stay: null, language, started: Date.now() };
+  sessions.set(id, session);
+  return session;
+}
+
+export function signOut(id: string): void {
+  sessions.delete(id);
+}
+
+/** The session of a request; null for a stranger. */
+export function sessionOf(id: string): Session | null {
+  return sessions.get(id) ?? null;
+}
+
+/** Keeps the stay that a guest looks at, so the next page opens with it. */
+export function lookAt(id: string, stay: Stay): void {
+  const session = sessions.get(id);
+  if (session) session.stay = stay;
+}
+
+/** The pages of a session change to another language at once. */
+export function speak(id: string, language: string): void {
+  const session = sessions.get(id);
+  if (session) session.language = language;
+}
+
+/** The guests by name, for the office. */
+export function guestList(): string[] {
+  const names = [...sessions.values()].map((s) => s.guest);
+  return [...new Set(names)].sort((a, b) => a.localeCompare(b));
+}
+
+/** How many devices a guest is signed in on. */
+export function devicesOf(guest: string): number {
+  return [...sessions.values()].filter((s) => s.guest === guest).length;
+}
+
+/** What a restart of the server brings back. */
+export const toSave = () => [...sessions.entries()];
+
+export function restore(saved: Iterable<[string, Session]>): void {
+  for (const [id, session] of saved) {
+    sessions.set(id, session);
+  }
+}
+`,
   "src/types.ts": `export interface Berth {
   id: string;
   /** Length in metres. */
@@ -184,6 +245,15 @@ export function Month({ first, berths, stays, onPick }: Props) {
 export const unsaved = {
   "feat/sign-out": [
     { file: "src/session/idle.ts", now: "/** A guest who does nothing for an hour is signed out. */\nexport const LIMIT = 60 * 60 * 1000;\n\nexport const isOver = (last: number, now: number) => now - last > LIMIT;\n" },
+    { file: "src/session/guests.ts", was: 'import type { Stay } from "../types";\n', now: 'import type { Stay } from "../types";\nimport { isOver } from "./idle";\n' },
+    { file: "src/session/guests.ts", was: "  started: number;\n", now: "  started: number;\n  /** When the guest did something last. */\n  seen: number;\n" },
+    { file: "src/session/guests.ts", was: "language, started: Date.now() };", now: "language, started: Date.now(), seen: Date.now() };" },
+    {
+      file: "src/session/guests.ts",
+      was: "/** The session of a request; null for a stranger. */\nexport function sessionOf(id: string): Session | null {\n  return sessions.get(id) ?? null;\n}\n",
+      now: "/** The session of a request; null for a stranger, and for a guest who did nothing for too long. */\nexport function sessionOf(id: string): Session | null {\n  const session = sessions.get(id);\n  if (!session) return null;\n  if (isOver(session.seen, Date.now())) {\n    signOut(id);\n    return null;\n  }\n  session.seen = Date.now();\n  return session;\n}\n",
+    },
+    { file: "src/session/guests.ts", was: "    sessions.set(id, session);\n  }\n}", now: "    if (!isOver(session.seen, Date.now())) sessions.set(id, session);\n  }\n}" },
     { file: "src/types.ts", was: "  guest: string;\n", now: "  guest: string;\n  /** When the guest did something last. */\n  seen: number;\n" },
   ],
   "fix/phone-calendar": [

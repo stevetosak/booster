@@ -1766,8 +1766,8 @@ function WindowPage() {
                     code.focus();
                   }}
                   onKeep={(path) => code.keep(path)}
+                  onCopy={(text) => void wails.copy(text)}
                 />
-                {inCode && <CodeFoot code={code} onCopy={(text) => void wails.copy(text)} />}
               </section>
               {ui.search && shown && pool.current?.shown() && (
                 <SearchBar key={shown.id} terminal={pool.current.shown()!} onClose={() => dispatch({ type: "search", open: false })} />

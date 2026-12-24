@@ -101,10 +101,11 @@
 
   --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px;
 
-  /* The window: its strip with the island, the dock at the foot of the left side, and a bar in the well. */
+  /* The window: its strip with the island, the dock at the foot of the left side, the head of a view, and the line over the code. */
   --h-strip: 54px;
   --h-dock: 50px;
-  --h-tabs: 36px;
+  --h-view: 36px;
+  --h-line: 44px;
   --h-row: 28px;
   --w-folded: 54px;
   --gap-well: 10px;

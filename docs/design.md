@@ -284,28 +284,32 @@ The selected Agent fills the window with one of two rooms, one key apart:
   ([`design/mockup/new-session.html`](../design/mockup/new-session.html)). A
   button at the end of the session's bar counts the worktree's changes ("4
   files +26 -6") and opens their review in the code room.
-- The **code room** shows open files as tabs and the editor with its
-  breadcrumb, for the checkout of the session on the screen; a picker before
-  the tabs lists every checkout of the Agent's repository, and the
-  repository's mark or name in the tree opens its main checkout here. Files, Changes
-  and the shell are of the picked checkout, until the room switch goes back to
-  the session, which a pick leaves as it is. Files and
-  Changes are its views. Changes runs from where
-  the checkout's branch left main to the disk, untracked files included (the
-  main checkout: what is not committed), and names the agent sessions of the
-  checkout ("since main, by the session …"), not one per file: the core
-  cannot tell which agent wrote a line. A file of Changes opens in review, a
-  mode of its own tab rather than a second tab, so a file has one text, one
-  autosave and one conflict bar: a split diff of the base against the disk,
-  read-only so that a stray key is never saved unseen, with F7 and Shift+F7
-  between changes and on to the next file, and F4 to the file's editor at the
-  same line, as JetBrains' Jump to Source. Reviews share one preview tab, as
-  in VS Code: the next review takes it until the file is edited or the tab is
-  kept with a double click. A changed line gets a light band, its
-  changed words a stronger ground and a bar beside its number, and the lines
-  no change touches recede, so the eye goes to the change while the syntax
-  stays readable. A file new or removed since the base shows its one side
-  alone, every line marked, rather than a split against one empty line.
+- The **code room** is for the checkout of the session on the screen. One line
+  stands over the code: a button with the checkout, which lists every one of the
+  Agent's repository, and the open files, each a round plate that keeps its
+  whole name. The path of the file is at the foot, and each of its folders shows
+  itself in Files. The Operator chose this over a second line with the path
+  (2026-12-24). The repository's mark or name in the tree opens its main
+  checkout here. Files, Changes and the shell are of the picked checkout, until
+  the room switch goes back to the session, which a pick leaves as it is. Files
+  and Changes are its views. Changes runs from where the checkout's branch left
+  main to the disk, untracked files included (the main checkout: what is not
+  committed), and names the agent sessions of the checkout ("since main, by the
+  session …"), not one per file: the core cannot tell which agent wrote a line.
+  A file of Changes opens in review, a mode of its own tab rather than a second
+  tab, so a file has one text, one autosave and one conflict bar: a split diff
+  of the base against the disk, read-only so that a stray key is never saved
+  unseen. The way through it is a small black island over the last lines: the
+  file, "change 2 of 6", F7 and Shift+F7 between changes and on to the next
+  file, and F4 to the file's editor at the same line, as JetBrains' Jump to
+  Source. The cursor stops above it, and the foot says since when the file is
+  changed. Reviews share one preview tab, as in VS Code: the next review takes
+  it until the file is edited or the tab is kept with a double click. A changed
+  line gets a light band, its changed words a stronger ground and a bar beside
+  its number, and the lines no change touches recede, so the eye goes to the
+  change while the syntax stays readable. A file new or removed since the base
+  shows its one side alone, every line marked, rather than a split against one
+  empty line.
   Ctrl+Shift+Y asks about its selected lines, as in the editor.
   The editor edits and saves; a file that an agent changes on disk reloads
   in its tab, unless the tab holds unsaved edits, which it then marks.
@@ -1618,7 +1622,8 @@ smoked glass, darker and calmer than the rest: the first well was solid, and wit
 so large a part of it closed, the window did not look like glass to the Operator.
 What floats over both is a piece of the window's own glass that hides what it lies
 on: the card on hover, an open card of the Board, a menu and every other list that
-drops from a button. There is no title bar, no top bar and no
+drops from a button. The editor's own boxes (what it finds, offers and says) are solid,
+in the theme's colours. There is no title bar, no top bar and no
 status bar. What these said went to where it is looked for: the place to the
 island, the cursor and the language server to the foot of the code, and the
 account's limits to two rings at the foot of the left side, whose tip has the
@@ -1739,9 +1744,10 @@ to booster's roles.
 
 The interface is set in Inter on Linux and in the system's face on macOS, code
 in JetBrains Mono. The scale is dense and fixed for a desktop tool: rows 28 px,
-tabs 36 px, the strip with the island 54 px, a side 300 px, and Ask about code
-280 px. Rows below the 32 px that touch screens need are waived on purpose:
-booster runs with keys and a mouse at JetBrains' density.
+the head of a view 36 px, the line of open files 44 px, the strip with the
+island 54 px, a side 300 px, and Ask about code 280 px. Rows below the 32 px
+that touch screens need are waived on purpose: booster runs with keys and a
+mouse at JetBrains' density.
 
 ### The glass
 

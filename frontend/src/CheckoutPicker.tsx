@@ -12,7 +12,7 @@ export const pickerClass = "checkout-btn";
 /** The button before the code room's tabs: the checkout on the screen, and the way to another one. */
 export function CheckoutButton({ name, dir, open, onOpen }: { name: string; dir: string; open: boolean; onOpen(): void }) {
   return (
-    <button className={pickerClass} type="button" aria-haspopup="dialog" aria-expanded={open} title={`${dir}\nShow another checkout`} onMouseDown={keepFocus} onClick={onOpen}>
+    <button className={`btn ${pickerClass}`} type="button" aria-haspopup="dialog" aria-expanded={open} title={`${dir}\nShow another checkout`} onMouseDown={keepFocus} onClick={onOpen}>
       <FolderGit2 />
       <span className="name">{name}</span>
       <ChevronDown />
