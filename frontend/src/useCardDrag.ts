@@ -10,6 +10,8 @@ const threshold = 5;
 /** How near the end of a list a drag scrolls it, and how fast, in px. */
 const scrollEdge = 36;
 const scrollStep = 9;
+/** How long a card stands where the hand let go of it, in ms, when the core does not move it: it answers much sooner. */
+const standsFor = 600;
 
 interface Press {
   /** The card, or the topic whose row was pressed. */
@@ -54,11 +56,12 @@ export function useCardDrag(board: BoardWays) {
   const ways = useRef(board);
   ways.current = board;
 
-  const stop = () => {
+  /** Ends the drag; what the hand held goes too, unless it stands there. */
+  const stop = (stands = false) => {
     const d = press.current?.drag;
     if (d) {
       cancelAnimationFrame(d.frame);
-      d.ghost.remove();
+      if (!stands) d.ghost.remove();
       d.gap.remove();
       clearMarks();
       press.current!.el.classList.remove("dragging");
@@ -188,12 +191,13 @@ export function useCardDrag(board: BoardWays) {
     const d = p?.drag;
     if (p && d) {
       ended.current = true;
-      const { ids } = d;
+      const { ids, ghost } = d;
       d.at = { x: ev.clientX, y: ev.clientY };
-      letGo.current = { ids, box: d.ghost.getBoundingClientRect(), at: performance.now() };
+      letGo.current = { ids, box: ghost.getBoundingClientRect(), at: performance.now(), clear: () => ghost.remove() };
       const to = dropAt(p, d); // not d.to: a busy page has not drawn the last moves, and a card let go past Ready must not start
       const { source, place, move, topicToReady } = ways.current;
-      stop();
+      stop(to !== null);
+      setTimeout(letGo.current.clear, standsFor);
       if ("topic" in p.of) {
         if (to && "column" in to) topicToReady(p.of.topic, to.before);
       } else if (to && "group" in to) {
@@ -205,7 +209,7 @@ export function useCardDrag(board: BoardWays) {
   };
 
   return {
-    handlers: { onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: stop },
+    handlers: { onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: () => stop() },
     letGo,
     /** The click that follows a drag opens nothing. */
     justEnded: () => ended.current,
