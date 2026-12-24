@@ -127,12 +127,13 @@ Inbox to Done ([below](#the-board)). On a machine with no Projects it opens on
 
 The Overview (Ctrl+Shift+O) has every Project: a row for each, with what was
 done in the last 14 days, what is under way now and what comes next. Done has a
-bar per day, the Plans that ended and the last closed Tasks. Now has the Plans
-under way with their meter of done steps, bold when a Task of the Plan moved in
-the last week, and the open Tasks; work that no one touched for longer says
-since when. Next has each Plan's next step beside it, then the Plans not begun
-and the deferred items. The arrow of a row opens it in place, and "Open or fold
-all" does so for every row. The Project the Operator came from comes first, and
+bar per day, the Plans that ended and the last closed Tasks. Now has the open Tasks
+and the Plans under way, each Plan as a bar that is filled as far as its steps are
+done: amber while a Task of it waits for you, blue while an agent works on it, and
+bold when a Task of it moved in the last week; work that no one touched for longer
+says since when. Next has each Plan's next step beside it, then the Plans not begun
+and the deferred items. A click on a Plan or on the Project's mark opens the row in
+place and folds it again, and "Open or fold all" does so for every row. The Project the Operator came from comes first, and
 the Projects with nothing to show share one line at the foot. A click on a Task
 opens its card: what its Sections did, its next step, its goal and, while it is
 open, a button to its session or to a new one in its checkout. Tab reaches each

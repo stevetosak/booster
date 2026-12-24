@@ -43,21 +43,24 @@ was named the Board until the notes became cards, which got a board of their
 own (decision 38 of [plan.md](plan.md)); the mockups before that, and the
 decisions before 38, name it so. `booster overview` prints it.
 
-Each Project has one row, and time runs through it from left to right in three
-columns whose headings stay at the top. The **Now** column is lit down the
-whole Overview, so the eye finds the present first. **Done** covers fourteen
-days: a bar per day, on one scale for every Project, so that a quiet week and a
-busy one can be told apart; the Plans that ended; and the last closed Tasks.
-**Now** holds the Plans under way, each with its meter of done steps, and the
-open Tasks. A Plan is under way when a Task on it is open, a step of it is done
-or its status is active, since "proposed" stays on Plans that are nearly
-finished; it is bold when a Task of it moved in the last seven days, and work
-that no one touched for longer says since when. **Next** has each Plan's next
-step beside that Plan, then the Plans not begun and the deferred items.
+Each Project has one row under its mark, and time runs through it from left to
+right in three columns whose headings stay at the top. No line parts the rows,
+and only the present is lit, so the eye finds it first: a Plan under way is a
+**bar of light**, filled as far as its steps are done. It is amber while a Task of
+it waits for the Operator, blue while an agent works on it, and dim otherwise.
+**Done** covers fourteen days: a bar per day, on one scale for every Project, so
+that a quiet week and a busy one can be told apart; the Plans that ended; and the
+last closed Tasks. **Now** holds the Plans under way and the open Tasks. A Plan is
+under way when a Task on it is open, a step of it is done or its status is active,
+since "proposed" stays on Plans that are nearly finished; it is bold when a Task of
+it moved in the last seven days, and work that no one touched for longer says since
+when. **Next** has each Plan's next step beside that Plan, then the Plans not begun
+and the deferred items.
 
-A row is short, so that every Project stands on one screen, and opens in place
-to all of it; one button opens or folds every row, and what is open stays so
-while the window runs. In a short row the Plans come first, those with a Task
+A row is short, so that every Project stands on one screen. A click on a Plan, or
+on the Project's mark, which becomes an arrow under the pointer, opens it in place
+to all of it; one button opens or folds every row, and what is open stays so while
+the window runs. In a short row the Plans come first, those with a Task
 that waits for the Operator before the others, and the Tasks on no Plan share
 its last line ("3 Tasks: Night mode, Print view, …") however many Plans there
 are, so that neither hides the other. The Task that waits or works stands first
@@ -66,8 +69,7 @@ opens the row. Where more Plans wait than the row has lines, "2 more Plans under
 way" has the waiting mark too. Apart from that the Plans keep the order in which
 they were last touched, as they do in an open row.
 
-The Project the Operator came from is first and marked, the others keep the
-rail's order, the personal deferred items have a row at the end, and the
+The Project the Operator came from is first, the others keep the rail's order, the personal deferred items have a row at the end, and the
 Projects with nothing to tell share one line at the foot. A filter narrows
 every column and opens what it finds. "Read again" forces a new read from kalfa
 past the core's 60 s cache, and a read that failed stands in red under its
@@ -79,7 +81,8 @@ and for an open Task the way to its session, or to a new one in its checkout.
 An agent's mark stands on the one Task that the Agents tree gives its session,
 not on every Task of its branch, since several Tasks on the default branch
 share it. Where the window is narrow, the Project's name and Done stand over
-Now and Next, and Done, which has no column there, says its own name.
+Now and Next. Done has no column there, so it says its own name, and in a short
+row it is only the bars of the days.
 
 It was chosen in a sixth round of the mockup
 ([`design/mockup/board-overview.html`](../design/mockup/board-overview.html)).
@@ -378,7 +381,8 @@ a popup that pins to one. For search: every Project's files in Search Everywhere
 checkout. For the Overview itself: a table with Tasks and Plans in separate
 columns (a Task's Plan did not show), a card per Project with the Tasks under
 their Plans (clear, but tall), and every Task by when it was last worked on
-(Plans only as a fold).
+(Plans only as a fold). For its look, the Overview with Now as one lit sheet from
+top to foot, as the mockup draws it, and one with a sheet per Project (2026-12-24).
 
 ## The Agents tree
 
@@ -1576,12 +1580,12 @@ the Project list and not in the list itself: an older build writes the whole
 list and drops what it does not know, which would deal the marks anew after
 each way back.
 
-The mark stands wherever a list names a Project: the Agents tree, Switch
-Project, the Projects view, the Board and its chips, Search Everywhere, Recent,
-the checkout picker and the Project picker of the note box. It tells the
+The mark stands wherever a list names a Project: the Agents tree, the Overview,
+Switch Project, the Projects view, the Board and its chips, Search Everywhere,
+Recent, the checkout picker and the Project picker of the note box. It tells the
 Project's name on hover, and to a screen reader where the name does not stand
-beside it. The Overview's rows, the tree's session rows and the island
-have none, since one name already stands over them.
+beside it. The tree's session rows and the island have none, since one name already
+stands over them.
 
 The twelve colours are six hues, each in a middle and a deep tone, kept away
 from the hues of working and waiting and darker than both. They are not roles of a theme: a mark brings its own ground and ink, at
@@ -1860,7 +1864,8 @@ box, those with the longest way first, while all else fades. The boxes and the
 lines come when the names are nearly there. The way back is the same and shorter,
 and it can turn round at any moment. A card of the Board that changes its column goes
 as a picture of itself over the others, for 0.6 s, while its old place closes and the
-new one opens under it.
+new one opens under it. When the Overview opens, the light runs into the bars of its
+Plans, once and in the same time.
 
 The map moves more than any other place, since it is there to be looked at. Each
 light on it still says something. Work goes out from an Agent along the branch,
