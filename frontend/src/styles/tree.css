@@ -189,9 +189,11 @@
 .tree-card > div { display: grid; grid-template-columns: 8px minmax(0, 1fr); gap: 8px; margin-top: 5px; color: var(--says); font-size: var(--text-xs); line-height: 1.4; }
 .tree-card > div > .state { margin-top: 4.5px; animation: none; }
 .tree-card > div > .gdone { margin: 3.5px 0 0 -1px; color: var(--state); }
-.tree-card > div > p { will-change: opacity; transition: opacity var(--dur-micro) var(--ease-out); }
-.tree-card.comes > div > p { opacity: 0.55; }
 .tree-card i { color: var(--color-muted); font-style: normal; white-space: nowrap; }
+/* Old words while new ones come. Weaker by colour: opacity would put them in a layer of their own, and WebKit moves a layer to the
+   next row some pictures before it has the words of that row. */
+.tree-card.comes > div > p { color: color-mix(in oklab, var(--says) 55%, transparent); transition: color var(--dur-micro) var(--ease-out); }
+.tree-card.comes i { color: color-mix(in oklab, var(--color-muted) 55%, transparent); }
 
 /* A share, as a short bar. */
 .use-meter { display: inline-block; flex: none; width: 56px; height: 4px; margin-right: var(--space-2xs); border-radius: var(--radius-pill); background: var(--color-paper-4); overflow: hidden; vertical-align: middle; }

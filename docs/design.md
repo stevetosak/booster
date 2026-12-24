@@ -1793,11 +1793,11 @@ stand above the list.
 The card on hover is glass and hides the words below it all the same. As it opens,
 the page asks the window for the small picture of the glass that it lies on
 (`/glass.png`), and lays it in the card where the glass itself is. The answer takes
-10 to 30 ms. Only the first card waits for it, since a later one has the last
-picture until then. It is a picture of one moment, and what changes behind the
-window while the card is open does not show in it. The card has light of its own, so
-the window darkens the picture where the desktop is bright, and the words keep their
-4:1 there too. In a window with no glass the card has the plain ground.
+5 ms. Only the first card waits for it, since a later one has the last picture until
+then. It is a picture of one moment, and what changes behind the window while the
+card is open does not show in it. The card has light of its own, so the window
+darkens the picture where the desktop is bright, and the words keep their 4:1 there
+too. In a window with no glass the card has the plain ground.
 
 The window on Linux has no frame of the system, and is still a window like any
 other. It is given an empty title bar, so GTK goes on drawing its shadow and
