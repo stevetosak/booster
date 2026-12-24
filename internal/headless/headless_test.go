@@ -22,6 +22,7 @@ func TestEnv(t *testing.T) {
 	got := Env([]string{
 		"HOME=/home/op", "CLAUDECODE=1", "ANTHROPIC_API_KEY=k", "ANTHROPIC_AUTH_TOKEN=t", "ANTHROPIC_BASE_URL=https://x.invalid",
 		"CLAUDE_CODE_USE_BEDROCK=1", "CLAUDE_CODE_USE_VERTEX=1", "CLAUDE_CODE_OAUTH_TOKEN=o", "CLAUDE_CONFIG_DIR=/c", "DISABLE_AUTOUPDATER=1",
+		"CLAUDE_CODE_EFFORT_LEVEL=max", "MAX_THINKING_TOKENS=9000",
 	})
 	if want := []string{"HOME=/home/op", "CLAUDE_CODE_OAUTH_TOKEN=o", "CLAUDE_CONFIG_DIR=/c", "DISABLE_AUTOUPDATER=1"}; !slices.Equal(got, want) {
 		t.Errorf("Env: %q, want %q", got, want)

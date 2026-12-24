@@ -131,8 +131,9 @@ func (s *Store) Read(ctx context.Context, kind session.Kind, id string) ([]Turn,
 type End struct {
 	Turns []Turn // the last ones, the first of them perhaps without its beginning
 	// Recap is what the agent itself wrote last to sum the conversation up for
-	// the Operator; "" for none.
+	// the Operator; "" for none. IsOld says that more was said after it.
 	Recap string
+	IsOld bool
 }
 
 // endBytes is how much of a transcript its End is read from. A tool's result can
@@ -143,7 +144,7 @@ const endBytes = 4 << 20
 // takes: days of work are a hundred megabytes. ErrNone when there is none.
 func (s *Store) End(ctx context.Context, kind session.Kind, id string) (End, error) {
 	c, err := s.read(ctx, kind, id, endBytes)
-	return End{Turns: c.turns, Recap: c.recap}, err
+	return End{Turns: c.turns, Recap: c.recap, IsOld: c.recap != "" && len(c.turns) > c.summed}, err
 }
 
 // read reads a transcript, or its last bytes when last is not 0. The line that
@@ -256,9 +257,10 @@ func eachLine(ctx context.Context, r io.Reader, do func(line []byte)) error {
 
 // conversation gathers the turns of a transcript.
 type conversation struct {
-	turns []Turn
-	recap string // the last one
-	dir   string // where the agent runs, to which a tool's path is relative
+	turns  []Turn
+	recap  string // the last one
+	summed int    // how many turns there were then
+	dir    string // where the agent runs, to which a tool's path is relative
 }
 
 func (c *conversation) say(who Who, text string, at time.Time) {

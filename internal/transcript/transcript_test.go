@@ -210,7 +210,7 @@ func TestEnd(t *testing.T) {
 		}
 		return e
 	}
-	if got, want := end(session.KindClaude, claudeID), (End{claudeTurns, "We plan the settings file (its schema first). Next, write it."}); !reflect.DeepEqual(got, want) {
+	if got, want := end(session.KindClaude, claudeID), (End{Turns: claudeTurns, Recap: "We plan the settings file (its schema first). Next, write it.", IsOld: true}); !reflect.DeepEqual(got, want) {
 		t.Errorf("a short one:\n got %+v\nwant %+v", got, want)
 	}
 	if got := end(session.KindPi, piID); len(got.Turns) != len(piTurns) || got.Recap != "" {
@@ -220,9 +220,10 @@ func TestEnd(t *testing.T) {
 	said := func(text string) string {
 		return `{"type":"assistant","message":{"content":[{"type":"text","text":"` + text + `"}]}}`
 	}
-	write(t, filepath.Join(home, ".claude", "projects", "-src-app", id+".jsonl"), said("the beginning"), said(strings.Repeat("x", endBytes)), said("the end"))
-	if got := end(session.KindClaude, id); len(got.Turns) != 1 || got.Turns[0].Text != "the end" {
-		t.Errorf("a long one has %d turns", len(got.Turns))
+	recap := `{"type":"system","subtype":"away_summary","content":"Halfway."}`
+	write(t, filepath.Join(home, ".claude", "projects", "-src-app", id+".jsonl"), said("the beginning"), said(strings.Repeat("x", endBytes)), said("the end"), recap)
+	if got := end(session.KindClaude, id); len(got.Turns) != 1 || got.Turns[0].Text != "the end" || got.Recap != "Halfway." || got.IsOld {
+		t.Errorf("a long one has %d turns and the recap %q, which is old: %v", len(got.Turns), got.Recap, got.IsOld)
 	}
 	if _, err := s.End(context.Background(), session.KindClaude, "3c3c3c3c-0000-4000-8000-000000000000"); !errors.Is(err, ErrNone) {
 		t.Errorf("one that is not there: %v", err)

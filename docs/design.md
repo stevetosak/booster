@@ -666,12 +666,18 @@ and what an agent said last tells what it did, not how far the work is. So the
 smallest model writes both, in a run with no tool, as it does the name.
 
 The run reads what kalfa says of the work (the goal, what the thread asks, the
-closed Sections, the Next), the last prompts and answers, what the agent asks at
-this moment, and the recap that Claude Code writes of a conversation that is left
-alone. It also gets the sentence on the task that the card has, and gives that back
-word for word while it fits, since a card that words the same work in a new way
-each time is hard to know again. The second sentence begins with what the Operator
-has to do, where there is such a thing.
+closed Sections), the last prompts, the last answers with most of the newest one,
+what the agent asks at this moment, and the recap that Claude Code writes of a
+conversation that is left alone. It also gets the sentence on the task that the card
+has, and gives that back word for word while it fits, since a card that words the
+same work in a new way each time is hard to know again. The second sentence begins
+with what the Operator has to do, where there is such a thing.
+
+What is older than the agent's last words misleads the model: it took the Next of a
+Task for what was left to do, also after the agent had said that it was done, and a
+recap for the state of an hour later. So the Next goes along only while nothing was
+said yet, and an older recap only as what the work is for. The run has medium effort
+too, since at the low one the model at times did not think at all.
 
 A run starts when a turn ends and when the agent asks something in the middle of
 one, and once in the first turn, which is often all that a worker has. That is not
@@ -685,12 +691,11 @@ command, or asks for a yes to one. The same stands there for good while the swit
 is off or a limit is near, below the first sentence of the goal or the name of the
 session.
 
-The trial was on the 17 live sessions. Each got both sentences, in 3 seconds and for
-2,900 tokens, and in a second run all 17 kept the one on the task. Nine of those on
-the state were held against the end of what the agent had said, and were right,
-though one left out that two checks were still open; the others were read only
-beside the last question or the first sentence of the last answer. On a mean day 116
-turns end, so the runs take some 0.04 % of what the sessions use.
+The sentences were judged on the 17 live sessions, against the last words of each
+agent. Fifteen said where the work stood; one told the Operator to try what a worker
+was still building, and one left out a decision that was theirs. In a second run all
+17 kept the sentence on the task. A run took 4 seconds and 3,100 tokens. On a mean day
+116 turns end, so the runs take some 0.04 % of what the sessions use.
 
 Rejected as the only source: Claude Code's recap, which 13 of 19 sessions had and
 which comes minutes after a turn and never while an agent works; a field that the

@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"github.com/stevetosak/booster/internal/agentstate"
@@ -15,11 +16,11 @@ import (
 	"github.com/stevetosak/booster/internal/transcript"
 )
 
-// model is the smallest one, and it does this well: on 17 sessions of the
-// Operator's it wrote both sentences each time. Nine on the state were held
-// against the end of what the agent had said, and were right, though one left out
-// that two checks were still open.
-var model = headless.Choice{Model: "haiku", Effort: "low"}
+// model is the smallest one, and it does this well: of its sentences on the state
+// of 17 sessions of the Operator's, 15 said what the agents had said last. With low
+// effort it at times did not think at all, and took a step that was done for one
+// that was left.
+var model = headless.Choice{Model: "haiku", Effort: "medium"}
 
 // instruction is the run's whole system prompt.
 //
@@ -43,6 +44,7 @@ type question struct {
 	Done       []string `json:"done"`
 	Next       string   `json:"next"`
 	Recap      string   `json:"recap"`
+	Earlier    string   `json:"earlier"` // a recap after which more was said
 	Prompts    []string `json:"prompts"`
 	Said       []string `json:"said"`
 }
@@ -79,28 +81,41 @@ func (b *Briefer) questionOf(ctx context.Context, s session.Info) (q question, o
 	b.mu.Unlock()
 	q = question{
 		Name: s.Called(), Repository: w.Repository, State: stateOf(s), Asks: asksOf(s),
-		Goal: oneline.Ends(w.Goal, 2000, 500), Asked: w.Asked, Done: append([]string{}, w.Done[max(0, len(w.Done)-lastDone):]...), Next: oneline.Ends(w.Next, 500, 0),
-		Recap: end.Recap, Prompts: said(end.Turns, transcript.You, "", 250, 150), Said: said(end.Turns, transcript.Agent, last, 300, 600),
+		Goal: oneline.Ends(w.Goal, 2000, 500), Asked: w.Asked, Done: append([]string{}, w.Done[max(0, len(w.Done)-lastDone):]...),
+		Prompts: said(end.Turns, transcript.You, "", 250, 150), Said: said(end.Turns, transcript.Agent, last, 600, 1400),
 	}
 	if s.Brief != nil {
 		q.Present = s.Brief.Task
 	}
+	// What is older than the last words of the agent says no more where the work
+	// stands, and the model would take a step that is done for one that is left.
+	if len(q.Said) == 0 {
+		q.Next = oneline.Ends(w.Next, 500, 0)
+	}
+	if end.IsOld {
+		q.Earlier = end.Recap
+	} else {
+		q.Recap = end.Recap
+	}
 	return q, q.Goal != "" || q.Asked != "" || q.Recap != "" || len(q.Prompts)+len(q.Said) > 0
 }
 
-// said are the last texts of one side, the newest last. last is one that the
+// said are the last texts of one side, the newest last and with the most room:
+// where the work stands is told in the middle of it too. last is one that the
 // turns may not have yet.
 func said(turns []transcript.Turn, who transcript.Who, last string, first, end int) []string {
-	out := []string{}
-	for _, t := range turns {
-		if t.Who == who && strings.TrimSpace(t.Text) != "" {
-			out = append(out, oneline.Ends(t.Text, first, end))
+	texts := []string{}
+	for _, t := range append(slices.Clip(turns), transcript.Turn{Who: who, Text: last}) {
+		text := oneline.Ends(t.Text, first, end)
+		if t.Who == who && text != "" && (len(texts) == 0 || texts[len(texts)-1] != text) {
+			texts = append(texts, text)
 		}
 	}
-	if text := oneline.Ends(last, first, end); text != "" && (len(out) == 0 || out[len(out)-1] != text) {
-		out = append(out, text)
+	texts = texts[max(0, len(texts)-lastTurns):]
+	for i := range max(0, len(texts)-1) {
+		texts[i] = oneline.Ends(texts[i], 200, 200)
 	}
-	return out[max(0, len(out)-lastTurns):]
+	return texts
 }
 
 func stateOf(s session.Info) string {

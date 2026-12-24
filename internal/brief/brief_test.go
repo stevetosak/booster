@@ -240,7 +240,7 @@ func TestAfterATurn(t *testing.T) {
 	r := w.runs()[0]
 	want := question{
 		Name: "map", Repository: "harbor", State: "idle", Present: known.Task, Goal: "Draw a map of the harbor. No boats.", Asked: "a map, please",
-		Done: []string{"2", "3", "4", "5", "The piers"}, Next: "The boats", Recap: "We draw a map.",
+		Done: []string{"2", "3", "4", "5", "The piers"}, Recap: "We draw a map.",
 		Prompts: []string{"draw the harbor"}, Said: []string{"The piers are drawn. Which colour do you want?"},
 	}
 	if a, b := asJSON(r.Asked), asJSON(want); a != b {
@@ -491,6 +491,35 @@ func TestSaid(t *testing.T) {
 	} {
 		if got := said(talk, c.who, c.last, 300, 600); !slices.Equal(got, c.want) {
 			t.Errorf("%s with %q: %q, want %q", c.who, c.last, got, c.want)
+		}
+	}
+	long := strings.Repeat("a", 900)
+	if got := said(turns("", long, "", long+"b").Turns, transcript.Agent, "", 300, 600); len(got) != 2 || len(got[0]) != 405 || len(got[1]) != 905 {
+		t.Errorf("of two long ones the newest has the most room: %d and %d bytes", len(got[0]), len(got[1]))
+	}
+}
+
+// TestWhatIsOld: once the agent said something after them, a run does not read
+// the next step, and it reads the recap as an earlier one.
+func TestWhatIsOld(t *testing.T) {
+	end := turns("draw the harbor", "The boats are drawn.")
+	end.Recap = "The boats come next."
+	old := end
+	old.IsOld = true
+	for _, c := range []struct {
+		name string
+		end  transcript.End
+		want question
+	}{
+		{"nothing said yet", transcript.End{}, question{Next: "The boats"}},
+		{"a recap at the end", end, question{Recap: end.Recap}},
+		{"more said since", old, question{Earlier: end.Recap}},
+	} {
+		w := newWorld(t, agent("s", agentstate.Idle))
+		w.ends["s"], w.work["s"] = c.end, Work{Goal: "Draw a map", Next: "The boats"}
+		q, ok := w.questionOf(t.Context(), w.sessions[0])
+		if got := (question{Next: q.Next, Recap: q.Recap, Earlier: q.Earlier}); !ok || asJSON(got) != asJSON(c.want) {
+			t.Errorf("%s: %v, %s", c.name, ok, asJSON(got))
 		}
 	}
 }

@@ -1036,7 +1036,7 @@ its work is for, and where that stands, in the colour of its state and with how
 long it has been so. Claude Code's `haiku` writes them, in a run with no tool, when
 a turn ends, when the agent asks something, and once in the first turn, a minute
 after it began. When the card opens on words that are older than the agent's state,
-or older than two minutes while it works, new ones come while you look, in some 3
+or older than two minutes while it works, new ones come while you look, in some 4
 seconds.
 
 A run gets what kalfa says of the work, the end of the conversation and the present

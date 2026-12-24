@@ -79,7 +79,7 @@ func (claude) take(c *conversation, line []byte) {
 	case "system":
 		var recap string
 		if e.Subtype == recapSubtype && json.Unmarshal(e.Content, &recap) == nil {
-			c.recap = recapNote.ReplaceAllString(recap, "")
+			c.recap, c.summed = recapNote.ReplaceAllString(recap, ""), len(c.turns)
 		}
 	}
 }

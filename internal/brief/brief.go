@@ -16,6 +16,7 @@ import (
 	"context"
 	"log"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -318,7 +319,7 @@ func (b *Briefer) write(ctx context.Context, s session.Info) {
 		log.Printf("briefs: session %s keeps what it has: %s", s.ID, why)
 		return
 	}
-	if says.Task == "" {
+	if says.Task == "" || strings.EqualFold(says.Task, q.Present) {
 		says.Task = q.Present
 	}
 	if b.opts.On() {
