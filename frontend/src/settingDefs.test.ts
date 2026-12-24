@@ -94,6 +94,7 @@ test("a text is not empty, and a number steps within its bounds", () => {
 test("the group on the screen stays while its heading shows", () => {
   const tops = [{ group: "a", top: 0 }, { group: "b", top: 500 }, { group: "c", top: 600 }];
   expect(groupOnScreen("a", tops, 0, 400)).toBe("a");
+  expect(groupOnScreen("b", tops, 0, 800)).toBe("a"); // the start of the list
   expect(groupOnScreen("a", tops, 300, 400)).toBe("b");
   expect(groupOnScreen("c", tops, 300, 400)).toBe("c"); // the last one, which cannot reach the top
   expect(groupOnScreen("c", tops, 100, 300)).toBe("a"); // its settings fill the screen
