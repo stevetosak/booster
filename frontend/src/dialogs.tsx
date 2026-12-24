@@ -1,62 +1,60 @@
-import { Inbox } from "lucide-react";
+import { FilePen, Inbox, Square, SquareTerminal, X } from "lucide-react";
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { endAsks } from "./closing";
 import type { Session, ShellCommand } from "./core";
+import { islandQuestion } from "./IslandFaces";
 import { keepFocus } from "./input";
 import { isKey, keyOf } from "./keys";
-import { kindNames, sessionState, shortDir, statusText, tabTitle } from "./model";
+import { fileFields } from "./match";
+import { sessionState, shortDir, statusText, tabTitle } from "./model";
 import { isWritten } from "./newNote";
 import { KeyBox, moved, Overlay } from "./popup";
 import { ProjectPicker } from "./ProjectPicker";
+import { RedQuestion } from "./RedQuestion";
 import { StateMark } from "./StateMark";
 
-/** A small box over the window: End and Send. */
+/** A small box over the window: Send. */
 function Dialog(props: { label: string; onDismiss(): void; onKeyDown?(ev: KeyboardEvent): void; children: ReactNode }) {
   return <Overlay className="dialog" {...props} />;
 }
 
 interface CloseProps {
   session: Session;
+  /** Whose it is, when its name does not say so. */
+  of?: string;
   /** A shell's name, as its tab has it. */
   shell?: string;
   /** What runs in the shell; null when the core cannot tell. */
   commands?: ShellCommand[] | null;
+  home: string;
   onClose(): void;
   onDismiss(): void;
 }
 
 /** Asks before an agent that works or waits ends, or a shell in which a command runs. */
-export function CloseDialog({ session, shell, commands, onClose, onDismiss }: CloseProps) {
+export function CloseDialog({ session, of, shell, commands, home, onClose, onDismiss }: CloseProps) {
+  const question = { label: "End the session", sign: Square, yes: "End it", onYes: onClose, onDismiss };
+  if (session.kind === "shell")
+    return (
+      <RedQuestion {...question} plain={SquareTerminal} name={shell ?? tabTitle(session)} of={of ? `shell in ${of}` : "shell"} asks={commands ? "End it and what runs in it?" : "End this shell?"}>
+        {commands ? <ShellCommands commands={commands} /> : <p>booster cannot tell whether a command runs in it.</p>}
+      </RedQuestion>
+    );
+  const asked = session.status?.state === "waiting" && islandQuestion(session, home);
+  const { waiting } = session;
   return (
-    <Dialog
-      label="End the session"
-      onDismiss={onDismiss}
-      onKeyDown={(ev) => {
-        if (ev.key === "Enter") onClose();
-      }}
-    >
-      {session.kind === "shell" ? (
+    <RedQuestion {...question} project={session.project} name={tabTitle(session)} of={of} asks={endAsks(session)}>
+      {(asked || waiting) && (
         <>
-          <h3>End the shell “{shell ?? tabTitle(session)}”?</h3>
-          {commands ? <ShellCommands commands={commands} /> : <p>booster cannot tell whether a command runs in it.</p>}
-        </>
-      ) : (
-        <>
-          <h3>End “{tabTitle(session)}”?</h3>
-          <p>
-            {kindNames[session.kind]} is {statusText(session)}.
-          </p>
-          {session.waiting && <p>{session.waiting.count === 1 ? "The prompt that waits in it is" : `The ${session.waiting.count} prompts that wait in it are`} not delivered then.</p>}
+          {asked && (
+            <p>
+              {asked.text} {asked.code && <code>{asked.code}</code>}
+            </p>
+          )}
+          {waiting && <p>{waiting.count === 1 ? "The prompt that waits in it is" : `The ${waiting.count} prompts that wait in it are`} not delivered then.</p>}
         </>
       )}
-      <div className="dialog-actions">
-        <button tabIndex={-1} className="btn" onClick={onDismiss}>
-          Keep it (Esc)
-        </button>
-        <button tabIndex={-1} className="btn danger" onClick={onClose}>
-          End it (Enter)
-        </button>
-      </div>
-    </Dialog>
+    </RedQuestion>
   );
 }
 
@@ -74,7 +72,7 @@ const namedCommands = 5;
 function ShellCommands({ commands }: { commands: ShellCommand[] }) {
   const more = commands.length - namedCommands;
   return (
-    <ul className="ending-commands">
+    <ul>
       {commands.slice(0, namedCommands).map((c, i) => (
         <li key={i}>
           {c.line ? <code>{c.line}</code> : "A command"} {runs[c.state]}
@@ -87,25 +85,11 @@ function ShellCommands({ commands }: { commands: ShellCommand[] }) {
 
 /** Closing a file whose edits cannot be saved now loses them. */
 export function CloseFileDialog({ path, why, onClose, onDismiss }: { path: string; why: string; onClose(): void; onDismiss(): void }) {
+  const { label, description } = fileFields(path);
   return (
-    <Dialog
-      label="Close the file"
-      onDismiss={onDismiss}
-      onKeyDown={(ev) => {
-        if (ev.key === "Enter") onClose();
-      }}
-    >
-      <h3>Close {path.slice(path.lastIndexOf("/") + 1)} and lose its edits?</h3>
+    <RedQuestion label="Close the file" plain={FilePen} sign={X} name={label} of={description} asks="Close it and lose its edits?" yes="Lose them" onYes={onClose} onDismiss={onDismiss}>
       <p>booster cannot save them: {why}</p>
-      <div className="dialog-actions">
-        <button tabIndex={-1} className="btn" onClick={onDismiss}>
-          Keep it (Esc)
-        </button>
-        <button tabIndex={-1} className="btn danger" onClick={onClose}>
-          Lose the edits (Enter)
-        </button>
-      </div>
-    </Dialog>
+    </RedQuestion>
   );
 }
 

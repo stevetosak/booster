@@ -1,10 +1,21 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { keepFocus } from "./input";
 import { openShape, pillShape, type Shape } from "./islandPlace";
 import { fadeOut } from "./motion";
 
 /** What the island opens for. Each has a light and a form of its own (styles/faces.css), so that it is known before a word of it is read. */
-export type IslandAction = "search" | "note" | "session" | "question" | "done";
+export type IslandAction = "search" | "note" | "session" | "question" | "done" | "end" | "project";
+
+const IslandLight = createContext<(colour: string | null) => void>(() => {});
+
+/** Gives the open island the light of what is chosen in it, where that says the colour and not the action; none is a plain light. */
+export function useIslandLight(colour: string | null): void {
+  const setLight = useContext(IslandLight);
+  useLayoutEffect(() => {
+    setLight(colour);
+    return () => setLight(null);
+  }, [setLight, colour]);
+}
 
 /** What is open in the island. */
 export interface Open {
@@ -36,6 +47,7 @@ const afterPointer = 1200;
  * in the strip moves for it, and the pill stays in its place below.
  */
 export function OpenIsland({ pill, lights, open }: Props) {
+  const layer = useRef<HTMLDivElement>(null);
   const shape = useRef<HTMLDivElement>(null);
   const face = useRef<HTMLDivElement>(null);
   const gone = useRef<HTMLDivElement>(null);
@@ -75,12 +87,13 @@ export function OpenIsland({ pill, lights, open }: Props) {
 
   useLeaving(shape, key, open?.leaves);
 
+  const setLight = useCallback((colour: string | null) => layer.current?.style.setProperty("--light", colour), []);
   /** What closes keeps its light on the shape until that is the pill again. */
   const light = useRef<IslandAction>();
   if (open) light.current = open.action;
 
   return (
-    <div className="island-layer">
+    <div ref={layer} className="island-layer">
       <div
         className={open?.modal ? "scrim on" : "scrim"}
         onMouseDown={(ev) => {
@@ -93,7 +106,7 @@ export function OpenIsland({ pill, lights, open }: Props) {
         <div className="inside">
           {open && (
             <Face key={open.key} action={open.action} box={face} gone={gone}>
-              {open.face}
+              <IslandLight.Provider value={setLight}>{open.face}</IslandLight.Provider>
             </Face>
           )}
           <div ref={gone} className="gone" aria-hidden="true" />

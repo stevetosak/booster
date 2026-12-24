@@ -72,7 +72,7 @@
 
 /* The open island (OpenIsland.tsx): the shape over the pill, which grows to what is open in it and goes back. The
    measures are those of design/mockup/whole-ui. It lies over the window and its open card. */
-.island-layer { position: fixed; inset: 0; z-index: var(--z-modal); pointer-events: none; }
+.island-layer { position: fixed; inset: 0; z-index: var(--z-modal); pointer-events: none; transition: --light 300ms; } /* the light moves here, and not on the shape, whose own way it would break */
 .island-layer > .scrim { position: absolute; inset: 0; background: rgb(4 8 12 / 0.46); opacity: 0; transition: opacity 260ms; }
 .island-layer > .scrim.on { opacity: 1; pointer-events: auto; }
 :root[data-frame="round"] .island-layer > .scrim { border-radius: var(--radius-window); }

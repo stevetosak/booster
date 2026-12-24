@@ -82,6 +82,7 @@ import { Strip } from "./Strip";
 import { SwitchProject } from "./SwitchProject";
 import { AddProject } from "./AddProject";
 import { MakeAgent, RemoveAgent } from "./AgentDialogs";
+import { DeleteCard } from "./DeleteCard";
 import { Bringing, type BringingDone } from "./bringing";
 import { EmptyRoom } from "./EmptyRoom";
 import { ImportProjects } from "./ImportProjects";
@@ -1473,7 +1474,7 @@ function WindowPage() {
   const reload = () => void savedOrLate(saveBoth(code, config.room)).finally(() => location.reload());
 
   /** What the Operator opened in the island: it has the keys until they dismiss it. */
-  const own = (action: IslandAction, face: ReactNode): Open => ({ key: action, action, face, modal: { onDismiss: dismiss } });
+  const own = (action: IslandAction, face: ReactNode): Open => ({ key: dialog!.kind, action, face, modal: { onDismiss: dismiss } });
   const inIsland = (): Open | null => {
     switch (dialog?.kind) {
       case "everywhere":
@@ -1543,6 +1544,56 @@ function WindowPage() {
                   throw e;
                 }),
               );
+            }}
+            onDismiss={dismiss}
+          />,
+        );
+      case "switch":
+        return own("project", <SwitchProject groups={all} onSelect={openProject} onAdd={openAdd} offers={offers} onOffer={openOffers} onDismiss={dismiss} />);
+      case "close":
+        if (!about) return null;
+        return own(
+          "end",
+          <CloseDialog
+            session={about}
+            of={ownerName(about)}
+            shell={aboutShell && tabName(aboutShell)}
+            commands={dialog.commands}
+            home={params.home}
+            onClose={() => {
+              dismiss();
+              attempt(core.close(about.id));
+            }}
+            onDismiss={dismiss}
+          />,
+        );
+      case "closeFile":
+        return own(
+          "end",
+          <CloseFileDialog
+            path={dialog.path}
+            why={whyUnsaved(checkoutOf(codeState.code, dialog.dir).files.find((f) => f.path === dialog.path))}
+            onClose={() => {
+              dismiss();
+              code.discard(dialog.path, dialog.dir);
+            }}
+            onDismiss={dismiss}
+          />,
+        );
+      case "deleteCard": {
+        const card = board.find(dialog.card);
+        return card ? own("end", <DeleteCard card={card} onDelete={() => board.remove(card)} onDismiss={dismiss} />) : null;
+      }
+      case "removeAgent":
+        return own(
+          "end",
+          <RemoveAgent
+            core={core}
+            agent={dialog.agent}
+            project={agents.tree?.agents.find((a) => a.name === dialog.agent)?.repositories.find((r) => r.project)?.project}
+            onRemoved={(change) => {
+              dismiss();
+              agentChanged(change, true);
             }}
             onDismiss={dismiss}
           />,
@@ -1874,17 +1925,6 @@ function WindowPage() {
             onDismiss={dismiss}
           />
         )}
-        {dialog?.kind === "removeAgent" && (
-          <RemoveAgent
-            core={core}
-            agent={dialog.agent}
-            onRemoved={(change) => {
-              dismiss();
-              agentChanged(change, true);
-            }}
-            onDismiss={dismiss}
-          />
-        )}
         {dialog?.kind === "restart" && <RestartDialog core={core} sessions={sessions} onDismiss={dismiss} />}
         {dialog?.kind === "agentMenu" && (
           <Menu
@@ -1902,16 +1942,6 @@ function WindowPage() {
           />
         )}
         {dialog?.kind === "offers" && <OffersPopup core={core} home={params.home} offers={offers} first={dialog.key} onDismiss={dismiss} />}
-        {dialog?.kind === "switch" && (
-          <SwitchProject
-            groups={all}
-            onSelect={openProject}
-            onAdd={openAdd}
-            offers={offers}
-            onOffer={openOffers}
-            onDismiss={dismiss}
-          />
-        )}
         {dialog?.kind === "recent" && (
           <Recent
             core={core}
@@ -2038,29 +2068,6 @@ function WindowPage() {
                 else takeAway(aboutFinished.id);
               },
             }))}
-            onDismiss={dismiss}
-          />
-        )}
-        {dialog?.kind === "closeFile" && (
-          <CloseFileDialog
-            path={dialog.path}
-            why={whyUnsaved(checkoutOf(codeState.code, dialog.dir).files.find((f) => f.path === dialog.path))}
-            onClose={() => {
-              dismiss();
-              code.discard(dialog.path, dialog.dir);
-            }}
-            onDismiss={dismiss}
-          />
-        )}
-        {dialog?.kind === "close" && about && (
-          <CloseDialog
-            session={about}
-            shell={aboutShell && tabName(aboutShell)}
-            commands={dialog.commands}
-            onClose={() => {
-              dismiss();
-              attempt(core.close(about.id));
-            }}
             onDismiss={dismiss}
           />
         )}

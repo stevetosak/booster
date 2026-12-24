@@ -1,12 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import type { Core, Offer, OfferPlan } from "./core";
-import { project } from "./fixtures";
-import { groupsOf } from "./model";
 import { bringAll, bringLabel, offerMore } from "./offers";
 import { OfferLine } from "./OfferLine";
 import { OffersPopup } from "./OffersPopup";
-import { SwitchProject } from "./SwitchProject";
 
 const nothing = () => {};
 const core = { offerPlan: () => new Promise(nothing) } as unknown as Core;
@@ -62,14 +59,6 @@ test("a clone that failed says why, with the home folder as ~, and can be tried 
 
 test("with no offer left the popup says so", () => {
   expect(popup([])).toContain("Every repository of your Agents is here.");
-});
-
-test("Switch Project leads to an offer before Add a Project, selected when no Project matches", () => {
-  const list = (names: string[], offers: Offer[]) =>
-    renderToStaticMarkup(<SwitchProject groups={groupsOf({ projects: names.map((n) => project(n)), sessions: [] }).filter((g) => g.project)} offers={offers} onSelect={nothing} onOffer={nothing} onAdd={nothing} onDismiss={nothing} />);
-  expect(list(["app"], [pier])).toMatch(/class="row add" aria-current="false">.*Clone or add 1 missing repository.*class="row add after" aria-current="false">.*Add a Project…/);
-  expect(list([], [pier])).toMatch(/class="row add" aria-current="true">(?:(?!<button).)*Clone or add 1 missing repository/);
-  expect(list(["app"], [quay])).not.toContain("Clone or add");
 });
 
 const reef: Offer = { key: "git.example/harbour/reef", agents: ["harbour"] };

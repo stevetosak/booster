@@ -19,7 +19,8 @@ test("removing an Agent says what stays, and waits for kalfa's plan before its y
   const removeAgent = vi.fn(never);
   const html = renderToStaticMarkup(<RemoveAgent core={{ removalPlan: never, removeAgent }} agent="harbour" onRemoved={nothing} onDismiss={nothing} />);
   expect(html).toContain('aria-label="Remove the Agent harbour"');
-  expect(html).toContain("The repository stays");
-  expect(html).toMatch(/<button[^>]* disabled=""[^>]*>Remove it \(Enter\)/);
+  expect(html).toContain("Its repository stays");
+  expect(html).toMatch(/role="status" aria-busy="true"/);
+  expect(html).toMatch(/<button[^>]* disabled=""[^>]*>Remove it<kbd>Enter/);
   expect(removeAgent).not.toHaveBeenCalled();
 });

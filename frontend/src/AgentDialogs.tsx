@@ -1,9 +1,10 @@
-import { TriangleAlert } from "lucide-react";
+import { Minus, TriangleAlert } from "lucide-react";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { shortPaths } from "./AddProject";
 import type { AgentChange, Core, KalfaState } from "./core";
 import { agentGives, agentName, agentNameForm, reachText, refusalText } from "./kalfa";
 import { Overlay } from "./popup";
+import { RedQuestion } from "./RedQuestion";
 import { useKalfa } from "./useKalfa";
 import { messageOf, usePlan } from "./usePlan";
 
@@ -88,11 +89,13 @@ export function MakeAgent({ core, project, home, onMade, onSetup, onDismiss }: M
 interface RemoveProps {
   core: Pick<Core, "removalPlan" | "removeAgent">;
   agent: string;
+  /** The Project of its repository, whose mark it has. */
+  project?: string;
   onRemoved(change: AgentChange): void;
   onDismiss(): void;
 }
 
-export function RemoveAgent({ core, agent, onRemoved, onDismiss }: RemoveProps) {
+export function RemoveAgent({ core, agent, project, onRemoved, onDismiss }: RemoveProps) {
   const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState(false);
   const { plan, error } = usePlan(agent, (signal) => core.removalPlan(agent, signal));
@@ -111,10 +114,9 @@ export function RemoveAgent({ core, agent, onRemoved, onDismiss }: RemoveProps) 
   };
   const fault = failed || refused || error;
   return (
-    <Overlay label={`Remove the Agent ${agent}`} className="dialog agent-dialog" onDismiss={onDismiss} onKeyDown={(ev) => onEnter(ev, remove)}>
-      <h3>Remove the Agent {agent}?</h3>
-      <p>kalfa takes it out of its list. The repository stays, and so do its sessions and what kalfa remembers of it.</p>
-      <div className="agent-plan" role="status" aria-busy={busy || (!plan && !error)}>
+    <RedQuestion label={`Remove the Agent ${agent}`} project={project} sign={Minus} name={agent} of="Agent" asks="Take it off the list of your Agents?" yes="Remove it" ready={ready} onYes={remove} onDismiss={onDismiss}>
+      <div role="status" aria-busy={busy || (!plan && !error)}>
+        <p>Its repository stays, and so do its sessions and what kalfa remembers of it.</p>
         {plan && !plan.refused && (
           <>
             <p>{reachText(plan, "goes")}</p>
@@ -123,15 +125,7 @@ export function RemoveAgent({ core, agent, onRemoved, onDismiss }: RemoveProps) 
         )}
         {fault && <Fault>{fault}</Fault>}
       </div>
-      <div className="dialog-actions">
-        <button type="button" className="btn" onClick={onDismiss}>
-          Keep it (Esc)
-        </button>
-        <button type="button" className="btn danger" disabled={!ready} onClick={remove}>
-          Remove it (Enter)
-        </button>
-      </div>
-    </Overlay>
+    </RedQuestion>
   );
 }
 

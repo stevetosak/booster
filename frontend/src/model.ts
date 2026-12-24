@@ -197,6 +197,15 @@ export function reachOf(group: Group, now: string, dir: string): { session?: str
   return hasCheckout(group.project, dir) ? { dir } : null;
 }
 
+/** The whole of what a group holds, as "10 sessions: 3 wait for you, 5 work". */
+export function groupSays(g: Group): string {
+  const { waiting, working } = stateCounts(g.sessions);
+  const what = [waiting && `${waiting} ${waiting === 1 ? "waits" : "wait"} for you`, working && `${working} ${working === 1 ? "works" : "work"}`].filter(Boolean).join(", ");
+  const n = g.sessions.length;
+  if (n === 0) return "No session runs in it.";
+  return `${n} ${n === 1 ? "session" : "sessions"}${g.project ? "" : " outside every Project"}${what && `: ${what}`}`;
+}
+
 /** What a group holds, as "3 sessions, 1 waits". */
 export function groupSummary(g: Group): string {
   const n = g.sessions.length;
