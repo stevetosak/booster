@@ -47,15 +47,15 @@
   --plate: color-mix(in oklab, var(--color-ink) 7.5%, transparent);
   --plate-lit: color-mix(in oklab, var(--color-ink) 12%, transparent);
   --plate-edge: inset 0 1px 0 rgb(255 255 255 / 0.09), 0 1px 2px rgb(0 0 0 / 0.16);
-  --plate-asks: linear-gradient(color-mix(in oklab, var(--color-waiting) 27%, transparent), color-mix(in oklab, var(--color-waiting) 17%, transparent));
-  --plate-asks-edge: inset 0 1px 0 color-mix(in oklab, var(--color-waiting) 60%, transparent), inset 0 0 0 1px color-mix(in oklab, var(--color-waiting) 26%, transparent);
+  --plate-asks: linear-gradient(color-mix(in oklab, var(--color-waiting) 15%, transparent), color-mix(in oklab, var(--color-waiting) 9%, transparent));
+  --plate-asks-edge: inset 0 1px 0 color-mix(in oklab, var(--color-waiting) 32%, transparent), inset 0 0 0 1px color-mix(in oklab, var(--color-waiting) 13%, transparent);
 }
 :root[data-ground="light"] .page {
   --plate: rgb(255 255 255 / 0.72);
   --plate-lit: rgb(255 255 255 / 0.95);
   --plate-edge: 0 0 0 0.5px rgb(16 24 36 / 0.1), 0 1px 3px rgb(16 24 36 / 0.1);
-  --plate-asks: linear-gradient(rgb(255 226 168 / 0.95), rgb(255 214 140 / 0.82));
-  --plate-asks-edge: 0 0 0 0.5px rgb(150 90 0 / 0.35), 0 1px 3px rgb(120 70 0 / 0.16);
+  --plate-asks: linear-gradient(rgb(255 243 220 / 0.92), rgb(255 235 200 / 0.86));
+  --plate-asks-edge: 0 0 0 0.5px rgb(150 90 0 / 0.22), 0 1px 3px rgb(120 70 0 / 0.1);
 }
 
 /* The ground of the window, one pane from edge to edge (Glass.tsx). It is clear: the window draws the glass below it. */

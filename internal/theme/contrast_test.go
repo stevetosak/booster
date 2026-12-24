@@ -318,10 +318,10 @@ func TestAPlateThatAsksIsReadable(t *testing.T) {
 			for _, ground := range grounds(t, th, 0, share.through) {
 				colours, page := th.Colors, well(t, th, share.through).over(ground)
 				amber := read(t, colours["waiting"], 0).rgb
-				plates := []paint{{amber, 0.27}, {amber, 0.17}}
+				plates := []paint{{amber, 0.15}, {amber, 0.09}}
 				if th.Ground == "light" {
 					colours, page = th.Glass, white(0.42).over(ground)
-					plates = []paint{{[3]float64{1, 226. / 255, 168. / 255}, 0.95}, {[3]float64{1, 214. / 255, 140. / 255}, 0.82}}
+					plates = []paint{{[3]float64{1, 243. / 255, 220. / 255}, 0.92}, {[3]float64{1, 235. / 255, 200. / 255}, 0.86}}
 				}
 				for _, plate := range plates {
 					for _, role := range []string{"ink", "ink-2"} {
