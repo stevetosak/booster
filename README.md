@@ -104,8 +104,9 @@ black pill at the top, names the place and the session on the screen, with its
 state; its tip has the branch, the folder and how many agents work, and a click
 on it changes the Project. The amber bead beside it counts the agents that wait,
 and a click on it goes to the next one. The island opens when an agent asks, with
-the question and the way to it, and for a moment when a worker's work is done; the
-search, a new note and a new session open in it too. At the top right are the buttons of the
+the question and the way to it, and for a moment when a worker's work is done. What the
+Operator opens is in it too: the search, a new note, a new session, Switch Project, and in
+red each question whose yes cannot be taken back. At the top right are the buttons of the
 views at the right, then the search, a new note, a new session and Settings; the
 buttons of the other views are at the foot of the left side. A drag of a view's
 button moves the view to another slot, and a right click has the slots in a menu.
@@ -209,7 +210,7 @@ strongest state of its agents (waiting, working, working in the background,
 idle) and its open cards, then
 Folders under a rule. A row moves by drag, or by Alt+Shift+Up and Down when it
 has the focus; the core keeps the order. Add a Project (the + in the rail's
-header, the last row of Switch Project, or Search Everywhere) takes a folder in
+header, Add one… in Switch Project, or Search Everywhere) takes a folder in
 a path field with the folder completion of New session; a line under the field
 says what Enter does before anything changes: add the repository around the
 folder, make a repository in it (git init, with git's own default branch), make
@@ -888,7 +889,7 @@ the role `main`, in the main checkout of the Agent's store (`kalfa agents list`)
 from the Project list. It lives from when the Operator opens the Agent until
 they close it, and an Agent that nobody opened has none, so an Agent new in the
 registry starts nothing. The Operator opens an Agent with a click on its header
-in the Agents tree or on its Project's row in Switch Project. Both ask `POST
+in the Agents tree or on its Project's mark in Switch Project. Both ask `POST
 /api/agents/<name>/main`, which answers the main session that lives and starts
 one only when none does, so two clicks or two windows get the same one. When
 none can start, the window says why, for example that the Project list has no

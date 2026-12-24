@@ -1,4 +1,4 @@
-import { Bot, Check } from "lucide-react";
+import { Bot, Check, type LucideIcon } from "lucide-react";
 import { useContext, type ReactNode } from "react";
 import { askedIn } from "./activity";
 import type { FinishedSession, Session } from "./core";
@@ -17,12 +17,18 @@ export function islandQuestion(s: Session, home: string): { text: string; code?:
   return { text: `It ${words}${what ? ` ${what}` : ""}.` };
 }
 
-/** Who it is, as a phone shows it: the mark of the session's Project, large, or a sign for an agent in Folders. */
-function Caller({ session, children }: { session: Session; children?: ReactNode }) {
-  const marked = useContext(ProjectMarks).has(session.project ?? "");
+export interface CallerOf {
+  project?: string;
+  /** The sign for what has no Project's mark; an agent's when none is given. */
+  plain?: LucideIcon;
+}
+
+/** Who or what it is about, as a phone shows who calls: the mark of a Project, large, or a sign. */
+export function Caller({ project, plain: Plain = Bot, children }: CallerOf & { children?: ReactNode }) {
+  const marked = useContext(ProjectMarks).has(project ?? "");
   return (
     <span className="caller">
-      {marked ? <ProjectMark project={session.project} named /> : <Bot />}
+      {marked ? <ProjectMark project={project} named /> : <Plain />}
       {children}
     </span>
   );
@@ -44,7 +50,7 @@ export function AskFace({ session, of, home, more, onGo, onLater }: AskProps) {
   const { text, code } = islandQuestion(session, home);
   return (
     <section className="call" aria-label={`${tabTitle(session)} asks`} onMouseDown={keepFocus}>
-      <Caller session={session} />
+      <Caller project={session.project} />
       <div className="says">
         <h2>
           <span className="name">{tabTitle(session)}</span>
@@ -71,8 +77,8 @@ export function AskFace({ session, of, home, more, onGo, onLater }: AskProps) {
 export function DoneFace({ session }: { session: FinishedSession }) {
   return (
     <div className="told" onMouseDown={keepFocus}>
-      <Caller session={session}>
-        <span className="tick">
+      <Caller project={session.project}>
+        <span className="sign">
           <Check />
         </span>
       </Caller>

@@ -10,7 +10,7 @@ import { useNow } from "./clock";
 import type { Session } from "./core";
 import { keepFocus, takeKey } from "./input";
 import { keyOf } from "./keys";
-import { Anchored, Menu, moved, Overlay, useSelectedInView, type MenuItem, type Point } from "./popup";
+import { Anchored, Menu, moved, useSelectedInView, type MenuItem, type Point } from "./popup";
 import { ProjectList } from "./ProjectPicker";
 import { ShareDialog } from "./ShareDialog";
 import type { Dialog } from "./ui";
@@ -151,24 +151,6 @@ function BoardDialog({ board, projects, dialog, onDismiss }: { board: BoardWays;
           }}
         />
       );
-    case "deleteCard": {
-      const card = board.find(dialog.card);
-      if (!card) return null;
-      return (
-        <Overlay className="dialog" label="Delete the card" onDismiss={onDismiss} onKeyDown={(ev) => ev.key === "Enter" && board.remove(card)}>
-          <h3>Delete “{nameOf(card)}” for good?</h3>
-          <p>{card.notes.length > 1 ? `Its ${card.notes.length} notes go` : "Your words go"} with it, and nothing brings {card.notes.length > 1 ? "them" : "it"} back. In the archive it costs nothing to keep.</p>
-          <div className="dialog-actions">
-            <button tabIndex={-1} className="btn" type="button" onClick={onDismiss}>
-              Keep it (Esc)
-            </button>
-            <button tabIndex={-1} className="btn danger" type="button" onClick={() => board.remove(card)}>
-              Delete it (Enter)
-            </button>
-          </div>
-        </Overlay>
-      );
-    }
     case "share":
       return <ShareDialog share={dialog.share} onAnswer={board.answerShare} />;
     case "cardProblems":

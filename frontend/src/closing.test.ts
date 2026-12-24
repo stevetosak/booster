@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { closeQuestion } from "./closing";
+import { closeQuestion, endAsks } from "./closing";
 import type { ShellCommand } from "./core";
 import { session, shell } from "./fixtures";
 
@@ -32,4 +32,13 @@ test.each([["working", true], ["waiting", true], ["background", true], ["idle", 
   const core = running({ line: "sleep 600", state: "foreground" });
   expect(await closeQuestion(session("a:" + state), core)).toEqual(asks ? { kind: "close", session: "a" } : null);
   expect(core.commands).not.toHaveBeenCalled();
+});
+
+test("the question names what the end would stop", () => {
+  const asks = (state: string, more = {}) => endAsks({ ...session("a:" + state), ...more });
+  expect(asks("working")).toBe("End it while Claude Code works?");
+  expect(asks("waiting")).toBe("End it while it waits for you?");
+  expect(asks("background")).toBe("End it with the task in its background?");
+  expect(asks("background", { shown: { state: "working", since: "", background: 3 } })).toBe("End it with the 3 tasks in its background?");
+  expect(asks("idle")).toBe("End it?");
 });

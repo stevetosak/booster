@@ -1,10 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import { AddProject, planLine, shortPaths } from "./AddProject";
-import type { Core, Feed } from "./core";
-import { project } from "./fixtures";
-import { groupsOf } from "./model";
-import { SwitchProject } from "./SwitchProject";
+import type { Core } from "./core";
 
 const home = "/home/op";
 
@@ -39,13 +36,4 @@ test("Add Project opens on its field with the first text, and waits for the core
   expect(html).toMatch(/<p class="plan stale" role="status" aria-busy="false"><\/p>/);
   const relative = renderToStaticMarkup(<AddProject core={core} home={home} first="new-tool" now={new Date(0)} onOpen={() => {}} onAdded={() => {}} onAgent={() => {}} onDismiss={() => {}} />);
   expect(relative).toContain("A folder starts with / or ~.");
-});
-
-test("Switch Project ends with Add a Project, selected when no Project matches", () => {
-  const feed: Feed = { projects: [project("app")], sessions: [] };
-  const html = renderToStaticMarkup(<SwitchProject groups={groupsOf(feed)} offers={[]} onSelect={() => {}} onOffer={() => {}} onAdd={() => {}} onDismiss={() => {}} />);
-  expect(html).toMatch(/class="row add" aria-current="false"><svg[^]*?Add a Project…<\/span><\/button>/);
-  expect(html.indexOf("Folders")).toBeLessThan(html.indexOf("Add a Project…"));
-  const none = renderToStaticMarkup(<SwitchProject groups={[]} offers={[]} onSelect={() => {}} onOffer={() => {}} onAdd={() => {}} onDismiss={() => {}} />);
-  expect(none).toContain('class="row add" aria-current="true"');
 });

@@ -108,7 +108,7 @@ Alt+Shift+Up and Down when it has the focus, and a new Project goes to the
 end. Rows never move by themselves. Each row carries the strongest agent state
 of the Project, its [mark](#project-marks) and a count of its open cards. Switch
 Project and the Overview keep the same order, so there is one order to learn. A +
-in the rail's header, a last row of Switch Project and a command of Search Everywhere
+in the rail's header, the last tile of Switch Project and a command of Search Everywhere
 open **Add a Project**: a path field with New session's folder completion and,
 under it, a line that says what Enter does, from the core's plan before
 anything changes (add the repository, make a repository, make the folder and a
@@ -328,16 +328,16 @@ The selected Agent fills the window with one of two rooms, one key apart:
 
 The switch between the two rooms is in the [island](#the-look), and the tip of
 each side says what that room holds: how many agents wait, or how many files
-changed. The name in the island is Switch Project, where a Project's row is its
+changed. The name in the island is Switch Project, where a Project's mark is its
 Agent's too, since an Agent has one, and its tip has the branch and the folder.
 Search, Note, New session and Settings are buttons at the top right. The foot of
 the code names the cursor, the language and the language server. A server that is
 not installed shows so, and a click copies the command that installs it; one
 that ended shows why, and the next file of its language starts it again.
 
-Overlays open over any place: **Search Everywhere** and the **note box** in the
-[island](#the-look), **Switch Project** and **Recent** (sessions and files
-together, with a Changed view) as popups. Search Everywhere has JetBrains' tabs (All, Projects, Files, Symbols,
+Overlays open over any place: **Search Everywhere**, the **note box** and
+**Switch Project** in the [island](#the-look), and **Recent** (sessions and files
+together, with a Changed view) as a popup. Search Everywhere has JetBrains' tabs (All, Projects, Files, Symbols,
 Sessions, Cards, Settings, Actions and Output), Tab moves to the next, and each
 place shows only the tabs it has: its Files are those of the checkout on the
 screen, so the Overview and Folders have none. Every group matches with VS
@@ -401,7 +401,7 @@ of more than one.
 
 An Agent has a main session from when the Operator opens the Agent until they
 close it. Before that the Agent is one line, its name in the grey of things that
-are off, and a click starts the session and shows it; so does the row of its
+are off, and a click starts the session and shows it; so does the mark of its
 Project in Switch Project. The card beside that line says what the Agent keeps,
 that no main session runs, and what a click does about it.
 A word at the line's end names only what is out of the ordinary: that the
@@ -1632,8 +1632,9 @@ button beside the rings for as long as it lasts.
 
 **The island** at rest names the place and the session on the screen, with its
 state, and holds the switch between the agent and the code. An agent's question
-opens it, with the answer one click away. The search, a new note and a new
-session open in it too, and a word that work is done passes through it; then it
+opens it, with the answer one click away. What the Operator opens is in it too:
+the search, a new note, a new session, Switch Project, and each question whose yes
+cannot be taken back. A word that work is done passes through it; then it
 is the pill again. An amber bead beside it counts the agents that wait, and a
 click goes to the next one. Amber means only that.
 
@@ -1652,15 +1653,22 @@ so that it is known before a word of it is read:
   asks and what, and the way to it at the right.
 - **Work that is done** is that mark with a green tick, whose work it was, and what
   came of it.
+- **What cannot be taken back** is the same call in red, from the Operator to
+  themselves: what ends (a session, a file with edits that cannot be saved, a card
+  that goes for good, an Agent's place in the list), and what that costs on a line
+  below, such as the command that still runs in a shell.
+- **Switch Project** is the Projects' [marks](#project-marks), large, each with the
+  state of its agents, in the light of the chosen one's mark. A line at the foot
+  says what runs in it.
 
 The island stays black and the light is a thin rim, so the colour is a sign and
-no ground; blue, amber and green are those of the states and the same in every
-theme. All five had one form at first, a heading over a field or a line, and a
-note and a new session could not be told apart.
+no ground; blue, amber, green and red are those of the states and the same in every
+theme. The first five had one form at first, a heading over a field or a line, and
+a note and a new session could not be told apart.
 
-What opens is one of two kinds. The search, a note and a new session are the
-Operator's own: they have the keys, the window under them goes dim, and Esc or a
-click beside them closes them. A question and a word come by themselves, so they
+What opens is one of two kinds. What the Operator opens is their own: it has the
+keys, the window under it goes dim, and Esc or a click beside it closes it. An
+agent's question and a word come by themselves, so they
 take no keys and dim nothing, and what the Operator types goes on where it went.
 A question stays 8 seconds and a word 3.4, longer while the pointer is on it, and
 in a window without the focus their time begins when the focus comes back. A
@@ -1842,7 +1850,8 @@ nothing behind it.
 Motion says what came from where. Light runs down the tree's line to a worker
 that starts and up from one that is done; a question sends its light from its
 row to the island, which opens as the light comes in, and ends as the ring round
-the mark; the plate of the chosen row goes to the next one; a
+the mark; the plate of the chosen row goes to the next one, and so does that of a
+Project's mark, with its light in the new hue on the way; a
 thin rim of light lies round what is open in the island. No light has a step in
 it: one that runs is a bright head with a tail that fades evenly, and the rim is
 one pixel all the way round.

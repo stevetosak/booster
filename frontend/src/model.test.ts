@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Session } from "./core";
 import {
-  afterClose, fullDir, groupSummary, groupsOf, matchGroups, neighbor, nextWaiting, placeOf, placesOf, reachOf, sessionState, shortDir, stateCounts, statusText, tabTitle, workingText,
+  afterClose, fullDir, groupSays, groupSummary, groupsOf, matchGroups, neighbor, nextWaiting, placeOf, placesOf, reachOf, sessionState, shortDir, stateCounts, statusText, tabTitle, workingText,
 } from "./model";
 import { project, session, shell } from "./fixtures";
 
@@ -175,6 +175,12 @@ describe("reachOf", () => {
     expect(reachOf(withWorktree(session("m@p:idle")), "/p/p", "/p/p-gone")).toBeNull();
     expect(reachOf(groupsOf({ projects: [], sessions: [session("x")] })[0], "", "/p/x")).toBeNull(); // Folders has no code room
   });
+});
+
+test("groupSays", () => {
+  const says = (...sessions: string[]) => groupsOf(feed(["p"], ...sessions)).map(groupSays);
+  expect(says("a@p:waiting", "b@p:working", "c@p:waiting", "d@p:background", "e@p:idle", "x")).toEqual(["5 sessions: 2 wait for you, 2 work", "1 session outside every Project"]);
+  expect(says("a@p:waiting")).toEqual(["1 session: 1 waits for you", "No session runs in it."]);
 });
 
 test("groupSummary", () => {

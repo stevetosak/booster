@@ -2,7 +2,7 @@
 
 import type { Core, Session, ShellCommand } from "./core";
 import { isEnded } from "./ended";
-import { shownOf } from "./model";
+import { kindNames, sessionState, shownOf } from "./model";
 
 /** The question before a session ends, as the dialog has it. */
 export interface CloseQuestion {
@@ -31,4 +31,20 @@ export async function closeQuestion(s: Session, core: Pick<Core, "commands">): P
   if (s.kind !== "shell") return losesWork(s) ? { kind: "close", session: s.id } : null;
   const commands = await core.commands(s.id).catch(() => null);
   return commands?.length === 0 ? null : { kind: "close", session: s.id, commands };
+}
+
+/** What the question asks of an agent's session, by what the session does now. */
+export function endAsks(s: Session): string {
+  switch (sessionState(s)) {
+    case "working":
+      return `End it while ${kindNames[s.kind]} works?`;
+    case "waiting":
+      return "End it while it waits for you?";
+    case "background": {
+      const tasks = shownOf(s)!.background!;
+      return tasks === 1 ? "End it with the task in its background?" : `End it with the ${tasks} tasks in its background?`;
+    }
+    default:
+      return "End it?";
+  }
 }

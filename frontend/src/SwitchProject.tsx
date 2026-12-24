@@ -1,12 +1,13 @@
-import { CloudDownload, FolderPlus, LayoutGrid } from "lucide-react";
-import { useRef, useState } from "react";
-import { keepFocus } from "./input";
-import { keyOf } from "./keys";
-import { groupSummary, matchGroups, type Group } from "./model";
+import { CloudDownload, Folder, LayoutGrid, Plus } from "lucide-react";
+import { useContext, useRef, useState, type ReactNode } from "react";
 import type { Offer } from "./core";
+import { colourOf } from "./marks";
+import { MarkTile, MarkTiles, movedInTiles } from "./MarkTiles";
+import { groupSays, matchGroups, type Group } from "./model";
 import { offerFor } from "./offers";
-import { Marked, moved, Overlay, useSelectedInView } from "./popup";
-import { ProjectMark } from "./ProjectMark";
+import { useIslandLight } from "./OpenIsland";
+import { KeyBox, Marked } from "./popup";
+import { ProjectMark, ProjectMarks } from "./ProjectMark";
 import { StateMark } from "./StateMark";
 
 interface Props {
@@ -21,33 +22,67 @@ interface Props {
   onDismiss(): void;
 }
 
+/** What Enter can choose here: its tile, and what the foot says of it. */
+interface Choice {
+  key: string;
+  mark: ReactNode;
+  sign?: ReactNode;
+  name: ReactNode;
+  title: string;
+  says: string;
+  enter: string;
+  /** The colour of the island's light while it is chosen; none for what has no mark of its own. */
+  light?: string;
+  run(): void;
+}
+
 /**
- * Opens a Project by its name; Folders stays last, then the way to a repository
- * of kalfa's Agents that is not here, when there is one with that name, and Add
- * a Project. With no Project of the name, the first of these two is selected.
+ * Opens a Project by its mark or its name; Folders stays last, then the way to
+ * a repository of kalfa's Agents that is not here, when there is one with that
+ * name, and Add a Project. With no Project of the name, the first of these two
+ * is chosen. The island takes the light of the chosen one's mark.
  */
 export function SwitchProject({ groups, offers, onSelect, onOffer, onAdd, onDismiss }: Props) {
   const [query, setQuery] = useState("");
   const [at, setAt] = useState(0);
-  const list = useRef<HTMLDivElement>(null);
-  const rows = matchGroups(groups, query);
+  const tiles = useRef<HTMLDivElement>(null);
+  const marks = useContext(ProjectMarks);
+  const typed = query.trim();
+  const found = matchGroups(groups, query);
   const offer = offerFor(query, offers);
-  const adding = rows.length + (offer ? 1 : 0); // the last row
-  const sel = Math.min(at, adding);
-  useSelectedInView(list, sel);
-  const choose = (i: number) => (i < rows.length ? onSelect(rows[i].item.key) : i === adding ? onAdd(query) : onOffer(offer!.key));
+  const choices: Choice[] = found.map(({ item: g, label }) => {
+    const mark = g.project && marks.get(g.project.name);
+    return {
+      key: `group ${g.key}`,
+      mark: mark ? <ProjectMark project={g.name} named /> : <Folder />,
+      sign: g.state !== "none" && <StateMark state={g.state} bare />,
+      name: <Marked text={g.name} marks={label} />,
+      title: g.name,
+      says: groupSays(g),
+      enter: "Enter opens it",
+      light: mark ? colourOf(mark).light : undefined,
+      run: () => onSelect(g.key),
+    };
+  });
+  const nothing = found.length === 0 && typed ? `No Project has the name “${typed}”.` : "";
+  if (offer) choices.push({ key: "offer", mark: <CloudDownload />, name: "Not here yet", title: offer.text, says: nothing || "Your Agents own it.", enter: "Enter shows it", run: () => onOffer(offer.key) });
+  choices.push({ key: "add", mark: <Plus />, name: "Add one…", title: "Add a Project", says: nothing || "From a folder, or with a new one.", enter: "Enter goes on", run: () => onAdd(query) });
+
+  const sel = Math.min(at, choices.length - 1);
+  const chosen = choices[sel];
+  useIslandLight(chosen.light ?? null);
   return (
-    <Overlay
+    <KeyBox
       label="Switch Project"
-      className="popup narrow"
+      className="projects"
       onDismiss={onDismiss}
       onKeyDown={(ev) => {
-        const next = moved(ev, sel, adding + 1, "ArrowUp", "ArrowDown");
+        const next = movedInTiles(ev, tiles.current, sel, choices.length);
         if (next !== null) setAt(next);
-        else if (ev.key === "Enter") choose(sel);
+        else if (ev.key === "Enter") chosen.run();
       }}
     >
-      <label className="field">
+      <label className="field lit">
         <LayoutGrid />
         <span className="visually-hidden">Project</span>
         <input
@@ -61,43 +96,16 @@ export function SwitchProject({ groups, offers, onSelect, onOffer, onAdd, onDism
           }}
         />
       </label>
-      <div className="results" ref={list} onMouseDown={keepFocus}>
-        {rows.map((m, i) => (
-          <button
-            key={m.item.key}
-            type="button"
-            tabIndex={-1}
-            className={`row${!m.item.project && i > 0 ? " folders" : ""}`}
-            aria-current={i === sel}
-            onMouseMove={() => setAt(i)}
-            onClick={() => choose(i)}
-          >
-            <StateMark state={m.item.state} />
-            <ProjectMark project={m.item.project?.name} named />
-            <span className="name">
-              <Marked text={m.item.name} marks={m.label} />
-            </span>
-            <span className="where end">{groupSummary(m.item)}</span>
-          </button>
+      <MarkTiles tiles={tiles} at={sel}>
+        {choices.map((c, i) => (
+          <MarkTile key={c.key} mark={c.mark} sign={c.sign} name={c.name} title={c.title} chosen={i === sel} onPoint={() => setAt(i)} onChoose={c.run} />
         ))}
-        {rows.length === 0 && <p className="nothing">No Project has this name.</p>}
-        {offer && (
-          <button type="button" tabIndex={-1} className="row add" aria-current={sel === rows.length} onMouseMove={() => setAt(rows.length)} onClick={() => choose(rows.length)}>
-            <CloudDownload />
-            <span className="name">{offer.text}</span>
-          </button>
-        )}
-        <button type="button" tabIndex={-1} className={offer ? "row add after" : "row add"} aria-current={sel === adding} onMouseMove={() => setAt(adding)} onClick={() => choose(adding)}>
-          <FolderPlus />
-          <span className="name">Add a Project…</span>
-          {query.trim() && <span className="where end">{query.trim()}</span>}
-        </button>
-      </div>
-      <footer>
-        <span>Enter opens</span>
-        <span>{keyOf("overview")} shows the Overview</span>
-        <span>Esc closes</span>
+      </MarkTiles>
+      <footer className="foot">
+        <strong>{chosen.title}</strong>
+        <span>{chosen.says}</span>
+        <kbd>{chosen.enter}</kbd>
       </footer>
-    </Overlay>
+    </KeyBox>
   );
 }

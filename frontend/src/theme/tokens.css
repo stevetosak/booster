@@ -7,6 +7,7 @@
 @property --glass-light-a { syntax: "<color>"; inherits: true; initial-value: transparent; }
 @property --glass-light-b { syntax: "<color>"; inherits: true; initial-value: transparent; }
 @property --glass-accent { syntax: "<color>"; inherits: true; initial-value: white; }
+@property --light { syntax: "<color>"; inherits: true; initial-value: oklch(0.8 0.02 250); }
 
 :root {
   color-scheme: dark;

@@ -13,22 +13,26 @@ import type { Mark, Project } from "./core";
 interface Colour {
   ground: string;
   ink: string;
+  /** Its hue as a light, which the island has while the Project is chosen in it. */
+  light: string;
 }
+
+const colour = (ground: string, ink: string, hue: number): Colour => ({ ground: `oklch(${ground} ${hue})`, ink: `oklch(${ink} ${hue})`, light: `oklch(0.76 0.12 ${hue})` });
 
 /** Six hues, then the same ones deep. */
 export const markColours: readonly Colour[] = [
-  { ground: "oklch(0.5 0.125 255)", ink: "oklch(0.98 0.012 255)" },
-  { ground: "oklch(0.5 0.12 48)", ink: "oklch(0.98 0.012 48)" },
-  { ground: "oklch(0.5 0.088 180)", ink: "oklch(0.98 0.012 180)" },
-  { ground: "oklch(0.5 0.15 295)", ink: "oklch(0.98 0.012 295)" },
-  { ground: "oklch(0.5 0.11 116)", ink: "oklch(0.98 0.012 116)" },
-  { ground: "oklch(0.5 0.14 320)", ink: "oklch(0.98 0.012 320)" },
-  { ground: "oklch(0.35 0.094 255)", ink: "oklch(0.89 0.06 255)" },
-  { ground: "oklch(0.35 0.09 48)", ink: "oklch(0.89 0.06 48)" },
-  { ground: "oklch(0.35 0.066 180)", ink: "oklch(0.89 0.06 180)" },
-  { ground: "oklch(0.35 0.113 295)", ink: "oklch(0.89 0.06 295)" },
-  { ground: "oklch(0.35 0.083 116)", ink: "oklch(0.89 0.06 116)" },
-  { ground: "oklch(0.35 0.105 320)", ink: "oklch(0.89 0.06 320)" },
+  colour("0.5 0.125", "0.98 0.012", 255),
+  colour("0.5 0.12", "0.98 0.012", 48),
+  colour("0.5 0.088", "0.98 0.012", 180),
+  colour("0.5 0.15", "0.98 0.012", 295),
+  colour("0.5 0.11", "0.98 0.012", 116),
+  colour("0.5 0.14", "0.98 0.012", 320),
+  colour("0.35 0.094", "0.89 0.06", 255),
+  colour("0.35 0.09", "0.89 0.06", 48),
+  colour("0.35 0.066", "0.89 0.06", 180),
+  colour("0.35 0.113", "0.89 0.06", 295),
+  colour("0.35 0.083", "0.89 0.06", 116),
+  colour("0.35 0.105", "0.89 0.06", 320),
 ];
 
 /** A mark's colour; one of a later core, which has more of them, takes one of these. */
