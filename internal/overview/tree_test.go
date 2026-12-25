@@ -499,6 +499,39 @@ func TestTheTreeAndTheOverviewShareTheReads(t *testing.T) {
 	}
 }
 
+// TestTheKnownTreeWaitsForNoKalfa: a window that starts hours later has the
+// Agents of the last read, with the sessions that live now.
+func TestTheKnownTreeWaitsForNoKalfa(t *testing.T) {
+	w := treeWorld(of("w", kalfa.RoleWorker, ""))
+	if got := w.KnownTree(false); got != nil {
+		t.Errorf("before the first read: %+v", got)
+	}
+	then := w.tree(t)
+	runs := w.kalfa.runs.Load()
+	w.now = noon.Add(9 * time.Hour)
+	later := of("later", kalfa.RoleWorker, "")
+	later.Kind, later.Started = session.KindClaude, w.now
+	w.sessions = append(w.sessions, later)
+	got := w.KnownTree(false)
+	if got == nil || len(got.Agents) != len(then.Agents) || !got.ReadAt.Equal(then.ReadAt) {
+		t.Fatalf("%+v, want the Agents of %+v", got, then)
+	}
+	workers := func(tree Tree) (out []string) {
+		for _, g := range tree.Agents {
+			if s := outline(g.Workers); s != "" {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	if before, now := workers(then), workers(*got); !reflect.DeepEqual(before, []string{"w"}) || !reflect.DeepEqual(now, []string{"w later"}) {
+		t.Errorf("the workers were %q and are %q", before, now)
+	}
+	if n := w.kalfa.runs.Load(); n != runs {
+		t.Errorf("it ran kalfa %d times", n-runs)
+	}
+}
+
 func TestTheTreeIsAsOldAsItsOldestRead(t *testing.T) {
 	w := treeWorld()
 	w.tree(t)

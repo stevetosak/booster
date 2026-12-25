@@ -45,9 +45,22 @@ func TestOverviewOverSocket(t *testing.T) {
 			t.Errorf("kalfa runs %q, %v, want %q", runs, err, wantRuns)
 		}
 	}
+	known := func() (tree *overview.Tree) {
+		t.Helper()
+		if err := c.do(http.MethodGet, "/api/agents?known=1", nil, &tree); err != nil {
+			t.Error(err)
+		}
+		return tree
+	}
+	if tree := known(); tree != nil {
+		t.Errorf("a tree is known before kalfa ran: %+v", tree)
+	}
 	// Three runs for the Project, one for the personal layer, two for the
 	// Agents and their threads; a test core does not nudge.
 	view(false, "......")
+	if tree := known(); tree == nil || len(tree.Agents) != 1 {
+		t.Errorf("the known tree: %+v", tree)
+	}
 	view(false, "......")
 	view(true, "............")
 

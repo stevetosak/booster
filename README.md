@@ -429,7 +429,9 @@ those reads first runs `kalfa agents request nudge`, which nudges again each Age
 that has not taken its request for five minutes. Such a nudge needs no main
 session: it goes to the thread's own session, and kalfa starts a request
 session where none lives. That start is why no other instance nudges, since two
-would start two.
+would start two. With many Projects such a read takes seconds, so a window that
+starts asks for `GET /api/agents?known=1` too: the tree by the last read, whatever
+its age, with the sessions of now. The new one takes its place.
 
 A core that was not started through a terminal (no `TERM`) runs the login
 shell once and gives the environment it makes to the sessions and to kalfa,

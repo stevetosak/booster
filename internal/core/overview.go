@@ -22,10 +22,16 @@ func (s *Server) overviewRoutes(mux *http.ServeMux) {
 	// The name from before, which the page of an older booster asks for.
 	mux.HandleFunc("GET /api/board", view)
 	// The Agents tree, from the same reads of kalfa as the Overview; `past=1`
-	// asks for the last past sessions of each Agent too.
+	// asks for the last past sessions of each Agent too. `known=1` waits for no
+	// read: it answers by the last one, and null before the first.
 	mux.HandleFunc("GET /api/agents", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		v, err := s.overview.Tree(r.Context(), q.Get("refresh") == "1", q.Get("past") == "1")
+		past := q.Get("past") == "1"
+		if q.Get("known") == "1" {
+			s.reply(w, nil, s.overview.KnownTree(past))
+			return
+		}
+		v, err := s.overview.Tree(r.Context(), q.Get("refresh") == "1", past)
 		s.reply(w, err, v)
 	})
 	// The main session of an Agent that the Operator opens: the one that lives,
