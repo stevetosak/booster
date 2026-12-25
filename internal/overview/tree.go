@@ -94,6 +94,24 @@ func (o *Overview) Tree(ctx context.Context, force, recent bool) (Tree, error) {
 	if err != nil {
 		return Tree{}, err
 	}
+	return o.treeOf(k, recent), nil
+}
+
+// KnownTree is the Agents tree with the sessions as they are now and all else as
+// kalfa said it last, however long ago. It waits for no kalfa, so a window that
+// starts has a tree at once; there is none before the first answer.
+func (o *Overview) KnownTree(recent bool) *Tree {
+	o.mu.Lock()
+	k := o.last
+	o.mu.Unlock()
+	if k == nil {
+		return nil
+	}
+	t := o.treeOf(*k, recent)
+	return &t
+}
+
+func (o *Overview) treeOf(k known, recent bool) Tree {
 	live := o.src.Sessions()
 	var finished []session.Info
 	for _, r := range o.src.Activity.Finished(live) {
@@ -107,7 +125,7 @@ func (o *Overview) Tree(ctx context.Context, force, recent bool) (Tree, error) {
 			t.Agents[i].Past = past[i]
 		}
 	}
-	return t, nil
+	return t
 }
 
 // spot is a list of the tree: one of an Agent's, the Folders, or the sessions

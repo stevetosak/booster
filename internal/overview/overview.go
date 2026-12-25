@@ -142,6 +142,7 @@ type Overview struct {
 	settle, gap time.Duration
 
 	mu       sync.Mutex
+	last     *known                   // what the last read gave, whatever its age
 	projects map[string]*projectReads // by main checkout
 	personal *read[work]
 	agents   *read[registry]
@@ -253,6 +254,9 @@ func (o *Overview) read(ctx context.Context, force bool) (known, error) {
 	for i := range rest {
 		k.work = append(k.work, rest[i].value.with(tasks[i].value))
 	}
+	o.mu.Lock()
+	o.last = &k
+	o.mu.Unlock()
 	return k, nil
 }
 
