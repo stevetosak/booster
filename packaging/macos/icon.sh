@@ -1,24 +1,32 @@
 #!/bin/bash
-# Makes booster.icns from packaging/booster.svg, after a change of the drawing:
-# the same drawing with the margin that Apple's grid gives an icon (824 of 1024).
-# The result is in the repository, since not every macOS that builds booster can
-# draw an SVG. It needs Chrome and Python's Pillow, and runs on Linux too.
+# Makes booster.icns from the icon's two drawings, after a change of them
+# (design/logo/make.mjs), with the margin that Apple's grid gives an icon: its
+# plate is 824 of 1024 wide. The small drawing is the picture of 32 px, the
+# smallest one in the file. The result is in the repository, since not every
+# macOS that builds booster can draw an SVG. It needs Chrome and Python's
+# Pillow, and runs on Linux too.
 set -euo pipefail
 cd "$(dirname "$0")"
 chrome=${CHROME:-google-chrome}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-# The drawing is 116 wide from 6 on, its border included: 116/824*1024 = 144.16.
-sed 's|viewBox="0 0 128 128"|viewBox="-8.08 -8.08 144.16 144.16" width="1024" height="1024"|' ../booster.svg > "$work/icon.svg"
-grep -q 'viewBox="-8.08' "$work/icon.svg"
-printf '<style>body{margin:0}svg{display:block}</style>%s' "$(cat "$work/icon.svg")" > "$work/icon.html"
-"$chrome" --headless --disable-gpu --user-data-dir="$work/profile" --hide-scrollbars --window-size=1024,1024 --force-device-scale-factor=1 \
-	--default-background-color=00000000 --screenshot="$work/icon.png" "file://$work/icon.html" 2>/dev/null
-python3 -I - "$work/icon.png" booster.icns <<'PY'
+# picture NAME: a drawing at 1024 px. Its plate is 112 wide from 8 on: 112/824*1024 = 139.18.
+picture() {
+	sed 's|viewBox="0 0 128 128"|viewBox="-5.59 -5.59 139.18 139.18" width="1024" height="1024"|' "../$1.svg" >"$work/$1.svg"
+	grep -q 'viewBox="-5.59' "$work/$1.svg"
+	printf '<style>body{margin:0}svg{display:block}</style>%s' "$(cat "$work/$1.svg")" >"$work/$1.html"
+	"$chrome" --headless --disable-gpu --user-data-dir="$work/profile" --hide-scrollbars --window-size=1024,1024 --force-device-scale-factor=1 \
+		--default-background-color=00000000 --screenshot="$work/$1.png" "file://$work/$1.html" 2>/dev/null
+}
+picture booster
+picture booster-small
+python3 -I - "$work" booster.icns <<'PY'
 import sys
 from PIL import Image
-icon = Image.open(sys.argv[1])
-assert icon.size == (1024, 1024) and icon.mode == "RGBA" and icon.getpixel((0, 0))[3] == 0, "the drawing has no transparent margin"
-icon.save(sys.argv[2])
+work, out = sys.argv[1:]
+icon, small = (Image.open(f"{work}/{name}.png") for name in ("booster", "booster-small"))
+for drawing in (icon, small):
+    assert drawing.size == (1024, 1024) and drawing.mode == "RGBA" and drawing.getpixel((0, 0))[3] == 0, "the drawing has no transparent margin"
+icon.save(out, append_images=[small.reduce(32)])
 PY
