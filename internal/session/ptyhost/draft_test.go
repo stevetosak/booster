@@ -142,9 +142,8 @@ func TestPromptWaitsForTheDraft(t *testing.T) {
 			}
 			d.report(agentstate.Finished)
 			d.shows("sent: a result\n")
-			if w := d.waiting(); w.Count != 0 {
-				t.Errorf("still waits: %+v", w)
-			}
+			// The agent can show it before the host has taken it off the line.
+			eventually(t, "none waits", func() bool { return d.waiting().Count == 0 })
 		})
 	}
 }
