@@ -24,7 +24,8 @@ The Board of cards has a mockup of its own, shaped in two rounds
 (2026-12-12 and 2026-12-13), in
 [`design/mockup/board-cards.html`](../design/mockup/board-cards.html). The look
 of the whole window came last, in two rounds on 2026-12-22, and is told in
-[The look](#the-look). For the places the older mockups still hold; their
+[The look](#the-look), with the logo and the opening, which were shaped in five
+rounds of their own (2026-12-25). For the places the older mockups still hold; their
 colours and their bars do not, so they keep the styles they were drawn with, in
 [`design/mockup/page-before`](../design/mockup/page-before/tokens.css). The
 values of today's themes begin in
@@ -1931,6 +1932,44 @@ more than that; a mark that changes with each refresh of the screen costs four
 times as much. With reduced motion set in the system, things change place with no
 movement.
 
+### The logo and the opening
+
+booster's logo is a jellyfish of clear glass on its way up: a bell with a warm
+light in it, and three arms that end in the blue of work, the amber of a question
+and the green of work that is done. The Operator chose it out of seven icons, then
+five logos, then six ways to draw this one. The first ones came from the window,
+such as the island stood up as a "b" and a tree of three lights, and they were too
+plain: a logo has to be known by its form among all the others of a dock. The name
+booster stayed.
+
+One drawing makes every form of it (`design/logo`). The icon has the rounded square
+and the margin of macOS on every system, since macOS 26 lays an icon of another
+shape on a grey plate. At 32 px and below it has fewer and stronger parts. At the
+start of the strip the jellyfish stands alone as booster's mark, drawn once for dark
+glass and once for light. It looks the same in every theme and says nothing: that an
+agent waits is said by the amber bead alone.
+
+At a start the jellyfish brings the window. The first picture waits for no page. It
+is bare glass, with the place, the shape and the colours that the window had last,
+and the jellyfish comes up in it with one stroke of its bell while the page is made.
+Once the page is complete, a second stroke carries it to the top left, where it
+becomes the mark. Its lights leave it on the way: the amber one goes to the bead of
+the agents that wait, the two others to the first two Agents of the tree. The window
+comes with them. The well rises, the island opens from its middle, and the tree
+grows out from those two Agents. It is the tree of the core's last read of kalfa,
+since a new read takes seconds.
+
+Nobody waits longer for it. In the demonstration, with 17 sessions on the laptop that
+this was built for, the jellyfish is there 0.4 s after the start, the window begins
+to come after 1.0 s, and all of it stands after 2.3 s, the tree too. Before, the
+window came after 1.4 to 1.6 s and its tree after 2.9 s, since every session's
+terminal opened with it; now one opens when its session is shown first.
+
+A key or a click ends the opening at once. The click does nothing else, since it
+could meet a button that nobody sees yet. With reduced motion there is no opening,
+and the window comes with its page. A page that is not complete after two seconds, as
+when the core does not answer, is shown as it is.
+
 ### What was rejected
 
 - **The tree laid open** as the map, each Agent with its rows on a plate, and **the
@@ -1951,6 +1990,8 @@ movement.
   the window. It came too late, and by another time at each step.
 - **A see-through window with no blur**, in which another window's words stand
   behind one's own.
+- **Other openings**: a night over the whole window from which a light takes off,
+  and the jellyfish that becomes the island in place of the mark.
 - **One scale for the blur and another for the smoke.** Neither alone makes a
   window more see-through.
 - **An extension of GNOME that blurs behind windows**: one more thing to install,

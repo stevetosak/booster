@@ -1291,9 +1291,9 @@ no Agent, `GET /api/past/<id>` one of them with how its Task was closed, and `GE
 | `internal/session/ptyhost` | The PTY session host: each program on its own PTY, its output fed to an emulator (`charmbracelet/x/vt`) so a window that attaches later gets the screen; the saved session list, the resume after a core restart, the restart of every agent's session on a new harness and the main sessions that are to start again; the prompts that wait for an agent's next turn |
 | `internal/window` | The Wails window, one per instance, and its frame on Linux: where it stands and what the desktop shows; its page talks to the core directly |
 | `internal/webviewgpu` | Draws the webview on the integrated GPU of a hybrid laptop |
-| `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `model.ts`, `ui.ts`, `keys.ts`, `railOrder.ts`, `cards.ts`, `board.ts`, `joined.ts`, `share.ts`, `cardCommands.ts`, `overview.ts`, `tree.ts`, `restart.ts`, `shells.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
+| `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `start.ts` opens the window with `opening/`, the jellyfish, before it loads the page; `model.ts`, `ui.ts`, `keys.ts`, `railOrder.ts`, `cards.ts`, `board.ts`, `joined.ts`, `share.ts`, `cardCommands.ts`, `overview.ts`, `tree.ts`, `restart.ts`, `shells.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
 | `packaging` | What the Makefile does on each system (`Linux.mk`, `Darwin.mk`), the desktop entry and the icon, and the macOS app with its check |
-| `design/logo` | The drawing of the logo, and what makes the icon from it: `make.mjs`, then `packaging/macos/icon.sh` for the Mac |
+| `design/logo` | The drawing of the logo, and what makes the rest from it: `make.mjs` the icon, the mark in the window and the layers of the opening (`frontend/src/logo`), then `packaging/macos/icon.sh` the icon for the Mac |
 | `spikes` | The platform and session spikes, kept as the record of Parts 1 and 2 |
 
 ## Known gaps
