@@ -167,5 +167,5 @@ One sentence in plain words on what a piece of code is for, said before the code
 _Avoid_: comment, summary (which describe code that is there)
 
 **Helper**:
-The face that the agent of a supervised work has in the editor, made of booster's icon: it sits at the Operator's line, shows what goes on, and its answers come out of it as a popup, only after the Operator asked or said that a part is finished.
+The face that the agent of a supervised work has in the editor: it sits at the Operator's line, shows what goes on, and its answers come out of it as a popup, only after the Operator asked or said that a part is finished.
 _Avoid_: assistant, bot, avatar (in design text), agent (the session behind it)

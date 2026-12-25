@@ -23,13 +23,13 @@ export interface Platform {
   onMenu(run: (command: MenuCommand) => void): () => void;
   /** Runs save before the window closes; the window waits for its end, a few seconds at most. */
   onClosing(save: () => Promise<void>): () => void;
-  /** Hands on the window's frame as it is now, and then each change of it. */
-  onFrame(take: (state: FrameState) => void): () => void;
+  /** Hands on the window's frame as it is now, and then each change of it. It resolves with the first one, or when no window answers. */
+  onFrame(take: (state: FrameState) => void): Promise<void>;
   /** Tells the window the tone of its glass. */
   tone(tone: GlassTone): void;
   /** The address of a picture of the glass that the page lies on, small and as it is now, ready to be drawn; it fails where the window draws none. */
   glass(): Promise<string>;
-  /** Says that the page has drawn itself; the window shows from then on. */
+  /** Says that the page has drawn its first picture; the window shows from then on. */
   drawn(): void;
   minimize(): void;
   toggleMaximize(): void;
@@ -48,7 +48,7 @@ export const menuEvent = "booster:menu";
 /** The window asks for the saves before it closes, and the page answers when they end (internal/window). */
 export const closingEvent = "booster:closing";
 export const savedEvent = "booster:saved";
-/** A change of the window's frame, the tone of its glass, the page's first drawing, and the wish for the window manager's menu (internal/window). */
+/** A change of the window's frame, the tone of its glass, the page's first picture, and the wish for the window manager's menu (internal/window). */
 export const frameEvent = "booster:frame";
 export const toneEvent = "booster:tone";
 export const drawnEvent = "booster:drawn";
@@ -86,12 +86,11 @@ export const wails: Platform = {
     }),
   onClosing: (save) => Events.On(closingEvent, () => void save().finally(() => void Events.Emit(savedEvent))),
   onFrame: (take) => {
-    const stop = Events.On(frameEvent, (ev) => take(ev.data as FrameState));
-    fetch("/frame.json", { cache: "no-store" })
+    Events.On(frameEvent, (ev) => take(ev.data as FrameState));
+    return fetch("/frame.json", { cache: "no-store" })
       .then((res) => res.json() as Promise<FrameState>)
       .then(take)
       .catch(noWindow);
-    return stop;
   },
   tone: (tone) => void sendTone(tone).catch(noWindow),
   glass: async () => {

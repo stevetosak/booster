@@ -1,11 +1,8 @@
+// The page of the window, which main.ts loads once the first picture stands.
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 import "@xterm/xterm/css/xterm.css";
-import "./theme/tokens.css";
-import "./styles/base.css";
-import "./styles/glass.css";
-import "./styles/frame.css";
 import "./styles/island.css";
 import "./styles/rail.css";
 import "./styles/tree.css";

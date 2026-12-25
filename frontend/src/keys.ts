@@ -262,11 +262,7 @@ export function isKey(ev: Key & Pick<KeyboardEvent, "key">, name: PlaceKey, on: 
   });
 }
 
-/** The modifier that opens a link and picks a row with a click: Ctrl, on macOS Cmd, where Ctrl and a click is a right click. */
-export function clickModifier(on: System = system): "Ctrl" | "Cmd" {
-  return on === "macos" ? "Cmd" : "Ctrl";
-}
-
+/** A click with the key that opens a link and picks a row: Ctrl, on macOS Cmd, where Ctrl and a click is a right click. */
 export function hasClickModifier(ev: Pick<MouseEvent, "ctrlKey" | "metaKey">, on: System = system): boolean {
   return on === "macos" ? ev.metaKey : ev.ctrlKey;
 }

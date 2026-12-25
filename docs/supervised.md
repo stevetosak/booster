@@ -74,10 +74,11 @@ sends it only with a key, and the popup shows it before it is sent.
 
 ## The helper
 
-The agent has a face in the editor: booster's own icon, whose prompt sign, dot and
-line already look like a winking eye, an open eye and a mouth. It sits at the end
-of the Operator's line and goes with them. It moves when the line changes and not
-while they type, says nothing on its own, and a setting turns it off.
+The agent has a face in the editor: a prompt sign, a dot and a line, which look like
+a winking eye, an open eye and a mouth. They were booster's icon before the jellyfish
+([the logo](design.md#the-logo-and-the-opening)). It sits at the end of the
+Operator's line and goes with them. It moves when the line changes and not while they
+type, says nothing on its own, and a setting turns it off.
 
 Its face and one colour say what goes on, so that a look is enough: it follows,
 listens, thinks, found that something is missing, or is glad that a part is done.

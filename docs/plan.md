@@ -304,7 +304,7 @@ installed after each. `make demo` shows a step before that, with stand-in agents
 - [x] The map: the tree unfolds into every Agent with its sessions and threads, and folds again. Seen with one key (2026-12-24, PR #120).
 - [x] The card on hover: what the work of a session is for and where it stands, in two sentences of a small model. Seen on a row of the tree and on the map (2026-12-24, PR #121).
 - [x] The Board, the Overview, Settings, the dialogs and the code room in the new look, light in Frost. Seen place by place (2026-12-24, PRs #122 to #129).
-- [ ] The icon in the launcher and in the app, the opening, and the end of what only the old look used. Seen at a start.
+- [x] The icon in the launcher and in the app, the opening, and the end of what only the old look used. Seen at a start (2026-12-25, PRs #131 to #135).
 
 ## Later parts
 

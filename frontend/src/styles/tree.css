@@ -131,14 +131,15 @@
 .atree .gsub.here .t { color: var(--color-ink); }
 
 /* The lines. A row hangs from its line by an elbow, which begins at the row's top; where another row comes after it, the line
-   goes on from there to the row's foot. A heading's own branch begins below its mark. No two parts lie on each other, since
-   they can be seen through. */
+   goes on from there to the row's foot. A heading's own branch begins below its mark, and the first line in the header, below
+   the Agent's. No two parts lie on each other, since they can be seen through, and none leaves its row: WebKit lets a row that
+   moved on a layer of its own jump by as much as stands out of it. */
 .atree .ag-group:not(.plain) :is(.gr, .gsub, .gsent)::before {
   content: ""; position: absolute; left: var(--trunk); top: 0; width: 9px; height: calc(var(--h-session) / 2 + 1px);
   border: solid var(--line); border-width: 0 0 1px 1px; border-bottom-left-radius: var(--bend);
 }
 .atree .ag-group:not(.plain) :is(.gr.d1, .gsent)::before { left: calc(var(--mark) + 4px); width: 7px; }
-.atree .ag-group:not(.plain) .grows > :is(.gr, .gsub):first-child::before, .atree .ag-group:not(.plain) .grows > .gbranch:first-child > :first-child::before { top: -5px; height: calc(var(--h-session) / 2 + 6px); }
+.atree .ag-group:not(.plain):has(> .grows > :is(.gr, .gsub, .gbranch):first-child) > .gh::after { content: ""; position: absolute; left: var(--trunk); bottom: 0; width: 1px; height: 5px; background: var(--line); }
 .atree .ag-group:not(.plain) :is(.gr, .gsent):not(.last)::after, .atree .gbranch:not(.last)::after, .atree .gsub:not(.alone)::after {
   content: ""; position: absolute; left: var(--trunk); top: calc(var(--h-session) / 2 + 1px - var(--bend)); bottom: 0; width: 1px; background: var(--line);
 }

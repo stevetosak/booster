@@ -36,7 +36,6 @@ import type { Row, SettingHit } from "./everywhere";
 import { FilesTool } from "./FilesTool";
 import { noFind, type FindState } from "./find";
 import { FindInFiles } from "./FindInFiles";
-import { WindowFrame } from "./frame";
 import { Glass } from "./Glass";
 import { keepFocus, takeKey, textHasKeys } from "./input";
 import { Island } from "./Island";
@@ -66,6 +65,8 @@ import { Settings } from "./settings";
 import { pageSettings, settingsFor } from "./pageSettings";
 import { placeOfShell, tabName } from "./shells";
 import { ShellsTool } from "./ShellsTool";
+import { frame, pageStands } from "./start";
+import { store, stored } from "./stored";
 import { useShells } from "./useShells";
 import { useWritten } from "./useWritten";
 import { orderOf, writerLabel, writersIn } from "./written";
@@ -74,6 +75,7 @@ import { valueOf, valueText } from "./settingDefs";
 import { SettingsFile } from "./SettingsFile";
 import { SettingsPlace } from "./SettingsPlace";
 import { applyTheme, chosenTheme, glassTone, standardThrough } from "./theme/apply";
+import { keepLook } from "./theme/lastLook";
 import { hueOf } from "./theme/oklch";
 import { themeEditor } from "./editor/theme";
 import { BottomPanel, Side, under, useSlotDrag, ViewKeys, type FrameOf, type SlotPlace, type ViewCommands } from "./Slots";
@@ -116,8 +118,6 @@ import { WindowGlass } from "./windowGlass";
 
 const params = readParams();
 const core = new Core(params.address, wails.locateCore);
-/** The window's frame, and the glass that it draws below the page. */
-const frame = new WindowFrame();
 const windowGlass = new WindowGlass(frame, wails.glass);
 
 /** Where the page keeps the selected group, for the next window. */
@@ -134,24 +134,6 @@ const noProjects: Project[] = [];
 const noResults: WaitingResult[] = [];
 const noOffers: Offer[] = [];
 const noFinished: FinishedSession[] = [];
-
-/** The page's storage can be missing; a draft then lives as long as the page. */
-function stored(key: string): string {
-  try {
-    return localStorage.getItem(key) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-function store(key: string, value: string): void {
-  try {
-    if (value) localStorage.setItem(key, value);
-    else localStorage.removeItem(key);
-  } catch {
-    // nothing to keep it in
-  }
-}
 
 /** The folded groups of the Agents tree: Folders alone before the Operator folds one. */
 function storedFolded(): ReadonlySet<string> {
@@ -395,20 +377,23 @@ function WindowPage() {
     return () => e.close();
   }, []);
 
-  // The window's frame, and the corners of the page with it.
-  const { round, glass } = useLook(frame);
+  const { glass } = useLook(frame);
   const settingDefs = settingsFor(glass);
   const through = glass ? page.through : standardThrough;
-  useEffect(() => wails.onFrame((state) => frame.take(state)), []);
-  useLayoutEffect(() => {
-    document.documentElement.dataset.frame = round ? "round" : "square";
-  }, [round]);
 
   // The theme on the page, then in the editor and the terminals, which read it from the page. The glass alone takes the colour of the Agent.
+  // Until the core sends the themes the window has the look of the last one (start.ts).
   const mark = room && !past && !ui.map ? projectMarks.get((crew.agent ? projectOfAgent(crew.agent) : ownProject) ?? "") : undefined;
   const hue = mark ? hueOf(colourOf(mark).ground) : null;
-  useLayoutEffect(() => applyTheme(document.documentElement, theme, hue, through), [theme, hue, through]);
-  useEffect(() => wails.tone(glassTone(theme, hue, through)), [theme, hue, through]);
+  useLayoutEffect(() => {
+    if (theme) applyTheme(document.documentElement, theme, hue, through);
+  }, [theme, hue, through]);
+  useEffect(() => {
+    if (theme) wails.tone(glassTone(theme, hue, through));
+  }, [theme, hue, through]);
+  useEffect(() => {
+    if (theme) keepLook(theme, through);
+  }, [theme, through]);
   useLayoutEffect(() => {
     themeEditor().catch((e: unknown) => setError(`The editor cannot take the theme ${theme?.name ?? ""}: ${e instanceof Error ? e.message : String(e)}`));
   }, [theme]);
@@ -420,17 +405,9 @@ function WindowPage() {
     shellTerminals.setLook(look);
   }, [theme, page.terminalFontSize, page.scrollback, shellTerminals]);
 
-  // The window shows once it has its theme and its sessions; from then on a new theme comes slowly (tokens.css).
   const complete = themes !== null && prefs.ready && ui.feed !== null;
   useEffect(() => {
-    if (!complete) return;
-    let next = requestAnimationFrame(() => {
-      next = requestAnimationFrame(() => {
-        document.documentElement.dataset.shown = "";
-        wails.drawn();
-      });
-    });
-    return () => cancelAnimationFrame(next);
+    if (complete) void pageStands();
   }, [complete]);
 
   useEffect(() => {
@@ -1767,7 +1744,6 @@ function WindowPage() {
           <Strip
             frame={frame}
             actions={wails}
-            asks={counts.waiting > 0}
             island={
               <Island
                 {...said}

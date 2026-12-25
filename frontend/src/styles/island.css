@@ -4,16 +4,14 @@
   --wails-draggable: drag;
 }
 .window-strip button { --wails-draggable: no-drag; }
-.window-strip > .start { display: flex; align-items: center; gap: var(--space-sm); padding-left: calc(var(--at-text) - 2px); color: var(--color-ink); } /* the mark stands 2 px in from its own edge */
+.window-strip > .start { display: flex; align-items: center; gap: var(--space-sm); padding-left: 22px; color: var(--color-ink); } /* the mark stands over the icons of the first rows below it */
 .window-strip > .end { display: flex; align-items: center; justify-content: flex-end; gap: 2px; padding: 0 var(--space-sm) 0 56px; color: var(--color-ink); } /* the bead has its place before the buttons */
 .window-strip .gap { width: 1px; height: 18px; margin-inline: 6px; background: var(--color-rule); }
 
-/* booster's mark: the island and its bead, which is lit while an agent waits. */
+/* booster's mark: the jellyfish of its logo, in the colours that it has on a dark glass and on a light one (design/logo). */
 .window-strip .home { display: flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 650; letter-spacing: -0.015em; }
-.window-strip .home svg { width: 20px; height: 22px; }
-.window-strip .home rect { fill: var(--color-ink); }
-.window-strip .home circle { fill: var(--color-faint); transition: fill 420ms; }
-.window-strip .home.asks circle { fill: var(--color-waiting); }
+.window-strip .mark { width: 17px; height: 27px; background: url("../logo/mark.dark.svg") 0 0 / 100% 100% no-repeat; }
+:root[data-ground="light"] .window-strip .mark { background-image: url("../logo/mark.light.svg"); }
 
 /* A button on the glass: of a view, or of the window's places. */
 .glass-key {
@@ -31,7 +29,7 @@
 /* The window's own buttons, where the page draws the frame. */
 .window-keys { display: flex; gap: 3px; }
 .window-strip > .end > .window-keys { margin-left: 10px; }
-.window-strip > .start > .window-keys { margin-left: -6px; }
+.window-strip > .start > .window-keys { margin-left: -12px; }
 .window-keys button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--color-muted); transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
 .window-keys button:hover { background: var(--color-paper-3); color: var(--color-ink); }
 .window-keys button:active { background: var(--color-paper-4); }
@@ -126,5 +124,5 @@
 
 /* A desktop window that is narrow keeps every button and drops words. */
 @media (max-width: 68rem) {
-  .window-strip .home > span { display: none; }
+  .window-strip .home .name { display: none; }
 }

@@ -61,7 +61,7 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 1.75; flex: none; }
 /* In a line of text it stands before the name. */
 :is(h3, .where, .about) > .pmark { margin-right: var(--space-2xs); }
 
-/* A button is a round plate in the light of what it does: quiet, the one way on, the way to a question, or what cannot be taken back. */
+/* A button is a round plate in the light of what it does: quiet, the one way on, or the way to a question. */
 .btn {
   --tone: var(--color-ink);
   display: inline-flex; align-items: center; gap: 7px; height: 32px; padding-inline: 14px; border-radius: var(--radius-pill);
@@ -74,7 +74,6 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 1.75; flex: none; }
 .btn.asks { --tone: var(--color-waiting); color: var(--color-waiting-ink); }
 .btn:is(.primary, .asks):hover { background: color-mix(in oklab, var(--tone) 90%, var(--color-ink)); }
 .btn:is(.primary, .asks):active { background: var(--tone); transform: translateY(1px); }
-.btn.danger { --tone: var(--color-stop); color: var(--color-stop); }
 .btn.sm { height: 26px; padding-inline: 11px; gap: 5px; font-size: var(--text-xs); }
 .btn.sm svg { width: 13px; height: 13px; }
 /* A field that narrows the page it stands on. */

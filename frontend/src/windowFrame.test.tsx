@@ -21,7 +21,7 @@ const frame = (more: Partial<FrameState>) => {
 
 describe("the strip", () => {
   const actions = { minimize: noop, toggleMaximize: noop, close: noop, windowMenu: noop };
-  const strip = (f: WindowFrame, asks = false) => html(<Strip frame={f} actions={actions} asks={asks} island={<b>the island</b>} children={<b>keys</b>} />);
+  const strip = (f: WindowFrame) => html(<Strip frame={f} actions={actions} island={<b>the island</b>} children={<b>keys</b>} />);
 
   test("the window's buttons stand at the ends that the desktop names", () => {
     expect(titles(strip(frame({ right: ["minimize", "maximize", "close"] })))).toEqual(["Minimize", "Maximize", "Close"]);
@@ -31,11 +31,6 @@ describe("the strip", () => {
   });
 
   test("where the system draws the frame there are none", () => expect(titles(strip(new WindowFrame()))).toEqual([]));
-
-  test("booster's mark is lit while an agent waits", () => {
-    expect(strip(frame({}), true)).toContain('class="home asks"');
-    expect(strip(frame({}))).toContain('class="home"');
-  });
 });
 
 describe("the island", () => {

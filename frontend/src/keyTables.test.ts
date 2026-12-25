@@ -1,7 +1,7 @@
 import { describe, expect, it, test } from "vitest";
 import menu from "../../internal/window/system_darwin.go?raw";
 import readme from "../../README.md?raw";
-import { chordOf, clickModifier, commandFor, commandOf, hasClickModifier, isKey, keyOf, keyTables, leaves, windowKey, type KeyName, type KeyPlace, type WindowKey } from "./keys";
+import { chordOf, commandFor, commandOf, hasClickModifier, isKey, keyOf, keyTables, leaves, windowKey, type KeyName, type KeyPlace, type WindowKey } from "./keys";
 import type { System } from "./system";
 
 // keys.test.ts holds the keys of Linux one by one; here are those of macOS, and
@@ -166,7 +166,6 @@ describe("the keys of one place", () => {
   it("have a click with Ctrl, on macOS with Cmd, where Ctrl and a click is a right click", () => {
     const [ctrl, cmd] = [{ ctrlKey: true, metaKey: false }, { ctrlKey: false, metaKey: true }];
     expect([hasClickModifier(ctrl, "linux"), hasClickModifier(cmd, "linux"), hasClickModifier(ctrl, "macos"), hasClickModifier(cmd, "macos")]).toEqual([true, false, false, true]);
-    expect([clickModifier("linux"), clickModifier("macos")]).toEqual(["Ctrl", "Cmd"]);
   });
 });
 
