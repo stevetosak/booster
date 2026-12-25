@@ -116,7 +116,7 @@ await run(async () => {
   await until("the strip", says("Claude Code ended here at", strip));
   await until("that its Task is open", says("Its Task is still open. The conversation is kept.", strip));
   isTrue("after the second one the session stays on the screen, with what it said last", (await evaluate(says("cart", ".island"))) && (await screen(cart.id)).includes("you: paint the cart"));
-  isTrue("its row says that it ended, and its Agent that one waits", (await evaluate(`document.querySelector('[data-card="s:${cart.id}"]').textContent.includes("ended")`)) && (await evaluate(says("1 waits", ".gh"))));
+  isTrue("its row says that it ended, and the bead that one waits", (await evaluate(`document.querySelector('[data-card="s:${cart.id}"]').textContent.includes("ended")`)) && (await evaluate(says("1", ".island-place .bead"))));
   await shot("1-ended");
   await key("Enter");
   await comes("Enter brings it back", goesOn(cart));
@@ -168,7 +168,7 @@ await run(async () => {
   await openPast(cart);
   await until("why it cannot come back", says("It cannot come back: its checkout and its branch feat/cart are gone", ".past-session"));
   isTrue("and there is no button", !(await evaluate(says("Bring it back", ".past-session"))));
-  const starts = `(document.body.innerText.match(/started a worker in .*/g) ?? []).length`;
+  const starts = `(document.body.innerText.match(/worker, started by main/g) ?? []).length`;
   await until("its start in Activity", `${starts} > 0`);
   await wait(500);
   isTrue("its start is once in Activity", (await evaluate(starts)) === 1);
