@@ -60,10 +60,9 @@ export interface Shells {
 const startShows = 2000;
 
 /**
- * The shells of the Shells view. A shell gets its terminal the first time the
- * view shows it, and keeps it: so a view that stays folded attaches nothing,
- * and a switch between shells restores nothing. A shell that shows because
- * the session on the screen changed leaves the keys where they are.
+ * The shells of the Shells view, which attaches nothing while it stays folded.
+ * A shell that shows because the session on the screen changed leaves the keys
+ * where they are.
  */
 export function useShells({ core, platform, shells, projects, home, followed, open, onError }: Options): Shells {
   const [stage] = useState(() => keptElement("terminals"));
@@ -76,8 +75,6 @@ export function useShells({ core, platform, shells, projects, home, followed, op
   const [keysFor, setKeysFor] = useState<string | null>(null);
   const [homeReady, setHomeReady] = useState(true);
   const pool = useRef<TerminalPool | null>(null);
-  /** The shells that the view showed: they have a terminal. */
-  const seen = useRef(new Set<string>());
 
   const live = useMemo(() => shells ?? [], [shells]);
   const tabs = useMemo(() => shellTabs(live, projects, home), [live, projects, home]);
@@ -92,8 +89,7 @@ export function useShells({ core, platform, shells, projects, home, followed, op
   }, [stage, core, platform]);
 
   useLayoutEffect(() => {
-    if (id) seen.current.add(id);
-    pool.current?.sync(live.map((s) => s.id).filter((i) => seen.current.has(i)), id, false);
+    pool.current?.sync(live.map((s) => s.id), id, false);
   }, [live, id]);
 
   // After the terminals: the shell that the Operator asked for takes the keys once it shows, unless another place shows by then.
