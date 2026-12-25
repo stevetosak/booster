@@ -100,7 +100,7 @@
   --text-lg: 1.0625rem;
   --text-xl: 1.25rem;
 
-  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px;
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px;
 
   /* The window: its strip with the island, the dock at the foot of the left side, the head of a view, and the line over the code. */
   --h-strip: 54px;
@@ -131,7 +131,7 @@
   --solid-deep: var(--color-paper-deep);
   --color-over: var(--color-paper-2);
 
-  --z-raised: 10; --z-dropdown: 100; --z-modal: 400; --z-opening: 450; --z-toast: 500;
+  --z-raised: 10; --z-dropdown: 100; --z-modal: 400; --z-opening: 450;
 }
 
 /* The glass takes another Agent's light, or another theme's, in one slow change. */
