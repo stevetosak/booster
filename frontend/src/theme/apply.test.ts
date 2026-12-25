@@ -53,9 +53,6 @@ test("a new theme takes the place of the last one's tokens", () => {
   expect(root.dataset.ground).toBe("light");
   expect(root.style.getPropertyValue("--color-accent")).toBe("#0ff");
   expect(root.style.getPropertyValue("--color-ink")).toBe("");
-  applyTheme(root, null);
-  expect(root.dataset.ground).toBe("dark");
-  expect(root.style.getPropertyValue("--color-accent")).toBe("");
 });
 
 test("a token that stays the same is not set again: each one costs the styles of the whole page", () => {

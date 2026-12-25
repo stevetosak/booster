@@ -11,8 +11,6 @@ export type WindowActions = Pick<Platform, "minimize" | "toggleMaximize" | "clos
 interface Props {
   frame: WindowFrame;
   actions: WindowActions;
-  /** An agent waits for the Operator: the bead of the mark is lit. */
-  asks: boolean;
   island: ReactNode;
   /** The buttons at the right end. */
   children: ReactNode;
@@ -25,7 +23,7 @@ interface Props {
  * the desktop has for a title bar. Where the page draws the frame, the window's
  * own buttons stand at the ends that the desktop names.
  */
-export function Strip({ frame, actions, asks, island, children }: Props) {
+export function Strip({ frame, actions, island, children }: Props) {
   const look = useLook(frame);
   const onGround = (ev: MouseEvent) => look.own && !(ev.target as Element).closest("button");
   return (
@@ -45,12 +43,9 @@ export function Strip({ frame, actions, asks, island, children }: Props) {
     >
       <div className="start on-glass">
         <WindowKeys keys={look.left} maximized={look.maximized} actions={actions} />
-        <span className={asks ? "home asks" : "home"}>
-          <svg viewBox="0 0 20 22" aria-hidden="true">
-            <circle cx="12.6" cy="14.2" r="6.3" />
-            <rect x="2.4" y="1" width="6.4" height="20" rx="3.2" />
-          </svg>
-          <span>booster</span>
+        <span className="home">
+          <i className="mark" aria-hidden="true" />
+          <span className="name">booster</span>
         </span>
       </div>
       {island}

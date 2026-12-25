@@ -33,7 +33,7 @@ import (
 )
 
 const (
-	// drawnEvent says that the page has drawn itself, so the window can show.
+	// drawnEvent says that the page has drawn its first picture, so the window can show.
 	drawnEvent = "booster:drawn"
 	// drawLimit is how long the window waits for that.
 	drawLimit = 2 * time.Second
@@ -50,7 +50,7 @@ const (
 
 // ownFrame has the page draw the window's frame with round corners, puts glass
 // below it, and leaves the shadow and the edges to GTK. The window stays unseen
-// until the page has drawn itself: before that it is bare glass.
+// until the page has drawn its first picture: before that it is bare glass.
 func ownFrame(app *application.App, f *frame, options *application.WebviewWindowOptions, at *point) func(*application.WebviewWindow) {
 	options.Hidden = true // the title bar can go only before the window has a surface
 	options.BackgroundType = application.BackgroundTypeTransparent
@@ -59,7 +59,7 @@ func ownFrame(app *application.App, f *frame, options *application.WebviewWindow
 		p := newPane(drawGlass(win))
 		d := newDesk(f, p, askDesktop, readPicture)
 		reveal := sync.OnceFunc(func() {
-			application.InvokeSync(func() { C.frame_reveal(win.NativeWindow(), 1) })
+			application.InvokeSync(func() { C.frame_reveal(win.NativeWindow()) })
 			p.shows()
 		})
 		app.Event.On(drawnEvent, func(*application.CustomEvent) { reveal() })
@@ -80,7 +80,7 @@ func ownFrame(app *application.App, f *frame, options *application.WebviewWindow
 			own, through := false, seeThrough()
 			application.InvokeSync(func() {
 				own = C.frame_dress(win.NativeWindow(), C.int(through)) != 0
-				C.frame_reveal(win.NativeWindow(), 0)
+				C.frame_hide(win.NativeWindow())
 			})
 			f.change(func(s *frameState) { s.Own, s.Glass = own, own && through != 0 })
 			win.Show()

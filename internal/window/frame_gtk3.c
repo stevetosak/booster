@@ -104,7 +104,22 @@ int frame_dress(void *w, int see_through) {
 	return 1;
 }
 
-void frame_reveal(void *window, int visible) { gtk_widget_set_opacity(GTK_WIDGET(window), visible ? 1 : 0); }
+void frame_hide(void *window) { gtk_widget_set_opacity(GTK_WIDGET(window), 0); }
+
+static gint64 began; // when the window began to come in, in us
+
+static gboolean on_reveal(gpointer window) {
+	double part = (g_get_monotonic_time() - began) / 130000.0;
+	gtk_widget_set_opacity(GTK_WIDGET(window), MIN(part, 1));
+	return part < 1 ? G_SOURCE_CONTINUE : G_SOURCE_REMOVE;
+}
+
+void frame_reveal(void *window) {
+	gboolean moves = TRUE;
+	g_object_get(gtk_widget_get_settings(GTK_WIDGET(window)), "gtk-enable-animations", &moves, NULL);
+	began = moves ? g_get_monotonic_time() : 0;
+	if (on_reveal(window)) g_timeout_add_full(G_PRIORITY_HIGH, 8, on_reveal, g_object_ref(window), g_object_unref);
+}
 
 void frame_place(void *window, int x, int y) {
 	GdkWindow *surface = gtk_widget_get_window(GTK_WIDGET(window));

@@ -1,9 +1,10 @@
 import { expect, test } from "vitest";
 
 /**
- * Monaco and its services are megabytes of script. They load with the first
- * editor, so no module that the page starts with may import them, only load
- * them with import().
+ * The window's first picture waits for all that main.ts imports, so the page,
+ * a megabyte of script, comes after it. Monaco and its services are more
+ * megabytes, which load with the first editor. No module that is there earlier
+ * may import either; it loads them with import().
  */
 
 const sources = import.meta.glob<string>(["./**/*.ts", "./**/*.tsx", "!./**/*.test.*"], { query: "?raw", import: "default", eager: true });
@@ -31,8 +32,15 @@ function loadedWith(entry: string): Set<string> {
   return seen;
 }
 
+test("the first picture waits for no page", () => {
+  const loaded = loadedWith("./main.ts");
+  expect(loaded).toContain("./opening/opening.ts");
+  expect(loaded).toContain("./platform.ts");
+  expect([...loaded].filter((m) => /^react|xterm|App|\.tsx$/.test(m))).toEqual([]);
+});
+
 test("the page starts without Monaco", () => {
-  const loaded = loadedWith("./main.tsx");
+  const loaded = loadedWith("./page.tsx");
   expect(loaded).toContain("./App.tsx");
   expect(loaded).toContain("react");
   expect(loadedWith("./editor/Editors.ts")).toContain("monaco-editor"); // the walk would find it

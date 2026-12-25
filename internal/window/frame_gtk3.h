@@ -8,9 +8,11 @@
 // where the screen shows nothing through a window.
 int frame_dress(void *window, int see_through);
 
-// frame_reveal shows the window's surface, or hides it while the window
-// already has its place and its size.
-void frame_reveal(void *window, int visible);
+// frame_hide keeps the window out of sight, though it has its place and its size.
+void frame_hide(void *window);
+
+// frame_reveal lets it come in, at once for a user who wants no animations.
+void frame_reveal(void *window);
 
 // frame_place puts the corner of the page at x, y once the window shows, or the
 // page in the middle of its screen when x is negative.

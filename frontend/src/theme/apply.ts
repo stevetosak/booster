@@ -1,7 +1,8 @@
 /**
  * A theme on the page: its colours as the tokens of tokens.css, which every
  * style reads, so the window changes with no other code. tokens.css holds
- * Deep water, which the page shows before the core sends the themes.
+ * Deep water, which the first window of all shows before the core sends the
+ * themes; a later one begins with the look of the last (lastLook.ts).
  */
 
 import type { Theme } from "../core";
@@ -64,12 +65,17 @@ export function chosenTheme(themes: readonly Theme[], id: string): Theme | null 
 
 const applied = new WeakMap<HTMLElement, Map<string, string>>();
 
-/** Puts a theme's tokens on root in place of the last ones, and touches only what differs; null leaves tokens.css's. */
-export function applyTheme(root: HTMLElement, theme: Theme | null, hue: number | null = null, through = standardThrough): void {
-  const tokens = new Map(theme ? themeTokens(theme, hue, through) : []);
+/** Puts tokens on root in place of the last ones, and touches only what differs. */
+export function applyTokens(root: HTMLElement, all: [string, string][], ground: Theme["ground"]): void {
+  const tokens = new Map(all);
   const last = applied.get(root) ?? new Map<string, string>();
   for (const name of last.keys()) if (!tokens.has(name)) root.style.removeProperty(name);
   for (const [name, value] of tokens) if (last.get(name) !== value) root.style.setProperty(name, value);
-  root.dataset.ground = theme?.ground ?? "dark";
+  root.dataset.ground = ground;
   applied.set(root, tokens);
+}
+
+/** Puts a theme on root in place of the last one. */
+export function applyTheme(root: HTMLElement, theme: Theme, hue: number | null = null, through = standardThrough): void {
+  applyTokens(root, themeTokens(theme, hue, through), theme.ground);
 }

@@ -131,7 +131,7 @@
   --solid-deep: var(--color-paper-deep);
   --color-over: var(--color-paper-2);
 
-  --z-raised: 10; --z-dropdown: 100; --z-modal: 400; --z-toast: 500;
+  --z-raised: 10; --z-dropdown: 100; --z-modal: 400; --z-opening: 450; --z-toast: 500;
 }
 
 /* The glass takes another Agent's light, or another theme's, in one slow change. */
