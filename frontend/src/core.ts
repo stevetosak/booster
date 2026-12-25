@@ -1658,6 +1658,11 @@ export class Core {
     return this.call("GET", `/api/agents?${new URLSearchParams({ ...(refresh && { refresh: "1" }), ...(past && { past: "1" }) })}`);
   }
 
+  /** The Agents tree as the core has it from its last read of kalfa, whatever its age, and so at once; null before the first one. */
+  knownAgents(past: boolean): Promise<AgentsTree | null> {
+    return this.call("GET", `/api/agents?${new URLSearchParams({ known: "1", ...(past && { past: "1" }) })}`);
+  }
+
   pastSessions(q: PastQuery, signal?: AbortSignal): Promise<PastList> {
     return this.call("GET", `/api/past?${new URLSearchParams({ text: q.text, agent: q.agent, limit: String(q.limit) })}`, undefined, signal);
   }
