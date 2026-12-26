@@ -79,7 +79,7 @@ data folder its updater would point `~/.local/bin/claude` into that folder, and
 
 ```sh
 bin/booster                         # the window; -session <id> shows that session
-bin/booster core                    # the core in the foreground; -nudge nudges the kalfa Agents that have not taken a request (on in the main instance); -sort-after sets the wait before a sort of Inbox (5m in the main instance, 0 for never in any other); -kalfa-places keeps the cards in the folders that kalfa names (on in the main instance; see The files of the cards); -name-sessions names the main sessions by the Operator's prompts, and -brief-sessions says what each session is about (both on in the main instance, since each run takes a little of the Claude plan)
+bin/booster core                    # the core in the foreground; -nudge nudges the kalfa Agents that have not taken a request (on in the main instance); -sort-after sets the wait before a sort of Inbox (5m in the main instance, 0 for never in any other); -kalfa-places keeps the cards in the folders that kalfa names (on in the main instance; see The files of the cards); -syncs starts kalfa's memory sync with your other machines (on in the main instance; see The memory sync); -name-sessions names the main sessions by the Operator's prompts, and -brief-sessions says what each session is about (both on in the main instance, since each run takes a little of the Claude plan)
 bin/booster list                    # the core's sessions
 bin/booster new -kind claude -dir ~/code/booster
 bin/booster new -kind claude -dir <store> -agent kalfa -role main -prompt 'text'   # a session of a kalfa Agent (KALFA_AGENT, KALFA_AGENT_ROLE: main, orchestrator, request or worker), with its first prompt
@@ -754,6 +754,20 @@ one changed on a card that had come in before stays in the older one's file.
 Another instance can have a trial with kalfa's folders by
 `booster core -kalfa-places`, which needs an `XDG_DATA_HOME` of its own, so that it
 cannot reach the Operator's.
+
+### The memory sync
+
+On machines that share kalfa's memory (`kalfa sync init`), booster starts the sync by
+itself: when its core starts, when the machine wakes, when the network comes back, when
+you come to the window, after you change a card, and every two minutes while a window is
+open. A run that fails comes again after a short wait that grows. It needs a kalfa that
+has `kalfa sync run`; without that, or without `kalfa sync init`, booster starts no sync.
+[design.md](docs/design.md#the-memory-sync) has the rules, and what `GET /api/sync`
+says. The window does not show the state yet.
+
+Another instance than the main one starts no sync. `booster core -syncs` turns it on for
+a trial, with an `XDG_DATA_HOME` of its own. A copy of a Shared home still has its
+remote: take that off the copy first, or the trial sends to your real one.
 
 ### The setup
 
