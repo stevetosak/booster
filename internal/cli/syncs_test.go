@@ -43,6 +43,10 @@ func newSyncingCore(t *testing.T) *syncingCore {
 case "$1 $2" in
 "sync run") if [ -e "`+dir+`/first" ]; then . "`+dir+`/first"; fi; exec cat "`+dir+`/says" ;;
 "sync "*) exec cat "`+dir+`/says" ;;
+"agents continue") # an old kalfa has no list
+	if [ "$3" != --json ]; then . "`+dir+`/click"; exit; fi
+	if [ -e "`+dir+`/works" ]; then exec cat "`+dir+`/works"; fi
+	echo "kalfa agents: there is no command 'continue'" >&2; exit 2 ;;
 "notes --all") echo '{"schema":1,"problems":[],"places":[]}' ;;
 "notes "*) # the first folder is of no Project
 	printf '{"schema":1,"problems":[],"places":[{"dir":"`+dir+`/local"}'
@@ -165,6 +169,67 @@ func TestACoreSyncsByItself(t *testing.T) {
 	hears("its end", fmt.Sprintf(blocked, false))
 	want = append(want, want[1])
 	ran("the focus")
+}
+
+// away is how the core's API says that the work of the other machines stands.
+type away struct {
+	Stand  string
+	Works  []struct{ ID string }
+	Clicks []struct {
+		Work    struct{ ID string }
+		Came    *struct{ Session struct{ ID string } }
+		Refused *struct{ Reason, Message string }
+	}
+}
+
+func (c *syncingCore) away() (v away) {
+	c.t.Helper()
+	resp, err := http.Get("http://" + c.info.Addr + "/api/elsewhere?refresh=1&token=" + c.info.Token)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if err := json.NewDecoder(resp.Body).Decode(&v); err != nil {
+		c.t.Fatal(err)
+	}
+	return v
+}
+
+// goesOn clicks on the work of the other machine.
+func (c *syncingCore) goesOn() {
+	c.t.Helper()
+	resp, err := http.Post("http://"+c.info.Addr+"/api/elsewhere/continue?token="+c.info.Token, "application/json", strings.NewReader(`{"project":"github.com/pier/app","task":"feat-tides"}`))
+	if err != nil || resp.StatusCode != http.StatusOK {
+		c.t.Fatalf("a click: %v, %v", resp, err)
+	}
+	_ = resp.Body.Close()
+}
+
+// TestTheWorkOfAnotherMachineGoesOnHere: the list comes with the sync, a click that is
+// refused leaves the work there, and the same click again brings it.
+func TestTheWorkOfAnotherMachineGoesOnHere(t *testing.T) {
+	t.Parallel()
+	c := newSyncingCore(t)
+	c.start("-syncs")
+	eventually(t, "a kalfa with no list", func() bool { return c.away().Stand == "old" })
+
+	c.write("works", `{"schema":2,"syncs":true,"machine":"desk","tasks":[{"id":"feat-tides","project":"github.com/pier/app","role":"worker","goal":"g","from":{"machine":"macbook"}}],"problems":[]}`)
+	eventually(t, "the list", func() bool { v := c.away(); return v.Stand == "on" && len(v.Works) == 1 })
+
+	c.write("click", `echo '{"schema":2,"action":"continue","refused":{"reason":"offline","message":"the remote did not answer"}}'; exit 1`)
+	c.goesOn()
+	eventually(t, "the refusal", func() bool { v := c.away(); return len(v.Clicks) == 1 && v.Clicks[0].Refused != nil })
+	if v := c.away(); v.Clicks[0].Refused.Reason != "offline" || v.Clicks[0].Work.ID != "feat-tides" || len(v.Works) != 1 {
+		t.Errorf("after a refusal: %+v", v)
+	}
+
+	c.write("click", `echo "$*" > "`+c.dir+`/clicked"; echo '{"schema":2,"syncs":true,"machine":"desk","tasks":[],"problems":[]}' > "`+c.dir+`/works"
+echo '{"schema":2,"action":"continue","from":"macbook","how":"started","session":{"host":"booster","id":"cccc3333"},"notes":[]}'`)
+	c.goesOn()
+	eventually(t, "the work is here", func() bool { v := c.away(); return len(v.Clicks) == 1 && v.Clicks[0].Came != nil && len(v.Works) == 0 })
+	if b, _ := os.ReadFile(filepath.Join(c.dir, "clicked")); strings.TrimSpace(string(b)) != "agents continue feat-tides --project github.com/pier/app --json" {
+		t.Errorf("kalfa ran %q", b)
+	}
 }
 
 // TestAnotherInstanceStartsNoSync: only the main one does, or one that is told to and has

@@ -24,6 +24,8 @@ type Refusal struct {
 	Threads []string `json:"threads,omitempty"`
 }
 
+func (r *Refusal) Error() string { return r.Message }
+
 type AgentChange struct {
 	Written bool     `json:"written"`
 	Agent   Agent    `json:"agent"`

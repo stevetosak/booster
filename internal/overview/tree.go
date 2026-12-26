@@ -358,6 +358,9 @@ func (k known) taskAmong(s session.Info, among func(work) []kalfa.Task) (int, *k
 	}
 	tasks := among(k.work[i])
 	at := slices.IndexFunc(tasks, func(t kalfa.Task) bool { return is(t.Session, s.ID) })
+	if at < 0 {
+		at = slices.IndexFunc(tasks, func(t kalfa.Task) bool { return movedFrom(t, s) })
+	}
 	if branch := k.projects[i].Worktrees[j].Branch; at < 0 && branch != "" && worksOnBranch(s.KalfaRole, j) {
 		at = slices.IndexFunc(tasks, func(t kalfa.Task) bool {
 			return t.Branch == branch && (t.Status == kalfa.StatusOpen || s.KalfaRole == kalfa.RoleWorker)
@@ -368,6 +371,12 @@ func (k known) taskAmong(s session.Info, among func(work) []kalfa.Task) (int, *k
 	}
 	t := tasks[at]
 	return i, &t
+}
+
+// movedFrom says that s had the Task before it went on on another machine. It still shows
+// the Task, and does not work on it any more.
+func movedFrom(t kalfa.Task, s session.Info) bool {
+	return t.Moved != nil && is(&t.Moved.Session, s.ID)
 }
 
 // worksOnBranch says that a session with a role may work on the branch of its

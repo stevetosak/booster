@@ -365,3 +365,37 @@ func TestThreadOf(t *testing.T) {
 	w.view(t, true)
 	check("with kalfa gone")
 }
+
+// TestATaskThatWentOnElsewhere stays with the session here that had it, by which its row
+// says so, and that session works on it no more: no card stands for it, or asks for it.
+func TestATaskThatWentOnElsewhere(t *testing.T) {
+	w, read := tasksWorld(t)
+	moved := func(session string) *kalfa.Moved {
+		return &kalfa.Moved{To: "macbook", Session: kalfa.HostSession{Host: kalfa.HostBooster, ID: session}}
+	}
+	there := &kalfa.HostSession{Host: kalfa.HostBooster, ID: "there"}
+	w.kalfa.tasks["/src/app"] = []kalfa.Task{
+		{ID: "feat-gate", Status: "open", Branch: "feat/gate", Starter: there, Moved: moved("w")},
+		{ID: "winter", Status: "open", Session: there, Moved: moved("o")}, // with no branch, the mark alone names it
+	}
+	w.sessions = []session.Info{
+		agent("w", "/src/app-gate", kalfa.RoleWorker, agentstate.Waiting, 0),
+		agent("o", "/src/app", kalfa.RoleOrchestrator, agentstate.Idle, 1),
+	}
+	w.changed(t, "app", read)
+	tasks := w.joined()
+	for i, id := range []string{"feat-gate", "winter"} {
+		s := w.sessions[i]
+		if got, ok := tasks.Of(s); !ok || got.ID != id || got.Moved == nil || got.Moved.To != "macbook" || got.Session != nil {
+			t.Errorf("the Task of %s: %+v, %v", s.ID, got, ok)
+		}
+	}
+	if live := tasks.Live(); len(live) != 0 {
+		t.Errorf("worked on here: %+v", live)
+	}
+	// Another session on the branch works there now.
+	w.sessions = append(w.sessions, agent("mine", "/src/app-gate", "", agentstate.Working, 2))
+	if got, err := w.joined().Find("app", "feat-gate"); err != nil || got.Session == nil || got.Session.ID != "mine" {
+		t.Errorf("with another session on its branch: %+v, %v", got, err)
+	}
+}

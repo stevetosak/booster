@@ -13,6 +13,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/stevetosak/booster/internal/changes"
+	"github.com/stevetosak/booster/internal/elsewhere"
 	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/files"
 	"github.com/stevetosak/booster/internal/memsync"
@@ -23,8 +24,8 @@ import (
 
 // The events protocol, over one WebSocket per window. The core sends the feed
 // (the Projects and the sessions, whole, at each change), the settings, the
-// themes and the memory sync (at once and at each change) and which session to
-// show. The window says what the Operator looks at and that they came to it, and
+// themes, the memory sync and the work of the other machines (at once and at each
+// change) and which session to show. The window says what the Operator looks at and that they came to it, and
 // asks for the Projects to be read again.
 type (
 	feedMessage struct {
@@ -42,6 +43,10 @@ type (
 	syncMessage struct {
 		Type string `json:"type"` // "sync"
 		memsync.View
+	}
+	elsewhereMessage struct {
+		Type string `json:"type"` // "elsewhere"
+		elsewhere.View
 	}
 	showMessage struct {
 		Type    string `json:"type"` // "show"
@@ -180,6 +185,8 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	defer stopThemes()
 	syncs, stopSyncs := s.syncs.Subscribe()
 	defer stopSyncs()
+	works, stopWorks := s.elsewhere.Subscribe()
+	defer stopWorks()
 	var changed <-chan struct{} // none without a watch
 	watch, err := files.NewWatch()
 	if err != nil {
@@ -228,6 +235,8 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 			msg = themesMessage{"themes", st}
 		case v := <-syncs:
 			msg = syncMessage{"sync", v}
+		case v := <-works:
+			msg = elsewhereMessage{"elsewhere", v}
 		case id := <-win.show:
 			msg = showMessage{"show", id}
 		case <-changed:

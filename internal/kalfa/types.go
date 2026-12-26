@@ -46,6 +46,19 @@ type Task struct {
 	StartedAt    *time.Time   `json:"startedAt,omitempty"`
 	ClosedAt     *time.Time   `json:"closedAt,omitempty"`
 	SectionTimes []*time.Time `json:"sectionTimes,omitempty"`
+	// Moved says that the Task went on on another machine of the Operator's; nil for any
+	// other one, and from an older kalfa.
+	Moved *Moved `json:"moved,omitempty"`
+}
+
+// Moved is where a Task is now that a session here had.
+type Moved struct {
+	To string `json:"to"` // the machine
+	// Since is when it went there, by that machine's clock; nil for a Task that is closed
+	// and where kalfa does not know it.
+	Since *time.Time `json:"since,omitempty"`
+	// Session is the one here that had it.
+	Session HostSession `json:"session"`
 }
 
 const (

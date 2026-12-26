@@ -419,7 +419,7 @@ func (o *Overview) Tasks(sessions []session.Info, projects []project.Detail) Tas
 		if task == nil {
 			i, task = t.oldTaskOf(s) // a card waits for the Operator however long it takes
 		}
-		if task == nil {
+		if task == nil || movedFrom(*task, s) {
 			continue
 		}
 		// Of several it is the one that waits for the Operator, else the last
