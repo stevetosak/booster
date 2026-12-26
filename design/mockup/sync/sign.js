@@ -1,4 +1,4 @@
-/* The sign of the sync beside the island, in three drawings. One unit is one pixel and each straight edge lies on whole ones,
+/* The sign of the sync beside the island, in three drawings; the Operator picked the third (2026-12-26). One unit is one pixel and each straight edge lies on whole ones,
    so that it is as clear on a screen of scale 1 as on a finer one. A state has three parts that do not depend on each other:
    the other machine, the line to it, and the code that stays here. */
 (() => {
@@ -60,7 +60,7 @@
     <radialGradient id="sync-glow"><stop offset="0" stop-color="#7fd6ff" stop-opacity=".95"/><stop offset=".3" stop-color="#5cc8fb" stop-opacity=".5"/><stop offset="1" stop-color="#4fc3fa" stop-opacity="0"/></radialGradient>
     <radialGradient id="sync-pearl" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#cdd9df"/><stop offset="1" stop-color="#6f8691"/></radialGradient>
   </defs></svg>`;
-  const sign = (state, held, drawing = 1) => `<button class="sync-sign" type="button" data-drawing="${drawing}">${drawings[drawing].draw({ ...parts[state], ...(held ? { held } : {}) })}</button>`;
+  const sign = (state, held, drawing = 3) => `<button class="sync-sign" type="button" data-drawing="${drawing}">${drawings[drawing].draw({ ...parts[state], ...(held ? { held } : {}) })}</button>`;
   const glyph = (look = "lit") => drawing(22, 14, laptop(0, 0, 16, 11, 3, look), "sync-laptop");
   window.syncSign = { sign, glyph, drawings, states, paints };
 })();

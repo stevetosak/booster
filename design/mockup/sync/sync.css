@@ -118,6 +118,15 @@
 .sync-over .act { justify-content: center; height: 38px; padding: 0 17px; border-radius: 19px; font-size: 13.5px; }
 .sync-over .act:not(.first) { background: var(--color-paper-3); }
 
+/* What refuses every Task stands once above the list, and the way to the dot is dark. */
+.sync-over > .shut { display: flex; align-items: center; gap: 12px; padding: 14px 16px 14px 20px; border-bottom: 1px solid var(--color-rule); }
+.sync-over > .shut > p { flex: 1; min-width: 0; font-size: 14px; font-weight: 560; }
+.sync-over > .shut > .knot { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--color-waiting); color: var(--color-waiting-ink); }
+.sync-over > .shut > .knot svg { width: 14px; height: 14px; stroke-width: 2.75; }
+.sync-over.is-shut .way path { stroke: var(--color-rule-strong); }
+.sync-over.is-shut .way path:last-child { stroke-dasharray: 0.08 0.1; animation: none; }
+.sync-over.is-shut .begins > .dot { background: var(--color-idle); box-shadow: none; }
+
 /* B. At rest: a bead with the other machine, and the ring of the sync round it. */
 .sync-bead { position: absolute; right: calc(100% + 8px); top: 0; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--black-island); color: var(--color-ink-2); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.09), 0 10px 34px rgb(0 0 0 / 0.38); }
 .sync-bead > * { grid-area: 1 / 1; }
