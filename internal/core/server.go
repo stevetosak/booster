@@ -149,6 +149,7 @@ type Server struct {
 	transcripts *transcript.Store
 	briefs      *brief.Briefer
 	syncs       *memsync.Runner
+	joins       joiner
 	elsewhere   *elsewhere.Elsewhere
 	// busyEvery is how often the changes of a checkout in which an agent
 	// works are read again.
@@ -306,7 +307,7 @@ func (s *Server) routes() http.Handler {
 	})
 	mux.HandleFunc("POST /api/sessions/{id}/show", s.handleShow)
 	mux.HandleFunc("GET /api/events", s.handleEvents)
-	mux.HandleFunc("GET /api/sync", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.syncs.View()) })
+	s.syncRoutes(mux)
 	s.elsewhereRoutes(mux)
 	s.restartRoutes(mux)
 	s.projectRoutes(mux)

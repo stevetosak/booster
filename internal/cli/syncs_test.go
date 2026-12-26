@@ -78,22 +78,30 @@ func (c *syncingCore) write(name, doc string) {
 	}
 }
 
-// syncs are the commands of the sync that the core ran.
+// syncs are the commands of the sync that the core ran, but for the names of the machines.
 func (c *syncingCore) syncs() []string {
 	b, _ := os.ReadFile(filepath.Join(c.dir, "ran"))
-	return slices.DeleteFunc(strings.Split(string(b), "\n"), func(line string) bool { return !strings.HasPrefix(line, "sync ") })
+	return slices.DeleteFunc(strings.Split(string(b), "\n"), func(line string) bool {
+		return !strings.HasPrefix(line, "sync ") || strings.HasPrefix(line, "sync machines")
+	})
 }
 
 func (c *syncingCore) start(args ...string) {
 	c.t.Helper()
-	paths, client := runningCore(c.t, c.dir, "try", c.environ, args...)
-	if _, err := client.CreateProject(filepath.Join(realpath.Or(c.dir), "app"), ""); err != nil {
+	if _, err := c.run(args...).CreateProject(filepath.Join(realpath.Or(c.dir), "app"), ""); err != nil {
 		c.t.Fatal(err)
 	}
+}
+
+// run starts a core as start does, with no Project.
+func (c *syncingCore) run(args ...string) *core.Client {
+	c.t.Helper()
+	paths, client := runningCore(c.t, c.dir, "try", c.environ, args...)
 	var err error
 	if c.info, err = core.ReadInfo(paths); err != nil {
 		c.t.Fatal(err)
 	}
+	return client
 }
 
 func (c *syncingCore) writesACard() {
@@ -160,7 +168,7 @@ func TestACoreSyncsByItself(t *testing.T) {
 			}
 		}
 	}
-	const blocked = `{"type":"sync","stand":"on","sync":{"state":"blocked","busy":%t,"waiting":1,"block":{"kind":"old-kalfa","reason":"the home has the form 9","wayOut":"update kalfa","since":"2026-12-26T20:00:00Z","files":[]},"oldKalfaOn":["desk"]}}`
+	const blocked = `{"type":"sync","stand":"on","sync":{"state":"blocked","busy":%t,"waiting":1,"oldKalfaOn":["desk"],"codeHeld":[]},"block":{"kind":"old-kalfa","reason":"the home has the form 9","wayOut":"update kalfa","since":"2026-12-26T20:00:00Z","files":[],"shown":false},"machines":[]}`
 	hears("the block", fmt.Sprintf(blocked, false))
 	if err := window.Write(t.Context(), websocket.MessageText, []byte(`{"type":"active"}`)); err != nil {
 		t.Fatal(err)

@@ -1391,10 +1391,41 @@ it cannot keep the real laptop awake.
 - `sync`, only with `on`, is kalfa's document: `state`, `reason` (why it is offline or
   something waits), `busy` (a run of booster's or of another process goes on), `synced`,
   `tried`, `taken`, `waiting`, `oldKalfaOn` (the other machines whose kalfa is too old)
-  and `block`, with its `kind`, `reason`, `wayOut`, `since` and `files`. `kind` and
-  `since` together name one block, also after a restart. A kind that this booster does
-  not know is `other`.
+  and `codeHeld`, the checkouts whose unfinished code stays here, each with its reason.
+  Such code changes no state, so a machine can be in step and still keep some of it.
+- `block` is what a person has to repair, with its `kind`, `reason`, `wayOut`, `since`,
+  `files` and `shown`. A kind that this booster does not know is `other`.
+- `machines` are the names of the others, which kalfa is asked for at the first run and
+  again when a sync brought something.
 - `fault` is why the last run gave no answer; `sync` is then the one before it.
+
+### What the Operator is told
+
+Only a block needs them; the rest repairs itself, and code that stays here is only shown.
+**One block is told once**, however many runs it stops. `kind` and `since` name it, and
+the state folder keeps what was told (`sync-told.json`), so a restart of the core tells
+nothing again. A window with the focus shows a block in its island and says so with
+`POST /api/sync/shown`. When none did after three seconds the desktop tells of it, and a
+click there opens the window. The notification goes away once a window showed the block or
+it is repaired.
+
+A kalfa from before the command that booster starts blocks a machine too, where that one
+shares its memory by hand: kalfa says so itself with the names of the other machines. The
+block is then booster's own, with no time, until kalfa is updated.
+
+**Update kalfa** (`POST /api/kalfa/update`) does what kalfa's own notes say: `git pull`,
+`npm ci` and `npm run build` in the checkout that `kalfa` runs from. What is built there is
+the kalfa of every session at once, so it comes only at the Operator's click. It is refused
+with its reason where kalfa runs from no checkout, on another branch than main, with
+changes that are not committed, and where main cannot simply go forward. kalfa writes its
+build at the end, so a step that fails leaves the kalfa of before, and the same click goes
+on. A sync starts at once after it. Settings of a harness that wait then are not installed
+unseen; they are in the setup of kalfa.
+
+**Join them** (`POST /api/sync/join`) starts an agent in the Project that the text is
+about. It shows both texts and asks which words stay; a second click leads to the same
+agent while it lives. No other kind of block has a click: the window shows kalfa's reason
+and way out.
 
 ### Continue here
 
@@ -1426,21 +1457,25 @@ goes on with it.
    - Go to it, in amber: the session here that had this work before still asks something.
      Only the Operator can answer that, so the click leads there, and after the answer the
      work goes on in that session with the usual click.
-   - Off, with kalfa's reason in red: the click would be refused now, as far as this machine
-     knows without the remote. A reason that is the same for every Task, since this machine cannot take anything in (`sync-blocked`,
-     `old-kalfa`), stands once above the list with its way out, such as Update kalfa.
+   - Off, with kalfa's reason in red: the click would be refused now, as far as this
+     machine knows without the remote. While this machine cannot take anything in, every
+     Task has the same reason (`sync-blocked`, `old-kalfa`): it stands once, as one line
+     above the list with its way out, such as Update kalfa, and at no Task. A sync that is
+     blocked for the sending alone refuses nothing.
 5. **An orchestrator** has its parts below it, those whose `partOf` names it. The light goes
    through all of them, each says whether a session was in work on it there, and the button
    says how many go on, since the click is the yes for the parts too.
 6. **The click** is the Operator's yes to what is shown. Nothing goes on by itself. It can
    take two minutes; the light runs along the line meanwhile, and closing the island stops
    nothing. The same click twice does nothing more.
-7. **A click can be refused too**, since some reasons are known only once kalfa has asked the
-   remote or the checkout: it is offline or busy, the branch has changes here, the Task was
-   closed meanwhile. The reason stands in red where the facts are, and the work stays chosen
-   with its button on, so the same click tries again. Sometimes the code is here already by
-   then, as when the session here is at work or did not start. The Task is still the other
-   machine's; the line on the code says that it is here, and the same click finishes it.
+7. **A click can be refused too**, since some reasons are known only once kalfa has
+   asked the remote or the checkout: the remote does not answer while something is still
+   missing here, another run is at work, the branch has changes here, the Task was
+   closed meanwhile. The reason stands in red where the facts are, and the work stays
+   chosen with its button on, so the same click tries again. Sometimes the code is here
+   already by then, as when the session here is at work or did not start. The Task is
+   still the other machine's; the line on the code says that it is here, and the same
+   click finishes it.
 8. **After it** the line is full and green, and a word says what came and what stayed. The
    row of the session comes into the tree as that of a new worker does.
 9. **A session whose work went on elsewhere** keeps its row, quiet, with the sign of a

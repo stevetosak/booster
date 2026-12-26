@@ -48,7 +48,10 @@ var nothing attention.Subject
 
 // nameOf names a subject for the log.
 func nameOf(about attention.Subject) string {
-	if about.Session == "" && about.Agent != "" {
+	switch {
+	case about.Sync:
+		return "the memory sync"
+	case about.Session == "" && about.Agent != "":
 		return "Agent " + about.Agent
 	}
 	return "session " + about.Session

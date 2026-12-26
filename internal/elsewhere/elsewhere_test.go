@@ -30,6 +30,8 @@ type machine struct {
 	ended  []string
 }
 
+func (m *machine) OtherMachines(context.Context) ([]string, error) { return []string{"macbook"}, nil }
+
 func (m *machine) Elsewhere(context.Context) (kalfa.Elsewhere, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

@@ -27,8 +27,12 @@ type machine struct {
 	window bool
 	slept  time.Duration // how much further the time of day is than the timers
 	way    string
+	others []string // the other machines, and why kalfa does not say them
+	unsaid error
+	file   string // what the Operator was told
 
 	states []time.Duration // when kalfa was asked with no network, since the start
+	named  []time.Duration // when it was asked for the other machines
 	runs   []time.Duration // when each run began
 	asks   []kalfa.SyncAsk
 	going  bool
@@ -60,6 +64,13 @@ func (m *machine) RunSync(_ context.Context, ask kalfa.SyncAsk) (kalfa.SyncAnswe
 	return m.answer, m.err
 }
 
+func (m *machine) OtherMachines(context.Context) ([]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.named = append(m.named, time.Since(m.began))
+	return m.others, m.unsaid
+}
+
 // stands is an answer with a state.
 func stands(state string) kalfa.SyncAnswer {
 	a := kalfa.SyncAnswer{Syncs: true, Sync: kalfa.Sync{State: state, OldKalfaOn: []string{}}}
@@ -82,6 +93,7 @@ func inBubble(t *testing.T, set func(*machine), test func(*machine)) {
 			Kalfa:  m,
 			Window: func() (open bool) { held(func() { open = m.window }); return open },
 			Took:   func(paths []string) { held(func() { m.took = append(m.took, paths) }) },
+			File:   m.file,
 		})
 		m.clock.wall = func() (now time.Time) { held(func() { now = time.Now().Add(m.slept) }); return now }
 		m.clock.way = func() (way string) { held(func() { way = m.way }); return way }
@@ -295,7 +307,7 @@ func TestNoSyncToTellOf(t *testing.T) {
 		t.Run(string(stand), func(t *testing.T) {
 			inBubble(t, func(m *machine) { set(m); m.window = true }, func(m *machine) {
 				m.want("the start", m.after(time.Hour))
-				if want := (View{Stand: stand}); m.View() != want {
+				if want := (View{Stand: stand, Machines: []string{}}); !reflect.DeepEqual(m.View(), want) {
 					t.Errorf("the view: %+v, want %+v", m.View(), want)
 				}
 				m.Say(Card)
@@ -315,7 +327,7 @@ func TestNoSyncToTellOf(t *testing.T) {
 				m.after(offFor)
 				m.Say(Focus)
 				m.want("a kalfa that fails", m.after(time.Hour))
-				if want := (View{Stand: stand}); m.View() != want {
+				if want := (View{Stand: stand, Machines: []string{}}); !reflect.DeepEqual(m.View(), want) {
 					t.Errorf("a kalfa that fails: %+v, want no word of it", m.View())
 				}
 				m.answer, m.err = stands(kalfa.SyncInStep), nil
@@ -333,7 +345,7 @@ func TestACoreThatStartsNoSync(t *testing.T) {
 	r := New(Options{})
 	r.Say(Start)
 	r.Run(t.Context()) // it ends at once
-	if v := r.Now(t.Context(), kalfa.SyncAsk{}); v != (View{Stand: Off}) {
+	if v := r.Now(t.Context(), kalfa.SyncAsk{}); v.Stand != Off || v.Sync != nil || v.Block != nil {
 		t.Errorf("the view: %+v", v)
 	}
 }
@@ -342,7 +354,7 @@ func TestACoreThatStartsNoSync(t *testing.T) {
 func TestAKalfaThatGivesNoAnswer(t *testing.T) {
 	inBubble(t, func(m *machine) { m.err = errors.New("no disk") }, func(m *machine) {
 		m.after(gather)
-		if want := (View{Stand: Asking, Fault: "no disk"}); m.View() != want {
+		if want := (View{Stand: Asking, Machines: []string{}, Fault: "no disk"}); !reflect.DeepEqual(m.View(), want) {
 			t.Errorf("before the first answer: %+v, want %+v", m.View(), want)
 		}
 		m.err = nil
@@ -368,9 +380,9 @@ func TestTheViewsOfARun(t *testing.T) {
 			}
 		}
 		inStep := func(busy bool, old ...string) View {
-			return View{Stand: On, Sync: &kalfa.Sync{State: kalfa.SyncInStep, Busy: busy, OldKalfaOn: append([]string{}, old...)}}
+			return View{Stand: On, Machines: []string{}, Sync: &kalfa.Sync{State: kalfa.SyncInStep, Busy: busy, OldKalfaOn: append([]string{}, old...)}}
 		}
-		next(View{Stand: Asking})
+		next(View{Stand: Asking, Machines: []string{}})
 		m.pass(gather)
 		next(inStep(true))
 		m.pass(m.takes)
