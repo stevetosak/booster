@@ -306,6 +306,22 @@ installed after each. `make demo` shows a step before that, with stand-in agents
 - [x] The Board, the Overview, Settings, the dialogs and the code room in the new look, light in Frost. Seen place by place (2026-12-24, PRs #122 to #129).
 - [x] The icon in the launcher and in the app, the opening, and the end of what only the old look used. Seen at a start (2026-12-25, PRs #131 to #135).
 
+## 12. The syncs between the machines
+
+**Done when:** a Task that stopped on one machine goes on on the other with one click
+and no sync command, in both directions; a sync that is blocked says why in less than a
+minute after a wake; and both are proved on the Operator's two machines.
+
+kalfa does the sync and has the Plan of the whole (`docs/plan-sync-in-booster.md` in its
+repository). These are booster's steps, asked for in the request thread
+`booster-starts-the-memory-syncs-by-itself-shows-their-state`. The Operator picks from
+pictures before a step with a screen is built.
+
+- [ ] (a) The syncs start by themselves: at the core's start, a wake, the network, the focus and a card, and every two minutes while a window is open ([design.md](design.md#the-memory-sync)). Seen in `GET /api/sync` after each event.
+- [ ] (b) The state in the island: in step, syncing, offline, or blocked with its reason; one notification for each block, and "Update kalfa" with one click. Seen with an old kalfa in an instance of its own.
+- [ ] (c) Continue here: the work that a session on the other machine holds, with what comes and what stays behind, and one click that goes on with it. Seen in both directions with two machines.
+- [ ] (d) Before sleep: the machine's signal starts a run that takes unfinished code too, and holds the sleep until it ends. Seen by closing the lid of each machine.
+
 ## Later parts
 
 Each is shaped when it comes, with its own Done when line: Actions with the

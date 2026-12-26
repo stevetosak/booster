@@ -359,7 +359,10 @@ function WindowPage() {
     const e = new Events(core, {
       feed: (feed) => dispatch({ type: "feed", feed }),
       show: (id) => dispatch({ type: "session", id }),
-      connected: setConnected,
+      connected: (yes) => {
+        setConnected(yes);
+        if (yes && document.hasFocus()) e.active();
+      },
       retry: setRetryAt,
       unreachable: setUnreachable,
       files: (changes) => code.changed(changes),
@@ -523,6 +526,7 @@ function WindowPage() {
     const tell = () => events.current?.focus(document.hasFocus() ? (seen?.id ?? "") : "");
     const back = () => {
       tell();
+      events.current?.active();
       events.current?.refresh();
     };
     tell();

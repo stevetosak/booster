@@ -793,7 +793,7 @@ func (d *disk) send(batch map[string]pending, w where, operator bool) (sent int,
 	}
 	for _, doc := range docs {
 		ctx, cancel := context.WithTimeout(context.Background(), kalfaWait)
-		before := signs(w)
+		before, wasShared := signs(w), d.anyShared(doc)
 		list, err := d.kalfa.from.ApplyNotes(ctx, operator, doc)
 		cancel()
 		if err != nil {
@@ -807,6 +807,7 @@ func (d *disk) send(batch map[string]pending, w where, operator bool) (sent int,
 		for _, n := range list.Topics {
 			d.kalfa.notes["topic-"+n.ID] = n
 		}
+		d.wrote = d.wrote || wasShared || d.anyShared(doc)
 		var names []string
 		for _, c := range doc {
 			names = append(names, c.Name())
@@ -823,6 +824,11 @@ func (d *disk) send(batch map[string]pending, w where, operator bool) (sent int,
 	}
 	d.showNotes(w)
 	return sent, nil
+}
+
+// anyShared says that one of the Notes that the changes are of lies in the Shared home.
+func (d *disk) anyShared(doc []kalfa.Change) bool {
+	return slices.ContainsFunc(doc, func(c kalfa.Change) bool { return d.kalfa.notes[c.Name()].Shared })
 }
 
 // took forgets what waited and is in kalfa now.

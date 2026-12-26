@@ -35,6 +35,7 @@ const (
 type Store struct {
 	places   Places // nil: the cards lie in the state folder
 	onChange func()
+	onShared func() // see OnShared
 	now      func() time.Time
 	wake     chan struct{}
 
@@ -82,6 +83,11 @@ func New(dir string, places Places, onChange func()) *Store {
 // UseNotes has the cards of a home be Notes of kalfa, where kalfa says that they are.
 // It comes before Load.
 func (s *Store) UseNotes(n Notes) { s.disk.kalfa.from = n }
+
+// OnShared has fn run after each change that booster itself made of what goes to the
+// Operator's other machines; never for what a sync brought. fn must not block. It comes
+// before Load.
+func (s *Store) OnShared(fn func()) { s.onShared = fn }
 
 // clock is the time as a file keeps it.
 func (s *Store) clock() time.Time { return s.now().Round(0) }
@@ -672,7 +678,12 @@ func (s *Store) apply(c change) (state, error) {
 	s.writing.Lock()
 	now, gone, err := s.settled(c)
 	s.publish(now)
+	wrote := s.disk.wrote
+	s.disk.wrote = false
 	s.writing.Unlock()
+	if wrote && s.onShared != nil {
+		s.onShared()
+	}
 	now.gone = gone
 	return now, err
 }

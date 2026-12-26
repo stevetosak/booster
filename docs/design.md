@@ -1297,6 +1297,69 @@ on words for the Shared folders alone, which comes too late when a Project becom
 Shared; and the topic's name in each card, which would carry it from one Project to
 the next and have a rename write every card.
 
+## The memory sync
+
+The Operator changes machines at any time and wants the work to be there already,
+with no thought of a sync. kalfa has the sync: the homes, the merge, the scan for
+secrets. booster's core says when it runs, because the core runs also when no agent's
+session starts or ends (`internal/memsync`). There is no second sync engine.
+
+A run comes at the core's start, after a wake from sleep, when the network comes back,
+when a window gets the focus, after a card that booster itself changed, and every two
+minutes while a window is open. The timer is there for a window that stays in the
+focus and so raises no event, while the other machine sends something. Events within a
+second share one run, and there is one run at a time. An event during a run asks for
+one more after it, since the run may be past what changed; the focus does not, and it
+asks for none either when the machine was in step less than twenty seconds ago.
+
+**A wake and the network** are found in the same way on Linux and macOS, with nothing of
+the system's to listen to. The core looks every five seconds. When a look comes more
+than ten seconds late by the time of day, the machine slept. The address with which the
+machine would reach the internet is looked up without sending anything; a new one, or
+one after none, is the network that came back.
+
+**After a run** the state decides. Offline, something that still waits, a sync of
+another process or no answer at all repair themselves, so the run comes again after
+five seconds, and each time after twice as long, up to five minutes. A wake or the
+network begins that anew. What blocks a sync needs a person, so only the usual events
+and the timer try it again. Each run has a limit of twenty seconds, which kalfa keeps
+by itself; a run that is cut off from outside could leave a lock behind. The limit also
+keeps the reason of a block near to a wake. With a stand-in for kalfa, and a core that
+was stopped for a while in place of a sleep, the reason was there after 1.3 s, after
+6.6 s when the first run found no network, and after 26.3 s when a run from before the
+sleep had to come to its limit first; with the kalfa of 2026-12-26 and a remote on the
+same disk it was 1.5 s. A machine that really slept was not measured yet.
+
+**Only booster's own change of a card starts a run,** never a file that a sync brought,
+nor what a look at the folders repairs in it. Else two machines would answer each other
+for ever. A change that waits for kalfa counts once kalfa has it.
+
+What a run brought is read again: the cards, the Tasks of the Projects whose files
+changed, and the registry of the Agents with its threads. The rest of the Overview is
+read when it is next asked for.
+
+No sync holds anything up here. A machine that does not sync shows none and starts
+none, and a kalfa from before the commands leaves booster as it was; both are asked
+about again when the Operator comes back to the window, once a minute at most.
+
+**An instance that is not main starts no sync,** because it would send and change the
+Operator's memory. `booster core -syncs` turns it on for a trial and is refused
+without an `XDG_DATA_HOME` beside the Operator's. That is no guard against a copy: a
+copied Shared home still has its remote, which has to be taken off it first.
+
+`GET /api/sync` gives how the machine stands, and the window's events have the same as
+`sync`, at once and at each change:
+
+- `stand` is `on` where there is a sync to tell of. The others are `asking` (kalfa has
+  not answered yet), `off`, `old` (this kalfa has no command for it) and `missing`.
+- `sync`, only with `on`, is kalfa's document: `state`, `reason` (why it is offline or
+  something waits), `busy` (a run of booster's or of another process goes on), `synced`,
+  `tried`, `taken`, `waiting`, `oldKalfaOn` (the other machines whose kalfa is too old)
+  and `block`, with its `kind`, `reason`, `wayOut`, `since` and `files`. `kind` and
+  `since` together name one block, also after a restart. A kind that this booster does
+  not know is `other`.
+- `fault` is why the last run gave no answer; `sync` is then the one before it.
+
 ## The Board
 
 The Board has the five columns of a card: **Inbox**, **Ready**, **In work**, **For
@@ -2190,5 +2253,8 @@ Elsewhere under a new name. New in the core:
   in the event feed. A change that would bring text to the Operator's other
   machines gets a 409 with that text (`share`), and is made when it comes again
   with the `yes` of that answer;
+- for the memory sync: when it runs, and how this machine stands with the others
+  (`GET /api/sync`, and `sync` in the window's events; see [The memory
+  sync](#the-memory-sync));
 - from kalfa: a worker that a main session starts for the Operator's own
   request, since kalfa starts a worker only for a request thread today.
