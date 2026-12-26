@@ -31,7 +31,10 @@ var (
 // Sync is how this machine stands with the Operator's others.
 type Sync struct {
 	State string `json:"state"`
-	Busy  bool   `json:"busy"` // a sync goes on now
+	// Reason is why it is offline or something waits, where kalfa knows; a block has its
+	// own.
+	Reason string `json:"reason,omitempty"`
+	Busy   bool   `json:"busy"` // a sync goes on now
 	// Synced is when a sync came to its end last, Tried when one was tried, and Taken
 	// when one brought something here; nil for never.
 	Synced  *time.Time `json:"synced,omitempty"`
@@ -103,6 +106,7 @@ func readSync(stdout []byte, what string) (SyncAnswer, error) {
 	var doc struct {
 		Syncs   bool       `json:"syncs"`
 		State   string     `json:"state"`
+		Reason  string     `json:"reason"`
 		Busy    bool       `json:"busy"`
 		Synced  *time.Time `json:"synced"`
 		Tried   *time.Time `json:"tried"`
@@ -125,7 +129,7 @@ func readSync(stdout []byte, what string) (SyncAnswer, error) {
 		return SyncAnswer{}, fmt.Errorf("kalfa %s says the state %q, which this booster does not know", what, doc.State)
 	}
 	out := SyncAnswer{Syncs: true, Changed: doc.Changed, Sync: Sync{
-		State: doc.State, Busy: doc.Busy, Synced: doc.Synced, Tried: doc.Tried, Taken: doc.Taken, Waiting: doc.Waiting,
+		State: doc.State, Reason: doc.Reason, Busy: doc.Busy, Synced: doc.Synced, Tried: doc.Tried, Taken: doc.Taken, Waiting: doc.Waiting,
 		OldKalfaOn: append([]string{}, doc.OldKalfaOn...), // in JSON a list is never null
 	}}
 	if doc.State != SyncBlocked {

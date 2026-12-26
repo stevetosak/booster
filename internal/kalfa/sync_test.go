@@ -23,6 +23,10 @@ func TestRunSync(t *testing.T) {
 			`{"schema":2,"syncs":true,"state":"waiting","busy":true,"waiting":2,"old-kalfa-on":[]}`,
 			SyncAnswer{Syncs: true, Sync: Sync{State: SyncWaiting, Busy: true, Waiting: 2, OldKalfaOn: []string{}}},
 		},
+		"offline": {
+			`{"schema":2,"syncs":true,"state":"offline","reason":"github.com did not answer","busy":false,"waiting":1,"old-kalfa-on":[]}`,
+			SyncAnswer{Syncs: true, Sync: Sync{State: SyncOffline, Reason: "github.com did not answer", Waiting: 1, OldKalfaOn: []string{}}},
+		},
 		"blocked by two texts": {
 			`{"schema":2,"syncs":true,"state":"blocked","waiting":1,"block":{"kind":"merge","reason":"two texts","way-out":"join them, then kalfa sync now","since":"2026-12-26T20:00:00.000Z","files":["a.md"]}}`,
 			SyncAnswer{Syncs: true, Sync: Sync{State: SyncBlocked, Waiting: 1, OldKalfaOn: []string{}, Block: &SyncBlock{Kind: "merge", Reason: "two texts", WayOut: "join them, then kalfa sync now", Since: at(0), Files: []string{"a.md"}}}},

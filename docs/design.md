@@ -1352,11 +1352,12 @@ copied Shared home still has its remote, which has to be taken off it first.
 
 - `stand` is `on` where there is a sync to tell of. The others are `asking` (kalfa has
   not answered yet), `off`, `old` (this kalfa has no command for it) and `missing`.
-- `sync`, only with `on`, is kalfa's document: `state`, `busy` (a run of booster's or of
-  another process goes on), `synced`, `tried`, `taken`, `waiting`, `oldKalfaOn` (the
-  other machines whose kalfa is too old) and `block`, with its `kind`, `reason`,
-  `wayOut`, `since` and `files`. `kind` and `since` together name one block, also after
-  a restart. A kind that this booster does not know is `other`.
+- `sync`, only with `on`, is kalfa's document: `state`, `reason` (why it is offline or
+  something waits), `busy` (a run of booster's or of another process goes on), `synced`,
+  `tried`, `taken`, `waiting`, `oldKalfaOn` (the other machines whose kalfa is too old)
+  and `block`, with its `kind`, `reason`, `wayOut`, `since` and `files`. `kind` and
+  `since` together name one block, also after a restart. A kind that this booster does
+  not know is `other`.
 - `fault` is why the last run gave no answer; `sync` is then the one before it.
 
 ## The Board
