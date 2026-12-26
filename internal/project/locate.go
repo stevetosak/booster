@@ -43,6 +43,15 @@ func WithKey(key string, projects []Detail) (Detail, bool) {
 	return Detail{}, false
 }
 
+// MemoryPart is where a home of kalfa's memory has what is about the projects: under it
+// by their keys.
+const MemoryPart = "/projects/"
+
+// HasMemory says whether a file of such a home, by its path in there, is about the Project.
+func (d Detail) HasMemory(path string) bool {
+	return len(d.Worktrees) > 0 && d.Worktrees[0].Key != "" && strings.Contains("/"+path, MemoryPart+d.Worktrees[0].Key+"/")
+}
+
 func within(dir, root string) bool {
 	return dir == root || strings.HasPrefix(dir, strings.TrimSuffix(root, "/")+"/")
 }

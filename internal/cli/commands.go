@@ -154,6 +154,7 @@ func runCore(e env, args []string) error {
 			kept.Look()
 			tasks.TookIn(paths)
 		},
+		File: filepath.Join(state, "sync-told.json"),
 	}
 	if *startSyncs {
 		syncing.Kalfa = kalfaCLI
@@ -275,11 +276,14 @@ func runCore(e env, args []string) error {
 		openWindow(e.inst, self, id)
 	}
 	notifications = desktop.New(e.inst.AppName(), func(about attention.Subject) {
-		if about.Session != "" {
+		switch {
+		case about.Session != "":
 			show(about.Session)
-			return
+		case about.Sync:
+			openWindow(e.inst, self, "") // its island opens for the block by itself
+		default:
+			go openMain(about.Agent, keep, notifications, show)
 		}
-		go openMain(about.Agent, keep, notifications, show)
 	}, feeds.Changed)
 	host = ptyhost.New(ptyhost.Options{
 		Scrollback: func() int { return settings.Get[int](prefs, "terminal.scrollback") },
@@ -334,7 +338,7 @@ func runCore(e env, args []string) error {
 			log.Printf("results: those seen in session %s: %v", id, err)
 		}
 	})
-	kalfas := kalfasetup.New(kalfasetup.Options{Kalfa: kalfaCLI, Projects: projects, Changed: tasks.AgentChanged})
+	kalfas := kalfasetup.New(kalfasetup.Options{Kalfa: kalfaCLI, Projects: projects, Changed: tasks.AgentChanged, Env: environ, Updated: func() { syncs.Say(memsync.Update) }})
 	tools := setup.NewTools(environ, renewPath)
 	steps, err := setup.Open(setup.Options{
 		File:     filepath.Join(state, "setup.json"),
@@ -419,6 +423,7 @@ func runCore(e env, args []string) error {
 	go keep.Run(ctx)         // after Restore, which says which main sessions could not start
 	gives.Start()            // after Restore too, which says which prompts still wait
 	go watcher.Run(ctx, views)
+	go attention.TellSync(ctx, notifications, syncs)
 	go syncs.Run(ctx) // after Listen: only one core of an instance syncs
 	if holdsSleep(e.inst) {
 		go syncs.HoldSleep(ctx)

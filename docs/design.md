@@ -1391,10 +1391,41 @@ it cannot keep the real laptop awake.
 - `sync`, only with `on`, is kalfa's document: `state`, `reason` (why it is offline or
   something waits), `busy` (a run of booster's or of another process goes on), `synced`,
   `tried`, `taken`, `waiting`, `oldKalfaOn` (the other machines whose kalfa is too old)
-  and `block`, with its `kind`, `reason`, `wayOut`, `since` and `files`. `kind` and
-  `since` together name one block, also after a restart. A kind that this booster does
-  not know is `other`.
+  and `codeHeld`, the checkouts whose unfinished code stays here, each with its reason.
+  Such code changes no state, so a machine can be in step and still keep some of it.
+- `block` is what a person has to repair, with its `kind`, `reason`, `wayOut`, `since`,
+  `files` and `shown`. A kind that this booster does not know is `other`.
+- `machines` are the names of the others, which kalfa is asked for at the first run and
+  again when a sync brought something.
 - `fault` is why the last run gave no answer; `sync` is then the one before it.
+
+### What the Operator is told
+
+Only a block needs them; the rest repairs itself, and code that stays here is only shown.
+**One block is told once**, however many runs it stops. `kind` and `since` name it, and
+the state folder keeps what was told (`sync-told.json`), so a restart of the core tells
+nothing again. A window with the focus shows a block in its island and says so with
+`POST /api/sync/shown`. When none did after three seconds the desktop tells of it, and a
+click there opens the window. The notification goes away once a window showed the block or
+it is repaired.
+
+A kalfa from before the command that booster starts blocks a machine too, where that one
+shares its memory by hand: kalfa says so itself with the names of the other machines. The
+block is then booster's own, with no time, until kalfa is updated.
+
+**Update kalfa** (`POST /api/kalfa/update`) does what kalfa's own notes say: `git pull`,
+`npm ci` and `npm run build` in the checkout that `kalfa` runs from. What is built there is
+the kalfa of every session at once, so it comes only at the Operator's click. It is refused
+with its reason where kalfa runs from no checkout, on another branch than main, with
+changes that are not committed, and where main cannot simply go forward. kalfa writes its
+build at the end, so a step that fails leaves the kalfa of before, and the same click goes
+on. A sync starts at once after it. Settings of a harness that wait then are not installed
+unseen; they are in the setup of kalfa.
+
+**Join them** (`POST /api/sync/join`) starts an agent in the Project that the text is
+about. It shows both texts and asks which words stay; a second click leads to the same
+agent while it lives. No other kind of block has a click: the window shows kalfa's reason
+and way out.
 
 ### Continue here
 

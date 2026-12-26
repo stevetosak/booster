@@ -1,13 +1,20 @@
 package cli
 
 import (
+	"errors"
+	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/coder/websocket"
+	"github.com/godbus/dbus/v5"
+
 	"github.com/stevetosak/booster/internal/bustest"
+	"github.com/stevetosak/booster/internal/gittest"
 )
 
 // sleepingCore is a core whose machine is told to sleep by a stand-in for logind.
@@ -126,4 +133,93 @@ func TestNoSyncHoldsNoSleep(t *testing.T) {
 			}
 		})
 	}
+}
+
+// notices is a stand-in for the desktop, which writes down what it shows.
+type notices struct{ said chan string }
+
+func (n *notices) Notify(_ string, _ uint32, _, title, body string, _ []string, _ map[string]dbus.Variant, _ int32) (uint32, *dbus.Error) {
+	n.said <- title + ": " + body
+	return 7, nil
+}
+
+func (n *notices) CloseNotification(id uint32) *dbus.Error {
+	n.said <- fmt.Sprintf("close %d", id)
+	return nil
+}
+
+func (n *notices) want(t *testing.T, what, want string) {
+	t.Helper()
+	select {
+	case got := <-n.said:
+		if got != want {
+			t.Fatalf("%s: the desktop got %q, want %q", what, got, want)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatalf("%s: the desktop did not get %q", what, want)
+	}
+}
+
+// TestAnOldKalfaIsToldOnceAndUpdated: three runs that the same block stops make one
+// notification, a restart of the core makes none, and the click that updates kalfa has the
+// machine in step with no other word.
+func TestAnOldKalfaIsToldOnceAndUpdated(t *testing.T) {
+	t.Parallel()
+	c := newSyncingCore(t)
+	bus := bustest.Start(t)
+	desktop := &notices{said: make(chan string, 8)}
+	bus.Serve(t, "org.freedesktop.Notifications", "/org/freedesktop/Notifications", map[string]any{"org.freedesktop.Notifications": desktop})
+	c.environ = append(c.environ, "DBUS_SESSION_BUS_ADDRESS="+bus.Address, "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
+
+	// kalfa runs from a checkout, whose build here is what says that the machine is in step.
+	remote, checkout := gittest.Repo(t, filepath.Join(c.dir, "remote")), filepath.Join(c.dir, "kalfa")
+	c.write("remote/.gitignore", "dist/\n")
+	gittest.Run(t, remote, "add", ".")
+	gittest.Run(t, remote, "commit", "-q", "-m", "kalfa")
+	gittest.Run(t, c.dir, "clone", "-q", remote, checkout)
+	if err := os.Mkdir(filepath.Join(checkout, "dist"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	program := filepath.Join(checkout, "dist", "kalfa.mjs")
+	if err := errors.Join(os.Rename(filepath.Join(c.dir, "bin", "kalfa"), program), os.Symlink(program, filepath.Join(c.dir, "bin", "kalfa"))); err != nil {
+		t.Fatal(err)
+	}
+	c.write("new", `{"schema":2,"syncs":true,"state":"in-step","waiting":0}`)
+	script(t, filepath.Join(c.dir, "bin", "npm"), `[ "$1" = ci ] || cp "`+c.dir+`/new" "`+c.dir+`/says"`+"\n")
+	c.says(`{"schema":2,"syncs":true,"state":"blocked","waiting":1,"block":{"kind":"old-kalfa","reason":"the home has the form 9","since":"2026-12-26T20:00:00.000Z"}}`)
+
+	const told = "The memory sync stands still: kalfa on this machine is too old. One click in booster updates it."
+	client := c.run("-syncs")
+	desktop.want(t, "the first run", told)
+	window, _, err := websocket.Dial(t.Context(), "ws://"+c.info.Addr+"/api/events?token="+c.info.Token, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = window.CloseNow() }()
+	for range 2 {
+		had := len(c.syncs())
+		if err := window.Write(t.Context(), websocket.MessageText, []byte(`{"type":"active"}`)); err != nil {
+			t.Fatal(err)
+		}
+		eventually(t, "one more run", func() bool { return len(c.syncs()) > had })
+	}
+	if err := client.Shutdown(); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the core ends", func() bool { return client.Ping() != nil })
+	had := len(c.syncs())
+	c.run("-syncs")
+	eventually(t, "the run of the next core", func() bool { return len(c.syncs()) > had+1 })
+	select {
+	case got := <-desktop.said:
+		t.Fatalf("the desktop was told again: %q", got)
+	case <-time.After(4 * time.Second): // more than a window has to show it
+	}
+
+	resp, err := http.Post("http://"+c.info.Addr+"/api/kalfa/update?token="+c.info.Token, "application/json", nil)
+	if err != nil || resp.StatusCode != http.StatusOK {
+		t.Fatalf("the click: %v, %v", resp, err)
+	}
+	_ = resp.Body.Close()
+	eventually(t, "the sync after the update", func() bool { v := c.view(); return v.Sync != nil && v.Sync.State == "in-step" })
 }

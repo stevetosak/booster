@@ -20,12 +20,16 @@ const (
 	SyncBlocked = "blocked" // see Sync.Block
 )
 
-// BlockOther is the kind of a block that booster does not know.
-const BlockOther = "other"
+// The kinds of a block that booster has a way out of, and the one that it does not know.
+const (
+	BlockOldKalfa = "old-kalfa" // the memory is newer than this kalfa
+	BlockMerge    = "merge"     // two machines changed one text
+	BlockOther    = "other"
+)
 
 var (
 	syncStates = []string{SyncInStep, SyncWaiting, SyncOffline, SyncBlocked}
-	blockKinds = []string{"old-kalfa", "merge", "secret", "file", "remote", "name", "settings", BlockOther}
+	blockKinds = []string{BlockOldKalfa, BlockMerge, "secret", "file", "remote", "name", "settings", BlockOther}
 )
 
 // Sync is how this machine stands with the Operator's others.
@@ -41,10 +45,23 @@ type Sync struct {
 	Tried   *time.Time `json:"tried,omitempty"`
 	Taken   *time.Time `json:"taken,omitempty"`
 	Waiting int        `json:"waiting"` // the commits that wait here
-	// Block is what a person has to repair; nil unless the state is SyncBlocked.
-	Block *SyncBlock `json:"block,omitempty"`
+	// Block is what a person has to repair; nil unless the state is SyncBlocked. The
+	// window gets it with what it knows of it (memsync.Block).
+	Block *SyncBlock `json:"-"`
 	// OldKalfaOn are the other machines whose kalfa is too old for what they would get.
 	OldKalfaOn []string `json:"oldKalfaOn"`
+	// CodeHeld are the checkouts here whose unfinished code does not go to the others,
+	// whatever the state is.
+	CodeHeld []HeldCode `json:"codeHeld"`
+}
+
+// HeldCode is a checkout whose unfinished code stays on this machine.
+type HeldCode struct {
+	Project string `json:"project"` // the key of its repository
+	Path    string `json:"path"`
+	Branch  string `json:"branch,omitempty"`
+	Task    string `json:"task,omitempty"` // the open one of that branch
+	Reason  string `json:"reason"`         // a line that names no secret
 }
 
 // SyncBlock is why a sync cannot go on. Kind and Since name it: both stay the same for
@@ -91,6 +108,35 @@ func (c *Client) SyncState(ctx context.Context) (SyncAnswer, error) {
 	return c.sync(ctx, defaultTimeout, []string{"sync", "state", "--json"})
 }
 
+// OtherMachines are the names of the Operator's machines that share the memory with this
+// one; none where it does not sync. A kalfa from before RunSync knows them too.
+func (c *Client) OtherMachines(ctx context.Context) ([]string, error) {
+	stdout, err := c.runFor(ctx, defaultTimeout, outside, nil, "sync", "machines", "--json")
+	switch {
+	case isOff(err, "sync"):
+		return nil, nil
+	case err != nil:
+		return nil, orOld(err)
+	}
+	var doc struct {
+		Syncs    bool `json:"syncs"`
+		Machines []struct {
+			Name string `json:"name"`
+			Here bool   `json:"here"`
+		} `json:"machines"`
+	}
+	if err := read(stdout, &doc, "sync machines"); err != nil || !doc.Syncs {
+		return nil, err
+	}
+	var names []string
+	for _, m := range doc.Machines {
+		if !m.Here {
+			names = append(names, m.Name)
+		}
+	}
+	return names, nil
+}
+
 func (c *Client) sync(ctx context.Context, limit time.Duration, args []string) (SyncAnswer, error) {
 	stdout, err := c.runFor(ctx, limit, outside, nil, args...)
 	switch {
@@ -119,8 +165,9 @@ func readSync(stdout []byte, what string) (SyncAnswer, error) {
 			Since  time.Time `json:"since"`
 			Files  []string  `json:"files"`
 		} `json:"block"`
-		OldKalfaOn []string `json:"old-kalfa-on"`
-		Changed    []string `json:"changed"`
+		OldKalfaOn []string   `json:"old-kalfa-on"`
+		CodeHeld   []HeldCode `json:"code-held"`
+		Changed    []string   `json:"changed"`
 	}
 	if err := read(stdout, &doc, what); err != nil || !doc.Syncs {
 		return SyncAnswer{}, err
@@ -130,7 +177,7 @@ func readSync(stdout []byte, what string) (SyncAnswer, error) {
 	}
 	out := SyncAnswer{Syncs: true, Changed: doc.Changed, Sync: Sync{
 		State: doc.State, Reason: doc.Reason, Busy: doc.Busy, Synced: doc.Synced, Tried: doc.Tried, Taken: doc.Taken, Waiting: doc.Waiting,
-		OldKalfaOn: append([]string{}, doc.OldKalfaOn...), // in JSON a list is never null
+		OldKalfaOn: append([]string{}, doc.OldKalfaOn...), CodeHeld: append([]HeldCode{}, doc.CodeHeld...), // in JSON a list is never null
 	}}
 	if doc.State != SyncBlocked {
 		return out, nil

@@ -3,6 +3,8 @@ package overview
 import (
 	"slices"
 	"strings"
+
+	"github.com/stevetosak/booster/internal/project"
 )
 
 // TookIn says that a sync brought files of kalfa's Shared home here, by their paths; none
@@ -18,7 +20,7 @@ func (o *Overview) TookIn(paths []string) {
 		}
 	}
 	o.personal = unlessDone(o.personal)
-	if slices.ContainsFunc(paths, func(path string) bool { return !strings.Contains("/"+path, projectsPart) }) {
+	if slices.ContainsFunc(paths, func(path string) bool { return !strings.Contains("/"+path, project.MemoryPart) }) {
 		o.beginAgents()
 	} else if len(paths) == 0 {
 		o.agents = unlessDone(o.agents)
@@ -29,20 +31,13 @@ func (o *Overview) TookIn(paths []string) {
 	}
 }
 
-// projectsPart is where the files of the Projects lie in a home: under it by their keys.
-const projectsPart = "/projects/"
-
 func (o *Overview) tasksIn(paths []string) {
 	overview, err := o.src.Projects()
 	if err != nil {
 		return
 	}
 	for _, p := range overview.Projects {
-		if len(p.Worktrees) == 0 {
-			continue
-		}
-		part := projectsPart + p.Worktrees[0].Key + "/"
-		if slices.ContainsFunc(paths, func(path string) bool { return strings.Contains("/"+path, part) }) {
+		if slices.ContainsFunc(paths, p.HasMemory) {
 			o.Changed(p.Name)
 		}
 	}

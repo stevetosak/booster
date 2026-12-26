@@ -81,6 +81,10 @@ func (s *Server) kalfaRoutes(mux *http.ServeMux) {
 			s.reply(w, err, change)
 		}
 	})
+	operators("POST /api/kalfa/update", func(w http.ResponseWriter, r *http.Request) {
+		state, err := s.kalfa.Update(r.Context())
+		s.reply(w, err, state)
+	})
 	operators("POST /api/kalfa/install", func(w http.ResponseWriter, r *http.Request) {
 		var req installRequest
 		if decode(w, r, &req) {

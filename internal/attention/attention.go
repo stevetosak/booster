@@ -1,6 +1,7 @@
 // Package attention decides what the Operator is told: that an agent waits
 // for them, that its turn ended, or that a result waits (package results),
-// unless they look at that session.
+// unless they look at that session, and what blocks the memory sync, unless a
+// window shows it.
 package attention
 
 import (
@@ -22,6 +23,8 @@ type Subject struct {
 	// Agent is set when the notice is about the results of that kalfa Agent
 	// which wait for the session, or with no Session for its main session.
 	Agent string
+	// Sync is set when the notice is about what blocks the memory sync.
+	Sync bool
 }
 
 // Notice is one thing to tell. A subject has at most one, so a new one takes
