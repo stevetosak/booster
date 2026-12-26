@@ -1327,8 +1327,8 @@ by itself; a run that is cut off from outside could leave a lock behind. The lim
 keeps the reason of a block near to a wake. With a stand-in for kalfa, and a core that
 was stopped for a while in place of a sleep, the reason was there after 1.3 s, after
 6.6 s when the first run found no network, and after 26.3 s when a run from before the
-sleep had to come to its limit first (2026-12-26). A machine that really slept was not
-measured yet.
+sleep had to come to its limit first; with the kalfa of 2026-12-26 and a remote on the
+same disk it was 1.5 s. A machine that really slept was not measured yet.
 
 **Only booster's own change of a card starts a run,** never a file that a sync brought,
 nor what a look at the folders repairs in it. Else two machines would answer each other
