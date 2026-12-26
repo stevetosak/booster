@@ -22,14 +22,16 @@ const (
 type sign int
 
 const (
-	falls sign = iota // it is about to sleep
-	woke              // it is awake again, or did not sleep after all
-	lost              // what told of the sleep is gone, and nothing is held any more
+	falls  sign = iota // it is about to sleep
+	closes             // its lid is closed, and it sleeps once it is let go, with no limit of its own
+	woke               // it is awake again, or its lid is open again
+	lost               // what told of the sleep is gone, and nothing is held any more
 )
 
 // machine is a system's side of a sleep. Hold alone uses it.
 type machine interface {
-	// take has the next sleep wait for this program, and says for how long at most.
+	// take has the next sleep wait for this program, and says for how long at most. What is
+	// held already stays held, but after an error nothing is.
 	take() (time.Duration, error)
 	// free lets the sleep go on: the one that waits now, or the next one.
 	free()
@@ -74,16 +76,21 @@ func hold[T any](ctx context.Context, m machine, news <-chan T, wanted func(T) b
 		case <-ctx.Done():
 			return
 		case n := <-news:
-			want = wanted(n)
+			if want = wanted(n); want && !asleep {
+				limit = 0 // what could not be held before may be now
+			}
 		case s := <-m.signs():
-			asleep = s == falls
+			asleep = s == falls || s == closes
 			if asleep && limit > 0 {
+				if s == closes {
+					limit = atMost
+				}
 				work(ctx, limit, do)
 			}
-			if s != woke { // each sleep uses up what held it, and so does a service that ends
+			if s != woke {
 				m.free()
-				limit = 0
 			}
+			limit = 0 // each sleep uses up what held it, and after a wake there can be more to hold
 		}
 	}
 }

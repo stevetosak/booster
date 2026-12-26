@@ -1332,13 +1332,25 @@ left. No sleep waits for a machine that does not sync, for a kalfa that is old o
 missing, or where the system refuses, which the log says once. A shutdown and a logout
 are not held.
 
-On Linux this run mostly finds no network. logind tells all programs at the same moment,
-and NetworkManager takes the Wi-Fi down at once and waits for nobody's inhibitor: on the
-Operator's laptop it was off 0.15 to 0.19 s after the signal in nine of ten sleeps, and
-after 0.53 s in the tenth (journal, 2026-11-24 to 2026-12-23). Only a device with
-wake-on-LAN stays up.
-There the runs in between do the work, so what was edited by hand is two minutes old at
-the most while a window is open.
+On Linux the lid is held too, because that signal is too late for the network. logind
+tells all programs at the same moment, and NetworkManager takes the Wi-Fi down at once
+and waits for nobody's inhibitor: on the Operator's laptop it was off 0.15 to 0.19 s
+after the signal in nine of ten sleeps, and after 0.53 s in the tenth (journal,
+2026-11-24 to 2026-12-23). Only a device with wake-on-LAN stays up. Nine of the ten came
+after a closed lid. So the core has logind's inhibitor for the lid, the one that GNOME
+takes for an external monitor. logind then leaves a closed lid alone, the core sees it
+within a second, the run goes out while the Wi-Fi is up, and the machine sleeps as soon
+as the core lets go. logind sets no time for this one, so the run has its twenty seconds
+on every machine. The lid is held only while it is known to be open or the run goes on,
+and any fault lets it go, since a laptop must not stay awake in a bag.
+
+Three things stay. A core that freezes, and does not end, keeps a laptop with a closed
+lid awake. The screen locks when the sleep begins, so a lid that is opened again during
+the run finds it unlocked. And a sleep from the menu goes past the lid: its run finds no
+network, and what was edited by hand is then as old as the last run, two minutes at the
+most while a window is open. The Operator chose this (2026-12-26) over a script of root's
+that NetworkManager would wait for, which covers each sleep and needs `sudo` on each
+machine, and over the runs in between alone.
 
 **After a run** the state decides. Offline, something that still waits, a sync of
 another process or no answer at all repair themselves, so the run comes again after
@@ -1368,8 +1380,8 @@ about again when the Operator comes back to the window, once a minute at most.
 send and change the Operator's memory. `booster core -syncs` turns it on for a trial and
 is refused without an `XDG_DATA_HOME` beside the Operator's. That is no guard against a
 copy: a copied Shared home still has its remote, which has to be taken off it first.
-Such a trial also holds the sleep of the real machine, unless `DBUS_SYSTEM_BUS_ADDRESS`
-names another bus.
+Such a trial holds the sleep only where `DBUS_SYSTEM_BUS_ADDRESS` names a bus, so that
+it cannot keep the real laptop awake.
 
 `GET /api/sync` gives how the machine stands, and the window's events have the same as
 `sync`, at once and at each change:
