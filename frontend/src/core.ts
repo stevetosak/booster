@@ -645,6 +645,8 @@ export interface OverviewTask {
   worktree?: string;
   /** The live sessions in that checkout, or the one that a Task with no branch names. */
   sessions?: string[];
+  /** It went on on another machine, since then where kalfa knows it, and which session here had it. */
+  moved?: { to: string; since?: string; session: { host: string; id: string } };
 }
 
 export interface OverviewPlan {
@@ -1159,6 +1161,88 @@ export interface ThemesState {
   faults?: ThemeFault[];
 }
 
+/** An open Task whose session or code is on another machine of the Operator's, as this machine knew it at its last sync. */
+export interface WorkElsewhere {
+  id: string;
+  /** The key of its repository. */
+  project: string;
+  /** Of the session that goes on with it. */
+  role: "worker" | "orchestrator";
+  goal: string;
+  branch?: string;
+  next?: string;
+  /** The main checkout here; none where booster has none. */
+  folder?: string;
+  /** The orchestrator's Task that has it as a part. */
+  partOf?: string;
+  from: {
+    machine: string;
+    synced?: string;
+    /** When it last said how it stands. */
+    said?: string;
+    /** Whether a session was in work on it then; none where that is not known. */
+    inWork?: boolean;
+  };
+  /** None for a Task with no branch. */
+  code?: CodeElsewhere;
+  /** The session here that had it before and goes on with it; none where a new one starts. */
+  session?: { host: string; id: string; state?: "idle" | "working" | "asking" };
+  /** Why a click would be refused now, as far as this machine knows without the remote. */
+  refused?: WorkRefusal;
+}
+
+/** The code that a click brings: it comes, there is none, it did not go out there, or it cannot be read here. */
+export interface CodeElsewhere {
+  state: "comes" | "none" | "held" | "unknown";
+  /** Those that origin does not have. */
+  commits: number;
+  edits: boolean;
+  /** How many changed files; none where the other machine did not say. */
+  files?: number;
+  /** The files that stay there: git does not track them, or kalfa left their content out. */
+  untracked: number;
+  leftOut: number;
+  why?: string;
+}
+
+/** kalfa's reason, and its words for the Operator, which can have several lines. */
+export interface WorkRefusal {
+  reason: string;
+  message: string;
+}
+
+/** What a click did: a new session has the work, the open one of before, or it was here already. */
+export interface WorkCame {
+  from?: string;
+  how: "started" | "went-on" | "here";
+  session: { host: string; id: string };
+  code?: Pick<CodeElsewhere, "commits" | "edits" | "files" | "untracked" | "leftOut"> & { kept?: string };
+  notes: string[];
+}
+
+/** The last click on a work, which goes on for as long as it neither came nor was refused. */
+export interface WorkClick {
+  at: string;
+  /** As it was when the Operator clicked. */
+  work: WorkElsewhere;
+  came?: WorkCame;
+  refused?: WorkRefusal;
+}
+
+/** The work of the Operator's other machines. */
+export interface Elsewhere {
+  /** "on" where there is a list; else why there is none. */
+  stand: "asking" | "off" | "old" | "missing" | "on";
+  /** This machine, as the others call it. */
+  machine?: string;
+  /** The last written first. */
+  works: WorkElsewhere[];
+  clicks: WorkClick[];
+  problems: string[];
+  /** Why the last read gave no list; the works are then those of the one before it. */
+  fault?: string;
+}
+
 /** The path of a card; the id of one that booster made has a colon. */
 const cardPath = (id: string, what = "") => `/api/cards/${encodeURIComponent(id)}${what && `/${what}`}`;
 
@@ -1277,6 +1361,16 @@ export class Core {
   /** Leaves the sessions that wait for their restart as they are. */
   keepAgents(): Promise<void> {
     return this.call("DELETE", "/api/restart");
+  }
+
+  /** Has the work of the other machines read again; the events bring what changed. */
+  lookElsewhere(): Promise<Elsewhere> {
+    return this.call("GET", "/api/elsewhere?refresh=1");
+  }
+
+  /** Goes on here with a work of another machine. The events say what becomes of it, which can take two minutes. */
+  continueHere(work: Pick<WorkElsewhere, "project" | "id">): Promise<void> {
+    return this.call("POST", "/api/elsewhere/continue", { project: work.project, task: work.id });
   }
 
   /** Takes the row of a finished session out of the Agents tree. */
