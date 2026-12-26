@@ -19,14 +19,16 @@
     far: { asks: `kalfa on ${there} is too old`, why: `What you do here waits for it. booster on ${there} has the click that updates it.` },
     work: { name: "Tide table on a phone", next: "Next: the hour of now stays in view", heard: `${there} was heard of 4 min ago`, rest: "No session was in work on it then", busy: "A session was in work on it then", lost: "What it did after that does not come along", code: "3 commits and 4 changed files come", stays: `2 files that git does not track stay on ${there}`, yes: "Continue here" },
     asks: { of: "Your session here had this work before", asks: "“Does the hour of now scroll too?”", why: "Your session here still asks you this. After your answer the same click goes on in that session.", yes: "Go to it" },
-    no: { why: "The branch has changes here that macbook does not have. Commit them or take them back, then it can go on here." },
+    no: { why: "Another session works in the checkout that takes this code. When it is done, the work can go on here." },
+    again: { why: "The branch has changes here that macbook does not have. Commit them or take them back, then click again." },
+    half: { why: "Your session here is at work. When it is done, the same click finishes this.", code: "3 commits and 4 changed files are here already" },
     parts: { name: "Bookings in winter", next: "Its 3 parts go on here too", list: [["Colours for the snow", "in work there 4 min ago", "working"], ["Prices of the winter", "no session then", "idle"], ["A sign at the gate", "in work there 4 min ago", "working"]], code: "9 commits and 6 changed files come", yes: "Continue all 4 here" },
     came: { asks: "Tide table on a phone goes on here", why: `3 commits and 4 changed files came. 2 files stayed on ${there}.` },
     moved: { name: "Winter prices", asks: `${there} has this work since 19:42`, why: "What you type here is no part of it.", yes: "Continue here" },
   };
   const w = words.work;
   const partsList = `<ul class="facts parts">${words.parts.list.map(([name, said, s]) => `<li>${state(s)}<span><b>${name}</b> ${said}</span></li>`).join("")}<li>${I.GitBranch}<span>${words.parts.code}</span></li></ul>`;
-  const refusal = `<ul class="facts"><li class="no">${I.TriangleAlert}<span>${words.no.why}</span></li><li>${I.GitBranch}<span>${w.code}</span></li><li>${I.Clock}<span>${w.heard}. ${w.rest}.</span></li></ul>`;
+  const refusal = (why, code = w.code, sign = I.GitBranch) => `<ul class="facts"><li class="no">${I.TriangleAlert}<span>${why}</span></li><li>${sign}<span>${code}</span></li><li>${I.Clock}<span>${w.heard}. ${w.rest}.</span></li></ul>`;
   const facts = (busy) => `<ul class="facts">
       <li${busy ? ' class="busy"' : ""}>${busy ? state("working") : I.Clock}<span>${busy ? `${w.heard}. ${w.busy}. ${w.lost}.` : `${w.heard}. ${w.rest}.`}</span></li>
       <li>${I.GitBranch}<span>${w.code}</span></li>
@@ -75,7 +77,7 @@
     states: {
       step: "In step", syncing: "Syncing", offline: "Offline", later: "Blocked, after Later",
       old: "Blocked: kalfa here is too old", texts: "Blocked: two texts", far: "The other machine's kalfa is too old",
-      work: "Work of the other machine, before the click", busy: "The same, with a session in work there", asks: "Your session here had it, and still asks", no: "It cannot go on here now", parts: "An orchestrator with its parts", came: "After the click", moved: "A session here whose Task went on elsewhere",
+      work: "Work of the other machine, before the click", busy: "The same, with a session in work there", asks: "Your session here had it, and still asks", no: "It cannot go on here now", again: "Refused after the click: nothing came", half: "Refused after the click: the code is here already", parts: "An orchestrator with its parts", came: "After the click", moved: "A session here whose Task went on elsewhere",
     },
     A: {
       step: [at("pill", sign("step"))], syncing: [at("pill", sign("syncing"))], offline: [at("pill", sign("offline"))], later: [at("pill", sign("blocked"))],
@@ -85,7 +87,9 @@
       work: [at("pill", sign("step")), at("island", over(overWork(), w.name, w.next, facts(false), w.yes), "work")],
       busy: [at("pill", sign("step")), at("island", over(overWork("working"), w.name, w.next, facts(true), w.yes), "work")],
       asks: [at("pill", sign("step")), at("island", over(overWork(), w.name, words.asks.of, asking, words.asks.yes), "waits")],
-      no: [at("pill", sign("step")), at("island", over(overWork(), w.name, w.next, refusal, w.yes, true), "work")],
+      no: [at("pill", sign("step")), at("island", over(overWork(), w.name, w.next, refusal(words.no.why), w.yes, true), "work")],
+      again: [at("pill", sign("step")), at("island", over(overWork(), w.name, w.next, refusal(words.again.why), w.yes), "work")],
+      half: [at("pill", sign("step")), at("island", over(overWork(), w.name, w.next, refusal(words.half.why, words.half.code, I.Check), w.yes), "work")],
       parts: [at("pill", sign("step")), at("island", over(overParts, words.parts.name, words.parts.next, partsList, words.parts.yes), "work")],
       came: [at("pill", sign("step")), at("row", hereRow), at("island", span("none", "Check", `<div class="asks"><div><p class="asked">${words.came.asks}</p><p class="why">${words.came.why}</p></div></div>`), "done")],
       moved: [at("pill", sign("step")), at("row", movedRow), at("strip", strip(sign("step")))],
@@ -98,7 +102,7 @@
       work: [at("pill", bead("step")), at("row", workRow()), at("island", call(from, w.name, `harbor, on ${there}`, w.next, w.yes, facts(false)), "work")],
       busy: [at("pill", bead("step")), at("row", workRow()), at("island", call(from, w.name, `harbor, on ${there}`, w.next, w.yes, facts(true)), "work")],
       asks: [at("pill", bead("step")), at("row", workRow()), at("island", call(from, w.name, `harbor, on ${there}`, words.asks.asks, words.asks.yes, words.asks.why), "waits")],
-      no: [at("pill", bead("step")), at("row", workRow()), at("island", call(from, w.name, `harbor, on ${there}`, w.next, w.yes, refusal, true), "work")],
+      no: [at("pill", bead("step")), at("row", workRow()), at("island", call(from, w.name, `harbor, on ${there}`, w.next, w.yes, refusal(words.no.why), true), "work")],
       parts: [at("pill", bead("step")), at("island", call(from, words.parts.name, `on ${there}`, words.parts.next, words.parts.yes, partsList), "work")],
       came: [at("pill", bead("step")), at("row", hereRow), at("island", told(`<span class="caller">${ha}<span class="sign">${I.Check}</span></span>`, words.came.asks, words.came.why), "done")],
       moved: [at("pill", bead("step")), at("row", movedRow), at("strip", strip(I.Laptop))],
@@ -111,7 +115,7 @@
       work: [at("foot", foot("step", "in step")), at("row", workRow(button(), "chosen")), at("card", card(facts(false)))],
       busy: [at("foot", foot("step", "in step")), at("row", workRow(button(), "chosen busy")), at("card", card(facts(true), "working"))],
       asks: [at("foot", foot("step", "in step")), at("row", workRow(button(words.asks.yes, "asks"), "chosen")), at("card", card(`<p class="here-asks">${words.asks.asks}</p><p class="why">${words.asks.why}</p>`, "waiting"))],
-      no: [at("foot", foot("step", "in step")), at("row", workRow(button(w.yes, "", true), "chosen")), at("card", card(refusal))],
+      no: [at("foot", foot("step", "in step")), at("row", workRow(button(w.yes, "", true), "chosen")), at("card", card(refusal(words.no.why)))],
       parts: [at("foot", foot("step", "in step")), at("row", row(words.parts.name, I.Laptop, button("Continue all 4"), "lead chosen") + partRows), at("card", card(partsList, "working", words.parts.name))],
       came: [at("foot", foot("step", "in step")), at("row", hereRow)],
       moved: [at("foot", foot("step", "in step")), at("row", movedRow)],

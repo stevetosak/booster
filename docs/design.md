@@ -1414,8 +1414,8 @@ goes on with it.
    - Go to it, in amber: the session here that had this work before still asks something.
      Only the Operator can answer that, so the click leads there, and after the answer the
      work goes on in that session with the usual click.
-   - Off, with kalfa's reason in red: the click would be refused now. A reason that is the
-     same for every Task, since this machine cannot take anything in (`sync-blocked`,
+   - Off, with kalfa's reason in red: the click would be refused now, as far as this machine
+     knows without the remote. A reason that is the same for every Task, since this machine cannot take anything in (`sync-blocked`,
      `old-kalfa`), stands once above the list with its way out, such as Update kalfa.
 5. **An orchestrator** has its parts below it, those whose `partOf` names it. The light goes
    through all of them, each says whether a session was in work on it there, and the button
@@ -1423,9 +1423,15 @@ goes on with it.
 6. **The click** is the Operator's yes to what is shown. Nothing goes on by itself. It can
    take two minutes; the light runs along the line meanwhile, and closing the island stops
    nothing. The same click twice does nothing more.
-7. **After it** the line is full and green, and a word says what came and what stayed. The
+7. **A click can be refused too**, since some reasons are known only once kalfa has asked the
+   remote or the checkout: it is offline or busy, the branch has changes here, the Task was
+   closed meanwhile. The reason stands in red where the facts are, and the work stays chosen
+   with its button on, so the same click tries again. Sometimes the code is here already by
+   then, as when the session here is at work or did not start. The Task is still the other
+   machine's; the line on the code says that it is here, and the same click finishes it.
+8. **After it** the line is full and green, and a word says what came and what stayed. The
    row of the session comes into the tree as that of a new worker does.
-8. **A session whose work went on elsewhere** keeps its row, quiet, with the sign of a
+9. **A session whose work went on elsewhere** keeps its row, quiet, with the sign of a
    machine and its name. A strip under its terminal says which machine has the work and
    that what is typed here is no part of it, with Close it and Continue here. The picture
    also has the time of the move, which kalfa does not give yet.

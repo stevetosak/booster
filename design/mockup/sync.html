@@ -33,7 +33,7 @@ h1 { font-size: 20px; } h1 + p { max-width: 90ch; margin: 6px 0 22px; color: #a4
 </head>
 <body>
 <h1>The sync in the window, and Continue here</h1>
-<p>What stands at rest, what opens when the sync has to say something, and the work of the other machine before and after the click. All three looks have the same words. The names are invented.</p>
+<p>What stands at rest, what opens when the sync has to say something, and the work of the other machine before and after the click. All three looks have the same words. The Operator picked A for both (2026-12-26); what came after the pick is drawn for A alone. The names are invented.</p>
 <main class="looks" id="looks"></main>
 <script src="sync/icons.js"></script>
 <script src="sync/forms.js"></script>
@@ -50,7 +50,7 @@ h1 { font-size: 20px; } h1 + p { max-width: 90ch; margin: 6px 0 22px; color: #a4
     strip: ({ html }) => html,
   };
   looks.innerHTML = Object.entries(forms.looks).map(([l, name]) => `<h2>${l} · ${name}</h2>`).join("")
-    + Object.entries(forms.states).map(([s, name]) => `<h3>${name}</h3>` + Object.keys(forms.looks).map((l) => `<section class="cell on-glass">${forms[l][s].map((part) => drawn[part.place](part)).join("")}</section>`).join("")).join("");
+    + Object.entries(forms.states).map(([s, name]) => `<h3>${name}</h3>` + Object.keys(forms.looks).map((l) => `<section class="cell on-glass">${(forms[l][s] ?? []).map((part) => drawn[part.place](part)).join("")}</section>`).join("")).join("");
   document.fonts.ready.then(() => document.querySelectorAll(".open-island").forEach(window.laySyncWay));
 </script>
 </body>
