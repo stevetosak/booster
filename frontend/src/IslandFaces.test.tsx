@@ -10,8 +10,8 @@ const noop = () => {};
 const tool = (name: string, detail: string): Session => ({ ...session("a@p"), status: { state: "waiting", since: "", detail: name }, tool: { name, detail, since: "" } });
 
 test("a question stands in the agent's words, and a wish for a tool with what it is about", () => {
-  expect(islandQuestion(session("a@p:asks"), "/home")).toEqual({ text: "Merge it?" });
-  expect(islandQuestion(tool("AskUserQuestion", "Which reminders do I build?"), "/home")).toEqual({ text: "Which reminders do I build?" });
+  expect(islandQuestion(session("a@p:asks"), "/home")).toEqual({ text: "Merge it?", own: true });
+  expect(islandQuestion(tool("AskUserQuestion", "Which reminders do I build?"), "/home")).toEqual({ text: "Which reminders do I build?", own: true });
   expect(islandQuestion(tool("Bash", "npm install"), "/home")).toEqual({ text: "May it run this?", code: "npm install" });
   expect(islandQuestion(tool("Edit", "/p/p/src/days.ts"), "/home")).toEqual({ text: "May it use Edit?", code: "src/days.ts" });
 });

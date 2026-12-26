@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vitest";
 import type { CodeElsewhere, WorkClick, WorkElsewhere } from "./core";
-import { cameWords, clickKey, machineOf, newEnd, offerOf, refusedWords, whyNone, workRows, type Fact } from "./elsewhere";
+import { cameWords, clickKey, machineOf, newEnd, offerOf, reasonOf, refusedWords, shutWords, whyNone, workRows, type Fact } from "./elsewhere";
 import { codeThere, work } from "./fixtures";
 
 const now = new Date("2026-12-26T20:04:00Z");
 const at = "2026-12-26T20:03:00Z";
 const click = (w: WorkElsewhere, more: Partial<WorkClick> = {}): WorkClick => ({ at, work: w, ...more });
-const offer = (w: WorkElsewhere, more: Partial<Parameters<typeof offerOf>[1]> & { parts?: WorkElsewhere[] } = {}) => offerOf({ work: w, parts: more.parts ?? [] }, { none: null, now, ...more });
+const offer = (w: WorkElsewhere, more: Partial<Parameters<typeof offerOf>[1]> & { parts?: WorkElsewhere[] } = {}) => offerOf({ work: w, parts: more.parts ?? [] }, { none: null, now, home: "/home/me", ...more });
 /** The facts as "code: 3 commits come". */
 const says = (facts: Fact[]) => facts.map((f) => `${f.kind}: ${f.name ? `${f.name}, ` : ""}${f.text}`);
 
@@ -98,6 +98,13 @@ describe("before the click", () => {
   });
 });
 
+test("a reason is a sentence of its own, and a name at its start stays as it is", () => {
+  const says = (message: string) => reasonOf({ reason: "other", message }, "/home/me");
+  expect(["the branch went on here", "github.com/pier/harbor is not cloned", "kalfa here is too old", "Task feat-x is closed", "/home/me/code/harbor has changes in /home/me/code"].map(says)).toEqual(["The branch went on here", "github.com/pier/harbor is not cloned", "kalfa here is too old", "Task feat-x is closed", "~/code/harbor has changes in ~/code"]);
+  expect(shutWords({ reason: "old-kalfa", message: "format 9" }, "")).toBe("kalfa here is too old, so no work can come over");
+  expect(shutWords({ reason: "sync-blocked", message: "this machine does not take in what the others sent" }, "")).toBe("This machine does not take in what the others sent");
+});
+
 test("an orchestrator says what is known of each part, and how many go on", () => {
   const parts = [
     work("feat-snow", { partOf: "winter", from: { machine: "macbook", said: "2026-12-26T20:00:00Z", inWork: true } }),
@@ -143,7 +150,7 @@ describe("after the click", () => {
     expect(cameWords(click(tides, { came }))).toEqual({ title: "Tides goes on here", text: "3 commits and 4 changed files came. 2 files that git does not track stay on macbook." });
     expect(cameWords(click(tides, { came: { ...came, how: "went-on", code: undefined } })).text).toBe("Your session of before has it.");
     expect(cameWords(click(tides, { came: { how: "here", session: came.session, notes: [] } }))).toEqual({ title: "Tides is here already", text: "" });
-    expect(refusedWords(click(tides, { refused: { reason: "offline", message: "The remote did not answer." } }))).toEqual({ title: "Tides did not come here", text: "The remote did not answer." });
+    expect(refusedWords(click(tides, { refused: { reason: "offline", message: "The remote did not answer." } }), "")).toEqual({ title: "Tides did not come here", text: "The remote did not answer." });
   });
 
   test("each end is told once, also when the same work is clicked again", () => {

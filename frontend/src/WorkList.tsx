@@ -1,8 +1,8 @@
-import { ArrowRight, Check, Clock, FileLock, GitBranch, Laptop, TriangleAlert, type LucideIcon } from "lucide-react";
+import { ArrowRight, ArrowUp, Check, Clock, FileLock, GitBranch, Laptop, TriangleAlert, type LucideIcon } from "lucide-react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { Branches, type BranchRow } from "./Branches";
 import type { Elsewhere, Session, WorkClick, WorkElsewhere } from "./core";
-import { cameWords, clickOn, goesOn, machineOf, offerOf, refusedWords, whyNone, workKey, workName, workRows, type Fact } from "./elsewhere";
+import { cameWords, clickOn, goesOn, machineOf, offerOf, reasonOf, refusedWords, shutWords, whyNone, workKey, workName, workRows, type Fact } from "./elsewhere";
 import { keepFocus, takeKey } from "./input";
 import { islandQuestion } from "./IslandFaces";
 import { useIslandLight } from "./OpenIsland";
@@ -44,10 +44,11 @@ export function WorkList({ state, chosen, onChoose, projectOf, sessions, home, n
   const at = Math.max(0, rows.findIndex((r) => r.key === chosen));
   const row = rows[at];
   const none = whyNone(state.works);
-  const offer = offerOf(row, { click: clickOn(state, row.key), none, now });
+  const offer = offerOf(row, { click: clickOn(state, row.key), none, now, home });
   const before = offer.way === "asks" ? row.work.session?.id : undefined;
-  const asks = sessions.find((s) => s.id === before);
-  useIslandLight(offer.way === "asks" ? "var(--color-waiting)" : "var(--color-working)");
+  const asker = sessions.find((s) => s.id === before);
+  const asks = asker && islandQuestion(asker, home);
+  useIslandLight(none || offer.way === "asks" ? "var(--color-waiting)" : "var(--color-working)");
 
   const isOff = offer.way === "off" || offer.way === "goes";
   const go = () => {
@@ -97,11 +98,13 @@ export function WorkList({ state, chosen, onChoose, projectOf, sessions, home, n
   );
 
   return (
-    <KeyBox label={`The work of ${machine || "your other machines"}`} className="new-session work-list" onDismiss={onDismiss} onKeyDown={key}>
+    <KeyBox label={`The work of ${machine || "your other machines"}`} className={none ? "new-session work-list is-shut" : "new-session work-list"} onDismiss={onDismiss} onKeyDown={key}>
       {none && (
-        <div className="none-comes" role="alert">
-          <TriangleAlert />
-          <p>{none.message}</p>
+        <div className="shut" role="alert">
+          <i className="knot">
+            <ArrowUp />
+          </i>
+          <p title={reasonOf(none, home)}>{shutWords(none, home)}</p>
           {wayOut}
         </div>
       )}
@@ -112,7 +115,12 @@ export function WorkList({ state, chosen, onChoose, projectOf, sessions, home, n
         </p>
         {offer.way === "asks" ? (
           <div className="here-asks">
-            {asks && <p>“{islandQuestion(asks, home).text}”</p>}
+            {asks && (
+              <p>
+                {asks.own ? `“${asks.text}”` : asks.text}
+                {asks.code && <code>{asks.code}</code>}
+              </p>
+            )}
             <p className="why">Your session here still asks you this. After your answer the same click goes on in that session.</p>
           </div>
         ) : (
@@ -140,7 +148,7 @@ function Facts({ of }: { of: readonly Fact[] }) {
         return (
           <li key={i} className={f.kind === "busy" ? "busy" : f.kind === "no" || isNo ? "no" : undefined}>
             {Sign ? <Sign /> : isNo ? <TriangleAlert /> : <StateMark state={f.kind === "busy" || f.works ? "working" : "idle"} bare />}
-            <span>
+            <span title={f.kind === "no" ? f.text : undefined}>
               {f.name && <b>{f.name}</b>} {f.text}
             </span>
           </li>
@@ -151,8 +159,8 @@ function Facts({ of }: { of: readonly Fact[] }) {
 }
 
 /** The word after a click: what came and what stayed, under a line that is whole now; or why nothing came, with the way back to the work. */
-export function ClickFace({ click, here, onOpen }: { click: WorkClick; here: string; onOpen(): void }) {
-  const { title, text } = click.came ? cameWords(click) : refusedWords(click);
+export function ClickFace({ click, here, home, onOpen }: { click: WorkClick; here: string; home: string; onOpen(): void }) {
+  const { title, text } = click.came ? cameWords(click) : refusedWords(click, home);
   return (
     <section className="over-word" onMouseDown={keepFocus}>
       <div className="ends" aria-hidden="true">
@@ -175,7 +183,11 @@ export function ClickFace({ click, here, onOpen }: { click: WorkClick; here: str
       <div className="says">
         <div>
           <p className="asked">{title}</p>
-          {text && <p className="why">{text}</p>}
+          {text && (
+            <p className="why" title={click.refused && text}>
+              {text}
+            </p>
+          )}
         </div>
         {click.refused && (
           <button className="act" type="button" onClick={onOpen}>

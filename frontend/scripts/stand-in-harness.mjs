@@ -78,6 +78,7 @@ process.stdout.write("\x1b[?2004h");
 state(false);
 draw();
 hook("SessionStart", { source: resumed ? "resume" : "startup" });
+if (args.length % 2) turn(args.at(-1)); // each option has a value, and the first prompt stands after them
 process.stdout.on("resize", draw);
 let interrupted = 0;
 process.stdin.on("data", (data) => {
@@ -89,7 +90,11 @@ process.stdin.on("data", (data) => {
     }
     if (part === "\r" && text === "/exit") process.exit();
     if (part === "\x1b[200~" || part === "\x1b[201~") paste = part === "\x1b[200~";
-    else if (part === "\r" && !paste) {
+    else if (part === "\r" && asks) {
+      asks = false; // answered
+      state(true);
+      finish();
+    } else if (part === "\r" && !paste) {
       const prompt = text;
       text = "";
       if (prompt) turn(prompt);

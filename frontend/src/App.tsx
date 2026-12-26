@@ -1777,6 +1777,7 @@ function WindowPage() {
       <ClickFace
         click={click}
         here={away.state.machine ?? "this machine"}
+        home={params.home}
         onOpen={() => {
           away.leave();
           openElsewhere(click.work);

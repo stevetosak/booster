@@ -123,13 +123,22 @@ function sessionFact({ from }: WorkElsewhere, now: Date): Fact | null {
   return text ? { kind: "heard", text } : null;
 }
 
-function partFact(part: WorkElsewhere, said: boolean, now: Date): Fact {
+function partFact(part: WorkElsewhere, said: boolean, now: Date, home: string): Fact {
   const name = workName(part);
-  if (part.refused && said) return { kind: "part", name, text: part.refused.message };
+  if (part.refused && said) return { kind: "part", name, text: reasonOf(part.refused, home) };
   const age = ageOf(part.from.said ?? part.from.synced ?? "", now);
   const then = age === "now" ? " just now" : age && ` ${age} ago`;
   return { kind: "part", name, works: !!part.from.inWork, text: part.from.inWork ? `in work there${then}` : part.from.inWork === false ? "no session then" : "" };
 }
+
+/** Why a click is refused, in kalfa's words, as a sentence of its own: they begin small, as after "kalfa:". A name stays as it is, and the home is ~. */
+export function reasonOf({ message }: WorkRefusal, home: string): string {
+  const says = message.split(`${home}/`).join("~/");
+  return /^(?!kalfa|booster)[a-z]+ /.test(says) ? says[0].toUpperCase() + says.slice(1) : says;
+}
+
+/** Why no work can come over at all, as one line above the list. */
+export const shutWords = (none: WorkRefusal, home: string): string => (none.reason === "old-kalfa" ? "kalfa here is too old, so no work can come over" : reasonOf(none, home));
 
 /** How long the reason of a refused click stands beside the work, in ms: later it says little of now. */
 const reasonFor = 10 * 60_000;
@@ -140,7 +149,7 @@ const reasonFor = 10 * 60_000;
  * leaves its reason here and the button on, since the same click tries again;
  * and where the code came before the refusal, the list has none any more.
  */
-export function offerOf({ work, parts }: Pick<WorkRow, "work" | "parts">, { click, none, now }: { click?: WorkClick; none: WorkRefusal | null; now: Date }): Offer {
+export function offerOf({ work, parts }: Pick<WorkRow, "work" | "parts">, { click, none, now, home }: { click?: WorkClick; none: WorkRefusal | null; now: Date; home: string }): Offer {
   const all = [work, ...parts];
   const no = click && now.getTime() - Date.parse(click.at) < reasonFor ? click.refused : undefined;
   const way: Way = goesOn(click) ? "goes" : none ? "off" : work.refused?.reason === "asks" ? "asks" : work.refused && !no ? "off" : "go";
@@ -150,9 +159,9 @@ export function offerOf({ work, parts }: Pick<WorkRow, "work" | "parts">, { clic
   const stays = why ? "" : staysText(all.flatMap((w) => (w.code?.state === "comes" ? w.code : [])), work.from.machine);
   const session = sessionFact(work, now);
   const facts: (Fact | null)[] = [
-    why ? { kind: "no", text: why.message } : null,
+    why ? { kind: "no", text: reasonOf(why, home) } : null,
     ...(why || (parts.length > 0 && !work.from.inWork) ? [] : [session]),
-    ...parts.map((p) => partFact(p, !none, now)),
+    ...parts.map((p) => partFact(p, !none, now, home)),
     code,
     why ? session : null,
     stays ? { kind: "stays", text: stays } : null,
@@ -179,7 +188,7 @@ export function cameWords({ work, came }: WorkClick): EndWords {
   return { title: `${workName(work)} ${came?.how === "here" ? "is here already" : "goes on here"}`, text: says.join(" ") };
 }
 
-export const refusedWords = ({ work, refused }: WorkClick): EndWords => ({ title: `${workName(work)} did not come here`, text: refused?.message ?? "" });
+export const refusedWords = ({ work, refused }: WorkClick, home: string): EndWords => ({ title: `${workName(work)} did not come here`, text: refused ? reasonOf(refused, home) : "" });
 
 /** Names a click: the same work can have several, one after the other. */
 export const clickKey = (c: WorkClick): string => `${workKey(c.work)} ${c.at}`;

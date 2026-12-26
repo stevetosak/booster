@@ -25,6 +25,9 @@
 .facts { display: grid; gap: 5px; margin: 10px 0 0; padding: 0; color: var(--color-muted); font-size: 12.5px; line-height: 17px; list-style: none; }
 .facts li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 9px; }
 .facts li > span:last-child { white-space: pre-line; overflow-wrap: anywhere; }
+/* A reason can end in all that git said: the words that matter come first, and the rest is on the pointer. */
+.facts .no > span:last-child, .over-word .why { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 6; }
+.over-word .why { -webkit-line-clamp: 3; }
 .facts svg { width: 14px; height: 14px; margin-top: 1.5px; }
 .facts .state { justify-self: center; margin-top: 4.5px; }
 .facts .state.idle { opacity: 0.8; }
@@ -33,16 +36,22 @@
 .facts b { color: var(--color-ink-2); font-weight: 600; }
 .here-asks { margin-top: 10px; }
 .here-asks > p { margin: 0; color: var(--color-waiting); font-size: 13.5px; font-weight: 560; line-height: 19px; }
+.here-asks code { display: block; margin-top: 3px; overflow: hidden; color: var(--color-ink-2); font-size: 12px; line-height: 17px; text-overflow: ellipsis; white-space: nowrap; }
 .here-asks > .why { margin-top: 5px; color: var(--color-muted); font-size: 12.5px; font-weight: 400; line-height: 17px; }
 .work-list .take { display: flex; justify-content: flex-end; gap: 8px; margin-top: auto; padding-top: 14px; }
 .work-list .take > .act { justify-content: center; height: 38px; padding: 0 17px; border-radius: 19px; }
 .work-list .act.first { background: var(--color-accent); }
 .work-list .act:disabled { opacity: 0.45; }
 
-/* Why no work can come at all, once above the list. */
-.none-comes { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 0 12px; margin: 14px var(--pad-view) 0; padding: 11px 14px; border-radius: 14px; background: color-mix(in oklab, var(--color-stop) 13%, transparent); font-size: 12.5px; line-height: 17px; }
-.none-comes > svg { width: 16px; height: 16px; color: var(--color-stop); }
-.none-comes > p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+/* What refuses every work stands once above the list, and the way to the dot is dark. */
+.work-list > .shut { display: flex; align-items: center; gap: 12px; padding: 14px 16px 14px 20px; border-bottom: 1px solid var(--color-rule); }
+.shut > p { flex: 1; display: -webkit-box; overflow: hidden; min-width: 0; margin: 0; font-size: 14px; font-weight: 560; line-height: 19px; white-space: pre-line; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.shut > .knot { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--color-waiting); color: var(--color-waiting-ink); }
+.shut > .knot > svg { width: 14px; height: 14px; stroke-width: 2.75; }
+.is-shut .way path { stroke: var(--color-rule-strong); filter: none; }
+.is-shut .way > path:last-of-type { stroke-dasharray: 0.08 0.1; animation: none; }
+.is-shut .begins > .dot { background: var(--color-idle); box-shadow: none; }
+.is-shut .starts > .lit::before { border-color: var(--color-rule-strong); }
 
 /* While the work comes the light runs along the line, again and again. */
 .way.runs > path { opacity: 0.35; animation: none; }
