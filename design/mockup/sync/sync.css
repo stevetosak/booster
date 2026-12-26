@@ -1,0 +1,133 @@
+/* The sync in the window, in three looks (forms.js), over the page's own styles. Amber stands where the Operator has to act. */
+[data-light="sync"] { --color-accent: oklch(0.9 0.045 215); --color-accent-ink: oklch(0.2 0.03 235); }
+[data-light="waits"] { --color-accent: var(--color-waiting); --color-accent-ink: var(--color-waiting-ink); }
+[data-light="work"] { --color-accent: var(--color-working); --color-accent-ink: oklch(0.18 0.04 235); }
+[data-light="done"] { --color-accent: var(--color-ok); --color-accent-ink: oklch(0.18 0.04 160); }
+
+/* What came, and what stays: the lines under a piece of work of the other machine. */
+.facts { display: grid; gap: 5px; color: var(--color-muted); font-size: 12.5px; line-height: 17px; }
+.facts li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 9px; }
+.facts svg { width: 14px; height: 14px; margin-top: 1.5px; }
+.facts .state { justify-self: center; margin-top: 4.5px; animation: none; }
+.facts .busy { color: var(--color-working); }
+.facts .no { color: var(--color-stop); }
+.facts b { color: var(--color-ink-2); font-weight: 600; }
+.facts .state.idle { opacity: 0.8; }
+.here-asks { color: var(--color-waiting); font-size: 13.5px; font-weight: 560; line-height: 19px; }
+.here-asks + .why { margin-top: 5px; color: var(--color-muted); font-size: 12.5px; line-height: 17px; }
+.act:disabled { opacity: 0.45; }
+
+/* A. At rest: two machines and the line between them, left of the pill. */
+.sync-sign { position: absolute; right: calc(100% + 8px); top: 0; display: flex; align-items: center; justify-content: center; width: 58px; height: 36px; border-radius: 18px; background: var(--black-island); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.09), 0 10px 34px rgb(0 0 0 / 0.38); }
+.sync-sign i { width: 10px; height: 8px; border-radius: 2.5px; background: var(--color-ink-2); }
+.sync-sign b { position: relative; width: 16px; height: 1.5px; background: var(--color-ink-2); }
+.sync-sign[data-sync="syncing"] :is(i, b) { background: color-mix(in oklab, var(--color-ink) 50%, transparent); }
+.sync-sign[data-sync="syncing"] b::after { content: ""; position: absolute; right: 1px; top: -2.25px; width: 6px; height: 6px; border-radius: 50%; background: var(--color-working); box-shadow: 0 0 8px 2px color-mix(in oklab, var(--color-working) 60%, transparent); }
+.sync-sign[data-sync="offline"] i { background: var(--color-muted); }
+.sync-sign[data-sync="offline"] i:last-child { background: none; box-shadow: inset 0 0 0 1.5px var(--color-faint); }
+.sync-sign[data-sync="offline"] b { background: repeating-linear-gradient(90deg, var(--color-faint) 0 2px, transparent 2px 5px); }
+.sync-sign[data-sync="blocked"] :is(i, b) { background: color-mix(in oklab, var(--color-ink) 42%, transparent); }
+.sync-sign[data-sync="blocked"] b::after { content: ""; position: absolute; left: 3.5px; top: -3.75px; width: 9px; height: 9px; border-radius: 50%; background: var(--color-waiting); box-shadow: 0 0 0 2.5px var(--black-island); }
+.sync-sign[data-sync="far"] i:last-child { background: none; box-shadow: inset 0 0 0 1.5px var(--color-ink-2); }
+
+/* A. Open: the light comes from one machine, and stops where the sync stops. */
+.sync-span { width: min(600px, calc(100vw - 24px)); padding: 18px 22px 20px; }
+.sync-span .ends { display: flex; align-items: center; gap: 14px; }
+.sync-span .machine { display: flex; align-items: center; gap: 10px; color: var(--color-muted); font-size: 13px; font-weight: 560; }
+.sync-span .machine i { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--color-paper-4); color: var(--color-ink); }
+.sync-span .machine svg { width: 19px; height: 19px; }
+.sync-span .there { flex-direction: row-reverse; }
+.sync-span .line { --at: 50%; position: relative; flex: 1; height: 38px; }
+.sync-span .line::before, .sync-span .line::after { content: ""; position: absolute; top: 18.25px; height: 1.5px; border-radius: 1px; }
+.sync-span .line::before { left: var(--at); right: 0; background: linear-gradient(90deg, var(--color-accent), color-mix(in oklab, var(--color-ink) 55%, transparent)); box-shadow: 0 0 10px color-mix(in oklab, var(--color-accent) 50%, transparent); }
+.sync-span .line::after { left: 0; right: calc(100% - var(--at)); background: repeating-linear-gradient(90deg, var(--color-rule-strong) 0 3px, transparent 3px 7px); }
+.sync-span .knot { position: absolute; z-index: 1; left: var(--at); top: 6px; display: grid; place-items: center; width: 26px; height: 26px; margin-left: -13px; border-radius: 50%; background: var(--color-accent); color: var(--color-accent-ink); box-shadow: 0 0 0 4px var(--black-island), 0 0 22px 5px color-mix(in oklab, var(--color-accent) 42%, transparent); }
+.sync-span .knot svg { width: 14px; height: 14px; stroke-width: 2.75; }
+.sync-span[data-stop="here"] .line { --at: 15px; }
+.sync-span[data-stop="here"] .here i { box-shadow: 0 0 0 1.5px var(--color-accent); }
+.sync-span[data-stop="middle"] .line::after { background: linear-gradient(90deg, color-mix(in oklab, var(--color-ink) 55%, transparent), var(--color-accent)); }
+.sync-span[data-stop="there"] .line { --at: calc(100% - 15px); }
+.sync-span[data-stop="there"] .line::after { background: linear-gradient(90deg, color-mix(in oklab, var(--color-ink) 55%, transparent), var(--color-accent)); }
+.sync-span[data-stop="there"] .there i { box-shadow: 0 0 0 1.5px var(--color-accent); }
+.sync-span[data-stop="none"] .line { --at: 15px; }
+.sync-span[data-stop="none"] .here { color: var(--color-ink); }
+.sync-span[data-stop="none"] .here i { background: color-mix(in oklab, var(--color-accent) 26%, transparent); }
+.sync-span .asks { display: flex; align-items: flex-end; gap: 22px; margin-top: 16px; }
+.sync-span .asks > div:first-child { flex: 1; min-width: 0; }
+.sync-span .asked { font-size: 17px; font-weight: 560; line-height: 24px; letter-spacing: -0.008em; }
+.sync-span .why { margin-top: 3px; color: var(--color-muted); font-size: 12.5px; line-height: 17px; }
+.sync-span code { display: inline-block; margin-top: 7px; padding: 3px 9px; border-radius: 7px; background: var(--color-paper-3); font-size: 12px; }
+.sync-span .take, .sync-over .take { display: flex; gap: 8px; }
+.sync-span .take .act { height: 38px; border-radius: 19px; }
+
+/* A. The work of the other machine as the branch that comes over: New session's form, from there to the dot here. */
+.sync-over { width: min(600px, calc(100vw - 24px)); }
+.sync-over .branches { grid-template-columns: 236px minmax(0, 1fr); }
+.sync-over .lap { display: grid; place-items: center; width: 20px; height: 20px; color: var(--color-ink); }
+.sync-over .lap svg { width: 18px; height: 18px; }
+.sync-over .starts > button { gap: 8px; }
+.sync-over .starts > .part { margin-left: 24px; color: var(--color-ink-2); }
+.sync-over .starts > .part::before { border-color: var(--color-accent); }
+.sync-over .starts > .lead + .part::before { height: 21px; }
+.sync-over .starts > .part + button:not(.part)::before { height: 121px; }
+.sync-over .starts .pmark { width: 18px; height: 15px; font-size: 10px; }
+.sync-over .branches > .begins { padding-top: 50px; }
+.sync-over .begins > .dot { left: 238px; }
+.sync-over .begins > .given { flex: none; min-height: 0; font-weight: 640; }
+.sync-over .given small { display: block; color: var(--color-muted); font-size: 12.5px; font-weight: 450; line-height: 18px; }
+.sync-over .facts { margin-top: 10px; }
+.sync-over .take { justify-content: flex-end; margin-top: 14px; }
+.sync-over .act { justify-content: center; height: 38px; padding: 0 17px; border-radius: 19px; font-size: 13.5px; }
+.sync-over .act:not(.first) { background: var(--color-paper-3); }
+
+/* B. At rest: a bead with the other machine, and the ring of the sync round it. */
+.sync-bead { position: absolute; right: calc(100% + 8px); top: 0; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--black-island); color: var(--color-ink-2); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.09), 0 10px 34px rgb(0 0 0 / 0.38); }
+.sync-bead > * { grid-area: 1 / 1; }
+.sync-bead svg.lucide { width: 15px; height: 15px; }
+.sync-bead .ring { width: 36px; height: 36px; transform: rotate(-90deg); }
+.sync-bead .ring circle { fill: none; stroke: color-mix(in oklab, var(--color-ink) 62%, transparent); stroke-width: 1.75; stroke-linecap: round; }
+.sync-bead[data-sync="syncing"] .ring circle { stroke: var(--color-working); stroke-dasharray: 30 70; }
+.sync-bead[data-sync="offline"] { color: var(--color-faint); }
+.sync-bead[data-sync="offline"] .ring circle { stroke: var(--color-faint); stroke-dasharray: 2 6.33; }
+.sync-bead[data-sync="blocked"] { color: var(--color-waiting); }
+.sync-bead[data-sync="blocked"] .ring circle { stroke: var(--color-waiting); stroke-width: 2.25; }
+.sync-bead[data-sync="far"] .ring circle { stroke-dasharray: 75 25; }
+/* B. Open: the call. */
+.call:has(.lap) { width: min(600px, calc(100vw - 24px)); }
+.caller.lap > svg { padding: 27%; border-radius: 14px; }
+.told .caller.lap > svg { border-radius: 12px; }
+.caller > .sign.lap { background: var(--color-ink); color: oklch(0.2 0.02 250); }
+.caller > .sign.lap svg { width: 12px; height: 12px; padding: 0; background: none; color: inherit; stroke-width: 2.5; }
+.told:has(.lap), .told:has(.sign) { max-width: min(600px, calc(100vw - 24px)); }
+.call .price > .facts { font-size: 13px; line-height: 18px; }
+
+/* C. The other machine at the foot of the glass, with what stands in the way in a box there. */
+.sync-foot { flex: none; padding: 7px 10px 4px; border-top: 1px solid var(--color-rule); }
+.sync-foot .line { display: flex; align-items: center; gap: 9px; height: 26px; padding: 0 10px 0 12px; font-size: 13px; }
+.sync-foot .line svg { width: 16px; height: 16px; color: var(--color-ink-2); }
+.sync-foot .end { margin-left: auto; color: var(--color-muted); font-size: 12px; }
+.sync-foot[data-sync="syncing"] .end { color: var(--color-working); }
+.sync-foot[data-sync="offline"] :is(.name, svg) { color: var(--color-muted); }
+.sync-foot[data-sync="blocked"] .end { color: var(--color-waiting-text); font-weight: 600; }
+.sync-foot .box { display: grid; justify-items: start; gap: 5px; margin: 3px 0 6px; padding: 10px 12px 12px; border-radius: 12px; background: var(--color-paper-3); font-size: 12.5px; line-height: 17px; }
+.sync-foot .box p:first-child { font-weight: 600; }
+.sync-foot .box .why { color: var(--color-muted); font-size: 12px; line-height: 16px; }
+.sync-foot .box code { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; }
+.sync-foot .box .btn { margin-top: 4px; }
+/* A row of the tree for work that another machine has. */
+.sync-row .at { position: absolute; left: 34px; display: grid; place-items: center; width: 8px; }
+.sync-row .at svg { width: 13px; height: 13px; color: var(--color-muted); }
+.sync-row .at .state { animation: none; }
+.sync-row .end .btn { height: 20px; padding-inline: 9px; font-size: 11.5px; vertical-align: middle; }
+.atree .sync-row .end:has(.btn) { max-width: none; overflow: visible; }
+.sync-row.chosen { background: var(--pointed); }
+.sync-row.busy .at svg { color: var(--color-working); }
+.sync-row.moved .name { color: var(--color-muted); }
+.sync-row.came { background: color-mix(in oklab, var(--color-working) 15%, transparent); }
+.sync-card { position: fixed; width: 288px; }
+.sync-card > p { margin-bottom: 7px; }
+.tree-card.sync-card > .why { margin: 0; font-weight: 400; }
+.tree-card.sync-card .facts li { margin: 0; }
+/* The strip under the terminal of a session whose Task went on elsewhere. */
+.sync-strip > svg { width: 18px; height: 18px; margin-inline: 4px; color: var(--color-ink-2); }
+.sync-strip .sync-sign { position: static; width: 44px; height: 24px; background: none; box-shadow: none; }

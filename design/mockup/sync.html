@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>booster: the sync in the window, and Continue here</title>
+<meta name="description" content="Three looks for the state of the memory sync and for the work of the other machine, side by side: the line between the machines, a call from the other machine, and the other machine in the tree.">
+<!-- The page's own fonts, tokens and styles: run npm ci in frontend/ first. -->
+<link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/inter/index.css">
+<link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/jetbrains-mono/index.css">
+<link rel="stylesheet" href="../../frontend/src/theme/tokens.css">
+<link rel="stylesheet" href="../../frontend/src/styles/base.css">
+<link rel="stylesheet" href="../../frontend/src/styles/glass.css">
+<link rel="stylesheet" href="../../frontend/src/styles/frame.css">
+<link rel="stylesheet" href="../../frontend/src/styles/tree.css">
+<link rel="stylesheet" href="../../frontend/src/styles/room.css">
+<link rel="stylesheet" href="../../frontend/src/styles/island.css">
+<link rel="stylesheet" href="../../frontend/src/styles/faces.css">
+<link rel="stylesheet" href="sync/sync.css">
+<style>
+html, body { height: auto; overflow: visible; }
+body { padding: 24px; background: #15171b; color: #e8eaee; user-select: text; }
+h1 { font-size: 20px; } h1 + p { max-width: 90ch; margin: 6px 0 22px; color: #a4abb5; }
+.looks { display: grid; grid-template-columns: repeat(3, 632px); gap: 8px 14px; }
+.looks h2 { font-size: 17px; } .looks h3 { grid-column: 1 / -1; margin-top: 14px; font-size: 13.5px; color: #96cdf0; }
+.cell { position: relative; display: grid; align-content: start; justify-items: center; gap: 12px; padding: 9px 12px 14px; border-radius: 12px; background: linear-gradient(160deg, #0a4a5c, #08202e); }
+.cell :is(.open-island, .sync-card, .inside) { position: relative; inset: auto; }
+.cell * { animation: none !important; }
+.cell > .in-tree { justify-self: start; width: 276px; }
+.cell > .ended-strip { width: 100%; }
+.cell .tree-card { justify-self: start; }
+</style>
+</head>
+<body>
+<h1>The sync in the window, and Continue here</h1>
+<p>What stands at rest, what opens when the sync has to say something, and the work of the other machine before and after the click. All three looks have the same words. The names are invented.</p>
+<main class="looks" id="looks"></main>
+<script src="sync/icons.js"></script>
+<script src="sync/forms.js"></script>
+<script>
+  const forms = window.syncForms, looks = document.querySelector("#looks");
+  const pill = '<div class="island"><span class="who"><i class="state idle"></i><strong>harbor</strong><span class="what">What the harbor needs this week</span></span></div>';
+  /** Each part of a form in the frame that it has in the window. */
+  const drawn = {
+    pill: ({ html }) => `<div class="island-place">${html}${pill}</div>`,
+    island: ({ html, light }) => `<div class="open-island on" data-light="${light}"><div class="inside"><div class="face">${html}</div></div></div>`,
+    row: ({ html }) => `<div class="atree in-tree"><div class="ag-group">${html}</div></div>`,
+    foot: ({ html }) => `<div class="in-tree">${html}</div>`,
+    card: ({ html }) => html,
+    strip: ({ html }) => html,
+  };
+  looks.innerHTML = Object.entries(forms.looks).map(([l, name]) => `<h2>${l} · ${name}</h2>`).join("")
+    + Object.entries(forms.states).map(([s, name]) => `<h3>${name}</h3>` + Object.keys(forms.looks).map((l) => `<section class="cell on-glass">${forms[l][s].map((part) => drawn[part.place](part)).join("")}</section>`).join("")).join("");
+  document.fonts.ready.then(() => document.querySelectorAll(".open-island").forEach(window.laySyncWay));
+</script>
+</body>
+</html>
