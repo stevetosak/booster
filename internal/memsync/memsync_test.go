@@ -434,6 +434,36 @@ func TestARunBeforeSleep(t *testing.T) {
 	})
 }
 
+// TestAWakeAfterTheRunBeforeSleep is one wake, with one run.
+func TestAWakeAfterTheRunBeforeSleep(t *testing.T) {
+	inBubble(t, nil, func(m *machine) {
+		m.after(time.Minute)
+		m.now(kalfa.SyncAsk{Code: true, Limit: 4 * time.Second})
+		m.slept += 8 * time.Hour
+		if got := m.after(time.Minute); len(got) != 1 || got[0] > lookEvery+gather {
+			t.Errorf("runs after %v, want one within %v", got, lookEvery+gather)
+		}
+		m.want("after that", m.after(time.Hour))
+	})
+}
+
+// TestEachRunTakesTheCode that the Operator edited with no agent.
+func TestEachRunTakesTheCode(t *testing.T) {
+	inBubble(t, func(m *machine) { m.window = true }, func(m *machine) {
+		m.after(gather)
+		m.Say(Card)
+		m.after(2 * every)
+		if len(m.asks) < 3 {
+			t.Fatalf("%d runs, want one of the start, one of the card and one with no event", len(m.asks))
+		}
+		for _, ask := range m.asks {
+			if ask != (kalfa.SyncAsk{Code: true, Limit: limit}) {
+				t.Errorf("it asked for %+v", ask)
+			}
+		}
+	})
+}
+
 // TestARunNowTakesTheEvents that waited, and turns a sync on that was not there.
 func TestARunNowTakesTheEvents(t *testing.T) {
 	inBubble(t, func(m *machine) { m.err = kalfa.ErrOld }, func(m *machine) {

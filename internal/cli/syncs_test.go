@@ -41,6 +41,7 @@ func newSyncingCore(t *testing.T) *syncingCore {
 	}
 	script(t, filepath.Join(dir, "bin", "kalfa"), `echo "$*" >> "`+dir+`/ran"
 case "$1 $2" in
+"sync run") if [ -e "`+dir+`/first" ]; then . "`+dir+`/first"; fi; exec cat "`+dir+`/says" ;;
 "sync "*) exec cat "`+dir+`/says" ;;
 "notes --all") echo '{"schema":1,"problems":[],"places":[]}' ;;
 "notes "*) # the first folder is of no Project
@@ -52,14 +53,19 @@ case "$1 $2" in
 esac
 `)
 	c.environ = []string{"HOME=" + dir, "PATH=" + filepath.Join(dir, "bin") + ":/usr/bin:/bin", "SHELL=/bin/sh", "TERM=dumb", "XDG_RUNTIME_DIR=" + dir, "XDG_DATA_HOME=" + filepath.Join(dir, "data"),
-		"DBUS_SESSION_BUS_ADDRESS=unix:path=/nowhere", instance.EnvName + "=try", "TEST_RUN_BOOSTER=1", "GORACE=atexit_sleep_ms=0"}
+		"DBUS_SESSION_BUS_ADDRESS=unix:path=/nowhere", "DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nowhere", instance.EnvName + "=try", "TEST_RUN_BOOSTER=1", "GORACE=atexit_sleep_ms=0"}
 	return c
 }
 
 // says has kalfa answer with a document from now on.
-func (c *syncingCore) says(doc string) {
+func (c *syncingCore) says(doc string) { c.t.Helper(); c.write("says", doc) }
+
+// first has each run of kalfa's sync do a line of sh before it answers.
+func (c *syncingCore) first(line string) { c.t.Helper(); c.write("first", line) }
+
+func (c *syncingCore) write(name, doc string) {
 	c.t.Helper()
-	path := filepath.Join(c.dir, "says")
+	path := filepath.Join(c.dir, name)
 	if err := os.WriteFile(path+".new", []byte(doc), 0o600); err != nil {
 		c.t.Fatal(err)
 	}
@@ -112,12 +118,12 @@ func (c *syncingCore) view() (v struct {
 }
 
 // TestACoreSyncsByItself: at its start, after a card, and when the Operator comes to a
-// window, which hears how the machine stands.
+// window, which hears how the machine stands. No system bus is there, so no sleep waits.
 func TestACoreSyncsByItself(t *testing.T) {
 	t.Parallel()
 	c := newSyncingCore(t)
 	c.start("-syncs", "-kalfa-places")
-	want := []string{"sync state --json", "sync run --json --limit 20"}
+	want := []string{"sync state --json", "sync run --json --limit 20 --code"}
 	ran := func(what string) {
 		t.Helper()
 		eventually(t, what, func() bool { return len(c.syncs()) >= len(want) })
