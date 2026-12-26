@@ -1384,6 +1384,56 @@ names another bus.
   not know is `other`.
 - `fault` is why the last run gave no answer; `sync` is then the one before it.
 
+### Continue here
+
+Not built yet. The Operator picked the form from three on 2026-12-26 ("A: the line"),
+for this and for the state of the sync. It is look A of
+[`design/mockup/sync.html`](../design/mockup/sync.html), which has a picture for each
+case below. kalfa's part is `kalfa agents continue`; its keys stand in the request thread
+`booster-starts-the-memory-syncs-by-itself-shows-their-state`.
+
+Work on the other machine → what the Operator sees of it here → one click → a session here
+goes on with it.
+
+1. **Work** is an open Task whose session or code is on another machine. kalfa lists it
+   from this machine's own files, so the list is as new as the last sync.
+2. **The list** opens from the sign of the two machines, left of the island. It has the
+   form of a new session: the other machine in the place of the Agent, its work below it,
+   each with its Project's mark, and a lit line through the chosen one to the dot where it
+   goes on here. Work on which a session was busy when the machine was last heard of has
+   the mark of work.
+3. **Beside the dot** stand the name of the chosen work, its next step, and what the
+   Operator has to know before the click:
+   - when the machine was last heard of, and whether a session was in work on it then. If
+     so, what that one did since does not come along, and the words say it. Where kalfa
+     does not know, nothing is said of a session.
+   - the code, one of [comes, none, held, unknown]: how many commits and changed files
+     come, or why none do.
+   - how many files stay there, because git does not track them or kalfa left them out.
+4. **The button** is one of [Continue here, Go to it, off].
+   - Go to it, in amber: the session here that had this work before still asks something.
+     Only the Operator can answer that, so the click leads there, and after the answer the
+     work goes on in that session with the usual click.
+   - Off, with kalfa's reason in red: the click would be refused now. A reason that is the
+     same for every Task, since this machine cannot take anything in (`sync-blocked`,
+     `old-kalfa`), stands once above the list with its way out, such as Update kalfa.
+5. **An orchestrator** has its parts below it, those whose `partOf` names it. The light goes
+   through all of them, each says whether a session was in work on it there, and the button
+   says how many go on, since the click is the yes for the parts too.
+6. **The click** is the Operator's yes to what is shown. Nothing goes on by itself. It can
+   take two minutes; the light runs along the line meanwhile, and closing the island stops
+   nothing. The same click twice does nothing more.
+7. **After it** the line is full and green, and a word says what came and what stayed. The
+   row of the session comes into the tree as that of a new worker does.
+8. **A session whose work went on elsewhere** keeps its row, quiet, with the sign of a
+   machine and its name. A strip under its terminal says which machine has the work and
+   that what is typed here is no part of it, with Close it and Continue here. The picture
+   also has the time of the move, which kalfa does not give yet.
+
+Rejected: a call for each piece of work, in the form of an agent's question, which shows
+one at a time; and a button in the tree with the facts in the card on hover, where the
+Operator could click before reading them.
+
 ## The Board
 
 The Board has the five columns of a card: **Inbox**, **Ready**, **In work**, **For

@@ -319,7 +319,7 @@ pictures before a step with a screen is built.
 
 - [x] (a) The syncs start by themselves: at the core's start, a wake, the network, the focus and a card, and every two minutes while a window is open ([design.md](design.md#the-memory-sync)). Seen in `GET /api/sync`, with a stopped core in place of a sleep (2026-12-26, PR #137).
 - [ ] (b) The state in the island: in step, syncing, offline, or blocked with its reason; one notification for each block, and "Update kalfa" with one click. Seen with an old kalfa in an instance of its own.
-- [ ] (c) Continue here: the work that a session on the other machine holds, with what comes and what stays behind, and one click that goes on with it. Seen in both directions with two machines.
+- [ ] (c) Continue here: the work that a session on the other machine holds, with what comes and what stays behind, and one click that goes on with it ([the picked form](design.md#continue-here)). Seen in both directions with two machines.
 - [ ] (d) Before sleep: the machine's signal starts a run that takes unfinished code too, and holds the sleep until it ends. Seen by closing the lid of each machine.
 
 ## Later parts
