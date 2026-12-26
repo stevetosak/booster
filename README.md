@@ -764,18 +764,19 @@ open, and before the machine sleeps. Each run also takes unfinished code. A run 
 fails comes again after a short wait that grows. It needs a kalfa that has
 `kalfa sync run`; without that, or without `kalfa sync init`, booster starts no sync.
 
-The sleep waits until the run before it ends: 20 seconds at the most, and less where the
-system gives less time (5 seconds on Linux, unless `InhibitDelayMaxSec` in `logind.conf`
-says more). On Linux with NetworkManager the Wi-Fi is off before that run can use it, so
-there the other runs do the work.
+The sleep waits until the run before it ends, 20 seconds at the most. On Linux booster
+holds the lid for that: after you close it, the machine sleeps once the run has ended. A
+sleep from the menu gets less time (5 seconds, unless `InhibitDelayMaxSec` in
+`logind.conf` says more), and with NetworkManager the Wi-Fi is off before that run can
+use it, so there the other runs do the work.
 
 [design.md](docs/design.md#the-memory-sync) has the rules, and what `GET /api/sync`
 says. The window does not show the state yet.
 
 Another instance than the main one starts no sync. `booster core -syncs` turns it on for
 a trial, with an `XDG_DATA_HOME` of its own. A copy of a Shared home still has its
-remote: take that off the copy first, or the trial sends to your real one. The trial also
-holds your machine's sleep, unless `DBUS_SYSTEM_BUS_ADDRESS` names another bus.
+remote: take that off the copy first, or the trial sends to your real one. No sleep waits
+for a trial, unless `DBUS_SYSTEM_BUS_ADDRESS` names a system bus of its own.
 
 ### The setup
 
