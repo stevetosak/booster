@@ -127,7 +127,7 @@ func childrenOfACore(t *testing.T, inst string, set bool) map[string][]string {
 	script(t, filepath.Join(gobin, "gopls"), note+"note gopls\nexec cat\n")
 	login := "export PATH=\"" + bin + ":$PATH\""
 	environ := []string{"HOME=" + dir, "PATH=/usr/bin:/bin", "SHELL=" + filepath.Join(dir, "sh"), "XDG_RUNTIME_DIR=" + dir,
-		"DBUS_SESSION_BUS_ADDRESS=unix:path=/nowhere", instance.EnvName + "=" + inst, "TEST_RUN_BOOSTER=1", "GORACE=atexit_sleep_ms=0"}
+		"DBUS_SESSION_BUS_ADDRESS=unix:path=/nowhere", "DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nowhere", instance.EnvName + "=" + inst, "TEST_RUN_BOOSTER=1", "GORACE=atexit_sleep_ms=0"}
 	if set {
 		login += " " + noUpdates + "=login"
 		environ = append(environ, noUpdates+"=core")

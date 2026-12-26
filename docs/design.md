@@ -1305,18 +1305,40 @@ secrets. booster's core says when it runs, because the core runs also when no ag
 session starts or ends (`internal/memsync`). There is no second sync engine.
 
 A run comes at the core's start, after a wake from sleep, when the network comes back,
-when a window gets the focus, after a card that booster itself changed, and every two
-minutes while a window is open. The timer is there for a window that stays in the
-focus and so raises no event, while the other machine sends something. Events within a
-second share one run, and there is one run at a time. An event during a run asks for
-one more after it, since the run may be past what changed; the focus does not, and it
-asks for none either when the machine was in step less than twenty seconds ago.
+when a window gets the focus, after a card that booster itself changed, every two
+minutes while a window is open, and before the machine sleeps. The timer is there for a
+window that stays in the focus and so raises no event, while the other machine sends
+something. Each run takes unfinished code too (`--code`), so that code which the Operator
+edited with no agent is sent as well; kalfa looks through 41 checkouts for it in less
+than a second (2026-12-26). Events within a second share one run, and there is one run
+at a time. An event during a run asks for one more after it, since the run may be past
+what changed; the focus does not, and it asks for none either when the machine was in
+step less than twenty seconds ago.
 
 **A wake and the network** are found in the same way on Linux and macOS, with nothing of
 the system's to listen to. The core looks every five seconds. When a look comes more
 than ten seconds late by the time of day, the machine slept. The address with which the
 machine would reach the internet is looked up without sending anything; a new one, or
 one after none, is the network that came back.
+
+**Before a sleep** the machine waits for a run of its own (`internal/sleep`). Every
+system tells its programs of a sleep and waits a while for those that asked for it. On
+Linux that is logind's delay inhibitor, which is used up by each sleep and is taken anew
+after the wake; on macOS the program answers the notice of IOKit, within thirty seconds.
+The run gets what the system gives less a second, which is four seconds by logind's
+default, and never more than the twenty of any other run. A run that went on already
+ends first, inside that time. What hangs is waited for half a second longer and then
+left. No sleep waits for a machine that does not sync, for a kalfa that is old or
+missing, or where the system refuses, which the log says once. A shutdown and a logout
+are not held.
+
+On Linux this run mostly finds no network. logind tells all programs at the same moment,
+and NetworkManager takes the Wi-Fi down at once and waits for nobody's inhibitor: on the
+Operator's laptop it was off 0.15 to 0.19 s after the signal in nine of ten sleeps, and
+after 0.53 s in the tenth (journal, 2026-11-24 to 2026-12-23). Only a device with
+wake-on-LAN stays up.
+There the runs in between do the work, so what was edited by hand is two minutes old at
+the most while a window is open.
 
 **After a run** the state decides. Offline, something that still waits, a sync of
 another process or no answer at all repair themselves, so the run comes again after
@@ -1342,10 +1364,12 @@ No sync holds anything up here. A machine that does not sync shows none and star
 none, and a kalfa from before the commands leaves booster as it was; both are asked
 about again when the Operator comes back to the window, once a minute at most.
 
-**An instance that is not main starts no sync,** because it would send and change the
-Operator's memory. `booster core -syncs` turns it on for a trial and is refused
-without an `XDG_DATA_HOME` beside the Operator's. That is no guard against a copy: a
-copied Shared home still has its remote, which has to be taken off it first.
+**An instance that is not main starts no sync** and holds no sleep, because it would
+send and change the Operator's memory. `booster core -syncs` turns it on for a trial and
+is refused without an `XDG_DATA_HOME` beside the Operator's. That is no guard against a
+copy: a copied Shared home still has its remote, which has to be taken off it first.
+Such a trial also holds the sleep of the real machine, unless `DBUS_SYSTEM_BUS_ADDRESS`
+names another bus.
 
 `GET /api/sync` gives how the machine stands, and the window's events have the same as
 `sync`, at once and at each change:

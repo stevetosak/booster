@@ -420,6 +420,7 @@ func runCore(e env, args []string) error {
 	gives.Start()            // after Restore too, which says which prompts still wait
 	go watcher.Run(ctx, views)
 	go syncs.Run(ctx) // after Listen: only one core of an instance syncs
+	go syncs.HoldSleep(ctx)
 	go deck.Run(ctx)
 	sorted := make(chan struct{})
 	go func() {

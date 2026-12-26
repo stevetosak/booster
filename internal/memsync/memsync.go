@@ -4,8 +4,9 @@
 //
 // An event asks for a run: the core's start, a wake from sleep, a window that gets the
 // focus, the network that came back, or a card that booster itself wrote. Beside them a
-// run comes every two minutes while a window is open. Events that come together share one
-// run, and there is one run at a time.
+// run comes every two minutes while a window is open, and one before the machine sleeps.
+// Events that come together share one run, and there is one run at a time. Each run takes
+// unfinished code too, which the Operator may have edited with no agent.
 package memsync
 
 import (
@@ -218,7 +219,7 @@ func (r *Runner) turn(ctx context.Context) {
 	r.one <- struct{}{}
 	defer func() { <-r.one }()
 	if r.isDue(r.opts.Window != nil && r.opts.Window()) {
-		r.do(ctx, kalfa.SyncAsk{Limit: limit})
+		r.do(ctx, kalfa.SyncAsk{Code: true, Limit: limit})
 	}
 }
 
@@ -253,7 +254,7 @@ func (r *Runner) Now(ctx context.Context, ask kalfa.SyncAsk) View {
 		return r.View()
 	}
 	defer func() { <-r.one }()
-	ask.Limit = time.Until(end)
+	ask.Limit = time.Until(end).Round(time.Second) // kalfa counts whole ones, and the way here took a moment
 	r.do(ctx, ask)
 	return r.View()
 }
