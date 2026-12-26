@@ -778,6 +778,28 @@ a trial, with an `XDG_DATA_HOME` of its own. A copy of a Shared home still has i
 remote: take that off the copy first, or the trial sends to your real one. No sleep waits
 for a trial, unless `DBUS_SYSTEM_BUS_ADDRESS` names a system bus of its own.
 
+### Continue here
+
+Work that a session on your other machine holds goes on here with one click. The list
+shows each piece of it, as new as the last sync, with what you have to know before the
+click: when that machine was last heard of, whether a session was in work on it then,
+which commits and changed files come, and how many files stay there. "Continue here"
+brings the code into a worktree, moves the Task to this machine and starts a session on
+it, or goes on in the one that had it before. An orchestrator comes with its parts. A
+click can take two minutes, also with the list closed; when it is refused, the reason
+stands beside the work and the same click tries again. The list is in Search Everywhere
+as "Continue here with the work of another machine".
+
+A session whose work the other machine has now keeps its row in the Agents tree with
+that machine's name, and a strip under its terminal says that what you type there is no
+part of the work any more. It needs a kalfa that has `kalfa agents continue`.
+[design.md](docs/design.md#continue-here) has the rules.
+
+`node frontend/scripts/continue-here-run.mjs <empty folder> <kalfa.mjs>` shows all of
+this in headless Chrome after `make build`, with two machines in that folder: a core and
+the real kalfa on each, and stand-ins for Claude Code and for the way to GitHub. The
+folder needs a short path, as for the setup's run.
+
 ### The setup
 
 The setup leads a new user to a first agent session: the tools, the Projects, the
@@ -1288,6 +1310,7 @@ no Agent, `GET /api/past/<id>` one of them with how its Task was closed, and `GE
 | `internal/results` | The results of the kalfa Agents' work that no session took and that wait for the Operator's next prompt, and which session gets a result |
 | `internal/desktop` | The desktop notifications, over D-Bus; none on macOS yet |
 | `internal/memsync` | When kalfa's memory sync runs, and how this machine stands with the others |
+| `internal/elsewhere` | The work of the Operator's other machines, as new as the last sync, and the clicks that go on with it here |
 | `internal/sleep` | Has the machine wait with its sleep until something is done: logind's inhibitor on Linux, IOKit on macOS |
 | `internal/overview` | The Overview: kalfa's answers kept per Project, joined with the worktrees and the live sessions; the Tasks, and the Plan of a card that is one, read again at a sign, for the cards; the Agents with their sessions and threads, and the Agents tree by who started what |
 | `internal/kalfa` | Runs kalfa and reads its JSON |

@@ -1429,11 +1429,11 @@ and way out.
 
 ### Continue here
 
-Not built yet. The Operator picked the form from three on 2026-12-26 ("A: the line"),
-for this and for the state of the sync. It is look A of
+The Operator picked the form from three on 2026-12-26 ("A: the line"), for this and for
+the state of the sync. It is look A of
 [`design/mockup/sync.html`](../design/mockup/sync.html), which has a picture for each
-case below. kalfa's part is `kalfa agents continue`; its keys stand in the request thread
-`booster-starts-the-memory-syncs-by-itself-shows-their-state`.
+case below. kalfa's part is `kalfa agents continue`: it brings the code, moves the Task and
+has a session go on with it, and booster shows what it says and starts it at the click.
 
 Work on the other machine → what the Operator sees of it here → one click → a session here
 goes on with it.
@@ -1479,9 +1479,28 @@ goes on with it.
 8. **After it** the line is full and green, and a word says what came and what stayed. The
    row of the session comes into the tree as that of a new worker does.
 9. **A session whose work went on elsewhere** keeps its row, quiet, with the sign of a
-   machine and its name. A strip under its terminal says which machine has the work and
-   that what is typed here is no part of it, with Close it and Continue here. The picture
-   also has the time of the move, which kalfa does not give yet.
+   machine and its name. A strip under its terminal says which machine has the work, since
+   when where kalfa knows it, and that what is typed here is no part of it, with Close it
+   and Continue here. That button opens the list at this work, so that the facts stand
+   before the click here too.
+
+The core reads the list after each sync and again when the island opens it, and keeps
+what became of the last ten clicks. It runs one click at a time, apart from every window,
+which is why closing the island stops nothing. After a click it reads the Tasks and the
+cards again, since kalfa's sync in the click may have brought more than this work.
+
+- `GET /api/elsewhere` gives the list and the clicks, and the window's events have the same
+  as `elsewhere`. With `?refresh=1` the core reads the list again and does not wait for it.
+  `stand` is that of the sync, and `old` for a kalfa without the command; `works` is empty
+  then, and nothing in the window is other than before.
+- `POST /api/elsewhere/continue` with `project` and `task` is the click. It answers at once;
+  the events say what became of it. An agent gets a 403, since the click is the Operator's
+  yes.
+
+kalfa's reasons grow with it, so booster knows only the few that it treats in a way of
+their own (`asks`, `sync-blocked`, `old-kalfa`) and shows any other one by its message. The
+reason of a refused click stands beside the work for ten minutes and leaves the button on,
+also where the list has the same reason by then: only the click can say that it is over.
 
 Rejected: a call for each piece of work, in the form of an agent's question, which shows
 one at a time; and a button in the tree with the facts in the card on hover, where the
@@ -2382,6 +2401,7 @@ Elsewhere under a new name. New in the core:
   with the `yes` of that answer;
 - for the memory sync: when it runs, and how this machine stands with the others
   (`GET /api/sync`, and `sync` in the window's events; see [The memory
-  sync](#the-memory-sync));
+  sync](#the-memory-sync)), and the work of those others with the click that goes on with
+  it here (`/api/elsewhere`; see [Continue here](#continue-here));
 - from kalfa: a worker that a main session starts for the Operator's own
   request, since kalfa starts a worker only for a request thread today.
