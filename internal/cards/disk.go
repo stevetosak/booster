@@ -43,6 +43,10 @@ type disk struct {
 	starts Starts
 	kalfa  inKalfa
 	now    func() time.Time
+	// wrote says that booster changed something of the Shared home since the store asked
+	// last. What a look repairs in the files that a sync brought does not count: two
+	// machines would answer each other for ever.
+	wrote bool
 }
 
 type (
@@ -456,6 +460,7 @@ func (d *disk) save(base, next *state, how saving) error {
 		if err := d.saveEntry(e, asked); err != nil {
 			return err
 		}
+		d.wrote = d.wrote || e.folder.Shared && !how.quiet
 	}
 	if how.by == Operator {
 		if err := d.tookFiles(entries, next.where); err != nil {
@@ -682,7 +687,9 @@ func (d *disk) sweep(base, next *state, entries []entry, notes map[string]pendin
 		}
 		if err != nil { // the card is in another file too, which counts
 			log.Printf("cards: %s is still there: %v", path, err)
+			continue
 		}
+		d.wrote = d.wrote || f.folder.Shared
 	}
 	return nil
 }

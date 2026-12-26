@@ -66,6 +66,11 @@ export class Events {
     this.connect();
   }
 
+  /** Says that the window got the desktop's focus: the Operator came to it. */
+  active(): void {
+    this.send({ type: "active" });
+  }
+
   /** Says which session the Operator looks at, "" for none. */
   focus(session: string): void {
     if (session === this.focused) return;

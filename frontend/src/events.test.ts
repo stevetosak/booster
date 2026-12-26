@@ -261,3 +261,14 @@ test("the changes: asked for each time, again from a new core, and none once the
   expect(last().sent).toEqual([]);
   events.close();
 });
+
+test("the Operator who comes to the window is told to the core, and not while there is none", async () => {
+  const address = { base: "http://127.0.0.1:1", token: "t" };
+  const events = new Events(new Core(address, async () => address), handlers().h);
+  events.active();
+  last().open();
+  expect(last().sent).toEqual([]);
+  events.active();
+  expect(last().sent).toEqual([JSON.stringify({ type: "active" })]);
+  events.close();
+});

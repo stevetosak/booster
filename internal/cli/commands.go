@@ -38,6 +38,7 @@ import (
 	"github.com/stevetosak/booster/internal/kalfasetup"
 	"github.com/stevetosak/booster/internal/keeper"
 	"github.com/stevetosak/booster/internal/lsp"
+	"github.com/stevetosak/booster/internal/memsync"
 	"github.com/stevetosak/booster/internal/naming"
 	"github.com/stevetosak/booster/internal/newagent"
 	"github.com/stevetosak/booster/internal/offers"
@@ -100,11 +101,12 @@ func runCore(e env, args []string) error {
 	nameSessions := flags.Bool("name-sessions", e.inst.Name == instance.Main, "name the main sessions by the Operator's prompts, with a run of a small model (default: in the main instance only, since each run takes a little of the Operator's Claude plan)")
 	briefSessions := flags.Bool("brief-sessions", e.inst.Name == instance.Main, "say what each session is about, with a run of a small model after each turn of an agent (default: in the main instance only, since each run takes a little of the Operator's Claude plan)")
 	cardPlaces := flags.Bool("kalfa-places", e.inst.Name == instance.Main, "keep the cards at the places that kalfa names for their Projects (default: in the main instance only, since any other one would write to the Operator's memory)")
+	startSyncs := flags.Bool("syncs", e.inst.Name == instance.Main, "start kalfa's memory sync with the Operator's other machines (default: in the main instance only, since any other one would send and change the Operator's memory)")
 	if err := parse(flags, args); err != nil {
 		return err
 	}
-	if *cardPlaces && !e.inst.OwnsData() {
-		return fmt.Errorf("the instance %s has no data folder of its own: -kalfa-places needs an XDG_DATA_HOME beside the Operator's", e.inst.Name)
+	if (*cardPlaces || *startSyncs) && !e.inst.OwnsData() {
+		return fmt.Errorf("the instance %s has no data folder of its own: -kalfa-places and -syncs need an XDG_DATA_HOME beside the Operator's", e.inst.Name)
 	}
 	config, err := e.inst.ConfigDir()
 	if err != nil {
@@ -129,6 +131,7 @@ func runCore(e env, args []string) error {
 	var sorts *sorter.Sorter
 	var gives *cardwork.Giver
 	var names *naming.Namer
+	var tasks *overview.Overview
 	var briefs *brief.Briefer
 	var notifications *desktop.Notifications
 	kalfaCLI := &kalfa.Client{Env: gitcli.WithoutRepoEnv(environ)}
@@ -144,11 +147,23 @@ func runCore(e env, args []string) error {
 	if *cardPlaces {
 		kept.UseNotes(kalfaCLI)
 	}
+	var srv *core.Server // set before the first sync, and before the first click
+	syncing := memsync.Options{
+		Window: func() bool { return srv.HasWindow() },
+		Took: func(paths []string) {
+			kept.Look()
+			tasks.TookIn(paths)
+		},
+	}
+	if *startSyncs {
+		syncing.Kalfa = kalfaCLI
+	}
+	syncs := memsync.New(syncing)
+	kept.OnShared(func() { syncs.Say(memsync.Card) })
 	recents, err := recent.Open(filepath.Join(state, "recent.json"))
 	if err != nil {
 		return err
 	}
-	var tasks *overview.Overview
 	missing, err := offers.Open(offers.Options{
 		File:     filepath.Join(state, "offers.json"),
 		Agents:   func() []kalfa.Agent { return tasks.KnownAgents() },
@@ -252,7 +267,6 @@ func runCore(e env, args []string) error {
 		Dir:    e.paths().Names,
 	})
 	var keep *keeper.Keeper // set before the first program starts
-	var srv *core.Server    // set before the first click
 	show := func(id string) {
 		if desktop.ClickOpensApp {
 			srv.Show(id)
@@ -363,6 +377,7 @@ func runCore(e env, args []string) error {
 		}}),
 		Transcripts: transcripts,
 		Briefs:      briefs,
+		Syncs:       syncs,
 		BeforeStop:  gives.Stop,
 		Harnesses:   tools.Harnesses,
 	})
@@ -404,6 +419,7 @@ func runCore(e env, args []string) error {
 	go keep.Run(ctx)         // after Restore, which says which main sessions could not start
 	gives.Start()            // after Restore too, which says which prompts still wait
 	go watcher.Run(ctx, views)
+	go syncs.Run(ctx) // after Listen: only one core of an instance syncs
 	go deck.Run(ctx)
 	sorted := make(chan struct{})
 	go func() {
