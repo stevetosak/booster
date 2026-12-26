@@ -1,7 +1,7 @@
 import { clockTime } from "./past";
 import type { Session, WayBack } from "./core";
 import { kindNames } from "./model";
-import type { TreeView } from "./tree";
+import { rowOfSession, type TreeView } from "./tree";
 
 export const isEnded = (s: Pick<Session, "stopped">): boolean => !!s.stopped;
 
@@ -21,8 +21,7 @@ export function endedText(s: Session, taskOpen: boolean): EndedText {
 }
 
 export function hasOpenTask(view: TreeView | null, id: string): boolean {
-  const rows = view?.groups.flatMap((g) => [...g.line, ...g.branches.flatMap((b) => [...(b.lead ? [b.lead] : []), ...b.rows])]) ?? [];
-  return rows.find((r) => r.session.id === id)?.node.task?.status === "open";
+  return rowOfSession(view, id)?.node.task?.status === "open";
 }
 
 export function wayText(way: WayBack): { text: string; closed: boolean } | null {

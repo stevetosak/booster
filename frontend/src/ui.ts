@@ -31,6 +31,8 @@ export type Dialog =
   | { kind: "makeAgent"; project: string }
   | { kind: "removeAgent"; agent: string }
   | { kind: "restart" }
+  /** The work of the other machines, with the chosen one by its key. */
+  | { kind: "elsewhere"; work: string }
   /** Ends a session after a yes. */
   | CloseQuestion
   /** A new note, which becomes a card of Inbox. */

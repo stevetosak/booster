@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { OverviewTask, Session, TreeAgent } from "./core";
 import { agent, finished, node, orchestrator, overviewTask, past, project, session, thread, tree } from "./fixtures";
-import { ageOf, agentMoves, footOf, lastMove, nowOf, readDue, repositoryName, rowsOf, threadText, toolText, treeView, type TreeRow } from "./tree";
+import { ageOf, agentMoves, footOf, lastMove, movedOf, nowOf, readDue, repositoryName, rowOfSession, rowsOf, threadText, toolText, treeView, type TreeRow } from "./tree";
 
 const now = new Date("2026-12-12T11:00:00Z");
 const task = (goal: string, more: Partial<OverviewTask> = {}): OverviewTask => overviewTask(goal, { goal, updated: "", ...more });
@@ -119,6 +119,18 @@ describe("treeView", () => {
     const done = node("w", { role: "worker", task: task("t", { status: "closed" }) });
     expect(treeView(tree([agent("infra", { main: "m", workers: [done] })]), ["m@infra:idle", "w@infra:idle"].map(session)).groups[0].count).toBeNull();
   });
+});
+
+test("a session whose Task another machine has now: its row says where, and one that has the branch since is no such session", () => {
+  const moved = { to: "macbook", since: "2026-12-26T19:42:00Z", session: { host: "booster", id: "w" } };
+  const task = overviewTask("feat-tides", { moved });
+  const live = ["w", "n"].map((id) => ({ ...session(`${id}@harbor:idle`), kalfaRole: "worker" as const }));
+  const view = treeView(tree([agent("harbor", { workers: [node("w", { role: "worker", task }), node("n", { role: "worker", task })] })]), live);
+  expect(rowOfSession(view, "w")).toMatchObject({ end: "on macbook", moved });
+  expect(rowOfSession(view, "n")?.moved).toBeUndefined();
+  expect(rowOfSession(view, "gone")).toBeUndefined();
+  expect(rowOfSession(null, "w")).toBeUndefined();
+  expect(movedOf({ id: "w" }, undefined)).toBeUndefined();
 });
 
 describe("the recent past sessions", () => {

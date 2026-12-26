@@ -1,4 +1,4 @@
-import { ArrowUpRight, BotMessageSquare, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CloudDownload, CornerDownRight, Folder, FolderGit2, History, Inbox, Maximize2, Plus, RotateCw } from "lucide-react";
+import { ArrowUpRight, BotMessageSquare, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CloudDownload, CornerDownRight, Folder, FolderGit2, History, Inbox, Laptop, Maximize2, Plus, RotateCw } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { clockOf } from "./activity";
@@ -227,7 +227,7 @@ export function AgentsTool(p: AgentsToolProps) {
     if (r.finished) return finishedRow(r.finished, where);
     const state = sessionState(r.session);
     const here = r.session.id === current;
-    const place = words(where, state === "waiting" && "waits", here && "here");
+    const place = words(where, state === "waiting" && "waits", here && "here", r.moved && "moved");
     if (r.session.id === renaming) {
       return (
         <div className={place} data-session={r.session.id}>
@@ -248,7 +248,7 @@ export function AgentsTool(p: AgentsToolProps) {
         onClick={() => p.onSession(r.session.id)}
         onContextMenu={menu(r.session.id)}
       >
-        <StateMark state={state} bare />
+        {r.moved && state === "idle" ? <Laptop className="gaway" /> : <StateMark state={state} bare />}
         <span className="name">{tabTitle(r.session)}</span>
         <ResultMark of={newIn(results, r.session.id)} />
         {endWord(r.session) ?? (r.end && <span className="end">{r.end}</span>)}

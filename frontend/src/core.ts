@@ -645,7 +645,7 @@ export interface OverviewTask {
   worktree?: string;
   /** The live sessions in that checkout, or the one that a Task with no branch names. */
   sessions?: string[];
-  /** It went on on another machine, since then where kalfa knows it, and which session here had it. */
+  /** Another machine has it now, since then where kalfa knows it, and which session here had it. */
   moved?: { to: string; since?: string; session: { host: string; id: string } };
 }
 

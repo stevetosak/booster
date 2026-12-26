@@ -32,11 +32,12 @@ export function aboutOf({ agent, none, thread, row, past, project, starts }: Car
   return ofAgent(agent!, none!);
 }
 
-function ofSession({ session: s, node }: TreeRow, asked: string | undefined, home: string, now: Date): About {
+function ofSession({ session: s, node, moved }: TreeRow, asked: string | undefined, home: string, now: Date): About {
   const task = s.brief?.task || firstOf(node.task?.goal ?? asked) || tabTitle(s);
   const held = heldOf(s);
   if (held?.yours) return { task, status: held.text, state: "waiting", age: "" };
   const [since, state] = [shownOf(s)?.since ?? "", sessionState(s)];
+  if (moved && state === "idle") return { task, status: `${moved.to} has its work now`, state, age: moved.since ? ago(moved.since, now) : "" };
   const isOld = state === "working" && !wordsSince(s.brief, now.getTime() - 10 * minute); // much happens in a long turn
   const age = since ? ageOf(since, now) : "";
   return { task, status: (!isOld && wordsSince(s.brief, Date.parse(since))) || ownWords(s, node.task, home), state, age: age === "now" ? "" : age };

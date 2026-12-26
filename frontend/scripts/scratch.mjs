@@ -28,9 +28,9 @@ export function scratchHome(scratch, instance) {
   return { at, env };
 }
 
-export async function openPage({ at, env }) {
+export async function openPage({ at, env, args = [] }) {
   const started = [];
-  const core = spawn(join(root, "bin/booster"), ["core"], { env, stdio: ["ignore", "pipe", "pipe"] });
+  const core = spawn(join(root, "bin/booster"), ["core", ...args], { env, stdio: ["ignore", "pipe", "pipe"] });
   started.push(core);
   let log = "";
   for (const s of [core.stdout, core.stderr]) s.on("data", (d) => (log += d));

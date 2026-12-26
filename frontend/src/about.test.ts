@@ -23,6 +23,12 @@ describe("a session", () => {
     expect(says(of(live("idle")))).toBe("Draw a map of the harbor | The piers are drawn, the cranes come next | idle | 6 min");
     expect(says(of(live("working")))).toContain("the cranes come next | working | 6 min");
   });
+  test("whose work another machine has now says that, until it asks", () => {
+    const to = (since?: string, state: "idle" | "waiting" = "idle"): CardOf => ({ row: { session: live(state), node: node("s", { task: overviewTask("map") }), end: "on macbook", done: false, moved: { to: "macbook", since, session: { host: "booster", id: "s" } } } });
+    expect(says(to(at(130)))).toBe("Draw a map of the harbor | macbook has its work now | idle | 2 h ago");
+    expect(says(to())).toBe("Draw a map of the harbor | macbook has its work now | idle");
+    expect(says(to(at(130), "waiting"))).not.toContain("macbook");
+  });
   test("that went on since says itself what it does", () => {
     const old = { brief: brief(7) };
     const runs = { name: "Bash", detail: "make check", since: at(1) };

@@ -39,6 +39,8 @@ export interface ActionPlace {
   owner?: "agent" | "none";
   /** An agent's session lives, in whatever Project. */
   agents?: boolean;
+  /** Another machine of the Operator's has work that can go on here. */
+  elsewhere?: boolean;
 }
 
 export interface WindowAction {
@@ -71,6 +73,7 @@ const entries: Entry[] = [
   { name: "Send the picked cards to a session", keys: "", command: { do: "sendCards" }, when: (p) => p.picked > 0 },
   { name: "New session with the picked cards", keys: "", command: { do: "startCards" }, when: (p) => p.picked > 0 },
   { name: "Go to the next waiting agent", keys: keyOf("nextWaiting"), command: { do: "nextWaiting" } },
+  { name: "Continue here with the work of another machine", keys: "", command: { do: "elsewhere" }, when: (p) => !!p.elsewhere },
   { name: "New session", keys: keyOf("new"), command: { do: "new" }, when: (p) => p.group },
   { name: "Switch the room", keys: keyOf("room"), command: { do: "room" }, when: (p) => p.project },
   { name: "The map of every Agent", keys: keyOf("map"), command: { do: "map" } },

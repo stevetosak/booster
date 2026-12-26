@@ -1,11 +1,14 @@
 /** The work of the Operator's other machines, and Continue here: what the list says of each, and what became of a click. No DOM, no React. */
 
-import type { CodeElsewhere, Elsewhere, Session, TreeTask, WorkClick, WorkElsewhere, WorkRefusal } from "./core";
+import type { CodeElsewhere, Elsewhere, WorkClick, WorkElsewhere, WorkRefusal } from "./core";
 import { firstStep, plural, taskName } from "./overview";
 import { ageOf } from "./tree";
 
 /** Names a work: two Projects can have a Task of one name. */
 export const workKey = (w: Pick<WorkElsewhere, "project" | "id">): string => `${w.project} ${w.id}`;
+
+/** What is on the other machines, as one text: it changes when work goes there or comes from there. */
+export const worksThere = ({ works }: Pick<Elsewhere, "works">): string => works.map(workKey).sort().join("\n");
 
 export const workName = (w: Pick<WorkElsewhere, "id" | "goal">): string => taskName(w);
 
@@ -183,8 +186,3 @@ export const clickKey = (c: WorkClick): string => `${workKey(c.work)} ${c.at}`;
 
 /** The first click that ended and that the window did not tell of yet. */
 export const newEnd = (clicks: readonly WorkClick[], told: ReadonlySet<string>): WorkClick | undefined => clicks.find((c) => !goesOn(c) && !told.has(clickKey(c)));
-
-/** Where the work of a session went; undefined for one that has its work still, or had none. */
-export function movedOf(session: Pick<Session, "id">, task: TreeTask | undefined): TreeTask["moved"] {
-  return task?.moved?.session.id === session.id ? task.moved : undefined;
-}

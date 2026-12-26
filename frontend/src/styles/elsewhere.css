@@ -1,0 +1,78 @@
+/* The work of the Operator's other machine: the branch that comes over in the island (WorkList.tsx), the word after a click,
+   and what is left here of a session whose work went on there. */
+
+/* The light of what works, or the amber of an agent that waits where the session here still asks (--light). */
+[data-action="work"] { --color-accent: var(--light); --color-accent-ink: oklch(0.18 0.04 235); }
+
+/* New session's form, from the other machine through the chosen work to the dot here. */
+.work-list { width: min(600px, calc(100vw - 24px)); }
+.work-list .branches { grid-template-columns: 236px minmax(0, 1fr); }
+.work-list h2 > .machine { flex: none; width: 20px; height: 20px; padding: 1px; }
+.work-list .starts { min-height: 190px; } /* the words beside it change with the work, and the island stays as it is */
+.work-list .starts > button { gap: 8px; }
+.work-list .starts .pmark { width: 18px; height: 15px; font-size: 10px; }
+.work-list .branches > .begins { padding-top: 50px; }
+.work-list .begins > .dot { left: 238px; }
+.work-list .begins > .given { flex: none; min-height: 0; color: var(--color-ink); font-weight: 640; overflow-wrap: anywhere; }
+.work-list .given small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--color-muted); font-size: 12.5px; font-weight: 450; line-height: 18px; }
+/* An orchestrator with its parts: the light goes through all of them. */
+.work-list .starts > .part { margin-left: 24px; max-width: calc(100% - 24px); color: var(--color-ink-2); }
+.work-list .starts > .lead + .part::before { height: 21px; }
+.work-list .starts > .lit { color: var(--color-ink); }
+.work-list .starts > .lit::before { border-color: var(--color-accent); }
+
+/* What the Operator has to know before the click, a line each. */
+.facts { display: grid; gap: 5px; margin: 10px 0 0; padding: 0; color: var(--color-muted); font-size: 12.5px; line-height: 17px; list-style: none; }
+.facts li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 9px; }
+.facts li > span:last-child { white-space: pre-line; overflow-wrap: anywhere; }
+.facts svg { width: 14px; height: 14px; margin-top: 1.5px; }
+.facts .state { justify-self: center; margin-top: 4.5px; }
+.facts .state.idle { opacity: 0.8; }
+.facts .busy { color: var(--color-working); }
+.facts .no { color: var(--color-stop); }
+.facts b { color: var(--color-ink-2); font-weight: 600; }
+.here-asks { margin-top: 10px; }
+.here-asks > p { margin: 0; color: var(--color-waiting); font-size: 13.5px; font-weight: 560; line-height: 19px; }
+.here-asks > .why { margin-top: 5px; color: var(--color-muted); font-size: 12.5px; font-weight: 400; line-height: 17px; }
+.work-list .take { display: flex; justify-content: flex-end; gap: 8px; margin-top: auto; padding-top: 14px; }
+.work-list .take > .act { justify-content: center; height: 38px; padding: 0 17px; border-radius: 19px; }
+.work-list .act.first { background: var(--color-accent); }
+.work-list .act:disabled { opacity: 0.45; }
+
+/* Why no work can come at all, once above the list. */
+.none-comes { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 0 12px; margin: 14px var(--pad-view) 0; padding: 11px 14px; border-radius: 14px; background: color-mix(in oklab, var(--color-stop) 13%, transparent); font-size: 12.5px; line-height: 17px; }
+.none-comes > svg { width: 16px; height: 16px; color: var(--color-stop); }
+.none-comes > p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* While the work comes the light runs along the line, again and again. */
+.way.runs > path { opacity: 0.35; animation: none; }
+.way .light path { stroke: var(--color-accent); stroke-width: 2; stroke-dasharray: 0.3 2; stroke-linecap: round; animation: over-comes 1.8s linear infinite; }
+.way .light path:first-child { animation-name: over-leaves; }
+@keyframes over-leaves { from { stroke-dashoffset: 0.3; } 50%, to { stroke-dashoffset: -1; } }
+@keyframes over-comes { from, 40% { stroke-dashoffset: 0.3; } to { stroke-dashoffset: -1; } }
+@media (prefers-reduced-motion: reduce) { .way.runs > path { opacity: 1; } .way .light { display: none; } }
+
+/* The word after a click: the two machines, and between them the line that is whole now, or stops where the work stayed. */
+.over-word { width: min(600px, calc(100vw - 24px)); padding: 18px 22px 20px; }
+.over-word > .ends { display: flex; align-items: center; gap: 14px; }
+.over-word .machine { display: flex; align-items: center; gap: 10px; color: var(--color-muted); font-size: 13px; font-weight: 560; }
+.over-word .machine > i { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--color-paper-4); color: var(--color-ink); }
+.over-word .machine svg { width: 19px; height: 19px; }
+.over-word .there { flex-direction: row-reverse; }
+.over-word .line { position: relative; flex: 1; height: 38px; }
+.over-word .line::before { content: ""; position: absolute; inset: 18.25px 0 auto; height: 1.5px; border-radius: 1px; background: var(--color-accent); box-shadow: 0 0 10px color-mix(in oklab, var(--color-accent) 50%, transparent); }
+.over-word .knot { position: absolute; left: 2px; top: 6px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--color-accent); color: var(--color-accent-ink); box-shadow: 0 0 0 4px var(--black-island), 0 0 22px 5px color-mix(in oklab, var(--color-accent) 42%, transparent); }
+.over-word .knot > svg { width: 14px; height: 14px; stroke-width: 2.75; }
+[data-action="done"] > .over-word .here { color: var(--color-ink); }
+[data-action="done"] > .over-word .here > i { background: color-mix(in oklab, var(--color-accent) 26%, transparent); }
+[data-action="question"] > .over-word .line::before { background: linear-gradient(90deg, transparent 50%, var(--color-accent) 50%), repeating-linear-gradient(90deg, var(--color-rule-strong) 0 3px, transparent 3px 7px); box-shadow: none; }
+[data-action="question"] > .over-word .knot { left: calc(50% - 13px); }
+.over-word > .says { display: flex; align-items: flex-end; gap: 22px; margin-top: 16px; }
+.over-word > .says > div { flex: 1; min-width: 0; }
+.over-word .asked { margin: 0; font-size: 17px; font-weight: 560; line-height: 24px; letter-spacing: -0.008em; }
+.over-word .why { margin: 3px 0 0; color: var(--color-muted); font-size: 12.5px; line-height: 17px; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* A session here whose work went on there: its row is quiet and has the sign of a machine, and a strip under its terminal says where the work is. */
+.atree .gr > .gaway { position: absolute; left: calc(var(--mark) + var(--in, 0px) - 2.5px); width: 13px; height: 13px; color: var(--color-muted); }
+.atree .gr.moved:not(.waits) .name { color: var(--color-muted); }
+.moved-strip > svg { flex: none; width: 18px; height: 18px; margin-inline: 4px; color: var(--color-ink-2); }

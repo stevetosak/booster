@@ -18,13 +18,14 @@ export interface AgentsTreeState {
 
 /**
  * The core's Agents tree while a view shows it: read at once, when a session
- * or a Project comes or goes, since the feed tells those, and every minute
+ * or a Project comes or goes, since the feed tells those, when work goes to
+ * another machine or comes from it (works names what is there), and every minute
  * while an agent works or after one did, since only that changes what kalfa
  * says; a read runs kalfa a few times per Project, which takes seconds, so a window that starts first shows what the core
  * knows from its last one. An answer that says the same as the last one changes nothing, so a window
  * at rest draws nothing. past asks for the Agents' last past sessions too.
  */
-export function useAgentsTree(core: Core, on: boolean, connected: boolean, feed: Feed | null, past: boolean): AgentsTreeState {
+export function useAgentsTree(core: Core, on: boolean, connected: boolean, feed: Feed | null, past: boolean, works: string): AgentsTreeState {
   const [state, setState] = useState<{ tree: AgentsTree | null; error: string }>({ tree: null, error: "" });
   const last = useRef("");
   const sessions = useRef(feed?.sessions ?? []);
@@ -88,7 +89,7 @@ export function useAgentsTree(core: Core, on: boolean, connected: boolean, feed:
   }, [reads, none, core, past]);
   useEffect(() => {
     if (reads) read(false);
-  }, [reads, open, read]);
+  }, [reads, open, works, read]);
   useEffect(() => {
     if (!reads) return;
     const t = setInterval(() => readDue(sessions.current, times.current, Date.now()) && read(false), lookEvery);

@@ -113,7 +113,7 @@
 .note-face .hint svg { flex: none; width: 14px; height: 14px; }
 
 /* A new session, as the branch that it becomes: its Agent with the checkouts below it, as in the Agents tree, and a lit line
-   through the chosen one to the dot where it begins, with what it should do beside that. StartBranches.tsx measures the line,
+   through the chosen one to the dot where it begins, with what it should do beside that. Branches.tsx measures the line,
    so each height and each place stands here only. */
 .new-session { width: min(690px, calc(100vw - 24px)); }
 .branches { --h-place: 28px; position: relative; display: grid; grid-template-columns: 250px minmax(0, 1fr); }
@@ -125,12 +125,12 @@
 .starts > button[aria-pressed="true"] { color: var(--color-ink); font-weight: 600; }
 .starts .run { display: inline-flex; flex: none; align-items: center; gap: 5px; color: var(--color-faint); font-size: 11.5px; font-weight: 450; }
 /* From one row's middle to the next, with the bend of the way into it. */
-.starts > button::before { content: ""; position: absolute; left: -14px; bottom: 50%; width: 14px; height: calc(var(--h-place) + 9px); border: solid var(--color-rule-strong); border-width: 0 0 1.25px 1.25px; border-bottom-left-radius: 9px; pointer-events: none; }
+.starts > button::before { content: ""; position: absolute; left: -14px; bottom: 50%; width: 14px; height: calc(var(--h-place) * (1 + var(--below, 0)) + 9px); border: solid var(--color-rule-strong); border-width: 0 0 1.25px 1.25px; border-bottom-left-radius: 9px; pointer-events: none; }
 .starts > button:first-child::before { height: 22px; }
 .way { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; pointer-events: none; }
 .way path { stroke-width: 1.75; stroke-dasharray: 1; }
 .branches > .way path { stroke: var(--color-accent); }
-.way path:last-child { animation: way-goes 300ms var(--ease-glide); }
+.way > path:last-of-type { animation: way-goes 300ms var(--ease-glide); }
 @keyframes way-goes { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .branches > .begins { display: flex; flex-direction: column; min-width: 0; padding: 52px var(--pad-view) var(--pad-view) 28px; }
 .begins > .dot { position: absolute; left: 252px; top: 58px; width: 12px; height: 12px; border-radius: 50%; background: var(--color-accent); box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-accent) 22%, transparent), 0 0 18px color-mix(in oklab, var(--color-accent) 55%, transparent); animation: dot-comes 520ms var(--ease-spring); }

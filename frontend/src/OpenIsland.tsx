@@ -4,7 +4,7 @@ import { openShape, pillShape, type Shape } from "./islandPlace";
 import { fadeOut } from "./motion";
 
 /** What the island opens for. Each has a light and a form of its own (styles/faces.css), so that it is known before a word of it is read. */
-export type IslandAction = "search" | "note" | "session" | "question" | "done" | "end" | "project" | "send" | "share" | "restart" | "recent" | "find" | "add" | "agent";
+export type IslandAction = "search" | "note" | "session" | "question" | "done" | "end" | "project" | "send" | "share" | "restart" | "recent" | "find" | "add" | "agent" | "work";
 
 /** What a face can ask of the island that it is in. */
 interface Asks {

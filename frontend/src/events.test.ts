@@ -43,6 +43,7 @@ function handlers() {
     changes: () => {},
     settings: () => {},
     themes: () => {},
+    elsewhere: () => {},
     connected: (yes) => seen.connected.push(yes),
     retry: (at) => seen.retry.push(at),
     unreachable: (why) => seen.unreachable.push(why),

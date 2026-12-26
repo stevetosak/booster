@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { AgentsTool, hasRow } from "./AgentsTool";
 import type { AgentsTree, Core, FinishedSession, Offer, Project, Session, WaitingResult } from "./core";
-import { agent, finished, past, project, result, session, shell, tree as shown } from "./fixtures";
+import { agent, finished, overviewTask, past, project, result, session, shell, tree as shown } from "./fixtures";
 import type { FrameOf } from "./Slots";
 import { ProjectMarks } from "./ProjectMark";
 import { foldersGroup, treeView } from "./tree";
@@ -55,6 +55,17 @@ describe("the Agents tree", () => {
     expect(text.slice(text.indexOf("infra"), text.indexOf("finki"))).toEqual(["infra", "Mail reports", "DMARC reports", "asks", "work", "raise the limit", "Yours", "Old grafana", "doma", "infra", "charts"]);
     expect(text.slice(text.indexOf("finki"), text.indexOf("Folders"))).toEqual(["finki", "no store"]);
     expect(text.slice(text.indexOf("Folders"))).toEqual(["Folders", "Draft", "x", "a thread file is bad", "Read again"]);
+  });
+
+  test("a session whose work another machine has: the sign of a machine and its name, and still amber when it asks", () => {
+    const moved = { to: "macbook", session: { host: "booster", id: "w" } };
+    const at = (state: string) => {
+      const worker = { ...tree.agents[0].workers[0], task: overviewTask("feat-dmarc", { moved }) };
+      return html({ ...tree, agents: [{ ...tree.agents[0], workers: [worker] }] }, [], null, "", { live: live.map((s) => (s.id === "w" ? { ...session(`w@infra:${state}`), title: "DMARC reports", kalfaRole: "worker" as const } : s)) });
+    };
+    expect(at("idle")).toMatch(/class="gr[^"]* moved"[^>]*>(?:<[^>]+>)*<svg[^>]*gaway[^]*?DMARC reports[^]*?on macbook/);
+    expect(at("waiting")).toMatch(/class="gr[^"]* waits moved"/);
+    expect(at("waiting")).not.toContain("gaway");
   });
 
   test("a group counts its sessions once it is folded, since its rows say it before", () => {

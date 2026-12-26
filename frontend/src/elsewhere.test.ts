@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { CodeElsewhere, WorkClick, WorkElsewhere } from "./core";
-import { cameWords, clickKey, machineOf, movedOf, newEnd, offerOf, refusedWords, whyNone, workRows, type Fact } from "./elsewhere";
-import { codeThere, overviewTask, work } from "./fixtures";
+import { cameWords, clickKey, machineOf, newEnd, offerOf, refusedWords, whyNone, workRows, type Fact } from "./elsewhere";
+import { codeThere, work } from "./fixtures";
 
 const now = new Date("2026-12-26T20:04:00Z");
 const at = "2026-12-26T20:03:00Z";
@@ -153,12 +153,4 @@ describe("after the click", () => {
     expect(newEnd([first], new Set([clickKey(first)]))).toBeUndefined();
     expect(newEnd([again], new Set([clickKey(first)]))).toBe(again);
   });
-});
-
-test("a session whose Task went on elsewhere, and another one on its branch", () => {
-  const moved = { to: "macbook", since: at, session: { host: "booster", id: "s1" } };
-  const task = overviewTask("feat-tides", { moved });
-  expect(movedOf({ id: "s1" }, task)).toBe(moved);
-  expect(movedOf({ id: "s2" }, task)).toBeUndefined();
-  expect(movedOf({ id: "s1" }, undefined)).toBeUndefined();
 });
