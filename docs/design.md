@@ -1425,12 +1425,14 @@ goes on with it.
 6. **The click** is the Operator's yes to what is shown. Nothing goes on by itself. It can
    take two minutes; the light runs along the line meanwhile, and closing the island stops
    nothing. The same click twice does nothing more.
-7. **A click can be refused too**, since some reasons are known only once kalfa has asked the
-   remote or the checkout: the remote does not answer while something is still missing here,
-   another run is at work, the branch has changes here, the Task was closed meanwhile. The reason stands in red where the facts are, and the work stays chosen
-   with its button on, so the same click tries again. Sometimes the code is here already by
-   then, as when the session here is at work or did not start. The Task is still the other
-   machine's; the line on the code says that it is here, and the same click finishes it.
+7. **A click can be refused too**, since some reasons are known only once kalfa has
+   asked the remote or the checkout: the remote does not answer while something is still
+   missing here, another run is at work, the branch has changes here, the Task was
+   closed meanwhile. The reason stands in red where the facts are, and the work stays
+   chosen with its button on, so the same click tries again. Sometimes the code is here
+   already by then, as when the session here is at work or did not start. The Task is
+   still the other machine's; the line on the code says that it is here, and the same
+   click finishes it.
 8. **After it** the line is full and green, and a word says what came and what stayed. The
    row of the session comes into the tree as that of a new worker does.
 9. **A session whose work went on elsewhere** keeps its row, quiet, with the sign of a
