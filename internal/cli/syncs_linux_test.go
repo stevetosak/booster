@@ -39,7 +39,7 @@ func TestASleepWaitsForASync(t *testing.T) {
 	eventually(t, "the run at the start", func() bool { return len(c.syncs()) == 2 })
 	c.first("sleep 0.5")
 	for n := range 2 {
-		eventually(t, "the sleep is held", func() bool { return logind.Held() == 1 })
+		eventually(t, "the sleep is held", func() bool { return logind.Held(bustest.Sleep) == 1 })
 		if waited := logind.Sleep(); waited < 500*time.Millisecond || waited > 4*time.Second {
 			t.Errorf("the sleep waited %v for a run of 0.5 s", waited)
 		}
@@ -48,7 +48,14 @@ func TestASleepWaitsForASync(t *testing.T) {
 		}
 		logind.Wake()
 	}
-	eventually(t, "the next sleep is held", func() bool { return logind.Held() == 1 })
+	eventually(t, "the lid is held", func() bool { return logind.Held(bustest.Sleep) == 1 && logind.Held(bustest.Lid) == 1 })
+	had := len(c.syncs())
+	if waited := logind.CloseLid(10 * time.Second); waited < 500*time.Millisecond || waited > 8*time.Second {
+		t.Errorf("the lid waited %v for a run of 0.5 s", waited)
+	}
+	if got, want := c.lastRun(), "sync run --json --limit 20 --code"; got != want || len(c.syncs()) != had+1 {
+		t.Errorf("kalfa ran %q, want %q once more", c.syncs(), want)
+	}
 }
 
 // TestNoFaultOfKalfaHoldsTheSleep: one that worked at the core's start.
@@ -68,23 +75,23 @@ func TestNoFaultOfKalfaHoldsTheSleep(t *testing.T) {
 			t.Parallel()
 			core, logind := sleepingCore(t, 3*time.Second)
 			core.start("-syncs")
-			eventually(t, "the sleep is held", func() bool { return logind.Held() == 1 && len(core.syncs()) == 2 })
+			eventually(t, "the sleep is held", func() bool { return logind.Held(bustest.Sleep) == 1 && len(core.syncs()) == 2 })
 			core.first(c.first)
 			if c.first == "" {
 				if err := os.Remove(filepath.Join(core.dir, "bin", "kalfa")); err != nil {
 					t.Fatal(err)
 				}
 			}
-			if waited := logind.Sleep(); waited >= 3*time.Second || logind.Held() != 0 {
+			if waited := logind.Sleep(); waited >= 3*time.Second || logind.Held(bustest.Sleep) != 0 {
 				t.Errorf("the sleep waited %v, want less than logind's 3 s", waited)
 			}
 			logind.Wake()
 			if c.held {
-				eventually(t, "the next sleep is held", func() bool { return logind.Held() == 1 })
+				eventually(t, "the next sleep is held", func() bool { return logind.Held(bustest.Sleep) == 1 })
 				return
 			}
 			time.Sleep(200 * time.Millisecond)
-			if logind.Held() != 0 {
+			if logind.Held(bustest.Sleep) != 0 {
 				t.Error("the next sleep is held")
 			}
 		})
