@@ -43,6 +43,10 @@ type disk struct {
 	starts Starts
 	kalfa  inKalfa
 	now    func() time.Time
+	// wrote says that booster changed something of the Shared home since the store asked
+	// last. What a look repairs in the files that a sync brought does not count: two
+	// machines would answer each other for ever.
+	wrote bool
 }
 
 type (
@@ -456,6 +460,7 @@ func (d *disk) save(base, next *state, how saving) error {
 		if err := d.saveEntry(e, asked); err != nil {
 			return err
 		}
+		d.wrote = d.wrote || e.folder.Shared && !how.quiet
 	}
 	if how.by == Operator {
 		if err := d.tookFiles(entries, next.where); err != nil {
@@ -472,7 +477,7 @@ func (d *disk) save(base, next *state, how saving) error {
 	if asked || !d.movesByKey(base, next, own) {
 		d.putOwn(own, next.where)
 	}
-	if err := d.sweep(base, next, all, notes); err != nil {
+	if err := d.sweep(base, next, all, notes, how.quiet); err != nil {
 		return err
 	}
 	was := map[string]bool{}
@@ -657,7 +662,7 @@ func (d *disk) remove(f *file) error {
 
 // sweep takes the files away that the next state does not have: of cards that are
 // deleted, that became part of another one, or that lie in another folder now.
-func (d *disk) sweep(base, next *state, entries []entry, notes map[string]pending) error {
+func (d *disk) sweep(base, next *state, entries []entry, notes map[string]pending, quiet bool) error {
 	waits := false // kalfa has not all of the change yet
 	for name := range notes {
 		p, there := d.kalfa.waiting[name]
@@ -682,7 +687,9 @@ func (d *disk) sweep(base, next *state, entries []entry, notes map[string]pendin
 		}
 		if err != nil { // the card is in another file too, which counts
 			log.Printf("cards: %s is still there: %v", path, err)
+			continue
 		}
+		d.wrote = d.wrote || f.folder.Shared && !quiet
 	}
 	return nil
 }

@@ -79,7 +79,7 @@ data folder its updater would point `~/.local/bin/claude` into that folder, and
 
 ```sh
 bin/booster                         # the window; -session <id> shows that session
-bin/booster core                    # the core in the foreground; -nudge nudges the kalfa Agents that have not taken a request (on in the main instance); -sort-after sets the wait before a sort of Inbox (5m in the main instance, 0 for never in any other); -kalfa-places keeps the cards in the folders that kalfa names (on in the main instance; see The files of the cards); -name-sessions names the main sessions by the Operator's prompts, and -brief-sessions says what each session is about (both on in the main instance, since each run takes a little of the Claude plan)
+bin/booster core                    # the core in the foreground; -nudge nudges the kalfa Agents that have not taken a request (on in the main instance); -sort-after sets the wait before a sort of Inbox (5m in the main instance, 0 for never in any other); -kalfa-places keeps the cards in the folders that kalfa names (on in the main instance; see The files of the cards); -syncs starts kalfa's memory sync with your other machines (on in the main instance; see The memory sync); -name-sessions names the main sessions by the Operator's prompts, and -brief-sessions says what each session is about (both on in the main instance, since each run takes a little of the Claude plan)
 bin/booster list                    # the core's sessions
 bin/booster new -kind claude -dir ~/code/booster
 bin/booster new -kind claude -dir <store> -agent kalfa -role main -prompt 'text'   # a session of a kalfa Agent (KALFA_AGENT, KALFA_AGENT_ROLE: main, orchestrator, request or worker), with its first prompt
@@ -755,6 +755,28 @@ Another instance can have a trial with kalfa's folders by
 `booster core -kalfa-places`, which needs an `XDG_DATA_HOME` of its own, so that it
 cannot reach the Operator's.
 
+### The memory sync
+
+On machines that share kalfa's memory (`kalfa sync init`), booster starts the sync by
+itself: when its core starts, when the machine wakes, when the network comes back, when
+you come to the window, after you change a card, every two minutes while a window is
+open, and before the machine sleeps. Each run also takes unfinished code. A run that
+fails comes again after a short wait that grows. It needs a kalfa that has
+`kalfa sync run`; without that, or without `kalfa sync init`, booster starts no sync.
+
+The sleep waits until the run before it ends: 20 seconds at the most, and less where the
+system gives less time (5 seconds on Linux, unless `InhibitDelayMaxSec` in `logind.conf`
+says more). On Linux with NetworkManager the Wi-Fi is off before that run can use it, so
+there the other runs do the work.
+
+[design.md](docs/design.md#the-memory-sync) has the rules, and what `GET /api/sync`
+says. The window does not show the state yet.
+
+Another instance than the main one starts no sync. `booster core -syncs` turns it on for
+a trial, with an `XDG_DATA_HOME` of its own. A copy of a Shared home still has its
+remote: take that off the copy first, or the trial sends to your real one. The trial also
+holds your machine's sleep, unless `DBUS_SYSTEM_BUS_ADDRESS` names another bus.
+
 ### The setup
 
 The setup leads a new user to a first agent session: the tools, the Projects, the
@@ -1264,6 +1286,8 @@ no Agent, `GET /api/past/<id>` one of them with how its Task was closed, and `GE
 | `internal/attention` | What the Operator is told, and when |
 | `internal/results` | The results of the kalfa Agents' work that no session took and that wait for the Operator's next prompt, and which session gets a result |
 | `internal/desktop` | The desktop notifications, over D-Bus; none on macOS yet |
+| `internal/memsync` | When kalfa's memory sync runs, and how this machine stands with the others |
+| `internal/sleep` | Has the machine wait with its sleep until something is done: logind's inhibitor on Linux, IOKit on macOS |
 | `internal/overview` | The Overview: kalfa's answers kept per Project, joined with the worktrees and the live sessions; the Tasks, and the Plan of a card that is one, read again at a sign, for the cards; the Agents with their sessions and threads, and the Agents tree by who started what |
 | `internal/kalfa` | Runs kalfa and reads its JSON |
 | `internal/kalfasetup` | kalfa set up from the window: an Agent for a Project, the Modules, kalfa in the settings of the coding agents; each with its plan |
@@ -1278,6 +1302,7 @@ no Agent, `GET /api/past/<id>` one of them with how its Task was closed, and `GE
 | `internal/shellenv` | The login shell's environment, for a core the desktop started, and its `PATH` read again while a tool is missing |
 | `internal/realpath` | A path as git and the system name it: links resolved, and on macOS the case on the disk |
 | `internal/proctest` | What processes run, for tests |
+| `internal/bustest` | A D-Bus bus for tests, with a stand-in for logind |
 | `internal/gittest` | Git repositories for tests, with git cut off from the user's configuration |
 | `internal/instance` | The instance and its runtime, state and config folders |
 | `internal/jsonfile` | Small JSON files, written whole |

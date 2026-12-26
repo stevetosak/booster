@@ -136,6 +136,7 @@ func (d *disk) unfile(name string, p pending, w where) error {
 		if err := d.remove(f); err != nil {
 			return err
 		}
+		d.wrote = d.wrote || f.folder.Shared
 	}
 	return d.waitsAs(name, nil)
 }
@@ -163,6 +164,7 @@ func (d *disk) fileOne(name string, p pending, w where) error {
 		if err := d.saveEntry(e, true); err != nil {
 			return err
 		}
+		d.wrote = d.wrote || to.Shared
 	}
 	for _, f := range files {
 		if f.folder.Dir != to.Dir {

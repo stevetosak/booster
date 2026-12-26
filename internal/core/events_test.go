@@ -304,3 +304,22 @@ func TestFileChangesReachTheWindow(t *testing.T) {
 		return e.Type == "files" && e.Dir == wt && slices.Equal(e.Paths, []string{"src/a.go"})
 	})
 }
+
+// TestAWindowIsOpen while it listens: the memory sync has its timer only then.
+func TestAWindowIsOpen(t *testing.T) {
+	_, srv, info := startCore(t)
+	if srv.HasWindow() {
+		t.Error("a core with no window has one")
+	}
+	l := listen(t, info)
+	l.until("how the sync stands", func(e event) bool { return e.Type == "sync" })
+	if !srv.HasWindow() {
+		t.Error("the window that listens is not there")
+	}
+	_ = l.conn.CloseNow()
+	for end := time.Now().Add(5 * time.Second); srv.HasWindow(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("a window that is gone is still there")
+		}
+	}
+}

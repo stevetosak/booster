@@ -1,55 +1,16 @@
 package desktop
 
 import (
-	"bufio"
 	"context"
 	"fmt"
-	"os"
-	"os/exec"
-	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/godbus/dbus/v5"
 
 	"github.com/stevetosak/booster/internal/attention"
+	"github.com/stevetosak/booster/internal/bustest"
 )
-
-// busConfig is of a bus that starts no service by itself.
-const busConfig = `<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
-<busconfig>
-  <type>session</type>
-  <listen>unix:tmpdir=/tmp</listen>
-  <policy context="default">
-    <allow send_destination="*" eavesdrop="true"/>
-    <allow eavesdrop="true"/>
-    <allow own="*"/>
-  </policy>
-</busconfig>`
-
-// privateBus starts a bus of its own, so that no test reaches the desktop.
-func privateBus(t *testing.T) (dial func() (*dbus.Conn, error)) {
-	t.Helper()
-	config := filepath.Join(t.TempDir(), "bus.conf")
-	if err := os.WriteFile(config, []byte(busConfig), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.Command("dbus-daemon", "--config-file="+config, "--nofork", "--nopidfile", "--print-address")
-	out, err := cmd.StdoutPipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
-	address, err := bufio.NewReader(out).ReadString('\n')
-	if err != nil {
-		t.Fatal(err)
-	}
-	return func() (*dbus.Conn, error) { return dbus.Connect(strings.TrimSpace(address)) }
-}
 
 // server is a desktop's notification service. It logs each call as a line.
 type server struct {
@@ -58,20 +19,10 @@ type server struct {
 	next  uint32
 }
 
-func startServer(t *testing.T, dial func() (*dbus.Conn, error)) *server {
+func startServer(t *testing.T, bus *bustest.Bus) *server {
 	t.Helper()
-	bus, err := dial()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = bus.Close() })
-	s := &server{bus: bus, calls: make(chan string, 16), next: 40}
-	if err := bus.Export(s, path, service); err != nil {
-		t.Fatal(err)
-	}
-	if r, err := bus.RequestName(service, dbus.NameFlagDoNotQueue); err != nil || r != dbus.RequestNameReplyPrimaryOwner {
-		t.Fatalf("the service's name: %v, %v", r, err)
-	}
+	s := &server{calls: make(chan string, 16), next: 40}
+	s.bus = bus.Serve(t, service, path, map[string]any{service: s})
 	return s
 }
 
@@ -114,6 +65,10 @@ func (s *server) expect(t *testing.T, want string) {
 	}
 }
 
+func dialing(bus *bustest.Bus) func() (*dbus.Conn, error) {
+	return func() (*dbus.Conn, error) { return bus.Dial() }
+}
+
 func start(t *testing.T, dial func() (*dbus.Conn, error)) (*Notifications, chan attention.Subject) {
 	t.Helper()
 	opened := make(chan attention.Subject, 4)
@@ -143,9 +98,9 @@ const (
 )
 
 func TestNotifications(t *testing.T) {
-	dial := privateBus(t)
-	s := startServer(t, dial)
-	n, opened := start(t, dial)
+	bus := bustest.Start(t)
+	s := startServer(t, bus)
+	n, opened := start(t, dialing(bus))
 
 	n.Show(attention.Notice{About: attention.Subject{Session: "a"}, Title: "app · x <y>", Body: "waits: a < b & c", Urgent: true})
 	s.expect(t, "show 41 over 0: app · x <y> | waits: a &lt; b &amp; c "+waits)
@@ -184,9 +139,9 @@ func TestNotifications(t *testing.T) {
 // TestResults: the notice of a result stays beside the others of its session,
 // and the desktop keeps it until it is withdrawn.
 func TestResults(t *testing.T) {
-	dial := privateBus(t)
-	s := startServer(t, dial)
-	n, opened := start(t, dial)
+	bus := bustest.Start(t)
+	s := startServer(t, bus)
+	n, opened := start(t, dialing(bus))
 	main, other := attention.Subject{Agent: "shop"}, attention.Subject{Session: "a", Agent: "shop"}
 
 	n.Show(attention.Notice{About: attention.Subject{Session: "a"}, Title: "a", Body: "waits", Urgent: true})
@@ -227,12 +182,12 @@ func TestWithoutABus(t *testing.T) {
 
 // TestAfterTheBusBroke: the next notice connects again.
 func TestAfterTheBusBroke(t *testing.T) {
-	dial := privateBus(t)
-	s := startServer(t, dial)
+	bus := bustest.Start(t)
+	s := startServer(t, bus)
 	var last *dbus.Conn
 	dialed := make(chan struct{}, 4)
 	n, _ := start(t, func() (*dbus.Conn, error) {
-		c, err := dial()
+		c, err := bus.Dial()
 		last = c
 		dialed <- struct{}{}
 		return c, err
