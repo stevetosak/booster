@@ -17,7 +17,7 @@ export const notYetProjects = ["berth-map", "crew-list", "gate-camera", "mail-br
 export const filesSeen = [["harbor", "src/session/guests.ts", 6], ["harbor", "src/types.ts", 26], ["ledger", "src/calendar/Month.tsx", 74], ["harbor", "docs/plan.md", 190], ["lighthouse", "README.md", 1510], ["harbor", "src/mail/reminder.ts", 1720]];
 
 /** The sessions in the order in which they start. `parent` is the session that started one, `minutes` its age, `sections` what it closed, `next` what its Task does after them, `does` what it does
- * now, and `tools` with what, one after the other and around again; `later` is what happens so many seconds after the window opened: a question in its last text, a command that it wants a yes for,
+ * now, and `tools` with what, one after the other and around again; `moved` says how many minutes ago its work went on on the other machine, and `later` is what happens so many seconds after the window opened: a question in its last text, a command that it wants a yes for,
  * a worker that it starts, or the end of its work. */
 export const sessions = [
   { id: "harbor", agent: "harbor", role: "main", state: "working", title: "What the harbor needs this week", minutes: 176, does: "Writing the answer", tools: [["Read", "docs/plan.md"], ["Bash", "git log --oneline -8"], ["Read", "docs/hours.md"]], later: { after: 28, starts: true } },
@@ -38,6 +38,7 @@ export const sessions = [
   { id: "slipway", agent: "slipway", role: "main", state: "working", title: "Which boat goes out first", minutes: 64, does: "Reading the list of the boats", tools: [["Read", "docs/boats.md"], ["Bash", "npm run tides"], ["Edit", "docs/launch.md"]] },
   { id: "fieldnotes", agent: "fieldnotes", role: "main", state: "idle", title: "Notes from the walk", minutes: 90 },
   { id: "atlas", agent: "atlas", role: "main", state: "idle", title: "Tiles for the coast", minutes: 80 },
+  { id: "rope", agent: "ropewalk", role: "worker", state: "idle", title: "Lengths of rope by the metre", branch: "feat/rope-by-metre", minutes: 210, next: "The price of a cut", sections: ["A field for the length"], moved: 64 },
 ];
 
 /** The workers that an agent starts while the window is open, each of them once. A worker ends of itself, so many seconds after it began. */
@@ -267,7 +268,7 @@ export const unsaved = {
   ],
 };
 
-const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+export const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
 const today = () => ago(0).slice(0, 10);
 
 /** What kalfa says of a Task that was closed so many minutes ago. */
@@ -276,15 +277,18 @@ export const closedFor = (minutes) => ({ status: "closed", closed: today(), clos
 /** How many minutes ago a session closed each of its Sections. The last one is just closed: booster says who did it only of what came after the session's start, which is now too. */
 const agesOf = ({ sections = [], minutes, closed }) => sections.map((_, i) => (i === sections.length - 1 && !closed ? 0 : (minutes * (sections.length - i)) / (sections.length + 1)));
 
+/** The name of a Task: its branch's, or its title's. */
+export const nameOf = ({ branch, title }) => (branch ?? title.toLowerCase()).replace(/[/ ]/g, "-");
+
 /** The Task of a session as kalfa tells it; hostOf names a session as kalfa does. */
 export function taskOf(session, hostOf) {
-  const { id, title, branch, parent, minutes, thread, closed, sections = [], next = "A test, then the pull request" } = session;
-  const name = (branch ?? title.toLowerCase()).replace(/[/ ]/g, "-");
+  const { id, title, branch, parent, minutes, thread, closed, moved, sections = [], next = "A test, then the pull request" } = session;
+  const name = nameOf(session);
   return {
     id: name, goal: title, doneWhen: "it works, and a test shows it", next, record: `/none/${name}.md`,
     status: "open", started: today(), startedAt: ago(minutes), updated: ago(3), sectionTitles: sections, sectionTimes: agesOf(session).map(ago), ...(planOfTask[name] && { plan: planOfTask[name] }),
     ...(branch ? { branch } : { session: hostOf(id) }), ...(parent && { starter: hostOf(parent) }), ...(thread && { thread }),
-    ...(closed && closedFor(24)),
+    ...(closed && closedFor(24)), ...(moved && { moved: { to: "macbook", since: ago(moved), session: hostOf(id) } }),
   };
 }
 
@@ -309,6 +313,8 @@ export function kalfaAnswers(idOf) {
         { id: "backup", summary: "A backup every night", from: "tally", to: "shop-net", status: "open", minutes: 7, by: "tally" },
       ].map((r) => requestOf(r, hostOf)),
     },
+    ...Object.fromEntries(["sync-run", "sync-state"].map((command) => [command, { schema: 2, syncs: true, state: "in-step", busy: false, synced: ago(1), tried: ago(1), waiting: 0, "code-held": [], "old-kalfa-on": [] }])),
+    "sync-machines": { schema: 1, syncs: true, machines: [{ name: "desk", here: true }, { name: "macbook", here: false }] },
     "defer-list": { schema: 1, items: [], problems: [] },
     "planner-note-list": { schema: 1, machine: "desk", notes: [], topics: [] },
     "planner-plan-list": { schema: 1, plans: [], problems: [] },

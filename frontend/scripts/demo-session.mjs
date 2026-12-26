@@ -18,18 +18,23 @@ export function startSession(folder, session, env) {
 }
 
 /** Changes what kalfa says of an Agent's Tasks from now on. */
-function changeTasks(folder, agent, change) {
+export function changeTasks(folder, agent, change) {
   const file = join(folder, "kalfa", agent, "planner-task-list.json");
   const answer = JSON.parse(readFileSync(file, "utf8"));
   change(answer.tasks);
   writeFileSync(file, JSON.stringify(answer));
 }
 
-/** Starts a worker as `kalfa agents worker` does: with a checkout of its own, and with a Task that kalfa names from then on. */
-export function startWorker(folder, worker, parent) {
-  execFileSync("git", ["worktree", "add", "-q", "-b", worker.branch, checkoutOf(folder, worker)], { cwd: codeOf(folder, worker.agent), stdio: "ignore" });
-  changeTasks(folder, worker.agent, (tasks) => tasks.push(taskOf({ ...worker, parent }, (id) => ({ host: "booster", id }))));
-  return startSession(folder, worker, process.env);
+/** Starts a worker as `kalfa agents worker` does: with a checkout of its own, and with a Task that kalfa names from then on. An orchestrator has no branch, and its Task names its session. */
+export function startWorker(folder, worker, parent, env = process.env) {
+  const names = (id) => changeTasks(folder, worker.agent, (tasks) => tasks.push(taskOf({ ...worker, id, parent }, (id) => ({ host: "booster", id }))));
+  if (worker.branch) {
+    execFileSync("git", ["worktree", "add", "-q", "-b", worker.branch, checkoutOf(folder, worker)], { cwd: codeOf(folder, worker.agent), stdio: "ignore" });
+    names();
+  }
+  const id = startSession(folder, worker, env);
+  if (!worker.branch) names(id);
+  return id;
 }
 
 /** Closes the Task of the worker in that checkout, as `kalfa planner task close` does. */

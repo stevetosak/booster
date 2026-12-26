@@ -37,6 +37,7 @@ Object.assign(env, {
   BOOSTER_DEMO: at(),
   SHELL: "/bin/bash",
   PATH: `${at("bin")}:${process.env.PATH}`,
+  XDG_DATA_HOME: at("data"), // the sync of a core that is not main wants a data folder of its own
 });
 
 /** What the window needs of the desktop. The place of Wayland's socket is told from the runtime folder, which is another one here. */
@@ -67,6 +68,7 @@ function standIns() {
     [ "$4" = --name ] && name=$5 || name=\${3##*/}
     printf '{"schema":1,"written":false,"agent":{"name":"%s","store":"github.com/acme/%s","repositories":[]},"shared":false,"notes":[]}' "$name" "$name"
     exit ;;
+  "agents continue "*) exec node '${join(dirname(me), "demo-elsewhere.mjs")}' "$@" ;;
   "setup init --dry-run") printf 'write kalfa.yaml (commit it):\\n  schema: 1\\nadd .kalfa/ to .gitignore (commit it)\\n'; exit ;;
 esac
 for name in "$1-$2-$3-$5" "\${PWD##*/}/$1-$2-$3" "$1-$2-$3" "$1-$2"; do
@@ -144,7 +146,7 @@ async function show() {
   repositories();
   answersOfKalfa(() => "");
   fromBefore();
-  core = start(["core", "-brief-sessions"], "core.log"); // its small model is a stand-in too
+  core = start(["core", "-brief-sessions", "-syncs"], "core.log"); // its small model is a stand-in too
   for (let i = 0; !existsSync(coreFile); i++) {
     if (i > 100) throw new Error(`the core did not start:\n${readFileSync(at("core.log"), "utf8")}`);
     await wait(100);
