@@ -30,6 +30,10 @@
 .sync-sign[data-sync="blocked"] b::after { content: ""; position: absolute; left: 3.5px; top: -3.75px; width: 9px; height: 9px; border-radius: 50%; background: var(--color-waiting); box-shadow: 0 0 0 2.5px var(--black-island); }
 .sync-sign[data-sync="far"] i:last-child { background: none; box-shadow: inset 0 0 0 1.5px var(--color-ink-2); }
 
+.sync-sign[data-sync="held"] i:first-child { background: none; box-shadow: inset 0 0 0 1.5px var(--color-ink-2); }
+/* How many checkouts have code that does not go out: the number of the views' buttons. */
+.sync-sign .held { position: absolute; left: -3px; top: -4px; min-width: 16px; height: 16px; padding-inline: 4px; border-radius: 8px; background: var(--color-ink-2); color: oklch(0.2 0.02 250); font-size: 10.5px; font-weight: 700; line-height: 16px; text-align: center; box-shadow: 0 0 0 2px var(--black-island); }
+
 /* A. Open: the light comes from one machine, and stops where the sync stops. */
 .sync-span { width: min(600px, calc(100vw - 24px)); padding: 18px 22px 20px; }
 .sync-span .ends { display: flex; align-items: center; gap: 14px; }
@@ -59,6 +63,14 @@
 .sync-span code { display: inline-block; margin-top: 7px; padding: 3px 9px; border-radius: 7px; background: var(--color-paper-3); font-size: 12px; }
 .sync-span .take, .sync-over .take { display: flex; gap: 8px; }
 .sync-span .take .act { height: 38px; border-radius: 19px; }
+
+.sync-span[data-stop="all"] .line { --at: 0%; }
+.sync-span[data-stop="all"] .line::before { background: color-mix(in oklab, var(--color-accent) 85%, transparent); }
+.sync-span[data-stop="all"] .knot { display: none; }
+.sync-span .held-rows { display: grid; gap: 2px; margin: 12px -10px -6px; }
+.sync-span .held-rows > button { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px; border-radius: 10px; color: var(--color-ink); font-size: 13px; }
+.sync-span .held-rows > button:first-child { background: var(--color-paper-3); }
+.sync-span .held-rows .why { margin: 0 0 0 auto; font-size: 12.5px; }
 
 /* A. The work of the other machine as the branch that comes over: New session's form, from there to the dot here. */
 .sync-over { width: min(600px, calc(100vw - 24px)); }

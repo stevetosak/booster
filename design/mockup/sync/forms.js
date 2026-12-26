@@ -16,6 +16,8 @@
   const words = {
     old: { of: "no sync since 20:01", asks: "kalfa on this laptop is too old. Update it?", why: `${there} writes the memory in format 8, and kalfa here reads up to 7. The click gets the new kalfa and builds it, in some seconds. Your open sessions go on.`, yes: "Update kalfa" },
     texts: { of: "no sync since 19:52", asks: "One text was changed on both machines. Join the two?", why: "An agent shows you both and asks which words stay.", file: "tasks/feat-night-colours.md", yes: "Join them" },
+    step: { asks: `In step with ${there}`, why: "Last sync 1 min ago" },
+    held: { asks: "Code in 2 checkouts stays here", why: `All else is in step with ${there}, 1 min ago.`, list: [["ha", 255, "feat/berth-photos", "the secret scan stopped it: src/mail/key.ts:4 (github)"], ["le", 45, "fix/rounding", "a merge is not finished there"]] },
     far: { asks: `kalfa on ${there} is too old`, why: `What you do here waits for it. booster on ${there} has the click that updates it.` },
     work: { name: "Tide table on a phone", next: "Next: the hour of now stays in view", heard: `${there} was heard of 4 min ago`, rest: "No session was in work on it then", busy: "A session was in work on it then", lost: "What it did after that does not come along", code: "3 commits and 4 changed files come", stays: `2 files that git does not track stay on ${there}`, yes: "Continue here" },
     asks: { of: "Your session here had this work before", asks: "“Does the hour of now scroll too?”", why: "Your session here still asks you this. After your answer the same click goes on in that session.", yes: "Go to it" },
@@ -36,9 +38,11 @@
     </ul>`;
 
   /* A: the line between the machines. The light goes from one to the other, and stops where the sync stops. */
-  const sign = (s) => `<button class="sync-sign" type="button" data-sync="${s}"><i></i><b></b><i></i></button>`;
+  const sign = (s, held) => `<button class="sync-sign" type="button" data-sync="${s}"><i></i><b></b><i></i>${held ? `<span class="held">${held}</span>` : ""}</button>`;
   const machine = (name, cls = "") => `<span class="machine ${cls}"><i>${I.Laptop}</i>${name}</span>`;
   const span = (stop, knot, body, extra = "") => `<section class="sync-span" data-stop="${stop}"><div class="ends">${machine("this laptop", "here")}<span class="line"><i class="knot">${I[knot]}</i></span>${machine(there, "there")}</div>${body}${extra}</section>`;
+  const spanSays = (t, more = "") => `<div class="asks"><div><p class="asked">${t.asks}</p><p class="why">${t.why}</p>${more}</div></div>`;
+  const heldRows = `<div class="held-rows">${words.held.list.map(([t, h, branch, why]) => `<button type="button">${mark(t, h)}<span class="name">${branch}</span><span class="why">${why}</span></button>`).join("")}</div>`;
   const spanAsks = (t, more = "") => `<div class="asks"><div><p class="asked">${t.asks}</p><p class="why">${t.why}</p>${more}</div><div class="take">${act("Later")}${act(t.yes, true)}</div></div>`;
   const overRow = (t, h, name, { on = false, run = "", cls = "" } = {}) => `<button type="button" class="${cls}" aria-pressed="${on}">${t ? mark(t, h) : ""}<span class="name">${name}</span>${run ? `<span class="run">${state(run)}</span>` : ""}</button>`;
   const overRest = overRow("le", 45, "Mooring fees") + overRow("li", 295, "Lamp at noon");
@@ -76,11 +80,15 @@
     looks: { A: "The line between the machines", B: "A call from the other machine", C: "The other machine in the tree" },
     states: {
       step: "In step", syncing: "Syncing", offline: "Offline", later: "Blocked, after Later",
+      stepOpen: "In step, opened by a click on the sign", held: "Code that stays here, at rest: with a number", heldPlain: "Code that stays here, at rest: the machine here is hollow", heldOpen: "Code that stays here, opened by a click on the sign",
       old: "Blocked: kalfa here is too old", texts: "Blocked: two texts", far: "The other machine's kalfa is too old",
       work: "Work of the other machine, before the click", busy: "The same, with a session in work there", asks: "Your session here had it, and still asks", no: "It cannot go on here now", again: "Refused after the click: nothing came", half: "Refused after the click: the code is here already", parts: "An orchestrator with its parts", came: "After the click", moved: "A session here whose Task went on elsewhere",
     },
     A: {
       step: [at("pill", sign("step"))], syncing: [at("pill", sign("syncing"))], offline: [at("pill", sign("offline"))], later: [at("pill", sign("blocked"))],
+      stepOpen: [at("pill", sign("step")), at("island", span("all", "Check", spanSays(words.step)), "sync")],
+      held: [at("pill", sign("step", 2))], heldPlain: [at("pill", sign("held"))],
+      heldOpen: [at("pill", sign("step", 2)), at("island", span("all", "Check", spanSays(words.held), heldRows), "sync")],
       old: [at("pill", sign("blocked")), at("island", span("here", "ArrowUp", spanAsks(words.old)), "waits")],
       texts: [at("pill", sign("blocked")), at("island", span("middle", "Files", spanAsks(words.texts, file)), "waits")],
       far: [at("pill", sign("far")), at("island", span("there", "ArrowUp", `<div class="asks"><div><p class="asked">${words.far.asks}</p><p class="why">${words.far.why}</p></div></div>`), "sync")],
