@@ -296,6 +296,8 @@ func (r *Runner) take(answer kalfa.SyncAnswer, err error) bool {
 		next = View{Stand: Old}
 	case errors.Is(err, kalfa.ErrNotInstalled):
 		next = View{Stand: Missing}
+	case err != nil && was == nil && r.view.Stand != Asking: // there was no sync to tell of
+		next = r.view
 	case err != nil:
 		next = View{Stand: r.view.Stand, Fault: err.Error()}
 		if was != nil {

@@ -311,8 +311,14 @@ func TestNoSyncToTellOf(t *testing.T) {
 				if n := len(m.states); n != 3 { // at once, and after a minute
 					t.Errorf("kalfa was asked %d times, want 3", n)
 				}
-				m.answer, m.err = stands(kalfa.SyncInStep), nil
+				m.err = errors.New("no disk")
 				m.after(offFor)
+				m.Say(Focus)
+				m.want("a kalfa that fails", m.after(time.Hour))
+				if want := (View{Stand: stand}); m.View() != want {
+					t.Errorf("a kalfa that fails: %+v, want no word of it", m.View())
+				}
+				m.answer, m.err = stands(kalfa.SyncInStep), nil
 				m.Say(Focus)
 				m.want("once it syncs", m.after(gather+m.takes), gather)
 				if m.View().Stand != On {
