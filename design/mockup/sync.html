@@ -36,9 +36,11 @@ h1 { font-size: 20px; } h1 + p { max-width: 90ch; margin: 6px 0 22px; color: #a4
 <p>What stands at rest, what opens when the sync has to say something, and the work of the other machine before and after the click. All three looks have the same words. The Operator picked A for both (2026-12-26); what came after the pick is drawn for A alone. The names are invented.</p>
 <main class="looks" id="looks"></main>
 <script src="sync/icons.js"></script>
+<script src="sync/sign.js"></script>
 <script src="sync/forms.js"></script>
 <script>
   const forms = window.syncForms, looks = document.querySelector("#looks");
+  document.body.insertAdjacentHTML("afterbegin", window.syncSign.paints);
   const pill = '<div class="island"><span class="who"><i class="state idle"></i><strong>harbor</strong><span class="what">What the harbor needs this week</span></span></div>';
   /** Each part of a form in the frame that it has in the window. */
   const drawn = {

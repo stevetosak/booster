@@ -38,7 +38,7 @@
     </ul>`;
 
   /* A: the line between the machines. The light goes from one to the other, and stops where the sync stops. */
-  const sign = (s, held) => `<button class="sync-sign" type="button" data-sync="${s}"><i></i><b></b><i></i>${held ? `<span class="held">${held}</span>` : ""}</button>`;
+  const { sign, glyph } = window.syncSign;
   const machine = (name, cls = "") => `<span class="machine ${cls}"><i>${I.Laptop}</i>${name}</span>`;
   const span = (stop, knot, body, extra = "") => `<section class="sync-span" data-stop="${stop}"><div class="ends">${machine("this laptop", "here")}<span class="line"><i class="knot">${I[knot]}</i></span>${machine(there, "there")}</div>${body}${extra}</section>`;
   const spanSays = (t, more = "") => `<div class="asks"><div><p class="asked">${t.asks}</p><p class="why">${t.why}</p>${more}</div></div>`;
@@ -80,14 +80,14 @@
     looks: { A: "The line between the machines", B: "A call from the other machine", C: "The other machine in the tree" },
     states: {
       step: "In step", syncing: "Syncing", offline: "Offline", later: "Blocked, after Later",
-      stepOpen: "In step, opened by a click on the sign", held: "Code that stays here, at rest: with a number", heldPlain: "Code that stays here, at rest: the machine here is hollow", heldOpen: "Code that stays here, opened by a click on the sign",
+      stepOpen: "In step, opened by a click on the sign", held: "Code that stays here, at rest: with a number", heldOpen: "Code that stays here, opened by a click on the sign",
       old: "Blocked: kalfa here is too old", texts: "Blocked: two texts", far: "The other machine's kalfa is too old",
       work: "Work of the other machine, before the click", busy: "The same, with a session in work there", asks: "Your session here had it, and still asks", no: "It cannot go on here now", again: "Refused after the click: nothing came", half: "Refused after the click: the code is here already", parts: "An orchestrator with its parts", came: "After the click", moved: "A session here whose Task went on elsewhere",
     },
     A: {
       step: [at("pill", sign("step"))], syncing: [at("pill", sign("syncing"))], offline: [at("pill", sign("offline"))], later: [at("pill", sign("blocked"))],
       stepOpen: [at("pill", sign("step")), at("island", span("all", "Check", spanSays(words.step)), "sync")],
-      held: [at("pill", sign("step", 2))], heldPlain: [at("pill", sign("held"))],
+      held: [at("pill", sign("step", 2))],
       heldOpen: [at("pill", sign("step", 2)), at("island", span("all", "Check", spanSays(words.held), heldRows), "sync")],
       old: [at("pill", sign("blocked")), at("island", span("here", "ArrowUp", spanAsks(words.old)), "waits")],
       texts: [at("pill", sign("blocked")), at("island", span("middle", "Files", spanAsks(words.texts, file)), "waits")],
@@ -100,7 +100,7 @@
       half: [at("pill", sign("step")), at("island", over(overWork(), w.name, w.next, refusal(words.half.why, words.half.code, I.Check), w.yes), "work")],
       parts: [at("pill", sign("step")), at("island", over(overParts, words.parts.name, words.parts.next, partsList, words.parts.yes), "work")],
       came: [at("pill", sign("step")), at("row", hereRow), at("island", span("none", "Check", `<div class="asks"><div><p class="asked">${words.came.asks}</p><p class="why">${words.came.why}</p></div></div>`), "done")],
-      moved: [at("pill", sign("step")), at("row", movedRow), at("strip", strip(sign("step")))],
+      moved: [at("pill", sign("step")), at("row", movedRow), at("strip", strip(glyph()))],
     },
     B: {
       step: [at("pill", bead("step"))], syncing: [at("pill", bead("syncing"))], offline: [at("pill", bead("offline"))], later: [at("pill", bead("blocked"))],

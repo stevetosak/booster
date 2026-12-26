@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>booster: the sign of the sync beside the island</title>
+<meta name="description" content="Three drawings of the small sign that says how the memory sync stands, at real size and enlarged, in each state.">
+<!-- The page's own fonts, tokens and styles: run npm ci in frontend/ first. -->
+<link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/inter/index.css">
+<link rel="stylesheet" href="../../frontend/src/theme/tokens.css">
+<link rel="stylesheet" href="../../frontend/src/styles/base.css">
+<link rel="stylesheet" href="../../frontend/src/styles/glass.css">
+<link rel="stylesheet" href="../../frontend/src/styles/island.css">
+<link rel="stylesheet" href="sync/sync.css">
+<style>
+html, body { height: auto; overflow: visible; }
+body { width: 1760px; margin: 0 auto; padding: 20px 0 28px; background: #15171b; color: #e8eaee; }
+h1 { font-size: 20px; } h1 + p { margin: 4px 0 16px; color: #a4abb5; }
+section { margin-top: 20px; }
+.in-window { display: grid; grid-template-columns: 1400px 1fr; align-items: center; gap: 20px; margin-bottom: 8px; }
+h2 { font-size: 15px; } h2 + p { margin-top: 2px; color: #a4abb5; font-size: 12.5px; line-height: 17px; }
+.glass-here { background: linear-gradient(100deg, #0a4a5c, #0b3344 60%, #17243c); }
+.window-strip { grid-column: auto; height: 60px; border-radius: 14px; }
+.bead { animation: none; }
+.states { display: grid; grid-template-columns: repeat(6, 1fr); border-radius: 14px; overflow: hidden; }
+.state-of { position: relative; height: 172px; overflow: hidden; border-left: 1px solid rgb(255 255 255 / 0.07); }
+.state-of:first-child { border-left: 0; }
+.state-of p { position: absolute; left: 14px; bottom: 9px; color: #b9d6e0; font-size: 12px; }
+/* The left end of the island with the sign before it, once as it is and once enlarged. */
+.end { position: absolute; left: 14px; top: 10px; display: flex; align-items: center; height: 36px; }
+.end .sync-sign { position: static; }
+.end.large { top: 56px; left: 14px; transform: scale(2.3); transform-origin: 0 0; }
+</style>
+</head>
+<body>
+<h1>The sign of the sync beside the island</h1>
+<p>Each drawing in the strip of the window, then its states at real size and enlarged. While a sync runs, the light goes along the line and back. The names are invented.</p>
+<main id="drawings"></main>
+<script src="sync/icons.js"></script>
+<script src="sync/sign.js"></script>
+<script>
+  const { sign, drawings, states, paints } = window.syncSign, I = window.syncIcons;
+  const says = {
+    1: "The other machine is a bead at its side. The line between them is the sync.",
+    2: "Two laptops in a capsule of their own. The thread between them is the sync.",
+    3: "Here is the larger light, there the smaller one, as at the jellyfish's arms.",
+  };
+  const pill = (what = "") => `<div class="island"><span class="who"><i class="state idle"></i><strong>harbor</strong>${what && `<span class="what">${what}</span>`}</span></div>`;
+  const of = (state, drawing) => sign(state === "held" ? "step" : state, state === "held" ? 2 : 0, drawing);
+  const end = (state, drawing, large = "") => `<div class="end ${large}">${of(state, drawing)}${pill()}</div>`;
+  document.body.insertAdjacentHTML("afterbegin", paints);
+  document.querySelector("#drawings").innerHTML = Object.entries(drawings).map(([n, { name }]) => `<section>
+    <div class="in-window">
+      <div class="window-strip glass-here on-glass"><div class="start"><span class="home"><i class="mark"></i>booster</span></div><div class="island-place">${of("step", n)}${pill("What the harbor needs this week")}<button class="bead" type="button">3</button></div></div>
+      <div><h2>${n}. ${name}</h2><p>${says[n]}</p></div>
+    </div>
+    <div class="states glass-here on-glass">${Object.entries(states).map(([s, name]) => `<div class="state-of">${end(s, n)}${end(s, n, "large")}<p>${name}</p></div>`).join("")}</div>
+  </section>`).join("");
+</script>
+</body>
+</html>
