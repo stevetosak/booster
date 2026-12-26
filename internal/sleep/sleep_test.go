@@ -31,9 +31,6 @@ func (b *bed) take() (time.Duration, error) {
 	if b.err != nil {
 		return 0, b.err
 	}
-	if b.held {
-		b.t.Error("taken twice")
-	}
 	b.held = true
 	b.taken++
 	return b.allowed, nil
@@ -82,9 +79,11 @@ func (b *bed) isHeld() bool {
 }
 
 // falls has the machine tell of its sleep, and gives how long it was held.
-func (b *bed) falls() time.Duration {
+func (b *bed) falls() time.Duration { return b.says(falls) }
+
+func (b *bed) says(s sign) time.Duration {
 	began := time.Now()
-	b.heard <- falls
+	b.heard <- s
 	for b.isHeld() {
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -114,6 +113,36 @@ func TestASleepWaitsForTheWork(t *testing.T) {
 				}
 				if !slices.Equal(b.limits, []time.Duration{c.limit}) {
 					t.Errorf("the work got %v, want %v", b.limits, c.limit)
+				}
+			})
+		})
+	}
+}
+
+// TestALidWaitsLonger: the system has no limit for it, so the work has its own.
+func TestALidWaitsLonger(t *testing.T) {
+	for name, c := range map[string]struct{ takes, held time.Duration }{
+		"for work that ends":  {7 * time.Second, 7 * time.Second},
+		"for work that hangs": {time.Hour, atMost + rest/2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			inBed(t, 5*time.Second, c.takes, func(b *bed) {
+				b.news <- true
+				b.wantHeld("before the lid closes", true)
+				if got := b.says(closes); got != c.held {
+					t.Errorf("the lid waited %v, want %v", got, c.held)
+				}
+				b.falls() // the sleep itself, which needs no more work
+				if !slices.Equal(b.limits, []time.Duration{atMost}) {
+					t.Errorf("the work got %v, want %v once", b.limits, atMost)
+				}
+				b.wantHeld("in the sleep", false)
+				b.heard <- woke
+				b.wantHeld("after the wake", true)
+				b.heard <- woke // the lid, after the machine
+				b.wantHeld("after the lid is open", true)
+				if b.taken != 3 {
+					t.Errorf("taken %d times, want anew at each sign", b.taken)
 				}
 			})
 		})

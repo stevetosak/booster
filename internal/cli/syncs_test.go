@@ -191,3 +191,21 @@ func TestAnotherInstanceStartsNoSync(t *testing.T) {
 		t.Errorf("with the Operator's own data folder: %v, %s", err, out)
 	}
 }
+
+// TestATrialHoldsNoSleep of the real machine: it does with a system bus of its own alone.
+func TestATrialHoldsNoSleep(t *testing.T) {
+	for _, c := range []struct {
+		inst, bus string
+		want      bool
+	}{
+		{instance.Main, "", true},
+		{"try", "", false},
+		{instance.Dev, "", false},
+		{"try", "unix:path=/nowhere", true},
+	} {
+		t.Setenv("DBUS_SYSTEM_BUS_ADDRESS", c.bus)
+		if got := holdsSleep(instance.Instance{Name: c.inst}); got != c.want {
+			t.Errorf("%s with the bus %q: %v, want %v", c.inst, c.bus, got, c.want)
+		}
+	}
+}

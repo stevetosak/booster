@@ -420,7 +420,9 @@ func runCore(e env, args []string) error {
 	gives.Start()            // after Restore too, which says which prompts still wait
 	go watcher.Run(ctx, views)
 	go syncs.Run(ctx) // after Listen: only one core of an instance syncs
-	go syncs.HoldSleep(ctx)
+	if holdsSleep(e.inst) {
+		go syncs.HoldSleep(ctx)
+	}
 	go deck.Run(ctx)
 	sorted := make(chan struct{})
 	go func() {
@@ -456,6 +458,13 @@ func runCore(e env, args []string) error {
 	<-briefed
 	log.Printf("core %d stopped", os.Getpid())
 	return nil
+}
+
+// holdsSleep says whether the machine's sleep waits for the instance's core. A trial of
+// another instance than the main one must not keep the Operator's laptop awake, so it
+// needs a system bus of its own.
+func holdsSleep(inst instance.Instance) bool {
+	return inst.Name == instance.Main || os.Getenv("DBUS_SYSTEM_BUS_ADDRESS") != ""
 }
 
 // sortAfter is how long after the last new note an instance sorts Inbox by
