@@ -87,7 +87,7 @@ const RefusedOther = "other"
 
 // Continued is what a click did.
 type Continued struct {
-	From string `json:"from,omitempty"` // the machine it was on; none with WasHere
+	From string `json:"from,omitempty"` // the machine it was on; none with HowHere
 	How  string `json:"how"`
 	// Session is the one that has the Task now.
 	Session HostSession `json:"session"`

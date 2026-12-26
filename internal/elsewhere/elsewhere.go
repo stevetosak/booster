@@ -7,6 +7,7 @@ package elsewhere
 import (
 	"context"
 	"errors"
+	"log"
 	"reflect"
 	"slices"
 	"sync"
@@ -193,6 +194,9 @@ func take(v *View, list kalfa.Elsewhere, err error) {
 	case errors.Is(err, kalfa.ErrNotInstalled):
 		none.Stand = memsync.Missing
 	case err != nil:
+		if v.Fault != err.Error() { // each sync asks again
+			log.Printf("the work of the other machines: %v", err)
+		}
 		v.Fault = err.Error()
 		return
 	case !list.Syncs:

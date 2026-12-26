@@ -25,8 +25,8 @@ import (
 // The events protocol, over one WebSocket per window. The core sends the feed
 // (the Projects and the sessions, whole, at each change), the settings, the
 // themes, the memory sync and the work of the other machines (at once and at each
-// change) and which session to show. The window says what the Operator looks at and that they came to it, and
-// asks for the Projects to be read again.
+// change) and which session to show. The window says what the Operator looks at and that
+// they came to it, and asks for the Projects to be read again.
 type (
 	feedMessage struct {
 		Type string `json:"type"` // "feed"
