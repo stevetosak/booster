@@ -477,7 +477,7 @@ func (d *disk) save(base, next *state, how saving) error {
 	if asked || !d.movesByKey(base, next, own) {
 		d.putOwn(own, next.where)
 	}
-	if err := d.sweep(base, next, all, notes); err != nil {
+	if err := d.sweep(base, next, all, notes, how.quiet); err != nil {
 		return err
 	}
 	was := map[string]bool{}
@@ -662,7 +662,7 @@ func (d *disk) remove(f *file) error {
 
 // sweep takes the files away that the next state does not have: of cards that are
 // deleted, that became part of another one, or that lie in another folder now.
-func (d *disk) sweep(base, next *state, entries []entry, notes map[string]pending) error {
+func (d *disk) sweep(base, next *state, entries []entry, notes map[string]pending, quiet bool) error {
 	waits := false // kalfa has not all of the change yet
 	for name := range notes {
 		p, there := d.kalfa.waiting[name]
@@ -689,7 +689,7 @@ func (d *disk) sweep(base, next *state, entries []entry, notes map[string]pendin
 			log.Printf("cards: %s is still there: %v", path, err)
 			continue
 		}
-		d.wrote = d.wrote || f.folder.Shared
+		d.wrote = d.wrote || f.folder.Shared && !quiet
 	}
 	return nil
 }

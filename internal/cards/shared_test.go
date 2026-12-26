@@ -7,6 +7,7 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stevetosak/booster/internal/kalfa"
@@ -118,6 +119,25 @@ func TestWhatGoesToTheOtherMachines(t *testing.T) {
 				look(t, s)
 				h.lies("after the repair", name, h.of("harbor"))
 				want("a repair", 0)
+				// A mark from there that names a card of this machine alone goes off here.
+				file := filepath.Join(h.of("harbor").Dir, name)
+				var doc map[string]any
+				if err := json.Unmarshal(contents(t, file), &doc); err != nil {
+					t.Fatal(err)
+				}
+				doc["mark"] = map[string]any{"kind": Duplicate, "of": local.ID, "reason": "the same"}
+				b, err := json.Marshal(doc)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := putQuick(file, b); err != nil {
+					t.Fatal(err)
+				}
+				look(t, s)
+				if strings.Contains(string(contents(t, file)), local.ID) {
+					t.Fatal("the mark is still in the file, so this look wrote nothing")
+				}
+				want("a mark that goes off", 0)
 				return
 			}
 
